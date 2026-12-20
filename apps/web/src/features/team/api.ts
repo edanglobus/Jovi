@@ -2,6 +2,7 @@
 import {
   disableMember,
   enableMember,
+  eraseMember,
   getBusinessSplit,
   listInvites,
   listMembers,
@@ -49,6 +50,10 @@ export const turnOff = async (businessId: string, userId: string) =>
 
 export const turnOn = async (businessId: string, userId: string) =>
   valueOrThrow(await getApi().call(enableMember, { body: { businessId, userId } }));
+
+/** Erases the tech's personal data in the business (B232). No Idempotency-Key: a resend answers the same erase. */
+export const eraseData = async (businessId: string, userId: string) =>
+  valueOrThrow(await getApi().call(eraseMember, { body: { businessId, userId } }));
 
 /** Most open jobs the turn off confirm lists (one page). */
 const OPEN_JOBS_SHOWN = 25;

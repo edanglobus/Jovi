@@ -61,3 +61,17 @@ const ACTION_ERRORS: Record<string, Parameters<typeof t>[0]> = {
 /** The drawer's or confirm's short reason for a failed action. */
 export const memberErrorText = (code: string): string =>
   t(ACTION_ERRORS[code] ?? "team.member.failed");
+
+const ERASE_ERRORS: Record<string, Parameters<typeof t>[0]> = {
+  member_has_started_job: "team.erase.started",
+  protected_member: "team.erase.protected",
+  service_unavailable: "team.member.network",
+};
+
+/** The erase confirm's short reason for a failed erase (B282). */
+export const eraseErrorText = (code: string, name: string): string =>
+  t(ERASE_ERRORS[code] ?? "team.erase.failed", { name });
+
+/** The Erase card shows for a turned off tech when the shown business's actions hold team.erase. */
+export const canErase = (member: Pick<TeamMember, "active">, actions: readonly string[]): boolean =>
+  !member.active && actions.includes("team.erase");

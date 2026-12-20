@@ -3,6 +3,7 @@ import { t } from "../../../i18n";
 import { Button, cardStyle, Drawer, muted, PercentStepper, phoneText, text } from "../../ui";
 import type { MemberView } from "../hooks/use-member";
 import { firstName } from "../member";
+import { EraseDialog } from "./EraseDialog";
 import { TurnOffDialog } from "./TurnOffDialog";
 
 const column: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-md)" };
@@ -112,6 +113,21 @@ function AccessCard({ view, name }: { view: MemberView; name: string }) {
   );
 }
 
+/** Erase personal data (design 222:11754): only for a turned off tech, owner only (B282). */
+function EraseCard({ view, name }: { view: MemberView; name: string }) {
+  if (!view.canErase) return null;
+  return (
+    <Card title={t("team.erase.title")} sub={t("team.erase.sub")}>
+      <p style={{ ...text("body"), margin: 0 }}>{t("team.erase.body", { name })}</p>
+      <span>
+        <Button variant="danger" onPress={view.onErase} disabled={view.busy}>
+          {t("team.erase.button", { name })}
+        </Button>
+      </span>
+    </Card>
+  );
+}
+
 /** A tech's drawer from the Team page (design Member drawer, Turned on and Turned off). */
 export function MemberDrawer({ view }: { view: MemberView }) {
   const { member } = view;
@@ -146,9 +162,11 @@ export function MemberDrawer({ view }: { view: MemberView }) {
           </Card>
           <ShareCard view={view} name={name} />
           <AccessCard view={view} name={name} />
+          <EraseCard view={view} name={name} />
         </div>
       </Drawer>
       {view.confirm.open ? <TurnOffDialog view={view} name={name} /> : null}
+      {view.erase.open ? <EraseDialog view={view} name={name} /> : null}
     </>
   );
 }

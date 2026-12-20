@@ -928,6 +928,22 @@ export const en = {
   "team.member.protected": "This person can't be turned off.",
   "team.member.network": "Check your connection and try again.",
   "team.member.failed": "That didn't save. Try again.",
+  "team.erase.title": "Erase personal data",
+  "team.erase.sub": "For a removed tech who asked to be deleted",
+  // Edan, issue 517 (B306): not "name, phone, email": they stay when the person works for another business.
+  "team.erase.body":
+    "Erases {name}'s data in your business. Jobs and money stay and show “Removed person”.",
+  "team.erase.button": "Erase {name}'s data",
+  "team.erase.confirmTitle": "Erase {name}'s data?",
+  "team.erase.confirmBody":
+    "This can't be undone. Money lines and past jobs stay, shown as “Removed person”.",
+  "team.erase.what": "What is erased",
+  "team.erase.whatData": "Erases {name}'s data in your business",
+  "team.erase.keep": "Keep data",
+  "team.erase.confirm": "Erase for good",
+  "team.erase.started": "{name} has a job on the way or arrived. Take it back first, then erase.",
+  "team.erase.protected": "This person's data can't be erased.",
+  "team.erase.failed": "The data wasn't erased. Try again.",
 
   // Settings (B295): the page and the Business details drawer with the Google review link.
   "settings.title": "Settings",
