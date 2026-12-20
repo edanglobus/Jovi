@@ -796,3 +796,95 @@ describe("resend to picked techs against the real database (B297)", () => {
     );
   }, 60_000);
 });
+
+// B309 resend push cooldown. Spec: agent-os/specs/2026-12-20-2230-resend-push-cooldown
+// (acceptance "API"). The SQL rules are in supabase/tests/resend_push_cooldown.sql.
+describe("resend push cooldown against the real database (B309)", () => {
+  /** A job sent to Dani, with Dani's offer and its notification moved `age` back. */
+  async function offeredAgo(s: Shop, dani: Person, age: string) {
+    const [type] = await db.admin<{ id: string }[]>`
+      select id from jobs.job_types
+       where business_id = ${s.businessId} and fields = '[]'::jsonb order by sort limit 1`;
+    const jobId = randomUUID();
+    const created = await post(s.owner.app, s.owner.bearer, "/v1/jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerName: "Carla",
+      address: "412 7th Ave, Brooklyn, NY 11215",
+      placeId: "fake-412-7th-ave",
+      jobTypeId: type?.id,
+      customFields: {},
+      allowOpenJob: true,
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const sent = await post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      techIds: [dani.userId],
+    });
+    expect(sent.status, await sent.clone().text()).toBe(201);
+    await db.admin`
+      update dispatch.job_offers set sent_at = sent_at - ${age}::interval where job_id = ${jobId}`;
+    await db.admin`
+      update messaging.notifications set created_at = created_at - ${age}::interval
+       where job_id = ${jobId} and category = 'job_offer'`;
+    return jobId;
+  }
+
+  const sentAtOf = async (jobId: string, techId: string) =>
+    (
+      await db.admin<{ sent_at: Date }[]>`
+        select sent_at from dispatch.job_offers where job_id = ${jobId} and tech_id = ${techId}`
+    )[0]?.sent_at.toISOString();
+
+  const ownerWithPush = (s: Shop, push: PushSender): Person => ({
+    ...s.owner,
+    app: db.app({ db: db.openDb(2), push }),
+  });
+
+  const offerPushes = (push: ReturnType<typeof createFakePushSender>, jobId: string) =>
+    push.sent.filter((m) => m.jobId === jobId && m.category === "job_offer");
+
+  it("Given Dani holds an open offer sent 30 seconds ago, when the owner posts `techIds` [Dani], then 201 answers Dani's offer `open` with the same `sentAt`, and Dani gets no new push", async () => {
+    const s = await shop(1);
+    const [dani] = s.techs as [Person];
+    const jobId = await offeredAgo(s, dani, "30 seconds");
+    const oldSentAt = (await sentAtOf(jobId, dani.userId)) as string;
+    const push = createFakePushSender();
+    const owner = ownerWithPush(s, push);
+
+    const resent = await post(owner.app, owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      techIds: [dani.userId],
+    });
+
+    expect(resent.status, await resent.clone().text()).toBe(201);
+    const body = (await resent.json()) as {
+      offers: { techId: string; sentAt: string; state: string }[];
+    };
+    const daniOffer = body.offers.find((offer) => offer.techId === dani.userId);
+    expect(daniOffer?.state).toBe("open");
+    expect(Date.parse(daniOffer?.sentAt ?? "")).toBe(Date.parse(oldSentAt));
+    expect(offerPushes(push, jobId)).toHaveLength(0);
+  }, 60_000);
+
+  it("Given Dani holds an open offer sent 12 minutes ago, when the owner posts `techIds` [Dani] twice in a row, then both answer 201 and Dani gets exactly one more push", async () => {
+    const s = await shop(1);
+    const [dani] = s.techs as [Person];
+    const jobId = await offeredAgo(s, dani, "12 minutes");
+    const push = createFakePushSender();
+    const owner = ownerWithPush(s, push);
+    const resend = () =>
+      post(owner.app, owner.bearer, `/v1/jobs/${jobId}/offers`, {
+        businessId: s.businessId,
+        techIds: [dani.userId],
+      });
+
+    const first = await resend();
+    const second = await resend();
+
+    expect(first.status, await first.clone().text()).toBe(201);
+    expect(second.status, await second.clone().text()).toBe(201);
+    expect(offerPushes(push, jobId).map((m) => m.userId)).toEqual([dani.userId]);
+  }, 60_000);
+});

@@ -15,7 +15,7 @@ import {
   uuidv7,
 } from "@jovi/shared";
 import { z } from "zod";
-import { t } from "../../i18n";
+import { type LengthChip, lengthChipsFor } from "../job-time";
 
 /** Who gets it: Send to all, Pick techs, Assign directly (a kept tech) or I'll take it. */
 export const whoChoices = ["all", "pick", "assign", "self"] as const;
@@ -183,44 +183,9 @@ export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJo
 export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
   draft.durationMinutes ?? jobType.durationMinutes;
 
-/** The Length chips in minutes; Other (null) holds any other length. */
-export const lengthChoices = [60, 90, 120, 180] as const;
-
-export interface LengthChip {
-  /** null: Other. */
-  minutes: number | null;
-  label: string;
-  selected: boolean;
-}
-
-/** "1 h", "1 h 30 min", "45 min": the short words on a chip. */
-function chipText(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return t("newJob.length.chipMinutes", { minutes: rest });
-  if (rest === 0) return t("newJob.length.chipHours", { hours });
-  return t("newJob.length.chipHoursMinutes", { hours, minutes: rest });
-}
-
-/** The chip equal to the shown length is selected; a length on no chip shows on Other. */
-export function lengthChips(draft: NewJobDraft, jobType: JobType): LengthChip[] {
-  const shown = draftLength(draft, jobType);
-  const onChip = (lengthChoices as readonly number[]).includes(shown);
-  return [
-    ...lengthChoices.map((minutes) => ({
-      minutes,
-      label: chipText(minutes),
-      selected: minutes === shown,
-    })),
-    {
-      minutes: null,
-      label: onChip
-        ? t("newJob.length.other")
-        : t("newJob.length.otherWith", { length: chipText(shown) }),
-      selected: !onChip,
-    },
-  ];
-}
+/** The Length chips for the shown length (job-time, shared with Edit job, B273). */
+export const lengthChips = (draft: NewJobDraft, jobType: JobType): LengthChip[] =>
+  lengthChipsFor(draftLength(draft, jobType));
 
 /** A new street keeps the pick only when it is the picked street. */
 export const withStreet = (draft: NewJobDraft, street: string): NewJobDraft => ({

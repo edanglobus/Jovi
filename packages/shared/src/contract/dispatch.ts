@@ -66,7 +66,7 @@ export const sendOffers = defineRoute({
       .max(50)
       .optional()
       .describe(
-        "Leave out to send to everyone in the business who can accept, except you. Listed: only these techs; one who already holds an open offer gets it again (new sentAt and a new push)",
+        "Leave out to send to everyone in the business who can accept, except you. Listed: only these techs; one who already holds an open offer gets it again (new sentAt and a new push), unless it was sent less than 1 minute ago",
       ),
   }),
   response: {

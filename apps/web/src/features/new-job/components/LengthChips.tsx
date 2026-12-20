@@ -1,9 +1,8 @@
-// Length in the Job card (B272, design 212:10536): chips that start from the job type, and
-// Other with a minutes box. Rules live in ../form.ts (lengthChips, draftLength).
-import type { JobType } from "@jovi/shared";
+// Length in the Job card (B272, design 212:10536; Edit job B273): chips that start from the job
+// type, and Other with a minutes box. Rules live in ../form.ts (lengthChipsFor, draftLength).
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { draftLength, lengthChips, type NewJobDraft } from "../form";
+import { lengthChipsFor } from "../form";
 import { ChipGroup, TextInput } from "./Fields";
 
 const OTHER = "other";
@@ -12,23 +11,22 @@ const OTHER = "other";
 const minutesOf = (typed: string) => (/^\d+$/.test(typed.trim()) ? Number(typed.trim()) : 0);
 
 export function LengthChips({
-  draft,
-  jobType,
+  minutes,
   error,
   onChange,
 }: {
-  draft: NewJobDraft;
-  jobType: JobType;
+  /** The shown length: the one picked, else the job type's. */
+  minutes: number;
   error: string | undefined;
   onChange: (minutes: number | null) => void;
 }) {
-  const chips = lengthChips(draft, jobType);
+  const chips = lengthChipsFor(minutes);
   const onOther = chips.some((chip) => chip.minutes === null && chip.selected);
   // Other stays open after a click, even while the typed length equals a chip.
   const [otherClicked, setOtherClicked] = useState(false);
   const [typed, setTyped] = useState("");
   const otherOpen = otherClicked || onOther;
-  const shown = String(draftLength(draft, jobType));
+  const shown = String(minutes);
 
   const pick = (id: string) => {
     if (id === OTHER) {

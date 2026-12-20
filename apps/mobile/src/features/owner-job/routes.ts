@@ -3,3 +3,7 @@
 
 export const ownerJobRoute = (jobId: string, businessId: string) =>
   ({ pathname: "/owner-job/[jobId]", params: { jobId, businessId } }) as const;
+
+/** Edit job (B273): the owner changes the job's time and length. */
+export const ownerJobEditRoute = (jobId: string, businessId: string) =>
+  ({ pathname: "/owner-job/edit/[jobId]", params: { jobId, businessId } }) as const;

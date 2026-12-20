@@ -466,6 +466,25 @@ describe("getJobDetail contract (B255)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-20-2250-owner-job-edit (B273)
+describe("getJobDetail contract (B273)", () => {
+  it("Given a Rekey job (type 60 min) with length 90, when the owner reads getJobDetail, then the answer has its jobTypeId, durationMinutes 90 and jobType.durationMinutes 60", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+
+    const parsed = [
+      detail.shape.jobTypeId.parse(TYPE),
+      detail.shape.durationMinutes.parse(90),
+      detail.shape.jobType.shape.durationMinutes.parse(60),
+    ];
+    const noType = detail.shape.jobTypeId.safeParse(null).success;
+    const readOne = apiRoutes.filter((r) => r.path === "/v1/jobs/{jobId}" && r.method === "get");
+
+    expect(parsed).toEqual([TYPE, 90, 60]);
+    expect(noType).toBe(false);
+    expect(readOne).toEqual([getJobDetail]);
+  });
+});
+
 // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
 describe("getJobDetail contract (B198)", () => {
   it("Given the contract, when getJobDetail is read, then its job has givenBack (tech name or null, reason, time, or null) and no new route is listed", () => {
@@ -972,11 +991,22 @@ describe("getJobDetail contract (B297)", () => {
 describe("getJobDetail contract (B310)", () => {
   it("Given the contract, when a job detail is parsed, then `jobType` needs `priceMinCents` and `priceMaxCents`, each a whole number or null", () => {
     const jobType = getJobDetail.response.schema.shape.job.shape.jobType;
-    const ranged = { name: "Car lockout", icon: "car", priceMinCents: 18000, priceMaxCents: 42000 };
+    // durationMinutes: the type's length (B273).
+    const ranged = {
+      name: "Car lockout",
+      icon: "car",
+      priceMinCents: 18000,
+      priceMaxCents: 42000,
+      durationMinutes: 45,
+    };
     const empty = { ...ranged, priceMinCents: null, priceMaxCents: null };
 
     const parsed = [jobType.parse(ranged), jobType.parse(empty)];
-    const missing = jobType.safeParse({ name: "Car lockout", icon: "car" }).success;
+    const missing = jobType.safeParse({
+      name: "Car lockout",
+      icon: "car",
+      durationMinutes: 45,
+    }).success;
     const halfMissing = jobType.safeParse({ ...ranged, priceMaxCents: undefined }).success;
     const notWhole = jobType.safeParse({ ...ranged, priceMinCents: 180.5 }).success;
     const notNumber = jobType.safeParse({ ...ranged, priceMaxCents: "420" }).success;

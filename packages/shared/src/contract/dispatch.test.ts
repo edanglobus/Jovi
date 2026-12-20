@@ -99,3 +99,18 @@ describe("sendOffers contract (B297)", () => {
     expect(sameRoutes).toEqual([sendOffers]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-2230-resend-push-cooldown (acceptance "Contract").
+describe("sendOffers contract (B309)", () => {
+  it("Given the contract, when `sendOffers` is read, then its `techIds` description says an open offer sent less than 1 minute ago gets no new push, and no route is added", () => {
+    const description = sendOffers.body.shape.techIds.description ?? "";
+
+    const sameRoutes = apiRoutes.filter(
+      (route) => route.method === sendOffers.method && route.path === sendOffers.path,
+    );
+
+    expect(description).toMatch(/new push/);
+    expect(description).toMatch(/unless it was sent less than 1 minute ago/);
+    expect(sameRoutes).toEqual([sendOffers]);
+  });
+});

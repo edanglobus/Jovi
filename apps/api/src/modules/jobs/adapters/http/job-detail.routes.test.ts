@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198): givenBack
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297): declinedTechIds
 // Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310): jobType price range
+// Spec: agent-os/specs/2026-12-20-2250-owner-job-edit (B273): jobTypeId and the two lengths
 import { readFileSync } from "node:fs";
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -27,6 +28,7 @@ const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000d1";
 const GIVEN_BACK_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const LEFT_TECH_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
 const CARL = "0193b6a0-7c00-7000-8000-0000000000a4";
+const REKEY = "0193b6a0-7c00-7000-8000-0000000000e1";
 const REASON = "Customer asked to move it to next week.";
 
 const callers: Record<string, Caller> = {
@@ -48,11 +50,14 @@ const savedDetail = {
   scheduled_at: null,
   created_at: "2026-12-18T14:36:00+00:00",
   lead_source: "google",
+  job_type_id: REKEY,
+  duration_minutes: 90,
   job_type: {
     name: "Water heater repair",
     icon: "wrench",
     price_min_cents: 18000,
     price_max_cents: 42000,
+    duration_minutes: 60,
   },
   tech_id: DANI,
   tech_name: "Dani",
@@ -168,11 +173,14 @@ describe("GET /v1/jobs/{jobId}", () => {
         scheduledAt: null,
         createdAt: "2026-12-18T14:36:00.000Z",
         leadSource: "google",
+        jobTypeId: REKEY,
+        durationMinutes: 90,
         jobType: {
           name: "Water heater repair",
           icon: "wrench",
           priceMinCents: 18000,
           priceMaxCents: 42000,
+          durationMinutes: 60,
         },
         techId: DANI,
         techName: "Dani",
@@ -389,6 +397,7 @@ describe("GET /v1/jobs/{jobId}", () => {
       icon: "wrench",
       priceMinCents: 18000,
       priceMaxCents: 42000,
+      durationMinutes: 60,
     });
     const answer = doc.paths["/v1/jobs/{jobId}"].get.responses["200"].content["application/json"];
     const jobType = answer.schema.properties.job.properties.jobType;
@@ -422,5 +431,27 @@ describe("GET /v1/jobs/{jobId}", () => {
     expect(JSON.parse(text).error.code).toBe("permission_denied");
     expect(text).not.toContain("priceMinCents");
     expect(db.calls).toHaveLength(0);
+  });
+
+  it("Given a Rekey job (type 60 min) with length 90, when the owner reads getJobDetail, then the answer has its jobTypeId, durationMinutes 90 and jobType.durationMinutes 60", async () => {
+    const { get } = setup();
+    const committed = new URL("../../../../../openapi.yaml", import.meta.url);
+
+    const response = await get(JOB);
+    const doc = parse(readFileSync(committed, "utf8"));
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as {
+      job: { jobTypeId: string; durationMinutes: number; jobType: { durationMinutes: number } };
+    };
+    expect([job.jobTypeId, job.durationMinutes, job.jobType.durationMinutes]).toEqual([
+      REKEY,
+      90,
+      60,
+    ]);
+    const answer = doc.paths["/v1/jobs/{jobId}"].get.responses["200"].content["application/json"];
+    const shown = answer.schema.properties.job;
+    expect(shown.required).toEqual(expect.arrayContaining(["jobTypeId", "durationMinutes"]));
+    expect(shown.properties.jobType.required).toEqual(expect.arrayContaining(["durationMinutes"]));
   });
 });

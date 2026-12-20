@@ -40,6 +40,12 @@ variable "supabase_instance_size" {
   default     = "micro"
 }
 
+variable "supabase_password_version" {
+  description = "Bump to rotate the DB password (Supabase and Secret Manager get the same new value)."
+  type        = number
+  default     = 1
+}
+
 variable "site_url" {
   description = "Base URL the auth flow redirects to."
   type        = string

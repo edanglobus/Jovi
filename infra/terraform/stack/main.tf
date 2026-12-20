@@ -30,8 +30,10 @@ module "supabase" {
   organization_id = var.supabase_organization_id
   name            = "jovi-${var.environment}"
   instance_size   = var.supabase_instance_size
-  site_url        = var.site_url
-  gcp_project_id  = var.project_id
+  # Bump to send a new DB password to Supabase and Secret Manager together.
+  password_version = var.supabase_password_version
+  site_url         = var.site_url
+  gcp_project_id   = var.project_id
 }
 
 module "api" {

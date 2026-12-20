@@ -59,5 +59,8 @@ npx expo-doctor              # diagnose dependency and config issues
   `require` inside a function, as `photos/expo-photo-device.ts` and
   `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay
   loadable in vitest
+- A plain `.ts` file (tested in node) may use another feature only through a door with no
+  screens: a door that exports a screen pulls in React Native, which vitest can't load. Shared
+  New job and Edit job helpers live in `features/job-time` for this (B273)
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
