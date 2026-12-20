@@ -81,6 +81,10 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    If the second apply says a `serverless-robot-prod` service account does not exist, wait a
    minute and run it again (Google creates the Cloud Run agent shortly after the API is on).
 
+   Then create each environment's empty stack state once with your login (the CI plan identity
+   is read-only and can't create it): for each env run
+   `terraform -chdir=../stack init -reconfigure -backend-config=../envs/<env>.gcs.tfbackend`.
+
    Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
 
 2. **Fill the env files** from the outputs: project ids and `github_wif_pool` in
