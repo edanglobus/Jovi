@@ -686,3 +686,113 @@ describe("job taken push against the real database (B72)", () => {
     expect(logged).toHaveLength(1);
   }, 60_000);
 });
+
+// B297 resend to picked techs. Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
+// (acceptance "API" and "Permissions"). The SQL rules are in supabase/tests/resend_picked_offers.sql.
+describe("resend to picked techs against the real database (B297)", () => {
+  /** A job with the fake maps provider's Brooklyn place, sent to the given techs 12 minutes ago. */
+  async function offeredTwelveMinutesAgo(s: Shop, offeredTo: Person[]) {
+    const [type] = await db.admin<{ id: string; name: string }[]>`
+      select id, name from jobs.job_types
+       where business_id = ${s.businessId} and fields = '[]'::jsonb order by sort limit 1`;
+    const jobId = randomUUID();
+    const created = await post(s.owner.app, s.owner.bearer, "/v1/jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerName: "Carla",
+      address: "412 7th Ave, Brooklyn, NY 11215",
+      placeId: "fake-412-7th-ave",
+      jobTypeId: type?.id,
+      customFields: {},
+      allowOpenJob: true,
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const sent = await post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      techIds: offeredTo.map((tech) => tech.userId),
+    });
+    expect(sent.status, await sent.clone().text()).toBe(201);
+    await db.admin`
+      update dispatch.job_offers set sent_at = sent_at - interval '12 minutes' where job_id = ${jobId}`;
+    await db.admin`
+      update messaging.notifications set created_at = created_at - interval '12 minutes'
+       where job_id = ${jobId} and category = 'job_offer'`;
+    return { jobId, jobTypeName: type?.name as string };
+  }
+
+  const sentAtOf = async (jobId: string, techId: string) =>
+    (
+      await db.admin<{ sent_at: Date }[]>`
+        select sent_at from dispatch.job_offers where job_id = ${jobId} and tech_id = ${techId}`
+    )[0]?.sent_at.toISOString();
+
+  /** The owner with an app of its own that pushes to the given fake. */
+  const ownerWithPush = (s: Shop, push: PushSender): Person => ({
+    ...s.owner,
+    app: db.app({ db: db.openDb(2), push }),
+  });
+
+  const offerPushes = (push: ReturnType<typeof createFakePushSender>, jobId: string) =>
+    push.sent.filter((m) => m.jobId === jobId && m.category === "job_offer");
+
+  it("Given Dani holds an open offer, when the owner posts `techIds` [Dani], then 201 answers Dani's offer `open` with a newer `sentAt`, and Dani gets one more push with the job type and area", async () => {
+    const s = await shop(1);
+    const [dani] = s.techs as [Person];
+    const { jobId, jobTypeName } = await offeredTwelveMinutesAgo(s, [dani]);
+    const oldSentAt = (await sentAtOf(jobId, dani.userId)) as string;
+    const push = createFakePushSender();
+    const owner = ownerWithPush(s, push);
+
+    const resent = await post(owner.app, owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      techIds: [dani.userId],
+    });
+
+    expect(resent.status, await resent.clone().text()).toBe(201);
+    const body = (await resent.json()) as {
+      offers: { techId: string; sentAt: string; state: string }[];
+    };
+    const daniOffer = body.offers.find((offer) => offer.techId === dani.userId);
+    expect(daniOffer?.state).toBe("open");
+    expect(Date.parse(daniOffer?.sentAt ?? "")).toBeGreaterThan(Date.parse(oldSentAt));
+    const pushes = offerPushes(push, jobId);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]?.userId).toBe(dani.userId);
+    expect(pushes[0]?.text?.body).toContain(jobTypeName);
+    expect(pushes[0]?.text?.body).toContain("Brooklyn");
+  }, 60_000);
+
+  it("Given Dani holds an open offer and Mike too, when the owner posts `techIds` [Dani], then only Dani gets a push", async () => {
+    const s = await shop(2);
+    const [dani, mike] = s.techs as [Person, Person];
+    const { jobId } = await offeredTwelveMinutesAgo(s, [dani, mike]);
+    const push = createFakePushSender();
+    const owner = ownerWithPush(s, push);
+
+    const resent = await post(owner.app, owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      techIds: [dani.userId],
+    });
+
+    expect(resent.status, await resent.clone().text()).toBe(201);
+    expect(offerPushes(push, jobId).map((m) => m.userId)).toEqual([dani.userId]);
+  }, 60_000);
+
+  it("Given a member without `job.assign`, when they post `sendOffers` with `techIds`, then 403 and no `sent_at` changes (existing check, covered for the list case)", async () => {
+    const s = await shop(2);
+    const [dani, mike] = s.techs as [Person, Person];
+    const { jobId } = await offeredTwelveMinutesAgo(s, [dani, mike]);
+    const before = [await sentAtOf(jobId, dani.userId), await sentAtOf(jobId, mike.userId)];
+
+    const answer = await post(mike.app, mike.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      techIds: [dani.userId],
+    });
+
+    expect(answer.status).toBe(403);
+    expect([await sentAtOf(jobId, dani.userId), await sentAtOf(jobId, mike.userId)]).toEqual(
+      before,
+    );
+  }, 60_000);
+});

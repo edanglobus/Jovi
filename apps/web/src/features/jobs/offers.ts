@@ -17,7 +17,7 @@ export interface OfferBanner {
 }
 
 /** "just now" under a minute, then "4 min ago", then "2 h ago". */
-function ageText(sentAt: string, now: Date): string {
+export function ageText(sentAt: string, now: Date): string {
   const minutes = Math.floor((now.getTime() - Date.parse(sentAt)) / MINUTE_MS);
   if (minutes < 1) return t("jobs.offers.justNow");
   if (minutes < 60) return t("jobs.offers.minutesAgo", { minutes });

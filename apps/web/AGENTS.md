@@ -79,8 +79,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   opens "Are you sure?" (B267, `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the
   drawer so Escape closes only it; no preview means no numbers line, never a silent Save): Save
   anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An
-  offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
-  `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
+  offered job shows the "No tech has accepted yet" banner with Resend: it opens the Resend to
+  list (B297, `resend.ts`, `hooks/use-resend.ts`, `components/ResendTechs.tsx`; open offers
+  first, never the caller), and `sendOffers` gets the picked `techIds` (a 400 marks refused
+  rows) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from

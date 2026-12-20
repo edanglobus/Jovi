@@ -38,9 +38,10 @@ export const readJobDetail = async (businessId: string, jobId: string) =>
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { readCorrectionPreview, saveCorrection } from "../ui";
 
-/** Resend (B255): offers the job to every free tech who can accept; open offers stay. */
-export const resendOffers = async (businessId: string, jobId: string) =>
-  valueOrThrow(await getApi().call(sendOffers, { params: { jobId }, body: { businessId } }));
+/** Resend to (B297): offers the job to the picked techs; one holding an open offer gets it
+ * again. The answer as is, so a 400 keeps its `techIds.<n>` details. */
+export const resendTo = (businessId: string, jobId: string, techIds: string[]) =>
+  getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds } });
 
 /** Who is free for the job's time (Choose a tech, B255). */
 export const readFreeTechs = async (businessId: string, jobId: string) =>
