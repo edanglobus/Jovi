@@ -1,12 +1,12 @@
 -- B113 acceptance: edit business details. Spec: agent-os/specs/2026-12-14-2350-business-details
 -- The API calls identity.update_business(business, name, phone, clear_phone, time_zone, address,
--- clear_address) as the role jovi_api, with the caller's token claims set. null = keep it.
+-- clear_address, google_place, clear_google_place (B295)) as the role jovi_api, with the caller's token claims set. null = keep it.
 -- It answers jsonb: { outcome: 'updated', business: {...} }, or { outcome: 'not_found' },
 -- 'unknown_time_zone', 'invalid_name' or 'invalid_address'. identity.business_details(business)
 -- answers { outcome: 'found', business } or 'not_found'. Address lines: issue #171.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro and the removed Old Keys, Ann is
 -- a Key Pro tech. Bob owns Bob Locks. Cal is in no business.
@@ -64,7 +64,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
   execute 'set local role jovi_api';
   begin
-    execute 'select identity.update_business($1, $2, $3, $4, $5, $6, $7)'
+    execute 'select identity.update_business($1, $2, $3, $4, $5, $6, $7, null, false)'
       into result using business, new_name, new_phone, clear_phone, new_time_zone, new_address,
         clear_address;
     insert into answers values (label, coalesce(result ->> 'outcome', 'no outcome'));
@@ -111,8 +111,15 @@ $$;
 -- The function and who may run it
 
 select has_function(
+  'identity', 'update_business',
+  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean'],
+  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address, google_place, clear_google_place) exists'
+);
+
+-- B295 replaced the 7-argument one (google review link).
+select hasnt_function(
   'identity', 'update_business', array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean'],
-  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address) exists'
+  'Given the database, when functions are listed, then the old update_business without the Google place is gone'
 );
 
 select hasnt_function(
@@ -122,14 +129,14 @@ select hasnt_function(
 
 select results_eq(
   $$select prosecdef from pg_proc
-     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean)'),
+     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean)'),
                    to_regprocedure('identity.business_details(uuid)'))$$,
   $$values (true), (true)$$,
   'Given the database functions, when they are looked up, then both are security definer'
 );
 
 select results_eq(
-  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean)'), 'execute')
+  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean)'), 'execute')
       from unnest(array['jovi_api', 'authenticated', 'anon']) r$$,
   $$values ('jovi_api', true), ('authenticated', false), ('anon', false)$$,
   'Given the database function, when grants are read, then only jovi_api may execute it'
@@ -151,7 +158,7 @@ select is(
   (select answer::jsonb from answers where label = 'owner reads'),
   jsonb_build_object('outcome', 'found', 'business', jsonb_build_object(
     'id', '00000000-0000-0000-0000-00000001130a', 'name', 'Key Pro', 'phone', '+12145550100',
-    'address', null, 'time_zone', 'America/New_York')),
+    'address', null, 'time_zone', 'America/New_York', 'google_place', null)),
   'Given a business with no address, when the owner gets its details, then address is null'
 );
 

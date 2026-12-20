@@ -25,6 +25,7 @@ function setup() {
     phone: null,
     address: null,
     time_zone: "America/New_York",
+    google_place: null,
   });
   const db = createFakeDb((text, params) => {
     if (text.includes("update_business")) {

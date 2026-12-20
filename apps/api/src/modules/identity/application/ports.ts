@@ -5,6 +5,7 @@ import type {
   BusinessDetails,
   BusinessSplit,
   ErasedMember,
+  GooglePlace,
   Invite,
   JobType,
   Member,
@@ -44,6 +45,8 @@ export interface BusinessDetailsChange {
   phone?: string | null | undefined;
   address?: BusinessAddressChange | null | undefined;
   timeZone?: string | undefined;
+  /** B295: saved whole; null clears it; left out: kept. */
+  googlePlace?: GooglePlace | null | undefined;
 }
 
 export type BusinessDetailsOutcome =
@@ -52,7 +55,14 @@ export type BusinessDetailsOutcome =
 
 export type UpdateBusinessOutcome =
   | { outcome: "updated"; business: BusinessDetails }
-  | { outcome: "not_found" | "unknown_time_zone" | "invalid_name" | "invalid_address" };
+  | {
+      outcome:
+        | "not_found"
+        | "unknown_time_zone"
+        | "invalid_name"
+        | "invalid_address"
+        | "invalid_google_place";
+    };
 
 export interface BusinessesRepo {
   /** Creates the business owned by the caller, or answers the one they already made. */
@@ -485,4 +495,16 @@ export interface CodeEmailSender {
     text: string;
     senderName?: string;
   }): Promise<unknown>;
+}
+
+/** Why a Places search failed (B295): not_allowed is our key or its limits, else unavailable. */
+export type BusinessPlaceSearchFailure = "not_allowed" | "unavailable";
+
+export type BusinessPlaceSearchResult =
+  | { ok: true; value: GooglePlace[] }
+  | { ok: false; error: BusinessPlaceSearchFailure };
+
+/** Google businesses (not street addresses) for the typed text (B295). */
+export interface BusinessPlaceSearch {
+  suggest(input: { text: string; sessionToken: string }): Promise<BusinessPlaceSearchResult>;
 }

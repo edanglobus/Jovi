@@ -42,6 +42,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
+  the drawer: name and main phone (editable), address (read only, one line), the Google review
+  link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
+  per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
+  changed fields. Logic in `business-details.ts`, state in `hooks/`
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
   Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
   each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every

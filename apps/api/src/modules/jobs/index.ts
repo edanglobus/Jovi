@@ -26,6 +26,7 @@ import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
+import { createAddressLimiter } from "./adapters/http/addresses.routes";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
 import { addJobType } from "./application/add-job-type";
@@ -55,7 +56,7 @@ import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
 
 export type { JobTypesRepo };
-export { jobRow, mountJobRoutes };
+export { createAddressLimiter, jobRow, mountJobRoutes };
 
 export function createJobsModule(deps: {
   db: Db;

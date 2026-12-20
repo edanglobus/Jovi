@@ -40,7 +40,7 @@ import {
   type SmsCodeStore,
   type UserLoginStore,
 } from "./modules/identity";
-import { createJobsModule, mountJobRoutes } from "./modules/jobs";
+import { createAddressLimiter, createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
@@ -227,6 +227,9 @@ export function createApp(deps: AppDeps) {
     reservedNamesHmacSecret: deps.reservedNamesHmacSecret ?? randomBytes(32).toString("hex"),
     verifyToken: deps.verifyToken,
     rateLimits,
+    maps,
+    // B295: the business search counts against the same per-caller Places limit as addresses.
+    placesLimit: createAddressLimiter(rateLimits),
   });
   mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));
