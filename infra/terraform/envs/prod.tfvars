@@ -1,8 +1,8 @@
 # Prod: changes only through a PR into main and an approved apply.
 environment              = "prod"
 branch                   = "main"
-project_id               = "REPLACE-jovi-prod-project-id"
-github_wif_pool          = "REPLACE-from-bootstrap-output"
+project_id               = "jovi-prod-q4k5"
+github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "REPLACE-supabase-org-slug"
 site_url                 = "https://app.REPLACE-domain"
 

@@ -1,8 +1,8 @@
 # Staging: same shape as prod, smaller. Real SMS stays off.
 environment              = "staging"
 branch                   = "main"
-project_id               = "REPLACE-jovi-staging-project-id"
-github_wif_pool          = "REPLACE-from-bootstrap-output"
+project_id               = "jovi-staging-q4k5"
+github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "REPLACE-supabase-org-slug"
 site_url                 = "https://staging.REPLACE-domain"
 

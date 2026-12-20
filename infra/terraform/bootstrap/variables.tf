@@ -29,7 +29,7 @@ variable "create_projects" {
 }
 
 variable "environments" {
-  description = "One GCP project per environment: budget alert in USD and the only branch that may change it."
+  description = "One GCP project per environment: budget alert in budget_currency and the only branch that may change it."
   type = map(object({
     project_id = string
     budget_usd = number
@@ -41,4 +41,10 @@ variable "region" {
   description = "Region for the state bucket. Matches the API region."
   type        = string
   default     = "us-east1"
+}
+
+variable "budget_currency" {
+  description = "Currency of the billing account (budgets must match it), e.g. USD or ILS."
+  type        = string
+  default     = "USD"
 }
