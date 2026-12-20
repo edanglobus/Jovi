@@ -755,3 +755,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [db] (#510) a finish function the API shows as given up after N minutes must refuse a late finish too -> same give-up time in the finishing SQL, with a test and a comment naming the shared constant
 - 2026-12-20 [db] (#510) `business_isolation.sql` test 9 compares a sorted array of jovi_api definer functions -> insert a new one alphabetically
 - 2026-12-20 [db] (#510) queue items have no park hook, so a parked item leaves its module row unfinished with whatever personal data it holds -> add a give-up sweep (pg_cron) for such rows
+- 2026-12-20 [docs] (#516) `prettier --write` on spec markdown indents list continuations 5 spaces, Biome wants 6 and pre-push fails -> format spec `.md` with `pnpm exec biome format --write`, never prettier
+- 2026-12-20 [web] (#516) the team drawer's action checks need the shown business's own actions, not any business's -> `useTeam` returns `actions` for the shown business and hooks take them as an argument (B282 `canErase`)
+- 2026-12-20 [web] (#530) words moved down to `features/ui` kept a feature key (`newJob.priceRange`) -> rename the i18n key to `ui.*` in the same move (`ui.priceRange`)
+- 2026-12-20 [db] (#530) `pnpm test:db` fails at config load without `TEST_DATABASE_URL` -> set it to `postgres:///postgres?host=/var/run/postgresql` for a local superuser run
+- 2026-12-20 [ci] (#516) `visual` failed on `playwright install --with-deps` with an apt 403 from packages.microsoft.com: runner flake -> `rerun-failed-jobs`, no code change
