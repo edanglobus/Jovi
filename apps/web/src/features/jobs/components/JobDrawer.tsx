@@ -28,6 +28,7 @@ import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
 import { UrgentMark } from "./JobsTable";
+import { PartsConfirmDialog } from "./PartsConfirmDialog";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -304,6 +305,7 @@ export function JobDrawer({
           <Detail job={job} detail={detail} timeZone={timeZone} />
         </div>
       </Drawer>
+      <PartsConfirmDialog correction={correction} />
       {cancel ? (
         <CancelDialog
           cancel={cancel}
