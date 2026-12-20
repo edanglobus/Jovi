@@ -79,6 +79,7 @@ function viewAnswer(params: readonly unknown[]) {
     tech_percent: 35,
     business_percent: 40,
     job_percent: jobPercent,
+    job_type_percent: null,
   };
 }
 

@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent). Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -43,6 +43,7 @@ import { getFreeTechs } from "./application/get-free-techs";
 import { getJobDetail } from "./application/get-job-detail";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
+import { listJobTypePercents } from "./application/list-job-type-percents";
 import { moveStatus } from "./application/move-status";
 import { placeLookup } from "./application/place-lookup";
 import { previewJobPercent } from "./application/preview-job-percent";
@@ -50,6 +51,7 @@ import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
 import { setJobPercent } from "./application/set-job-percent";
+import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
 
 export type { JobTypesRepo };
@@ -81,6 +83,8 @@ export function createJobsModule(deps: {
     addJobType: addJobType({ jobTypes }),
     editJobType: editJobType({ jobTypes }),
     archiveJobType: archiveJobType({ jobTypes }),
+    listJobTypePercents: listJobTypePercents({ jobTypes }),
+    setJobTypePercent: setJobTypePercent({ jobTypes }),
     createJob: createJob({ jobs, places }),
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),

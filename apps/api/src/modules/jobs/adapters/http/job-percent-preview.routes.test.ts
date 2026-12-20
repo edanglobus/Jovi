@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): GET
 // /v1/jobs/{jobId}/percent-preview through createApp().request() on a fake database.
 // Assumed database answer (one read, params [businessId, jobId], `select ... as answer`):
-//   { outcome: "ready", job_percent, tech_percent (the tech's own, null: none), business_percent,
+//   { outcome: "ready", job_percent, job_type_percent (B298), tech_percent (the tech's own, null: none), business_percent,
 //     tech_name, quoted_price_cents, parts_cents } | { outcome: "not_found" | "illegal" }
 // The fake answers by job id, whatever the function is called.
 import type { ApiError } from "@jovi/shared";
@@ -28,6 +28,8 @@ const CANCELED_JOB = "0193b6a0-7c00-7000-8000-0000000000c8";
 const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
 const REMOVED_JOB = "0193b6a0-7c00-7000-8000-0000000000ca";
 const PARTS_JOB = "0193b6a0-7c00-7000-8000-0000000000cb";
+/** B298: Dani at 30%, the job's type at 40% (job_type_percent). */
+const TYPE_JOB = "0193b6a0-7c00-7000-8000-0000000000cc";
 
 const callers: Record<string, Caller> = {
   owner: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "job.view_all"] } },
@@ -39,6 +41,7 @@ const callers: Record<string, Caller> = {
 const ready = (parts: Record<string, unknown> = {}) => ({
   outcome: "ready",
   job_percent: null,
+  job_type_percent: null,
   tech_percent: 40,
   business_percent: 35,
   tech_name: "Dani",
@@ -55,6 +58,7 @@ const answers: Record<string, unknown> = {
   [CHEAP_JOB]: ready({ quoted_price_cents: 199 }),
   [NO_PRICE_JOB]: ready({ quoted_price_cents: null }),
   [PARTS_JOB]: ready({ parts_cents: 2000 }),
+  [TYPE_JOB]: ready({ tech_percent: 30, job_type_percent: 40 }),
   [DONE_JOB]: { outcome: "illegal" },
   [CANCELED_JOB]: { outcome: "illegal" },
   [MISSING_JOB]: { outcome: "not_found" },
@@ -300,5 +304,18 @@ describe("percent preview permissions", () => {
 
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("no_business");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298): jobs.job_percent_peek also answers
+// job_type_percent.
+describe("GET /v1/jobs/{jobId}/percent-preview with a job type percent", () => {
+  it("Given an open job of a type with 40%, tech 30%, no job percent, when the owner asks `previewJobPercent`, then `followPercent` is 40 and `percent` is 40", async () => {
+    const { get } = setup();
+
+    const response = await get(TYPE_JOB);
+
+    expect(response.status).toBe(200);
+    expect(await previewOf(response)).toMatchObject({ followPercent: 40, percent: 40 });
   });
 });

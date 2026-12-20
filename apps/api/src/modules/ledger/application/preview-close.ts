@@ -39,8 +39,9 @@ export const previewClose =
       return err(view.outcome === "not_found" ? "not_found" : "illegal_status_change");
     }
     const techPercent = pickSplitPercent({
-      ...(view.jobPercent === null ? {} : { job: view.jobPercent }),
-      ...(view.techPercent === null ? {} : { tech: view.techPercent }),
+      job: view.jobPercent,
+      jobType: view.jobTypePercent,
+      tech: view.techPercent,
       business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
     });
     const split = splitPartLines({

@@ -117,7 +117,7 @@ describe("broad rate cap in the contract (B178)", () => {
 
 // Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
 describe("revalidate in the OpenAPI document (B179)", () => {
-  it("Given the OpenAPI document, when it is built, then exactly those three list `If-None-Match` and a 304 answer", () => {
+  it("Given the OpenAPI document, when it is built, then exactly those four (B298 adds `listJobTypePercents`) list `If-None-Match` and a 304 answer", () => {
     const doc: Json = buildOpenApi(apiRoutes);
     const operations = Object.entries(doc.paths as Record<string, Record<string, Json>>).flatMap(
       ([, methods]) => Object.values(methods),
@@ -135,9 +135,10 @@ describe("revalidate in the OpenAPI document (B179)", () => {
 
     expect(revalidating.map((operation) => operation.operationId).sort()).toEqual([
       "getBusinessDetails",
+      "listJobTypePercents",
       "listJobTypes",
       "listMembers",
     ]);
-    expect(withEither).toHaveLength(3);
+    expect(withEither).toHaveLength(4);
   });
 });

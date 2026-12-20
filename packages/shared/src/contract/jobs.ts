@@ -1646,6 +1646,8 @@ export const jobRoutes = [
   addJobType,
   editJobType,
   archiveJobType,
+  listJobTypePercents,
+  setJobTypePercent,
   createJob,
   moveJobStatus,
   closeJob,

@@ -163,7 +163,8 @@ select pg_temp.as_owner();
 select is(
   array[(select answer from ann_preview), pg_temp.traces()],
   array[jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
-                           'tech_percent', 30, 'business_percent', 40, 'job_percent', null),
+                           'tech_percent', 30, 'business_percent', 40, 'job_percent', null,
+                     'job_type_percent', null),
         (select traces from before_preview)],
   'Given the tech''s arrived job, when `ledger.close_preview_view` runs, then it answers ready with the tech and the percents, and writes nothing'
 );
@@ -196,7 +197,8 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000090a0');
 select is(
   pg_temp.preview('c1'),
   jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
-                     'tech_percent', 30, 'business_percent', 40, 'job_percent', null),
+                     'tech_percent', 30, 'business_percent', 40, 'job_percent', null,
+                     'job_type_percent', null),
   'Given the owner and a tech''s arrived job, when the owner asks for the preview, then it uses that tech''s percent'
 );
 

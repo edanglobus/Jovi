@@ -17,7 +17,7 @@ default 35%, tech percent 30%, job type percent 40%, unless the line says otherw
 - [ ] Given a job type with 40%, when the owner sets null, then the answer and the list show null
 - [ ] Given a job type with 40%, when the owner sets 40 again, then the answer is the same and no row or audit row is written
 - [ ] Given a job type that jobs use, when the owner sets its percent, then the job type keeps its id and `listJobTypes` shows no new version
-- [ ] Given a percent of 37.5, 101, -1, "40" or no `techPercent` field, when the owner sets it, then 400 `validation_failed` and nothing changes
+- [ ] Given a percent of 37.5, 101, -1, "40" or no `techPercent` field, when the owner sets it, then 400 `validation_failed` and nothing changes (the database answers `invalid_percent` for 101 and -1)
 - [ ] Given an archived job type, or one replaced by a newer version, or a missing id, when the owner sets its percent, then 404 `not_found`
 - [ ] Given live, archived and replaced job types, when the owner lists percents, then only live ones come, in `listJobTypes` order, null where none is set
 - [ ] Given a job type with 40%, when a member reads `listJobTypes`, then no percent is in the answer
@@ -27,7 +27,7 @@ default 35%, tech percent 30%, job type percent 40%, unless the line says otherw
 
 ## Close and previews use the order
 
-- [ ] Given an open job of a type with 40%, tech 30%, no job percent, when it closes done at $200 with $40 parts paid by the business, then the tech gets $64, the business $96, and the close saves percent 40
+- [ ] Given an open job of a type with 40%, tech 30%, no job percent, when it closes done at $200 with $40 parts paid by the business, then the tech gets $64, the business $136 ($96 of the split plus its $40 parts back), and the close saves percent 40
 - [ ] Given job percent 50% on a job of a type with 40%, when it closes, then the close uses 50
 - [ ] Given a job of a type with no percent, tech 30%, when it closes, then the close uses 30 (today's behavior)
 - [ ] Given a job made before its type was renamed, and then 45% set on the new version, when the job closes, then the close uses 45

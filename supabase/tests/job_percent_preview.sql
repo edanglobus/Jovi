@@ -122,21 +122,24 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000187a0');
 select is(
   pg_temp.peek('c1'),
   jsonb_build_object('outcome', 'ready', 'job_percent', 40, 'tech_percent', 35,
-    'business_percent', 40, 'tech_name', 'Ann', 'quoted_price_cents', 18000, 'parts_cents', 2000),
+    'business_percent', 40, 'tech_name', 'Ann', 'quoted_price_cents', 18000, 'parts_cents', 2000,
+    'job_type_percent', null),
   'Given an open job at 40% with a quoted price and parts, when jobs.job_percent_peek is read, then it answers the job, tech and business percents, the tech name, the price and the parts'
 );
 
 select is(
   pg_temp.peek('c2') - 'outcome',
   jsonb_build_object('job_percent', null, 'tech_percent', 35, 'business_percent', 40,
-    'tech_name', 'Ann', 'quoted_price_cents', null, 'parts_cents', 0),
+    'tech_name', 'Ann', 'quoted_price_cents', null, 'parts_cents', 0,
+    'job_type_percent', null),
   'Given an open job with no percent, price or parts, when it is peeked, then they read null and 0'
 );
 
 select is(
   pg_temp.peek('c5') - 'outcome',
   jsonb_build_object('job_percent', null, 'tech_percent', null, 'business_percent', 40,
-    'tech_name', null, 'quoted_price_cents', null, 'parts_cents', 0),
+    'tech_name', null, 'quoted_price_cents', null, 'parts_cents', 0,
+    'job_type_percent', null),
   'Given a job with no tech, when it is peeked, then the tech percent and name are null and the business default is read'
 );
 

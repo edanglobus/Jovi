@@ -58,7 +58,7 @@ after `20261220180100`).
 - `jobs.set_job_type_percent(business, job_type, percent smallint)`: `team.manage` checked live
   (42501 otherwise, also for another business); locks the row; answers `changed {job_type_id,
   name, tech_percent}` | `not_found` (missing, other business, archived, or replaced by a newer
-  version). Same value: no update
+  version) | `invalid_percent` (not 0-100, like `jobs.set_job_percent`). Same value: no update
 - `jobs.job_type_percents(business)`: `team.manage` live; live types (`deleted_at is null`) in the
   same order as `list_job_types`; answers `[{job_type_id, name, tech_percent}]`
 - `jobs.edit_job_type` again (from `20261215214000_edit_job_types.sql`): the new version gets the
