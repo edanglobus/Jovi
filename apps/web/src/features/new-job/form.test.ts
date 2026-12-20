@@ -2,6 +2,7 @@
 // The drawer's rules as plain data; the drawer test checks them on screen.
 import type { CustomerLookup, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { priceRangeText } from "../ui";
 import {
   asDraft,
   draftLength,
@@ -133,6 +134,16 @@ describe("New job form (F1)", () => {
     expect(body.quotedPriceCents).toBe(15000);
     expect(problems.quotedPriceCents).toBe("priceInvalid");
     expect(problemText("priceInvalid")).toBe("Enter an amount like 150 or 150.50.");
+  });
+
+  // Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310)
+  it("Given the new job form, when a job type with a range is picked, then the empty Price box still shows `$95 to $185` (same words from `features/ui`)", () => {
+    const shared = priceRangeText(9500, 18500);
+
+    const placeholder = pricePlaceholder(acType);
+
+    expect(placeholder).toBe("$95 to $185");
+    expect(placeholder).toBe(shared);
   });
 
   it("Given an email is typed, when the job is sent, then it goes as customerEmail; left empty, none is sent", () => {

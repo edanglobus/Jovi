@@ -86,8 +86,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
-  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price, Tech share
-  `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
+  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price: the quote, else the job type's range from `priceRangeText`, B310;
+  Tech share `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
   `previewJobPercent` read keyed under `["jobs"]`; Change opens "Tech share for this job"
   (`ShareChoice` from `features/ui`, `PercentStepper`), the footer becomes Cancel + Save share
   (`setJobPercent`, null = Business default); a 409 or 404 closes it with a banner and reads
@@ -167,7 +167,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team keeps its own copy until PR #516), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team keeps its own copy until PR #516), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

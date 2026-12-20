@@ -967,3 +967,24 @@ describe("getJobDetail contract (B297)", () => {
     expect(declineReads).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310)
+describe("getJobDetail contract (B310)", () => {
+  it("Given the contract, when a job detail is parsed, then `jobType` needs `priceMinCents` and `priceMaxCents`, each a whole number or null", () => {
+    const jobType = getJobDetail.response.schema.shape.job.shape.jobType;
+    const ranged = { name: "Car lockout", icon: "car", priceMinCents: 18000, priceMaxCents: 42000 };
+    const empty = { ...ranged, priceMinCents: null, priceMaxCents: null };
+
+    const parsed = [jobType.parse(ranged), jobType.parse(empty)];
+    const missing = jobType.safeParse({ name: "Car lockout", icon: "car" }).success;
+    const halfMissing = jobType.safeParse({ ...ranged, priceMaxCents: undefined }).success;
+    const notWhole = jobType.safeParse({ ...ranged, priceMinCents: 180.5 }).success;
+    const notNumber = jobType.safeParse({ ...ranged, priceMaxCents: "420" }).success;
+
+    expect(parsed).toEqual([ranged, empty]);
+    expect(missing).toBe(false);
+    expect(halfMissing).toBe(false);
+    expect(notWhole).toBe(false);
+    expect(notNumber).toBe(false);
+  });
+});
