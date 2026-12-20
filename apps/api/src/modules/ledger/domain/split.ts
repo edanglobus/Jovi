@@ -23,13 +23,17 @@ export interface JobSplit {
  */
 export type SplitError = "amount_not_cents" | "amount_negative" | "percent_invalid";
 
-/** The job percent beats the tech percent, which beats the business default. splitJob checks the result. */
+/**
+ * The job percent beats the job type percent (B298), then the tech percent, then the business
+ * default. Null or missing falls through; 0 is a percent. splitJob checks the result.
+ */
 export function pickSplitPercent(percents: {
-  job?: number;
-  tech?: number;
+  job?: number | null;
+  jobType?: number | null;
+  tech?: number | null;
   business: number;
 }): number {
-  return percents.job ?? percents.tech ?? percents.business;
+  return percents.job ?? percents.jobType ?? percents.tech ?? percents.business;
 }
 
 /**

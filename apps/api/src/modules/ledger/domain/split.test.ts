@@ -284,3 +284,37 @@ describe("the F4 close example", () => {
     expect(balanceChange(split, "business")).toBe(9600);
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298, Edan #485): job, then job type,
+// then tech, then business default.
+describe("pickSplitPercent with a job type percent", () => {
+  it("Given job 50%, job type 40%, tech 30% and default 35%, when the percent is picked, then it is 50", () => {
+    const percent = pickSplitPercent({ job: 50, jobType: 40, tech: 30, business: 35 });
+
+    expect(percent).toBe(50);
+  });
+
+  it("Given no job percent, job type 40% and tech 30%, when the percent is picked, then it is 40", () => {
+    const percent = pickSplitPercent({ jobType: 40, tech: 30, business: 35 });
+
+    expect(percent).toBe(40);
+  });
+
+  it("Given no job percent, no job type percent and tech 30%, when the percent is picked, then it is 30", () => {
+    const percent = pickSplitPercent({ tech: 30, business: 35 });
+
+    expect(percent).toBe(30);
+  });
+
+  it("Given no job, job type or tech percent, when the percent is picked, then it is the business default", () => {
+    const percent = pickSplitPercent({ business: 35 });
+
+    expect(percent).toBe(35);
+  });
+
+  it("Given job type 0% and tech 30%, when the percent is picked, then it is 0 (0 is a percent, only null falls through)", () => {
+    const percent = pickSplitPercent({ jobType: 0, tech: 30, business: 35 });
+
+    expect(percent).toBe(0);
+  });
+});

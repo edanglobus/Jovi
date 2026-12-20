@@ -31,7 +31,13 @@ function countingOutbox() {
   return { outbox: { deliverDue: async (limit?: number) => void limits.push(limit) }, limits };
 }
 
-const ann: CloseView = { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null };
+const ann: CloseView = {
+  techId: ANN,
+  techPercent: 35,
+  businessPercent: 40,
+  jobPercent: null,
+  jobTypePercent: null,
+};
 const once = { key: KEY, requestHash: "a".repeat(64) };
 const done = (change: Partial<CloseJobInput> = {}): CloseJobInput =>
   ({
@@ -91,6 +97,7 @@ describe("closeJob", () => {
       techPercent: null,
       businessPercent: 40,
       jobPercent: null,
+      jobTypePercent: null,
     });
     await closeJob({ closes: business.closes, outbox: quietOutbox })(
       ANN,
@@ -102,6 +109,7 @@ describe("closeJob", () => {
       techPercent: null,
       businessPercent: null,
       jobPercent: null,
+      jobTypePercent: null,
     });
     await closeJob({ closes: fallback.closes, outbox: quietOutbox })(
       ANN,
@@ -214,7 +222,13 @@ describe("closeJob", () => {
   });
 
   it("Given a tech with no own percent, a default of 30% and a job at 0%, when the job is closed for $100, then the tech share is $0 and the business share $100", async () => {
-    const view = { techId: ANN, techPercent: null, businessPercent: 30, jobPercent: 0 };
+    const view = {
+      techId: ANN,
+      techPercent: null,
+      businessPercent: 30,
+      jobPercent: 0,
+      jobTypePercent: null,
+    };
     const { closes, writes } = fakeRepo(view);
     await closeJob({ closes, outbox: quietOutbox })(
       ANN,
@@ -256,6 +270,7 @@ describe("closeJob", () => {
       techPercent: null,
       businessPercent: 40,
       jobPercent: null,
+      jobTypePercent: null,
     });
     await closeJob({ closes: byDefault.closes, outbox: quietOutbox })(
       ANN,
@@ -286,5 +301,77 @@ describe("closeJob", () => {
 
     expect(closedDone.limits).toEqual([5]);
     expect(others.limits).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298). CloseView gains jobTypePercent:
+// the percent of the newest version of the job's type, read at close (jobs.close_view).
+describe("closeJob with a job type percent", () => {
+  /** Ann at 30%, the business default 35%, no job percent, a job type at 40%. */
+  const typed: CloseView = {
+    techId: ANN,
+    techPercent: 30,
+    businessPercent: 35,
+    jobPercent: null,
+    jobTypePercent: 40,
+  } as CloseView;
+  const close = async (view: CloseView, input: CloseJobInput) => {
+    const { closes, writes } = fakeRepo(view);
+    await closeJob({ closes, outbox: quietOutbox })(ANN, input, once);
+    return writes[0];
+  };
+
+  it("Given an open job of a type with 40%, tech 30%, no job percent, when it closes done at $200 with $40 parts paid by the business, then the tech gets $64, the business $136 ($96 of the split plus its $40 parts back), and the close saves percent 40", async () => {
+    const parts = [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "business" as const }];
+
+    const write = await close(typed, done({ parts, paymentMethod: "card" }));
+
+    // 40% of the $160 left: $64 to the tech; the business keeps $96 plus its $40 parts back.
+    expect(write).toMatchObject({
+      money: { techPercent: 40, techShareCents: 6400, businessShareCents: 13600 },
+    });
+  });
+
+  it("Given job percent 50% on a job of a type with 40%, when it closes, then the close uses 50", async () => {
+    const write = await close({ ...typed, jobPercent: 50 }, done({ parts: [] }));
+
+    expect(write).toMatchObject({ money: { techPercent: 50, techShareCents: 10000 } });
+  });
+
+  it("Given a job of a type with no percent, tech 30%, when it closes, then the close uses 30 (today's behavior)", async () => {
+    const write = await close({ ...typed, jobTypePercent: null } as CloseView, done({ parts: [] }));
+
+    expect(write).toMatchObject({ money: { techPercent: 30, techShareCents: 6000 } });
+  });
+
+  it("Given a type with 33%, when a job closes done at $100.01 with no parts, then the tech gets $33.00 (rounds toward zero) and the business $67.01", async () => {
+    const write = await close(
+      { ...typed, jobTypePercent: 33 } as CloseView,
+      done({ amountCents: 10001, parts: [] }),
+    );
+
+    expect(write).toMatchObject({
+      money: { techPercent: 33, techShareCents: 3300, businessShareCents: 6701 },
+    });
+  });
+
+  it("Given a type with 35% and the tech paid $50 parts on a $40 job, when it closes, then the parts are paid back and the $10 loss is shared at 35% as V0 acceptance F4 says", async () => {
+    const parts = [{ name: "Lock", quantity: 1, costCents: 5000, paidBy: "tech" as const }];
+
+    const write = await close(
+      { ...typed, techPercent: 30, jobTypePercent: 35 } as CloseView,
+      done({ amountCents: 4000, parts, confirmPartsAboveAmount: true }),
+    );
+
+    // $50 back to the tech, less 35% of the $10 loss: $46.50; the business -$6.50.
+    expect(write).toMatchObject({
+      money: { techPercent: 35, techShareCents: 4650, businessShareCents: -650 },
+    });
+  });
+
+  it("Given a tech closing their own job of a type with 40%, when the close runs, then it uses 40 (the definer close reads the percent; the tech needs no `team.manage`)", async () => {
+    const write = await close(typed, done({ parts: [] }));
+
+    expect(write).toMatchObject({ money: { techPercent: 40, techShareCents: 8000 } });
   });
 });

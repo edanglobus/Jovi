@@ -482,6 +482,6 @@ it after 30 days without reminders.
 - Biggest daily pain of the pilot owner? Lead sources (phone, Google Ads / LSA, Yelp, lead
   companies)? Auto-import leads in V1?
 - Does the owner also do jobs (needs the tech view too)?
-- How and how often is settling done today? Is the percent fixed per tech or per job type?
+- How and how often is settling done today? Is the percent fixed per tech or per job type? (Answered on #485: both. Order: job, job type, tech, business default; B298)
 - WhatsApp Business number? Do customers answer WhatsApp or only SMS?
 - Written quote needed, or a receipt at the end is enough?

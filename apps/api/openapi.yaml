@@ -4972,6 +4972,256 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/job-types/percents:
+    get:
+      operationId: listJobTypePercents
+      summary:
+        Each live job type's default tech percent, in pack order (listJobTypes order). For those
+        who set split percents
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  percents:
+                    maxItems: 200
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        jobTypeId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        techPercent:
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 100
+                            - type: "null"
+                          description:
+                            "Whole percent 0-100 for the tech on jobs of this type; beats the tech's and the
+                            business default, the job percent beats it. null: not set"
+                      required:
+                        - jobTypeId
+                        - name
+                        - techPercent
+                      additionalProperties: false
+                required:
+                  - percents
+                additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/job-types/{jobTypeId}/percent:
+    put:
+      operationId: setJobTypePercent
+      summary:
+        Set a job type's default tech percent, or null to clear it. The same job type id stays (no
+        new version). It counts for jobs closed after the change only; closed jobs and their ledger
+        lines keep their percent. Sending it again answers the same
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: jobTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                techPercent:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 100
+                    - type: "null"
+                  description:
+                    "Whole percent 0-100 for the tech on jobs of this type; beats the tech's and the
+                    business default, the job percent beats it. null: not set"
+              required:
+                - businessId
+                - techPercent
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  percent:
+                    type: object
+                    properties:
+                      jobTypeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      name:
+                        type: string
+                      techPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: "null"
+                        description:
+                          "Whole percent 0-100 for the tech on jobs of this type; beats the tech's and the
+                          business default, the job percent beats it. null: not set"
+                    required:
+                      - jobTypeId
+                      - name
+                      - techPercent
+                    additionalProperties: false
+                required:
+                  - percent
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or the job type is missing, archived or
+            in another business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs:
     post:
       operationId: createJob
@@ -6578,8 +6828,9 @@ paths:
     put:
       operationId: setJobPercent
       summary:
-        Set the split percent of one open job (owner), or null to follow the tech's percent or the
-        business default. The close uses it. Sending it again answers the same
+        Set the split percent of one open job (owner), or null to follow the job type's percent,
+        else the tech's, else the business default. The close uses it. Sending it again answers the
+        same
       tags:
         - jobs
       security:
@@ -6610,7 +6861,9 @@ paths:
                       minimum: 0
                       maximum: 100
                     - type: "null"
-                  description: Whole percent 0-100 for the tech; beats the tech's and the business default
+                  description:
+                    Whole percent 0-100 for the tech; beats the job type's, the tech's and the business
+                    default
               required:
                 - businessId
                 - jobPercent
@@ -6639,7 +6892,9 @@ paths:
                             minimum: 0
                             maximum: 100
                           - type: "null"
-                        description: Whole percent 0-100 for the tech; beats the tech's and the business default
+                        description:
+                          Whole percent 0-100 for the tech; beats the job type's, the tech's and the business
+                          default
                     required:
                       - businessId
                       - jobId
@@ -6773,7 +7028,9 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: "What the close uses without a job percent: the tech's percent, else the default"
+                        description:
+                          "What the close uses without a job percent: the job type's percent, else the tech's,
+                          else the default"
                       techName:
                         description: "null: no tech yet"
                         type:
@@ -7552,8 +7809,8 @@ paths:
                             maximum: 100
                           - type: "null"
                         description:
-                          "The owner's percent for this job; null: the tech's percent or the business default
-                          counts"
+                          "The owner's percent for this job; null: the job type's, the tech's or the business
+                          default counts"
                       customer:
                         anyOf:
                           - type: object

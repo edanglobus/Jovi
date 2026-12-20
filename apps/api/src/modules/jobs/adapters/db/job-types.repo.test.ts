@@ -62,3 +62,61 @@ describe("job types repo list", () => {
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298): the repo gains percents and
+// setPercent over jobs.job_type_percents and jobs.set_job_type_percent.
+describe("job types repo percents", () => {
+  const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+
+  it("Given live, archived and replaced job types, when the owner lists percents, then only live ones come, in `listJobTypes` order, null where none is set", async () => {
+    const db = createFakeDb(() => [
+      {
+        answer: [
+          { job_type_id: TYPE, name: "Car lockout", tech_percent: 40 },
+          { job_type_id: rekey.id, name: "Rekey", tech_percent: null },
+        ],
+      },
+    ]);
+
+    const percents = await createJobTypesRepo(db).percents(OLIVE, BUSINESS);
+
+    expect(percents).toEqual([
+      { jobTypeId: TYPE, name: "Car lockout", techPercent: 40 },
+      { jobTypeId: rekey.id, name: "Rekey", techPercent: null },
+    ]);
+    expect(db.calls).toEqual([
+      expect.objectContaining({
+        userId: OLIVE,
+        text: "select jobs.job_type_percents($1) as answer",
+        params: [BUSINESS],
+      }),
+    ]);
+  });
+
+  it("Given an owner and a live job type, when they set its percent to 40, then the answer is `{ jobTypeId, name, techPercent: 40 }` and `listJobTypePercents` shows 40 for it", async () => {
+    const db = createFakeDb(() => [
+      { answer: { outcome: "changed", job_type_id: TYPE, name: "Car lockout", tech_percent: 40 } },
+    ]);
+
+    const answer = await createJobTypesRepo(db).setPercent(OLIVE, BUSINESS, TYPE, 40);
+
+    expect(answer).toEqual({
+      outcome: "changed",
+      percent: { jobTypeId: TYPE, name: "Car lockout", techPercent: 40 },
+    });
+    expect(db.calls[0]).toMatchObject({
+      userId: OLIVE,
+      text: "select jobs.set_job_type_percent($1, $2, $3::smallint) as answer",
+      params: [BUSINESS, TYPE, 40],
+    });
+  });
+
+  it("Given an archived job type, or one replaced by a newer version, or a missing id, when the owner sets its percent, then 404 `not_found`", async () => {
+    const db = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
+
+    const answer = await createJobTypesRepo(db).setPercent(OLIVE, BUSINESS, TYPE, null);
+
+    expect(answer).toEqual({ outcome: "not_found" });
+    expect(db.calls[0]?.params).toEqual([BUSINESS, TYPE, null]);
+  });
+});

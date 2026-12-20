@@ -72,6 +72,8 @@ export type PreviewViewOutcome =
       techPercent: number | null;
       businessPercent: number | null;
       jobPercent: number | null;
+      /** The newest version of the job's type (B298); beats the tech's percent. */
+      jobTypePercent: number | null;
     }
   | { outcome: "not_found" | "illegal" };
 
