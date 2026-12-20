@@ -5,16 +5,18 @@ import {
   StorageRefused,
   type StorageRemover,
   StorageUnavailable,
+  type StorageWriter,
   UPLOAD_LINK_SECONDS,
 } from "./port";
 
 export type FakeStorageCall =
   | { op: "signUpload"; bucket: string; path: string; accessToken: string }
   | { op: "signRead"; bucket: string; path: string; accessToken: string; seconds: number }
-  | { op: "remove"; bucket: string; paths: string[] };
+  | { op: "remove"; bucket: string; paths: string[] }
+  | { op: "put"; bucket: string; path: string; bytes: Uint8Array; mimeType: string };
 
-/** Both ports in one fake, so a test sees every call in one list. */
-export interface FakeFileStorage extends FileStorage, StorageRemover {
+/** Every port in one fake, so a test sees every call in one list. */
+export interface FakeFileStorage extends FileStorage, StorageRemover, StorageWriter {
   calls: FakeStorageCall[];
   /** Set to act out Storage saying no or being down; undefined signs again. */
   fail: "refused" | "unavailable" | undefined;
@@ -43,6 +45,10 @@ export function createFakeFileStorage(): FakeFileStorage {
     async remove({ bucket, paths }) {
       storage.calls.push({ op: "remove", bucket, paths: [...paths] });
       failIfSet("remove");
+    },
+    async put({ bucket, path, bytes, mimeType }) {
+      storage.calls.push({ op: "put", bucket, path, bytes, mimeType });
+      failIfSet("put");
     },
   };
   const failIfSet = (step: string) => {

@@ -22,6 +22,7 @@ function note(over: Partial<ListedNotification> = {}): ListedNotification {
     jobTitle: "Lockout",
     jobNumber: null,
     amountCents: null,
+    exportId: null,
     ...over,
   };
 }

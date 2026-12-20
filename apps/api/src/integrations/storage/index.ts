@@ -1,12 +1,20 @@
 // Public API of the storage integration (B170). Pick the adapter from config, nowhere else.
 import type { Config } from "../../platform/config";
 import { createFakeFileStorage } from "./fake";
-import type { FileStorage, StorageRemover } from "./port";
-import { createSupabaseFileStorage, createSupabaseStorageRemover } from "./supabase";
-import { createUnavailableFileStorage, createUnavailableStorageRemover } from "./unavailable";
+import type { FileStorage, StorageRemover, StorageWriter } from "./port";
+import {
+  createSupabaseFileStorage,
+  createSupabaseStorageRemover,
+  createSupabaseStorageWriter,
+} from "./supabase";
+import {
+  createUnavailableFileStorage,
+  createUnavailableStorageRemover,
+  createUnavailableStorageWriter,
+} from "./unavailable";
 
 export type { FakeFileStorage, FakeStorageCall } from "./fake";
-export type { FileStorage, SignedLink, StorageRemover } from "./port";
+export type { FileStorage, SignedLink, StorageRemover, StorageWriter } from "./port";
 export { StorageRefused, StorageUnavailable } from "./port";
 export { createFakeFileStorage, createSupabaseFileStorage, createSupabaseStorageRemover };
 
@@ -47,6 +55,26 @@ export function createStorageRemover(
   }
   if (!config.SUPABASE_URL) throw new Error("STORAGE_PROVIDER=supabase needs SUPABASE_URL");
   return createSupabaseStorageRemover({
+    url: config.SUPABASE_URL,
+    secretKey: config.SUPABASE_SECRET_KEY,
+    fetch: deps.fetch ?? globalThis.fetch,
+  });
+}
+
+/**
+ * The writer with the secret key, for the export queue handler only (B173, ADR 0015); never
+ * give it to request-path code. Same provider choice as createFileStorage.
+ */
+export function createStorageWriter(
+  config: Config,
+  deps: { fetch?: typeof globalThis.fetch } = {},
+): StorageWriter {
+  if (config.STORAGE_PROVIDER !== "supabase") {
+    const cloud = config.APP_ENV === "staging" || config.APP_ENV === "prod";
+    return cloud ? createUnavailableStorageWriter() : createFakeFileStorage();
+  }
+  if (!config.SUPABASE_URL) throw new Error("STORAGE_PROVIDER=supabase needs SUPABASE_URL");
+  return createSupabaseStorageWriter({
     url: config.SUPABASE_URL,
     secretKey: config.SUPABASE_SECRET_KEY,
     fetch: deps.fetch ?? globalThis.fetch,

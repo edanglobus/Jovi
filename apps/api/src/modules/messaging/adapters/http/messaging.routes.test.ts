@@ -182,6 +182,7 @@ describe("GET /v1/notifications", () => {
       jobTitle: "Car lockout",
       jobNumber: null,
       amountCents: null,
+      exportId: null,
     });
     expect(page.nextCursor).not.toBeNull();
     expect(db.calls[0]?.params[0]).toBeNull();
@@ -225,6 +226,7 @@ describe("GET /v1/notifications", () => {
       jobTitle: null,
       jobNumber: null,
       amountCents: null,
+      exportId: null,
     });
   });
 
@@ -548,5 +550,55 @@ describe("sending job offers in quiet hours (B75)", () => {
     // notify_offers saves a center row for every picked tech; push false only skips the push.
     const saves = db.calls.filter((c) => c.text.includes("messaging.notify_offers"));
     expect(saves).toEqual([expect.objectContaining({ userId: OLIVE, params: [BUSINESS, JOB] })]);
+  });
+});
+
+// B173 acceptance "Notify the requester": the center list and the settings list.
+// Spec: agent-os/specs/2026-12-20-1910-large-export-queue
+describe("export_ready in the center", () => {
+  const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e7";
+
+  it("LE23. Given the requester lists notifications, when an `export_ready` row is there, then it has `exportId` set, and every other row has `exportId` null", async () => {
+    const rows = [
+      {
+        ...row(3, OLIVE),
+        category: "export_ready",
+        job_id: null,
+        job_title: null,
+        export_id: EXPORT,
+      },
+      { ...row(2, OLIVE), export_id: null },
+    ];
+    const { call } = setup({
+      answer: { notifications_page: () => ({ outcome: "ok", notifications: rows }) },
+    });
+
+    const response = await call("GET", "/v1/notifications?limit=2", "olive");
+
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as {
+      items: (ListedNotification & { exportId?: unknown })[];
+    };
+    expect(page.items.map((n) => [n.category, n.jobId, n.exportId])).toEqual([
+      ["export_ready", null, EXPORT],
+      ["job_offer", JOB, null],
+    ]);
+    for (const item of page.items) expect(() => listedNotificationSchema.parse(item)).not.toThrow();
+  });
+
+  it("LE24. Given the settings list, when it is read, then `export_ready` has no switch", async () => {
+    const { call } = setup();
+
+    const list = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`, "olive");
+    const put = await call("PUT", "/v1/notification-settings/export_ready", "olive", {
+      businessId: BUSINESS,
+      enabled: false,
+    });
+
+    expect(list.status).toBe(200);
+    const { settings } = (await list.json()) as { settings: NotificationSetting[] };
+    expect(settings.map((s) => s.category)).not.toContain("export_ready");
+    expect(put.status).toBe(400);
+    expect(listedNotificationSchema.shape).toHaveProperty("exportId");
   });
 });

@@ -28,6 +28,20 @@ export interface StorageRemover {
   remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
 }
 
+/**
+ * Saves a file the API built with the server's secret key (B173): only the export queue
+ * handler gets it, never the routes (ADR 0015). Same path again replaces the file.
+ */
+export interface StorageWriter {
+  put(input: {
+    bucket: string;
+    path: string;
+    bytes: Uint8Array;
+    mimeType: string;
+    signal?: AbortSignal;
+  }): Promise<void>;
+}
+
 /** How long Supabase keeps a signed upload link (not settable). */
 export const UPLOAD_LINK_SECONDS = 2 * 60 * 60;
 

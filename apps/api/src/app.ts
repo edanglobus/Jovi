@@ -12,11 +12,14 @@ import {
   createFakeFileStorage,
   type FileStorage,
   type StorageRemover,
+  type StorageWriter,
 } from "./integrations/storage";
 import {
+  analyticsQueueHandlers,
   createAnalyticsModule,
   mountArchiveRoutes,
   mountExportCompareRoutes,
+  mountExportQueueRoutes,
   mountExportRoutes,
   mountInsightsRoutes,
   mountSettleUpRoutes,
@@ -99,6 +102,8 @@ export interface AppDeps {
   storage?: FileStorage;
   /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
   storageRemover?: StorageRemover;
+  /** Not set: the fake. The secret-key writer, given only to the export queue handler (B173). */
+  storageWriter?: StorageWriter;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
   maps?: MapsProvider;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
@@ -143,6 +148,10 @@ function vendorPorts(deps: AppDeps, db: Db) {
     storageRemover: outsideTransaction(
       "storage remover",
       deps.storageRemover ?? createFakeFileStorage(),
+    ),
+    storageWriter: outsideTransaction(
+      "storage writer",
+      deps.storageWriter ?? createFakeFileStorage(),
     ),
     leakedPasswords: outsideTransaction(
       "leaked passwords",
@@ -196,8 +205,17 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  const { maps, sms, push, email, storage, storageRemover, sessions, leakedPasswords } =
-    vendorPorts(deps, db);
+  const {
+    maps,
+    sms,
+    push,
+    email,
+    storage,
+    storageRemover,
+    storageWriter,
+    sessions,
+    leakedPasswords,
+  } = vendorPorts(deps, db);
   // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
   const outbox = createOutboxDeliverer({
@@ -249,9 +267,11 @@ export function createApp(deps: AppDeps) {
     db,
     searchJobs: jobs.searchJobs,
     spreadsheet: deps.spreadsheet ?? createFakeSpreadsheetWriter(),
+    storage,
   });
   mountInsightsRoutes(app, analytics);
   mountExportRoutes(app, analytics);
+  mountExportQueueRoutes(app, analytics);
   mountArchiveRoutes(app, analytics);
   mountTechPayRoutes(app, analytics);
   mountExportCompareRoutes(app, analytics);
@@ -275,6 +295,7 @@ export function createApp(deps: AppDeps) {
     db,
     handlers: [
       ...messagingQueueHandlers(messaging),
+      ...analyticsQueueHandlers(analytics, { writer: storageWriter, logger: deps.logger }),
       createStorageCleanup({ db, remover: storageRemover, logger: deps.logger }),
     ],
     logger: deps.logger,

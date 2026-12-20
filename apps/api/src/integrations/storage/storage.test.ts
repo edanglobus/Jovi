@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake).
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../platform/config";
+import * as storageIntegration from "./index";
 import {
   createFakeFileStorage,
   createFileStorage,
@@ -438,6 +439,128 @@ describe("removing files", () => {
     );
 
     const error = await failureOf(storage.remove({ bucket: "exports", paths: EXPORT_PATHS }));
+
+    expect(error).toBeInstanceOf(StorageUnavailable);
+  });
+});
+
+// B173: the export handler saves the built file with the secret key (ADR 0015), through a port of
+// its own. Spec: agent-os/specs/2026-12-20-1910-large-export-queue
+describe("writing files (StorageWriter)", () => {
+  const SECRET_KEY = "sb_secret_fake_test_key";
+  const EXPORT_PATH =
+    "0193b6a0-7c00-7000-8000-00000000000a/0193b6a0-7c00-7000-8000-0000000000e1.xlsx";
+  const BYTES = new TextEncoder().encode("fake workbook");
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  type Writer = {
+    put(input: {
+      bucket: string;
+      path: string;
+      bytes: Uint8Array;
+      mimeType: string;
+      signal?: AbortSignal;
+    }): Promise<void>;
+  };
+  const factories = storageIntegration as unknown as Record<
+    string,
+    ((...args: unknown[]) => Writer) | undefined
+  >;
+  const config = (more: Record<string, string> = {}) =>
+    loadConfig({
+      ...required,
+      STORAGE_PROVIDER: "supabase",
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      SUPABASE_SECRET_KEY: SECRET_KEY,
+      ...more,
+    });
+  const writer = (answers: Record<string, Answer>) => {
+    const supabase = fakeSupabase(answers);
+    const make = factories.createStorageWriter;
+    if (!make) throw new Error("createStorageWriter is not exported from integrations/storage");
+    return { storage: make(config(), { fetch: supabase.fetch }), calls: supabase.calls };
+  };
+
+  it("given the Supabase adapter with a secret key, when `put` runs, then it sends `POST /storage/v1/object/<bucket>/<path>` with `x-upsert: true`, the mime type and the key as `apikey`", async () => {
+    const { storage, calls } = writer({
+      [`POST /storage/v1/object/exports/${EXPORT_PATH}`]: { status: 200, body: { Key: "x" } },
+    });
+
+    await storage.put({ bucket: "exports", path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.path).toBe(`/storage/v1/object/exports/${EXPORT_PATH}`);
+    expect(calls[0]?.headers.get("x-upsert")).toBe("true");
+    expect(calls[0]?.headers.get("content-type")).toBe(XLSX);
+    expect(calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
+  });
+
+  it.each(["imports", "job-media", "receipts", "exports2", ""])(
+    "given the Supabase adapter with a secret key, when `put` names bucket %j (not `exports`), then it throws `StorageRefused` and sends nothing (ADR 0015, approved #515)",
+    async (bucket) => {
+      const { storage, calls } = writer({
+        "POST /storage/v1/object/": { status: 200, body: { Key: "x" } },
+      });
+
+      const error = await failureOf(
+        storage.put({ bucket, path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX }),
+      );
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it.each([
+    [403, StorageRefused],
+    [503, StorageUnavailable],
+  ])(
+    "given the Supabase adapter answers %i, when `put` runs, then it throws `StorageRefused` or `StorageUnavailable` with no path, key or url in the message",
+    async (status, kind) => {
+      const { storage } = writer({
+        "POST /storage/v1/object/": { status, body: { message: `bad ${EXPORT_PATH}` } },
+      });
+
+      const error = await failureOf(
+        storage.put({ bucket: "exports", path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX }),
+      );
+
+      expect(error).toBeInstanceOf(kind);
+      const text = `${error.message} ${error.stack}`;
+      for (const secret of [EXPORT_PATH, SECRET_KEY, SUPABASE_URL]) {
+        expect(text).not.toContain(secret);
+      }
+    },
+  );
+
+  it('given the fake, when `put` runs, then the call is kept as `{ op: "put" }`, and with `fail` set it throws like the sign calls', async () => {
+    const storage = createFakeFileStorage() as unknown as Writer & {
+      calls: Record<string, unknown>[];
+      fail: "refused" | "unavailable" | undefined;
+    };
+
+    await storage.put({ bucket: "exports", path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX });
+    storage.fail = "unavailable";
+    const down = await failureOf(
+      storage.put({ bucket: "exports", path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX }),
+    );
+
+    expect(storage.calls[0]).toMatchObject({ op: "put", bucket: "exports", path: EXPORT_PATH });
+    expect(down).toBeInstanceOf(StorageUnavailable);
+  });
+
+  it("given APP_ENV staging and no STORAGE_PROVIDER, when `put` runs, then it throws `StorageUnavailable`", async () => {
+    const make = factories.createStorageWriter;
+    if (!make) throw new Error("createStorageWriter is not exported from integrations/storage");
+    const storage = make(
+      loadConfig({ ...required, APP_ENV: "staging", GOOGLE_MAPS_API_KEY: "maps-key" }),
+    );
+
+    const error = await failureOf(
+      storage.put({ bucket: "exports", path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX }),
+    );
 
     expect(error).toBeInstanceOf(StorageUnavailable);
   });
