@@ -15,9 +15,18 @@ export interface PlaceAddress {
   postalCode: string | null;
 }
 
+/** address (default): street addresses. business: establishments, for the review link (B295). */
+export type PlaceKind = "address" | "business";
+
+export interface SuggestInput {
+  text: string;
+  sessionToken: string;
+  kind?: PlaceKind | undefined;
+}
+
 export interface MapsProvider {
   /** At most 5. The session token groups one search and its pick for billing. */
-  suggest(input: { text: string; sessionToken: string }): Promise<AddressSuggestionResult[]>;
+  suggest(input: SuggestInput): Promise<AddressSuggestionResult[]>;
   /** null: the place is unknown. */
   resolve(input: { placeId: string; sessionToken: string }): Promise<PlaceAddress | null>;
 }

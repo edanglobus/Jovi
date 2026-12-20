@@ -91,11 +91,13 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
   }
 
   return {
-    async suggest({ text, sessionToken }) {
+    async suggest({ text, sessionToken, kind }) {
+      // B295: a business search asks for establishments, not street addresses.
+      const types = kind === "business" ? { includedPrimaryTypes: ["establishment"] } : {};
       const answer = await call(`${base}/places:autocomplete`, {
         method: "POST",
         headers: { "content-type": "application/json", "X-Goog-Api-Key": apiKey },
-        body: JSON.stringify({ input: text, sessionToken, includedRegionCodes: ["us"] }),
+        body: JSON.stringify({ input: text, sessionToken, includedRegionCodes: ["us"], ...types }),
       });
       if (!answer.ok) throw new MapsUnavailable(reasonFor(answer.status), answer.status);
       const body = await json<AutocompleteAnswer>(answer);

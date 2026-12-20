@@ -72,7 +72,8 @@ insert into identity.businesses (id, name, phone, time_zone, default_tech_percen
 create temp table fixture_steps (step text primary key, state text);
 insert into fixture_steps values
   ('place_ids', pg_temp.run(format(
-     'update identity.businesses set google_place_id = case id when %L then %L when %L then %L end
+     'update identity.businesses set google_place_id = case id when %L then %L when %L then %L end,
+              google_place_name = name
        where id in (%L, %L)',
      pg_temp.id('0a'), 'ChIJabc-123_x', pg_temp.id('0c'), 'ChIJgone_1',
      pg_temp.id('0a'), pg_temp.id('0c'))));
@@ -271,13 +272,13 @@ select is(
 );
 
 select is(
-  array[pg_temp.run(format('update identity.businesses set google_place_id = %L where id = %L',
+  array[pg_temp.run(format('update identity.businesses set google_place_id = %L, google_place_name = name where id = %L',
                            'ChIJ abc', pg_temp.id('0b'))),
-        pg_temp.run(format('update identity.businesses set google_place_id = %L where id = %L',
+        pg_temp.run(format('update identity.businesses set google_place_id = %L, google_place_name = name where id = %L',
                            'ChIJ/abc?x=1', pg_temp.id('0b'))),
-        pg_temp.run(format('update identity.businesses set google_place_id = %L where id = %L',
+        pg_temp.run(format('update identity.businesses set google_place_id = %L, google_place_name = name where id = %L',
                            '', pg_temp.id('0b'))),
-        pg_temp.run(format('update identity.businesses set google_place_id = %L where id = %L',
+        pg_temp.run(format('update identity.businesses set google_place_id = %L, google_place_name = name where id = %L',
                            repeat('a', 256), pg_temp.id('0b'))),
         (select state from fixture_steps where step = 'place_ids')],
   array['23514', '23514', '23514', '23514', 'ok'],
