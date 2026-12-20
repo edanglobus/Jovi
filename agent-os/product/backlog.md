@@ -308,6 +308,7 @@ conflict). New rows go at the bottom of this table.
 | B295 | Business details "Google review link": owner finds the business with Places and saves its Place ID; review email (B127) uses it, straight to Google, no star page (Edan #428). Yelp later                       | F6           | B127               | blocked | Design missing (Claude draws, Edan OK 12-20)                                       |
 | B296 | Web open job drawer: Tech share row with Change, like phone S.5; no source label, no percent at create (Edan #444)                                                                                              | Web, F4      | B187               | blocked | Design missing (Claude draws, Edan OK 12-20)                                       |
 | B297 | Resend offer: owner picks which techs get it; picked techs who already hold an open offer get the push again (Edan #397)                                                                                        | Web, F2      | B255               | blocked | Design missing (Claude draws, Edan OK 12-20)                                       |
+| B298 | Tech percent per job type: owner sets a default percent per job type; order job > job type > tech > business default; no Show to techs (Edan #485)                                                              | F4, F18      | B285, B187         | ready   |                                                                                    |
 
 Rules for editing this file:
 
