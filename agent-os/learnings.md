@@ -744,3 +744,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [db] (#523) a new check over a column that already has data aborts the migration on any old row -> add it `not valid`, backfill or clean in the same migration, then `validate constraint`
 - 2026-12-20 [api] (#523) a limiter shared across modules lives in `platform/rate-limit.ts` (same name = same counter), not exported sideways from one module
 - 2026-12-20 [db] (#523) changing a definer function's arguments means `drop` + `create` and updating its signature in `business_isolation.sql` and the feature's pgTAP in the same PR; the drop needs API and migration deployed together
+- 2026-12-20 [web] (#522, #524, 4th time this day) `css-variables.test.ts` reads any `#` plus 3-8 hex chars in `apps/web/src` as a raw color, so "PR #516", "#397", "#525" in comments or test names fail it -> write "PR 516" / "issue 397" in web source; now in apps/web/AGENTS.md
+- 2026-12-20 [web] (#522) a job drawer card shown by status should take the detail's status when ready (else the row's), so a 409 reload hides it as soon as the detail says closed -> pass `detail.job.status ?? row.status` to the hook
+- 2026-12-20 [web] (#524) a DOM test fixture that builds its row inside `api.search` gets a new id each read, so the drawer closes after any `["jobs"]` invalidation -> build the row once outside the search fake
+- 2026-12-20 [api] (#524) `pnpm test:db` as root needs a root superuser role (`createuser -s root` as postgres); a `user=` url param is refused by peer auth -> run `createuser -s $USER` once

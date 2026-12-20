@@ -176,6 +176,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
+- Never write `#` plus 3 to 8 hex digits anywhere in `src/` (comments and test names too): the
+  raw color test fails on "PR #516" or "issue #282". Write "PR 516", "issue 282", "job number 1043"
 - `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id
   and a null name ("Removed person", B283)
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
