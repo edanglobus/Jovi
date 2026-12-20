@@ -49,7 +49,8 @@ export const previewJobPercent =
     }
     const { peek } = found;
     const followPercent = pickSplitPercent({
-      ...(peek.techPercent === null ? {} : { tech: peek.techPercent }),
+      jobType: peek.jobTypePercent,
+      tech: peek.techPercent,
       business: peek.businessPercent ?? DEFAULT_TECH_PERCENT,
     });
     const percent = input.jobPercent ?? peek.jobPercent ?? followPercent;

@@ -18,6 +18,7 @@ import type {
   JobPercent,
   JobSearchPage,
   JobType,
+  JobTypePercent,
   JobWork,
   LeadSource,
   MoneyParty,
@@ -184,8 +185,10 @@ export interface CloseView {
   techId: string;
   techPercent: number | null;
   businessPercent: number | null;
-  /** The owner's percent for this one job (B65); beats the other two. */
+  /** The owner's percent for this one job (B65); beats the other three. */
   jobPercent: number | null;
+  /** The percent of the newest version of the job's type (B298); beats the tech's. */
+  jobTypePercent: number | null;
 }
 
 export interface CloseMoney {
@@ -302,6 +305,8 @@ export interface CorrectionPreviewRepo {
 /** An open job's saved tech share and what the preview splits, read with no lock (B187). */
 export interface JobPercentPeek {
   jobPercent: number | null;
+  /** The percent of the newest version of the job's type (B298); null: none set. */
+  jobTypePercent: number | null;
   /** The tech's own percent; null: none, or no tech yet. */
   techPercent: number | null;
   businessPercent: number | null;
@@ -368,6 +373,24 @@ export interface JobTypesWriter {
     changes: JobTypeChanges,
   ): Promise<EditJobTypeOutcome>;
   archive(userId: string, businessId: string, jobTypeId: string): Promise<ArchiveJobTypeOutcome>;
+}
+
+/** jobs.set_job_type_percent's answer (B298). */
+export type SetJobTypePercentOutcome =
+  | { outcome: "changed"; percent: JobTypePercent }
+  | { outcome: "not_found" | "invalid_percent" };
+
+/** The tech percent per job type (B298). Needs team.manage; the database refuses (42501) without it. */
+export interface JobTypePercents {
+  /** Live job types in listJobTypes order; techPercent null where none is set. */
+  percents(userId: string, businessId: string): Promise<JobTypePercent[]>;
+  /** Sets or clears (null) a live type's percent in place; the same value writes nothing. */
+  setPercent(
+    userId: string,
+    businessId: string,
+    jobTypeId: string,
+    percent: number | null,
+  ): Promise<SetJobTypePercentOutcome>;
 }
 
 /** Filters of one job search page, as the database takes them (spec 2026-12-14-2130-search-filters). */

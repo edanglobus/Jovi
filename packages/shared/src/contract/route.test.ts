@@ -151,7 +151,7 @@ describe("contract rules", () => {
 
 // Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
 describe("revalidate in the contract (B179)", () => {
-  it("Given the contract, when routes are listed, then only `listJobTypes` (`private, no-cache`), `getBusinessDetails` and `listMembers` (`no-store`) are `revalidate`, and a non `get` route marked `revalidate` is refused", () => {
+  it("Given the contract, when routes are listed, then only `listJobTypes` and `listJobTypePercents` (B298) (`private, no-cache`), `getBusinessDetails` and `listMembers` (`no-store`) are `revalidate`, and a non `get` route marked `revalidate` is refused", () => {
     const marked = apiRoutes.filter((route) => "revalidate" in route && route.revalidate);
     const post = defineRoute({
       ...base,
@@ -169,6 +169,7 @@ describe("revalidate in the contract (B179)", () => {
       ),
     ).toEqual({
       getBusinessDetails: "no-store",
+      listJobTypePercents: "private, no-cache",
       listJobTypes: "private, no-cache",
       listMembers: "no-store",
     });

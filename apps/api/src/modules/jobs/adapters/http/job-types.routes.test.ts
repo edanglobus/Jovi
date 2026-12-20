@@ -564,3 +564,252 @@ describe("GET /v1/job-types revalidates (B179)", () => {
     expect(db.calls).toHaveLength(0);
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298). The database answers like
+// jobs.job_type_percents (live types in list_job_types order) and jobs.set_job_type_percent
+// ({ outcome: "changed", job_type_id, name, tech_percent } | { outcome: "not_found" }); see
+// supabase/tests/job_type_percent.sql. Archived, replaced and missing types are not found.
+const percentCallers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create", "team.manage"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["job.create", "team.manage"] } },
+};
+
+const ARCHIVED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e5";
+const REPLACED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e6";
+
+// `setOutcome` makes the fake answer every set with that outcome, like a database that refuses.
+function percentSetup(setOutcome?: "invalid_percent") {
+  const percents = new Map<string, number | null>([
+    [USED_TYPE, null],
+    [UNUSED_TYPE, null],
+  ]);
+  const names: Record<string, string> = {
+    [USED_TYPE]: "Car lockout",
+    [UNUSED_TYPE]: "Safe opening",
+  };
+  const row = (id: string) => ({
+    job_type_id: id,
+    name: names[id],
+    tech_percent: percents.get(id),
+  });
+  const db = createFakeDb((text, params) => {
+    if (text.includes("job_type_percents")) return [{ answer: [...percents.keys()].map(row) }];
+    if (text.includes("set_job_type_percent")) {
+      const [, id, percent] = params;
+      if (setOutcome) return [{ answer: { outcome: setOutcome } }];
+      if (!percents.has(String(id))) return [{ answer: { outcome: "not_found" } }];
+      percents.set(String(id), percent === null ? null : Number(percent));
+      return [{ answer: { outcome: "changed", ...row(String(id)) } }];
+    }
+    if (text.includes("list_job_types")) {
+      return [{ answer: [{ ...carLockout, tech_percent: percents.get(USED_TYPE) }] }];
+    }
+    return [];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = percentCallers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const set = (id: string, body: Record<string, unknown>, token = "olive") =>
+    app.request(`/v1/job-types/${id}/percent`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ businessId: BUSINESS, ...body }),
+    });
+  const get = (path: string, token = "olive") =>
+    app.request(path, { headers: { authorization: `Bearer ${token}` } });
+  const list = (token = "olive") => get(`/v1/job-types/percents?businessId=${BUSINESS}`, token);
+  const writes = () => db.calls.filter((call) => call.text.includes("set_job_type_percent"));
+  return { set, list, get, writes, db, percents };
+}
+
+type PercentRow = { jobTypeId: string; name: string; techPercent: number | null };
+const percentsOf = async (res: Response) =>
+  ((await res.json()) as { percents: PercentRow[] }).percents;
+
+describe("PUT /v1/job-types/{jobTypeId}/percent", () => {
+  it("Given an owner and a live job type, when they set its percent to 40, then the answer is `{ jobTypeId, name, techPercent: 40 }` and `listJobTypePercents` shows 40 for it", async () => {
+    const { set, list, writes } = percentSetup();
+
+    const res = await set(USED_TYPE, { techPercent: 40 });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      percent: { jobTypeId: USED_TYPE, name: "Car lockout", techPercent: 40 },
+    });
+    expect(writes()[0]?.params).toEqual([BUSINESS, USED_TYPE, 40]);
+    expect(writes()[0]?.userId).toBe(OLIVE);
+    const listed = await percentsOf(await list());
+    expect(listed.find((p) => p.jobTypeId === USED_TYPE)?.techPercent).toBe(40);
+  });
+
+  it("Given a job type with 40%, when the owner sets null, then the answer and the list show null", async () => {
+    const { set, list } = percentSetup();
+    await set(USED_TYPE, { techPercent: 40 });
+
+    const res = await set(USED_TYPE, { techPercent: null });
+
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { percent: PercentRow }).percent.techPercent).toBeNull();
+    const listed = await percentsOf(await list());
+    expect(listed.find((p) => p.jobTypeId === USED_TYPE)?.techPercent).toBeNull();
+  });
+
+  it("Given a job type with 40%, when the owner sets 40 again, then the answer is the same and no row or audit row is written", async () => {
+    const { set } = percentSetup();
+    const first = await set(USED_TYPE, { techPercent: 40 });
+
+    const again = await set(USED_TYPE, { techPercent: 40 });
+
+    // The database writes nothing on the same value (supabase/tests/job_type_percent.sql).
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.json()).toEqual(await first.json());
+  });
+
+  it('Given a percent of 37.5, 101, -1, "40" or no `techPercent` field, when the owner sets it, then 400 `validation_failed` and nothing changes', async () => {
+    const { set, writes, percents } = percentSetup();
+    const bodies = [
+      { techPercent: 37.5 },
+      { techPercent: 101 },
+      { techPercent: -1 },
+      { techPercent: "40" },
+      {},
+    ];
+
+    for (const body of bodies) {
+      const res = await set(USED_TYPE, body);
+      expect(res.status).toBe(400);
+      expect((await errorOf(res)).code).toBe("validation_failed");
+    }
+    expect(writes()).toEqual([]);
+    expect(percents.get(USED_TYPE)).toBeNull();
+  });
+
+  it("Given the database answers invalid_percent, when the owner sets a percent, then 400 `validation_failed` on techPercent", async () => {
+    const { set, writes } = percentSetup("invalid_percent");
+
+    const res = await set(USED_TYPE, { techPercent: 40 });
+
+    expect(res.status).toBe(400);
+    const error = await errorOf(res);
+    expect(error.code).toBe("validation_failed");
+    expect(JSON.stringify(error)).toContain("techPercent");
+    expect(writes()).toHaveLength(1);
+  });
+
+  it("Given an archived job type, or one replaced by a newer version, or a missing id, when the owner sets its percent, then 404 `not_found`", async () => {
+    const { set, writes } = percentSetup();
+
+    const answers = [
+      await set(ARCHIVED_TYPE, { techPercent: 40 }),
+      await set(REPLACED_TYPE, { techPercent: 40 }),
+      await set(GONE_TYPE, { techPercent: 40 }),
+    ];
+
+    for (const res of answers) {
+      expect(res.status).toBe(404);
+      expect((await errorOf(res)).code).toBe("not_found");
+    }
+    // The database said not_found, not a missing route.
+    expect(writes().map((call) => call.params[1])).toEqual([
+      ARCHIVED_TYPE,
+      REPLACED_TYPE,
+      GONE_TYPE,
+    ]);
+  });
+});
+
+describe("GET /v1/job-types/percents", () => {
+  it("Given live, archived and replaced job types, when the owner lists percents, then only live ones come, in `listJobTypes` order, null where none is set", async () => {
+    const { set, list, db } = percentSetup();
+    await set(UNUSED_TYPE, { techPercent: 25 });
+
+    const res = await list();
+
+    expect(res.status).toBe(200);
+    expect(await percentsOf(res)).toEqual([
+      { jobTypeId: USED_TYPE, name: "Car lockout", techPercent: null },
+      { jobTypeId: UNUSED_TYPE, name: "Safe opening", techPercent: 25 },
+    ]);
+    const read = db.calls.find((call) => call.text.includes("job_type_percents"));
+    expect(read).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+  });
+
+  it("Given a job type with 40%, when a member reads `listJobTypes`, then no percent is in the answer", async () => {
+    const { set, get } = percentSetup();
+    await set(USED_TYPE, { techPercent: 40 });
+
+    const res = await get(`/v1/job-types?businessId=${BUSINESS}`, "ann");
+
+    expect(res.status).toBe(200);
+    const [type] = ((await res.json()) as { jobTypes: Record<string, unknown>[] }).jobTypes;
+    expect(type?.id).toBe(USED_TYPE);
+    expect(Object.keys(type ?? {})).not.toContain("techPercent");
+  });
+});
+
+describe("job type percent permissions", () => {
+  it("Given a tech (no `team.manage`), when they set a job type percent or list percents, then 403 `permission_denied`", async () => {
+    const { set, list, writes } = percentSetup();
+
+    const answers = [await set(USED_TYPE, { techPercent: 90 }, "ann"), await list("ann")];
+
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect((await errorOf(res)).code).toBe("permission_denied");
+    }
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given an owner of business A, when they set the percent of business B's job type or list B's percents, then 404 `not_found` and B is unchanged", async () => {
+    const { set, list, db, percents } = percentSetup();
+
+    const answers = [await set(USED_TYPE, { techPercent: 90 }, "bob"), await list("bob")];
+
+    for (const res of answers) {
+      expect(res.status).toBe(404);
+      expect((await errorOf(res)).code).toBe("not_found");
+    }
+    expect(db.calls).toEqual([]);
+    expect(percents.get(USED_TYPE)).toBeNull();
+    // The same calls by A's owner reach the routes, so the 404 above is the business check.
+    expect((await set(USED_TYPE, { techPercent: 40 })).status).toBe(200);
+    expect((await list()).status).toBe(200);
+  });
+
+  it("Given the database, when `jobs.set_job_type_percent` or `jobs.job_type_percents` is called without `team.manage` live (or for another business), then 42501; only `jovi_api` may execute them, and `jobs.job_type_percent` no one", async () => {
+    // A token that still lists team.manage; the database's live check says no (42501).
+    const db = createFakeDb(() => {
+      throw dbRefused("only someone who manages the team can set split percents");
+    });
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => percentCallers.olive as Caller,
+      db,
+    });
+    const headers = { "content-type": "application/json", authorization: "Bearer olive" };
+
+    const answers = [
+      await app.request(`/v1/job-types/${USED_TYPE}/percent`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ businessId: BUSINESS, techPercent: 40 }),
+      }),
+      await app.request(`/v1/job-types/percents?businessId=${BUSINESS}`, { headers }),
+    ];
+
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect((await errorOf(res)).code).toBe("permission_denied");
+    }
+  });
+});

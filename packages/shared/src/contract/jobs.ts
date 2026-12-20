@@ -723,6 +723,57 @@ export const archiveJobType = defineRoute({
   errors: [jobTypeNotFound],
 });
 
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298, Edan #485). Owner only: split
+// percents are never in listJobTypes, which every member reads.
+/** One live job type's default tech percent. */
+export const jobTypePercentSchema = z.object({
+  jobTypeId: z.uuid(),
+  name: z.string(),
+  techPercent: z
+    .int()
+    .min(0)
+    .max(100)
+    .nullable()
+    .describe(
+      "Whole percent 0-100 for the tech on jobs of this type; beats the tech's and the business default, the job percent beats it. null: not set",
+    ),
+});
+export type JobTypePercent = z.infer<typeof jobTypePercentSchema>;
+
+export const listJobTypePercents = defineRoute({
+  id: "listJobTypePercents",
+  method: "get",
+  path: "/v1/job-types/percents",
+  tag: "jobs",
+  summary:
+    "Each live job type's default tech percent, in pack order (listJobTypes order). For those who set split percents",
+  access: "team.manage",
+  revalidate: "private, no-cache",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ percents: z.array(jobTypePercentSchema).max(MAX_JOB_TYPES) }),
+  },
+  errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
+});
+
+export const setJobTypePercent = defineRoute({
+  id: "setJobTypePercent",
+  method: "put",
+  path: "/v1/job-types/{jobTypeId}/percent",
+  tag: "jobs",
+  summary:
+    "Set a job type's default tech percent, or null to clear it. The same job type id stays (no new version). It counts for jobs closed after the change only; closed jobs and their ledger lines keep their percent. Sending it again answers the same",
+  access: "team.manage",
+  params: z.object({ jobTypeId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    techPercent: jobTypePercentSchema.shape.techPercent,
+  }),
+  response: { status: 200, schema: z.object({ percent: jobTypePercentSchema }) },
+  errors: [jobTypeNotFound],
+});
+
 /** The owner's split percent for one job (B65); null: the tech's percent or the default counts. */
 export const jobPercentSchema = z.object({
   businessId: z.uuid(),
@@ -732,7 +783,9 @@ export const jobPercentSchema = z.object({
     .min(0)
     .max(100)
     .nullable()
-    .describe("Whole percent 0-100 for the tech; beats the tech's and the business default"),
+    .describe(
+      "Whole percent 0-100 for the tech; beats the job type's, the tech's and the business default",
+    ),
 });
 export type JobPercent = z.infer<typeof jobPercentSchema>;
 
@@ -743,7 +796,7 @@ export const setJobPercent = defineRoute({
   path: "/v1/jobs/{jobId}/percent",
   tag: "jobs",
   summary:
-    "Set the split percent of one open job (owner), or null to follow the tech's percent or the business default. The close uses it. Sending it again answers the same",
+    "Set the split percent of one open job (owner), or null to follow the job type's percent, else the tech's, else the business default. The close uses it. Sending it again answers the same",
   access: "team.manage",
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
@@ -771,7 +824,9 @@ export const jobPercentPreviewSchema = z.object({
   jobPercent: jobPercentSchema.shape.jobPercent.describe("As saved"),
   followPercent: z
     .int()
-    .describe("What the close uses without a job percent: the tech's percent, else the default"),
+    .describe(
+      "What the close uses without a job percent: the job type's percent, else the tech's, else the default",
+    ),
   techName: z.string().nullable().describe("null: no tech yet"),
   percent: z.int().describe("The asked percent, else the saved job percent, else followPercent"),
   quotedPriceCents: z.int().nullable(),
@@ -946,7 +1001,7 @@ export const jobDetailSchema = z.object({
   // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)
   quotedPriceCents: z.int().nullable(),
   jobPercent: jobPercentSchema.shape.jobPercent.describe(
-    "The owner's percent for this job; null: the tech's percent or the business default counts",
+    "The owner's percent for this job; null: the job type's, the tech's or the business default counts",
   ),
   customer: z
     .object({
@@ -1591,6 +1646,8 @@ export const jobRoutes = [
   addJobType,
   editJobType,
   archiveJobType,
+  listJobTypePercents,
+  setJobTypePercent,
   createJob,
   moveJobStatus,
   closeJob,

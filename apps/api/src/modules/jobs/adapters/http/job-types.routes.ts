@@ -1,10 +1,13 @@
 // HTTP side of job types (spec 2026-12-14-1150-create-job-screen; add, edit and archive:
-// 2026-12-15-2100-edit-job-types, B112).
+// 2026-12-15-2100-edit-job-types, B112; tech percent per job type: 2026-12-20-1830-job-type-percent,
+// B298).
 import {
   addJobType as addJobTypeRoute,
   archiveJobType as archiveJobTypeRoute,
   editJobType as editJobTypeRoute,
+  listJobTypePercents as listJobTypePercentsRoute,
   listJobTypes,
+  setJobTypePercent as setJobTypePercentRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound, validationFailed } from "../../../../platform/errors";
@@ -13,13 +16,17 @@ import { requestHash } from "../../../../platform/idempotency";
 import type { addJobType } from "../../application/add-job-type";
 import type { archiveJobType } from "../../application/archive-job-type";
 import type { editJobType } from "../../application/edit-job-type";
+import type { listJobTypePercents } from "../../application/list-job-type-percents";
 import type { JobTypesReader } from "../../application/ports";
+import type { setJobTypePercent } from "../../application/set-job-type-percent";
 
 export interface JobTypesRouteDeps {
   jobTypes: JobTypesReader;
   addJobType: ReturnType<typeof addJobType>;
   editJobType: ReturnType<typeof editJobType>;
   archiveJobType: ReturnType<typeof archiveJobType>;
+  listJobTypePercents: ReturnType<typeof listJobTypePercents>;
+  setJobTypePercent: ReturnType<typeof setJobTypePercent>;
 }
 
 const nameTaken = () =>
@@ -81,5 +88,27 @@ export function mountJobTypesRoutes(app: Hono<AppEnv>, deps: JobTypesRouteDeps) 
     });
     if (result.ok) return result.value;
     throw typeNotFound();
+  });
+
+  // Split percents are owner only (product-spec 8.6): team.manage, like setJobPercent.
+  mountRoute(app, listJobTypePercentsRoute, async ({ caller, query }) => {
+    assertCan(caller, query.businessId, "team.manage");
+    return deps.listJobTypePercents(caller.userId, query);
+  });
+
+  mountRoute(app, setJobTypePercentRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "team.manage");
+    const result = await deps.setJobTypePercent(caller.userId, {
+      ...body,
+      jobTypeId: params.jobTypeId,
+    });
+    if (result.ok) return result.value;
+    switch (result.error) {
+      case "not_found":
+        throw typeNotFound();
+      case "invalid_percent":
+        // The contract checks first, so only the database's own check lands here.
+        throw validationFailed([{ path: "techPercent", message: "Use a whole number 0-100" }]);
+    }
   });
 }

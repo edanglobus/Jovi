@@ -448,14 +448,19 @@ select is(
 );
 
 -- A grant on some columns only would hide a table from the read checks below, which group by
--- the business column.
+-- the business column. Named owner-only columns may be held back: definer functions read them.
 select is(
   (select coalesce(array_agg(format('%s %s', t, r) order by 1), '{}')
      from isolation_test.business_tables() t
     cross join (values ('authenticated'), ('anon')) roles(r)
-    where has_any_column_privilege(r, t, 'SELECT') and not has_table_privilege(r, t, 'SELECT')),
+    where has_any_column_privilege(r, t, 'SELECT')
+      and exists (select 1 from pg_attribute a
+                   where a.attrelid = t and a.attnum > 0 and not a.attisdropped
+                     and not has_column_privilege(r, t, a.attnum, 'SELECT')
+                     and format('%s.%s', t, a.attname) not in (
+                       'jobs.job_types.tech_percent'))), -- split percent, team.manage (B298)
   '{}'::text[],
-  'Given every business table, when its grants are checked, then signed-in users and anon read whole rows or nothing'
+  'Given every business table, when its grants are checked, then signed-in users and anon read whole rows (bar named owner-only columns) or nothing'
 );
 
 -- Views, materialized views, foreign tables and security definer functions skip RLS, so none may be open to the app roles.
@@ -601,14 +606,15 @@ select is(
         'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
-        'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)',
+        'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',
+        'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone)',
-        'jobs.set_job_percent(uuid,uuid,smallint)',
+        'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
         'jobs.stored_job_number(uuid,uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
