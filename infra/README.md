@@ -63,13 +63,27 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    cd infra/terraform/bootstrap
    cp terraform.tfvars.example terraform.tfvars   # fill billing account and 3 project ids
    terraform init
-   # Projects first: the google provider bills API calls to the prod project.
-   terraform apply -target=google_project.env -target=google_project_service.env
+   # Projects first. The provider bills API calls to the prod project, which doesn't exist yet,
+   # so turn that off for this step with a temporary override file (Terraform reads *_override.tf).
+   printf 'provider "google" {\n  user_project_override = false\n}\n' > bootstrap_override.tf
+   terraform apply '-target=google_project.env' '-target=google_project_service.env'
+   rm bootstrap_override.tf
+   gcloud auth application-default set-quota-project <prod project id>
    terraform apply
    ```
 
+   Set `budget_currency` to your billing account's currency (`gcloud billing accounts describe
+   <id>` shows it). Budgets in another currency fail with "invalid argument".
+   On Windows, quote `-target=...` in PowerShell. If Terraform can't download the provider
+   ("connection forcibly closed", an IPv6 problem), download the zip with `curl -4` into a
+   folder and run `terraform init -plugin-dir=<folder>`.
+
    If the second apply says a `serverless-robot-prod` service account does not exist, wait a
    minute and run it again (Google creates the Cloud Run agent shortly after the API is on).
+
+   Then create each environment's empty stack state once with your login (the CI plan identity
+   is read-only and can't create it): for each env run
+   `terraform -chdir=../stack init -reconfigure -backend-config=../envs/<env>.gcs.tfbackend`.
 
    Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
 

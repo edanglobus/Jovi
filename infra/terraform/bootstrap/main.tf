@@ -84,7 +84,7 @@ resource "google_billing_budget" "env" {
 
   amount {
     specified_amount {
-      currency_code = "USD"
+      currency_code = var.budget_currency
       units         = tostring(each.value.budget_usd)
     }
   }
