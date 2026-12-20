@@ -1,0 +1,44 @@
+// The open job's tech share (B296, design jobs-job-drawer-tech-share-row and -change): who sees
+// it, the Price row, the change card's start pick and Save rule, and a failed save's words. The
+// percent comes from the API's preview; the API checks and saves.
+// Spec: agent-os/specs/2026-12-20-2011-web-tech-share-row
+import { type Cents, formatMoney, type JobPercentPreview, type JobStatus } from "@jovi/shared";
+import { t } from "../../i18n";
+import { isNetworkFailure, percentBody, type ShareChoice } from "../ui";
+
+/** A job whose percent may still change (B65): closed jobs keep the split they closed with. */
+const OPEN_STATUSES: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];
+
+/** Display only: the API answers 403 without `team.manage`. */
+export const showsShare = (status: JobStatus, actions: readonly string[]): boolean =>
+  OPEN_STATUSES.includes(status) && actions.includes("team.manage");
+
+/** "$180" (whole dollars when it has no cents), or null: no Price row. */
+export const priceText = (quotedPriceCents: number | null): string | null =>
+  quotedPriceCents === null
+    ? null
+    : formatMoney(quotedPriceCents as Cents, "en-US", "USD", { trimZeroCents: true });
+
+/** The saved value as a pick: Change opens on it. */
+export const startChoice = (preview: JobPercentPreview): ShareChoice =>
+  preview.jobPercent === null
+    ? { kind: "default" }
+    : { kind: "custom", percent: preview.jobPercent };
+
+/** Custom picked from the default starts at what the job follows now. */
+export const customChoice = (preview: JobPercentPreview): ShareChoice => ({
+  kind: "custom",
+  percent: preview.jobPercent ?? preview.followPercent,
+});
+
+/** Save share is on only for a pick other than the saved one. */
+export const shareChanged = (preview: JobPercentPreview, choice: ShareChoice): boolean =>
+  percentBody(choice) !== preview.jobPercent;
+
+/** A failed save: closed or gone end the change (`ends`), else the pick stays for Save again. */
+export function shareFailure(code: string | null): { ends: boolean; text: string } {
+  if (code === "illegal_status_change") return { ends: true, text: t("jobs.share.closed") };
+  if (code === "not_found") return { ends: true, text: t("jobs.share.gone") };
+  if (isNetworkFailure(code)) return { ends: false, text: t("jobs.share.offline") };
+  return { ends: false, text: t("jobs.share.failed") };
+}
