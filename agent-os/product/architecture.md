@@ -36,7 +36,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
 | dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
 | ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
-| messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201)                               |
+| messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)       |
 | analytics | monthly totals, insights, export                 | nothing (listens only)                                                                             |
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 
@@ -104,3 +104,6 @@ The stuck job alert (B201): trigger `jobs.plan_stuck_alert` plans a `messaging.s
 queue item 60 minutes after the move on the way; the handler runs `messaging.alert_stuck_job`
 (job_stuck to each `job.assign` holder once, `NotificationSaved` for the push). Messaging's
 queue handlers leave through `messagingQueueHandlers` in its `index.ts`.
+The evening summary (B294): hourly pg_cron plans a `messaging.evening_summary` item {day} for
+19:00 business time; the handler runs `messaging.evening_summary` (owners by `analytics.view_all`)
+and pushes the words itself (facts never go through the outbox).

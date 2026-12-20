@@ -109,7 +109,16 @@
   with `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app
   role). `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
-  drifted months and logs one counts-only warning. One-off timed sends are queue items, not cron
+  drifted months and logs one counts-only warning. `clean-storage` (`29 5 * * *`, B174) runs
+  `files.enqueue_storage_cleanup()`: one system `files.clean_storage` queue item per live business
+  (kind has no `queue_kinds` row); the API handler reads `files.stale_files` and removes through
+  the Storage API with the secret key (never by deleting `storage.objects`), then
+  `files.mark_files_removed`. Receipt photos go only 30 days after the receipt was deleted; kept
+  receipts' photos stay. `plan-evening-summaries` (`47 * * * *`, B294) runs
+  `messaging.plan_evening_summaries()`: one system `messaging.evening_summary` item per live
+  business for its next 19:00 local (`run_at` exact, DST safe); the handler runs
+  `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
+  in `messaging.evening_summaries`) and pushes the words. One-off timed sends are queue items, not cron
   jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
   `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
@@ -138,7 +147,12 @@
   `identity.erased_members` (ids and time, append-only, RLS on, no grant, no audit trigger).
   `identity.member_name` answers null for a listed person, so every name reader shows no name.
   Identity fields, login and auth phone go only when no other live membership is left. A new
-  personal column of a person must join `identity.erase_member`
+  personal column of a person must join `identity.erase_member`. Rejoin (B284): an erased person
+  live elsewhere may be invited and join again; `member_name` then answers the name (old rows
+  too) while a membership made after their newest erase exists. Erase again appends a row (key
+  `(business_id, user_id, erased_at)`); a retry is the newest erase at or after the newest
+  membership with none live. `join_invite` takes the same per-person membership lock as
+  `erase_member` (before the invite row), so a join and an erase never run side by side
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

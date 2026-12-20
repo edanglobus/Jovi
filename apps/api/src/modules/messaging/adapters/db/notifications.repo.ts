@@ -34,8 +34,8 @@ const toNotification = (n: z.infer<typeof notificationFields>): Notification => 
   readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
 });
 
-/** A row a sender just wrote, with whether to push it now (B75 quiet hours). */
-const sentRow = notificationFields.extend({ push: z.boolean() }).transform(
+/** A row a sender just wrote, with whether to push it now (B75 quiet hours). Also used by B294. */
+export const sentRow = notificationFields.extend({ push: z.boolean() }).transform(
   (n): SavedNotification => ({
     userId: n.user_id,
     notification: toNotification(n),

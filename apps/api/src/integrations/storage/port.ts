@@ -18,6 +18,16 @@ export interface FileStorage {
   }): Promise<SignedLink>;
 }
 
+/**
+ * Deletes files with the server's secret key (B174). A port of its own so the request-path code
+ * (FileStorage) never holds a delete with the secret key: only the nightly files.clean_storage
+ * job gets one (ADR 0015).
+ */
+export interface StorageRemover {
+  /** Deletes up to 100 files of one bucket. A path that is not there is fine. */
+  remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
+}
+
 /** How long Supabase keeps a signed upload link (not settable). */
 export const UPLOAD_LINK_SECONDS = 2 * 60 * 60;
 
