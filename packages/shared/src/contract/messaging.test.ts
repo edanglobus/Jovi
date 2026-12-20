@@ -24,7 +24,7 @@ describe("messaging contract", () => {
     const switches = notificationSwitches as readonly string[];
 
     expect(categories).toContain("new_device_login");
-    expect(noSwitchNotificationCategories).toEqual(["new_device_login"]);
+    expect(noSwitchNotificationCategories).toEqual(["new_device_login", "export_ready"]);
     expect(switches).not.toContain("new_device_login");
     expect(notificationAudience.new_device_login).toBe("everyone");
   });
@@ -45,6 +45,7 @@ describe("messaging contract", () => {
       "job_stuck",
       "evening_summary",
       "new_device_login",
+      "export_ready",
     ]);
     expect(notificationAudience.job_offer).toBe("tech");
     expect(notificationAudience.job_closed).toBe("owner");
@@ -81,9 +82,11 @@ describe("messaging contract", () => {
 
     expect(notificationSwitchOf).toEqual({ offer_canceled: "job_changed" });
     expect(switches).not.toContain("offer_canceled");
-    // B262: new_device_login has no switch at all.
+    // B262, B173: new_device_login and export_ready have no switch at all.
     expect(switches).toEqual(
-      notificationCategories.filter((c) => c !== "offer_canceled" && c !== "new_device_login"),
+      notificationCategories.filter(
+        (c) => c !== "offer_canceled" && c !== "new_device_login" && c !== "export_ready",
+      ),
     );
     expect(setNotificationSetting.params.safeParse({ category: "offer_canceled" }).success).toBe(
       false,
@@ -140,5 +143,23 @@ describe("page contract (B125)", () => {
       "showReceipt",
     ]);
     expect(problems).toEqual([]);
+  });
+});
+
+// B173 acceptance "Notify the requester", contract side.
+// Spec: agent-os/specs/2026-12-20-1910-large-export-queue
+describe("messaging contract: export_ready", () => {
+  it("LE24. Given the settings list, when it is read, then `export_ready` has no switch", () => {
+    const categories: readonly string[] = notificationCategories;
+
+    const switches: readonly string[] = notificationSwitches;
+
+    expect(categories).toContain("export_ready");
+    expect(noSwitchNotificationCategories as readonly string[]).toContain("export_ready");
+    expect(switches).not.toContain("export_ready");
+    expect((notificationAudience as Record<string, string>).export_ready).toBe("owner");
+    expect(setNotificationSetting.params.safeParse({ category: "export_ready" }).success).toBe(
+      false,
+    );
   });
 });

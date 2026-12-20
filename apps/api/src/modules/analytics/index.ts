@@ -1,24 +1,33 @@
-// Module: analytics. Monthly totals, insights, months archive, exports. Listens only, publishes nothing.
+// Module: analytics. Monthly totals, insights, months archive, exports. Listens only, publishes
+// nothing. Runs the analytics.export_jobs queue item (large exports, B173).
 // This file is the only public door into the module. Other modules import from here only.
+import type { FileStorage, StorageWriter } from "../../integrations/storage";
 import type { Db } from "../../platform/db";
+import type { Logger } from "../../platform/logger";
+import { type QueueHandlerEntry, queueHandler } from "../../platform/queue";
 import { createHistoryMonthsRepo, createSettlementExportRepo } from "./adapters/db/archive.repo";
 import { createMonthByAreaRepo } from "./adapters/db/areas.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createExportAuditRepo } from "./adapters/db/export-audit.repo";
 import { createMonthNumbersRepo } from "./adapters/db/month.repo";
+import { createSavedExportsRepo } from "./adapters/db/saved-exports.repo";
 import { createSettleUpsRepo } from "./adapters/db/settle-ups.repo";
 import { createTechPayRepo } from "./adapters/db/tech-pay.repo";
 import { createTimeZoneRepo } from "./adapters/db/time-zone.repo";
 import { mountArchiveRoutes } from "./adapters/http/archive.routes";
 import { mountExportRoutes } from "./adapters/http/export.routes";
 import { mountExportCompareRoutes } from "./adapters/http/export-compare.routes";
+import { mountExportQueueRoutes } from "./adapters/http/export-queue.routes";
 import { mountInsightsRoutes } from "./adapters/http/insights.routes";
 import { mountSettleUpRoutes } from "./adapters/http/settle-ups.routes";
 import { mountTechPayRoutes } from "./adapters/http/tech-pay.routes";
+import { createExportFileWriter, createExportLinkSigner } from "./adapters/storage/export-files";
+import { buildJobsExport } from "./application/build-jobs-export";
 import { exportCompare } from "./application/export-compare";
 import { exportJobs } from "./application/export-jobs";
 import { exportSettlement } from "./application/export-settlement";
 import { exportTechPay } from "./application/export-tech-pay";
+import { getExport } from "./application/get-export";
 import { getMonthBreakdowns } from "./application/get-month-breakdowns";
 import { getMonthByArea } from "./application/get-month-by-area";
 import { getMonthInsights } from "./application/get-month-insights";
@@ -27,10 +36,13 @@ import { getTechPay } from "./application/get-tech-pay";
 import { listHistoryMonths } from "./application/list-history-months";
 import { listSettleUps } from "./application/list-settle-ups";
 import type { JobListPort, SheetPort } from "./application/ports";
+import { queueJobsExport } from "./application/queue-jobs-export";
+import { exportJobsKind } from "./application/queue-kinds";
 
 export {
   mountArchiveRoutes,
   mountExportCompareRoutes,
+  mountExportQueueRoutes,
   mountExportRoutes,
   mountInsightsRoutes,
   mountSettleUpRoutes,
@@ -42,21 +54,30 @@ export function createAnalyticsModule(deps: {
   /** The jobs module's searchJobs: the export reads the list only through its door. */
   searchJobs: JobListPort;
   spreadsheet: SheetPort;
+  /** Signs read links with the caller's token (request path). */
+  storage: FileStorage;
 }) {
   const techPay = createTechPayRepo(deps.db);
   const months = createMonthNumbersRepo(deps.db);
   const settleUps = createSettleUpsRepo(deps.db);
   const exportAudit = createExportAuditRepo(deps.db);
+  const exports = createSavedExportsRepo(deps.db);
+  const jobsFile = {
+    searchJobs: deps.searchJobs,
+    timeZones: createTimeZoneRepo(deps.db),
+    sheets: deps.spreadsheet,
+    exportAudit,
+  };
   return {
+    /** Shared with the queue handler, so both exports build the same file. */
+    jobsFile,
+    exports,
     getMonthInsights: getMonthInsights({ months }),
     getMonthBreakdowns: getMonthBreakdowns({ breakdowns: createMonthBreakdownsRepo(deps.db) }),
     getMonthByArea: getMonthByArea({ areas: createMonthByAreaRepo(deps.db) }),
-    exportJobs: exportJobs({
-      searchJobs: deps.searchJobs,
-      timeZones: createTimeZoneRepo(deps.db),
-      sheets: deps.spreadsheet,
-      exportAudit,
-    }),
+    exportJobs: exportJobs(jobsFile),
+    queueJobsExport: queueJobsExport({ searchJobs: deps.searchJobs, exports }),
+    getExport: getExport({ exports, signer: createExportLinkSigner(deps.storage) }),
     listHistoryMonths: listHistoryMonths({ months: createHistoryMonthsRepo(deps.db) }),
     exportSettlement: exportSettlement({
       settlements: createSettlementExportRepo(deps.db),
@@ -73,4 +94,25 @@ export function createAnalyticsModule(deps: {
       exportAudit,
     }),
   };
+}
+
+/**
+ * The module's queue handlers. `writer` holds the secret key: only the export handler gets it,
+ * never the routes (ADR 0015).
+ */
+export function analyticsQueueHandlers(
+  analytics: ReturnType<typeof createAnalyticsModule>,
+  deps: { writer: StorageWriter; logger: Logger },
+): QueueHandlerEntry[] {
+  return [
+    queueHandler(
+      exportJobsKind,
+      buildJobsExport({
+        ...analytics.jobsFile,
+        exports: analytics.exports,
+        writer: createExportFileWriter(deps.writer),
+        logger: deps.logger,
+      }),
+    ),
+  ];
 }

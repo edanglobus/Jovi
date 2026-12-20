@@ -50,6 +50,15 @@ const notificationSaved = z.object({
 });
 
 /**
+ * B173: fixed words for a saved export. No link (a signed url must not pass push vendors), no
+ * number or name; the phone opens the export and asks for a short link then.
+ */
+export const EXPORT_READY_PUSH_TEXT = {
+  title: "Your Excel file is ready",
+  body: "Open Jovi to download it. It is kept for 7 days.",
+} as const;
+
+/**
  * NotificationSaved: one push for a row the database already saved and marked push. A bad payload
  * throws, so the outbox retries and finally reports it. A failed push is reported and not retried.
  */
@@ -58,7 +67,8 @@ export const pushSaved =
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { notificationId, userId, jobId, category } = notificationSaved.parse(event.payload);
     try {
-      await push.send({ userId, notificationId, category, jobId, text: null });
+      const text = category === "export_ready" ? { ...EXPORT_READY_PUSH_TEXT } : null;
+      await push.send({ userId, notificationId, category, jobId, text });
     } catch (error) {
       logger.error("push failed", { error, eventName: event.name, notificationId });
       errorReporter.capture(error, { eventName: event.name, notificationId });

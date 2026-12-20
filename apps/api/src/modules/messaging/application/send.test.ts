@@ -318,3 +318,30 @@ describe("messaging module without the API timer", () => {
     expect(names).not.toContain("remindScheduledJobs");
   });
 });
+
+// B173 acceptance "Notify the requester": the export_ready push words.
+// Spec: agent-os/specs/2026-12-20-1910-large-export-queue
+describe("export_ready push text", () => {
+  it('LE22. Given an `export_ready` push, when it is sent, then its words are the fixed "Your Excel file is ready" text and it carries no link, number or name', async () => {
+    const { bus, pushed } = savedSetup();
+
+    await bus.publish(
+      saved({ notificationId: NOTE, userId: OLIVE, jobId: null, category: "export_ready" }),
+    );
+
+    expect(pushed).toEqual([
+      {
+        userId: OLIVE,
+        notificationId: NOTE,
+        category: "export_ready",
+        jobId: null,
+        text: {
+          title: "Your Excel file is ready",
+          body: "Open Jovi to download it. It is kept for 7 days.",
+        },
+      },
+    ]);
+    const words = JSON.stringify(pushed[0]?.text);
+    expect(words).not.toMatch(/https?:|\.xlsx|\d{2,}/);
+  });
+});

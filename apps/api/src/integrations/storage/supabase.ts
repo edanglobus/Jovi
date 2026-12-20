@@ -9,6 +9,7 @@ import {
   StorageRefused,
   type StorageRemover,
   StorageUnavailable,
+  type StorageWriter,
   UPLOAD_LINK_SECONDS,
 } from "./port";
 
@@ -18,6 +19,7 @@ export interface SupabaseFileStorageDeps {
   fetch: typeof globalThis.fetch;
 }
 
+/** The remover's and the writer's deps: both use the secret key. */
 export interface SupabaseStorageRemoverDeps {
   url: string;
   /** sb_secret_ key; anything else: `remove` answers unavailable. */
@@ -117,6 +119,25 @@ export function createSupabaseStorageRemover(deps: SupabaseStorageRemoverDeps): 
             apikey: key,
           },
           body: JSON.stringify({ prefixes: paths }),
+          ...(signal ? { signal } : {}),
+        }),
+      );
+    },
+  };
+}
+
+/** Saves built files with the secret key. Given only to the export queue handler (B173, ADR 0015). */
+export function createSupabaseStorageWriter(deps: SupabaseStorageRemoverDeps): StorageWriter {
+  const storageUrl = `${deps.url}/storage/v1`;
+  return {
+    async put({ bucket, path, bytes, mimeType, signal }): Promise<void> {
+      const key = deps.secretKey;
+      if (!key?.startsWith("sb_secret_")) throw new StorageUnavailable("put");
+      await answerOf("put", () =>
+        deps.fetch(`${storageUrl}/object/${objectPath(bucket, path)}`, {
+          method: "POST",
+          headers: { "content-type": mimeType, "x-upsert": "true", apikey: key },
+          body: bytes,
           ...(signal ? { signal } : {}),
         }),
       );

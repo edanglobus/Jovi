@@ -809,6 +809,8 @@ export const en = {
   "notifications.category.evening_summary": "Evening summary",
   // B262: always on, for whoever logged in; no job, so a tap only marks it read.
   "notifications.category.new_device_login": "New sign-in on another device",
+  // B173: the large Excel export the person queued is saved.
+  "notifications.category.export_ready": "Excel file ready",
   "notifications.yesterday": "Yesterday",
   "notifications.empty": "No notifications yet",
   "notifications.emptyBody": "New jobs and changes show here.",

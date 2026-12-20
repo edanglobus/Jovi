@@ -415,6 +415,7 @@ export const queueJobsExport = defineRoute({
       code: "validation_failed",
       when: "A filter is wrong, businessId is missing, minAmountCents is above maxAmountCents, or from is not before to",
     },
+    { status: 403, code: "permission_denied", when: "The caller lacks export.run (checked live)" },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
     {
       status: 409,
@@ -454,6 +455,7 @@ export const getExport = defineRoute({
   },
   errors: [
     { status: 400, code: "validation_failed", when: "exportId or businessId is wrong" },
+    { status: 403, code: "permission_denied", when: "The caller lacks export.run (checked live)" },
     {
       status: 404,
       code: "not_found",
@@ -823,6 +825,8 @@ export const analyticsRoutes = [
   getMonthBreakdowns,
   getMonthByArea,
   exportJobs,
+  queueJobsExport,
+  getExport,
   listHistoryMonths,
   exportSettlement,
   getTechPay,

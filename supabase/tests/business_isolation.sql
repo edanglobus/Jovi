@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -346,6 +346,21 @@ begin
   end if;
 end
 $$;
+-- analytics.exports (B173): one queued job-list export per business, asked by its owner. No role
+-- reads it, only definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('analytics.exports') is not null then
+    execute $q$insert into analytics.exports (id, business_id, requested_by, kind, filters, jobs, state)
+               values (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a',
+                       '00000000-0000-0000-0000-0000000000a0', 'jobs',
+                       '{"businessId": "00000000-0000-0000-0000-00000000000a"}', 3000, 'building'),
+                      (gen_random_uuid(), '00000000-0000-0000-0000-00000000000b',
+                       '00000000-0000-0000-0000-0000000000b0', 'jobs',
+                       '{"businessId": "00000000-0000-0000-0000-00000000000b"}', 3000, 'building')$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -475,8 +490,10 @@ select is(
                                                  'platform.my_business_ids_with(text)'::regprocedure))
       -- Storage RLS asks these about the caller's own upload or read (B170); they answer only a
       -- boolean. files_storage_rls.sql tests them. Text, so a missing one is not a cast error.
+      -- B173: the same for a saved export of the caller's own (large_export.sql tests it).
       and not (r = 'authenticated' and p.oid::regprocedure::text in ('files.may_read(text,text)',
-                                                                     'files.may_upload(text,text)'))),
+                                                                     'files.may_upload(text,text)',
+                                                                     'analytics.may_read_export(text,text)'))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
@@ -500,12 +517,16 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.business_time_zone(uuid)', 'analytics.history_months(uuid)',
+  array['analytics.business_time_zone(uuid)', 'analytics.export_to_build(uuid,uuid)',
+        'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
+        'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
-        'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+        'analytics.month_numbers(uuid,text)', 'analytics.read_export(uuid,uuid)',
+        'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settle_up(uuid,uuid)',
         'analytics.settle_ups(uuid,uuid,timestamp with time zone,uuid,integer)',
-        'analytics.settlement_export(uuid,uuid)', 'analytics.tech_pay_of(uuid,text)',
+        'analytics.settlement_export(uuid,uuid)',
+        'analytics.start_jobs_export(uuid,uuid,jsonb,integer)', 'analytics.tech_pay_of(uuid,text)',
         'audit.record_compare_export(uuid,integer)',
         'audit.record_jobs_export(uuid,integer)', 'audit.record_login(uuid,text)',
         'audit.record_login(uuid,text,text)', 'audit.record_settlement_export(uuid,uuid,integer)',
@@ -680,6 +701,12 @@ select is(
      from isolation_test.rows_seen() s where s.tbl = 'identity.erased_members'),
   array[true],
   'Given businesses A and B each with an erased member, when the isolation test reads the list as A, then it is refused and no row of B is seen'
+);
+-- B173: saved exports are checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.exports'),
+  array[true],
+  'Given `analytics.exports` rows of business A and B, when an owner of A reads `analytics.exports`, then they see none'
 );
 reset role;
 

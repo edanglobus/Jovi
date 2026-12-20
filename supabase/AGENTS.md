@@ -178,8 +178,8 @@
   `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
   is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).
   Storage RLS on `storage.objects` (insert, select; no update or delete) runs `files.may_upload`
-  and `files.may_read`, the only definer functions granted to `authenticated` (a boolean about
-  the caller). B202: `start_upload` takes the API's pending caps (per job, per person, hours) and
+  and `files.may_read` (B173: `analytics.may_read_export` on `exports`, select only), the only
+  definer functions granted to `authenticated` (a boolean about the caller). B202: `start_upload` takes the API's pending caps (per job, per person, hours) and
   counts under an advisory lock; the same pending id again is never capped. The four buckets are
   one `insert ... on conflict (id) do update` ending in `;` at a line end (a db test reruns it).
   `scripts/db/supabase-stub.sql` holds a small `storage` schema. Hosted check after `db-migrate`
