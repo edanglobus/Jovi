@@ -19,6 +19,7 @@ import { contactLine, timelineLines } from "../detail";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
+import type { EditJobView } from "../hooks/use-edit-job";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import type { ShareView } from "../hooks/use-job-share";
 import type { ResendView } from "../hooks/use-resend";
@@ -29,6 +30,7 @@ import { CancelDialog } from "./CancelDialog";
 import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
+import { EditJobDrawer } from "./EditJob";
 import { UrgentMark } from "./JobsTable";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
 import { ResendDrawer } from "./ResendTechs";
@@ -242,19 +244,22 @@ function drawerFooter(
   return actionsFooter(actions);
 }
 
-/** The footer's actions (design): Cancel job, then Choose a tech; none when neither shows. */
+/** The footer's actions (design): Cancel job, Choose a tech, then Edit job (B273); none when
+ * none shows. Edit job is the main button when Choose a tech is not there. */
 function actionsFooter({
   status,
   canAssign,
   choose,
   canCancel,
   cancel,
+  edit,
 }: {
   status: JobStatus;
   canAssign: boolean;
   choose: ChooseTechView | undefined;
   canCancel: boolean;
   cancel: CancelView | undefined;
+  edit: EditJobView | undefined;
 }): ReactNode {
   const cancelButton =
     cancel && cancelShown(status, canCancel) ? (
@@ -266,11 +271,17 @@ function actionsFooter({
     choose && chooseTechShown(status, canAssign) ? (
       <Button onPress={choose.onOpen}>{t("jobs.assign.choose")}</Button>
     ) : null;
-  if (!cancelButton && !chooseButton) return undefined;
+  const editButton = edit?.shown(status) ? (
+    <Button variant={chooseButton ? "ghost" : "accent"} onPress={edit.onOpen}>
+      {t("jobs.edit.open")}
+    </Button>
+  ) : null;
+  if (!cancelButton && !chooseButton && !editButton) return undefined;
   return (
     <>
       {cancelButton}
       {chooseButton}
+      {editButton}
     </>
   );
 }
@@ -294,6 +305,7 @@ export function JobDrawer({
   choose,
   canCancel = false,
   cancel,
+  edit,
   userId = null,
   timeZone,
   onClose,
@@ -311,6 +323,8 @@ export function JobDrawer({
   /** B227: Cancel job shows only with `job.cancel` (display only; the API decides). */
   canCancel?: boolean;
   cancel?: CancelView;
+  /** B273: Edit job shows only with `job.create` (display only; the API decides). */
+  edit?: EditJobView;
   /** The signed-in person: the dialog names no tech when they hold the job themselves. */
   userId?: string | null;
   timeZone: string;
@@ -333,6 +347,9 @@ export function JobDrawer({
       </>
     );
   }
+  if (edit?.open) {
+    return <EditJobDrawer edit={edit} timeZone={timeZone} userId={userId} onClose={onClose} />;
+  }
   if (resend?.open) {
     return (
       <ResendDrawer
@@ -351,6 +368,7 @@ export function JobDrawer({
     choose,
     canCancel,
     cancel,
+    edit,
   });
   return (
     <>

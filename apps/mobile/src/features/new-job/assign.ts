@@ -1,18 +1,14 @@
 // New job from a calendar slot: the tech kept in the draft, Create job then assignJob, and the
 // overlap dialog on 409 tech_busy (F11). The API decides; this only sends and sorts the answers.
 // Spec: agent-os/specs/2026-12-15-0110-calendar-slot-new-job
-import {
-  type ApiResult,
-  assignJob,
-  type Calendar,
-  createJob,
-  DEFAULT_LOCALE,
-  formatTime,
-  type JobType,
-} from "@jovi/shared";
+import { type ApiResult, assignJob, createJob, type JobType } from "@jovi/shared";
 import { t } from "../../i18n";
+import { lengthText, overlapDialog } from "../job-time";
 import { type NewJobDraft, toCreateBody, withStreet } from "./form";
 import { outcomeOf, type SendOutcome } from "./send";
+
+// Moved to job-time (B273, Edit job uses them too); kept here for New job's callers.
+export { lengthText, overlapDialog };
 
 /** New job's route params from a slot; no tech without `job.assign` or for Unassigned. */
 export interface SlotParams {
@@ -165,67 +161,6 @@ export function createAssignFlow(options: {
 }
 
 export type AssignFlow = ReturnType<typeof createAssignFlow>;
-
-const MINUTE_MS = 60_000;
-
-/** "4:30–5:30 PM"; both periods when they differ ("11:30 AM–12:30 PM"). */
-function rangeText(start: Date, end: Date, timeZone: string): string {
-  const from = formatTime(start, { locale: DEFAULT_LOCALE, timeZone });
-  const to = formatTime(end, { locale: DEFAULT_LOCALE, timeZone });
-  const period = (text: string) => text.split(" ")[1];
-  const shortFrom = period(from) === period(to) ? from.split(" ")[0] : from;
-  return `${shortFrom}–${to}`;
-}
-
-/** "1 hour", "2 hours", "45 min", "1 hr 30 min". */
-export function lengthText(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return t("newJob.length.minutes", { minutes: rest });
-  if (rest > 0) return t("newJob.length.hoursMinutes", { hours, minutes: rest });
-  return t(hours === 1 ? "newJob.length.hours" : "newJob.length.hoursMany", { hours });
-}
-
-/** The overlap dialog's words: the first busy job found in the held calendar, else the short form. */
-export function overlapDialog(input: {
-  techName: string;
-  /** I'll take it: "You" words, and always the short body. */
-  self?: boolean;
-  busyJobIds: readonly string[];
-  calendar: Calendar | undefined;
-  scheduledAt: string;
-  durationMinutes: number;
-}): { title: string; body: string; pickAnother: string; anyway: string } {
-  const name = input.techName;
-  if (input.self) {
-    return {
-      title: t("newJob.overlap.self.title"),
-      body: t("newJob.overlap.self.short"),
-      pickAnother: t("newJob.overlap.pickAnother"),
-      anyway: t("newJob.overlap.self.anyway"),
-    };
-  }
-  const busy = input.calendar?.jobs.find((job) => input.busyJobIds.includes(job.id));
-  const words = {
-    title: t("newJob.overlap.title", { name }),
-    pickAnother: t("newJob.overlap.pickAnother"),
-    anyway: t("newJob.overlap.anyway", { name }),
-  };
-  if (!busy || !input.calendar) return { ...words, body: t("newJob.overlap.short", { name }) };
-  const busyStart = new Date(busy.start);
-  const busyEnd = new Date(busyStart.getTime() + busy.minutes * MINUTE_MS);
-  const start = Date.parse(input.scheduledAt);
-  const end = start + input.durationMinutes * MINUTE_MS;
-  const shared = Math.min(end, busyEnd.getTime()) - Math.max(start, busyStart.getTime());
-  const body = t("newJob.overlap.body", {
-    name,
-    job: busy.jobType.name,
-    range: rangeText(busyStart, busyEnd, input.calendar.timeZone),
-    length: lengthText(input.durationMinutes),
-    overlap: lengthText(Math.max(0, Math.round(shared / MINUTE_MS))),
-  });
-  return { ...words, body };
-}
 
 /** Under Create job when the job exists but the assign failed: the API's own words. */
 export const assignFailedNote = (

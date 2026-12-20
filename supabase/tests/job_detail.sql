@@ -3,10 +3,11 @@
 -- B198 acceptance: why a tech gave the job back. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
 -- B297 acceptance: who declined (#525 default). Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
 -- B310 acceptance: the job type's price range. Spec: agent-os/specs/2026-12-20-2130-web-price-range-row
+-- B273 acceptance: the job's type row and lengths. Spec: agent-os/specs/2026-12-20-2250-owner-job-edit
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(38);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Vic sees every
 -- job but no customer. Bob owns Bob Locks.
@@ -480,6 +481,47 @@ select results_eq(
       from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c5') d$$,
   $$values (18000, 42000)$$,
   'Given a job type that jobs use is edited to a new range (B112, new type row), when jobs.job_detail reads the old job, then it still has the old range'
+);
+
+-- The job's type row and lengths (B273). c6 is a Rekey job (type 60 min) made with length 90.
+-- Then Olive edits the new Lockout row's length to 50; c5 keeps its own row (e5, 45 min).
+reset role;
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, duration_minutes, created_by) values
+  ('00000000-0000-0000-0000-0000000040c6', '00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040f1',
+   '00000000-0000-0000-0000-0000000040e1', '6 Main St', 90, '00000000-0000-0000-0000-0000000040a0');
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select results_eq(
+  $$select d -> 'job' ->> 'job_type_id', (d -> 'job' ->> 'duration_minutes')::int,
+           (d -> 'job' -> 'job_type' ->> 'duration_minutes')::int
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c6') d$$,
+  $$values ('00000000-0000-0000-0000-0000000040e1', 90, 60)$$,
+  'Given a Rekey job (type 60 min) with length 90, when the owner reads getJobDetail, then the answer has its jobTypeId, durationMinutes 90 and jobType.durationMinutes 60'
+);
+reset role;
+select set_config('test.fresh_lockout', (select t.id::text from jobs.job_types t
+   where t.business_id = '00000000-0000-0000-0000-00000000400a' and t.key = 'lockout' and t.deleted_at is null), true);
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+do $$
+begin
+  if jobs.edit_job_type('00000000-0000-0000-0000-00000000400a', current_setting('test.fresh_lockout')::uuid,
+                        '{"duration_minutes": 50}') ->> 'outcome' <> 'edited' then
+    raise exception 'the Lockout length edit was refused';
+  end if;
+end
+$$;
+select results_eq(
+  $$select d -> 'job' ->> 'job_type_id', (d -> 'job' -> 'job_type' ->> 'duration_minutes')::int
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c5') d$$,
+  $$values ('00000000-0000-0000-0000-0000000040e5', 45)$$,
+  'Given a job whose job type was edited later (a new type row, B112), when the owner reads it, then jobTypeId and jobType.durationMinutes are the job''s own type row''s'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
+select ok(
+  pg_temp.fails_with($$select jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c6')$$, '42501'),
+  'Given a tech, when they call getJobDetail, then they get 403 (no job.view_all), so they never see the new fields'
 );
 
 select * from finish();

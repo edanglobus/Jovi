@@ -995,12 +995,16 @@ export const jobDetailSchema = z.object({
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   createdAt: z.iso.datetime(),
   leadSource: z.enum(leadSources).nullable(),
+  // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit (B273)
+  jobTypeId: z.uuid().describe("The job's own type row (an edited type is a new row, B112)"),
+  durationMinutes: z.int().describe("The job's length"),
   /** The job's own type row: an edited type is a new row (B112), so the range is the job's (B310). */
   jobType: z.object({
     name: z.string(),
     icon: z.string(),
     priceMinCents: z.int().nullable(),
     priceMaxCents: z.int().nullable(),
+    durationMinutes: z.int().describe('The type\'s length, for "usually 1 h 30 min"'),
   }),
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),

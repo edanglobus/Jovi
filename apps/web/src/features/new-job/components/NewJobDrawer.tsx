@@ -5,7 +5,7 @@ import type { BusinessActions } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
 import { Banner, Button, Drawer } from "../../ui";
-import { foundLine, isLastAddress, pricePlaceholder, whoOptions } from "../form";
+import { draftLength, foundLine, isLastAddress, pricePlaceholder, whoOptions } from "../form";
 import { JOB_EXISTS, type NewJobForm, useNewJob } from "../hooks/use-new-job";
 import { CustomFieldInput } from "./CustomFieldInput";
 import { Card, Note, Problem, TextInput } from "./Fields";
@@ -195,8 +195,7 @@ function Job({ form }: { form: NewJobForm }) {
         // A new job type starts again, so a box left open for the old one closes.
         <LengthChips
           key={jobType.id}
-          draft={draft}
-          jobType={jobType}
+          minutes={draftLength(draft, jobType)}
           error={errors.durationMinutes}
           onChange={(minutes) => form.setField("durationMinutes", minutes)}
         />

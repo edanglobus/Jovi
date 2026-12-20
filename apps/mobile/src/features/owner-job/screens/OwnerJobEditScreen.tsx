@@ -1,0 +1,154 @@
+// Edit job (B273, design E.1 owner-job-edit-job-default, Figma 223:21800): the job's time and
+// length. The job type card shows the type only (no designed choice yet). What shows and what is
+// sent is decided in ../edit-job.ts; the save in ../hooks/use-edit-job.ts.
+import { businessClock } from "@jovi/shared";
+import { Button, colors, Dialog, Icon, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { useRouter } from "expo-router";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { t } from "../../../i18n";
+import { pickerDate } from "../../job-time";
+import { LengthChips } from "../../new-job";
+import { PickerField } from "../components/PickerField";
+import { editOverlapDialog } from "../edit-job";
+import { type EditJobForm, useEditJob } from "../hooks/use-edit-job";
+import { ownerJobStateCard } from "../owner-job";
+
+export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const router = useRouter();
+  const form = useEditJob(businessId, jobId, () => router.back());
+
+  const cancel = (
+    <View style={styles.cancelRow}>
+      <Button
+        variant="ghost"
+        size="small"
+        label={t("ownerJob.edit.cancel")}
+        onPress={form.cancel}
+      />
+    </View>
+  );
+
+  const { flow, job, timeZone } = form;
+  if (!flow || !job || !timeZone) {
+    const card = ownerJobStateCard(form.state === "ready" ? "loading" : form.state);
+    return (
+      <SafeAreaView style={styles.screen}>
+        {cancel}
+        <StateCard
+          tone={card.tone}
+          title={card.title}
+          body={card.body}
+          action={
+            card.action
+              ? { label: card.action.label, variant: "accent", onPress: form.refetch }
+              : null
+          }
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const view = flow.view(new Date());
+  const shownAt = pickerDate(businessClock(new Date(view.at), timeZone));
+  return (
+    <SafeAreaView style={styles.screen}>
+      {cancel}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.head}>
+          <Text style={styles.muted}>{view.header}</Text>
+          <Text accessibilityRole="header" style={styles.title}>
+            {view.title}
+          </Text>
+        </View>
+        <View style={styles.card}>
+          <View style={styles.grow}>
+            <Text style={styles.headline}>{view.jobType.name}</Text>
+            <Text style={styles.muted}>{view.jobType.line}</Text>
+          </View>
+          <Icon name="chevron-forward" color={colors.inkMuted} />
+        </View>
+        <PickerField
+          label={t("ownerJob.edit.date")}
+          text={view.date}
+          mode="date"
+          value={shownAt}
+          error={null}
+          onPick={form.pickTime}
+        />
+        <PickerField
+          label={t("ownerJob.edit.startTime")}
+          text={view.startTime}
+          mode="time"
+          value={shownAt}
+          error={view.startTimeProblem}
+          onPick={form.pickTime}
+        />
+        <LengthChips
+          minutes={view.length.minutes}
+          error={view.length.problem ?? undefined}
+          onChange={form.pickLength}
+        />
+        {form.message ? <Text style={styles.error}>{form.message}</Text> : null}
+        <Button
+          variant="accent"
+          size="large"
+          label={t("ownerJob.edit.save")}
+          loading={form.saving}
+          onPress={() => void form.save()}
+        />
+      </ScrollView>
+      <Overlap form={form} />
+    </SafeAreaView>
+  );
+}
+
+/** New job's overlap words after the save answered tech_busy. */
+function Overlap({ form }: { form: EditJobForm }) {
+  const { busy, flow, job } = form;
+  const view = flow?.view(new Date());
+  const words =
+    busy && job && view
+      ? editOverlapDialog({
+          techName: job.techName ?? "",
+          busyJobIds: busy.busyJobIds,
+          calendar: busy.calendar,
+          scheduledAt: view.at,
+          durationMinutes: view.length.minutes,
+        })
+      : null;
+  return (
+    <Dialog
+      visible={words !== null}
+      title={words?.title ?? ""}
+      body={words?.body ?? ""}
+      main={{ label: words?.changeTime ?? "", onPress: form.changeTime }}
+      second={{
+        label: words?.anyway ?? "",
+        loading: form.saving,
+        onPress: () => void form.saveAnyway(),
+      }}
+      onClose={form.changeTime}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  cancelRow: { flexDirection: "row", paddingHorizontal: space.lg, paddingTop: space.lg },
+  content: { gap: space.lg, padding: space.lg },
+  head: { gap: space.xs },
+  title: { ...textStyles.largeTitle, color: colors.ink },
+  headline: { ...textStyles.headline, color: colors.ink },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.xl,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+  },
+  grow: { flex: 1, gap: space.xs },
+  error: { ...textStyles.callout, color: colors.danger },
+});

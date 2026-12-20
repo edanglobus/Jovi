@@ -18,6 +18,7 @@ import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody 
 import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
 import { useCorrection } from "./use-correction";
+import { useEditJob } from "./use-edit-job";
 import { useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
 import { useResend } from "./use-resend";
@@ -160,6 +161,8 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   const canCancel = actions.includes("job.cancel");
   const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
   const userId = useUserId();
+  // B273: Edit job; `job.create` is for display only, the API decides.
+  const edit = useEditJob(businessId, selectedId, detail, actions);
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -184,6 +187,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     choose,
     canCancel,
     cancel,
+    edit,
     userId,
     onSearch: setSearch,
     onFilters: changeFilters,
