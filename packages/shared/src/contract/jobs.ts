@@ -995,7 +995,13 @@ export const jobDetailSchema = z.object({
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   createdAt: z.iso.datetime(),
   leadSource: z.enum(leadSources).nullable(),
-  jobType: z.object({ name: z.string(), icon: z.string() }),
+  /** The job's own type row: an edited type is a new row (B112), so the range is the job's (B310). */
+  jobType: z.object({
+    name: z.string(),
+    icon: z.string(),
+    priceMinCents: z.int().nullable(),
+    priceMaxCents: z.int().nullable(),
+  }),
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),
   // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)

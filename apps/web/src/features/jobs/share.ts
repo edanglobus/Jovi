@@ -1,10 +1,10 @@
 // The open job's tech share (B296, design jobs-job-drawer-tech-share-row and -change): who sees
 // it, the Price row, the change card's start pick and Save rule, and a failed save's words. The
 // percent comes from the API's preview; the API checks and saves.
-// Spec: agent-os/specs/2026-12-20-2011-web-tech-share-row
+// Spec: agent-os/specs/2026-12-20-2011-web-tech-share-row, 2026-12-20-2130-web-price-range-row
 import { type Cents, formatMoney, type JobPercentPreview, type JobStatus } from "@jovi/shared";
 import { t } from "../../i18n";
-import { isNetworkFailure, percentBody, type ShareChoice } from "../ui";
+import { isNetworkFailure, percentBody, priceRangeText, type ShareChoice } from "../ui";
 
 /** A job whose percent may still change (B65): closed jobs keep the split they closed with. */
 const OPEN_STATUSES: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];
@@ -13,11 +13,23 @@ const OPEN_STATUSES: readonly JobStatus[] = ["new", "offered", "accepted", "on_t
 export const showsShare = (status: JobStatus, actions: readonly string[]): boolean =>
   OPEN_STATUSES.includes(status) && actions.includes("team.manage");
 
-/** "$180" (whole dollars when it has no cents), or null: no Price row. */
-export const priceText = (quotedPriceCents: number | null): string | null =>
-  quotedPriceCents === null
-    ? null
-    : formatMoney(quotedPriceCents as Cents, "en-US", "USD", { trimZeroCents: true });
+/** The job type's range as the detail carries it (B310). */
+export interface PriceRange {
+  priceMinCents?: number | null;
+  priceMaxCents?: number | null;
+}
+
+/**
+ * The Price row: the quote "$180" (whole dollars when no cents), else the job type's range
+ * "$180 to $420" when both ends are set (B310), else null: no Price row. Missing means none.
+ */
+export function priceText(quotedPriceCents: number | null, range: PriceRange = {}): string | null {
+  if (quotedPriceCents !== null) {
+    return formatMoney(quotedPriceCents as Cents, "en-US", "USD", { trimZeroCents: true });
+  }
+  const { priceMinCents: min, priceMaxCents: max } = range;
+  return min == null || max == null ? null : priceRangeText(min, max);
+}
 
 /** The saved value as a pick: Change opens on it. */
 export const startChoice = (preview: JobPercentPreview): ShareChoice =>

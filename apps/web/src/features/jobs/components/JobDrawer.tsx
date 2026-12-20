@@ -216,7 +216,8 @@ function MoneyPart({
     return <CorrectionCards job={job} correction={correction} timeZone={timeZone} />;
   }
   if (!share?.row) return <Payment job={job} timeZone={timeZone} />;
-  const price = detail.state === "ready" ? priceText(detail.job.quotedPriceCents) : null;
+  const price =
+    detail.state === "ready" ? priceText(detail.job.quotedPriceCents, detail.job.jobType) : null;
   return (
     <>
       <ShareMoneyCard

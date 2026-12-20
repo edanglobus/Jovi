@@ -3,8 +3,11 @@
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): quotedPriceCents and jobPercent
 // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198): givenBack
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297): declinedTechIds
+// Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310): jobType price range
+import { readFileSync } from "node:fs";
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { createApp } from "../../../../app";
 import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
@@ -45,7 +48,12 @@ const savedDetail = {
   scheduled_at: null,
   created_at: "2026-12-18T14:36:00+00:00",
   lead_source: "google",
-  job_type: { name: "Water heater repair", icon: "wrench" },
+  job_type: {
+    name: "Water heater repair",
+    icon: "wrench",
+    price_min_cents: 18000,
+    price_max_cents: 42000,
+  },
   tech_id: DANI,
   tech_name: "Dani",
   quoted_price_cents: 18000,
@@ -160,7 +168,12 @@ describe("GET /v1/jobs/{jobId}", () => {
         scheduledAt: null,
         createdAt: "2026-12-18T14:36:00.000Z",
         leadSource: "google",
-        jobType: { name: "Water heater repair", icon: "wrench" },
+        jobType: {
+          name: "Water heater repair",
+          icon: "wrench",
+          priceMinCents: 18000,
+          priceMaxCents: 42000,
+        },
         techId: DANI,
         techName: "Dani",
         quotedPriceCents: 18000,
@@ -360,5 +373,54 @@ describe("GET /v1/jobs/{jobId}", () => {
 
     expect(response.status).toBe(404);
     expect(await response.text()).not.toContain(REASON);
+  });
+
+  it("Given `GET /v1/jobs/{jobId}`, when the owner reads an open job, then the answer has the job type's range and `openapi.yaml` shows the two fields", async () => {
+    const { get } = setup();
+    const committed = new URL("../../../../../openapi.yaml", import.meta.url);
+
+    const response = await get(JOB);
+    const doc = parse(readFileSync(committed, "utf8"));
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect(job.jobType).toEqual({
+      name: "Water heater repair",
+      icon: "wrench",
+      priceMinCents: 18000,
+      priceMaxCents: 42000,
+    });
+    const answer = doc.paths["/v1/jobs/{jobId}"].get.responses["200"].content["application/json"];
+    const jobType = answer.schema.properties.job.properties.jobType;
+    expect(Object.keys(jobType.properties)).toEqual(
+      expect.arrayContaining(["priceMinCents", "priceMaxCents"]),
+    );
+    expect(jobType.required).toEqual(expect.arrayContaining(["priceMinCents", "priceMaxCents"]));
+  });
+
+  it("Given the owner of business A, when they read a job of business A, then the range is of that job's own job type only; a job id of business B answers 404 `not_found` (B157)", async () => {
+    const { get, db } = setup();
+
+    const own = await get(JOB);
+    const otherBusinessJob = await get(MISSING_JOB);
+
+    expect(own.status).toBe(200);
+    const { job } = (await own.json()) as { job: { jobType: Record<string, unknown> } };
+    expect(job.jobType).toMatchObject({ priceMinCents: 18000, priceMaxCents: 42000 });
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB] });
+    expect(otherBusinessJob.status).toBe(404);
+    expect((await errorOf(otherBusinessJob)).code).toBe("not_found");
+  });
+
+  it("Given a person without `job.view_all`, when they read a job detail, then it answers 403 `permission_denied` (B157, unchanged)", async () => {
+    const { get, db } = setup();
+
+    const response = await get(JOB, BUSINESS, "tech");
+
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toContain("priceMinCents");
+    expect(db.calls).toHaveLength(0);
   });
 });
