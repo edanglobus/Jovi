@@ -932,7 +932,7 @@ export const en = {
   "ownerJob.priceHint": "Quoted on the phone",
   "ownerJob.techShare": "Tech share",
   "ownerJob.shareJobOnly": "{percent}% · this job only",
-  "ownerJob.shareDefault": "{percent}% · business default",
+  "ownerJob.shareDefault": "{percent}% · default",
   "ownerJob.loading": "Loading the job…",
   "ownerJob.failed": "This job couldn't load",
   "ownerJob.failedBody": "Nothing was changed. Try again.",
