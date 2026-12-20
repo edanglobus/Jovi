@@ -1,6 +1,6 @@
 # Shape: web amount correction below the parts cost (B267)
 
-Web only, `apps/web/src/features/jobs`. No API, contract, database or migration change: B78
+Web only, `apps/web/src/features/jobs` (plus the shared `saveCorrection` in `features/ui`). No API, contract, database or migration change: B78
 already added `confirmPartsAboveAmount` (default `false`) and the 409 to `correctJobAmount`.
 
 ## Pieces (kept apart from the drawer, since B296 and B297 change it next)
@@ -13,7 +13,8 @@ already added `confirmPartsAboveAmount` (default `false`) and the 409 to `correc
   popup (`partsConfirm: { parts, amount } | null`) instead of `failed`; `onConfirmParts` sends the
   same record with `confirmed: true`; `onCancelParts` closes it. A changed amount, percent or
   reason makes a new record (new key, `confirmed: false`), as B240 does
-- `api.ts` `saveCorrection`: an optional `confirmPartsAboveAmount` sent only when `true`
+- `features/ui/correction.ts` `saveCorrection` (moved down by B241; jobs `api.ts` re-exports it):
+  an optional `confirmPartsAboveAmount` sent only when `true`, so the money drawer is unchanged
 - `i18n/en.ts`: `jobs.correct.partsTitle` "Are you sure?", `jobs.correct.partsBody` "The parts
   cost more than the job.", `jobs.correct.partsNumbers` "Parts {parts}, new amount {amount}.",
   `jobs.correct.saveAnyway` "Save anyway"
