@@ -17,6 +17,10 @@
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
+- Ids (B184): a new table's id is `id uuid primary key default platform.uuid_v7()` (time-ordered,
+  RFC 9562), never `gen_random_uuid()`; `uuid_v7.sql` fails on any id default that isn't it.
+  Tokens, idempotency keys and ids made inside function bodies stay random
+- Never use an id as a link secret (ids show when they were made)
 - Every business table gets the `audit` trigger (`audit.capture_change()`), bar the named signal
   table `jobs.board_changes` (B122: no id, no personal data, bumped by the audited job write) and
   the derived summary `analytics.monthly_stats` (B177: kept by triggers on `jobs.jobs`,
@@ -28,7 +32,7 @@
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
   `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B82: `jobs.check_job_create`, a live
-  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`); B164: `identity.member_time_zone`, any active member; B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock; B185: `jobs.stored_job_number`, only through the caller's own key; B124: `jobs.save_customer_email`, job.create or the person who closed the job done, through the door `customers.set_email` granted to no one; B125: `messaging.email_context` (any active member), `messaging.unsubscribe_target` and `messaging.unsubscribe_email` (no caller, after the API checked the link token), through the door `identity.business_for_email` granted to no one; B112: `jobs.add_job_type`, `jobs.edit_job_type`, `jobs.archive_job_type` (business.manage; a type jobs use is never changed, an edit archives it and adds a version, `replaced_by`), `jobs.job_type_for_edit`; B157: `jobs.job_detail`, job.view_all, contact only with customer.view). A table only the API reads (`identity.invites`) gets RLS and no grant
+  right check before a paid vendor call; B226: `jobs.remember_pick`, `jobs.picked_place` (the caller's own pick, 24 hours, swept daily by `jobs.delete_old_picks`), `jobs.job_id_state` (free, here or taken, before a paid place lookup); B27: `analytics.business_time_zone`; B268: `audit.record_jobs_export`, `audit.record_compare_export` (each export kind its own door, right checked live, never raw `audit.record`; the old membership-only `audit.record_export` was dropped in B269); B164: `identity.member_time_zone`, any active member; B80: `identity.my_businesses`, the caller's live memberships with names and owner flag; B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock; B185: `jobs.stored_job_number`, only through the caller's own key; B124: `jobs.save_customer_email`, job.create or the person who closed the job done, through the door `customers.set_email` granted to no one; B125: `messaging.email_context` (any active member), `messaging.unsubscribe_target` and `messaging.unsubscribe_email` (no caller, after the API checked the link token), through the door `identity.business_for_email` granted to no one; B128: `messaging.on_the_way_email` (no caller, the outbox listener; job, customer email and tech name through the doors `jobs.on_the_way_job`, `customers.email_of`, `identity.member_name`, granted to no one; trigger `jobs.queue_on_the_way` writes `JobMovedOnTheWay`); B126: `messaging.receipt_email`, `messaging.receipt_page` (no caller, the receipt listener and page; doors `jobs.receipt_job`, `customers.name_of`, `identity.business_for_receipt`, granted to no one; trigger `jobs.queue_receipt` writes `JobDone` on the done event); B127: `messaging.review_request_email` (no caller, the review request queue item; doors `jobs.receipt_job`, `customers.email_of`, `identity.business_place_id`, granted to no one; trigger `jobs.plan_review_request` plans a `messaging.review_requests` row and its queue item through the door `messaging.plan_review_request`, B201); B201: `messaging.alert_stuck_job` (no caller, the stuck alert queue item; door `jobs.stuck_since`, granted to no one; trigger `jobs.plan_stuck_alert` plans the item through the door `messaging.plan_stuck_alert`); B112: `jobs.add_job_type`, `jobs.edit_job_type`, `jobs.archive_job_type` (business.manage; a type jobs use is never changed, an edit archives it and adds a version, `replaced_by`), `jobs.job_type_for_edit`; B157: `jobs.job_detail`, job.view_all, contact only with customer.view; B255 adds the customer id and the open offers through the door `dispatch.open_offers_of` granted to no one; B187 adds the quoted price and job percent, and `jobs.job_percent_peek`, team.manage, an open job's percents, price and parts, no lock). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -37,11 +41,10 @@
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
   the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B246)
-- `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
-  with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
-  Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
-  Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
-  stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
+- `identity.users.phone` is a contact phone in V0 (B132, ADR 0020 choice 6): optional, E.164
+  when set, not unique, never a login or proof. The B33 unique index and B36 triggers (match,
+  follow and clear the verified auth phone) were dropped by `20261219183100_contact_phone_only`;
+  they come back for verified phones with SMS login (V1). Fixtures may insert any phone or none
 - `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and
   `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.
   It locks all the person's memberships first, so two owners at once can't both keep them.
@@ -49,6 +52,14 @@
 - `identity.disable_member` also sends the tech's accepted jobs in that business back to new
   through `dispatch.unassign_not_started` (B256, door granted to no one, uses `jobs.take_back`);
   on the way and arrived jobs stay. The tech is not told
+- It first closes the tech's offers still waiting in that business as `taken` through
+  `dispatch.close_open_offers` (B261, door granted to no one); `send_offers` reopens only
+  `taken` offers, so a re-enabled tech can be offered the job again. Nobody is told
+- The B117 session rule lives in the door `identity.end_sessions_if_no_business(person)` (B116,
+  granted to no one); lock the person's memberships before calling it. A person leaving
+  (`identity.leave_business`, B116, `jovi_api`, person = `auth.uid()`) soft deletes their own
+  membership, then runs the same three doors as turn off. It holds an advisory lock on the
+  business so two co-managers can't both pass the `last_manager` check
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
   log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
   `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
@@ -94,11 +105,22 @@
   `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
   `delivered` outbox and `done` / `dropped` (B225) queue rows older than 7 days, `failed` /
   `parked` rows 30 days after their last try (`next_try_at` / `run_at`, B221), and logs the counts
-  of the stuck rows that stay as one warning (counts only). Ops re-runs one stuck row as the owner
+  of the `failed`, `parked` and `dropped` (B248) rows that stay as one warning (counts only). Ops re-runs one stuck row as the owner
   with `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app
   role). `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
-  drifted months and logs one counts-only warning. Jobs are made in
+  drifted months and logs one counts-only warning. `clean-storage` (`29 5 * * *`, B174) runs
+  `files.enqueue_storage_cleanup()`: one system `files.clean_storage` queue item per live business
+  (kind has no `queue_kinds` row); the API handler reads `files.stale_files` and removes through
+  the Storage API with the secret key (never by deleting `storage.objects`), then
+  `files.mark_files_removed`. Receipt photos go only 30 days after the receipt was deleted; kept
+  receipts' photos stay. `plan-evening-summaries` (`47 * * * *`, B294) runs
+  `messaging.plan_evening_summaries()`: one system `messaging.evening_summary` item per live
+  business for its next 19:00 local (`run_at` exact, DST safe); the handler runs
+  `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
+  in `messaging.evening_summaries`) and pushes the words. One-off timed sends are queue items, not cron
+  jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
+  `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
   can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
   migration enables the extension only when there is no `cron` schema. Tests can't see the real
@@ -109,10 +131,28 @@
   `tests/business_isolation.sql`
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
-  (`replaced_by` walked), so a renamed type is one row under its current name. Customer
+  (`replaced_by` walked), so a renamed type is one row under its current name. Month by area (B242):
+  `jobs.done_areas_in` (area = city, else ZIP), same filter as `jobs.done_in`: keep them in step. Customer
   erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
   `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
   null, so a replay gets `reused`). A new table or answer with a customer's details must join it
+- Re-erase after restore (B230): `customers.erase` lists the customer in
+  `platform.erased_customers` (ids and time, append-only, RLS on, no grant). After any restore the
+  owner runs `platform.re_erase()` (via `scripts/restore/erased.sh apply`), which calls the door
+  `customers.re_erase`; all three granted to no one. A new personal column must join both
+  `customers.erase` and `customers.re_erase`
+- Member erase (B232): `identity.erase_member` (`jovi_api`, `team.erase` checked live) erases one
+  person in one business: points through the door `jobs.erase_member_points(business, person)`
+  (granted to no one), the fix request note, picks and quiet hours there, then lists them in
+  `identity.erased_members` (ids and time, append-only, RLS on, no grant, no audit trigger).
+  `identity.member_name` answers null for a listed person, so every name reader shows no name.
+  Identity fields, login and auth phone go only when no other live membership is left. A new
+  personal column of a person must join `identity.erase_member`. Rejoin (B284): an erased person
+  live elsewhere may be invited and join again; `member_name` then answers the name (old rows
+  too) while a membership made after their newest erase exists. Erase again appends a row (key
+  `(business_id, user_id, erased_at)`); a retry is the newest erase at or after the newest
+  membership with none live. `join_invite` takes the same per-person membership lock as
+  `erase_member` (before the invite row), so a join and an erase never run side by side
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both
@@ -121,6 +161,11 @@
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
+- Email login (B132): `identity.email_codes`, `identity.email_verify_attempts` (same shape and
+  advisory lock as the SMS tables; a row with no `code_hmac` counts a request that sent no code)
+  and `identity.user_logins` (proven login email, Argon2id hash): RLS on, no policy, no grant.
+  `jovi_api` uses only `identity.email_*`, `user_login_by_email`, `sign_up_account` (person,
+  login and `sign_up` login row in one call) and `password_reset_save`
 - Login log (B229, Edan #130): `audit.login_events` (user id, method, time; no business, no
   values), one row per minted session through `audit.record_login` (definer, only `jovi_api`).
   RLS on, no policy, no grant; append-only by trigger, the owner too. No device id yet

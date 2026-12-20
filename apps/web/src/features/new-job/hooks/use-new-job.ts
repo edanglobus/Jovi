@@ -1,11 +1,11 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup,
 // address suggestions, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer
-import type { BusinessActions, JobType } from "@jovi/shared";
+import { type BusinessActions, type JobType, uuidv7 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
-import { dispatchCall, readCustomer, readJobTypes, readSuggestions } from "../api";
+import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions, splitQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
@@ -17,8 +17,10 @@ import {
   lookupPhone,
   type NewJobDraft,
   problemText,
+  whoLine,
   whoOf,
   withAddress,
+  withJobType,
 } from "../form";
 
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
@@ -34,7 +36,8 @@ export const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([
 ]);
 
 const tab = (): Storage => sessionStorage;
-const newId = () => crypto.randomUUID();
+// Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.
+const newSessionToken = () => crypto.randomUUID();
 
 /** The address as asked for suggestions, 250 ms after the last key; none for a picked one. */
 function useSuggestText(draft: NewJobDraft): string | null {
@@ -61,16 +64,18 @@ export function useNewJob({
   const held = businesses[businessId] ?? [];
   const can = { canAssign: held.includes("job.assign") };
   const canLookup = held.includes("customer.view");
+  // getBusinessSplit is team.manage: without it the Who gets it line shows the time only.
+  const canSeeSplit = held.includes("team.manage");
   const client = useQueryClient();
 
   const [draft, setDraft] = useState<NewJobDraft>(
-    () => readDraft(tab(), businessId) ?? emptyDraft(newId()),
+    () => readDraft(tab(), businessId) ?? emptyDraft(uuidv7()),
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [outcome, setOutcome] = useState<SendOutcome | null>(null);
   const [sending, setSending] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [sessionToken] = useState(newId);
+  const [sessionToken] = useState(newSessionToken);
   // One flow while the drawer is open: the created job is kept for Try again.
   const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
 
@@ -82,8 +87,7 @@ export function useNewJob({
   };
 
   const jobTypes = useQuery({
-    queryKey: ["newJob", "jobTypes", businessId],
-    queryFn: () => readJobTypes(businessId),
+    ...jobTypesQuery(businessId),
     enabled: businessId !== "",
   });
   const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
@@ -115,6 +119,7 @@ export function useNewJob({
   });
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
+  const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
 
   const finish = () => {
     clearDraft(tab(), businessId);
@@ -164,9 +169,16 @@ export function useNewJob({
     customer,
     suggestions: suggestText === null ? [] : (suggestions.data ?? []),
     zone,
+    whoLine: whoLine({
+      draft,
+      timeZone: zone.timeZone,
+      defaultTechPercent: split.data?.defaultTechPercent ?? null,
+    }),
     update,
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>
       update({ ...draft, [key]: value }),
+    /** Another job type starts again from its length (B272). */
+    setJobType: (id: string | null) => update(withJobType(draft, id)),
     setAddress: (text: string) => update(withAddress(draft, text)),
     pick: (pick: { text: string; placeId: string }) => update(fillFromPick(draft, pick)),
     setCustomField: (key: string, value: string | boolean) =>

@@ -15,6 +15,10 @@ export const SMS_CODE_LENGTH = 6;
 /** Seconds before another sign-in code may be asked for (login spec; the API enforces it, B42). */
 export const SMS_RESEND_SECONDS = 30;
 
+/** Characters a new password needs, and may have (login spec; the API enforces it, B132). */
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
+
 /**
  * Minutes an offered job may wait before the owner is alerted (product-spec F2, ADR 0018). The
  * pg_cron wrapper messaging.sweep_offer_alerts holds the same number (B93).
@@ -33,5 +37,8 @@ export const PHONE_SEARCH_MIN_DIGITS = 4;
 /** Hours after close a tech still sees their job's customer name, phone and address (8.6). */
 export const TECH_CONTACT_HOURS = 24;
 
-/** Upper limit for a tech's monthly goal: $1,000,000. A typo, not a real month, above it (B159). */
-export const MAX_MONTHLY_GOAL_CENTS = 100_000_000;
+/**
+ * How long the apps hold a rarely changing read (job types) before asking again (B179). Not for
+ * team, permission or money reads (scale-1000.md): those are read again each time.
+ */
+export const HELD_READ_MS = 5 * 60_000;

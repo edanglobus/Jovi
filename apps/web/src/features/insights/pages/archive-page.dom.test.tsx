@@ -13,11 +13,13 @@
 // History header ("Exporting…" while it runs); it asks `exportJobs` for the pressed year and the
 // download is caught at URL.createObjectURL and the link's click, as on This month.
 import {
+  DAY_HOURS,
   exportJobs,
   type HistoryMonth,
   listHistoryMonths,
   type MonthNumbers,
   monthChoices,
+  WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -72,6 +74,16 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
     return monthAnswer(input.query ?? {});
   },
   getMonthBreakdowns: (input) => noBreakdowns(input.query ?? {}),
+  // Tech pay (B235) has its own tests: here a month with no tech line.
+  getTechPay: (input) => ({
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      month: typeof input.query?.month === "string" ? input.query.month : "2026-12",
+      techs: [],
+      total: { jobsDone: 0, revenueCents: 0, partsPaidBackCents: 0, shareCents: 0 },
+    },
+  }),
   exportJobs: (input) => {
     api.exported.push(input.body ?? {});
     return api.exportJobs(input.body ?? {});
@@ -121,6 +133,19 @@ function noBreakdowns(query: Record<string, unknown>): Answer {
       bestMonth: null,
       profitByJobType: [],
       byTech: [],
+      // B192 lines: an empty month answers no rows and a 0 per weekday and hour.
+      byPaymentMethod: [],
+      byLeadSource: [],
+      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+        weekday,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
       highlights: [],
     },
   };

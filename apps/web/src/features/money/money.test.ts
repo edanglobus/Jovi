@@ -83,10 +83,10 @@ describe("balance rows", () => {
     ]);
   });
 
-  it('Given a tech with no name, when the row shows, then it reads "Former tech"', () => {
+  it('Given a tech with no name, when the row shows, then it reads "Removed person"', () => {
     const rows = techRows([row(dani, null, -100)], [], CHICAGO);
 
-    expect(rows[0]?.name).toBe("Former tech");
+    expect(rows[0]?.name).toBe("Removed person");
   });
 
   it('Given a tech whose newest settlement closed 2026-12-05 in America/Chicago, when the row shows, then Last settled reads "Dec 5, 2026"; with none it reads "—"', () => {
@@ -116,6 +116,7 @@ describe("tech lines", () => {
     kind: "job",
     cents: -12000,
     createdBy: null,
+    reason: null,
     createdAt: "2026-12-05T18:00:00.000Z",
     jobTypeName: "Repair",
     ...parts,

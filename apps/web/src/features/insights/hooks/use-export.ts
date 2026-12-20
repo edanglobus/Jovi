@@ -1,5 +1,6 @@
-// Export to Excel, shared by This month (B106) and History (B211): ask, download, then the banner.
-import type { JobFilters } from "@jovi/shared";
+// Export to Excel, shared by This month (B106), History (B211) and Compare (B239): ask, download,
+// then the banner.
+import { codeOf, type JobFilters } from "@jovi/shared";
 import {
   type Mutation,
   type MutationState,
@@ -8,29 +9,41 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { codeOf } from "../../../api-failure";
-import { readExport } from "../api";
+import { readCompareExport, readExport } from "../api";
 import { downloadFile } from "../download";
 import { exportBanner } from "../insights";
 
+/** Two months of one business (Compare, B239); else the job list's filters. */
+export type CompareBody = { businessId: string; month: string; with: string };
+
 /** What to export and how to name the file once the job count is known. */
-export type ExportAsk = { body: JobFilters; fileName: (jobs: number) => string };
+export type ExportAsk = { body: JobFilters | CompareBody; fileName: (jobs: number) => string };
+
+const readAsk = (body: ExportAsk["body"]) =>
+  "with" in body ? readCompareExport(body) : readExport(body);
 
 /** A run as the mutation cache holds it: its id (newer is larger) and a copy of its state. */
 type Run = {
   id: number;
-  state: MutationState<Awaited<ReturnType<typeof readExport>>, unknown, ExportAsk>;
+  state: MutationState<Awaited<ReturnType<typeof readAsk>>, unknown, ExportAsk>;
 };
 
 // A copy of the state, not the mutation: the mutation object stays the same, so it never renders.
 const asRun = (one: Mutation): Run => ({ id: one.mutationId, state: one.state as Run["state"] });
 
+/** What a run is of: its bounds, or its two months. */
+const askKey = (ask: ExportAsk | null | undefined) => {
+  if (!ask) return null;
+  const { body } = ask;
+  return "with" in body ? `${body.month} ${body.with}` : `${body.from} ${body.to}`;
+};
+
 /**
- * Same bounds: a run for another year or month is not this view's (B213). No business check: runs
- * are read by a key that holds the business, so they are always this business's.
+ * Same bounds or months: a run for another year or month is not this view's (B213). No business
+ * check: runs are read by a key that holds the business, so they are always this business's.
  */
 const sameAsk = (asked: ExportAsk | undefined, ask: ExportAsk | null) =>
-  asked?.body.from === ask?.body.from && asked?.body.to === ask?.body.to;
+  askKey(asked) === askKey(ask);
 
 /** The newest ended run: it and older ones ended away from view (or were dropped), so none shows. */
 const lastEnded = (runs: Run[]) =>
@@ -47,7 +60,7 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
   const run = useMutation({
     mutationKey,
     mutationFn: async (asked: ExportAsk) => {
-      const answer = await readExport(asked.body);
+      const answer = await readAsk(asked.body);
       downloadFile(document, {
         name: asked.fileName(answer.jobs),
         mimeType: answer.mimeType,

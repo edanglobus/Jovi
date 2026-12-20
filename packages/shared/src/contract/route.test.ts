@@ -148,3 +148,32 @@ describe("contract rules", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("revalidate in the contract (B179)", () => {
+  it("Given the contract, when routes are listed, then only `listJobTypes` and `listJobTypePercents` (B298) (`private, no-cache`), `getBusinessDetails` and `listMembers` (`no-store`) are `revalidate`, and a non `get` route marked `revalidate` is refused", () => {
+    const marked = apiRoutes.filter((route) => "revalidate" in route && route.revalidate);
+    const post = defineRoute({
+      ...base,
+      id: "closeJob",
+      method: "post",
+      path: "/v1/jobs/{jobId}/close",
+      access: "job.close",
+      params: z.object({ jobId: z.uuid() }),
+      revalidate: "private, no-cache",
+    });
+
+    expect(
+      Object.fromEntries(
+        marked.map((route) => [route.id, "revalidate" in route && route.revalidate]),
+      ),
+    ).toEqual({
+      getBusinessDetails: "no-store",
+      listJobTypePercents: "private, no-cache",
+      listJobTypes: "private, no-cache",
+      listMembers: "no-store",
+    });
+    expect(contractProblems(apiRoutes)).toEqual([]);
+    expect(contractProblems([post])).toEqual(["closeJob: revalidate is only for get routes"]);
+  });
+});

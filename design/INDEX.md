@@ -7,6 +7,9 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Account
 
 - Availability **NEW**: [Week](mobile/new-technician-life-and-notifications/account-availability-week.png)
+- Change email **NEW**: [Default](mobile/new-edit-job-and-login-edits/account-change-email-default.png)
+- Change password **NEW**: [Default](mobile/new-edit-job-and-login-edits/account-change-password-default.png)
+- Change username **NEW**: [Default](mobile/new-edit-job-and-login-edits/account-change-username-default.png)
 - Delete account **NEW**: [Confirm](mobile/new-account-access-and-roles/account-delete-account-confirm.png)
 - Login & security **NEW**: [SMS only](mobile/new-account-access-and-roles/account-login-and-security-sms-only.png), [Add password](mobile/new-account-access-and-roles/account-login-and-security-add-password.png), [Password set](mobile/new-account-access-and-roles/account-login-and-security-password-set.png)
 - Me **NEW**: [Technician](mobile/new-account-access-and-roles/account-me-technician.png), [Owner](mobile/new-account-access-and-roles/account-me-owner.png)
@@ -157,6 +160,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Owner job
 
+- Edit job **NEW**: [Default](mobile/new-edit-job-and-login-edits/owner-job-edit-job-default.png)
 - Given back **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/owner-job-given-back-default.png)
 - Tech share **NEW**: [Sheet](mobile/new-settle-ups-job-share-and-give-backs/owner-job-tech-share-sheet.png)
 
@@ -238,6 +242,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Dashboard
 
 - Dashboard: [Default](web/dashboard/dashboard-dashboard-default.png), [Default](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-default.png), [Sidebar collapsed](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-sidebar-collapsed.png), [Empty](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-empty.png), [Loading](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-loading.png), [Error](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-error.png), [Offline](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-offline.png), [Long content](web/01-dashboard-owner-and-dispatcher/dashboard-dashboard-long-content.png)
+- Home **NEW**: [New owner](web/new-job-edit-money-fixes-erase-and-setup-web/dashboard-home-new-owner.png)
 
 ### Dispatch
 
@@ -262,11 +267,13 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Jobs
 
 - Cancel job **NEW**: [Reason](web/new-team-actions-job-money-insights-and-log-in-web/jobs-cancel-job-reason.png)
+- Edit job **NEW**: [Drawer](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-edit-job-drawer.png)
 - Job detail **NEW**: [Default](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-default.png), [Empty](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-empty.png), [Loading](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-loading.png), [Error](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-error.png), [Offline](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-offline.png), [Long content](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-long-content.png), [Activity log](web/new-dispatch-edge-cases-web/jobs-job-detail-activity-log.png), [Notes](web/new-dispatch-edge-cases-web/jobs-job-detail-notes.png)
-- Job drawer **NEW**: [Correct amount](web/new-team-actions-job-money-insights-and-log-in-web/jobs-job-drawer-correct-amount.png)
+- Job drawer **NEW**: [Correct amount](web/new-team-actions-job-money-insights-and-log-in-web/jobs-job-drawer-correct-amount.png), [Amount below parts](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-amount-below-parts.png), [Tech share row](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-row.png), [Tech share change](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-change.png)
 - Jobs list: [Default](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-default.png), [Empty](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-empty.png), [Loading](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-loading.png), [Error](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-error.png), [Offline](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-offline.png), [Long content](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-long-content.png)
 - New job **NEW**: [Drawer](web/new-team-actions-job-money-insights-and-log-in-web/jobs-new-job-drawer.png)
 - Reschedule **NEW**: [Modal](web/new-dispatch-edge-cases-web/jobs-reschedule-modal.png)
+- Resend **NEW**: [Pick techs](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-resend-pick-techs.png)
 
 ### Jobs & Customers
 
@@ -275,6 +282,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Money
 
+- Fix request **NEW**: [Accept and pay](web/new-job-edit-money-fixes-erase-and-setup-web/money-fix-request-accept-and-pay.png)
 - Refund **NEW**: [Modal](web/new-money-and-payroll-web/money-refund-modal.png)
 - Unpaid invoices **NEW**: [Default](web/new-money-and-payroll-web/money-unpaid-invoices-default.png)
 
@@ -307,6 +315,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Settings
 
+- Business details **NEW**: [Google review link](web/new-job-edit-money-fixes-erase-and-setup-web/settings-business-details-google-review-link.png)
 - Business settings: [Default](web/08-settings-owner-and-dispatcher/settings-business-settings-default.png), [Empty](web/08-settings-owner-and-dispatcher/settings-business-settings-empty.png), [Loading](web/08-settings-owner-and-dispatcher/settings-business-settings-loading.png), [Error](web/08-settings-owner-and-dispatcher/settings-business-settings-error.png), [Offline](web/08-settings-owner-and-dispatcher/settings-business-settings-offline.png), [Long content](web/08-settings-owner-and-dispatcher/settings-business-settings-long-content.png)
 - Call routing **NEW**: [Default](web/new-communication-and-system-web/settings-call-routing-default.png)
 - Login & security **NEW**: [Default](web/new-communication-and-system-web/settings-login-and-security-default.png)
@@ -327,8 +336,9 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Team
 
+- Erase **NEW**: [Confirm](web/new-job-edit-money-fixes-erase-and-setup-web/team-erase-confirm.png)
 - Invite person **NEW**: [Modal](web/new-business-setup-team-and-roles/team-invite-person-modal.png)
-- Member drawer **NEW**: [Turned on](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-on.png), [Turned off](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-off.png)
+- Member drawer **NEW**: [Turned on](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-on.png), [Turned off](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-off.png), [Erase](web/new-job-edit-money-fixes-erase-and-setup-web/team-member-drawer-erase.png)
 - Roles & permissions **NEW**: [Default](web/new-business-setup-team-and-roles/team-roles-and-permissions-default.png)
 - Team & roles **NEW**: [Default](web/new-business-setup-team-and-roles/team-team-and-roles-default.png)
 - Turn off tech **NEW**: [Confirm](web/new-team-actions-job-money-insights-and-log-in-web/team-turn-off-tech-confirm.png)

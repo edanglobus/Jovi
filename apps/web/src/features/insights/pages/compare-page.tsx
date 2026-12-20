@@ -1,6 +1,7 @@
 // `/insights/compare`: Compare periods (design web reports-and-payroll, states from 07). Read only.
 import { t } from "../../../i18n";
 import {
+  AppLink,
   Banner,
   buttonStyle,
   EmptyState,
@@ -9,11 +10,13 @@ import {
   PageHeader,
   text,
 } from "../../ui";
-import { type CompareCards, type CompareMonths, sameMonthLastYear } from "../compare";
+import { type CompareCards, type CompareMonths, fullYearHref, sameMonthLastYear } from "../compare";
 import { CompareCard, CompareCardLoading } from "../components/CompareCard";
+import { ExportButton } from "../components/ExportButton";
+import { ExportResult } from "../components/ExportResult";
 import { MonthMenu } from "../components/MonthMenu";
 import { type CompareMenu, useCompare } from "../hooks/use-compare";
-import type { InsightsState } from "../insights";
+import type { ExportBanner, InsightsState } from "../insights";
 
 const row = { display: "flex", flexWrap: "wrap", gap: "var(--space-lg)" } as const;
 
@@ -26,7 +29,10 @@ type ChipProps = {
   onShow: (months: CompareMonths) => void;
 };
 
-/** Month A chip, "vs", month B chip, then Same month last year (pressed while B is that). */
+/**
+ * Month A chip, "vs", month B chip, Same month last year (pressed while B is that), then Full year:
+ * a link to the archive's year view of month A's year, never pressed (B239).
+ */
 function CompareChips({ months, choices, menu, onMenu, onPick, onShow }: ChipProps) {
   const lastYear = sameMonthLastYear(months.month);
   const pressed = months.with === lastYear;
@@ -62,25 +68,49 @@ function CompareChips({ months, choices, menu, onMenu, onPick, onShow }: ChipPro
       >
         {t("insights.sameMonthLastYear")}
       </button>
+      <AppLink href={fullYearHref(months.month)} style={buttonStyle("ghost")}>
+        {t("insights.fullYear")}
+      </AppLink>
     </div>
   );
 }
 
-/** The page without hooks (data and state come in). No Export to Excel (needs-edan). */
+/** The page without hooks (data and state come in). Export to Excel: both months (B239). */
 export function ComparePanel({
   state,
   months,
   cards,
+  showExport,
+  exporting,
+  canExport,
+  banner,
+  onExport,
+  onRetryExport,
   onRetry,
   ...chips
 }: Omit<ChipProps, "months"> & {
   state: InsightsState;
   months: CompareMonths | null;
   cards: CompareCards | null;
+  /** `export.run` and `job.view_all` in the business; else no button. */
+  showExport: boolean;
+  exporting: boolean;
+  canExport: boolean;
+  banner: ExportBanner | null;
+  onExport: () => void;
+  onRetryExport: () => void;
   onRetry: () => void;
 }) {
   const header = (
-    <PageHeader title={t("insights.compareTitle")} subtitle={t("insights.compareSubtitle")} />
+    <PageHeader
+      title={t("insights.compareTitle")}
+      subtitle={t("insights.compareSubtitle")}
+      actions={
+        state === "no_access" || !showExport ? undefined : (
+          <ExportButton on={canExport} exporting={exporting} onPress={onExport} />
+        )
+      }
+    />
   );
   if (state === "no_access") {
     return (
@@ -101,6 +131,7 @@ export function ComparePanel({
   return (
     <>
       {header}
+      <ExportResult banner={banner} onRetry={onRetryExport} />
       {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
       {state === "stale" ? (
         <Banner

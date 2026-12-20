@@ -3,6 +3,7 @@
 import type { ApiResult, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { overlapDialog } from "./assign";
+import { chosenBusinessId } from "./business";
 import { createDispatchFlow, sentToastText } from "./dispatch-flow";
 import { emptyDraft, type NewJobDraft } from "./form";
 import { withWho } from "./who";
@@ -71,13 +72,18 @@ function fakeCall(answers: Record<string, ApiResult<unknown>[]>) {
 
 const flowOf = (
   fake: ReturnType<typeof fakeCall>,
-  extra: { businessId?: string; canAssign?: boolean } = {},
+  extra: {
+    businessId?: string;
+    canAssign?: boolean;
+    lastBusiness?: { save(businessId: string): Promise<void> };
+  } = {},
 ) =>
   createDispatchFlow({
     call: fake.call as never,
     businessId: extra.businessId ?? BUSINESS,
     selfId: OWNER,
     canAssign: extra.canAssign ?? true,
+    lastBusiness: extra.lastBusiness,
   });
 
 describe("Send to all", () => {
@@ -205,5 +211,39 @@ describe("Permissions", () => {
 
     expect(offersFake.sent[1]?.input.body?.businessId).toBe(BUSINESS_B);
     expect(assignFake.sent[1]?.input.body?.businessId).toBe(BUSINESS_B);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-1430-new-job-business-picker (B80): the chosen business goes
+// in the body and is saved as last used once the job is created.
+describe("business picker on send", () => {
+  it("Given a job is sent in business B, when it is created, then B is saved as last used for this person", async () => {
+    const saved: string[] = [];
+    const fake = fakeCall({ createJob: [created], sendOffers: [offers(1)] });
+    const flow = flowOf(fake, {
+      businessId: BUSINESS_B,
+      lastBusiness: {
+        save: async (id: string) => {
+          saved.push(id);
+        },
+      },
+    });
+
+    await flow.send(filled("all"), JOB_TYPE);
+
+    expect(saved).toEqual([BUSINESS_B]);
+  });
+
+  it("Given B is chosen, when the job is sent, then createJob gets businessId B", async () => {
+    const fake = fakeCall({ createJob: [created], sendOffers: [offers(1)] });
+    const chosen = chosenBusinessId(
+      { [BUSINESS]: ["job.create"], [BUSINESS_B]: ["job.create"] },
+      { fixed: null, lastUsed: BUSINESS_B },
+    );
+
+    await flowOf(fake, { businessId: chosen ?? BUSINESS }).send(filled("all"), JOB_TYPE);
+
+    expect(fake.sent[0]?.route).toBe("createJob");
+    expect(fake.sent[0]?.input.body?.businessId).toBe(BUSINESS_B);
   });
 });

@@ -1,46 +1,76 @@
 // The jobs table's API calls through the web's typed client. A failure throws its error code.
 import {
-  correctJobAmount,
+  assignJob,
+  cancelJob,
+  getFreeTechs,
   getJobDetail,
+  HELD_READ_MS,
   type JobSearch,
-  previewJobCorrection,
+  listJobTypes,
+  previewJobPercent,
   searchJobs,
+  sendOffers,
+  setJobPercent,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
+import { cancelInput } from "./cancel";
 
 /** One page of the search (POST, so the search text stays out of URLs and logs). */
 export const readJobs = async (body: JobSearch) =>
   valueOrThrow(await getApi().call(searchJobs, { body }));
 
+/** The business's live job types: the drill chip names its job type (B266). */
+export const readJobTypes = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } })).jobTypes;
+
+/** Job types rarely change, so they are held 5 minutes (B179). */
+export const jobTypesQuery = (businessId: string) => ({
+  queryKey: ["jobs", "types", businessId] as const,
+  queryFn: () => readJobTypes(businessId),
+  staleTime: HELD_READ_MS,
+});
+
 /** One job as the owner sees it: contact (with customer.view) and timeline (B157). */
 export const readJobDetail = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobDetail, { params: { jobId }, query: { businessId } })).job;
 
-/** A done job's saved money and the split for a new amount (B240). Writes nothing. */
-export const readCorrectionPreview = async (
-  businessId: string,
-  jobId: string,
-  amountCents: number | null,
-) =>
-  valueOrThrow(
-    await getApi().call(previewJobCorrection, {
-      params: { jobId },
-      query: amountCents === null ? { businessId } : { businessId, amountCents },
-    }),
-  ).preview;
+// Moved down to features/ui (B241); kept here so the job drawer's imports stay.
+export { readCorrectionPreview, saveCorrection } from "../ui";
 
-/** The owner's correction (B240): one Idempotency-Key per typed amount, so Try again is safe. */
-export const saveCorrection = async (
+/** Resend (B255): offers the job to every free tech who can accept; open offers stay. */
+export const resendOffers = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(sendOffers, { params: { jobId }, body: { businessId } }));
+
+/** Who is free for the job's time (Choose a tech, B255). */
+export const readFreeTechs = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(getFreeTechs, { params: { jobId }, query: { businessId } }));
+
+/** Gives a job not taken yet to the tech, no accept step (F2). `allowOverlap` only after Tech busy. */
+export const assignTech = async (
   businessId: string,
   jobId: string,
-  amountCents: number,
-  idempotencyKey: string,
+  techId: string,
+  allowOverlap: boolean,
 ) =>
   valueOrThrow(
-    await getApi().call(correctJobAmount, {
+    await getApi().call(assignJob, {
       params: { jobId },
-      body: { businessId, amountCents },
-      idempotencyKey,
+      body: allowOverlap ? { businessId, techId, allowOverlap } : { businessId, techId },
     }),
+  );
+
+/** Cancels a job with its reason (B227); the API decides if it may and who is told. */
+export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
+  valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));
+
+/** An open job's tech share (B296): the saved job percent and what it follows. Writes nothing. */
+export const readJobShare = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(previewJobPercent, { params: { jobId }, query: { businessId } }))
+    .preview;
+
+/** Saves the job's percent, or null to follow the default (B65). A PUT sent again answers the same. */
+export const saveJobShare = async (businessId: string, jobId: string, jobPercent: number | null) =>
+  valueOrThrow(
+    await getApi().call(setJobPercent, { params: { jobId }, body: { businessId, jobPercent } }),
   );

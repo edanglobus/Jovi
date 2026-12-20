@@ -240,8 +240,8 @@ const teamRows = [
   },
 ];
 
-function setupTeam() {
-  const db = createFakeDb(() => [{ answer: teamRows }]);
+function setupTeam(rows: unknown[] = teamRows) {
+  const db = createFakeDb(() => [{ answer: rows }]);
   const verifyToken = async (token: string): Promise<Caller> => {
     const caller = callers[token];
     if (!caller) throw new Error("unknown test token");
@@ -309,6 +309,18 @@ describe("GET /v1/members", () => {
     expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
   });
 
+  // B132 (spec 2026-12-15-0510-login-without-sms, choice 6): the phone is optional at sign up.
+  it("given an owner who signed up with no contact phone, when the team list is read, then they are listed with phone null", async () => {
+    const { list } = setupTeam([{ ...teamRows[0], phone: null }]);
+
+    const response = await list(`?businessId=${BUSINESS}`, "olive");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      members: [expect.objectContaining({ userId: OLIVE, phone: null })],
+    });
+  });
+
   it("given a tech, when they call the team list, then they get 403 permission_denied and the database is not called", async () => {
     const { list, db } = setupTeam();
     const response = await list(`?businessId=${BUSINESS}`, "ann");
@@ -344,6 +356,334 @@ describe("GET /v1/members", () => {
     expect((await errorOf(missing)).code).toBe("validation_failed");
     expect(bad.status).toBe(400);
     expect((await errorOf(bad)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+});
+
+// B116: a person leaves a business. Spec: agent-os/specs/2026-12-19-0215-tech-leaves-business
+
+type LeaveOutcome = "left" | "last_manager" | "not_found";
+
+/** A database that answers like identity.leave_business; the person is the caller (auth.uid()). */
+function setupLeave(outcome: LeaveOutcome = "left") {
+  const db = createFakeDb((_text, params) => {
+    const [business_id] = params;
+    if (outcome !== "left") return [{ answer: { outcome } }];
+    return [{ answer: { outcome, member: { business_id, user_id: ANN, active: false } } }];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const leave = (payload: unknown, token?: string) =>
+    app.request("/v1/members/leave", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  return { leave, db };
+}
+
+describe("POST /v1/members/leave", () => {
+  it("given a tech of the business, when they post leave, then the answer is 200 with their member not active", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({ businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      member: { businessId: BUSINESS, userId: ANN, active: false },
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("given the database answers last_manager, when the owner posts leave, then the answer is 409 last_manager", async () => {
+    const { leave } = setupLeave("last_manager");
+
+    const response = await leave({ businessId: BUSINESS }, "olive");
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("last_manager");
+  });
+
+  it("given the caller's token does not list the business, when they post leave, then the answer is 404 not_found and the database is not called", async () => {
+    const { leave, db } = setupLeave();
+    expect((await leave({ businessId: BUSINESS }, "ann")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await leave({ businessId: OTHER_BUSINESS }, "ann");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given the database answers not_found, when they post leave, then the answer is 404 not_found", async () => {
+    const { leave, db } = setupLeave("not_found");
+
+    const response = await leave({ businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("given no sign in, when someone posts leave, then the answer is 401", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({ businessId: BUSINESS });
+    const signedIn = await leave({ businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(401);
+    expect(signedIn.status).toBe(200);
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it("given a body with no business id, when they post leave, then the answer is 400 validation_failed", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({}, "ann");
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a tech of Key Pro, when they leave, then only their own membership changes (the body names no other person)", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({ businessId: BUSINESS, userId: OLIVE }, "ann");
+
+    expect(response.status).toBe(200);
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+    expect(db.calls.flatMap((c) => c.params)).not.toContain(OLIVE);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179). The team is read from the database
+// on every call; a 304 saves bytes only, and access is checked first.
+function setupTeamReads() {
+  const state = { rows: [...teamRows] };
+  const db = createFakeDb((text) => {
+    if (text.includes("disable_member")) {
+      state.rows = state.rows.map((row) => (row.user_id === ANN ? { ...row, active: false } : row));
+      return [
+        {
+          answer: {
+            outcome: "disabled",
+            member: { business_id: BUSINESS, user_id: ANN, active: false },
+          },
+        },
+      ];
+    }
+    return [{ answer: state.rows }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = callers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const read = (token: string, headers: Record<string, string> = {}) =>
+    app.request(`/v1/members?businessId=${BUSINESS}`, {
+      headers: { authorization: `Bearer ${token}`, ...headers },
+    });
+  const turnOff = () =>
+    app.request("/v1/members/disable", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer olive" },
+      body: JSON.stringify({ businessId: BUSINESS, userId: ANN }),
+    });
+  return { read, turnOff, db };
+}
+
+describe("GET /v1/members revalidates (B179)", () => {
+  it("Given an owner who read the team, when they read again with that `ETag`, then the answer is `Cache-Control: no-store` and 304; after a tech is turned off it is 200 with a new `ETag`", async () => {
+    const { read, turnOff } = setupTeamReads();
+    const first = await read("olive");
+    const etag = first.headers.get("etag") ?? "";
+
+    const same = await read("olive", { "if-none-match": etag });
+    await turnOff();
+    const changed = await read("olive", { "if-none-match": etag });
+
+    expect(first.status).toBe(200);
+    expect(etag).toMatch(/^W\/"/);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    expect(same.status).toBe(304);
+    expect(same.headers.get("etag")).toBe(etag);
+    expect(await same.text()).toBe("");
+    expect(changed.status).toBe(200);
+    expect(changed.headers.get("etag")).toMatch(/^W\/"/);
+    expect(changed.headers.get("etag")).not.toBe(etag);
+  });
+
+  it("Given `If-None-Match: *`, when an owner reads the team, then the answer is 304", async () => {
+    const { read } = setupTeamReads();
+
+    const res = await read("olive", { "if-none-match": "*" });
+
+    expect(res.status).toBe(304);
+  });
+
+  it("Given a tech (no `team.manage`), when they read the team with an owner's `ETag`, then they get the same refusal as without it", async () => {
+    const { read, db } = setupTeamReads();
+    const etag = (await read("olive")).headers.get("etag") ?? "";
+    db.calls.length = 0;
+
+    const res = await read("ann", { "if-none-match": etag });
+
+    expect(etag).toMatch(/^W\//);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("etag")).toBeNull();
+    expect((await errorOf(res)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+});
+
+// B232: a tech's deletion request goes through the owner.
+// Spec: agent-os/specs/2026-12-19-2300-tech-deletion-request (acceptance, route lines).
+
+const ERASED_AT = "2026-12-19T23:00:00.000Z";
+
+/** An owner who may erase (`team.erase`); Olive above only manages the team. */
+const eraseCallers: Record<string, Caller> = {
+  ...callers,
+  owner: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "team.erase"] } },
+};
+
+type EraseOutcome = "erased" | "protected_member" | "member_has_started_job" | "not_found";
+
+/** A database that answers like identity.erase_member. */
+function setupErase(outcome: EraseOutcome = "erased") {
+  const db = createFakeDb((_text, params) => {
+    const [business_id, user_id] = params;
+    if (outcome !== "erased") return [{ answer: { outcome } }];
+    return [{ answer: { outcome, member: { business_id, user_id, erased_at: ERASED_AT } } }];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = eraseCallers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const erase = (payload: unknown, token?: string) =>
+    app.request("/v1/members/erase", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  return { erase, db };
+}
+
+describe("POST /v1/members/erase", () => {
+  it("Given the owner of the business, when they post erase for a tech, then the answer is 200 with the tech's business id, user id and erased time", async () => {
+    const { erase, db } = setupErase();
+
+    const response = await erase({ businessId: BUSINESS, userId: ANN }, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      member: { businessId: BUSINESS, userId: ANN, erasedAt: ERASED_AT },
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, ANN]]);
+  });
+
+  it("Given the database answers protected_member, when the owner posts erase, then the answer is 409 protected_member", async () => {
+    const { erase } = setupErase("protected_member");
+
+    const response = await erase({ businessId: BUSINESS, userId: OLIVE }, "owner");
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("protected_member");
+  });
+
+  it("Given the database answers member_has_started_job, when the owner posts erase, then the answer is 409 member_has_started_job", async () => {
+    const { erase } = setupErase("member_has_started_job");
+
+    const response = await erase({ businessId: BUSINESS, userId: ANN }, "owner");
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("member_has_started_job");
+  });
+
+  it("Given the database answers not_found, when the owner posts erase, then the answer is 404 not_found", async () => {
+    const { erase, db } = setupErase("not_found");
+
+    const response = await erase({ businessId: BUSINESS, userId: CAL }, "owner");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, CAL]]);
+  });
+
+  it("Given the caller's token does not list the business, when they post erase, then the answer is 404 not_found and the database is not called", async () => {
+    const { erase, db } = setupErase();
+    expect((await erase({ businessId: BUSINESS, userId: ANN }, "owner")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await erase({ businessId: OTHER_BUSINESS, userId: ANN }, "owner");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a caller without team.erase, when they post erase, then the answer is 403 and the database is not called", async () => {
+    const { erase, db } = setupErase();
+    expect((await erase({ businessId: BUSINESS, userId: ANN }, "owner")).status).toBe(200);
+    db.calls.length = 0;
+
+    const manager = await erase({ businessId: BUSINESS, userId: ANN }, "olive");
+    const tech = await erase({ businessId: BUSINESS, userId: OLIVE }, "ann");
+
+    expect([manager.status, tech.status]).toEqual([403, 403]);
+    expect((await errorOf(manager)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given no sign in, when someone posts erase, then the answer is 401", async () => {
+    const { erase, db } = setupErase();
+
+    const response = await erase({ businessId: BUSINESS, userId: ANN });
+    const signedIn = await erase({ businessId: BUSINESS, userId: ANN }, "owner");
+
+    expect(response.status).toBe(401);
+    expect(signedIn.status).toBe(200);
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it("Given a body with no user id, when the owner posts erase, then the answer is 400 validation_failed", async () => {
+    const { erase, db } = setupErase();
+    expect((await erase({ businessId: BUSINESS, userId: ANN }, "owner")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await erase({ businessId: BUSINESS }, "owner");
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
     expect(db.calls).toEqual([]);
   });
 });

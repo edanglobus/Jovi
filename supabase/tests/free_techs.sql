@@ -1,5 +1,6 @@
 -- B145 acceptance: who is free for a job's time (the web assign drawer).
 -- Spec: agent-os/specs/2026-12-15-0107-free-techs
+-- B228 adds the answer's `job` (supabase/tests/free_techs_job.sql); the tech checks skip it.
 -- The API calls jobs.free_techs(business, job) as the role jovi_api with the caller's claims.
 -- Days are in January 2031 in New York (UTC-5, no clock needed). 17:00 NY = 22:00Z.
 begin;
@@ -325,9 +326,9 @@ select is(
     || ' | ' || (select string_agg(distinct k, ',' order by k)
                    from answers, jsonb_array_elements(answer->'techs') t, jsonb_array_elements(t->'clashes') c,
                         jsonb_object_keys(c) k where name = 'monday')
-    || ' | ' || (select (answer::text ~* 'carla|\+1555|main st|elm st|rekey|lock|amount|cents|phone|address|customer')::text
+    || ' | ' || (select ((answer - 'job')::text ~* 'carla|\+1555|main st|elm st|rekey|lock|amount|cents|phone|address|customer')::text
                    from answers where name = 'monday'),
-  'job_id,minutes,start,techs,time_zone | clashes,current,free_from,free_until,id,name,overlap_minutes | job_id,minutes,start | false',
+  'job,job_id,minutes,start,techs,time_zone | clashes,current,free_from,free_until,id,name,overlap_minutes | job_id,minutes,start | false',
   'Given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type'
 );
 

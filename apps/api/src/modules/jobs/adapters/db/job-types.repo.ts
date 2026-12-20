@@ -1,10 +1,23 @@
 // Postgres side of job types: jobs.load_trade_pack (migration 20261213190000),
-// jobs.list_job_types (20261214120000), and add, edit and archive (20261215214000, B112).
-import { fieldDefinitionSchema, type JobType, jobTypeSchema, type TradePack } from "@jovi/shared";
+// jobs.list_job_types (20261214120000), add, edit and archive (20261215214000, B112), and the
+// tech percent per job type (20261220190000, B298).
+import {
+  fieldDefinitionSchema,
+  type JobType,
+  type JobTypePercent,
+  jobTypeSchema,
+  type TradePack,
+} from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
-import type { AddJobTypeOutcome, JobTypesReader, JobTypesWriter } from "../../application/ports";
+import type {
+  AddJobTypeOutcome,
+  JobTypePercents,
+  JobTypesReader,
+  JobTypesWriter,
+  SetJobTypePercentOutcome,
+} from "../../application/ports";
 
 const jobTypeRow = z
   .object({
@@ -49,6 +62,30 @@ const archiveAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
+const percentRow = z
+  .object({ job_type_id: z.uuid(), name: z.string(), tech_percent: z.int().nullable() })
+  .transform(
+    (p): JobTypePercent => ({
+      jobTypeId: p.job_type_id,
+      name: p.name,
+      techPercent: p.tech_percent,
+    }),
+  );
+
+const setPercentAnswer = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("changed"),
+      job_type_id: z.uuid(),
+      name: z.string(),
+      tech_percent: z.int().nullable(),
+    })
+    .transform(
+      (p): SetJobTypePercentOutcome => ({ outcome: "changed", percent: percentRow.parse(p) }),
+    ),
+  z.object({ outcome: z.enum(["not_found", "invalid_percent"]) }),
+]);
+
 /** The first answer, saved with the Idempotency-Key. */
 const storedAdd = z.object({ jobType: jobTypeSchema });
 
@@ -59,7 +96,7 @@ class Refused extends Error {
   }
 }
 
-export interface JobTypesRepo extends JobTypesReader, JobTypesWriter {
+export interface JobTypesRepo extends JobTypesReader, JobTypesWriter, JobTypePercents {
   /** Adds the pack's job types the business lacks; answers all its live job types. */
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
 }
@@ -148,6 +185,22 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
           businessId,
         ]);
         return z.array(jobTypeRow).parse(row?.answer);
+      }),
+    percents: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select jobs.job_type_percents($1) as answer",
+          [businessId],
+        );
+        return z.array(percentRow).parse(row?.answer);
+      }),
+    setPercent: (userId, businessId, jobTypeId, percent) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select jobs.set_job_type_percent($1, $2, $3::smallint) as answer",
+          [businessId, jobTypeId, percent],
+        );
+        return setPercentAnswer.parse(row?.answer);
       }),
   };
 }

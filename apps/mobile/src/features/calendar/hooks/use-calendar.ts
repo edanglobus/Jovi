@@ -1,9 +1,9 @@
 // One business's calendar for a day or a week, asked again every 15 s while it shows and the app
 // is in front.
-import { getCalendar } from "@jovi/shared";
+import { codeOf, getCalendar } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { api, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
 import {
   type CalendarView,
@@ -12,8 +12,6 @@ import {
   calendarState,
   refreshEvery,
 } from "../calendar";
-
-const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : null);
 
 export function useCalendar(businessId: string, view: CalendarView, day: string) {
   const focused = useIsFocused();

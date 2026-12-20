@@ -311,7 +311,7 @@ select results_eq(
            l.before ->> 'custom_fields', l.after ->> 'custom_fields'
       from audit.log l
      where l.table_name = 'jobs.jobs' and l.row_id = pg_temp.job('cf') and l.action = 'jobs.jobs.update'$$,
-  $$values (array['custom_fields', 'job_type_id', 'updated_at'], '00000000-0000-0000-0000-0000000085e1',
+  $$values (array['custom_fields', 'duration_minutes', 'job_type_id', 'updated_at'], '00000000-0000-0000-0000-0000000085e1',
             '00000000-0000-0000-0000-0000000085e2', 'changed', 'changed')$$,
   'Given a job type and custom fields edit, when the audit log is read, then the job type is kept and the custom fields are written as changed'
 );
@@ -400,9 +400,11 @@ select results_eq(
 
 -- Grants
 
+-- B204: a 4th argument, allow_overlap (default false), so the signature changed.
 select ok(
-  has_function_privilege('jovi_api', 'jobs.edit_job(uuid,uuid,jsonb)', 'execute')
-    and not has_function_privilege('authenticated', 'jobs.edit_job(uuid,uuid,jsonb)', 'execute'),
+  case when to_regprocedure('jobs.edit_job(uuid,uuid,jsonb,boolean)') is null then false
+       else has_function_privilege('jovi_api', 'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'execute')
+            and not has_function_privilege('authenticated', 'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'execute') end,
   'Given jobs.edit_job, when its grants are read, then only the API role runs it'
 );
 select is(

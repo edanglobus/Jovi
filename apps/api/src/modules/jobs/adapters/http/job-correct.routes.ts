@@ -29,6 +29,11 @@ export function mountJobCorrectRoutes(app: Hono<AppEnv>, deps: JobCorrectRouteDe
           "idempotency_key_reused",
           "This Idempotency-Key was used for another request. Make a new key for each action",
         );
+      case "parts_above_amount_not_confirmed":
+        throw conflict(
+          "parts_above_amount_not_confirmed",
+          "The parts cost more than the job. Ask the person to confirm, then send again",
+        );
     }
   });
 }

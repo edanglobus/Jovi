@@ -14,10 +14,11 @@ export interface RateCapOptions {
 }
 
 /**
- * The broad cap on every /v1 call (after auth) and /auth call (B178): per client address, and per
- * signed-in user when there is one. Address first, so a refused address spends no user hits. An
- * unknown address is not checked: many callers would share one key (B52). Fails open when the
- * store errors: the route's own work then meets the same database.
+ * The broad cap on every /v1 call (after auth), /auth call and public page (/email, /r) (B178,
+ * B126): per client address, and per signed-in user when there is one. Address first, so a
+ * refused address spends no user hits. An unknown address is not checked: many callers would
+ * share one key (B52). Fails open when the store errors: the route's own work then meets the
+ * same database.
  */
 export function rateCap(options: RateCapOptions): MiddlewareHandler<AppEnv> {
   return async (c, next) => {

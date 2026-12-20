@@ -10,8 +10,7 @@ import {
   type Settlement,
   settleSide,
 } from "@jovi/shared";
-import { t } from "../../i18n";
-import { techName } from "./money";
+import { personName, t } from "../../i18n";
 
 export type SettleDialog = { title: string; body: string; confirm: string; cancel: string };
 
@@ -21,7 +20,7 @@ export function settleDialog(tech: {
   balanceCents: number;
 }): SettleDialog {
   const amount = formatMoney(Math.abs(tech.balanceCents) as Cents);
-  const name = techName(tech.techName);
+  const name = personName(tech.techName);
   // The step only opens for a balance not 0 (Close week and Settle up hide at 0).
   const side = settleSide(tech.balanceCents) ?? "paid";
   return {

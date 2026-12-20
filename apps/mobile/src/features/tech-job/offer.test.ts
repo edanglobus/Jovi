@@ -168,6 +168,7 @@ describe("afterAccept", () => {
     createdAt: "2026-12-14T03:00:00.000Z",
     number: 1001,
     stuck: false,
+    durationMinutes: 60,
   };
 
   it("Given the tech won, when Accept job answers, then the job screen opens with the address and the customer's name and phone", () => {
@@ -179,7 +180,8 @@ describe("afterAccept", () => {
     expect(step.work).toEqual({
       job,
       jobType: { name: "Car lockout", icon: "car" },
-      customer: { name: "Maria", phone: "+15551112222" },
+      // B133: the accept answer has no email; null until the work view is read.
+      customer: { name: "Maria", phone: "+15551112222", email: null },
     });
   });
 

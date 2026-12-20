@@ -9,11 +9,13 @@ import {
   OWNER,
   PUBLISHABLE_KEY,
   SUPABASE_URL,
+  sessionTokenWith,
   stubBrowser,
   tokenWith,
+  WEB_SESSION_PATH,
   webTokenWith,
 } from "../../../test/auth.fake";
-import { createSupabaseWeb } from "./supabase-auth-client";
+import { createSupabaseWeb, noSessionRefresher } from "./supabase-auth-client";
 
 // The real supabase-js client, kept so a test can watch what Realtime is told (B118).
 const clients = vi.hoisted(() => [] as unknown[]);
@@ -32,6 +34,7 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
 const PHONE = "+15552140198" as PhoneE164;
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -121,5 +124,245 @@ describe("web Supabase auth client: remembered session (B118)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// B277: spec agent-os/specs/2026-12-19-0820-web-stay-logged-in-refresh. One owner of the refresh
+// token: with the box ticked supabase-js never refreshes, only the API's cookie does.
+const SUPABASE_REFRESH = "/auth/v1/token?grant_type=refresh_token";
+const HOUR = 60 * 60 * 1000;
+
+function fakeClock() {
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+  });
+  vi.setSystemTime(Date.parse("2026-12-19T09:00:00Z"));
+}
+
+/** A browser tab supabase-js can watch: it refreshes on "visibilitychange" to visible. */
+function visibleTab() {
+  const events = new EventTarget();
+  const page = { visibilityState: "visible" };
+  vi.stubGlobal("window", events);
+  vi.stubGlobal("document", page);
+  return {
+    async becomeVisible() {
+      page.visibilityState = "hidden";
+      events.dispatchEvent(new Event("visibilitychange"));
+      page.visibilityState = "visible";
+      events.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+    },
+  };
+}
+
+/** The web adapter with spies on its real supabase-js client. */
+function webWithSpies(options: { stayLoggedIn?: boolean } = { stayLoggedIn: true }) {
+  clients.length = 0;
+  const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, options);
+  const client = clients.at(-1) as SupabaseClient;
+  return {
+    ...web,
+    stopAutoRefresh: vi.spyOn(client.auth, "stopAutoRefresh"),
+    startAutoRefresh: vi.spyOn(client.auth, "startAutoRefresh"),
+    supabaseSignOut: vi.spyOn(client.auth, "signOut"),
+  };
+}
+
+/** When `POST /auth/web-session` (startWebSession) was called, in vitest's call order. */
+function startWebSessionOrder(fetch: ReturnType<typeof stubBrowser>["fetch"]) {
+  const index = fetch.mock.calls.findIndex(([input]) =>
+    String(input instanceof Request ? input.url : input).endsWith(WEB_SESSION_PATH),
+  );
+  return fetch.mock.invocationCallOrder[index] ?? Number.NaN;
+}
+
+/** True when the last start of auto refresh came after its last stop. */
+function runsAgain(spies: ReturnType<typeof webWithSpies>) {
+  const lastStop = spies.stopAutoRefresh.mock.invocationCallOrder.at(-1);
+  const lastStart = spies.startAutoRefresh.mock.invocationCallOrder.at(-1);
+  return lastStop !== undefined && lastStart !== undefined && lastStart > lastStop;
+}
+
+describe("web Supabase auth client: one owner of the refresh token (B277)", () => {
+  it("Given the box is ticked, when the code is accepted and startWebSession answers 200, then supabase-js auto refresh was stopped before startWebSession was called", async () => {
+    const { fetch } = stubBrowser({ webSession: { start: 200 } });
+    const web = webWithSpies();
+
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+
+    expect(web.stopAutoRefresh).toHaveBeenCalled();
+    expect(web.stopAutoRefresh.mock.invocationCallOrder[0]).toBeLessThan(
+      startWebSessionOrder(fetch),
+    );
+  });
+
+  it("Given a remembered session started with the box ticked, when time passes the old access token's expiry and the tab becomes visible again, then supabase-js never calls /auth/v1/token?grant_type=refresh_token (only refreshWebSession refreshes)", async () => {
+    fakeClock();
+    const tab = visibleTab();
+    const { fetch, supabaseCalls, webSessionCalls } = stubBrowser({ webSession: { refresh: 200 } });
+    const answer = fetch.getMockImplementation();
+    // The tab comes back past the token's expiry while startWebSession is still in flight.
+    fetch.mockImplementation(async (input, init) => {
+      if (String(input instanceof Request ? input.url : input).endsWith(WEB_SESSION_PATH)) {
+        vi.setSystemTime(Date.now() + HOUR + 60 * 1000);
+        await tab.becomeVisible();
+      }
+      return answer ? answer(input, init) : new Response(null, { status: 500 });
+    });
+    const web = webWithSpies();
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    await tab.becomeVisible();
+
+    expect(supabaseCalls(SUPABASE_REFRESH)).toHaveLength(0);
+    expect(webSessionCalls().some(({ path }) => path === `${WEB_SESSION_PATH}/refresh`)).toBe(true);
+  });
+
+  it("Given the box is ticked on the password log in (adoptSession, B134), when startWebSession answers 200, then supabase-js auto refresh is stopped and never refreshes, as for the code log in", async () => {
+    fakeClock();
+    const tab = visibleTab();
+    const { fetch, supabaseCalls } = stubBrowser({ webSession: { start: 200, refresh: 200 } });
+    const web = webWithSpies();
+
+    const kept = await web.adopter.adoptSession(
+      { accessToken: sessionTokenWith(OWNER, 1), refreshToken: "refresh-pw-1" },
+      { remember: true },
+    );
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    await tab.becomeVisible();
+
+    expect(kept).toBe(true);
+    expect(web.stopAutoRefresh).toHaveBeenCalled();
+    expect(web.stopAutoRefresh.mock.invocationCallOrder[0]).toBeLessThan(
+      startWebSessionOrder(fetch),
+    );
+    expect(supabaseCalls(SUPABASE_REFRESH)).toHaveLength(0);
+  });
+
+  it("Given the box is ticked, when the cookie takes the session, then supabase-js signOut is never called (no /auth/v1/logout call)", async () => {
+    fakeClock();
+    const { supabaseCalls, webSessionCalls } = stubBrowser({ webSession: { start: 200 } });
+    const web = webWithSpies();
+
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    await vi.advanceTimersByTimeAsync(HOUR);
+
+    expect(webSessionCalls().map(({ path }) => path)).toContain(WEB_SESSION_PATH);
+    expect(web.supabaseSignOut).not.toHaveBeenCalled();
+    expect(supabaseCalls("/auth/v1/logout")).toHaveLength(0);
+  });
+
+  it("Given the box is ticked and startWebSession fails, when the log in finishes tab-only, then supabase-js auto refresh runs again and refreshes the tab session before it expires", async () => {
+    fakeClock();
+    const { supabaseCalls } = stubBrowser({ webSession: { start: 503 } });
+    const web = webWithSpies();
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+
+    await vi.advanceTimersByTimeAsync(HOUR - 30 * 1000);
+
+    expect(runsAgain(web)).toBe(true);
+    expect(supabaseCalls(SUPABASE_REFRESH).length).toBeGreaterThan(0);
+    expect(await web.authClient.getSession()).toEqual({
+      accessToken: tokenWith(OWNER, 2),
+      userId: "user-1",
+    });
+  });
+
+  it("Given the box is ticked and supabase-js refuses the session (verifyOtp or setSession error), when the log in fails, then supabase-js auto refresh runs again", async () => {
+    stubBrowser();
+    const byCode = webWithSpies();
+    const codeResult = await byCode.authClient.verifyCode(PHONE, "000000", { remember: true });
+    const byPassword = webWithSpies();
+
+    const kept = await byPassword.adopter.adoptSession(
+      { accessToken: "not-a-jwt", refreshToken: "refresh-pw-1" },
+      { remember: true },
+    );
+
+    expect(codeResult).toEqual({ ok: false, error: "wrong_code" });
+    expect(kept).toBe(false);
+    expect(runsAgain(byCode)).toBe(true);
+    expect(runsAgain(byPassword)).toBe(true);
+  });
+
+  it("Given a remembered log in (box ticked), when the person logs out and logs in again with the box off on the same tab, then supabase-js auto refresh runs again and refreshes the tab session", async () => {
+    fakeClock();
+    const { supabaseCalls } = stubBrowser({ webSession: { start: 200 } });
+    const web = webWithSpies();
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    await web.authClient.signOut();
+
+    await web.authClient.verifyCode(PHONE, CODE);
+    await vi.advanceTimersByTimeAsync(HOUR - 30 * 1000);
+
+    expect(runsAgain(web)).toBe(true);
+    expect(supabaseCalls(SUPABASE_REFRESH).length).toBeGreaterThan(0);
+  });
+
+  it("Given the box is ticked and stopping auto refresh throws, when the person then logs in with the box off, then the session is saved in the tab (no session left held in memory)", async () => {
+    const { tab } = stubBrowser({ webSession: { start: 200 } });
+    const web = webWithSpies();
+    web.stopAutoRefresh.mockRejectedValueOnce(new Error("stop failed"));
+    await expect(web.authClient.verifyCode(PHONE, CODE, { remember: true })).rejects.toThrow();
+
+    await web.authClient.verifyCode(PHONE, CODE);
+
+    expect(tab.length).toBeGreaterThan(0);
+  });
+
+  it("Given the box is off, when the code is accepted, then supabase-js auto refresh runs and refreshes the tab session (B97 unchanged)", async () => {
+    fakeClock();
+    const { supabaseCalls } = stubBrowser();
+    const web = webWithSpies();
+    await web.authClient.verifyCode(PHONE, CODE);
+
+    await vi.advanceTimersByTimeAsync(HOUR - 30 * 1000);
+
+    expect(web.stopAutoRefresh).not.toHaveBeenCalled();
+    expect(supabaseCalls(SUPABASE_REFRESH).length).toBeGreaterThan(0);
+    expect(await web.authClient.getSession()).toEqual({
+      accessToken: tokenWith(OWNER, 2),
+      userId: "user-1",
+    });
+  });
+});
+
+// B275: spec agent-os/specs/2026-12-19-0905-web-create-account (Setup page). After the business
+// setup the web asks for a new token now, through whoever owns the refresh token.
+describe("web Supabase auth client: refreshSession (B275)", () => {
+  it("Given a tab session, when refreshSession runs, then supabase-js refreshes and the new token is the session", async () => {
+    const { supabaseCalls } = stubBrowser();
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+    await web.authClient.verifyCode(PHONE, CODE);
+
+    const refreshed = await web.refresher.refreshSession();
+
+    expect(refreshed).toBe(true);
+    expect(supabaseCalls("/auth/v1/token?grant_type=refresh_token")).toHaveLength(1);
+    expect(await web.authClient.getSession()).toMatchObject({ accessToken: tokenWith(OWNER, 2) });
+  });
+
+  it("Given a remembered session, when refreshSession runs, then the API's cookie refreshes and supabase-js does not", async () => {
+    const { supabaseCalls, webSessionCalls } = stubBrowser({
+      webSession: { start: 200, refresh: 200 },
+    });
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    const before = await web.authClient.getSession();
+
+    const refreshed = await web.refresher.refreshSession();
+
+    expect(refreshed).toBe(true);
+    expect(webSessionCalls().filter((call) => call.path.endsWith("/refresh"))).toHaveLength(1);
+    expect(supabaseCalls("/auth/v1/token?grant_type=refresh_token")).toHaveLength(0);
+    expect((await web.authClient.getSession())?.accessToken).not.toBe(before?.accessToken);
+  });
+
+  it("Given no Supabase in config, when the setup refreshes, then it fails closed", async () => {
+    const refreshed = await noSessionRefresher.refreshSession();
+
+    expect(refreshed).toBe(false);
   });
 });

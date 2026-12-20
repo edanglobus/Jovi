@@ -29,6 +29,7 @@ export default function RootLayout() {
           <Stack.Screen name="job/[jobId]" />
           <Stack.Screen name="close/[jobId]" />
           <Stack.Screen name="hand-back/[jobId]" />
+          <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="insights" />
           <Stack.Screen name="history/index" />
           <Stack.Screen name="history/[month]" />
@@ -38,6 +39,11 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
+          <Stack.Screen name="login-security" />
+          <Stack.Screen name="change-password" />
+          <Stack.Screen name="change-username" />
+          <Stack.Screen name="change-email" />
+          <Stack.Screen name="change-email-code" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

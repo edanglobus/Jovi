@@ -28,6 +28,7 @@ const savedJob = {
   custom_fields: { car_make: "Honda" },
   created_at: "2026-12-13T22:30:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 const savedCustomer = {
   id: CARLA,
@@ -74,6 +75,7 @@ describe("jobs repo", () => {
         customFields: { car_make: "Honda" },
         createdAt: "2026-12-13T22:30:00.123Z",
         stuck: false,
+        durationMinutes: 60,
       },
       customer: {
         id: CARLA,
@@ -101,6 +103,8 @@ describe("jobs repo", () => {
       null,
       JSON.stringify({ car_make: "Honda" }),
       false,
+      // No length sent: the database takes the job type's.
+      null,
     ]);
   });
 

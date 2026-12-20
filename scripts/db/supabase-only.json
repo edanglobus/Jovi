@@ -8,7 +8,7 @@
     "auth.refresh_tokens"
   ],
   "storage": ["storage.buckets", "storage.objects"],
-  "pg_cron": ["extension pg_cron", "cron.schedule"],
+  "pg_cron": ["extension pg_cron", "cron.schedule", "cron.unschedule", "cron.job"],
   "realtime": ["publication supabase_realtime"],
   "roles": ["anon", "authenticated", "service_role", "supabase_auth_admin"]
 }

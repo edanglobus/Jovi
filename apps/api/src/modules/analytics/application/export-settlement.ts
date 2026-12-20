@@ -1,10 +1,10 @@
 // Excel export of one closed settlement (F12, B71): its jobs, its moves and its total. The
 // database decides who may read it and which customer names show; this only lays it out.
-// Spec: agent-os/specs/2026-12-15-0800-monthly-archive
+// Spec: agent-os/specs/2026-12-15-0800-monthly-archive, audit door: 2026-12-19-0026-export-audit-door
 import { type SettlementExport, XLSX_MIME_TYPE } from "@jovi/shared";
-import type { AuditLog } from "../../../platform/audit";
+import { AppError } from "../../../platform/errors";
 import type { SettlementExportRepo, SettlementForExport, SheetCell, SheetPort } from "./ports";
-import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
+import { dollars, localTime, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
 
 const kindWords: Record<SettlementForExport["moves"][number]["kind"], string> = {
   job: "Job",
@@ -41,7 +41,7 @@ function sheetsOf(read: SettlementForExport) {
     columns: ["Tech", "Closed at", "Moves", "Jobs", "Total"],
     rows: [
       [
-        read.techName,
+        read.techName ?? REMOVED_PERSON,
         localTime(read.settlement.closedAt, zone),
         read.moves.length,
         read.jobs.length,
@@ -56,10 +56,22 @@ function sheetsOf(read: SettlementForExport) {
 export interface ExportSettlementDeps {
   settlements: SettlementExportRepo;
   sheets: SheetPort;
-  audit: AuditLog;
 }
 
-/** null when the caller may not see the settlement. Writes no ledger, settlement or job row. */
+/** The read's live "not a member" (removed since the token) is the same as not found. */
+async function readOrNull<T>(read: () => Promise<T | null>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof AppError && error.code === "permission_denied") return null;
+    throw error;
+  }
+}
+
+/**
+ * null when the caller may not see the settlement. The audit door's 42501 after a good read (the
+ * export right removed live) stays permission_denied (403). Writes no ledger, settlement or job row.
+ */
 export const exportSettlement =
   (deps: ExportSettlementDeps) =>
   async (
@@ -67,23 +79,14 @@ export const exportSettlement =
     businessId: string,
     settlementId: string,
   ): Promise<SettlementExport | null> => {
-    const read = await deps.settlements.read(userId, businessId, settlementId);
+    const read = await readOrNull(() => deps.settlements.read(userId, businessId, settlementId));
     if (read === null) return null;
 
-    const file = await deps.sheets.write({ sheets: sheetsOf(read) });
+    // Before the file: the database checks the export right live (42501 when removed since the
+    // token) and keeps the audit row, only the job count (ADR 0011).
+    await deps.settlements.recordExport(userId, businessId, settlementId, read.jobs.length);
 
-    // Only the job count, no personal value (the only shape audit.record_export takes).
-    await deps.audit.record({
-      businessId,
-      actorUserId: userId,
-      action: "export.run",
-      tableName: "ledger.settlements",
-      // The settlement exported, so the log says which one.
-      rowId: settlementId,
-      before: null,
-      after: { jobs: read.jobs.length },
-      device: null,
-    });
+    const file = await deps.sheets.write({ sheets: sheetsOf(read) });
 
     return {
       fileBase64: Buffer.from(file).toString("base64"),

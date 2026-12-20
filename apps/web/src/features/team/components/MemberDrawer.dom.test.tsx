@@ -104,9 +104,16 @@ const failed = (code: string, status?: number): Result => ({
   error: { code, message: code },
 });
 
+const splitOf = (defaultTechPercent: number): Result => ({
+  ok: true,
+  value: { split: { businessId: A, defaultTechPercent } },
+});
+
 /** What the fake API answers. Tests change these before or between presses. */
 const world = {
   dani: member(),
+  // getBusinessSplit (B254): the business default the drawer shows.
+  split: (): Result | Promise<Result> => splitOf(35),
   members: (): Result | Promise<Result> => ({
     ok: true,
     value: { members: [owner(), mike(), world.dani] },
@@ -136,6 +143,7 @@ const ACTIONS = new Set(["setMemberPercent", "disableMember", "enableMember"]);
 function answer(route: string, input: unknown): Result | Promise<Result> {
   if (route === "listMembers") return world.members();
   if (route === "listInvites") return { ok: true, value: { invites } };
+  if (route === "getBusinessSplit") return world.split();
   if (ACTIONS.has(route)) return world.action(route, input as Input);
   if (route === "searchJobs") return world.jobs();
   if (route === "getCalendar") {
@@ -228,6 +236,7 @@ beforeEach(() => {
   world.dani = member();
   invites = [];
   world.members = () => ({ ok: true, value: { members: [owner(), mike(), world.dani] } });
+  world.split = () => splitOf(35);
   world.action = () => ({
     ok: true,
     value: { member: { businessId: A, userId: DANI, active: true } },
@@ -588,5 +597,69 @@ describe("member action permissions", () => {
     for (const call of all) {
       expect(call.body?.businessId ?? call.query?.businessId).toBe(A);
     }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2010-default-share-read (Web member drawer). The default comes
+// from `GET /v1/businesses/{businessId}/split` (getBusinessSplit), not from the members.
+describe("member drawer business default", () => {
+  const defaultLabel = () => words(choice("Business default").closest("label"));
+
+  it("Given every tech of A has a custom percent and A's default is 40, when the owner opens a tech's drawer, then \"Business default\" reads 40%", async () => {
+    world.dani = member({ techPercent: 50, percentInUse: 50 });
+    world.members = () => ({
+      ok: true,
+      value: { members: [{ ...owner(), techPercent: 50, percentInUse: 50 }, world.dani] },
+    });
+    world.split = () => splitOf(40);
+
+    await openDani();
+
+    expect(defaultLabel()).toContain("40%");
+  });
+
+  it('Given a tech who follows the default shows 35% in use but the split read answers 40, when the drawer opens, then "Business default" reads 40% (the read wins)', async () => {
+    world.split = () => splitOf(40);
+
+    await openDani();
+
+    expect(defaultLabel()).toContain("40%");
+    expect(defaultLabel()).not.toContain("35%");
+  });
+
+  it('Given the split read has not answered or failed, when the drawer opens, then "Business default" shows no number and Save still works', async () => {
+    const pending = later();
+    world.split = () => pending.promise;
+    await openDani();
+    const waiting = defaultLabel();
+    await press(inDrawer("Raise share"));
+    await press(inDrawer("Save"));
+    const savesWaiting = callsOf("setMemberPercent");
+    act(() => root.unmount());
+    root = createRoot(host);
+    api.calls.length = 0;
+    world.split = () => failed("internal_error", 500);
+    await openDani();
+    const broken = defaultLabel();
+
+    await press(inDrawer("Raise share"));
+    await press(inDrawer("Save"));
+
+    expect(callsOf("getBusinessSplit").length).toBeGreaterThan(0);
+    expect(waiting).not.toMatch(/\d+%/);
+    expect(broken).not.toMatch(/\d+%/);
+    expect(savesWaiting.map((call) => call.body?.techPercent)).toEqual([41]);
+    expect(callsOf("setMemberPercent").map((call) => call.body?.techPercent)).toEqual([41]);
+    expect(words(drawer())).not.toContain("Check your connection and try again.");
+  });
+
+  it("Given the owner of A opens the Team page, when the split is read, then `GET /v1/businesses/{A}/split` is sent with A's id", async () => {
+    auth.businesses = { [A]: OWNER };
+
+    await openDani();
+
+    const reads = callsOf("getBusinessSplit");
+    expect(reads.length).toBeGreaterThan(0);
+    for (const read of reads) expect(read).toEqual({ params: { businessId: A } });
   });
 });

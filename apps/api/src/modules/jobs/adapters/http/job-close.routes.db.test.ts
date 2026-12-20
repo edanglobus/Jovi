@@ -217,7 +217,7 @@ const correct = (s: Shop, jobId: string, key: string, amountCents: number) =>
     s.owner.app,
     s.owner.bearer,
     `/v1/jobs/${jobId}/correct-amount`,
-    { businessId: s.businessId, amountCents },
+    { businessId: s.businessId, amountCents, reason: "Price fixed" },
     key,
   );
 
@@ -364,7 +364,7 @@ describe("customer email through POST /v1/jobs/{jobId}/close on a real database"
     expect(await emailOfJob(jobId)).toBe("dana@example.com");
   });
 
-  it("Given a tech, when they open the work view of their job, then the contact shows name and phone only, no email", async () => {
+  it("Given a tech, when they open the work view of their job, then the contact shows name and phone, and email stays null on a job the tech did not create (#310)", async () => {
     const s = await shop();
     const jobId = await arrivedJob(s);
     await closeWith(s, jobId, randomUUID(), { customerEmail: "dana@example.com" });
@@ -379,7 +379,8 @@ describe("customer email through POST /v1/jobs/{jobId}/close on a real database"
 
     expect(response.status, await response.clone().text()).toBe(200);
     const answer = (await response.json()) as { customer: Record<string, unknown> | null };
-    expect(Object.keys(answer.customer ?? {}).sort()).toEqual(["name", "phone"]);
+    expect(Object.keys(answer.customer ?? {}).sort()).toEqual(["email", "name", "phone"]);
+    expect(answer.customer?.email).toBeNull();
     expect(await emailOfJob(other)).toBe("dana@example.com");
   });
 });

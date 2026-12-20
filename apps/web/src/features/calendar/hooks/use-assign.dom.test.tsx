@@ -1,4 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-2050-web-calendar-assign (every line). Design:
+// B228 header and Customer row: agent-os/specs/2026-12-18-1930-calendar-assign-header. Assumed: the
+// line above the title is the `h2`'s previous sibling in the drawer's header; the Customer row is
+// a `dt` "Customer" whose `dd` holds the line, after Where.
 // design/web/calendar-week-and-assign (Assign tech / Drawer, Tech busy, Move to another tech /
 // Drawer, Assign tech / Error). The whole page with its hooks in happy-dom: what it asks the API
 // as the owner clicks blocks, picks techs and presses buttons. No network: getApi is a fake that
@@ -9,7 +12,7 @@
 // aria-pressed>` (the current tech's row is `disabled`); the list's loading line is `role="status"`;
 // the Day grid's preview block carries `data-preview` (never `data-job`) inside the tech's
 // `data-column`; the Tech busy check is `role="alertdialog"` with a button per free tech's name.
-import type { Calendar, CalendarJob, FreeTech, FreeTechs } from "@jovi/shared";
+import type { Calendar, CalendarJob, FreeTech, FreeTechs, FreeTechsJob } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -43,6 +46,8 @@ const job = (parts: Partial<CalendarJob> & { id: string }): CalendarJob => ({
   address: "1 Main St",
   start: "2025-12-11T16:00:00.000Z",
   minutes: 60,
+  quotedPriceCents: null,
+  offeredTo: 0,
   ...parts,
 });
 
@@ -176,7 +181,14 @@ const world = {
   }),
 };
 
-function freeAnswer(jobId: string, techs: FreeTech[]): FreeTechs {
+/** The header of each job (B228): the design's #11852 Jordan Patel $95 offered to 2, #11838 Ana Ruiz $300. */
+const headers: Record<string, FreeTechsJob> = {
+  [DRAIN]: { number: 11852, customerName: "Jordan Patel", quotedPriceCents: 9500, offeredTo: 2 },
+  [FRESH]: { number: 11853, customerName: null, quotedPriceCents: null, offeredTo: 0 },
+  [LOCK]: { number: 11838, customerName: "Ana Ruiz", quotedPriceCents: 30000, offeredTo: 0 },
+};
+
+function freeAnswer(jobId: string, techs: FreeTech[], header?: FreeTechsJob): FreeTechs {
   const held = world.jobs.find((one) => one.id === jobId);
   return {
     jobId,
@@ -184,6 +196,8 @@ function freeAnswer(jobId: string, techs: FreeTech[]): FreeTechs {
     start: held?.start ?? "2025-12-11T22:00:00.000Z",
     minutes: 60,
     techs,
+    job: header ??
+      headers[jobId] ?? { number: 1900, customerName: null, quotedPriceCents: null, offeredTo: 0 },
   };
 }
 
@@ -987,6 +1001,167 @@ describe("calendar assign permissions", () => {
       "Mike",
     ]) {
       expect(words).not.toContain(old);
+    }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (Drawer header, Customer row,
+// Permissions). Design: Assign tech / Drawer 188:9350, Move to another tech / Drawer 188:9768.
+/** The line above the drawer's title. */
+const eyebrow = () => clean(drawer()?.querySelector("header h2")?.previousElementSibling);
+const factNames = () => [...(drawer()?.querySelectorAll("dt") ?? [])].map((one) => clean(one));
+/** The Customer row's line, or null when there is no Customer row. */
+const customerRow = () => {
+  const name = [...(drawer()?.querySelectorAll("dt") ?? [])].find(
+    (one) => clean(one) === "Customer",
+  );
+  return name ? clean(name.nextElementSibling) : null;
+};
+
+describe("calendar assign drawer header", () => {
+  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Offered · offered to 2"', async () => {
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(eyebrow()).toBe("#11852 · Offered · offered to 2");
+  });
+
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"', async () => {
+    await open();
+
+    await openJob(FRESH);
+
+    expect(eyebrow()).toBe("#11853 · New");
+  });
+
+  it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', async () => {
+    await open();
+
+    await openJob(LOCK);
+
+    expect(eyebrow()).toBe("#11838 · Accepted · Dani");
+  });
+
+  it("Given the free techs answer is loading or failed, when the drawer shows, then the line reads the status alone, as before", async () => {
+    const pending = later();
+    world.free = () => pending.promise;
+    await open();
+
+    await openJob(DRAIN);
+    const loading = eyebrow();
+    act(() => pending.settleWith(failed("service_unavailable", 503)));
+    await settle();
+
+    expect(loading).toBe("Offered");
+    expect(eyebrow()).toBe("Offered");
+    expect(clean(drawer())).not.toContain("#11852");
+  });
+});
+
+describe("calendar assign customer row", () => {
+  it('Given customerName "Jordan Patel" and quotedPriceCents 9500, when the drawer shows, then a Customer row under Where reads "Jordan Patel · $95 quoted"', async () => {
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(customerRow()).toBe("Jordan Patel · $95 quoted");
+    expect(factNames().indexOf("Customer")).toBe(factNames().indexOf("Where") + 1);
+  });
+
+  it('Given quotedPriceCents 12550, when the row shows, then the price reads "$125.50 quoted"', async () => {
+    world.free = (jobId) => ({
+      ok: true,
+      value: freeAnswer(jobId, drainTechs(), {
+        number: 11852,
+        customerName: "Jordan Patel",
+        quotedPriceCents: 12550,
+        offeredTo: 2,
+      }),
+    });
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(customerRow()).toBe("Jordan Patel · $125.50 quoted");
+  });
+
+  it("Given a customer name and no quoted price, when the drawer shows, then the Customer row reads the name only", async () => {
+    world.free = (jobId) => ({
+      ok: true,
+      value: freeAnswer(jobId, drainTechs(), {
+        number: 11852,
+        customerName: "Jordan Patel",
+        quotedPriceCents: null,
+        offeredTo: 2,
+      }),
+    });
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(customerRow()).toBe("Jordan Patel");
+  });
+
+  it('Given no customer name and quotedPriceCents 30000, when the drawer shows, then the Customer row reads "$300 quoted"', async () => {
+    world.free = (jobId) => ({
+      ok: true,
+      value: freeAnswer(jobId, lockTechs(), {
+        number: 11838,
+        customerName: null,
+        quotedPriceCents: 30000,
+        offeredTo: 0,
+      }),
+    });
+    await open();
+
+    await openJob(LOCK);
+
+    expect(customerRow()).toBe("$300 quoted");
+  });
+
+  it("Given no customer name and no quoted price, or the answer is loading or failed, when the drawer shows, then no Customer row shows", async () => {
+    const pending = later();
+    await open();
+
+    await openJob(FRESH);
+    const neither = customerRow();
+    await press(buttonIn(drawer(), "Cancel"));
+    world.free = () => pending.promise;
+    await openJob(DRAIN);
+    const loading = customerRow();
+    act(() => pending.settleWith(failed("service_unavailable", 503)));
+    await settle();
+
+    expect(neither).toBeNull();
+    expect(loading).toBeNull();
+    expect(customerRow()).toBeNull();
+    expect(factNames()).toContain("Where");
+  });
+});
+
+describe("calendar assign header permissions", () => {
+  it("Given the shown business is A, when the drawer reads the header, then it comes from the free techs call with business A's id; a 403 or 404 shows no number, customer or price", async () => {
+    await open();
+
+    await openJob(DRAIN);
+    const shown = eyebrow();
+    await press(buttonIn(drawer(), "Cancel"));
+    world.free = () => failed("permission_denied", 403);
+    await openJob(DRAIN);
+    const refused = clean(drawer());
+    await press(buttonIn(drawer(), "Cancel"));
+    world.free = () => failed("not_found", 404);
+    await openJob(DRAIN);
+
+    expect(shown).toBe("#11852 · Offered · offered to 2");
+    expect(callsOf("getFreeTechs")[0]).toEqual({
+      params: { jobId: DRAIN },
+      query: { businessId: A },
+    });
+    for (const words of [refused, clean(drawer())]) {
+      expect(words).toContain("Offered");
+      expect(words).not.toMatch(/#11852|Jordan Patel|\$95|offered to 2/);
     }
   });
 });

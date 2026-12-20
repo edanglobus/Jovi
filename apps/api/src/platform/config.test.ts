@@ -12,8 +12,12 @@ import {
 } from "./config";
 import type { LogFields, Logger } from "./logger";
 
-// Required since B42: every other test starts from these two.
-const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+// Required since B42 (B37 adds the reserved-names secret): every other test starts from these.
+const required = {
+  TRUSTED_PROXY_COUNT: "1",
+  LIMITS_HMAC_SECRET: "l".repeat(32),
+  RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+};
 
 describe("loadConfig", () => {
   it("uses safe defaults for local dev", () => {
@@ -88,6 +92,18 @@ describe("APP_ENV and clear errors", () => {
     });
   });
 
+  // B132 (spec 2026-12-15-0510-login-without-sms): the leaked-password check behind its port.
+  it("Given LEAKED_PASSWORDS_PROVIDER not set, pwnedpasswords or anything else, when config loads, then it is fake, kept, or fails naming LEAKED_PASSWORDS_PROVIDER", () => {
+    expect(loadConfig(required).LEAKED_PASSWORDS_PROVIDER).toBe("fake");
+    expect(
+      loadConfig({ ...required, LEAKED_PASSWORDS_PROVIDER: "pwnedpasswords" })
+        .LEAKED_PASSWORDS_PROVIDER,
+    ).toBe("pwnedpasswords");
+    expect(() => loadConfig({ ...required, LEAKED_PASSWORDS_PROVIDER: "hibp" })).toThrow(
+      /LEAKED_PASSWORDS_PROVIDER/,
+    );
+  });
+
   it("Given APP_ENV set to dev, staging or prod, when the config loads, then it is kept", () => {
     for (const env of ["dev", "staging", "prod"]) {
       expect(loadConfig({ ...required, APP_ENV: env, GOOGLE_MAPS_API_KEY: "k" }).APP_ENV).toBe(env);
@@ -134,6 +150,7 @@ describe("APP_ENV and clear errors", () => {
       database: true,
       docs: true,
       sms: "fake",
+      leakedPasswords: "fake",
       push: "fake",
       email: "fake",
       emailLinkSecret: false,
@@ -195,7 +212,11 @@ describe("one list, same names", () => {
 });
 
 describe("sms code limits config (B42)", () => {
-  const base = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+  const base = {
+    TRUSTED_PROXY_COUNT: "1",
+    LIMITS_HMAC_SECRET: "l".repeat(32),
+    RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+  };
 
   it("given env without TRUSTED_PROXY_COUNT or without LIMITS_HMAC_SECRET (or shorter than 32 characters), when config loads, then it fails and names the variable, never its value", () => {
     const short = "short-secret-hunter2";
@@ -238,6 +259,39 @@ describe("sms code limits config (B42)", () => {
         expect.arrayContaining(["LIMITS_HMAC_SECRET", "SUPABASE_SECRET_KEY"]),
       );
     }
+  });
+});
+
+// B37 acceptance: the HMAC secrets of password login. Spec: agent-os/specs/2026-12-13-0840-login
+// ("Email or username and password API" lines 1 and 2), shape 2026-12-15-0510 "B37 build".
+describe("password login config (B37)", () => {
+  const both = {
+    TRUSTED_PROXY_COUNT: "1",
+    LIMITS_HMAC_SECRET: "l".repeat(32),
+    RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+  };
+
+  it("Given the lockout HMAC secret is unset, when the API starts, then it refuses to start", () => {
+    const { LIMITS_HMAC_SECRET: _unset, ...noLockoutSecret } = both;
+
+    const start = () => loadConfig(noLockoutSecret);
+
+    expect(start).toThrow(/LIMITS_HMAC_SECRET/);
+  });
+
+  it("Given the reserved-names HMAC secret is unset, when the API starts, then it refuses to start", () => {
+    const { RESERVED_NAMES_HMAC_SECRET: _unset, ...noReservedSecret } = both;
+    const short = "short-reserved-hunter2";
+
+    const unset = () => loadConfig(noReservedSecret);
+    const shortSecret = () => loadConfig({ ...both, RESERVED_NAMES_HMAC_SECRET: short });
+
+    expect(unset).toThrow(/RESERVED_NAMES_HMAC_SECRET/);
+    expect(shortSecret).toThrow(/RESERVED_NAMES_HMAC_SECRET/);
+    expect(shortSecret).not.toThrow(/hunter2/);
+    expect(loadConfig(both)).toMatchObject({ RESERVED_NAMES_HMAC_SECRET: "r".repeat(32) });
+    expect(apiConfigKeys).toContain("RESERVED_NAMES_HMAC_SECRET");
+    expect(exampleNames()).toContain("RESERVED_NAMES_HMAC_SECRET");
   });
 });
 

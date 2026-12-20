@@ -49,6 +49,7 @@ const jobAnswer = (status: string, techId: string | null) => ({
   custom_fields: { car_make: "Honda" },
   created_at: SENT,
   stuck: false,
+  duration_minutes: 60,
 });
 
 const caller = (params: readonly unknown[]) => params.at(-1);
@@ -409,6 +410,7 @@ const assignedJob = {
   custom_fields: {},
   created_at: "2026-12-14T15:00:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 /** Answers like dispatch.assign_job: Mike is busy unless the owner said "anyway" (4th param). */

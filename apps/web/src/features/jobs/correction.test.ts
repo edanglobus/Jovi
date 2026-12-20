@@ -2,6 +2,8 @@
 // correction words and rules in node; the split itself comes from the API's preview.
 import type { CorrectionPreview, JobListItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import * as shared from "../ui";
+import { readCorrectionPreview, saveCorrection } from "./api";
 import {
   canSaveCorrection,
   changeLines,
@@ -45,6 +47,7 @@ const preview = (after: CorrectionPreview["after"] = null): CorrectionPreview =>
   },
   after,
 });
+const REASON = "Customer paid for a second lock";
 const AFTER = {
   amountCents: 38000,
   techShareCents: 11200,
@@ -58,10 +61,10 @@ describe("job drawer correction", () => {
     expect(moneyCard(job(), preview(), CHICAGO)).toEqual({
       closed: "Closed Dec 12, 12:30 PM by Dani · Cash",
       lines: [
-        { label: "Customer paid", value: "$420.00" },
-        { label: "Parts", value: "$60.00" },
-        { label: "Tech share", value: "35%" },
-        { label: "Dani gets", value: "$126.00" },
+        { kind: "paid", label: "Customer paid", value: "$420.00" },
+        { kind: "parts", label: "Parts", value: "$60.00" },
+        { kind: "share", label: "Tech share", value: "35%" },
+        { kind: "techGets", label: "Dani gets", value: "$126.00" },
       ],
     });
   });
@@ -95,15 +98,24 @@ describe("job drawer correction", () => {
       { label: "Business keeps", change: "$234.00 → $208.00" },
     ]);
     expect(changeLines(job(), preview())).toEqual([]);
-    expect(changeLines(job({ techName: null }), preview(AFTER))[0]?.label).toBe("Tech gets");
+    expect(changeLines(job({ techId: null, techName: null }), preview(AFTER))[0]?.label).toBe(
+      "Tech gets",
+    );
   });
 
   it("Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off", () => {
-    expect(canSaveCorrection("", preview())).toBe(false);
-    expect(canSaveCorrection("ten", preview())).toBe(false);
-    expect(canSaveCorrection("420", preview())).toBe(false);
-    expect(canSaveCorrection("380", undefined)).toBe(false);
-    expect(canSaveCorrection("380", preview(AFTER))).toBe(true);
+    expect(canSaveCorrection("", preview(), REASON)).toBe(false);
+    expect(canSaveCorrection("ten", preview(), REASON)).toBe(false);
+    expect(canSaveCorrection("420", preview(), REASON)).toBe(false);
+    expect(canSaveCorrection("380", undefined, REASON)).toBe(false);
+    expect(canSaveCorrection("380", preview(AFTER), REASON)).toBe(true);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+  it("Given a valid new amount and a blank reason, when the card shows, then Save correction is off; with a reason typed it is on", () => {
+    expect(canSaveCorrection("380", preview(AFTER), "")).toBe(false);
+    expect(canSaveCorrection("380", preview(AFTER), "   ")).toBe(false);
+    expect(canSaveCorrection("380", preview(AFTER), REASON)).toBe(true);
   });
 
   it("Given a save answered 409 illegal_status_change or 404, when shown, then the drawer says the job can't be corrected now", () => {
@@ -111,5 +123,25 @@ describe("job drawer correction", () => {
     expect(correctionErrorText("not_found")).toBe("This job can't be corrected now.");
     expect(correctionErrorText("permission_denied")).toBe("This job can't be corrected now.");
     expect(correctionErrorText("internal_error")).toBe("The correction didn't save. Try again.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1926-web-fix-request-accept-pay (B241, Jobs drawer unchanged).
+describe("job drawer correction pieces moved down", () => {
+  it('Given the jobs feature, when its correction amount, "before → after" words, preview and save calls are compared with `features/ui`, then they are the same functions (B240 tests stay green)', () => {
+    const ours = { correctionCents, correctionErrorText, readCorrectionPreview, saveCorrection };
+
+    const theirs = {
+      correctionCents: shared.correctionCents,
+      correctionErrorText: shared.correctionErrorText,
+      readCorrectionPreview: shared.readCorrectionPreview,
+      saveCorrection: shared.saveCorrection,
+    };
+
+    for (const name of Object.keys(ours) as (keyof typeof ours)[]) {
+      expect(theirs[name], name).toBeTypeOf("function");
+      expect(ours[name], name).toBe(theirs[name]);
+    }
+    expect(shared.changeText(12600, 11200)).toBe(changeLines(job(), preview(AFTER))[0]?.change);
   });
 });

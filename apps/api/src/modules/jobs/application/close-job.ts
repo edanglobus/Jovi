@@ -13,7 +13,7 @@ import {
   type PaymentMethod,
   type Result,
 } from "@jovi/shared";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import { balanceChange, pickSplitPercent, splitPartLines } from "../../ledger";
 import { partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
@@ -33,9 +33,6 @@ export type CloseJobInput = { businessId: string; jobId: string } & (
   | { result: "customer_canceled"; cancelReason: string }
 );
 
-/** Rows one close delivers; the timer takes the rest. Technical default, same as cancelJob. */
-const REQUEST_DELIVER_MAX = 5;
-
 export type CloseJobError =
   | "not_found"
   | "illegal_status_change"
@@ -48,8 +45,9 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
     return { result: "customer_canceled", cancelReason: input.cancelReason };
   }
   const techPercent = pickSplitPercent({
-    ...(view.jobPercent === null ? {} : { job: view.jobPercent }),
-    ...(view.techPercent === null ? {} : { tech: view.techPercent }),
+    job: view.jobPercent,
+    jobType: view.jobTypePercent,
+    tech: view.techPercent,
     business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
   });
   const split = splitPartLines({

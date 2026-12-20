@@ -114,3 +114,31 @@ describe("broad rate cap in the contract (B178)", () => {
     expect(op(doc, "/health", "get").responses["429"]).toBeUndefined();
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("revalidate in the OpenAPI document (B179)", () => {
+  it("Given the OpenAPI document, when it is built, then exactly those four (B298 adds `listJobTypePercents`) list `If-None-Match` and a 304 answer", () => {
+    const doc: Json = buildOpenApi(apiRoutes);
+    const operations = Object.entries(doc.paths as Record<string, Record<string, Json>>).flatMap(
+      ([, methods]) => Object.values(methods),
+    );
+    const listsHeader = (operation: Json) =>
+      (operation.parameters ?? []).some(
+        (parameter: Json) => parameter.in === "header" && parameter.name === "If-None-Match",
+      );
+    const revalidating = operations.filter(
+      (operation) => listsHeader(operation) && operation.responses["304"] !== undefined,
+    );
+    const withEither = operations.filter(
+      (operation) => listsHeader(operation) || operation.responses["304"] !== undefined,
+    );
+
+    expect(revalidating.map((operation) => operation.operationId).sort()).toEqual([
+      "getBusinessDetails",
+      "listJobTypePercents",
+      "listJobTypes",
+      "listMembers",
+    ]);
+    expect(withEither).toHaveLength(4);
+  });
+});

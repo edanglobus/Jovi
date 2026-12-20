@@ -1,3 +1,6 @@
+/// <reference types="node" />
+// The web API client. Web reads api failures from @jovi/shared only; the web copy is gone (B279).
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { closeSettlement, getHealth, type PhoneE164 } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CODE, CONFIGURED, loadPage, OWNER, stubBrowser, tokenWith } from "../test/auth.fake";
@@ -160,5 +163,32 @@ describe("web API client with a session", () => {
 
     expect(auth.pageFor(sessionStore.state())).toBe("owner");
     expect(await sessionStore.accessToken()).toBe(tokenWith(OWNER, 2));
+  });
+});
+
+const srcRoot = new URL("./", import.meta.url);
+
+/** Every .ts/.tsx file under dir, with its path relative to src. */
+const files = (dir: URL, prefix = ""): { path: string; code: string }[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? files(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`)
+      : /\.tsx?$/.test(entry.name) && entry.name !== "api.test.ts"
+        ? [{ path: `${prefix}${entry.name}`, code: readFileSync(new URL(entry.name, dir), "utf8") }]
+        : [],
+  );
+
+describe("web uses the shared api failure", () => {
+  it("Given the web source, when it is searched, then ApiFailure, valueOrThrow and codeOf come only from @jovi/shared and apps/web/src/api-failure.ts is gone", () => {
+    const sources = files(srcRoot);
+
+    const localImports = sources
+      .filter(({ code }) => /from\s+["'](?:\.{1,2}\/)+(?:[\w-]+\/)*api-failure["']/.test(code))
+      .map(({ path }) => path);
+    const copyExists = existsSync(new URL("api-failure.ts", srcRoot));
+
+    expect(sources.length).toBeGreaterThan(3);
+    expect(localImports).toEqual([]);
+    expect(copyExists).toBe(false);
   });
 });

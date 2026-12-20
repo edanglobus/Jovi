@@ -8,7 +8,9 @@ import {
   type Calendar,
   type CalendarJob,
   type CalendarView,
+  type Cents,
   DEFAULT_LOCALE,
+  formatMoney,
   placeBlock,
   weekStart,
 } from "@jovi/shared";
@@ -144,6 +146,22 @@ export function weekBlockLine(calendar: Calendar, job: CalendarJob): string {
 }
 
 /**
+ * A Day block's second line: "Sunset Park · $120", or "Bay Ridge · offered to 2" while offers are
+ * open (no price then), or the address alone with no price.
+ */
+export function dayBlockLine(job: CalendarJob): string {
+  if (job.status === "offered" && job.offeredTo > 0) {
+    const what = t("calendar.assign.offeredTo", { count: job.offeredTo });
+    return t("calendar.dayBlockLine", { place: job.address, what });
+  }
+  if (job.quotedPriceCents === null) return job.address;
+  const what = formatMoney(job.quotedPriceCents as Cents, DEFAULT_LOCALE, "USD", {
+    trimZeroCents: true,
+  });
+  return t("calendar.dayBlockLine", { place: job.address, what });
+}
+
+/**
  * The first day the toolbar shows and moves from: the held calendar's, else the asked day (the
  * toolbar stays on a load error). The Week's is its Monday.
  */
@@ -163,14 +181,8 @@ export const hourLabel = (hour: number): string =>
     hour: hour % 12 === 0 ? 12 : hour % 12,
   });
 
-/** "2:40 PM" for the now line, from minutes since the business midnight. */
-export function timeLabel(minute: number): string {
-  const hour = Math.floor(minute / 60);
-  return t(hour < 12 ? "calendar.timeAm" : "calendar.timePm", {
-    hour: hour % 12 === 0 ? 12 : hour % 12,
-    minute: String(minute % 60).padStart(2, "0"),
-  });
-}
+/** "2:40 PM" for the now line: the shared assign time (B263). */
+export { timeLabel } from "../ui";
 
 /** Today in the business time zone (the Today button), never the browser's day. */
 export const businessToday = (now: Date, timeZone: string): string =>

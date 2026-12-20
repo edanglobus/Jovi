@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { type ApiError, apiRoutes, MAX_BODY_BYTES, pageRoutes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
@@ -107,9 +108,16 @@ describe("vendor ports outside transactions (B175)", () => {
         calls.push("ensurePhoneUser");
         return null;
       },
+      ensureEmailUser: async () => {
+        calls.push("ensureEmailUser");
+        throw new Error("not in this test");
+      },
       mint: async () => {
         calls.push("mint");
         throw new Error("not in this test");
+      },
+      removeUser: async () => {
+        calls.push("removeUser");
       },
       refresh: async () => {
         calls.push("refresh");
@@ -273,6 +281,177 @@ describe("vendor ports outside transactions (B175)", () => {
       { port: "maps", outside: 1, inside: 0, refused: true },
       { port: "storage", outside: 1, inside: 0, refused: true },
       { port: "session minter", outside: 1, inside: 0, refused: true },
+    ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179): gzip and /auth answers.
+describe("cheap reads in the app (B179)", () => {
+  const OLIVE_ID = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const BIZ = "0193b6a0-7c00-7000-8000-00000000000a";
+  const jobType = (n: number) => ({
+    id: `0193b6a0-7c00-7000-8000-0000000000${String(n).padStart(2, "0")}`,
+    key: `type_${n}`,
+    name: `Job type number ${n}`,
+    icon: "car",
+    duration_minutes: 30,
+    price_min_cents: 9500,
+    price_max_cents: 18500,
+    fields: [{ key: "vehicle_make", label: "Vehicle make", type: "text", required: true }],
+  });
+
+  function setupGzip(count: number) {
+    const db = createFakeDb(() => [
+      { answer: Array.from({ length: count }, (_, i) => jobType(i + 10)) },
+    ]);
+    const gzipApp = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => ({ userId: OLIVE_ID, businesses: { [BIZ]: ["job.create"] } }),
+      db,
+      smsCodes: createMemorySmsCodeStore(),
+    });
+    const read = (headers: Record<string, string> = {}) =>
+      gzipApp.request(`/v1/job-types?businessId=${BIZ}`, {
+        headers: { authorization: "Bearer t", ...headers },
+      });
+    return { read, gzipApp };
+  }
+
+  it("Given `Accept-Encoding: gzip` and a JSON answer of 1 KiB or more, when it is sent, then it has `Content-Encoding: gzip` and unzips to the same JSON", async () => {
+    const { read } = setupGzip(12);
+    const plain = await (await read()).text();
+
+    const zipped = await read({ "accept-encoding": "gzip" });
+    const bytes = Buffer.from(await zipped.arrayBuffer());
+
+    expect(plain.length).toBeGreaterThanOrEqual(1024);
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    expect(gunzipSync(bytes).toString("utf8")).toBe(plain);
+  });
+
+  it("Given no `Accept-Encoding`, when a JSON answer is sent, then it is not compressed", async () => {
+    const { read } = setupGzip(12);
+
+    const res = await read();
+
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect((await res.text()).length).toBeGreaterThanOrEqual(1024);
+  });
+
+  it("Given a JSON answer under 1 KiB, when it is sent, then it is not compressed", async () => {
+    const { read } = setupGzip(1);
+
+    const res = await read({ "accept-encoding": "gzip" });
+    const text = await res.text();
+
+    expect(text.length).toBeLessThan(1024);
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect(res.headers.get("etag")).toMatch(/^W\//);
+  });
+
+  it("Given a gzipped read of job types, when the caller sends its `ETag` back, then the answer is 304 (the ETag does not depend on gzip)", async () => {
+    const { read } = setupGzip(12);
+    const plain = await read();
+    const zipped = await read({ "accept-encoding": "gzip" });
+    const etag = zipped.headers.get("etag") ?? "";
+
+    const again = await read({ "accept-encoding": "gzip", "if-none-match": etag });
+
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    expect(etag).toMatch(/^W\//);
+    expect(etag).toBe(plain.headers.get("etag"));
+    expect(again.status).toBe(304);
+  });
+
+  it("Given an `/auth` answer, when it is sent, then it has `Cache-Control: no-store`", async () => {
+    const { gzipApp } = setupGzip(1);
+
+    const res = await gzipApp.request("/auth/sms-codes", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "10.0.0.9" },
+      body: JSON.stringify({ phone: "+15125550171" }),
+    });
+
+    expect(res.status).toBeLessThan(500);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+// B201 acceptance "Wiring": the worker createApp builds runs both messaging kinds.
+// Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
+describe("queue worker handlers", () => {
+  it("Given the app is built, when the queue worker's handlers are listed, then 'messaging.review_request' and 'messaging.stuck_job_alert' each have one handler", async () => {
+    const business = "0193b6a0-7c00-7000-8000-00000000000a";
+    const job = "0193b6a0-7c00-7000-8000-0000000000c1";
+    const due = ["messaging.review_request", "messaging.stuck_job_alert"].map((kind, n) => ({
+      id: `0193b6a0-7c00-7000-8000-0000000000f${n + 1}`,
+      business_id: business,
+      kind,
+      payload: { jobId: job },
+      tries: 1,
+      state: "waiting",
+      requested_by: null,
+      run_at: "2026-12-19T06:00:00.000Z",
+    }));
+    const db = createFakeDb((text) => {
+      if (text.includes("claim_queue")) return due.splice(0, 1);
+      if (text.includes("queue_failed")) return [{ state: "waiting" }];
+      if (text.includes("review_request_email"))
+        return [{ answer: { outcome: "skipped", reason: "not_found" } }];
+      if (text.includes("alert_stuck_job"))
+        return [{ answer: { outcome: "skipped", reason: "not_stuck" } }];
+      return [];
+    });
+    const built = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      db,
+    });
+
+    await built.queue.runDue();
+
+    const marks = db.calls.filter((call) => /queue_done|queue_failed/.test(call.text));
+    expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f1"]],
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f2"]],
+    ]);
+  });
+
+  // B294 acceptance "Wiring". Spec: agent-os/specs/2026-12-20-1800-evening-summary
+  it("Given the app is built, when the queue worker's handlers are listed, then 'messaging.evening_summary' has one handler", async () => {
+    const due = [
+      {
+        id: "0193b6a0-7c00-7000-8000-0000000000f3",
+        business_id: "0193b6a0-7c00-7000-8000-00000000000a",
+        kind: "messaging.evening_summary",
+        payload: { day: "2026-12-20" },
+        tries: 1,
+        state: "waiting",
+        requested_by: null,
+        run_at: "2026-12-21T00:00:00.000Z",
+      },
+    ];
+    const db = createFakeDb((text) => {
+      if (text.includes("claim_queue")) return due.splice(0, 1);
+      if (text.includes("queue_failed")) return [{ state: "waiting" }];
+      if (text.includes("messaging.evening_summary("))
+        return [{ answer: { outcome: "skipped", reason: "already_sent" } }];
+      return [];
+    });
+    const built = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      db,
+    });
+
+    await built.queue.runDue();
+
+    const marks = db.calls.filter((call) => /queue_done|queue_failed/.test(call.text));
+    expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f3"]],
     ]);
   });
 });

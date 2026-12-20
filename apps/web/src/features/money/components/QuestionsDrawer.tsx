@@ -1,5 +1,5 @@
 import type { FixRequest } from "@jovi/shared";
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import {
   Button,
   cardStyle,
@@ -10,10 +10,23 @@ import {
   muted,
   text,
 } from "../../ui";
+import type { AcceptView } from "../hooks/use-accept";
 import type { QuestionsView } from "../hooks/use-questions";
 import { askBlock, questionsDrawerState, questionsTitle } from "../questions";
+import { AcceptAsk, AcceptFooter } from "./AcceptAsk";
 
-function Ask({ ask, timeZone, name }: { ask: FixRequest; timeZone: string; name: boolean }) {
+function Ask({
+  ask,
+  timeZone,
+  name,
+  onAccept,
+}: {
+  ask: FixRequest;
+  timeZone: string;
+  name: boolean;
+  /** Opens this ask's answer view; none when the person may not answer (B241). */
+  onAccept?: () => void;
+}) {
   const block = askBlock(ask, timeZone);
   return (
     <article data-ask style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
@@ -24,6 +37,11 @@ function Ask({ ask, timeZone, name }: { ask: FixRequest; timeZone: string; name:
         <p style={{ ...text("body"), margin: 0, color: "var(--color-ink)" }}>{block.note}</p>
         <p style={{ ...text("caption"), ...muted, margin: 0 }}>{block.reason}</p>
       </section>
+      {onAccept ? (
+        <div>
+          <Button onPress={onAccept}>{t("money.accept.send")}</Button>
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -41,13 +59,18 @@ function NoAsks({ state, onRetry }: { state: "loading" | "error" | "empty"; onRe
   );
 }
 
-/** Every open ask, newest first (design Payroll / Dispute / Drawer). Read only: no answer yet. */
+/**
+ * Every open ask, newest first (design Payroll / Dispute / Drawer), or one ask's answer view
+ * (B241: the only ask at once, else the one picked). Read only without the right to answer.
+ */
 export function QuestionsDrawer({
   questions,
+  accept,
   timeZone,
   onClose,
 }: {
   questions: QuestionsView;
+  accept: AcceptView;
   timeZone: string | null;
   onClose: () => void;
 }) {
@@ -60,12 +83,31 @@ export function QuestionsDrawer({
       </Drawer>
     );
   }
+  const { ask } = accept;
+  if (ask) {
+    return (
+      <Drawer
+        open
+        title={t("money.questions.titleOne", { name: personName(ask.techName) })}
+        onClose={onClose}
+        footer={<AcceptFooter accept={accept} onCancel={accept.picked ? accept.onBack : onClose} />}
+      >
+        <AcceptAsk ask={ask} accept={accept} timeZone={timeZone} />
+      </Drawer>
+    );
+  }
   const { title, names } = questionsTitle(asks);
   return (
     <Drawer open title={title} onClose={onClose}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>
         {asks.map((one) => (
-          <Ask key={one.id} ask={one} timeZone={timeZone} name={names} />
+          <Ask
+            key={one.id}
+            ask={one}
+            timeZone={timeZone}
+            name={names}
+            onAccept={accept.allowed ? () => accept.onPick(one.id) : undefined}
+          />
         ))}
         {questions.moreFailed ? (
           <span role="alert" style={muted}>

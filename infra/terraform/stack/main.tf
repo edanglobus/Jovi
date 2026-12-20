@@ -8,8 +8,9 @@ locals {
     "database-url-direct", # direct, for pg_dump and migrations
     "sentry-dsn",
     "supabase-service-role-key",
-    "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
-    "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
+    "supabase-secret-key",        # sb_secret_..., the API mints sessions after an SMS code (B42)
+    "limits-hmac-secret",         # HMAC key of the SMS code limits (B42)
+    "reserved-names-hmac-secret", # HMAC key of used usernames (B37), never rotated
     "twilio-auth-token",
     "email-api-key",     # re_..., Resend key for customer email (B129 adds the value)
     "email-link-secret", # keys the email unsubscribe links (B125; B129 adds the value)
@@ -57,6 +58,9 @@ module "api" {
     SUPABASE_URL   = module.supabase.api_url
     # Public https base of the API: email unsubscribe links point here (B125).
     PUBLIC_API_URL = var.api.public_api_url
+
+    # Leaked-password check for new passwords (B132): free, no key, every cloud env.
+    LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"
 
     # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
     TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)

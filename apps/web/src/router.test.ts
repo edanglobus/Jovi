@@ -158,3 +158,47 @@ describe("router monthly archive", () => {
     expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
   });
 });
+
+// Spec: agent-os/specs/2026-12-18-2201-month-drilldown (J8, B266). The /jobs route reads the drill
+// from the URL search: a good drill is kept as it is, a wrong one is dropped whole.
+describe("router /jobs search (B266)", () => {
+  const validate = (search: Record<string, unknown>) => {
+    const read = byPath["/jobs"]?.options.validateSearch as
+      | ((search: Record<string, unknown>) => Record<string, unknown>)
+      | undefined;
+    if (!read) throw new Error("the /jobs route has no validateSearch");
+    return read(search);
+  };
+
+  it("[J6] Given /jobs?month=2026-11&payment=cash, when the route reads it, then the drill is kept", () => {
+    expect(validate({ month: "2026-11", payment: "cash" })).toEqual({
+      month: "2026-11",
+      payment: "cash",
+    });
+  });
+
+  it.each([
+    ["a bad month", { month: "2026-13", payment: "cash" }],
+    ["a bad value", { month: "2026-11", weekday: 7 }],
+    ["two values", { month: "2026-11", payment: "cash", source: "google" }],
+    ["a value with no month", { payment: "cash" }],
+    ["unknown words", { foo: "bar" }],
+  ])(
+    "[J8] Given /jobs with %s, when the route reads it, then the page shows the plain list",
+    (_, search) => {
+      expect(validate(search)).toEqual({});
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-19-0905-web-create-account (Links).
+describe("router create account (B275)", () => {
+  it("Given no one signed in, when the create account path opens, then it is a bare page under the root showing the create account page", async () => {
+    const auth = await import("./features/auth");
+
+    const route = byPath["/create-account"];
+
+    expect(route?.parentRoute?.id).toBe("__root__");
+    expect(route?.options.component).toBe(auth.CreateAccountPage);
+  });
+});

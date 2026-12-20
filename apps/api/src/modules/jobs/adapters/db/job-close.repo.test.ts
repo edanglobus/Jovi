@@ -28,6 +28,7 @@ const savedJob = {
   custom_fields: {},
   created_at: "2026-12-14T03:00:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 const savedClose = {
@@ -108,6 +109,7 @@ describe("job close repo", () => {
         tech_percent: 35,
         business_percent: 40,
         job_percent: null,
+        job_type_percent: null,
       },
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
@@ -118,7 +120,7 @@ describe("job close repo", () => {
     });
 
     expect(views).toEqual([
-      { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null },
+      { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null, jobTypePercent: null },
     ]);
     expect(db.calls.map((call) => call.text.match(/(\w+\.\w+)\(/)?.[1])).toEqual([
       "platform.claim_idempotency_key",
@@ -155,6 +157,7 @@ describe("job close repo", () => {
         tech_percent: null,
         business_percent: null,
         job_percent: null,
+        job_type_percent: null,
       },
       closed: {
         outcome: "closed",
@@ -228,5 +231,34 @@ function jobCamel() {
     customFields: {},
     createdAt: "2026-12-14T03:00:00.123Z",
     stuck: false,
+    durationMinutes: 60,
   };
 }
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298): jobs.close_view also answers
+// job_type_percent, the percent of the newest version of the job's type.
+describe("job close repo with a job type percent", () => {
+  it("Given an open job of a type with 40%, when it closes, then the view the close splits with has jobTypePercent 40", async () => {
+    const db = setup({
+      view: {
+        outcome: "ready",
+        tech_id: ANN,
+        tech_percent: 30,
+        business_percent: 35,
+        job_percent: null,
+        job_type_percent: 40,
+      },
+      closed: { outcome: "closed", job: savedJob, close: savedClose },
+    });
+    const views: unknown[] = [];
+
+    await createJobCloseRepo(db, quiet).close(ANN, request, (view) => {
+      views.push(view);
+      return write;
+    });
+
+    expect(views).toEqual([
+      { techId: ANN, techPercent: 30, businessPercent: 35, jobPercent: null, jobTypePercent: 40 },
+    ]);
+  });
+});

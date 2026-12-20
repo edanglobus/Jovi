@@ -2,7 +2,6 @@
 // the rows, order and what the caller may see; this only pages through it and lays it out.
 // Spec: agent-os/specs/2026-12-15-0200-history-export,
 // agent-os/specs/2026-12-15-1130-export-tech-summary
-import { randomUUID } from "node:crypto";
 import {
   EXPORT_MAX_JOBS,
   err,
@@ -16,10 +15,9 @@ import {
   type Result,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
-import type { AuditLog } from "../../../platform/audit";
 import { AppError } from "../../../platform/errors";
-import type { JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
-import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
+import type { ExportAuditRepo, JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
+import { dollars, localTime, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
 import { techSheet } from "./tech-summary";
 
 /** Rows per read of the list. */
@@ -43,7 +41,11 @@ const methodWords: Record<PaymentMethod, string> = {
   venmo: "Venmo",
 };
 
-function jobsSheet(items: JobListItem[], zones: Map<string, string>, manyBusinesses: boolean) {
+export function jobsSheet(
+  items: JobListItem[],
+  zones: Map<string, string>,
+  manyBusinesses: boolean,
+) {
   const columns = [
     "Date",
     "Job type",
@@ -60,7 +62,7 @@ function jobsSheet(items: JobListItem[], zones: Map<string, string>, manyBusines
     job.jobType.name,
     job.customerName,
     job.address,
-    job.techName,
+    job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
     statusWords[job.status],
     job.paymentMethod === null ? null : methodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),
@@ -83,11 +85,16 @@ export interface ExportJobsDeps {
   searchJobs: JobListPort;
   timeZones: TimeZoneRepo;
   sheets: SheetPort;
-  audit: AuditLog;
+  exportAudit: ExportAuditRepo;
 }
 
-/** Every page of the list for these filters; null when it holds too many jobs for one file. */
-async function readList(searchJobs: JobListPort, userId: string, filters: JobFilters) {
+/** Every page of the list for these filters; null when it holds more than `max` jobs. */
+export async function readList(
+  searchJobs: JobListPort,
+  userId: string,
+  filters: JobFilters,
+  max = EXPORT_MAX_JOBS,
+) {
   const items: JobListItem[] = [];
   let totals: JobSearchPage["totals"] = [];
   let cursor: string | undefined;
@@ -107,7 +114,7 @@ async function readList(searchJobs: JobListPort, userId: string, filters: JobFil
     }
     if (cursor === undefined) {
       totals = read.value.totals;
-      if (countOf(totals) > EXPORT_MAX_JOBS) return null;
+      if (countOf(totals) > max) return null;
     }
     items.push(...read.value.items);
     cursor = read.value.nextCursor ?? undefined;
@@ -115,7 +122,8 @@ async function readList(searchJobs: JobListPort, userId: string, filters: JobFil
   return { items, totals };
 }
 
-const countOf = (totals: JobSearchPage["totals"]) => totals.reduce((sum, t) => sum + t.jobs, 0);
+export const countOf = (totals: JobSearchPage["totals"]) =>
+  totals.reduce((sum, t) => sum + t.jobs, 0);
 
 export const exportJobs =
   (deps: ExportJobsDeps) =>
@@ -134,6 +142,13 @@ export const exportJobs =
       zones.set(businessId, zone);
     }
 
+    // Before the file: the database checks the right live (42501: 403, no file) and keeps one
+    // row per business, only the count (ADR 0011).
+    await deps.exportAudit.recordJobsExport(
+      userId,
+      totals.map((t) => ({ businessId: t.businessId, jobs: t.jobs })),
+    );
+
     const manyBusinesses = totals.length > 1;
     const file = await deps.sheets.write({
       sheets: [
@@ -142,21 +157,6 @@ export const exportJobs =
         techSheet(items, totals, manyBusinesses),
       ],
     });
-
-    // One entry per business in the file; only the count, no personal value.
-    const exportId = randomUUID();
-    for (const total of totals) {
-      await deps.audit.record({
-        businessId: total.businessId,
-        actorUserId: userId,
-        action: "export.run",
-        tableName: "jobs.jobs",
-        rowId: exportId,
-        before: null,
-        after: { jobs: total.jobs },
-        device: null,
-      });
-    }
 
     return ok({
       fileBase64: Buffer.from(file).toString("base64"),

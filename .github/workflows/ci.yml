@@ -100,7 +100,8 @@ jobs:
         run: |
           # Only the required vars, fake values: /health needs no database, auth or vendor.
           docker run -d --name api -p 8080:8080 -e TRUSTED_PROXY_COUNT=0 \
-            -e LIMITS_HMAC_SECRET=ci-smoke-only-fake-limits-hmac-secret-000 jovi-api:ci
+            -e LIMITS_HMAC_SECRET=ci-smoke-only-fake-limits-hmac-secret-000 \
+            -e RESERVED_NAMES_HMAC_SECRET=ci-smoke-only-fake-reserved-names-secret jovi-api:ci
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && exit 0; sleep 1; done
           docker logs api; exit 1
 

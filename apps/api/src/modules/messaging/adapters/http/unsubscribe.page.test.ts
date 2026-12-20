@@ -307,6 +307,7 @@ describe("prepared email and the fake sender", () => {
     const messaging = createMessagingModule({
       db,
       push: createFakePushSender(),
+      email: { send: async () => ({}) },
       logger: recordingLogger().logger,
       errorReporter: createFakeErrorReporter(),
       emailLinks: { secret: SECRET, publicApiUrl: "https://api.example.com" },

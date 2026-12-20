@@ -2,14 +2,14 @@ import { type Action, Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { iconTile, text } from "./styles";
 
-/** Nothing to show yet (section 14): round icon, title, body, optional action. */
+/** Nothing to show yet (section 14): optional round icon, title, body, optional action. */
 export function EmptyState({
   icon,
   title,
   body,
   action,
 }: {
-  icon: IconName;
+  icon?: IconName;
   title: string;
   body: string;
   action?: Action;
@@ -25,9 +25,11 @@ export function EmptyState({
         textAlign: "center",
       }}
     >
-      <div style={iconTile("var(--color-accent-soft)", "var(--color-accent)")}>
-        <Icon name={icon} size={28} />
-      </div>
+      {icon ? (
+        <div style={iconTile("var(--color-accent-soft)", "var(--color-accent)")}>
+          <Icon name={icon} size={28} />
+        </div>
+      ) : null}
       <h2 style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>{title}</h2>
       <p style={{ ...text("callout"), margin: 0, color: "var(--color-ink-muted)" }}>{body}</p>
       {action ? <Button onPress={action.onPress}>{action.label}</Button> : null}

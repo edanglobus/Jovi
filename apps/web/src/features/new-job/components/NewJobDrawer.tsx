@@ -9,6 +9,7 @@ import { foundLine, isLastAddress, pricePlaceholder, whoOptions } from "../form"
 import { JOB_EXISTS, type NewJobForm, useNewJob } from "../hooks/use-new-job";
 import { CustomFieldInput } from "./CustomFieldInput";
 import { Card, Note, Problem, TextInput } from "./Fields";
+import { LengthChips } from "./LengthChips";
 import { choiceRow, fieldset, inputStyle, labelText, note, twoColumns } from "./looks";
 import { WhenField } from "./WhenField";
 
@@ -154,7 +155,7 @@ function JobTypeSelect({ form }: { form: NewJobForm }) {
             name="jobTypeId"
             value={draft.jobTypeId ?? ""}
             aria-invalid={errors.jobTypeId ? true : undefined}
-            onChange={(event) => form.setField("jobTypeId", event.target.value || null)}
+            onChange={(event) => form.setJobType(event.target.value || null)}
             style={inputStyle(Boolean(errors.jobTypeId))}
           >
             <option value="">{t("newJob.jobType.pick")}</option>
@@ -171,7 +172,7 @@ function JobTypeSelect({ form }: { form: NewJobForm }) {
   );
 }
 
-/** Job type and Price, then the type's own fields, then When. */
+/** Job type and Price, then Length, the type's own fields, then When. */
 function Job({ form }: { form: NewJobForm }) {
   const { draft, errors, jobType } = form;
   return (
@@ -190,6 +191,16 @@ function Job({ form }: { form: NewJobForm }) {
           onChange={(value) => form.setField("price", value)}
         />
       </div>
+      {jobType ? (
+        // A new job type starts again, so a box left open for the old one closes.
+        <LengthChips
+          key={jobType.id}
+          draft={draft}
+          jobType={jobType}
+          error={errors.durationMinutes}
+          onChange={(minutes) => form.setField("durationMinutes", minutes)}
+        />
+      ) : null}
       {jobType && jobType.fields.length > 0 ? (
         <div style={twoColumns}>
           {jobType.fields.map((field) => (
@@ -213,7 +224,7 @@ function WhoGetsIt({ form }: { form: NewJobForm }) {
   const options = whoOptions({ ...form.can, who: form.draft.who });
   if (options.length === 0) return null;
   return (
-    <Card title={t("newJob.whoGetsIt")}>
+    <Card title={t("newJob.whoGetsIt")} line={form.whoLine}>
       <fieldset data-field="who" style={{ ...fieldset, ...column, gap: "var(--space-sm)" }}>
         <legend style={hidden}>{t("newJob.whoGetsIt")}</legend>
         {options.map((one) => (

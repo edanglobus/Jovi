@@ -52,7 +52,8 @@ const appConfigSchema = z
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalEnv(
       z.string().refine((key) => !isSecretKey(key), "Must not be a secret key"),
     ),
-    // `passwordLogin`: shows "Use email or username" on Welcome. Off until B44; the API decides.
+    // `passwordLogin`: shows "Log in" on Welcome; the API decides. Off by default here (the web);
+    // the phone app reads not set as on (apps/mobile/src/config.ts, B44).
     EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
     // `webStayLoggedIn`: "on" means this web origin forwards /auth/web-session to the API (B118).
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])),

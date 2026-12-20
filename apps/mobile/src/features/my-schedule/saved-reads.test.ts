@@ -55,11 +55,12 @@ const job = (id: string): Job => ({
   createdAt: "2026-12-14T03:00:00.000Z",
   number: 1001,
   stuck: false,
+  durationMinutes: 60,
 });
 const work = (id = JOB): JobWork => ({
   job: job(id),
   jobType: { name: "Car lockout", icon: "car" },
-  customer: { name: "Dana", phone: "+15555550100" },
+  customer: { name: "Dana", phone: "+15555550100", email: null },
 });
 
 const ok = <T>(value: T): ApiResult<T> => ({ ok: true, value });

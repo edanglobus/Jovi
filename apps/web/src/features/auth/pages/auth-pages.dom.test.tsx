@@ -1,9 +1,10 @@
-// B118 acceptance: the "Stay logged in for 30 days" box on the log in page, in a real DOM.
+// B118 acceptance: the "Stay logged in for 30 days" box on the log in page, in a real DOM. The
+// box ticked or not at log in: ../password-steps.dom.test.tsx (B134).
 // Spec: agent-os/specs/2026-12-15-0135-web-stay-logged-in
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CODE, loadPage, STAY_LOGGED_IN, stubBrowser, TECH } from "../../../../test/auth.fake";
+import { loadPage, STAY_LOGGED_IN, stubBrowser, TECH } from "../../../../test/auth.fake";
 import { t } from "../../../i18n";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,13 +24,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-/** Types into a React-controlled input the way the browser does. */
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  setter?.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
 
 const checkbox = () => host.querySelector<HTMLInputElement>('input[type="checkbox"]');
 
@@ -58,50 +52,6 @@ describe("stay logged in checkbox", () => {
     expect(tickedFirst).toBe(true);
     expect(checkbox()).not.toBeNull();
     expect(checkbox()?.checked).toBe(false);
-  });
-
-  it("Given the box is ticked on the log in page, when the code is accepted, then startWebSession is called with the new refresh token", async () => {
-    const { webSessionCalls } = await openLogIn();
-    act(() => checkbox()?.click());
-    const phone = host.querySelector<HTMLInputElement>("#log-in-phone") as HTMLInputElement;
-    act(() => type(phone, "5552140198"));
-    await act(async () => {
-      host.querySelector<HTMLFormElement>("form")?.requestSubmit();
-    });
-    await vi.waitFor(() => expect(host.querySelector('input[inputmode="numeric"]')).not.toBeNull());
-    const code = host.querySelector<HTMLInputElement>(
-      'input[inputmode="numeric"]',
-    ) as HTMLInputElement;
-
-    await act(async () => {
-      type(code, CODE);
-    });
-
-    await vi.waitFor(() =>
-      expect(webSessionCalls().filter((call) => call.path === "/auth/web-session")).toHaveLength(1),
-    );
-    const start = webSessionCalls().find((call) => call.path === "/auth/web-session");
-    expect(start?.body).toEqual({ refreshToken: "refresh-1" });
-  });
-
-  it("Given the box is left unticked, when the code is accepted, then startWebSession is never called", async () => {
-    const { webSessionCalls, tab } = await openLogIn();
-    const phone = host.querySelector<HTMLInputElement>("#log-in-phone") as HTMLInputElement;
-    act(() => type(phone, "5552140198"));
-    await act(async () => {
-      host.querySelector<HTMLFormElement>("form")?.requestSubmit();
-    });
-    await vi.waitFor(() => expect(host.querySelector('input[inputmode="numeric"]')).not.toBeNull());
-    const code = host.querySelector<HTMLInputElement>(
-      'input[inputmode="numeric"]',
-    ) as HTMLInputElement;
-
-    await act(async () => {
-      type(code, CODE);
-    });
-
-    await vi.waitFor(() => expect(tab.length).toBeGreaterThan(0));
-    expect(webSessionCalls().filter((call) => call.path === "/auth/web-session")).toEqual([]);
   });
 });
 

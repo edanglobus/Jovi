@@ -1,0 +1,114 @@
+// Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
+// dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { colors, radius, space, textStyles } from "../tokens";
+import { Button } from "./Button";
+
+export interface DialogAction {
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+}
+
+export interface DialogProps {
+  visible: boolean;
+  title: string;
+  body: string;
+  /** A failed try, in red under the body (Settle "Couldn't complete settlement"). */
+  failed?: string | null;
+  /** The accent button. */
+  main: DialogAction;
+  /** Ghost button, or red text when `danger` (sign out "drop them"). */
+  second: DialogAction & { danger?: boolean };
+  /** Android back button: the screen's safe choice. */
+  onClose: () => void;
+  /** Story only: the card without the Modal. */
+  inline?: boolean;
+}
+
+export function Dialog({ visible, onClose, inline = false, ...card }: DialogProps) {
+  if (inline) return <Card {...card} />;
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.center}>
+        <View style={styles.shade} />
+        {visible ? <Card {...card} /> : null}
+      </View>
+    </Modal>
+  );
+}
+
+function Card({ title, body, failed, main, second }: Omit<DialogProps, "visible" | "onClose">) {
+  const blocked = second.disabled === true || second.loading === true;
+  return (
+    <View style={styles.card} accessibilityRole="alert">
+      <View style={styles.icon}>
+        {/* The Figma Icon/alert triangle is not drawn yet (B253 out of scope). */}
+        <Text style={styles.iconText}>!</Text>
+      </View>
+      <Text accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
+      <Text style={styles.body}>{body}</Text>
+      {failed ? <Text style={styles.failed}>{failed}</Text> : null}
+      <View style={styles.buttons}>
+        <Button
+          variant="accent"
+          label={main.label}
+          loading={main.loading === true}
+          disabled={main.disabled === true}
+          onPress={main.onPress}
+        />
+        {second.danger ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: blocked }}
+            disabled={blocked}
+            onPress={second.onPress}
+            style={styles.danger}
+          >
+            <Text style={styles.dangerText}>{second.label}</Text>
+          </Pressable>
+        ) : (
+          <Button
+            variant="ghost"
+            label={second.label}
+            loading={second.loading === true}
+            disabled={second.disabled === true}
+            onPress={second.onPress}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, justifyContent: "center", padding: space.xxxl },
+  // The screen shows dimmed behind (design); no scrim token yet, so ink at 40%.
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: colors.ink, opacity: 0.4 },
+  card: {
+    alignItems: "center",
+    gap: space.md,
+    padding: space.xl,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  icon: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.full,
+    backgroundColor: colors.warningSoft,
+  },
+  iconText: { ...textStyles.headline, color: colors.warning },
+  title: { ...textStyles.title2, color: colors.ink, textAlign: "center" },
+  body: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
+  failed: { ...textStyles.callout, color: colors.danger, textAlign: "center" },
+  buttons: { alignSelf: "stretch", gap: space.sm },
+  // 44 pt tap (ui-and-design.md).
+  danger: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  dangerText: { ...textStyles.headline, color: colors.danger },
+});

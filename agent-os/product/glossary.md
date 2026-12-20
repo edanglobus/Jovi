@@ -9,6 +9,9 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | User              | One person with a phone and name. Not tied to a business                                                                                    | `user`, `userId`                               |
 | Phone             | A phone number, always stored and compared as E.164 ("+15551234567"). Normalize with `toE164`                                               | `phone`, type `PhoneE164`                      |
 | Membership        | A user's role in one business, with split percent and active flag. A tech can have several                                                  | `membership`                                   |
+| Leave business    | A person ends their own membership in one business. Not "turn off", which the owner does                                                    | `leaveBusiness`                                |
+| Erase (member)    | The owner erases a person's GPS points and personal fields in one business on their request. Money and ledger lines stay                    | `eraseMember`, `team.erase`                    |
+| Removed person    | A tech with no name any more (erased or deleted). Money rows keep the tech id; apps show "Removed person"                                   | `techName: null`                               |
 | Username          | Optional login name a person picks, saved lowercase, never reused. Lives on the person, not a business                                      | `username`                                     |
 | Owner             | Runs the business. Full access                                                                                                              | role `owner`                                   |
 | Partner           | Second owner-like role (V1), no tech or settings management                                                                                 | role `partner`                                 |
@@ -18,6 +21,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Job               | One service call at an address                                                                                                              | `job` (never "task", "order", "ticket")        |
 | Job number        | Running number per business from 1001, shown as #1042. For people; the id stays a UUID                                                      | `number`, `JOB_NUMBER_START`                   |
 | Job type          | Kind of job (lockout, rekey...). Defines custom fields, duration, price range                                                               | `jobType`                                      |
+| Job length        | Minutes a job takes. Starts from its job type, saved on the job; calendar, overlap and free techs read it (B143). UI word: "Length"         | `durationMinutes`, `duration_minutes`          |
 | Queue item        | Slow work the API runs later in the background (an export, a cleanup). Ids only. Never call it a "job"                                      | `QueueItem`, `platform.queue`, `kind`          |
 | Trade pack        | Data bundle for one trade: job types, fields, parts catalog, terms, templates                                                               | `tradePack`                                    |
 | Custom field      | A per-trade field defined as data, value stored in `custom_fields`                                                                          | `fieldDefinition`, `customFields`              |
@@ -36,6 +40,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Ledger entry      | One signed money line for a tech. Never edited or deleted; fixes are new entries                                                            | `ledgerEntry`                                  |
 | Balance           | Sum of a tech's ledger entries since the last settlement. Never stored                                                                      | `balanceCents`                                 |
 | Settlement        | Closing a period with a tech: records payment, resets balance; never changes after (a fix is a new correction in the open week)             | `settlement`                                   |
+| Settle-up         | UI word for a closed settlement on the phone (Settle-ups list, One settle-up). Same thing as Settlement                                     | `settleUp`, `listSettleUps`                    |
 | Fix request       | A tech's ask to fix a done job's amount (reason, note). Changes no money; answered when the owner corrects that job                         | `fixRequest`                                   |
 | Attachment        | A stored file (photo, receipt, signature) with path, size, MIME, hash                                                                       | `attachment`                                   |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |

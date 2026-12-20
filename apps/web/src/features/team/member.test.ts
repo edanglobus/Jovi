@@ -3,17 +3,16 @@
 // tech Confirm). The drawer's words and rules in plain .ts, tested in node.
 // Assumed shape of `member.ts`:
 // - shareChoiceOf(member) -> { kind: "default" } | { kind: "custom", percent }
-// - stepPercent(percent, delta) -> the percent moved by delta, kept in 0..100
+// - stepPercent(percent, delta) -> the percent moved by delta, kept in 0..100 (now in features/ui, B260)
 // - pickCustom(member) -> the custom choice at the member's percent in use
-// - businessDefault(members) -> the percent in use of a member who follows the default, or null
 // - shareChanged(member, choice) -> true when Save would change something
 // - percentBody(choice) -> the techPercent to send: a number, or null for the default
 // - openJobLine(job, timeZone) -> "#10047 · AC service call · Dec 18, 4:30 PM"
 // - memberErrorText(code) -> the short reason of a failed action
 import type { JobListItem, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { stepPercent } from "../ui";
 import {
-  businessDefault,
   memberErrorText,
   OPEN_JOB_STATUSES,
   openJobLine,
@@ -21,7 +20,6 @@ import {
   pickCustom,
   shareChanged,
   shareChoiceOf,
-  stepPercent,
 } from "./member";
 
 const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
@@ -60,22 +58,14 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
 });
 
 describe("member drawer share", () => {
-  it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"', () => {
-    const dani = member();
-    const mike = member({ name: "Mike Ortiz", techPercent: null, percentInUse: 35 });
-
-    expect(shareChoiceOf(dani)).toEqual({ kind: "custom", percent: 40 });
-    expect(businessDefault([dani, mike])).toBe(35);
+  it('Given a tech at 40%, when the drawer opens, then "Custom for Dani" is picked at "40%"', () => {
+    expect(shareChoiceOf(member())).toEqual({ kind: "custom", percent: 40 });
   });
 
   it('Given a tech who follows the default, when the drawer opens, then "Business default" is picked', () => {
     expect(shareChoiceOf(member({ techPercent: null, percentInUse: 35 }))).toEqual({
       kind: "default",
     });
-  });
-
-  it("Given no member follows the default, when the drawer opens, then the default has no number", () => {
-    expect(businessDefault([member()])).toBeNull();
   });
 
   it("Given the custom percent, when the owner presses plus at 100 or minus at 0, then it stays at 100 or 0, and each other press moves it by 1", () => {

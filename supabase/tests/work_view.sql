@@ -144,8 +144,9 @@ select results_eq(
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(
      jobs.work_view('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030c1') -> 'customer') k),
-  array['name', 'phone'],
-  'Given the work view, when its customer is read, then it holds only name and phone'
+  -- B133 added email: null unless the caller created the job (work_view_email.sql).
+  array['email', 'name', 'phone'],
+  'Given the work view, when its customer is read, then it holds only name, phone and email'
 );
 select is(
   jobs.work_view('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030c2') -> 'job' ->> 'status',

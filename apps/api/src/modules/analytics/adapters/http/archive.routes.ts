@@ -36,10 +36,14 @@ export function mountArchiveRoutes(app: Hono<AppEnv>, deps: ArchiveRouteDeps) {
   });
 
   mountRoute(app, exportSettlementRoute, async ({ caller, params, query }) => {
-    // Same rule as getSettlement: the database answers not_found for another tech's settlement.
+    // Same rule as getSettlement: the database answers not_found for another tech's settlement
+    // (and for a member removed since the token). The audit door checks the export right live:
+    // its 42501 stays 403.
     assertCan(caller, query.businessId, "balance.view_own");
-    const exported = await notMemberIsNotFound(() =>
-      deps.exportSettlement(caller.userId, query.businessId, params.settlementId),
+    const exported = await deps.exportSettlement(
+      caller.userId,
+      query.businessId,
+      params.settlementId,
     );
     if (exported === null) throw notFound("not_found", "Not found");
     return exported;

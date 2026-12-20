@@ -1,11 +1,13 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createSessionMinter } from "./integrations/auth-session";
+import { createEmailSender } from "./integrations/email";
+import { createLeakedPasswords } from "./integrations/leaked-passwords";
 import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
-import { createFileStorage } from "./integrations/storage";
+import { createFileStorage, createStorageRemover } from "./integrations/storage";
 import { configSummary, docsEnabled, emailLinks, loadConfig, warnPooler } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
@@ -41,7 +43,7 @@ const db = config.DATABASE_URL
 const push = createPushSender(config);
 const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
 if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
-  logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: SMS code login answers 503");
+  logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: code login and sign up answer 503");
 }
 const app = createApp({
   logger,
@@ -51,13 +53,17 @@ const app = createApp({
   docs: docsEnabled(config),
   db,
   push,
+  email: createEmailSender(config),
   sms: createSmsProvider(config),
   spreadsheet: createSpreadsheetWriter(),
   maps: createMapsProvider(config),
   storage: createFileStorage(config),
+  storageRemover: createStorageRemover(config),
   sessionMinter,
+  leakedPasswords: createLeakedPasswords(config),
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
+  reservedNamesHmacSecret: config.RESERVED_NAMES_HMAC_SECRET,
   emailLinks: emailLinks(config),
   // Shared by every instance whenever there is a database (B178); else the memory store.
   ...(config.DATABASE_URL

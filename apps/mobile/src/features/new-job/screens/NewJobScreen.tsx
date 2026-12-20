@@ -1,10 +1,23 @@
 // Design: design/mobile/owner-companion-new-job (Phone first, Full form, Duplicate warning) and
+// Length (B143): design/mobile/new-new-job-extras-sign-out-and-notices N.1;
 // design/mobile/states-new-job; from a calendar slot: owner-companion-calendar (Overlap warning).
 // Who gets it and Pick techs (B79): owner-companion-new-job (Full form, Pick technicians) and
 // states-new-job (Pick technicians). Logic: ../hooks/use-new-job.ts, ../who.ts, ../dispatch-flow.ts.
+// Business row and sheet (B80): new-new-job-extras-sign-out-and-notices N.1 and N.2; logic in
+// ../hooks/use-business-choice.ts and ../business.ts.
 import { type Cents, formatMoney, leadSources } from "@jovi/shared";
-import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import {
+  Button,
+  ChoiceChips,
+  colors,
+  Dialog,
+  radius,
+  space,
+  TextField,
+  textStyles,
+} from "@jovi/ui";
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -24,18 +37,22 @@ import {
   overlapDialog,
   type SlotParams,
 } from "../assign";
-import { jobBusinessId } from "../business";
 import { AddressSuggestions } from "../components/AddressSuggestions";
+import { BusinessPickerSheet } from "../components/BusinessPickerSheet";
+import { BusinessRow } from "../components/BusinessRow";
 import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
+import { LengthChips } from "../components/LengthChips";
 import { OpenJobWarning } from "../components/OpenJobWarning";
-import { OverlapDialog } from "../components/OverlapDialog";
 import { PickTechs } from "../components/PickTechs";
 import { WhenField } from "../components/WhenField";
 import { WhoGetsIt } from "../components/WhoGetsIt";
+import { draftLength } from "../form";
 import { useAddressSuggestions } from "../hooks/use-address-suggestions";
+import { useBusinessChoice } from "../hooks/use-business-choice";
 import { type NewJobForm, type OffersState, useNewJob } from "../hooks/use-new-job";
+import type { LastBusinessStore } from "../last-business-store";
 import { pickStepView } from "../pick-techs";
 import { sendButtonLabel, whoOf, whoOptions } from "../who";
 
@@ -46,43 +63,73 @@ type SlotRoute = Partial<Record<keyof SlotParams, string>>;
 /** Route params from a customer card (B84). */
 type CustomerRoute = Partial<Record<keyof CustomerParams, string>>;
 
-export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: CustomerRoute }) {
-  const signedIn = useSignedIn();
-  const businesses = signedIn?.businesses ?? {};
-  // A slot or customer card names its business (ADR 0010); else the first one that allows it.
+/** A slot or customer card names its business (ADR 0010), when the person may create jobs there. */
+function openedFrom(
+  slot: SlotRoute | undefined,
+  customer: CustomerRoute | undefined,
+  businesses: Record<string, readonly string[]>,
+) {
   const slotBusiness =
     slot?.businessId && businesses[slot.businessId]?.includes("job.create")
       ? slot.businessId
       : null;
-  const businessId = slotBusiness ?? jobBusinessId(businesses);
+  return { slotBusiness, fromCustomer: customer && customerFromParams(customer, businesses) };
+}
+
+/** The slot's time and, with job.assign, its tech. */
+function slotParams(
+  slot: SlotRoute | undefined,
+  slotBusiness: string | null,
+  canAssign: boolean,
+): SlotParams | undefined {
+  if (!slotBusiness || !slot?.scheduledAt) return undefined;
+  return {
+    businessId: slotBusiness,
+    scheduledAt: slot.scheduledAt,
+    techId: canAssign ? slot.techId : undefined,
+    techName: canAssign ? slot.techName : undefined,
+  };
+}
+
+export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: CustomerRoute }) {
+  const signedIn = useSignedIn();
+  const businesses = signedIn?.businesses ?? {};
+  const { slotBusiness, fromCustomer } = openedFrom(slot, customer, businesses);
+  const choice = useBusinessChoice({
+    userId: signedIn?.userId ?? "",
+    businesses,
+    fixed: slotBusiness ?? fromCustomer?.businessId ?? null,
+  });
+  const businessId = choice.businessId;
   // No business that allows it: nothing to show (the Today button is hidden too).
   if (!signedIn || !businessId) return <View style={styles.screen} />;
   const actions = businesses[businessId] ?? [];
   const canSeeCustomers = actions.includes("customer.view");
   const canAssign = actions.includes("job.assign");
   const canAccept = actions.includes("job.accept");
-  const fromSlot: SlotParams | undefined =
-    slotBusiness && slot?.scheduledAt
-      ? {
-          businessId: slotBusiness,
-          scheduledAt: slot.scheduledAt,
-          techId: canAssign ? slot.techId : undefined,
-          techName: canAssign ? slot.techName : undefined,
-        }
-      : undefined;
-  const fromCustomer = customer && customerFromParams(customer, businesses);
+  const fromSlot = slotParams(slot, slotBusiness, canAssign);
   return (
-    // Keyed by person and business: a switch starts a fresh form with that pair's own draft.
-    <NewJobSheet
-      key={`${signedIn.userId}.${businessId}`}
-      businessId={businessId}
-      userId={signedIn.userId}
-      canSeeCustomers={canSeeCustomers}
-      canAssign={canAssign}
-      canAccept={canAccept}
-      slot={fromSlot}
-      fromCustomer={fromCustomer}
-    />
+    <>
+      {/* Keyed by person and business: a switch starts a fresh form with that pair's own draft. */}
+      <NewJobSheet
+        key={`${signedIn.userId}.${businessId}`}
+        businessId={businessId}
+        userId={signedIn.userId}
+        canSeeCustomers={canSeeCustomers}
+        canAssign={canAssign}
+        canAccept={canAccept}
+        slot={fromSlot}
+        fromCustomer={fromCustomer?.businessId === businessId ? fromCustomer : undefined}
+        lastBusiness={choice.store}
+        businessRow={choice.row ? <BusinessRow row={choice.row} onPress={choice.tap} /> : null}
+      />
+      <BusinessPickerSheet
+        open={choice.sheetOpen}
+        sheet={choice.sheet}
+        onPick={choice.pick}
+        onClose={choice.closeSheet}
+      />
+    </>
   );
 }
 
@@ -94,8 +141,12 @@ function NewJobSheet(props: {
   canAccept: boolean;
   slot: SlotParams | undefined;
   fromCustomer: CustomerParams | undefined;
+  lastBusiness: LastBusinessStore;
+  /** The Business row (B80), at the top of the details; null for one business. */
+  businessRow: ReactNode;
 }) {
-  const form = useNewJob({ ...props, onCreated: close });
+  const { businessRow, ...options } = props;
+  const form = useNewJob({ ...options, onCreated: close });
   const { draft, errors } = form;
   const addresses = useAddressSuggestions({
     businessId: props.businessId,
@@ -132,6 +183,7 @@ function NewJobSheet(props: {
       >
         {draft ? (
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {businessRow}
             <TextField
               label={t("newJob.phone")}
               value={draft.phone}
@@ -149,6 +201,20 @@ function NewJobSheet(props: {
               onChangeText={(value) => form.update("customerName", value)}
               error={errors.customerName ?? null}
               textContentType="name"
+            />
+            <TextField
+              label={t("newJob.email.label")}
+              helper={t("newJob.email.hint")}
+              placeholder={t("newJob.email.placeholder")}
+              value={draft.customerEmail}
+              onChangeText={(value) => form.update("customerEmail", value)}
+              error={errors.customerEmail ?? null}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              autoCorrect={false}
+              maxLength={254}
+              ltr
             />
             <Section title={t("newJob.address")} tag={t("newJob.requiredTag")} />
             <TextField
@@ -260,15 +326,17 @@ function Overlap({ form }: { form: NewJobForm }) {
           busyJobIds: assign.busyJobIds,
           calendar: assign.calendar,
           scheduledAt: draft.scheduledAt ?? "",
-          durationMinutes: form.jobType?.durationMinutes ?? 0,
+          durationMinutes: form.jobType ? draftLength(draft, form.jobType) : 0,
         })
       : null;
   return (
-    <OverlapDialog
-      words={words}
-      sending={form.sending}
-      onPickAnother={form.pickAnotherTech}
-      onAnyway={form.assignAnyway}
+    <Dialog
+      visible={words !== null}
+      title={words?.title ?? ""}
+      body={words?.body ?? ""}
+      main={{ label: words?.pickAnother ?? "", onPress: form.pickAnotherTech }}
+      second={{ label: words?.anyway ?? "", loading: form.sending, onPress: form.assignAnyway }}
+      onClose={form.pickAnotherTech}
     />
   );
 }
@@ -382,7 +450,7 @@ function JobTypes({ form }: { form: NewJobForm }) {
         label={t("newJob.jobType")}
         jobTypes={jobTypes.data}
         picked={draft.jobTypeId}
-        onPick={(id) => form.update("jobTypeId", id)}
+        onPick={form.pickJobType}
       />
       {errors.jobTypeId ? <Text style={styles.error}>{errors.jobTypeId}</Text> : null}
       {jobType && jobType.priceMinCents !== null && jobType.priceMaxCents !== null ? (
@@ -393,6 +461,15 @@ function JobTypes({ form }: { form: NewJobForm }) {
             max: formatMoney(jobType.priceMaxCents as Cents),
           })}
         </Text>
+      ) : null}
+      {jobType ? (
+        <LengthChips
+          key={jobType.id}
+          draft={draft}
+          jobType={jobType}
+          error={errors.durationMinutes}
+          onChange={(minutes) => form.update("durationMinutes", minutes)}
+        />
       ) : null}
       {jobType?.fields.map((field) => (
         <CustomFieldInput

@@ -1,7 +1,7 @@
 // Monthly restore test (restore-test.yml): compares a restored database to the manifest taken
 // from its source. Prints "ok" or "fail" and the check's name, with names and numbers only:
 // a row value, url or password never reaches the log.
-// Spec: agent-os/specs/2026-12-15-1110-restore-test
+// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -47,6 +47,10 @@ function checkMigrations(manifest, copy, files) {
   return problems;
 }
 
+// Re-erase after restore adds rows from a newer list and writes their audit rows, so these two
+// (both append-only) may hold more in the copy than in the manifest.
+const MAY_GROW = new Set(["platform.erased_customers", "audit.log"]);
+
 function checkRowCounts(manifest, copy) {
   const names = [...new Set([...Object.keys(manifest.tables), ...Object.keys(copy.tables)])].sort();
   return names.flatMap((name) => {
@@ -54,7 +58,8 @@ function checkRowCounts(manifest, copy) {
     const got = copy.tables[name];
     if (got === undefined) return [`${name} missing in the restored copy`];
     if (want === undefined) return [`${name} not in the manifest`];
-    return want === got ? [] : [`${name} manifest ${want}, restored ${got}`];
+    const fine = want === got || (MAY_GROW.has(name) && got > want);
+    return fine ? [] : [`${name} manifest ${want}, restored ${got}`];
   });
 }
 
@@ -80,6 +85,16 @@ function checkSettlements(copy) {
           `settlement ${s.id} says ${s.entry_count} entries ${s.amount_cents} cents, its entries are ${s.entries_count} entries ${s.entries_cents} cents`,
         ],
   );
+}
+
+/** Listed customers that still hold personal data: ids and counts only, never a value. */
+function checkErased(copy) {
+  return (copy.erased ?? [])
+    .filter((c) => c.personal_columns > 0 || c.unclean_jobs > 0)
+    .map(
+      (c) =>
+        `customer ${c.customer_id} of business ${c.business_id} has ${c.personal_columns} personal columns and ${c.unclean_jobs} jobs with details`,
+    );
 }
 
 /** Keeps the first line of an error and blanks out urls, quoted text and key values. */
@@ -140,6 +155,8 @@ export async function runCheck({ manifest, files, read, log, env = {} }) {
     say("row counts", checkRowCounts(manifest, copy));
     say("ledger sums", checkLedger(manifest, copy));
     say("settlements", checkSettlements(copy));
+    const erased = checkErased(copy);
+    say(erased.length ? "erased" : `erased: ${(copy.erased ?? []).length} customers`, erased);
   }
   if (!fails.length) return 0;
   log(`::error::${fails[0]}`);
@@ -199,6 +216,10 @@ export async function readDatabase(sql, migrationTexts, { settlements = false } 
   if (settlements) {
     result.settlements = await json(
       "select coalesce(json_agg(t order by t.id), '[]') from (select s.id, s.amount_cents, s.entry_count, coalesce(sum(e.cents), 0) as entries_cents, count(e.id) as entries_count from ledger.settlements s left join ledger.settlement_entries se on se.settlement_id = s.id left join ledger.entries e on e.id = se.entry_id group by s.id, s.amount_cents, s.entry_count) t",
+    );
+    // Counts only: a value never leaves the database.
+    result.erased = await json(
+      "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs from platform.erased_customers l) t",
     );
   }
   return result;

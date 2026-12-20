@@ -2,11 +2,35 @@
 // page state helpers. Shell and every web page take them from here.
 import "./ui.css";
 
+// Calendar and job drawer assign (B263): moved down from both features.
+export {
+  assignErrorReason,
+  type BusyText,
+  busyText,
+  type FailureView,
+  failureView,
+  isNetworkFailure,
+  mainButton,
+  rangeText,
+  type TechRow,
+  techRow,
+  techRows,
+  timeLabel,
+  timeText,
+} from "./assign";
 export { Banner, type BannerType, OfflineBanner } from "./Banner";
 export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "./Button";
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Correction pieces the job and questions drawers share (B241): moved down from jobs.
+export {
+  changeText,
+  correctionCents,
+  correctionErrorText,
+  readCorrectionPreview,
+  saveCorrection,
+} from "./correction";
 // Calendar assign (B147): the Tech busy check.
 export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
@@ -14,15 +38,45 @@ export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Icon, type IconName } from "./Icon";
+export { InviteLink } from "./InviteLink";
+// Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
+export {
+  canSendInvite,
+  checkInvite,
+  EMPTY_INVITE,
+  type InviteBody,
+  type InviteCheck,
+  type InviteErrors,
+  type InviteForm,
+  inviteErrorText,
+  type SentInvite,
+  sendInvite,
+} from "./invite";
+// This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
+export {
+  type DrillNames,
+  drillKey,
+  drillMonthName,
+  drillValueName,
+  hourName,
+  type JobsDrill,
+  jobsDrillHref,
+  jobsDrillSearch,
+} from "./jobs-drill";
 export { LoadingState } from "./LoadingState";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 // Job drawer correction (B240): moved down from the New job price.
 export { centsOfText } from "./money-text";
+// New owner home (B286): a page opens the shell's New job drawer.
+export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
+// Job drawer tech share (B260): the stepper moved down from team.
+export { PercentStepper } from "./PercentStepper";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";
@@ -30,10 +84,14 @@ export { SearchBox } from "./SearchBox";
 export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
+// Job drawer tech share (B296): the choice and its save body.
+export { percentBody, type ShareChoice } from "./share-choice";
 export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { msToNextMinute, useNow } from "./use-now";
+// The correction preview's debounce, moved down from jobs (B241).
+export { useSettled } from "./use-settled";
 export { useVisible } from "./use-visible";

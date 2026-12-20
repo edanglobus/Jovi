@@ -7,6 +7,8 @@ export const config = parseAppConfig({
   EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
   EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  EXPO_PUBLIC_EMAIL_LOGIN: process.env.EXPO_PUBLIC_EMAIL_LOGIN,
+  // Password login is on in the phone app unless set to "off" (B44); empty counts as unset (`||`,
+  // not `??`). The shared default stays off so the web doesn't change with it.
+  EXPO_PUBLIC_EMAIL_LOGIN: process.env.EXPO_PUBLIC_EMAIL_LOGIN || "on",
   EXPO_PUBLIC_WEB_STAY_LOGGED_IN: process.env.EXPO_PUBLIC_WEB_STAY_LOGGED_IN,
 });

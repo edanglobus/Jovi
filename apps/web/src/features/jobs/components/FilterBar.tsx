@@ -9,19 +9,21 @@ type FilterBarProps = {
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
   onOpenFilters: () => void;
+  /** B266: the This month drill's chip words, and its × (back to the plain list). */
+  drillChip?: string | null;
+  onDropDrill?: () => void;
 };
 
-/** The active date chip with ×, which removes it. */
-function DateChip({ filters, onFilters }: Pick<FilterBarProps, "filters" | "onFilters">) {
-  if (!filters.date) return null;
-  const name = t(`jobs.date.${filters.date}`);
+/** An accent chip with ×, which removes it (the date preset, the This month drill). */
+function RemovableChip({ name, onRemove }: { name: string | null; onRemove: () => void }) {
+  if (!name) return null;
   return (
     <span style={{ ...chip(true), cursor: "default" }}>
       {name}
       <button
         type="button"
         aria-label={t("jobs.chip.remove", { name })}
-        onClick={() => onFilters({ ...filters, date: null })}
+        onClick={onRemove}
         style={{
           display: "flex",
           padding: 0,
@@ -38,11 +40,23 @@ function DateChip({ filters, onFilters }: Pick<FilterBarProps, "filters" | "onFi
 }
 
 /** Search box, the date chip and the chips that open the Filter jobs drawer (design 03). */
-export function FilterBar({ filters, search, onSearch, onFilters, onOpenFilters }: FilterBarProps) {
+export function FilterBar({
+  filters,
+  search,
+  onSearch,
+  onFilters,
+  onOpenFilters,
+  drillChip = null,
+  onDropDrill = () => undefined,
+}: FilterBarProps) {
   return (
     <div style={chipRow}>
       <SearchBox value={search} label={t("jobs.search")} onChange={onSearch} />
-      <DateChip filters={filters} onFilters={onFilters} />
+      <RemovableChip name={drillChip} onRemove={onDropDrill} />
+      <RemovableChip
+        name={filters.date ? t(`jobs.date.${filters.date}`) : null}
+        onRemove={() => onFilters({ ...filters, date: null })}
+      />
       <button type="button" onClick={onOpenFilters} style={chip(filters.status !== null)}>
         {t("jobs.chip.status")}
       </button>

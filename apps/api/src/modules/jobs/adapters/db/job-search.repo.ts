@@ -1,4 +1,5 @@
-// Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200).
+// Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200,
+// drill-down filters 20261219090000).
 import { type JobListItem, jobNumberSchema, jobStatuses, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -65,8 +66,8 @@ export function createJobSearchRepo(db: Db): JobSearchRepo {
     search: (userId, r) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          `select jobs.search_jobs($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-             as answer`,
+          `select jobs.search_jobs($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                                  $15, $16, $17, $18, $19) as answer`,
           [
             r.businessId,
             r.term,
@@ -82,6 +83,11 @@ export function createJobSearchRepo(db: Db): JobSearchRepo {
             r.after?.at ?? null,
             r.after?.id ?? null,
             r.rows,
+            r.leadSources,
+            r.weekdays,
+            r.hours,
+            r.doneFrom,
+            r.doneTo,
           ],
         );
         return searchAnswer.parse(row?.answer);

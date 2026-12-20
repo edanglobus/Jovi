@@ -51,10 +51,10 @@ create function pg_temp.job(code text, n text, num integer default null, st text
     made timestamptz default '2031-01-01 00:00Z') returns void language plpgsql as $$
 begin
   insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at,
-                         scheduled_at, status, tech_id, number)
+                         scheduled_at, status, tech_id, number, duration_minutes)
   values (pg_temp.u('e', code), pg_temp.u('b', n), pg_temp.u('c', coalesce(cust, n)), pg_temp.u('d', n),
           addr, pg_temp.u('a', '1'), made, made, st,
-          case when tech is null then null else pg_temp.u('a', tech) end, num);
+          case when tech is null then null else pg_temp.u('a', tech) end, num, 30);
 exception when undefined_column then
   -- Before the migration: save the job without a number so the asserts fail, not the file.
   insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at,

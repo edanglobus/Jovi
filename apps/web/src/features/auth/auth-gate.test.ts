@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-2205-web-login (Owners only). The root guard's choice per page and path.
+// Spec: agent-os/specs/2026-12-19-0905-web-create-account (Links, Setup page) for /create-account and set_up.
 import { describe, expect, it } from "vitest";
-import { gateFor, LOG_IN_PATH } from "./auth-gate";
+import { CREATE_ACCOUNT_PATH, gateFor, LOG_IN_PATH } from "./auth-gate";
 
 describe("gateFor", () => {
   it("Given a signed-out person, when they open any owner page, then they go to log in", () => {
@@ -20,5 +21,21 @@ describe("gateFor", () => {
 
   it("Given the tab's session is still being read, when a page opens, then nothing shows yet", () => {
     expect(gateFor("loading", "/")).toBe("wait");
+  });
+
+  it("Given no one signed in, when they open the create account path, then the create account page shows", () => {
+    expect(gateFor("log_in", CREATE_ACCOUNT_PATH)).toBe("show");
+  });
+
+  it("Given someone signed in with a business, when they open the create account path, then they go to the web home", () => {
+    expect(gateFor("owner", CREATE_ACCOUNT_PATH)).toBe("to_home");
+  });
+
+  it("Given a signed-in person whose token holds no business, when any web path opens, then the setup step 1 page shows and no owner page", () => {
+    const paths = ["/", "/jobs", "/settings", LOG_IN_PATH, CREATE_ACCOUNT_PATH];
+
+    const gates = paths.map((path) => gateFor("set_up", path));
+
+    expect(gates).toEqual(paths.map(() => "set_up"));
   });
 });

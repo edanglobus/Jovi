@@ -1,6 +1,6 @@
 // `/money`: who owes whom now, each tech's open lines, Close week and the settlement history
 // (design reports-and-payroll Balances and settlements). The API decides every number.
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { BalancesTable } from "../components/BalancesTable";
 import { MoneyCards } from "../components/MoneyCards";
@@ -11,7 +11,6 @@ import { SettlementHistory } from "../components/SettlementHistory";
 import { SettleUpMenu } from "../components/SettleUpMenu";
 import { TechDrawer } from "../components/TechDrawer";
 import { type MoneyView, useMoney } from "../hooks/use-money";
-import { techName } from "../money";
 
 /** The offline or "Couldn't refresh" banner above held balances; nothing otherwise. */
 function StateBanner({ view }: { view: MoneyView }) {
@@ -69,6 +68,7 @@ function Drawers({ view }: { view: MoneyView }) {
     return (
       <QuestionsDrawer
         questions={view.questions}
+        accept={view.accept}
         timeZone={view.timeZone}
         onClose={view.onCloseDrawer}
       />
@@ -94,7 +94,7 @@ function Drawers({ view }: { view: MoneyView }) {
   return (
     <SettlementDrawer
       settlement={settlement}
-      name={techName(tech?.techName)}
+      name={personName(tech?.techName)}
       view={view.settlement}
       timeZone={view.timeZone}
       onClose={view.onCloseDrawer}

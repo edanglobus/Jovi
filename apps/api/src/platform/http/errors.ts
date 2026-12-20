@@ -33,7 +33,7 @@ function toBody(error: AppError, requestId: string): ApiError {
   return {
     error: {
       code: error.code,
-      message: error.isExpected ? error.message : "Something went wrong",
+      message: error.isExpected || error.showMessage ? error.message : "Something went wrong",
       requestId,
       ...(error.isExpected && error.details ? { details: error.details } : {}),
     },

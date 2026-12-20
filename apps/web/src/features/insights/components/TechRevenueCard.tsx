@@ -3,15 +3,22 @@ import type { MonthBreakdowns } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { text } from "../../ui";
 import { techRows } from "../breakdowns";
-import { BreakdownCard, oneLine } from "./BreakdownCard";
+import { BreakdownCard, DrillBox, type Drills, oneLine } from "./BreakdownCard";
 
-export function TechRevenueCard({ lines }: { lines: MonthBreakdowns["byTech"] }) {
+export function TechRevenueCard({
+  lines,
+  drills = {},
+}: {
+  lines: MonthBreakdowns["byTech"];
+  drills?: Drills;
+}) {
   return (
     <BreakdownCard title={t("insights.byTech")} subtitle={t("insights.byTechSubtitle")}>
       {techRows(lines).map((row, index) => (
-        <div
+        <DrillBox
           // One line per tech and at most one with no tech, so the id keeps rows apart.
           key={lines[index]?.techId ?? "none"}
+          drill={drills[lines[index]?.techId ?? "none"]}
           style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}
         >
           <span
@@ -42,7 +49,7 @@ export function TechRevenueCard({ lines }: { lines: MonthBreakdowns["byTech"] })
           <span style={{ ...text("headline"), ...oneLine, color: "var(--color-ink)" }}>
             {row.amount}
           </span>
-        </div>
+        </DrillBox>
       ))}
     </BreakdownCard>
   );

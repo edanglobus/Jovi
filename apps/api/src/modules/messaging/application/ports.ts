@@ -1,8 +1,10 @@
 // What the messaging use cases need from the outside. Adapters implement these.
 import type {
+  Cents,
   ListedNotification,
   Notification,
   NotificationCategory,
+  PaymentMethod,
   QuietHours,
 } from "@jovi/shared";
 
@@ -13,6 +15,18 @@ export interface SavedNotification {
   at: string;
   /** false: inside the person's quiet hours and not urgent (B75). The row stays; no push. */
   push: boolean;
+}
+
+/** What an offer push may say before accept: type, city or ZIP, urgency (B208). */
+export interface OfferWords {
+  jobType: string;
+  area: string | null;
+  urgent: boolean;
+}
+
+export interface NotifiedOffers {
+  notifications: SavedNotification[];
+  words: OfferWords | null;
 }
 
 /** A center row as the list shows it: with its business name and job title (B141). */
@@ -37,8 +51,11 @@ export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locke
 
 /** Every call runs as the caller; the database keeps each person to their own rows. */
 export interface NotificationsRepo {
-  /** New job_offer rows for the job's open offers; empty when all were notified already. */
-  notifyOffers(userId: string, businessId: string, jobId: string): Promise<SavedNotification[]>;
+  /**
+   * New job_offer rows for the job's open offers (empty when all were notified already), and the
+   * offer's push words (null when the job is gone).
+   */
+  notifyOffers(userId: string, businessId: string, jobId: string): Promise<NotifiedOffers>;
   page(
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
@@ -71,6 +88,7 @@ export interface PushPort {
     notificationId: string;
     category: NotificationCategory;
     jobId: string | null;
+    text: { title: string; body: string } | null;
   }): Promise<void>;
 }
 
@@ -94,13 +112,122 @@ export type UnsubscribeOutcome =
   | { outcome: "found" | "unsubscribed"; name: string }
   | { outcome: "not_found" };
 
+/** What the "on the way" email is made from (B128); techName null when the tech saved none. */
+export type OnTheWayFacts =
+  | {
+      outcome: "send";
+      to: string;
+      techName: string | null;
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "not_on_the_way" | "no_email" };
+
+/** What the receipt email is made from (B126): the job as saved when the listener reads it. */
+export type ReceiptFacts =
+  | {
+      outcome: "send";
+      to: string;
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+      number: number;
+      title: string;
+      amountCents: Cents;
+      closedAt: string;
+      timeZone: string;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "no_email" };
+
+/** What the receipt page shows (B126). Names are full; the page shortens them. */
+export type ReceiptPageFacts =
+  | {
+      outcome: "found";
+      business: { name: string; phone: string | null };
+      number: number;
+      closedAt: string;
+      timeZone: string;
+      customerName: string | null;
+      address: string | null;
+      title: string;
+      amountCents: Cents;
+      paymentMethod: PaymentMethod;
+      techName: string | null;
+    }
+  | { outcome: "expired"; business: { name: string; phone: string | null } }
+  | { outcome: "not_found" };
+
+/** What the review request email is made from (B127); address null and suppressed are skipped. */
+export type ReviewRequestFacts =
+  | {
+      outcome: "send";
+      to: string;
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+      placeId: string;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "no_email" | "no_place_id" | "too_late" };
+
+/** The review request's read (B127), with no caller. */
+export interface ReviewRequestRepo {
+  /** For the review request queue item: a done job of this business, closed 24 hours ago at most. */
+  facts(businessId: string, jobId: string): Promise<ReviewRequestFacts>;
+}
+
+/** What messaging.alert_stuck_job answers (B201): how many people it told, or why none. */
+export type StuckJobAnswer =
+  | { outcome: "ok"; notifications: number }
+  | { outcome: "skipped"; reason: "not_stuck" };
+
+/** The stuck job alert's write (B201), with no caller. */
+export interface StuckJobRepo {
+  /** Tells each job.assign holder once, if the job is still on the way after 60 minutes. */
+  alert(businessId: string, jobId: string): Promise<StuckJobAnswer>;
+}
+
+/** The day's facts in the business time zone, counted up to the send (B294). */
+export interface DaySummary {
+  day: string;
+  jobsDone: number;
+  moneyIn: { method: PaymentMethod; cents: Cents }[];
+  open: number;
+  stuck: number;
+}
+
+export type EveningSummaryAnswer =
+  | {
+      outcome: "ok";
+      businessName: string;
+      summary: DaySummary;
+      notifications: SavedNotification[];
+    }
+  | { outcome: "skipped"; reason: "already_sent" | "too_late" | "not_due" | "not_found" };
+
+/** The evening summary's write (B294), with no caller. */
+export interface EveningSummaryRepo {
+  /** Marks the day sent and writes a center row to each owner with the category on. */
+  send(businessId: string, day: string): Promise<EveningSummaryAnswer>;
+}
+
 export interface EmailRepo {
   /** As the caller: refused unless they are an active member of the business. */
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;
+  /** With no caller (an outbox listener): the job's on_the_way event of this business. */
+  onTheWayFacts(businessId: string, jobId: string, eventId: string): Promise<OnTheWayFacts>;
   /** The name of a live business, for the unsubscribe page. */
   unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
   /** Adds the address to the business's list (once). */
   unsubscribe(businessId: string, email: string): Promise<UnsubscribeOutcome>;
+}
+
+/** The receipt's reads (B126), with no caller. */
+export interface ReceiptRepo {
+  /** For the JobDone listener: the job's done event of this business. */
+  facts(businessId: string, jobId: string, eventId: string): Promise<ReceiptFacts>;
+  /** For the receipt page, after the link token checked out. */
+  page(businessId: string, jobId: string): Promise<ReceiptPageFacts>;
 }
 
 /**
@@ -116,4 +243,9 @@ export interface CustomerEmailMessage {
   replyTo?: string;
   unsubscribeUrl?: string;
   idempotencyKey?: string;
+}
+
+/** Sends one email. Same shape as the email integration's EmailSender (boundaries, as above). */
+export interface EmailPort {
+  send(message: CustomerEmailMessage): Promise<unknown>;
 }

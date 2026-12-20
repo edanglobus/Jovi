@@ -5,9 +5,9 @@ import {
   listFixRequests,
   listLedgerEntries,
   listSettlements,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 import { HISTORY_PAGE_SIZE, LINES_PAGE_SIZE } from "./money";
 import { FIX_REQUESTS_PAGE_SIZE } from "./questions";
 

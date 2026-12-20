@@ -54,6 +54,7 @@ const newJobRow = (id: string) => ({
   custom_fields: {},
   created_at: "2026-12-18T16:00:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 });
 
 /** Answers like dispatch.pull_back_job. TAKEN_JOB was Ann's; ILLEGAL_JOB is arrived. */
@@ -139,7 +140,13 @@ describe("POST /v1/jobs/{jobId}/pull-back", () => {
     expect(response.status, await response.clone().text()).toBe(200);
     expect(((await response.json()) as PullBackBody).techNotified).toBe(true);
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: NOTIFICATION, category: "job_changed", jobId: TAKEN_JOB },
+      {
+        userId: ANN,
+        notificationId: NOTIFICATION,
+        category: "job_changed",
+        jobId: TAKEN_JOB,
+        text: null,
+      },
     ]);
   });
 

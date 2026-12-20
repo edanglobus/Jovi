@@ -12,8 +12,11 @@ import {
   type BusinessTimeZoneRouteDeps,
   mountBusinessTimeZoneRoutes,
 } from "./business-time-zone.routes";
+import { type EmailCodeRouteDeps, mountEmailCodeRoutes } from "./email-codes.routes";
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
+import { type MyBusinessesRouteDeps, mountMyBusinessesRoutes } from "./my-businesses.routes";
+import { mountPasswordLoginRoutes, type PasswordLoginRouteDeps } from "./password-logins.routes";
 import { mountSmsCodeRoutes, type SmsCodeRouteDeps } from "./sms-codes.routes";
 import { mountSplitPercentRoutes, type SplitPercentRouteDeps } from "./split-percents.routes";
 import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.routes";
@@ -21,8 +24,11 @@ import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.
 export interface IdentityRouteDeps
   extends BusinessDetailsRouteDeps,
     BusinessTimeZoneRouteDeps,
+    EmailCodeRouteDeps,
     InviteRouteDeps,
     MemberRouteDeps,
+    MyBusinessesRouteDeps,
+    PasswordLoginRouteDeps,
     SmsCodeRouteDeps,
     SplitPercentRouteDeps,
     WebSessionRouteDeps {
@@ -52,8 +58,13 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   mountBusinessTimeZoneRoutes(app, deps);
   mountInviteRoutes(app, deps);
   mountMemberRoutes(app, deps);
+  // New job business picker (B80): the caller's own businesses with names.
+  mountMyBusinessesRoutes(app, deps);
   mountSplitPercentRoutes(app, deps);
+  // Me > Login & security (B37): signed in, the caller's own login.
+  mountPasswordLoginRoutes(app, deps);
   // Public, outside /v1 (app.ts limits their body on /auth/*).
   mountSmsCodeRoutes(app, deps);
+  mountEmailCodeRoutes(app, deps);
   mountWebSessionRoutes(app, deps);
 }

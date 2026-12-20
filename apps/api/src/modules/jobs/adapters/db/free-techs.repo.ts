@@ -1,5 +1,5 @@
-// Postgres side of FreeTechsRepo: jobs.free_techs (migration 20261215020000).
-import type { FreeTech, FreeTechs } from "@jovi/shared";
+// Postgres side of FreeTechsRepo: jobs.free_techs (migrations 20261215030000, 20261218233200).
+import type { FreeTech, FreeTechs, FreeTechsJob } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { FreeTechsRepo } from "../../application/ports";
@@ -31,6 +31,23 @@ const techRow = z
     }),
   );
 
+// The drawer's header (B228); extra keys such as a phone are dropped.
+const jobRow = z
+  .object({
+    number: z.int().min(1),
+    customer_name: z.string().nullable(),
+    quoted_price_cents: z.int().min(0).nullable(),
+    offered_to: z.int().min(0),
+  })
+  .transform(
+    (j): FreeTechsJob => ({
+      number: j.number,
+      customerName: j.customer_name,
+      quotedPriceCents: j.quoted_price_cents,
+      offeredTo: j.offered_to,
+    }),
+  );
+
 const freeTechsAnswer = z
   .object({
     job_id: z.uuid(),
@@ -38,6 +55,7 @@ const freeTechsAnswer = z
     start: utc,
     minutes: z.int().min(1),
     techs: z.array(techRow),
+    job: jobRow,
   })
   .transform(
     (a): FreeTechs => ({
@@ -46,6 +64,7 @@ const freeTechsAnswer = z
       start: a.start,
       minutes: a.minutes,
       techs: a.techs,
+      job: a.job,
     }),
   );
 

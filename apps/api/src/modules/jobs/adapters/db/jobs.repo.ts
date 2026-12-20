@@ -1,4 +1,4 @@
-// Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000),
+// Postgres side of JobsRepo: jobs.create_job (latest 20261219190000) and jobs.job_type_for_job,
 // then jobs.save_place and jobs.save_customer_email (B124).
 import {
   type AddressPlace,
@@ -13,7 +13,7 @@ import { z } from "zod";
 import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
 import type { Logger } from "../../../../platform/logger";
 import { customerRow } from "../../../customers";
-import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
+import type { CreateJobOutcome, JobsRepo, NewJobRow } from "../../application/ports";
 
 /** A jobs.job_answer row as the API answers it. Dispatch reads jobs through this too. */
 export const jobRow = z
@@ -34,6 +34,7 @@ export const jobRow = z
     custom_fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
     created_at: utc,
     stuck: z.boolean(),
+    duration_minutes: z.int(),
   })
   .transform(
     (j): Job => ({
@@ -53,6 +54,7 @@ export const jobRow = z
       customFields: j.custom_fields,
       createdAt: j.created_at,
       stuck: j.stuck,
+      durationMinutes: j.duration_minutes,
     }),
   );
 
@@ -134,6 +136,25 @@ export async function savePlace(
   saveAnswer.parse(row?.answer);
 }
 
+/** jobs.create_job's arguments, in order. Left out: null. */
+const createParams = (job: NewJobRow) => [
+  job.id,
+  job.businessId,
+  job.phone,
+  job.customerName ?? null,
+  job.address,
+  job.jobTypeId,
+  job.scheduledAt ?? null,
+  job.urgent,
+  job.quotedPriceCents ?? null,
+  job.leadSource ?? null,
+  job.notes ?? null,
+  JSON.stringify(job.customFields),
+  job.allowOpenJob,
+  // Left out: the database takes the job type's length.
+  job.durationMinutes ?? null,
+];
+
 export function createJobsRepo(db: Db, logger: Pick<Logger, "warn">): JobsRepo {
   return {
     jobTypeFields: (userId, businessId, jobTypeId) =>
@@ -158,23 +179,9 @@ export function createJobsRepo(db: Db, logger: Pick<Logger, "warn">): JobsRepo {
       db.asCaller(userId, async (query) => {
         // Sent as text: a string bound to a jsonb param is read as one JSON string, not an object.
         const [row] = await query<{ answer: unknown }>(
-          `select jobs.create_job($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::jsonb, $13)
+          `select jobs.create_job($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::jsonb, $13, $14)
              as answer`,
-          [
-            job.id,
-            job.businessId,
-            job.phone,
-            job.customerName ?? null,
-            job.address,
-            job.jobTypeId,
-            job.scheduledAt ?? null,
-            job.urgent,
-            job.quotedPriceCents ?? null,
-            job.leadSource ?? null,
-            job.notes ?? null,
-            JSON.stringify(job.customFields),
-            job.allowOpenJob,
-          ],
+          createParams(job),
         );
         const answer = createAnswer.parse(row?.answer);
         // Only a new job: a replay (existing) must not overwrite a place edited since.

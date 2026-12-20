@@ -1,9 +1,12 @@
 import type { JobSearchPage } from "@jovi/shared";
-import { useState } from "react";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
 import {
   EmptyState,
   ErrorState,
+  type JobsDrill,
+  jobsDrillSearch,
   LoadingState,
   PageHeader,
   PagingFooter,
@@ -16,9 +19,13 @@ import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
+import type { CancelView } from "../hooks/use-cancel";
+import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
+import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
+import type { ResendView } from "../hooks/use-resend";
 import {
   countText,
   filtersOn,
@@ -35,6 +42,9 @@ type PanelProps = {
   techs: { id: string; name: string }[];
   filters: JobFilters;
   search: string;
+  /** B266: the This month drill's chip words ("Cash · November 2026"), none without a drill. */
+  drillChip?: string | null;
+  onDropDrill?: () => void;
   /** 1 based. */
   pageNumber: number;
   selectedId: string | null;
@@ -42,6 +52,16 @@ type PanelProps = {
   detail: JobDetailView;
   /** The open done job's Money card and correction (B240). */
   correction: CorrectionView;
+  /** An open job's Money card and tech share change (B296). */
+  share?: ShareView;
+  /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
+  canAssign?: boolean;
+  resend?: ResendView;
+  choose?: ChooseTechView;
+  /** B227: Cancel job shows only with `job.cancel` (display only). */
+  canCancel?: boolean;
+  cancel?: CancelView;
+  userId?: string | null;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
@@ -102,7 +122,7 @@ function Body(props: PanelProps) {
     );
   }
   if (state === "empty") {
-    const clear = filtersOn(props.filters, props.search);
+    const clear = filtersOn(props.filters, props.search) || Boolean(props.drillChip);
     return (
       <EmptyState
         icon="list"
@@ -149,6 +169,8 @@ export function JobsPanel(props: PanelProps) {
           onSearch={props.onSearch}
           onFilters={props.onFilters}
           onOpenFilters={props.onOpenFilters}
+          drillChip={props.drillChip ?? null}
+          onDropDrill={props.onDropDrill ?? (() => undefined)}
         />
       </div>
       <Body {...props} />
@@ -165,6 +187,13 @@ export function JobsPanel(props: PanelProps) {
         job={shown?.items.find((job) => job.id === props.selectedId)}
         detail={props.detail}
         correction={props.correction}
+        share={props.share}
+        canAssign={props.canAssign ?? false}
+        resend={props.resend}
+        choose={props.choose}
+        canCancel={props.canCancel ?? false}
+        cancel={props.cancel}
+        userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
       />
@@ -172,10 +201,16 @@ export function JobsPanel(props: PanelProps) {
   );
 }
 
-/** `/jobs`: every job of the business, searched and filtered on the server (F10). */
-export function JobsPage() {
+/** The page with its hooks; `drill` from the URL, `onDropDrill` goes back to the plain list. */
+function JobsWithDrill({
+  drill,
+  onDropDrill,
+}: {
+  drill: JobsDrill | null;
+  onDropDrill: () => void;
+}) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const jobs = useJobs();
+  const jobs = useJobs(drill, onDropDrill);
   return (
     <JobsPanel
       {...jobs}
@@ -184,4 +219,24 @@ export function JobsPage() {
       onCloseFilters={() => setFiltersOpen(false)}
     />
   );
+}
+
+const noDrop = () => undefined;
+
+/** Under the router: the drill is the URL search (B266), read again here as a test route has no
+ * validateSearch. */
+function RoutedJobs() {
+  const drill = jobsDrillSearch(useSearch({ strict: false }) as Record<string, unknown>);
+  const navigate = useNavigate();
+  const dropDrill = useCallback(() => {
+    void navigate({ to: "/jobs", search: {} });
+  }, [navigate]);
+  return <JobsWithDrill drill={drill} onDropDrill={dropDrill} />;
+}
+
+/** `/jobs`: every job of the business, searched and filtered on the server (F10). Outside a
+ * router (page tests) there is no URL, so no drill. */
+export function JobsPage() {
+  const router = useRouter({ warn: false });
+  return router ? <RoutedJobs /> : <JobsWithDrill drill={null} onDropDrill={noDrop} />;
 }

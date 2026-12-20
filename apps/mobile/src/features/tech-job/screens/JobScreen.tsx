@@ -2,7 +2,7 @@
 // (F3), then Close job or Customer canceled (B19), or Give job back before arriving (B115). The
 // map and route wait on the Maps key (B82); Message waits on customer SMS (B30). A move saved
 // offline shows the Job status Offline card (design technician-state-coverage) and the next step
-// from its status (B94).
+// from its status (B94). A job the owner canceled shows the canceled view (B244).
 import { activeJobStatuses } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
@@ -11,10 +11,13 @@ import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
+import { CanceledJob } from "../components/CanceledJob";
 import { LocationDenied, LocationExplainer } from "../components/LocationViews";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
+import { useCanceledJob } from "../hooks/use-canceled-job";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
 import { closeRoute, handBackRoute } from "../routes";
@@ -36,7 +39,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     hasData: work.data !== undefined,
     errorCode,
   });
-  if (state === "gone") return <Message title={t("techJob.noJob")} />;
+  if (state === "gone") return <Gone ask={askCanceled(errorCode, businessId, jobId)} />;
   if (state !== "ready" || !work.data) {
     return (
       <SafeAreaView style={styles.screen}>
@@ -120,6 +123,20 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       </View>
     </SafeAreaView>
   );
+}
+
+/** A not_found may be a job the owner canceled: ask once, then show it or the old message. */
+function Gone({ ask }: { ask: Parameters<typeof useCanceledJob>[0] }) {
+  const canceled = useCanceledJob(ask);
+  if (canceled.isPending) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <StateView state="loading" onRetry={() => undefined} />
+      </SafeAreaView>
+    );
+  }
+  if (canceled.outcome?.kind === "canceled") return <CanceledJob job={canceled.outcome.job} />;
+  return <Message title={t("techJob.noJob")} />;
 }
 
 type Buttons = ReturnType<typeof jobButtons>;

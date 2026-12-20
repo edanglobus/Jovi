@@ -17,6 +17,8 @@ export interface SmsVerifyAttemptRow {
 export interface LoginRow {
   userId: string;
   method: LoginMethod;
+  /** B262: only when the app sent a device id. */
+  deviceHmac?: string;
 }
 
 export function createMemorySmsCodeStore(): SmsCodeStore & {
@@ -113,8 +115,8 @@ export function createMemorySmsCodeStore(): SmsCodeStore & {
         verifyAttempts.push({ ipHmac, at: now });
         return true;
       }),
-    recordLogin: async (userId, method) => {
-      logins.push({ userId, method });
+    recordLogin: async (userId, method, deviceHmac) => {
+      logins.push(deviceHmac === null ? { userId, method } : { userId, method, deviceHmac });
     },
   };
 }

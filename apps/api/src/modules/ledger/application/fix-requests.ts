@@ -2,7 +2,7 @@
 // correction answers it. Spec: agent-os/specs/2026-12-15-1025-ask-amount-fix
 import { err, type FixReason, type FixRequest, type JobLine, ok, type Result } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { FixRequestsRepo } from "./ports";
 
 export type FixRequestError =
@@ -27,9 +27,6 @@ export const getJobLine =
         return err("illegal_status_change");
     }
   };
-
-/** Rows one ask delivers; the timer takes the rest. Technical default, as for hand-backs. */
-const REQUEST_DELIVER_MAX = 5;
 
 export const askFix =
   ({

@@ -4,10 +4,12 @@ import type {
   BusinessAddress,
   BusinessDetails,
   BusinessSplit,
+  ErasedMember,
   Invite,
   JobType,
   Member,
   MemberPercent,
+  MyBusiness,
   PendingInvite,
   TeamMember,
   TradePack,
@@ -73,6 +75,11 @@ export interface BusinessTimeZoneRepo {
   timeZone(userId: string, businessId: string): Promise<string | null>;
 }
 
+export interface MyBusinessesRepo {
+  /** The caller's live memberships, by name then id, with the owner flag (B80). */
+  list(userId: string): Promise<MyBusiness[]>;
+}
+
 /** The jobs module loads job types; identity only asks for it (wired in app.ts). */
 export interface JobTypesLoader {
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
@@ -125,11 +132,23 @@ export type EnableMemberOutcome =
   | { outcome: "enabled"; member: Member }
   | { outcome: "protected_member" | "not_found" };
 
+export type LeaveBusinessOutcome =
+  | { outcome: "left"; member: Member }
+  | { outcome: "last_manager" | "not_found" };
+
+export type EraseMemberOutcome =
+  | { outcome: "erased"; member: ErasedMember }
+  | { outcome: "protected_member" | "member_has_started_job" | "not_found" };
+
 export interface MembersRepo {
   /** Turns off a member; their sessions end only when no other active business is left. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
   /** Turns a disabled member back on with the role and percent they had. */
   enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
+  /** Ends the caller's own membership; refused for the last person who can manage it. */
+  leave(userId: string, businessId: string): Promise<LeaveBusinessOutcome>;
+  /** Erases a person's points and personal fields in the business; a retry answers the first. */
+  erase(userId: string, businessId: string, memberId: string): Promise<EraseMemberOutcome>;
   /** Active and disabled members of the business, in team list order. */
   list(userId: string, businessId: string): Promise<TeamMember[]>;
 }
@@ -141,6 +160,10 @@ export type SetMemberPercentOutcome =
 export type SetBusinessSplitOutcome =
   | { outcome: "changed"; split: BusinessSplit }
   | { outcome: "not_found" | "invalid_percent" };
+
+export type ReadBusinessSplitOutcome =
+  | { outcome: "found"; split: BusinessSplit }
+  | { outcome: "not_found" };
 
 export interface SplitPercentsRepo {
   /** Saves a member's own percent; null puts them on the business default. */
@@ -155,6 +178,8 @@ export interface SplitPercentsRepo {
     businessId: string,
     defaultTechPercent: number,
   ): Promise<SetBusinessSplitOutcome>;
+  /** Reads the business default percent; writes nothing (B254). */
+  readBusinessSplit(userId: string, businessId: string): Promise<ReadBusinessSplitOutcome>;
 }
 
 /** One SMS login code as stored: phone, address and code only as HMACs (B42). */
@@ -213,12 +238,15 @@ export interface SmsCodeStore {
   release(id: string, usedAt: Date): Promise<void>;
   /** Counts the address's verify calls since `since`; under `limit`, records this one too. */
   tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
-  /** One login row per minted session, not tied to a business (B229): user id and method only. */
-  recordLogin(userId: string, method: LoginMethod): Promise<void>;
+  /**
+   * One login row per minted session, not tied to a business (B229): user id, method and, when
+   * the app sent one, the HMAC of its device id (B262; a new device notifies the person).
+   */
+  recordLogin(userId: string, method: LoginMethod, deviceHmac: string | null): Promise<void>;
 }
 
 /** How a person proved who they are, as the login log names it. */
-export type LoginMethod = "sms_code";
+export type LoginMethod = "sms_code" | "sign_up" | "password_reset" | "password";
 
 /** The SMS port, as identity uses it (wired in index.ts). */
 export interface SmsSender {
@@ -235,8 +263,12 @@ export interface TokenPair {
 /** The session port (integrations/auth-session), as identity uses it. */
 export interface LoginSessions {
   ensurePhoneUser(phone: string): Promise<string | null>;
+  /** A new Supabase user with only a placeholder email (B132); the login email stays ours. */
+  ensureEmailUser(): Promise<string>;
   /** Its error may be a `MintFailure`: once marked, Supabase may have issued the session. */
   mint(userId: string): Promise<TokenPair>;
+  /** Deletes a Supabase user a sign up made but saved no account for (B132). Throws when Auth is down. */
+  removeUser(userId: string): Promise<void>;
   /** Rotates a refresh token (B118); "ended" when Supabase refuses it, throws when Auth is down. */
   refresh(
     refreshToken: string,
@@ -260,7 +292,197 @@ export interface WebSessionStore {
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
 export interface LimitsHmac {
-  (kind: "phone" | "ip" | "code", value: string): string;
+  /**
+   * "name": a typed login name, trimmed and lower case, for the password lockout (B37).
+   * "account": a person's user id, their one lockout key for every name (B274).
+   */
+  (kind: "phone" | "email" | "ip" | "code" | "device" | "name" | "account", value: string): string;
   /** Two hex HMACs, compared in constant time. */
   same(a: string, b: string): boolean;
+}
+
+// Log in without SMS (B132, spec 2026-12-15-0510-login-without-sms).
+
+/** What an emailed code may do: only that, and only for the address it was sent to. */
+export type EmailCodePurpose = "sign_up" | "password_reset" | "email_change";
+
+/** One emailed code request as stored: address, IP and code only as HMACs. */
+export interface EmailCodeRow {
+  id: string;
+  purpose: EmailCodePurpose;
+  addressHmac: string;
+  ipHmac: string;
+  /** null: the request counted, but no code went out (unknown name, or already an account). */
+  codeHmac: string | null;
+  wrongTries: number;
+  createdAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+  replacedAt: Date | null;
+  /** An email change code's person (B37): only they can confirm it. Unset for other purposes. */
+  userId?: string | null;
+}
+
+export type NewEmailCode = Pick<
+  EmailCodeRow,
+  "purpose" | "addressHmac" | "ipHmac" | "codeHmac" | "createdAt" | "expiresAt" | "userId"
+>;
+
+/** Requests from this IP and for this address in the last hour, and for everyone today (UTC). */
+export interface EmailSendCounts {
+  byIp: number;
+  byAddress: number;
+  today: number;
+  /** The address's newest request of any purpose, for the resend wait. */
+  lastToAddressAt: Date | null;
+}
+
+/** Work inside one send: alone across all API instances (Postgres: an advisory lock). */
+export interface EmailSendTx {
+  deleteOld(before: Date): Promise<void>;
+  counts(input: {
+    addressHmac: string;
+    ipHmac: string;
+    hourAgo: Date;
+    dayStart: Date;
+  }): Promise<EmailSendCounts>;
+  /** Saves the request and marks the address's earlier open codes of its purpose replaced. */
+  add(code: NewEmailCode): Promise<void>;
+}
+
+/** Work on one address's newest row of one purpose, locked until the work ends. */
+export interface EmailVerifyTx {
+  newest(): Promise<EmailCodeRow | null>;
+  addWrongTry(id: string): Promise<void>;
+  markUsed(id: string, at: Date): Promise<void>;
+}
+
+export interface EmailCodeStore {
+  send<T>(work: (tx: EmailSendTx) => Promise<T>): Promise<T>;
+  /** The newest row of the purpose for the address and person (`userId`, email change only). */
+  verify<T>(
+    purpose: EmailCodePurpose,
+    addressHmac: string,
+    work: (tx: EmailVerifyTx) => Promise<T>,
+    userId?: string,
+  ): Promise<T>;
+  /** Makes a claimed code unspent again (minting failed), only if it is still that claim. */
+  release(id: string, usedAt: Date): Promise<void>;
+  /** Counts the IP's verify calls since `since`; under `limit`, records this one too. */
+  tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
+}
+
+export interface NewAccount {
+  userId: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  /** Contact phone, E.164, or null. */
+  phone: string | null;
+}
+
+/** The proven login email and password hash of each person (identity.user_logins). */
+export interface UserLoginStore {
+  /** The live person who logs in with this (lower case) email, or null. */
+  userIdByEmail(email: string): Promise<string | null>;
+  /** True when any person, live or removed, has this (lower case) login email: it stays unique. */
+  emailTaken(email: string): Promise<boolean>;
+  /** Saves the person, their login and the `sign_up` login row; "taken" saves nothing. */
+  createAccount(account: NewAccount): Promise<"created" | "taken">;
+  /**
+   * Saves the new hash and the `password_reset` login row, ends every session of the person and
+   * clears the lockout of these lock keys (B37, B274); false when the login is gone. The login
+   * row keeps the device HMAC (B281), null when the reset sent no device id.
+   */
+  savePassword(
+    userId: string,
+    passwordHash: string,
+    nameHmacs: string[],
+    deviceHmac: string | null,
+  ): Promise<boolean>;
+  /** The live person with this (lower case) username, or null (B37). */
+  userIdByUsername(username: string): Promise<string | null>;
+  /** The live person's login, or null. */
+  loginOf(userId: string): Promise<UserLogin | null>;
+  /**
+   * Saves a username with its reserved HMAC, ends the person's other sessions (all but
+   * `keepSession`) and writes an audit row with no values. "taken": someone else has or had it
+   * (the person may take back their own old name).
+   */
+  saveUsername(
+    userId: string,
+    username: string,
+    reservedHmac: string,
+    keepSession: string | null,
+  ): Promise<"saved" | "taken" | "gone">;
+  /** Saves a new hash, ends the other sessions, audit row with no values; false when gone. */
+  changePassword(
+    userId: string,
+    passwordHash: string,
+    keepSession: string | null,
+  ): Promise<boolean>;
+  /** Saves a proven new login email, checked free again; same session and audit rules. */
+  changeEmail(
+    userId: string,
+    email: string,
+    keepSession: string | null,
+  ): Promise<{ outcome: "saved"; oldEmail: string } | { outcome: "taken" | "gone" }>;
+  /** The `password` login row, with the device HMAC when the app sent one (B262). */
+  recordLogin(userId: string, deviceHmac: string | null): Promise<void>;
+}
+
+/** One person's login as Me > Login & security and log in read it (B37). */
+export interface UserLogin {
+  email: string;
+  username: string | null;
+  passwordHash: string | null;
+}
+
+/** What taking a login try answers: refused, or the rows taken (forgotten when it succeeds). */
+export type LoginAttemptTake =
+  | { outcome: "ip_limited" | "locked" }
+  | { outcome: "taken"; ids: string[] };
+
+/**
+ * The password lockout (identity.login_attempts, B37). A "name" is a lock key: an account's or
+ * an unknown typed name's HMAC (B274). IPs only as HMACs.
+ */
+export interface LoginAttemptStore {
+  /**
+   * Refuses when the IP has `ipLimit` failures since `since`, or any name has `nameLimit`; else
+   * takes one failure row per name before the password is checked, so parallel tries can't pass.
+   */
+  take(input: {
+    nameHmacs: string[];
+    ipHmac: string;
+    at: Date;
+    since: Date;
+    nameLimit: number;
+    ipLimit: number;
+  }): Promise<LoginAttemptTake>;
+  /** The password was right: these rows were not failures. */
+  forget(ids: string[]): Promise<void>;
+  /** Clears the lockout of these names (a reset proved the owner). */
+  clear(nameHmacs: string[]): Promise<void>;
+}
+
+/** Argon2id (adapters/crypto/password-hasher.ts). */
+export interface PasswordHasher {
+  hash(password: string): Promise<string>;
+  verify(hash: string, password: string): Promise<boolean>;
+}
+
+/** The leaked-passwords port, as identity uses it. Throws when the lookup fails. */
+export interface LeakedPasswordCheck {
+  isLeaked(password: string): Promise<boolean>;
+}
+
+/** The email port, as identity uses it (wired in index.ts). */
+export interface CodeEmailSender {
+  send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    senderName?: string;
+  }): Promise<unknown>;
 }

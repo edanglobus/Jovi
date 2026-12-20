@@ -1,12 +1,16 @@
 // Spec: agent-os/specs/2026-12-14-1620-close-job-screens (F4 close form)
 import { MAX_CLOSE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
 import {
   addPart,
   amountCents,
+  canGoOn,
   changeCount,
   closeBody,
   closeKey,
+  emailFrom,
+  emailProblem,
   emptyCloseForm,
   needsPartsConfirm,
   nextAction,
@@ -236,5 +240,79 @@ describe("part line limit", () => {
     expect(addPart([], { ...big, count: 3 })).toEqual([]);
     const parts = addPart([], big);
     expect(changeCount(changeCount(parts, 0, 1), 0, 1)[0]?.count).toBe(2);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133, Close the job on the phone)
+describe("close customer email", () => {
+  const work = (email: string | null) => ({
+    customer: { name: "Dana", phone: "+15551234567", email },
+  });
+  const done = (email: string) => ({
+    kind: "done" as const,
+    form: { ...pickMethod(emptyCloseForm(), "cash"), amountText: "185", email },
+  });
+
+  it('Given the work view customer email "dana@example.com" (the tech\'s own job), when the close form starts, then the email field holds "dana@example.com"', () => {
+    const form = { ...emptyCloseForm(), email: emailFrom(work("dana@example.com")) };
+
+    expect(form.email).toBe("dana@example.com");
+  });
+
+  it("Given the work view customer email null (a job the owner made), when the close form starts, then the email field is empty", () => {
+    const form = { ...emptyCloseForm(), email: emailFrom(work(null)) };
+
+    expect(form.email).toBe("");
+    expect(emptyCloseForm().email).toBe("");
+  });
+
+  it('Given a done close with email " Dana@Example.com ", when the body is built, then customerEmail is "dana@example.com"', () => {
+    const choice = done(" Dana@Example.com ");
+
+    const body = closeBody(businessId, choice, false);
+
+    expect(body).toMatchObject({ result: "done", customerEmail: "dana@example.com" });
+  });
+
+  it("Given a done close with email empty, when the body is built, then it has no customerEmail", () => {
+    const choice = done("");
+
+    const body = closeBody(businessId, choice, false);
+
+    expect(body).toMatchObject({ result: "done" });
+    expect(body).not.toHaveProperty("customerEmail");
+  });
+
+  it('Given a done close with email "dana@", when the body is built, then it is refused (null) and the problem is emailInvalid', () => {
+    const choice = done("dana@");
+
+    const body = closeBody(businessId, choice, false);
+
+    expect(body).toBeNull();
+    expect(emailProblem(choice.form.email)).toBe("emailInvalid");
+    expect(emailProblem("dana@example.com")).toBeNull();
+    expect(emailProblem("")).toBeNull();
+  });
+
+  it('Given a done close with email "dana@", when the footer shows (any step, also before the parts question), then it is disabled', () => {
+    expect(canGoOn(done("dana@").form)).toBe(false);
+    expect(canGoOn(done("dana@example.com").form)).toBe(true);
+    expect(canGoOn(done("").form)).toBe(true);
+    expect(canGoOn(emptyCloseForm())).toBe(false);
+  });
+
+  it("Given a customer canceled close, when the body is built, then it has no customerEmail", () => {
+    const body = closeBody(businessId, { kind: "canceled", reason: "Customer left" }, false);
+
+    expect(body).not.toBeNull();
+    expect(body).not.toHaveProperty("customerEmail");
+  });
+
+  it('Given the Close the job screen text, when it is read, then the email label is "Customer email (optional)" and the hint is "For the receipt and review request."', () => {
+    const label = t("close.email.label");
+    const hint = t("close.email.hint");
+
+    expect(label).toBe("Customer email (optional)");
+    expect(hint).toBe("For the receipt and review request.");
   });
 });

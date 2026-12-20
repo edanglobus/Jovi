@@ -1,18 +1,20 @@
 // The open job's correction (B240): the preview (saved money, then the split for the typed
-// amount, asked 250 ms after the last key), the typed amount and Save. One Idempotency-Key per
-// typed amount, so Try again never corrects twice. A save reads every jobs query again.
-import type { CorrectionPreview, JobListItem } from "@jovi/shared";
+// amount and the picked percent (B260), asked 250 ms after the last change), the typed amount,
+// the reason (B259) and Save. One Idempotency-Key per amount, percent and reason, so Try again
+// never corrects twice. A save reads every jobs query again. Below the parts cost the API asks
+// first (B267): the popup's Save anyway resends the same key with the flag.
+import { type CorrectionPreview, codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
-import { SEARCH_DEBOUNCE_MS } from "../../ui";
+import { useRef, useState } from "react";
+import { stepPercent, useSettled } from "../../ui";
 import { readCorrectionPreview, saveCorrection } from "../api";
 import {
-  canSaveCorrection,
   correctionCents,
   correctionErrorText,
+  correctionToSave,
   showsCorrection,
 } from "../correction";
+import { needsPartsConfirm, partsConfirmText } from "../parts-confirm";
 
 export type CorrectionPreviewView =
   | { state: "loading" }
@@ -26,23 +28,42 @@ export type CorrectionView =
       preview: CorrectionPreviewView;
       amount: string;
       amountInvalid: boolean;
+      reason: string;
+      /** The picked tech percent while the stepper is open, else null (B260). */
+      percent: number | null;
       canSave: boolean;
       saving: boolean;
       failed: string | null;
       onAmount: (text: string) => void;
+      onReason: (text: string) => void;
+      onChangePercent: () => void;
+      onStepPercent: (delta: number) => void;
       onSave: () => void;
+      /** The "Are you sure?" numbers line after a save below the parts cost ("" with no
+       * preview), else null: the popup is closed (B267). */
+      partsConfirm: string | null;
+      onConfirmParts: () => void;
+      onCancelParts: () => void;
     };
 
-/** The typed cents, once the owner stops typing for the search's debounce. */
-function useSettledCents(amount: string): number | null {
-  const cents = correctionCents(amount);
-  const [settled, setSettled] = useState(cents);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(cents), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [cents]);
-  return settled;
-}
+/** `confirmed`: sent with `confirmPartsAboveAmount`, kept for Try again with the same key. */
+type Save = {
+  cents: number;
+  techPercent: number | null;
+  reason: string;
+  key: string;
+  confirmed: boolean;
+};
+
+/** Closed (null), or the numbers line; no preview (loading or failed) still asks, without the
+ * numbers (""), so Save never does nothing. */
+const partsConfirmLine = (
+  cents: number | null,
+  preview: CorrectionPreview | undefined,
+): string | null => {
+  if (cents === null) return null;
+  return preview ? partsConfirmText(preview.partsCents, cents) : "";
+};
 
 export function useCorrection(
   businessId: string | null,
@@ -53,24 +74,36 @@ export function useCorrection(
   const shown = businessId !== null && job !== undefined && showsCorrection(job, actions);
   const jobId = job?.id ?? null;
   const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [percent, setPercent] = useState<number | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  // The key of the last save and the cents it sent: the same amount again reuses it.
-  const sent = useRef<{ cents: number; key: string } | null>(null);
+  // The refused amount's cents while the parts popup is open.
+  const [confirmCents, setConfirmCents] = useState<number | null>(null);
+  // The key of the last save and what it sent: the same amount, percent and reason reuse it.
+  const sent = useRef<Save | null>(null);
   // Another job starts clean, set during render so its drawer never shows A's amount.
   const [shownJob, setShownJob] = useState(jobId);
   if (shownJob !== jobId) {
     setShownJob(jobId);
     setAmount("");
+    setReason("");
+    setPercent(null);
     setFailed(null);
+    setConfirmCents(null);
     sent.current = null;
   }
-  const settled = useSettledCents(amount);
+  const settled = useSettled(correctionCents(amount));
   // A cleared or broken amount asks for no split at once, so no stale split shows.
   const asked = correctionCents(amount) === null ? null : settled;
+  const settledPercent = useSettled(percent);
+  const [savedPercent, setSavedPercent] = useState<number | null>(null);
+  // The saved percent asks for no split: the preview's `after` stays the amount's alone.
+  const askedPercent = percent === null || settledPercent === savedPercent ? null : settledPercent;
 
   const query = useQuery({
-    queryKey: ["jobs", "correction", businessId, jobId, asked],
-    queryFn: () => readCorrectionPreview(businessId as string, jobId as string, asked),
+    queryKey: ["jobs", "correction", businessId, jobId, asked, askedPercent],
+    queryFn: () =>
+      readCorrectionPreview(businessId as string, jobId as string, asked, askedPercent),
     enabled: shown,
     staleTime: 0,
     gcTime: 0,
@@ -79,28 +112,53 @@ export function useCorrection(
       previousQuery?.queryKey[3] === jobId ? previous : undefined,
   });
 
+  const saved = query.data?.techPercent ?? null;
+  if (saved !== savedPercent) setSavedPercent(saved);
+
   const mutation = useMutation({
-    mutationFn: (save: { cents: number; key: string }) =>
-      saveCorrection(businessId as string, jobId as string, save.cents, save.key),
+    mutationFn: (save: Save) =>
+      saveCorrection(
+        businessId as string,
+        jobId as string,
+        save.cents,
+        save.reason,
+        save.key,
+        save.techPercent,
+        save.confirmed,
+      ),
     onSuccess: () => {
       sent.current = null;
+      setConfirmCents(null);
       setAmount("");
+      setReason("");
+      setPercent(null);
       setFailed(null);
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
-    onError: (error) => setFailed(correctionErrorText(codeOf(error))),
+    onError: (error, save) => {
+      const code = codeOf(error);
+      if (needsPartsConfirm(code) && !save.confirmed) {
+        setConfirmCents(save.cents);
+        return;
+      }
+      setConfirmCents(null);
+      setFailed(correctionErrorText(code));
+    },
   });
 
   if (!shown) return { shown: false };
   let preview: CorrectionPreviewView = { state: "loading" };
   if (query.data) preview = { state: "ready", preview: query.data };
   else if (query.isError) preview = { state: "error", onRetry: () => void query.refetch() };
-  const canSave = canSaveCorrection(amount, query.data) && !mutation.isPending;
+  const toSave = correctionToSave(amount, percent, query.data, reason);
+  const canSave = toSave !== null && !mutation.isPending;
   return {
     shown: true,
     preview,
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,
+    reason,
+    percent,
     canSave,
     saving: mutation.isPending,
     failed,
@@ -108,11 +166,38 @@ export function useCorrection(
       setAmount(text);
       setFailed(null);
     },
+    onReason: (text) => {
+      setReason(text);
+      setFailed(null);
+    },
+    onChangePercent: () => {
+      if (query.data) setPercent(query.data.techPercent);
+    },
+    onStepPercent: (delta) => {
+      setPercent((now) => (now === null ? now : stepPercent(now, delta)));
+      setFailed(null);
+    },
     onSave: () => {
-      const cents = correctionCents(amount);
-      if (!canSave || cents === null) return;
-      if (sent.current?.cents !== cents) sent.current = { cents, key: crypto.randomUUID() };
+      if (!canSave || toSave === null) return;
+      const trimmed = reason.trim();
+      const last = sent.current;
+      if (
+        last?.cents !== toSave.cents ||
+        last.techPercent !== toSave.techPercent ||
+        last.reason !== trimmed
+      ) {
+        sent.current = { ...toSave, reason: trimmed, key: crypto.randomUUID(), confirmed: false };
+      }
+      mutation.mutate(sent.current as Save);
+    },
+    partsConfirm: partsConfirmLine(confirmCents, query.data),
+    onConfirmParts: () => {
+      const last = sent.current;
+      if (last === null || mutation.isPending) return;
+      // The refused try freed its key (B78), so the same key corrects once.
+      sent.current = { ...last, confirmed: true };
       mutation.mutate(sent.current);
     },
+    onCancelParts: () => setConfirmCents(null),
   };
 }

@@ -88,7 +88,7 @@ async function shop() {
 type Shop = Awaited<ReturnType<typeof shop>>;
 
 /** A job Ann did and closed done for the amount, then the owner closed her week. */
-async function settledJob(s: Shop, amountCents = 20_000) {
+async function settledJob(s: Shop, amountCents = 20_000, parts: unknown[] = []) {
   const [type] = await db.admin`
     select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
   const customFields = Object.fromEntries(
@@ -125,7 +125,7 @@ async function settledJob(s: Shop, amountCents = 20_000) {
     s.ann.app,
     s.ann.bearer,
     `/v1/jobs/${jobId}/close`,
-    { businessId: s.businessId, result: "done", amountCents, parts: [], paymentMethod: "card" },
+    { businessId: s.businessId, result: "done", amountCents, parts, paymentMethod: "card" },
     randomUUID(),
   );
   expect(closed.status, await closed.clone().text()).toBe(200);
@@ -143,12 +143,21 @@ async function settledJob(s: Shop, amountCents = 20_000) {
   return { jobId, settlement };
 }
 
-const correct = (s: Shop, caller: Person, jobId: string, amountCents: number, key = randomUUID()) =>
+const REASON = "Customer paid for a second lock";
+
+const correct = (
+  s: Shop,
+  caller: Person,
+  jobId: string,
+  amountCents: number,
+  key = randomUUID(),
+  reason = REASON,
+) =>
   post(
     caller.app,
     caller.bearer,
     `/v1/jobs/${jobId}/correct-amount`,
-    { businessId: s.businessId, amountCents },
+    { businessId: s.businessId, amountCents, reason },
     key,
   );
 
@@ -265,7 +274,7 @@ describe("permissions on correcting a settled job", () => {
       other.owner.app,
       other.owner.bearer,
       `/v1/jobs/${jobId}/correct-amount`,
-      { businessId: other.businessId, amountCents: 30_000 },
+      { businessId: other.businessId, amountCents: 30_000, reason: REASON },
       randomUUID(),
     );
 
@@ -273,5 +282,273 @@ describe("permissions on correcting a settled job", () => {
     expect(await codeOf(response)).toBe("not_found");
     expect(await techShare(jobId)).toBe(before);
     expect(await correctionRows(jobId)).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2310-correction-parts-confirm (B78)
+describe("owner corrects below the parts cost on a real database", () => {
+  /** $40 of parts: $20 the tech paid, $20 the business paid. */
+  const parts = [
+    { name: "Cylinder", quantity: 1, costCents: 2_000, paidBy: "tech" },
+    { name: "Strike", quantity: 1, costCents: 2_000, paidBy: "business" },
+  ];
+  const amountOf = async (jobId: string) => {
+    const [job] = await db.admin`select amount_cents from jobs.jobs where id = ${jobId}`;
+    return Number(job?.amount_cents);
+  };
+  const auditRows = async (jobId: string) => {
+    const [row] = await db.admin`select count(*)::int as n from audit.log where row_id = ${jobId}`;
+    return row?.n as number;
+  };
+  const confirmed = (
+    s: Shop,
+    caller: Person,
+    jobId: string,
+    amountCents: number,
+    key = randomUUID(),
+  ) =>
+    post(
+      caller.app,
+      caller.bearer,
+      `/v1/jobs/${jobId}/correct-amount`,
+      { businessId: s.businessId, amountCents, confirmPartsAboveAmount: true, reason: REASON },
+      key,
+    );
+
+  it("Given a done job whose parts cost more than the new amount and no confirm, when the owner corrects the amount, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written (no correction entry, no audit row, amount unchanged)", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000, parts);
+    const auditBefore = await auditRows(jobId);
+
+    const response = await correct(s, s.owner, jobId, 3_000);
+
+    expect(response.status, await response.clone().text()).toBe(409);
+    expect(await codeOf(response)).toBe("parts_above_amount_not_confirmed");
+    expect(await correctionRows(jobId)).toBe(0);
+    expect(await auditRows(jobId)).toBe(auditBefore);
+    expect(await amountOf(jobId)).toBe(20_000);
+  });
+
+  it("Given a done job whose parts cost more than the new amount and `confirmPartsAboveAmount: true`, when the owner corrects the amount, then it is saved, the loss is shared by percent and a correction entry is written", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000, parts);
+
+    const response = await confirmed(s, s.owner, jobId, 3_000);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const answer = (await response.json()) as {
+      close: { money: { amountCents: number; techShareCents: number; businessShareCents: number } };
+    };
+    expect(answer.close.money.amountCents).toBe(3_000);
+    expect(answer.close.money.techShareCents + answer.close.money.businessShareCents).toBe(3_000);
+    expect(await amountOf(jobId)).toBe(3_000);
+    expect(await correctionRows(jobId)).toBe(1);
+  });
+
+  it("Given a refused correction for missing confirm, when the same Idempotency-Key is sent again with the confirm, then the job is corrected once (one correction entry)", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000, parts);
+    const key = randomUUID();
+    const refused = await correct(s, s.owner, jobId, 3_000, key);
+
+    const first = await confirmed(s, s.owner, jobId, 3_000, key);
+    const again = await confirmed(s, s.owner, jobId, 3_000, key);
+
+    expect(refused.status, await refused.clone().text()).toBe(409);
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await correctionRows(jobId)).toBe(1);
+  });
+
+  it("Given a tech (no `job.change_amount_after_close`), when they send a correction with the confirm, then it is 403 `permission_denied`", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000, parts);
+
+    const response = await confirmed(s, s.ann, jobId, 3_000);
+
+    expect(response.status).toBe(403);
+    expect(await codeOf(response)).toBe("permission_denied");
+    expect(await correctionRows(jobId)).toBe(0);
+  });
+
+  it("Given an owner of business A, when they correct business B's job with the confirm, then it is 404 `not_found`", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000, parts);
+    const other = await business("Other Locks");
+
+    const response = await post(
+      other.owner.app,
+      other.owner.bearer,
+      `/v1/jobs/${jobId}/correct-amount`,
+      {
+        businessId: other.businessId,
+        amountCents: 3_000,
+        confirmPartsAboveAmount: true,
+        reason: REASON,
+      },
+      randomUUID(),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
+    expect(await amountOf(jobId)).toBe(20_000);
+  });
+
+  it("Given a job in another business, when the owner corrects below its parts without a confirm, then it is 404 `not_found` and nothing leaks", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000, parts);
+    const other = await business("Other Locks");
+
+    const response = await post(
+      other.owner.app,
+      other.owner.bearer,
+      `/v1/jobs/${jobId}/correct-amount`,
+      { businessId: other.businessId, amountCents: 3_000, reason: REASON },
+      randomUUID(),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
+    expect(JSON.stringify(await response.json())).not.toContain("parts");
+    expect(await correctionRows(jobId)).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+describe("owner corrects with a reason on a real database", () => {
+  type Line = { kind: string; jobId: string | null; reason: string | null };
+  const linesOf = async (s: Shop, reader: Person) => {
+    const response = await get(
+      reader.app,
+      reader.bearer,
+      `/v1/ledger-entries?businessId=${s.businessId}&techId=${s.ann.userId}`,
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    return ((await response.json()) as { items: Line[] }).items;
+  };
+
+  it("Given the owner and a done job, when they send `correctJobAmount` with an amount and a reason, then 200 and the tech's new line in `listLedgerEntries` has that reason", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+
+    const response = await correct(s, s.owner, jobId, 30_000);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    // The job line is in the closed week, so only the new correction line is listed.
+    const lines = (await linesOf(s, s.owner)).filter((line) => line.jobId === jobId);
+    expect(lines.map((line) => [line.kind, line.reason])).toEqual([["correction", REASON]]);
+  });
+
+  it("Given a reason with spaces around it, when saved, then the line keeps it without them", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+
+    const response = await correct(s, s.owner, jobId, 30_000, randomUUID(), `  ${REASON}   `);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const [row] = await db.admin`
+      select reason from ledger.entries where job_id = ${jobId} and kind = 'correction'`;
+    expect(row?.reason).toBe(REASON);
+  });
+
+  it("Given no reason, a blank reason or 301 characters, when sent, then 400 `validation_failed` and nothing is saved", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+    const path = `/v1/jobs/${jobId}/correct-amount`;
+
+    const answers = [
+      await post(
+        s.owner.app,
+        s.owner.bearer,
+        path,
+        { businessId: s.businessId, amountCents: 30_000 },
+        randomUUID(),
+      ),
+      await correct(s, s.owner, jobId, 30_000, randomUUID(), "   "),
+      await correct(s, s.owner, jobId, 30_000, randomUUID(), "a".repeat(301)),
+    ];
+
+    expect(answers.map((answer) => answer.status)).toEqual([400, 400, 400]);
+    expect(await Promise.all(answers.map(codeOf))).toEqual([
+      "validation_failed",
+      "validation_failed",
+      "validation_failed",
+    ]);
+    expect(await correctionRows(jobId)).toBe(0);
+  });
+
+  it("Given a save, when the same `Idempotency-Key` comes again with the same body, then the same answer and one entry; with another reason, 409 `idempotency_key_reused`", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+    const key = randomUUID();
+    const first = await correct(s, s.owner, jobId, 30_000, key);
+
+    const again = await correct(s, s.owner, jobId, 30_000, key);
+    const otherReason = await correct(s, s.owner, jobId, 30_000, key, "Typo in the amount");
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.json()).toEqual(await first.json());
+    expect(await correctionRows(jobId)).toBe(1);
+    expect(otherReason.status).toBe(409);
+    expect(await codeOf(otherReason)).toBe("idempotency_key_reused");
+  });
+
+  it("Given a tech, when they read their own lines, then they see the reason; a tech without `balance.view_all` asking for another tech's lines gets 404", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+    await correct(s, s.owner, jobId, 30_000);
+
+    const own = await linesOf(s, s.ann);
+    const other = await get(
+      s.ann.app,
+      s.ann.bearer,
+      `/v1/ledger-entries?businessId=${s.businessId}&techId=${s.owner.userId}`,
+    );
+
+    expect(own.find((line) => line.kind === "correction")?.reason).toBe(REASON);
+    expect(other.status).toBe(404);
+  });
+
+  it("Given a tech, when they send `correctJobAmount` with a reason, then 403; the owner of business A on a job of business B gets 404", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+    const other = await business("Other Locks");
+
+    const tech = await correct(s, s.ann, jobId, 30_000);
+    const outside = await post(
+      other.owner.app,
+      other.owner.bearer,
+      `/v1/jobs/${jobId}/correct-amount`,
+      { businessId: other.businessId, amountCents: 30_000, reason: REASON },
+      randomUUID(),
+    );
+
+    expect(tech.status).toBe(403);
+    expect(outside.status).toBe(404);
+    expect(await correctionRows(jobId)).toBe(0);
+  });
+
+  it("Given a settlement that holds a correction line, when it is read, then that entry answers its reason", async () => {
+    const s = await shop();
+    const { jobId } = await settledJob(s, 20_000);
+    await correct(s, s.owner, jobId, 30_000);
+    const week = await post(
+      s.owner.app,
+      s.owner.bearer,
+      "/v1/settlements",
+      { businessId: s.businessId, techId: s.ann.userId },
+      randomUUID(),
+    );
+    expect(week.status, await week.clone().text()).toBe(201);
+    const { settlement } = (await week.json()) as { settlement: { id: string } };
+
+    const response = await get(
+      s.owner.app,
+      s.owner.bearer,
+      `/v1/settlements/${settlement.id}?businessId=${s.businessId}`,
+    );
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { entries } = (await response.json()) as { entries: Line[] };
+    expect(entries.map((entry) => [entry.kind, entry.reason])).toEqual([["correction", REASON]]);
   });
 });
