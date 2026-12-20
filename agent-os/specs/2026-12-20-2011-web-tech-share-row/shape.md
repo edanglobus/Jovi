@@ -17,11 +17,11 @@ phone S.5; no source label; no percent at create." Approved design
 
 Web only. Existing routes, unchanged:
 
-| Route               | Method, path                           | Access         | Used for                             |
-| ------------------- | -------------------------------------- | -------------- | ------------------------------------ |
-| `getJobDetail`      | GET `/v1/jobs/{jobId}`                 | `job.view_all` | Price (`quotedPriceCents`), status   |
+| Route               | Method, path                           | Access         | Used for                                 |
+| ------------------- | -------------------------------------- | -------------- | ---------------------------------------- |
+| `getJobDetail`      | GET `/v1/jobs/{jobId}`                 | `job.view_all` | Price (`quotedPriceCents`), status       |
 | `previewJobPercent` | GET `/v1/jobs/{jobId}/percent-preview` | `team.manage`  | `jobPercent`, `followPercent`, `percent` |
-| `setJobPercent`     | PUT `/v1/jobs/{jobId}/percent`         | `team.manage`  | Save share (`null` = Business default) |
+| `setJobPercent`     | PUT `/v1/jobs/{jobId}/percent`         | `team.manage`  | Save share (`null` = Business default)   |
 
 Traces: Edan #444; product-spec F4 (default 35%, "overridable per tech or per job") and 8.6
 (split percents: owner only, `team.manage`); V0 acceptance F4 (job percent beats job type, tech
