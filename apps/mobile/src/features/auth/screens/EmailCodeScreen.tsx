@@ -1,10 +1,9 @@
 import type { SignUpDetails } from "@jovi/shared";
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { Button, CodeBoxes, colors, space, textStyles } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
-import { CodeBoxes } from "../components/CodeBoxes";
 import { emailLoginDraft } from "../email-login-draft";
 import { useEmailCode } from "../hooks/use-email-code";
 
