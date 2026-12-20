@@ -63,16 +63,17 @@ a closed job); B187 (preview and sheet rules); B245 (member drawer choice rules)
   job type id or range. See Out of scope
 - **Footer while changing**: Cancel + Save share replace the drawer's actions (Cancel job, Choose
   a tech), as the design. Outside Change the footer is as today
-- **Share choice moves down**: team's `ShareChoice` and `percentBody` go to `features/ui`
-  (`share-choice.ts`) so the member drawer and the job drawer use one; team re-exports nothing
-  sideways
+- **Share choice in `features/ui`**: `ShareChoice` and `percentBody` are added to
+  `features/ui` (`share-choice.ts`) for the job drawer. Team is not touched in this item (open
+  PR #516 changes it), so team keeps its own copy for now; a later chore points team at the
+  `features/ui` one and drops the copy
 
 ## Touches
 
 `apps/web/src/features/jobs` (new `share.ts`, `hooks/use-job-share.ts`,
 `components/ShareCards.tsx`, `JobDrawer.tsx`, `hooks/use-jobs.ts`, `api.ts`),
-`apps/web/src/features/ui` (`share-choice.ts`, door), `apps/web/src/features/team` (imports the
-moved choice), `apps/web/src/i18n`. No API, contract, migration or table change. Tables read
+`apps/web/src/features/ui` (`share-choice.ts`, door), `apps/web/src/i18n`. Not
+`apps/web/src/features/team` (PR #516). No API, contract, migration or table change. Tables read
 through the API: `jobs.jobs`, `jobs.job_types` (B298 percent, via the preview), `jobs.job_parts`.
 
 ## Out of scope

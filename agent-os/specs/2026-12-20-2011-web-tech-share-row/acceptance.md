@@ -1,7 +1,7 @@
 # Acceptance: Tech share row with Change in the web open job drawer (B296)
 
 Each line becomes one test with the same words. Tests are written before code. Web only
-(vitest in `apps/web/src/features/jobs`, `features/ui`, `features/team`).
+(vitest in `apps/web/src/features/jobs`, `features/ui`; team is not touched, PR #516).
 Traces: Edan on issue #444, design `web/new-job-edit-money-fixes-erase-and-setup-web`
 (`jobs-job-drawer-tech-share-row`, `jobs-job-drawer-tech-share-change`), product-spec F4 and 8.6,
 V0 acceptance F4, B65, B187, B245, B298.
@@ -36,9 +36,9 @@ V0 acceptance F4, B65, B187, B245, B298.
 - [ ] Given no connection or another failure, when Save share answers, then the pick stays, a short reason shows and Save share can be pressed again
 - [ ] Given a pick, when the owner presses Cancel, X or opens another row, then the change card closes and the next Change starts from the saved value
 
-## Moved down
+## Share choice in features/ui
 
-- [ ] Given the Team member drawer, when it shows the Tech share card, then it uses the share choice from `features/ui` and works as before
+- [ ] Given the share choice from `features/ui`, when Save share builds its body, then Custom sends its whole percent and Business default sends null (team keeps its own copy until PR #516 lands)
 
 ## Permissions
 
