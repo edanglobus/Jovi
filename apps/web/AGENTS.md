@@ -45,7 +45,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
   Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
   each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
-  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
+  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks.
+  New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
+  `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
+  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`)
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
@@ -143,7 +146,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263). Look here before writing a component or a page hook

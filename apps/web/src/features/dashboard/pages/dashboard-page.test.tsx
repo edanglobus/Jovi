@@ -352,3 +352,20 @@ describe("dashboard page job number permissions", () => {
     expect(text).not.toContain("No name");
   });
 });
+
+describe("dashboard page new owner home (B286)", () => {
+  it('Given the new owner home, when the panel shows with `newOwner`, then "No jobs yet" and one "Create your first job" button show in place of "No activity today", and the button calls `onCreateJob`', () => {
+    const onCreateJob = vi.fn();
+    const view = { ...props({ board: board(), state: "empty" }), newOwner: true, onCreateJob };
+
+    const words = wordsOn(renderToString(<DashboardPanel {...view} />));
+    fire(buttonNamed(expand(<DashboardPanel {...view} />), "Create your first job"), "onClick");
+
+    expect(words).toContain("No jobs yet");
+    expect(words).toContain(
+      "Create your first job. Your jobs, money and team show up here once work starts.",
+    );
+    expect(words).not.toContain("No activity today");
+    expect(onCreateJob).toHaveBeenCalledTimes(1);
+  });
+});

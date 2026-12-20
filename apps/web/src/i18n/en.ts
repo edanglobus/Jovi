@@ -195,6 +195,10 @@ export const en = {
   "dashboard.error": "Dashboard couldn't load",
   "dashboard.empty": "No activity today",
   "dashboard.emptyBody": "New jobs, payments and closed jobs will appear here.",
+  "dashboard.newOwner": "No jobs yet",
+  "dashboard.newOwnerBody":
+    "Create your first job. Your jobs, money and team show up here once work starts.",
+  "dashboard.createFirstJob": "Create your first job",
   "dashboard.cashFailed": "Couldn't load",
   "dashboard.stale": "Couldn't refresh",
   "dashboard.staleBody": "You're seeing the board from before. We'll keep trying.",
