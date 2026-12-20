@@ -1,7 +1,8 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
 // Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
 // who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back,
-// take back: 2026-12-15-1947-take-back-job, pull back: 2026-12-18-1600-undo-job-sent
+// take back: 2026-12-15-1947-take-back-job, pull back: 2026-12-18-1600-undo-job-sent,
+// resend to picked techs: 2026-12-20-2033-resend-pick-techs
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -64,7 +65,9 @@ export const sendOffers = defineRoute({
       .min(1)
       .max(50)
       .optional()
-      .describe("Leave out to send to everyone in the business who can accept, except you"),
+      .describe(
+        "Leave out to send to everyone in the business who can accept, except you. Listed: only these techs; one who already holds an open offer gets it again (new sentAt and a new push)",
+      ),
   }),
   response: {
     status: 201,

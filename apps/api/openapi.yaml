@@ -10298,7 +10298,10 @@ paths:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                 techIds:
-                  description: Leave out to send to everyone in the business who can accept, except you
+                  description:
+                    "Leave out to send to everyone in the business who can accept, except you. Listed: only
+                    these techs; one who already holds an open offer gets it again (new sentAt and a
+                    new push)"
                   minItems: 1
                   maxItems: 50
                   type: array
