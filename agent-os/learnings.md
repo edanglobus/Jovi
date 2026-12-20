@@ -733,3 +733,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [web] (#513) a `Dialog` rendered inside a `Drawer` gets its Escape keydown bubbled to the drawer, which closes too -> mount drawer popups beside the `Drawer` (as `CancelDialog`, `PartsConfirmDialog`), not inside its body
 - 2026-12-20 [web] (#513) `useMutation`'s `onError(error, variables)` gives the sent record, so a refusal can open a confirm for exactly what was sent -> use the variables, not a ref, for the refused values
 - 2026-12-20 [web] (#513) Biome's complexity limit (15) is easy to hit in big hooks like `useCorrection` -> move branching view values into small helpers outside the hook
+- 2026-12-20 [git] (#526) CI commitlint reads the PR title from the event, so editing a bad title and re-running the job fails again; `backlog` is not a scope (docs-only rows use `docs(agents)`) -> check the PR title (lower case, known scope) before opening
