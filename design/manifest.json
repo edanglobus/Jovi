@@ -1,7 +1,7 @@
 {
   "version": 2,
   "figmaFile": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk",
-  "exportedAt": "2026-12-18",
+  "exportedAt": "2026-12-20",
   "groups": [
     {
       "platform": "mobile",
@@ -5122,6 +5122,67 @@
       ]
     },
     {
+      "platform": "mobile",
+      "page": "02 Mobile – Technician",
+      "section": "NEW · Edit job and login edits",
+      "sectionNodeId": "223:21797",
+      "folder": "mobile/new-edit-job-and-login-edits",
+      "approved": "2026-12-20",
+      "intro": "Owner phone · Edit a job’s time, type and length. Everyone · Change password, username and email from Login & security.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-21797",
+      "screens": [
+        {
+          "id": "223:21800",
+          "name": "Mobile / Owner job / Edit job / Default",
+          "flow": "Owner job",
+          "screen": "Edit job",
+          "state": "Default",
+          "new": true,
+          "title": "E.1",
+          "notes": "Edit job Time, job type and length. Busy tech: New job overlap dialog. Tech gets a push.",
+          "image": "mobile/new-edit-job-and-login-edits/owner-job-edit-job-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-21800"
+        },
+        {
+          "id": "223:21874",
+          "name": "Mobile / Account / Change password / Default",
+          "flow": "Account",
+          "screen": "Change password",
+          "state": "Default",
+          "new": true,
+          "title": "L.1",
+          "notes": "Change password Wrong current password: one neutral error. Logs out other devices.",
+          "image": "mobile/new-edit-job-and-login-edits/account-change-password-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-21874"
+        },
+        {
+          "id": "223:21916",
+          "name": "Mobile / Account / Change username / Default",
+          "flow": "Account",
+          "screen": "Change username",
+          "state": "Default",
+          "new": true,
+          "title": "L.2",
+          "notes": "Change username Add or change. Taken: “This username is taken”. Old username stops working at once.",
+          "image": "mobile/new-edit-job-and-login-edits/account-change-username-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-21916"
+        },
+        {
+          "id": "223:21963",
+          "name": "Mobile / Account / Change email / Default",
+          "flow": "Account",
+          "screen": "Change email",
+          "state": "Default",
+          "new": true,
+          "title": "L.3",
+          "notes": "Change email Add or change. The new email counts only after the link is tapped (API from B37).",
+          "image": "mobile/new-edit-job-and-login-edits/account-change-email-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-21963"
+        }
+      ]
+    },
+    {
       "platform": "web",
       "page": "03 Web – Owner & Dispatcher",
       "section": "Dashboard",
@@ -6929,6 +6990,139 @@
           "notes": "Four cards under the highlights: payment method, lead source, weekday and hour. Click a bar to open those jobs. City or area waits for structured addresses (B62).",
           "image": "web/new-team-actions-job-money-insights-and-log-in-web/insights-this-month-breakdowns.png",
           "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=212-10779"
+        }
+      ]
+    },
+    {
+      "platform": "web",
+      "page": "03 Web – Owner & Dispatcher",
+      "section": "NEW · Job edit, money fixes, erase and setup (web)",
+      "sectionNodeId": "222:10967",
+      "folder": "web/new-job-edit-money-fixes-erase-and-setup-web",
+      "approved": "2026-12-20",
+      "intro": "Owner web · Accept a fix request with a new amount, amount below parts confirm, edit a job, tech share row, resend to picked techs, erase a removed tech, first-time home, Google review link",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-10967",
+      "screens": [
+        {
+          "id": "222:11034",
+          "name": "Web / Money / Fix request / Accept and pay",
+          "flow": "Money",
+          "screen": "Fix request",
+          "state": "Accept and pay",
+          "new": true,
+          "title": "Money · Fix request · Accept and pay",
+          "notes": "B241 · Owner types the new amount, then the correction is made. No Reply in V0. Preview shows the new split.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/money-fix-request-accept-and-pay.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-11034"
+        },
+        {
+          "id": "222:11271",
+          "name": "Web / Jobs / Job drawer / Amount below parts",
+          "flow": "Jobs",
+          "screen": "Job drawer",
+          "state": "Amount below parts",
+          "new": true,
+          "title": "Jobs · Job drawer · Amount below parts",
+          "notes": "B267 · Same wording as closing a job. Save anyway resends with confirmPartsAboveAmount.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-amount-below-parts.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-11271"
+        },
+        {
+          "id": "222:11608",
+          "name": "Web / Jobs / Edit job / Drawer",
+          "flow": "Jobs",
+          "screen": "Edit job",
+          "state": "Drawer",
+          "new": true,
+          "title": "Jobs · Edit job · Drawer",
+          "notes": "B273 · Change time, job type and length. Length starts from the job type. Overlap uses the calendar “Tech busy” dialog.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/jobs-edit-job-drawer.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-11608"
+        },
+        {
+          "id": "222:11754",
+          "name": "Web / Team / Member drawer / Erase",
+          "flow": "Team",
+          "screen": "Member drawer",
+          "state": "Erase",
+          "new": true,
+          "title": "Team · Member drawer · Erase",
+          "notes": "B282 · Shows only after the tech is turned off. Owner only.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/team-member-drawer-erase.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-11754"
+        },
+        {
+          "id": "222:11965",
+          "name": "Web / Team / Erase / Confirm",
+          "flow": "Team",
+          "screen": "Erase",
+          "state": "Confirm",
+          "new": true,
+          "title": "Team · Erase · Confirm",
+          "notes": "B282 · POST /v1/members/erase after this confirm.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/team-erase-confirm.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-11965"
+        },
+        {
+          "id": "222:12213",
+          "name": "Web / Jobs / Job drawer / Tech share row",
+          "flow": "Jobs",
+          "screen": "Job drawer",
+          "state": "Tech share row",
+          "new": true,
+          "title": "Jobs · Job drawer · Tech share row",
+          "notes": "B296 · Like phone S.5. No source label. Change opens the choice below.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-row.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=222-12213"
+        },
+        {
+          "id": "223:11916",
+          "name": "Web / Jobs / Job drawer / Tech share change",
+          "flow": "Jobs",
+          "screen": "Job drawer",
+          "state": "Tech share change",
+          "new": true,
+          "title": "Jobs · Job drawer · Tech share change",
+          "notes": "B296 · Change opens this choice. Same rules as the member drawer.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-change.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-11916"
+        },
+        {
+          "id": "223:12143",
+          "name": "Web / Jobs / Resend / Pick techs",
+          "flow": "Jobs",
+          "screen": "Resend",
+          "state": "Pick techs",
+          "new": true,
+          "title": "Jobs · Resend · Pick techs",
+          "notes": "B297 · Owner picks who gets it. Only picked techs get a push. Busy techs can still be picked.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/jobs-resend-pick-techs.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-12143"
+        },
+        {
+          "id": "223:12290",
+          "name": "Web / Dashboard / Home / New owner",
+          "flow": "Dashboard",
+          "screen": "Home",
+          "state": "New owner",
+          "new": true,
+          "title": "Dashboard · Home · New owner",
+          "notes": "B286 · One action for a new business with no jobs. Goes to the New job drawer.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/dashboard-home-new-owner.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-12290"
+        },
+        {
+          "id": "223:12629",
+          "name": "Web / Settings / Business details / Google review link",
+          "flow": "Settings",
+          "screen": "Business details",
+          "state": "Google review link",
+          "new": true,
+          "title": "Settings · Business details · Google review link",
+          "notes": "B295 · Owner finds the business with Places and saves its Place ID. Empty = no review email.",
+          "image": "web/new-job-edit-money-fixes-erase-and-setup-web/settings-business-details-google-review-link.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=223-12629"
         }
       ]
     }

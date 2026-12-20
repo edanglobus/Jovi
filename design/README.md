@@ -39,6 +39,10 @@ Screens added 2026-12-18 for rows that waited on a design (settle-ups, job share
 extras, sign-out warning, log in without phone code, web team actions, job correction, New job drawer,
 breakdown cards): the four `new-*` folders dated 2026-12-18 (`mobile/new-settle-ups-…`,
 `mobile/new-new-job-extras-…`, `mobile/new-log-in-without-phone-code`, `web/new-team-actions-…`).
+Screens added 2026-12-20 (fix request Accept and pay, amount below parts, edit job, tech share row,
+resend tech picker, erase a removed tech, new owner home, Google review link, change password,
+username and email): `web/new-job-edit-money-fixes-erase-and-setup-web` and
+`mobile/new-edit-job-and-login-edits`.
 
 Sample data is the neutral "Bright Home Services" (home services pack); the product is
 trade-neutral. The round **+** (New job) sits bottom right in the tab bar row and never covers
