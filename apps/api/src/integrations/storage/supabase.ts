@@ -1,7 +1,7 @@
 // Supabase Storage adapter of the storage port (B170). Signs with the caller's own access token
 // and the publishable key, so Storage RLS checks each link live; no secret key here. The remover
 // (nightly cleanup only, B174) and the writer (export queue handler only, `exports` bucket only,
-// B173, proposed on #515) are separate adapters with the secret key. Tokens, keys, paths and
+// B173, approved on #515) are separate adapters with the secret key. Tokens, keys, paths and
 // signed urls never go in a log or error: only the step and status do.
 import { z } from "zod";
 import {
@@ -127,12 +127,12 @@ export function createSupabaseStorageRemover(deps: SupabaseSecretKeyDeps): Stora
   };
 }
 
-/** The one bucket the writer may save to (ADR 0015, proposed on #515). */
+/** The one bucket the writer may save to (ADR 0015, approved on #515). */
 const WRITER_BUCKET = "exports";
 
 /**
  * Saves built files with the secret key. Given only to the export queue handler (B173, ADR 0015:
- * proposed, waits on Edan #515). Any bucket but `exports` is refused before a call is made.
+ * approved by Edan on #515). Any bucket but `exports` is refused before a call is made.
  */
 export function createSupabaseStorageWriter(deps: SupabaseSecretKeyDeps): StorageWriter {
   const storageUrl = `${deps.url}/storage/v1`;

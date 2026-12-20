@@ -80,17 +80,17 @@ expiresAt | null }`, `state` one of `savedExportStates = ["building", "ready", "
 
 ## Database (new migrations after `20261220190000`; lock rules of `database/migrations.md`)
 
-1. `20261220191000_saved_exports.sql`: table `analytics.exports`: `id uuid` (device),
+1. `20261220204000_saved_exports.sql`: table `analytics.exports`: `id uuid` (device),
    `business_id`, `requested_by uuid` (FK `identity.users`), `kind text` (`jobs`), `filters
    jsonb null` (personal: search text can hold a phone or a name; cleared on ready or failed),
    `jobs int`, `state text` (`building`, `ready`, `failed`), `storage_path text unique null`,
    `size_bytes int null`, `ready_at`, `failed_at`, `created_at`, `updated_at`, `deleted_at`.
    Indexes `(business_id, requested_by, state)` and `(requested_by)`. RLS on, no policy, no
    table grant; audit trigger, `audit.columns` (`filters` personal)
-2. `20261220191010_notification_export.sql` (index and validate in their own migrations if the
+2. `20261220204010_notification_export.sql` (index and validate in their own migrations if the
    lock rules ask): `messaging.notifications.export_id uuid null`, FK to `analytics.exports`
    `not valid`, index on it
-3. `20261220191100_large_export.sql`:
+3. `20261220204100_large_export.sql`:
    - `insert into platform.queue_kinds (kind, action) values ('analytics.export_jobs', 'export.run')`
    - `analytics.start_jobs_export(business, id, filters jsonb, jobs int) returns jsonb` (definer,
      `jovi_api`, asCaller): live `platform.can(business, 'export.run')` else 42501; answers
@@ -140,7 +140,7 @@ expiresAt | null }`, `state` one of `savedExportStates = ["building", "ready", "
 - Storage integration: new port `StorageWriter.put({ bucket, path, bytes, mimeType, signal })`
   (`createStorageWriter(config)`). Supabase adapter `POST {url}/storage/v1/object/{bucket}/{path}`
   with `x-upsert: true` and the secret key (like `StorageRemover`; a third secret key use,
-  proposed in ADR 0015 and `rls.md`, waits on Edan #515: only the export handler gets it, and
+  in ADR 0015 and `rls.md`, approved by Edan on #515 (2026-12-20): only the export handler gets it, and
   the adapter refuses any bucket but `exports`); fake records `{ op: "put" }`; unavailable adapter throws `StorageUnavailable`
 - `messaging`: `pushSaved` gives `export_ready` fixed words (title "Your Excel file is ready",
   body "Open Jovi to download it. It is kept for 7 days.", the 7 from `EXPORT_KEEP_DAYS`), no

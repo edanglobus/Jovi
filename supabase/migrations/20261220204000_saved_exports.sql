@@ -53,6 +53,6 @@ insert into audit.columns (table_name, column_name, personal) values
   ('analytics.exports', 'deleted_at', false);
 
 -- No one reads it directly: RLS on, no policy, no grant. Only the definer functions of
--- 20261220191100 touch it.
+-- 20261220204100 touch it.
 alter table analytics.exports enable row level security;
 revoke all on analytics.exports from public, anon, authenticated, service_role, jovi_api;

@@ -14,8 +14,8 @@ is Out of scope (design missing).
 - [x] 2. Red (`test-writer`): contract tests, add routes to `routes.ts`, `pnpm contract`;
       pgTAP `supabase/tests/large_export.sql`, `business_isolation.sql`; use case, handler,
       route and DB tests; storage writer fake and adapter tests
-- [x] 3. Green: migrations `20261220191000`, `20261220191010` (+ lock-rule follow-ups),
-      `20261220191100`
+- [x] 3. Green: migrations `20261220204000`, `20261220204010` (+ lock-rule follow-ups),
+      `20261220204100`
 - [x] 4. Green: `StorageWriter` port, adapter, fake; shared `jobsExportFile()`; queue kind,
       use cases, handler, repo, routes, `analyticsQueueHandlers` wiring; `pushSaved` words;
       messaging contract `exportId`, `export_ready`; mobile i18n key and inbox fixture

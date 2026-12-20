@@ -53,7 +53,7 @@ const listedRow = notificationFields
     job_title: z.string().nullable(),
     job_number: z.int().nullable(),
     amount_cents: z.int().nullable(),
-    // B173: set on export_ready rows (20261220191100).
+    // B173: set on export_ready rows (20261220204100).
     export_id: z.uuid().nullish(),
   })
   .transform(

@@ -498,7 +498,7 @@ describe("writing files (StorageWriter)", () => {
   });
 
   it.each(["imports", "job-media", "receipts", "exports2", ""])(
-    "given the Supabase adapter with a secret key, when `put` names bucket %j (not `exports`), then it throws `StorageRefused` and sends nothing (ADR 0015, proposed #515)",
+    "given the Supabase adapter with a secret key, when `put` names bucket %j (not `exports`), then it throws `StorageRefused` and sends nothing (ADR 0015, approved #515)",
     async (bucket) => {
       const { storage, calls } = writer({
         "POST /storage/v1/object/": { status: 200, body: { Key: "x" } },
