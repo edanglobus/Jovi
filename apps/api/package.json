@@ -15,7 +15,7 @@
     "token:local": "tsx --env-file-if-exists=../../.env scripts/local-token.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@jovi/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
     "exceljs": "^4.4.0",
