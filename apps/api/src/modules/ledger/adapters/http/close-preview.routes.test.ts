@@ -19,6 +19,8 @@ const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 /** Arrived, Ann's percent 35, the default 40, and a job percent of 50. */
 const JOB_PERCENT_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
+/** B298: arrived, Ann's percent 30, the default 35, the job's type at 40. */
+const TYPE_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
 /** Arrived, the tech has no percent: the business default 40. */
 const DEFAULT_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 /** Arrived, no tech percent and no business default: 35. */
@@ -54,6 +56,7 @@ const ready = (techPercent: number | null, businessPercent: number | null, techI
   tech_percent: techPercent,
   business_percent: businessPercent,
   job_percent: null,
+  job_type_percent: null,
 });
 
 /** Answers like ledger.close_preview_view and jobs.close_view (the same check and percents). */
@@ -64,6 +67,7 @@ function viewAnswer(params: readonly unknown[]) {
   if (job === DANS_JOB || job === DELETED_JOB) return { outcome: "not_found" };
   if (NOT_ARRIVED.includes(String(job))) return { outcome: "illegal" };
   if (job === JOB_PERCENT_JOB) return { ...ready(35, 40), job_percent: 50 };
+  if (job === TYPE_JOB) return { ...ready(30, 35), job_type_percent: 40 };
   if (job === DEFAULT_JOB) return ready(null, 40);
   if (job === NO_PERCENT_JOB) return ready(null, null);
   if (job === OWNER_SEES_JOB) return ready(30, 40);
@@ -397,5 +401,22 @@ describe("POST /v1/jobs/{jobId}/close-preview permissions", () => {
     expect([helper.status, disabled.status]).toEqual([403, 403]);
     expect((await errorOf(helper)).code).toBe("permission_denied");
     expect((await errorOf(disabled)).code).toBe("permission_denied");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298): ledger.close_preview_view and
+// jobs.close_view also answer job_type_percent.
+describe("POST /v1/jobs/{jobId}/close-preview with a job type percent", () => {
+  it("Given an open job of a type with 40%, when the close preview is asked, then it splits at 40", async () => {
+    const { preview } = setup();
+
+    const response = await preview(TYPE_JOB, body({ parts: [] }));
+
+    expect(response.status).toBe(200);
+    expect(await previewOf(response)).toMatchObject({
+      techPercent: 40,
+      techShareCents: 8000,
+      businessShareCents: 12000,
+    });
   });
 });

@@ -14,6 +14,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 
 const peek = (parts: Partial<JobPercentPeek> = {}): JobPercentPeek => ({
   jobPercent: null,
+  jobTypePercent: null,
   techPercent: 40,
   businessPercent: 35,
   techName: "Dani",
@@ -133,5 +134,31 @@ describe("previewJobPercent", () => {
     const result = await preview();
 
     expect(result).toEqual({ ok: false, error: "not_found" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298): JobPercentPeek gains
+// jobTypePercent; followPercent is the job type's percent, else the tech's, else the default.
+describe("previewJobPercent with a job type percent", () => {
+  it("Given an open job of a type with 40%, tech 30%, no job percent, when the owner asks `previewJobPercent`, then `followPercent` is 40 and `percent` is 40", async () => {
+    const { preview } = setup({
+      outcome: "ready",
+      peek: { ...peek({ techPercent: 30 }), jobTypePercent: 40 } as JobPercentPeek,
+    });
+
+    const result = okValue(await preview());
+
+    expect([result.followPercent, result.percent]).toEqual([40, 40]);
+  });
+
+  it("Given an open job of a type with no percent, tech 30%, when the owner asks `previewJobPercent`, then `followPercent` is 30", async () => {
+    const { preview } = setup({
+      outcome: "ready",
+      peek: { ...peek({ techPercent: 30 }), jobTypePercent: null } as JobPercentPeek,
+    });
+
+    const result = okValue(await preview());
+
+    expect(result.followPercent).toBe(30);
   });
 });

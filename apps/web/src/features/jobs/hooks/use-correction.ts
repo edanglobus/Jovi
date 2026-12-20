@@ -4,8 +4,8 @@
 // never corrects twice. A save reads every jobs query again.
 import { type CorrectionPreview, codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { SEARCH_DEBOUNCE_MS, stepPercent } from "../../ui";
+import { useRef, useState } from "react";
+import { stepPercent, useSettled } from "../../ui";
 import { readCorrectionPreview, saveCorrection } from "../api";
 import {
   correctionCents,
@@ -38,16 +38,6 @@ export type CorrectionView =
       onStepPercent: (delta: number) => void;
       onSave: () => void;
     };
-
-/** The value once the owner stops changing it for the search's debounce. */
-function useSettled<T>(value: T): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
-}
 
 type Save = { cents: number; techPercent: number | null; reason: string; key: string };
 
