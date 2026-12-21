@@ -6,8 +6,10 @@ WORKDIR /repo
 RUN corepack enable
 ENV TURBO_TELEMETRY_DISABLED=1
 COPY . .
-RUN pnpm install --frozen-lockfile --filter @jovi/api... \
-  && pnpm --filter @jovi/api build
+# The image also holds the owner web build (B107, ADR 0021): same origin, one image to promote.
+RUN pnpm install --frozen-lockfile --filter @jovi/api... --filter @jovi/web... \
+  && pnpm --filter @jovi/api build \
+  && pnpm --filter @jovi/web build
 # Native addons stay outside the bundle (see tsup.config.ts). -L follows pnpm's links, so the
 # copy holds the package and its prebuilt binary for this platform.
 RUN mkdir -p /out/node_modules \
@@ -18,6 +20,7 @@ FROM gcr.io/distroless/nodejs22-debian12:nonroot
 WORKDIR /app
 COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /out/node_modules ./node_modules
-ENV NODE_ENV=production PORT=8080
+COPY --from=build /repo/apps/web/dist ./web
+ENV NODE_ENV=production PORT=8080 WEB_DIR=/app/web
 EXPOSE 8080
 CMD ["dist/server.js"]

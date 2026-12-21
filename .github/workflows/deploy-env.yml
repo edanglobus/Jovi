@@ -59,6 +59,14 @@ jobs:
       - name: Smoke test /health
         run: |
           url=$(gcloud run services describe jovi-api --project="$PROJECT" --region="$REGION" --format='value(status.url)')
-          for i in $(seq 1 10); do curl -fsS "$url/health" && exit 0; sleep 3; done
-          echo "::error::$url/health did not answer. Roll back: run Deploy by hand with the previous commit."
-          exit 1
+          ok=""
+          for i in $(seq 1 10); do curl -fsS "$url/health" && ok=1 && break; sleep 3; done
+          if [ -z "$ok" ]; then
+            echo "::error::$url/health did not answer. Roll back: run Deploy by hand with the previous commit."
+            exit 1
+          fi
+          # The owner web (B107): the page answers and /config.json names this environment.
+          curl -fsS "$url/" | grep -q '<div id="root">' || { echo "::error::$url/ is not the web page."; exit 1; }
+          curl -fsS "$url/config.json" | jq -e --arg env "$ENV_NAME" '.EXPO_PUBLIC_APP_ENV == $env' > /dev/null ||
+            { echo "::error::$url/config.json does not name $ENV_NAME."; exit 1; }
+          echo "### Web: $url" >> "$GITHUB_STEP_SUMMARY"

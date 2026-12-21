@@ -8,7 +8,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/routes/`: thin TanStack Router routes, wired in `src/router.ts`. A route renders a page
   from a feature, nothing more
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
-- `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings)
+- `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
+  service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
+  committed `public/config.json` is for local `vite preview` only
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
   the tab's token; a 401 for that token signs out. `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
