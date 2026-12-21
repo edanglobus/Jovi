@@ -574,7 +574,7 @@ select is(
         'files.finish_upload(uuid,uuid)',
         'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',
         'files.logo_of(uuid)', 'files.logo_target(uuid,uuid)',
-        'files.mark_files_removed(uuid,uuid[])',
+        'files.mark_files_removed(uuid,uuid[])', 'files.mark_logos_removed(uuid,uuid[])',
         'files.read_target(uuid,uuid)', 'files.remove_logo(uuid)',
         'files.stale_files(uuid,integer)',
         'files.start_logo(uuid,uuid,text,text,integer)',
