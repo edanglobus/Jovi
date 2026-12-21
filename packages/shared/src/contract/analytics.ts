@@ -349,7 +349,7 @@ export const exportJobs = defineRoute({
     {
       status: 422,
       code: "export_too_large",
-      when: "More than EXPORT_MAX_JOBS jobs match; narrow the filters",
+      when: "More than EXPORT_INSTANT_MAX_JOBS jobs match; queue it (queueJobsExport) or narrow the filters",
     },
   ],
 });

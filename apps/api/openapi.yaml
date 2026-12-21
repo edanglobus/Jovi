@@ -15992,7 +15992,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "422":
-          description: "export_too_large: More than EXPORT_MAX_JOBS jobs match; narrow the filters"
+          description: "export_too_large: More than EXPORT_INSTANT_MAX_JOBS jobs match; queue it
+            (queueJobsExport) or narrow the filters"
           content:
             application/json:
               schema:
