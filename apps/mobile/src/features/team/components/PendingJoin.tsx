@@ -5,7 +5,13 @@ import { afterSignIn, inviteTokens } from "../join-invite";
 import { JoinSheet } from "./JoinSheet";
 
 export function PendingJoin() {
-  const [pending, setPending] = useState(() => afterSignIn(inviteTokens));
-  if (!pending) return null;
-  return <JoinSheet token={pending.token} onClose={() => setPending(null)} />;
+  // Peek, not take: StrictMode runs this twice, and a take would leave the second run empty.
+  // The token is taken when the sheet closes, so it shows once.
+  const [token, setToken] = useState(() => inviteTokens.peek());
+  if (!token) return null;
+  const close = () => {
+    afterSignIn(inviteTokens);
+    setToken(null);
+  };
+  return <JoinSheet token={token} onClose={close} />;
 }

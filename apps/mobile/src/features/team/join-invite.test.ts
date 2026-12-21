@@ -168,9 +168,15 @@ describe("Join sheet", () => {
 describe("Invite token", () => {
   it("Given an invite token, when the app keeps it during log in, then it is in memory only and never written to device storage or logs", () => {
     const store = createInviteTokenStore();
-    const sources = fs
-      .readdirSync(teamFolder)
-      .filter((name) => /\.tsx?$/.test(name) && !name.endsWith(".test.ts"));
+    // Every file the token passes through: the feature root, its hooks, components and screens,
+    // and the join route.
+    const sources = ["", "hooks/", "components/", "screens/"].flatMap((folder) =>
+      fs
+        .readdirSync(new URL(folder, teamFolder))
+        .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+        .map((name) => `${folder}${name}`),
+    );
+    sources.push("../../app/join.tsx");
     const tokenFiles = sources.map((name) => fs.readFileSync(new URL(name, teamFolder), "utf8"));
 
     store.keep(TOKEN);
@@ -179,7 +185,15 @@ describe("Invite token", () => {
 
     expect(kept).toBe(TOKEN);
     expect(fresh).toBeNull();
-    expect(sources).toContain("join-invite.ts");
+    expect(sources).toEqual(
+      expect.arrayContaining([
+        "join-invite.ts",
+        "hooks/use-join-invite.ts",
+        "components/PendingJoin.tsx",
+        "components/JoinSheet.tsx",
+        "screens/InvitationScreen.tsx",
+      ]),
+    );
     for (const text of tokenFiles) {
       expect(text).not.toMatch(/deviceStorage|SecureStore|AsyncStorage|localStorage/);
       expect(text).not.toMatch(/console\.|logger|captureException|reportError/);

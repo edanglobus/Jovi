@@ -558,10 +558,14 @@ function setupPreview(live = true) {
     verifyToken,
     db,
   });
-  const preview = (token: string, ip = "1.1.1.1") =>
+  // ip null: no forwarded header and no socket, so the address is unknown.
+  const preview = (token: string, ip: string | null = "1.1.1.1") =>
     app.request("/auth/invites/preview", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      headers: {
+        "content-type": "application/json",
+        ...(ip === null ? {} : { "x-forwarded-for": ip }),
+      },
       body: JSON.stringify({ token }),
     });
   return { preview, db };
@@ -605,6 +609,18 @@ describe("POST /auth/invites/preview", () => {
     expect((await errorOf(refused)).code).toBe("rate_limited");
     expect(elsewhere.status).toBe(200);
     expect(db.calls).toHaveLength(callsBefore + 1);
+  });
+
+  it("Given no known address, when 30 previews come in 15 minutes and then another, then the answer is 429 `rate_limited`", async () => {
+    const { preview, db } = setupPreview();
+    for (let n = 0; n < 30; n++) expect((await preview(PREVIEW_TOKEN, null)).status).toBe(200);
+    const callsBefore = db.calls.length;
+
+    const refused = await preview(PREVIEW_TOKEN, null);
+
+    expect(refused.status).toBe(429);
+    expect((await errorOf(refused)).code).toBe("rate_limited");
+    expect(db.calls).toHaveLength(callsBefore);
   });
 
   it("Given a token shorter than 43 characters, when the preview is asked, then the answer is 400 `validation_failed`", async () => {

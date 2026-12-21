@@ -45,10 +45,12 @@ const JOIN_TRIES_PER_USER = 10;
 const JOIN_TRIES_PER_IP = 30;
 
 // Preview limit (B38): per address only, there is no person before sign in. B52 numbers.
+const PREVIEW_WINDOW_MS = 15 * 60 * 1000;
 const PREVIEW_TRIES_PER_IP = 30;
 
 const usedMessage = "This invite was already used. The tech is on your team";
 const noInviteMessage = "This invite is not pending any more";
+const deadLinkMessage = "This invite link no longer works. Ask the owner for a new one";
 
 export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   mountRoute(app, createInviteRoute, async ({ caller, body }) => {
@@ -83,23 +85,20 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   });
 
   // public: the Invitation screen names the business before sign in. One 404 for every dead link.
+  // No known address: every such call shares the UNKNOWN_IP key, so it is still limited. No
+  // person to fall back on here, and an open preview would let anyone guess tokens.
   mountRoute(app, previewInviteRoute, async ({ body, c }) => {
     const ip = clientIp(c, deps.trustedProxyCount);
-    if (ip !== UNKNOWN_IP) {
-      const limit = await deps.rateLimits.take([
-        { name: "preview_per_ip", key: ip, limit: PREVIEW_TRIES_PER_IP, windowMs: JOIN_WINDOW_MS },
-      ]);
-      if (limit) {
-        c.get("logger").warn("invite preview refused: too many tries", { limit: limit.name });
-        throw rateLimited();
-      }
+    const limit = await deps.rateLimits.take([
+      { name: "preview_per_ip", key: ip, limit: PREVIEW_TRIES_PER_IP, windowMs: PREVIEW_WINDOW_MS },
+    ]);
+    if (limit) {
+      c.get("logger").warn("invite preview refused: too many tries", { limit: limit.name });
+      throw rateLimited();
     }
     const result = await deps.previewInvite(body.token);
     if (result.ok) return result.value;
-    throw notFound(
-      "invite_not_found",
-      "This invite link no longer works. Ask the owner for a new one",
-    );
+    throw notFound("invite_not_found", deadLinkMessage);
   });
 
   // signed_in: the tech has no business yet. Neither error names the business.
@@ -128,9 +127,6 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
         "This invite expired or was replaced. Ask the business for a new one",
       );
     }
-    throw notFound(
-      "invite_not_found",
-      "This invite link no longer works. Ask the owner for a new one",
-    );
+    throw notFound("invite_not_found", deadLinkMessage);
   });
 }

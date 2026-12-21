@@ -16,6 +16,6 @@ percent) wait on issue #539 and are Out of scope.
 - [x] 4. Green: migration (`join_invite` without phone match, `preview_invite`, team list login
       email), identity repo, use case and routes, preview IP limit
 - [x] 5. Green: `features/team` (invite form, share text, Me row, Invitation screen, Join sheet,
-      in-memory token), routes `app/team/invite.tsx` and `app/join.tsx`, `t()` words; reuse
+      in-memory token), routes `app/team/invite/[businessId].tsx` and `app/join.tsx`, `t()` words; reuse
       `ShareChoices` from `@jovi/ui` once PR #560 merges
 - [ ] 6. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
