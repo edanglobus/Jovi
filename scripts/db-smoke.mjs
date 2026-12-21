@@ -157,7 +157,7 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
         auth.hook_custom_access_token_uri === HOOK_URI);
     return on
       ? undefined
-      : { state: "warn", detail: `turn on Auth Hooks > Custom access token: ${HOOK_URI}` };
+      : { state: "fail", detail: `turn on Auth Hooks > Custom access token: ${HOOK_URI}` };
   });
   // Presence only: the key is never sent anywhere from here. Not needed by the database.
   await check("maps key", () =>
