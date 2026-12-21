@@ -8,10 +8,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { monthDetailBackRoute } from "../archive";
+import { BuildingSheet } from "../components/BuildingSheet";
 import { FilterSheet } from "../components/FilterSheet";
 import {
   defaultHistoryFilters,
   exportButtonOn,
+  exportFailedWords,
   type HistoryFilters,
   historyBusiness,
   historyHeader,
@@ -50,18 +52,18 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
 
   // Back to the months list, wherever Month detail was opened from.
   const back = () => router.dismissTo(monthDetailBackRoute());
-  const startExport = () => {
-    if (ctx) exporting.run.mutate({ ctx, filters });
+  // The list's totals carry the count, with the same filters (B302 picks instant or queued).
+  const startExport = (press: "new" | "tryAgain") => {
+    if (ctx) exporting.run.mutate({ ctx, filters, totals: history.first?.totals ?? [], press });
   };
 
-  if (exporting.state !== "idle") {
-    const look = exportLooks[exporting.state];
+  if (exporting.state !== "idle" && exporting.state !== "building") {
     return (
-      <StateScreen
-        title={t("history.exportTitle")}
-        look={look}
+      <ExportStateScreen
+        state={exporting.state}
+        errorCode={exporting.errorCode}
         onBack={() => exporting.run.reset()}
-        onAction={exporting.state === "exporting" ? undefined : startExport}
+        onTryAgain={() => startExport("tryAgain")}
       />
     );
   }
@@ -127,7 +129,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
           size="small"
           label={t("history.export")}
           disabled={!exportButtonOn(history.first)}
-          onPress={startExport}
+          onPress={() => startExport("new")}
         />
       </View>
       <FlatList
@@ -170,6 +172,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
           setSheetOpen(false);
         }}
       />
+      <BuildingSheet file={exporting.building} onClose={exporting.closeBuilding} />
     </SafeAreaView>
   );
 }
@@ -228,14 +231,40 @@ const exportLooks: Record<"exporting" | "offline" | "failed", StateLook> = {
   offline: listLooks.offline,
 };
 
+/** Exporting, offline or failed; Try again keeps the queue id (B302). */
+function ExportStateScreen({
+  state,
+  errorCode,
+  onBack,
+  onTryAgain,
+}: {
+  state: "exporting" | "offline" | "failed";
+  errorCode: string | null;
+  onBack: () => void;
+  onTryAgain: () => void;
+}) {
+  return (
+    <StateScreen
+      title={t("history.exportTitle")}
+      look={exportLooks[state]}
+      body={state === "failed" ? exportFailedWords(errorCode).body : undefined}
+      onBack={onBack}
+      onAction={state === "exporting" ? undefined : onTryAgain}
+    />
+  );
+}
+
 function StateScreen({
   title,
   look,
+  body,
   onBack,
   onAction,
 }: {
   title: string;
   look: StateLook;
+  /** Words that replace the look's body (the export failed state's reason, B302). */
+  body?: string;
   onBack: () => void;
   onAction: (() => void) | undefined;
 }) {
@@ -257,7 +286,11 @@ function StateScreen({
         </Text>
         <View style={[styles.card, tone]}>
           <Text style={look.body ? styles.headline : styles.muted}>{t(look.title)}</Text>
-          {look.body ? <Text style={styles.muted}>{t(look.body)}</Text> : null}
+          {body !== undefined ? (
+            <Text style={styles.muted}>{body}</Text>
+          ) : look.body ? (
+            <Text style={styles.muted}>{t(look.body)}</Text>
+          ) : null}
         </View>
       </View>
       {look.action && onAction ? (

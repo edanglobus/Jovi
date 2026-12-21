@@ -10,8 +10,15 @@ import type {
   JobsExport,
   MonthInsights,
   PaymentMethod,
+  QueueJobsExportBody,
+  SavedExport,
 } from "@jovi/shared";
-import { monthBounds } from "@jovi/shared";
+import {
+  ApiFailure,
+  EXPORT_INSTANT_MAX_JOBS,
+  EXPORT_MAX_BUILDING,
+  monthBounds,
+} from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import type { ShareDevice } from "../shell";
 
@@ -136,14 +143,17 @@ export function historyState(query: {
 export const exportButtonOn = (page: JobSearchPage | undefined): boolean =>
   page !== undefined && page.items.length > 0;
 
-export type ExportState = "idle" | "exporting" | "offline" | "failed";
+export type ExportState = "idle" | "exporting" | "building" | "offline" | "failed";
 
 export function exportState(run: {
   isPending: boolean;
   errorCode: string | null;
   offline: boolean;
+  /** A big export was queued and its sheet is open (B302). */
+  building?: boolean;
 }): ExportState {
   if (run.isPending) return "exporting";
+  if (run.building) return "building";
   if (run.offline) return "offline";
   return run.errorCode === null ? "idle" : "failed";
 }
@@ -155,12 +165,14 @@ export function exportFileName(month: string, jobs: number): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${month}-01T00:00:00Z`));
-  return t("history.fileName", { month: label, count: jobs });
+  return t("history.fileName", { month: label, count: jobs, jobs: jobs.toLocaleString(LOCALE) });
 }
 
 export type { ShareDevice };
 
-export async function shareExport(answer: JobsExport, month: string, device: ShareDevice) {
+type FileDevice = Pick<ShareDevice, "writeFile" | "share">;
+
+export async function shareExport(answer: JobsExport, month: string, device: FileDevice) {
   const uri = await device.writeFile(exportFileName(month, answer.jobs), answer.fileBase64);
   await device.share(uri, answer.mimeType);
 }
@@ -172,10 +184,73 @@ export async function shareExport(answer: JobsExport, month: string, device: Sha
 export async function runExport(
   fetchExport: () => Promise<JobsExport>,
   month: string,
-  device: ShareDevice,
+  device: FileDevice,
 ) {
   const answer = await fetchExport();
   await shareExport(answer, month, device);
+}
+
+// Big exports (B302). Spec: agent-os/specs/2026-12-21-0104-phone-big-export-queue
+
+/**
+ * The queue id: Try again after a failed queue keeps the id (the API answers the same, nothing
+ * is queued twice); a new press makes a new one.
+ */
+export function queueExportId(
+  press: "new" | "tryAgain",
+  kept: string | null,
+  makeId: () => string,
+): string {
+  return press === "tryAgain" && kept !== null ? kept : makeId();
+}
+
+/**
+ * The Export button's work: up to EXPORT_INSTANT_MAX_JOBS listed jobs export now and share, more
+ * are queued and the building sheet shows. A 403 from the queue falls back to the instant export
+ * (the API decides who may queue). Other failures throw for the screen's error states.
+ */
+export async function runExportPress(press: {
+  totals: JobSearchPage["totals"];
+  id: string;
+  ctx: HistoryContext;
+  filters: HistoryFilters;
+  exportJobs: (body: JobFilters) => Promise<JobsExport>;
+  queueExport: (body: QueueJobsExportBody) => Promise<SavedExport>;
+  device: FileDevice;
+}): Promise<"shared" | "building"> {
+  const body = exportRequest(press.ctx, press.filters);
+  const instant = async () => {
+    await runExport(() => press.exportJobs(body), press.ctx.month, press.device);
+    return "shared" as const;
+  };
+  if (totalJobs(press.totals) <= EXPORT_INSTANT_MAX_JOBS) return instant();
+  try {
+    await press.queueExport({ id: press.id, ...body, businessId: press.ctx.businessId });
+    return "building";
+  } catch (error) {
+    if (error instanceof ApiFailure && error.code === "permission_denied") return instant();
+    throw error;
+  }
+}
+
+/** The building sheet's words (design 251:9023). */
+export const buildingSheet = (month: string, jobs: number) => ({
+  tile: t("history.xlsxTile"),
+  fileName: exportFileName(month, jobs),
+  title: t("history.building"),
+  body: t("history.buildingBody"),
+  button: t("history.buildingOk"),
+});
+
+/** The export failed state's words; too many exports building has its own body. */
+export function exportFailedWords(code: string | null): { title: string; body: string } {
+  return {
+    title: t("history.exportFailed"),
+    body:
+      code === "too_many_exports"
+        ? t("history.tooManyExports", { count: EXPORT_MAX_BUILDING })
+        : t("history.exportFailedBody"),
+  };
 }
 
 export interface HistoryTile {

@@ -10,11 +10,11 @@ designs 251:9023 and 251:9098. Export again, the failed row and the period label
 change and wait on issue #551: Out of scope.)
 
 - [x] 1. Save spec documentation
-- [ ] 2. Red (`test-writer`): `history.test.ts` (choose, building words, queue errors), a
+- [x] 2. Red (`test-writer`): `history.test.ts` (choose, building words, queue errors), a
       `use-export` test (kept id, 403 fallback) (PQ1 to PQ11, PQ23); `inbox.test.ts` and an
       export-row test (PQ12 to PQ22, PQ24)
-- [ ] 3. Green: history `history.ts`, `use-export.ts`, `BuildingSheet`, Month detail
-- [ ] 4. Green: shell `downloadFile`; notifications export rows, `use-export-file.ts`, inbox tap;
+- [x] 3. Green: history `history.ts`, `use-export.ts`, `BuildingSheet`, Month detail
+- [x] 4. Green: shell `downloadFile`; notifications export rows, `use-export-file.ts`, inbox tap;
       i18n
-- [ ] 5. Refactor; docs: `apps/mobile/AGENTS.md` (history export line, shell `downloadFile`)
+- [x] 5. Refactor; docs: `apps/mobile/AGENTS.md` (history export line, shell `downloadFile`)
 - [ ] 6. `pnpm verify` green, reviewers, retro, PR ready

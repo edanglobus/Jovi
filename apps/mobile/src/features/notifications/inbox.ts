@@ -1,15 +1,21 @@
 // The notification center (F17, B74): rows, time words, what a tap opens, the screen state.
 // The API decides who gets what; this only shows it. Spec: agent-os/specs/2026-12-14-2140-notification-center
 import {
+  ApiFailure,
   type Cents,
   DEFAULT_LOCALE,
+  EXPORT_KEEP_DAYS,
+  type ExportWithLink,
   formatDate,
   formatMoney,
   type ListedNotification,
   type Notification,
   notificationAudience,
+  type SavedExport,
+  XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import type { ShareDevice } from "../shell";
 
 export interface InboxRow {
   id: string;
@@ -63,17 +69,125 @@ function rowTitle(n: ListedNotification): string {
   return n.jobTitle ? t("notifications.rowTitle", { category, job: n.jobTitle }) : category;
 }
 
+// Saved exports in the inbox (B302). Spec: agent-os/specs/2026-12-21-0104-phone-big-export-queue
+
+/** What getExport answered for a row: the export, or gone (404 or 403). */
+export type ExportRead = { kind: "found"; export: SavedExport } | { kind: "gone" };
+
+/** Export reads by export id; a row with no read yet shows the plain words. */
+export type ExportReads = ReadonlyMap<string, ExportRead>;
+
+/** getExport's ask for an export_ready row: always the row's own business. Others: null. */
+export function exportReadRequest(n: ListedNotification) {
+  if (n.category !== "export_ready" || n.exportId === null) return null;
+  return { params: { exportId: n.exportId }, query: { businessId: n.businessId } };
+}
+
+/** A failed read: 404 or 403 mean the file is gone; anything else is unknown (null). */
+export function exportReadOf(error: unknown): ExportRead | null {
+  const code = error instanceof ApiFailure ? error.code : null;
+  return code === "not_found" || code === "permission_denied" ? { kind: "gone" } : null;
+}
+
+type ExportLook = "ready" | "expired" | "gone";
+
+function exportLook(read: ExportRead | undefined): ExportLook | null {
+  if (read === undefined) return null;
+  if (read.kind === "gone") return "gone";
+  if (read.export.state === "ready") return "ready";
+  return read.export.state === "expired" ? "expired" : "gone";
+}
+
+const jobsWords = (jobs: number) =>
+  t("notifications.exportJobs", { count: jobs, jobs: jobs.toLocaleString(DEFAULT_LOCALE) });
+
+function exportWords(n: ListedNotification, read: ExportRead | undefined) {
+  const look = exportLook(read);
+  if (look === "ready" && read?.kind === "found") {
+    return { title: t("notifications.exportReady"), subtitle: jobsWords(read.export.jobs) };
+  }
+  if (look === "expired") {
+    return {
+      title: t("notifications.exportExpired"),
+      subtitle: t("notifications.exportKept", { count: EXPORT_KEEP_DAYS }),
+    };
+  }
+  if (look === "gone") return { title: t("notifications.exportGone"), subtitle: n.businessName };
+  return { title: t("notifications.exportReady"), subtitle: n.businessName };
+}
+
+/** A tap on an export_ready row marks it read, then opens the file unless it is known gone. */
+export function exportTapAction(
+  n: Notification,
+  read: ExportRead | undefined,
+): { markRead: boolean; openExport: boolean } {
+  const look = exportLook(read);
+  return { markRead: n.readAt === null, openExport: look === null || look === "ready" };
+}
+
+export type ExportOpen = "opened" | "expired" | "gone" | "failed";
+
+/** Words after a tap; null when the share sheet opened. */
+export function exportOpenWords(result: ExportOpen): string | null {
+  if (result === "expired") return t("notifications.exportExpired");
+  if (result === "gone") return t("notifications.exportGone");
+  return result === "failed" ? t("notifications.exportFailed") : null;
+}
+
+/** "Jovi · Dec 21, 2026 · 2,480 jobs.xlsx": the saved export keeps no period, so its day. */
+export function savedExportFileName(saved: SavedExport, timeZone: string): string {
+  const day = formatDate(saved.createdAt, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
+  return t("notifications.exportFileName", {
+    day,
+    count: saved.jobs,
+    jobs: saved.jobs.toLocaleString(DEFAULT_LOCALE),
+  });
+}
+
+/**
+ * A tap on a ready row: ask getExport again for a fresh link, download it to the cache and open
+ * the share sheet. The link is never logged or kept; a failed download logs the export id only.
+ */
+export async function openExportFile(open: {
+  exportId: string;
+  read: () => Promise<ExportWithLink>;
+  device: Pick<ShareDevice, "downloadFile" | "share">;
+  timeZone: string;
+  log: (message: string, data: { exportId: string }) => void;
+}): Promise<ExportOpen> {
+  let answer: ExportWithLink;
+  try {
+    answer = await open.read();
+  } catch (error) {
+    return exportReadOf(error) ? "gone" : "failed";
+  }
+  if (answer.link === null) return answer.export.state === "expired" ? "expired" : "gone";
+  try {
+    const uri = await open.device.downloadFile(
+      answer.link.url,
+      savedExportFileName(answer.export, open.timeZone),
+    );
+    await open.device.share(uri, XLSX_MIME_TYPE);
+    return "opened";
+  } catch {
+    open.log("export download failed", { exportId: open.exportId });
+    return "failed";
+  }
+}
+
 /** Rows in the API's order (newest first, all businesses) and how many are unread. */
 export function inboxRows(
   list: readonly ListedNotification[],
   now: Date,
   timeZone: string,
+  exportReads: ExportReads = new Map(),
 ): { rows: InboxRow[]; unreadCount: number } {
   const rows = list.map((n) => ({
     id: n.id,
     businessId: n.businessId,
-    title: rowTitle(n),
-    subtitle: n.businessName,
+    ...(n.category === "export_ready"
+      ? exportWords(n, n.exportId === null ? undefined : exportReads.get(n.exportId))
+      : { title: rowTitle(n), subtitle: n.businessName }),
     time: timeWords(n.createdAt, now, timeZone),
     unread: n.readAt === null,
     notification: n,
