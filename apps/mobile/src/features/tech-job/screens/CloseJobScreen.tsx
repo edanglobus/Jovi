@@ -326,7 +326,7 @@ function Check({
         />
         <Row label={t("close.paidToRow")} value={t(`close.paidTo.${form.paidTo}`)} />
       </View>
-      {hasPhotoRow("done") ? <PhotoStep photo={photo} preview={preview} /> : null}
+      <PhotoStep photo={photo} preview={preview} />
     </>
   );
 }

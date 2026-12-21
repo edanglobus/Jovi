@@ -3,7 +3,7 @@
 // move or photo of the job still waits, else it is saved behind them (F15).
 // Spec: agent-os/specs/2026-12-21-0230-close-photo
 import type { ApiResult, JobClose } from "@jovi/shared";
-import type { PhotoDevice } from "../photos";
+import { type PhotoDevice, type PhotoErrorCode, photoErrorCodes } from "../photos";
 import type { CloseBody } from "./close-form";
 import {
   type ActionQueue,
@@ -41,7 +41,10 @@ export async function sendCloseInOrder(
   const { key, businessId, jobId, body, photo } = close;
   if (photo) {
     const { device } = deps;
-    if (!device) return { kind: "failed", error: { code: "photo_needs_update", message: "" } };
+    if (!device) {
+      const message = "This build can't keep photos";
+      return { kind: "failed", error: { code: "photo_needs_update", message } };
+    }
     const listed = await queuePhoto(photo, { businessId, jobId }, { queue: deps.queue, device });
     if (!listed.ok) return { kind: "failed", error: listed.error };
     await deps.rounds.run();
@@ -55,4 +58,11 @@ export async function sendCloseInOrder(
   }
   const answer = await deps.send(body, key);
   return closeOrSave(answer, { key, businessId, jobId, body }, deps.queue);
+}
+
+/** The photo code the step shows after a close sent with a photo failed on it; null otherwise. */
+export function lostPhotoCode(sentPhoto: boolean, outcome: SendOutcome): PhotoErrorCode | null {
+  if (!sentPhoto || outcome.kind !== "failed") return null;
+  const { code } = outcome.error;
+  return (photoErrorCodes as readonly string[]).includes(code) ? (code as PhotoErrorCode) : null;
 }

@@ -13,4 +13,6 @@ export interface PhotoPicker {
   take(): Promise<PickAnswer>;
   /** Opens the photo list for one photo. */
   choose(): Promise<PickAnswer>;
+  /** Deletes the copy a pick answered with (it may hold GPS data); never any other file. */
+  discard(uri: string): Promise<void>;
 }

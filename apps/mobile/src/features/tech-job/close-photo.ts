@@ -67,7 +67,9 @@ export async function pickClosePhoto(
   try {
     answer = await (from === "take" ? picker.take() : picker.choose());
   } catch {
-    answer = { kind: "canceled" };
+    // The camera or photo list failed (not a cancel): the tech sees it and can try again.
+    await dropKept(state, device);
+    return failed("photo_unreadable");
   }
   if (answer.kind === "canceled") return state;
   if (answer.kind === "no_permission") {
@@ -78,6 +80,8 @@ export async function pickClosePhoto(
     { sourceUri: answer.uri, width: answer.width, height: answer.height },
     { device, randomBytes: deps.randomBytes },
   );
+  // The picker's copy is the raw photo, maybe with GPS data: only the cleaned one stays.
+  await picker.discard(answer.uri).catch(() => undefined);
   await dropKept(state, device);
   if (!kept.ok) return failed(kept.error.code);
   const { uri, attachmentId, sizeBytes, sha256, mimeType } = kept.value;

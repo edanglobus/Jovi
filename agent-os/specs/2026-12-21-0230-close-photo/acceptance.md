@@ -14,6 +14,8 @@ design 251:8834, 251:8904, 251:8965.
 - [ ] Given camera or photo access is refused, when the tech picks, then the step shows `photo_no_permission` and the job can still close without a photo
 - [ ] Given a build without the photo picker, when the tech picks, then the step shows `photo_needs_update`
 - [ ] Given the picked photo is too big or can't be read, when it is prepared, then the step shows `photo_too_big` or `photo_unreadable` and nothing is kept
+- [ ] Given a photo is picked, when it is kept or can't be kept, then the picker's copy is deleted (it may hold the place it was taken)
+- [ ] Given the camera or the photo list fails, when the tech picks, then the step shows `photo_unreadable` and the old kept file is deleted
 - [ ] Given a kept photo of 194,560 bytes, when its line is shown, then it reads "Tap to see it · 190 KB"
 
 ## One photo per close
@@ -32,6 +34,11 @@ design 251:8834, 251:8904, 251:8965.
 - [ ] Given a photo of this job still waits in the action list, when a close is sent, then the close is saved behind it, not sent first
 - [ ] Given the photo is set aside as not sent, when the round ends, then the close is sent and the photo shows in OutboxBar as not sent
 - [ ] Given no photo was added, when the tech closes the job, then the close is sent exactly as before
+
+## Photo lost at close
+
+- [ ] Given a build without the shrinker, when the tech closes with a photo, then the answer is `photo_needs_update` with a plain message and the step shows that code
+- [ ] Given the close answer is not a photo error, or no photo was sent, when the step is told, then no photo code shows
 
 ## Offline
 

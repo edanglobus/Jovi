@@ -141,20 +141,32 @@ function fakePhone() {
 
 type PickAnswer = Awaited<ReturnType<PhotoPicker["take"]>>;
 
-/** A fake picker: each pick answers the next given answer; the source is recorded. */
-function fakePicker(...answers: PickAnswer[]) {
+/**
+ * A fake picker: each pick answers the next given answer (an Error is thrown); the source and
+ * the discarded copies are recorded.
+ */
+function fakePicker(...answers: (PickAnswer | Error)[]) {
   const asked: ("take" | "choose")[] = [];
+  const discarded: string[] = [];
+  const next = async () => {
+    const answer = answers.shift() ?? { kind: "canceled" };
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
   const picker: PhotoPicker = {
     take: async () => {
       asked.push("take");
-      return answers.shift() ?? { kind: "canceled" };
+      return next();
     },
     choose: async () => {
       asked.push("choose");
-      return answers.shift() ?? { kind: "canceled" };
+      return next();
+    },
+    discard: async (uri) => {
+      discarded.push(uri);
     },
   };
-  return { picker, asked };
+  return { picker, asked, discarded };
 }
 
 const picked = (uri = "file:///picker/door.jpg"): PickAnswer => ({
@@ -372,6 +384,44 @@ describe("pick", () => {
     expect(s.phone.kept).toEqual([]);
   });
 
+  it("Given a photo is picked, when it is kept or can't be kept, then the picker's copy is deleted (it may hold the place it was taken)", async () => {
+    const s = setup();
+    const { pickClosePhoto, noPhoto } = await closePhoto();
+    const { picker, discarded } = fakePicker(
+      picked("file:///cache/ImagePicker/a.jpg"),
+      picked("file:///cache/ImagePicker/b.jpg"),
+    );
+    const deps = { picker, device: s.device, randomBytes: s.randomBytes };
+
+    const kept = await pickClosePhoto(noPhoto, "take", deps);
+    s.phone.unreadable = true;
+    const notKept = await pickClosePhoto(kept, "choose", deps);
+
+    expect(kept.kind).toBe("added");
+    expect(notKept).toEqual({ kind: "failed", code: "photo_unreadable" });
+    expect(discarded).toEqual([
+      "file:///cache/ImagePicker/a.jpg",
+      "file:///cache/ImagePicker/b.jpg",
+    ]);
+  });
+
+  it("Given the camera or the photo list fails, when the tech picks, then the step shows `photo_unreadable` and the old kept file is deleted", async () => {
+    const s = setup();
+    const { pickClosePhoto } = await closePhoto();
+    const added = await addPhoto(s);
+    if (added.kind !== "added") throw new Error("not added");
+    const { picker } = fakePicker(new Error("camera failed"));
+
+    const state = await pickClosePhoto(added, "take", {
+      picker,
+      device: s.device,
+      randomBytes: s.randomBytes,
+    });
+
+    expect(state).toEqual({ kind: "failed", code: "photo_unreadable" });
+    expect(s.phone.files.has(added.uri)).toBe(false);
+  });
+
   it('Given a kept photo of 194,560 bytes, when its line is shown, then it reads "Tap to see it · 190 KB"', async () => {
     const { photoLine } = await closePhoto();
 
@@ -520,6 +570,37 @@ describe("close with a photo", () => {
     expect(outcome).toEqual({ kind: "closed", close });
     expect(s.files.calls).toEqual(["close:close-key-1"]);
     expect(await s.queue.list()).toEqual([]);
+  });
+});
+
+describe("photo lost at close", () => {
+  it("Given a build without the shrinker, when the tech closes with a photo, then the answer is `photo_needs_update` with a plain message and the step shows that code", async () => {
+    const s = setup();
+    const { sendCloseInOrder, lostPhotoCode } = await closeOrder();
+    const added = await addPhoto(s);
+    if (added.kind !== "added") throw new Error("not added");
+
+    const outcome = await sendCloseInOrder(
+      { key: "close-key-1", businessId: BUSINESS_A, jobId: JOB, body: closeBody, photo: added },
+      { queue: s.queue, rounds: s.rounds, send: s.send, device: null },
+    );
+
+    expect(outcome).toMatchObject({ kind: "failed", error: { code: "photo_needs_update" } });
+    if (outcome.kind !== "failed") throw new Error("not failed");
+    expect(outcome.error.message).not.toBe("");
+    expect(lostPhotoCode(true, outcome)).toBe("photo_needs_update");
+  });
+
+  it("Given the close answer is not a photo error, or no photo was sent, when the step is told, then no photo code shows", async () => {
+    const { lostPhotoCode } = await closeOrder();
+    const notSaved = { kind: "failed" as const, error: { code: "photo_not_saved", message: "x" } };
+
+    expect(lostPhotoCode(true, notSaved)).toBe("photo_not_saved");
+    expect(lostPhotoCode(false, notSaved)).toBeNull();
+    expect(
+      lostPhotoCode(true, { kind: "failed", error: { code: "internal_error", message: "" } }),
+    ).toBeNull();
+    expect(lostPhotoCode(true, { kind: "saved" })).toBeNull();
   });
 });
 

@@ -7,8 +7,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../auth";
+import type { PhotoErrorCode } from "../../photos";
 import { type CloseBody, closeKey, type SentClose } from "../close-form";
-import { sendCloseInOrder } from "../close-order";
+import { lostPhotoCode, sendCloseInOrder } from "../close-order";
 import { type Round, type SendOutcome, waitingFor } from "../close-outbox";
 import type { AddedPhoto } from "../close-photo";
 import { closeOutcome } from "../close-send";
@@ -19,8 +20,8 @@ export interface CloseSend {
   body: CloseBody;
   /** The kept close photo, the first time this close is sent with it (B67). */
   photo: AddedPhoto | null;
-  /** The photo could not be listed: its kept file is gone. */
-  onPhotoLost?: () => void;
+  /** The close failed on its photo (not listed, or the build can't keep photos). */
+  onPhotoLost?: (code: PhotoErrorCode) => void;
 }
 
 export function useCloseJob(businessId: string, jobId: string) {
@@ -57,9 +58,8 @@ export function useCloseJob(businessId: string, jobId: string) {
             },
           )
         : closeOutcome(await sendNow(body, key));
-      if (photo && result.kind === "failed" && result.error.code.startsWith("photo_")) {
-        onPhotoLost?.();
-      }
+      const lost = lostPhotoCode(photo !== null, result);
+      if (lost) onPhotoLost?.(lost);
       setOutcome(result);
       // Closed or changed: the job screen below must read the job again (gone once closed).
       if (result.kind === "closed" || result.kind === "changed") {

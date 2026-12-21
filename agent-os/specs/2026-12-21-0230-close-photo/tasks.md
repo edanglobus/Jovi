@@ -8,9 +8,9 @@ Every line traces to product spec F4 (close has a photo), F15 (photos offline, s
 `shape.md` "Decisions" are small and reversible.
 
 - [x] 1. Save spec documentation
-- [x] 2. Write failing tests from `acceptance.md` (red): `close-photo.test.ts`,
-      `photo-picker.test.ts`, `save-photo` split, `pendingPhoto` and the close order in
-      `photo-outbox.test.ts` / `close-outbox.test.ts`
+- [x] 2. Write failing tests from `acceptance.md` (red), all in `tech-job/close-photo.test.ts`:
+      pick (fake `PhotoPicker`, through `keepPhoto`), the close order (through `queuePhoto`),
+      `pendingPhoto`
 - [x] 3. `features/photos`: `PhotoPicker` port, fake, expo adapter (`npx expo install
 expo-image-picker`, `app.json` plugin permission text), door exports
 - [x] 4. `tech-job`: `close-photo.ts`, `keepPhoto` / `queuePhoto`, `pendingPhoto`

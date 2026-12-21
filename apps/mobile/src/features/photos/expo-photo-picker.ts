@@ -3,11 +3,16 @@
 // Not unit tested (vitest is pure TS), like expo-photo-device. Loaded lazily: an app built before
 // expo-image-picker has no native module and must not crash.
 import { requireOptionalNativeModule } from "expo";
+import type * as ExpoFileSystem from "expo-file-system";
 import type * as ExpoImagePicker from "expo-image-picker";
 import type { PhotoPicker, PickAnswer } from "./photo-picker";
+import { createShrunkFiles } from "./shrunk-files";
 
 function adapter(): PhotoPicker {
   const ImagePicker = require("expo-image-picker") as typeof ExpoImagePicker;
+  const { File } = require("expo-file-system") as typeof ExpoFileSystem;
+  // The picker's cache copies, as the shrinker's: only a uri it answered may be deleted.
+  const copies = createShrunkFiles();
   const options: ExpoImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],
     allowsMultipleSelection: false,
@@ -17,7 +22,7 @@ function adapter(): PhotoPicker {
   const answerOf = (result: ExpoImagePicker.ImagePickerResult): PickAnswer => {
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return { kind: "canceled" };
-    return { kind: "picked", uri: asset.uri, width: asset.width, height: asset.height };
+    return { kind: "picked", uri: copies.add(asset.uri), width: asset.width, height: asset.height };
   };
   return {
     async take() {
@@ -29,6 +34,11 @@ function adapter(): PhotoPicker {
       const access = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!access.granted) return { kind: "no_permission" };
       return answerOf(await ImagePicker.launchImageLibraryAsync(options));
+    },
+    async discard(uri) {
+      if (!copies.take(uri)) return;
+      const file = new File(uri);
+      if (file.exists) file.delete();
     },
   };
 }

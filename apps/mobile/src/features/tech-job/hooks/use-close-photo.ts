@@ -3,7 +3,7 @@
 // to the action list. Rules live in ../close-photo.ts. Spec: agent-os/specs/2026-12-21-0230-close-photo
 import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { photoPickerFor } from "../../photos";
+import { type PhotoErrorCode, photoPickerFor } from "../../photos";
 import {
   type AddedPhoto,
   type ClosePhotoState,
@@ -25,8 +25,12 @@ export function useClosePhoto() {
   const latest = useRef({ state, listed, device });
   latest.current = { state, listed, device };
 
+  // False once the screen is gone: a pick still running then deletes what it kept.
+  const shown = useRef(true);
+
   useEffect(
     () => () => {
+      shown.current = false;
       const last = latest.current;
       if (!last.listed) void leaveClosePhoto(last.state, last.device);
     },
@@ -37,7 +41,17 @@ export function useClosePhoto() {
     async (from: PhotoSource) => {
       const before = latest.current.state;
       setState({ kind: "working" });
-      setState(await pickClosePhoto(before, from, { picker, device, randomBytes: getRandomBytes }));
+      const next = await pickClosePhoto(before, from, {
+        picker,
+        device,
+        randomBytes: getRandomBytes,
+      });
+      // The leave cleanup saw only "working": this pick's photo (or the old one) goes now.
+      if (!shown.current) {
+        void leaveClosePhoto(next, device);
+        return;
+      }
+      setState(next);
     },
     [picker, device],
   );
@@ -55,11 +69,11 @@ export function useClosePhoto() {
     return now;
   }, []);
 
-  /** The close could not list the photo (its kept file is gone): the step shows why. */
-  const lost = useCallback(() => {
+  /** The close failed on the photo: the step shows why. */
+  const lost = useCallback((code: PhotoErrorCode) => {
     latest.current.listed = false;
     setListed(false);
-    setState({ kind: "failed", code: "photo_not_saved" });
+    setState({ kind: "failed", code });
   }, []);
 
   return { state, listed, pick, remove, takeForClose, lost };
