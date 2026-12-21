@@ -1,6 +1,6 @@
 // Postgres side of InvitesRepo: identity.create_invite and identity.join_invite
-// (migration 20261213200500); pending_invites, resend_invite, cancel_invite (20261215074000). Hashes go as hex text and decode in SQL, so no driver bytea mapping.
-import type { Invite, PendingInvite } from "@jovi/shared";
+// (migration 20261213200500, no phone match since B38); preview_invite (B38); pending_invites, resend_invite, cancel_invite (20261215074000). Hashes go as hex text and decode in SQL, so no driver bytea mapping.
+import type { Invite, InvitePreview, PendingInvite } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
@@ -42,6 +42,12 @@ const joinAnswer: z.ZodType<JoinInviteOutcome> = z.discriminatedUnion("outcome",
   z.object({ outcome: z.literal("joined"), business: businessRow }),
   z.object({ outcome: z.enum(["expired", "not_found"]) }),
 ]);
+
+// Only the two names leave this file, whatever else the row holds (#539).
+const previewAnswer = z
+  .object({ business_name: z.string(), invited_name: z.string() })
+  .transform((p): InvitePreview => ({ businessName: p.business_name, invitedName: p.invited_name }))
+  .nullable();
 
 const pendingRow = z
   .object({
@@ -93,6 +99,15 @@ export function createInvitesRepo(db: Db): InvitesRepo {
           [tokenHash],
         );
         return joinAnswer.parse(row?.answer);
+      }),
+    // Before sign in there is no caller: the definer function answers live invites only.
+    preview: (tokenHash) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.preview_invite(decode($1, 'hex')) as answer",
+          [tokenHash],
+        );
+        return previewAnswer.parse(row?.answer ?? null);
       }),
     listPending: (userId, businessId) =>
       db.asCaller(userId, async (query) => {

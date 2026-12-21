@@ -30,7 +30,7 @@ export interface TestDb {
   openDb(maxConnections?: number): Db;
   /** The HTTP app on this database; tokens come from `tokenFor`. */
   app(deps?: Partial<AppDeps>): ReturnType<typeof createApp>;
-  /** Adds a person with a confirmed phone in auth.users; gives their id. */
+  /** Adds a signed-up person: a confirmed phone in auth.users and their identity user (B132, B38 joins need one); gives their id. */
   signUp(phone: string): Promise<string>;
   /** What Supabase would sign now (the real token hook). Stays as it is when data changes later. */
   tokenFor(userId: string): Promise<{ bearer: string; caller: Caller }>;
@@ -203,6 +203,7 @@ export async function startTestDb({ stopBefore }: TestDbOptions = {}): Promise<T
       await admin`
         insert into auth.users (id, phone, phone_confirmed_at)
         values (${id}, ${phone.replace(/^\+/, "")}, now())`;
+      await admin`insert into identity.users (id, phone) values (${id}, ${phone})`;
       return id;
     },
     tokenFor: async (userId) => {

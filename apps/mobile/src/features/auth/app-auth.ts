@@ -23,6 +23,11 @@ export const authClient = supabaseClient ?? unconfiguredAuthClient;
 /** Keeps a session the API minted at sign up or reset (B132); never without Supabase. */
 export const sessionAdopter: SessionAdopter = supabaseClient ?? { adoptSession: async () => false };
 
+/** New claims now, e.g. after joining a business by invite (B38). */
+export const refreshSession = async (): Promise<void> => {
+  await supabaseClient?.refreshSession();
+};
+
 /** This install's one id (B262), sent by Log in and New password (B281). */
 export const deviceId = createDeviceId(deviceStorage, randomUUID);
 

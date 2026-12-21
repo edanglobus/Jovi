@@ -188,6 +188,19 @@ describe("POST /v1/invites/join", () => {
   });
 });
 
+// B38 (spec 2026-12-21-0300-invite-a-tech-phone, Permissions).
+describe("POST /v1/invites permissions (B38)", () => {
+  it("Given a tech, when they call `POST /v1/invites`, then the answer is 403 `permission_denied`", async () => {
+    const { post, db } = setup();
+
+    const response = await post("/v1/invites", invite, "ann");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+});
+
 describe("POST /v1/invites/join rate limit", () => {
   const join = (post: ReturnType<typeof setup>["post"], token: string, ip = "1.1.1.1") =>
     post("/v1/invites/join", { token: TOKEN }, token, { "x-forwarded-for": ip });
@@ -506,5 +519,101 @@ describe("team invite routes: who may call them", () => {
       expect((await errorOf(response)).code).toBe("validation_failed");
     }
     expect(t.db.calls).toEqual([]);
+  });
+});
+
+// B38 invite preview (spec 2026-12-21-0300-invite-a-tech-phone, Preview). Before sign in, the
+// Invitation screen names the business. The token is the proof; an IP limit guards it.
+const PREVIEW_TOKEN = "k".repeat(43);
+
+/**
+ * A database that answers like identity.preview_invite: `{ business_name, invited_name }` for a
+ * live invite, else null. This fake answers more than the screen may show, so the test proves the
+ * route drops phone, percent, inviter and id.
+ */
+function setupPreview(live = true) {
+  const db = createFakeDb((text) => {
+    if (!text.includes("preview_invite")) return [];
+    if (!live) return [{ answer: null }];
+    return [
+      {
+        answer: {
+          id: "0193b6a0-7c00-7000-8000-0000000000f1",
+          business_id: BUSINESS,
+          business_name: "Key Pro",
+          invited_name: "Tia",
+          phone: "+15551234567",
+          tech_percent: 40,
+          inviter_name: "Olive",
+        },
+      },
+    ];
+  });
+  const verifyToken = async (): Promise<Caller> => {
+    throw new Error("preview needs no sign in");
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const preview = (token: string, ip = "1.1.1.1") =>
+    app.request("/auth/invites/preview", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      body: JSON.stringify({ token }),
+    });
+  return { preview, db };
+}
+
+describe("POST /auth/invites/preview", () => {
+  it("Given a live invite token, when the preview is asked, then the answer is the business name and the invited name, and no phone, percent, inviter or invite id", async () => {
+    const { preview, db } = setupPreview();
+
+    const response = await preview(PREVIEW_TOKEN);
+    const text = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(text)).toEqual({ invite: { businessName: "Key Pro", invitedName: "Tia" } });
+    expect(text).not.toMatch(/5551234567|40|Olive|0000000000f1|00000000000a/);
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0]?.params).toEqual([hashInviteToken(PREVIEW_TOKEN)]);
+    expect(db.calls[0]?.params).not.toContain(PREVIEW_TOKEN);
+  });
+
+  it("Given a used, expired, replaced, canceled or unknown token or a deleted business, when the preview is asked, then the answer is one 404 `invite_not_found`", async () => {
+    const { preview } = setupPreview(false);
+
+    const response = await preview(PREVIEW_TOKEN);
+    const error = await errorOf(response);
+
+    expect(response.status).toBe(404);
+    expect(error.code).toBe("invite_not_found");
+    expect(error.message).not.toMatch(/used|expired|replaced|canceled|deleted/i);
+  });
+
+  it("Given 30 preview calls from one IP in 15 minutes, when another comes, then the answer is 429 `rate_limited`", async () => {
+    const { preview, db } = setupPreview();
+    for (let n = 0; n < 30; n++) expect((await preview(PREVIEW_TOKEN)).status).toBe(200);
+    const callsBefore = db.calls.length;
+
+    const refused = await preview(PREVIEW_TOKEN);
+    const elsewhere = await preview(PREVIEW_TOKEN, "2.2.2.2");
+
+    expect(refused.status).toBe(429);
+    expect((await errorOf(refused)).code).toBe("rate_limited");
+    expect(elsewhere.status).toBe(200);
+    expect(db.calls).toHaveLength(callsBefore + 1);
+  });
+
+  it("Given a token shorter than 43 characters, when the preview is asked, then the answer is 400 `validation_failed`", async () => {
+    const { preview, db } = setupPreview();
+
+    const response = await preview("k".repeat(42));
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
   });
 });

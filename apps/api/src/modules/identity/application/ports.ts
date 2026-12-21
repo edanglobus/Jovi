@@ -7,6 +7,7 @@ import type {
   ErasedMember,
   GooglePlace,
   Invite,
+  InvitePreview,
   JobType,
   Member,
   MemberPercent,
@@ -117,6 +118,8 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
+  /** Business name and invited name of a live invite, before sign in; null for any other. */
+  preview(tokenHash: string): Promise<InvitePreview | null>;
   /** Open invites of the business, newest first; expired ones too. */
   listPending(userId: string, businessId: string): Promise<PendingInvite[]>;
   /** Replaces an open invite with a new one for the same phone, with this token hash (hex). */

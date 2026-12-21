@@ -282,7 +282,7 @@ export const joinInvite = defineRoute({
   path: "/v1/invites/join",
   tag: "identity",
   summary:
-    "Join a business with an invite made for the caller's verified phone. Sending it again answers the same business. Refresh the session after it, so the token holds the business",
+    "Join a business with a live invite link: whoever holds the token joins, no phone match (B130 choice 1). Sending it again answers the same business. Refresh the session after it, so the token holds the business",
   access: "signed_in",
   noBusinessCheck: "The caller has no business yet: the invite made for their phone names it",
   body: z.object({
@@ -293,12 +293,12 @@ export const joinInvite = defineRoute({
     {
       status: 404,
       code: "invite_not_found",
-      when: "No invite has this token, or it is for another phone",
+      when: "No invite has this token, its business is deleted, or the caller has no account",
     },
     {
       status: 409,
       code: "invite_expired",
-      when: "The invite is older than 7 days or replaced",
+      when: "The invite is older than 7 days, replaced, canceled or used by another person",
     },
     {
       status: 429,
@@ -564,6 +564,12 @@ export const teamMemberSchema = z.object({
     .int()
     .min(0)
     .describe("Jobs of this business they hold now: accepted, on the way or arrived"),
+  loginEmail: z
+    .string()
+    .nullable()
+    .describe(
+      "The email they log in with (B38, B130 choice 1); null when they have no email login",
+    ),
 });
 
 export type TeamMember = z.infer<typeof teamMemberSchema>;
@@ -1297,6 +1303,7 @@ export const identityRoutes = [
   suggestBusinessPlaces,
   createInvite,
   joinInvite,
+  previewInvite,
   disableMember,
   enableMember,
   leaveBusiness,

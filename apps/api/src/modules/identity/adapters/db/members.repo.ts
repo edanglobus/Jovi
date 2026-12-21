@@ -63,6 +63,7 @@ const teamAnswer = z.array(
       tech_percent: z.int().nullable(),
       percent_in_use: z.int(),
       open_jobs: z.int(),
+      login_email: z.string().nullable(),
     })
     .transform(
       (m): TeamMember => ({
@@ -77,6 +78,7 @@ const teamAnswer = z.array(
         techPercent: m.tech_percent,
         percentInUse: m.percent_in_use,
         openJobs: m.open_jobs,
+        loginEmail: m.login_email,
       }),
     ),
 );

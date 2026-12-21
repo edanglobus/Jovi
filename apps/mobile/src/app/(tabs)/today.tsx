@@ -5,6 +5,7 @@ import { OwnerCalendars, TodaySwitch, type TodayView, todayViews } from "../../f
 import { hasScheduleRow, MyScheduleLink } from "../../features/my-schedule";
 import { JobSentToast, NewJobButton } from "../../features/new-job";
 import { BusinessesLeftOutNotice, TabScreen } from "../../features/shell";
+import { PendingJoin } from "../../features/team";
 import { acceptsJobs, HandBackToast, OutboxBar, TechOffers } from "../../features/tech-job";
 
 // Someone who sees every job gets the board (B20) or the calendar (B23); a tech's offers show
@@ -45,6 +46,7 @@ export default function TodayTab() {
       </TabScreen>
       <JobSentToast />
       <HandBackToast />
+      <PendingJoin />
     </>
   );
 }

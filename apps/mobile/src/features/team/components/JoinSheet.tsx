@@ -1,0 +1,150 @@
+// Join sheet (design 102:2947): "Join {business}?", Role Tech, "Already in" when the person has
+// other businesses, Join this business and Not now. No inviter name or share (#539). Words come
+// from ../join-invite.ts; the join from ../hooks/use-join-invite.ts.
+import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useInvitation, useJoinSheet } from "../hooks/use-join-invite";
+import { inviteTokens, notNow } from "../join-invite";
+
+/** Reads the invite, then shows the sheet. onClose: joined (go to Today) or closed. */
+export function JoinSheet({
+  token,
+  onClose,
+}: {
+  token: string;
+  onClose: (joined: boolean) => void;
+}) {
+  const { load, view, retry } = useInvitation(token);
+  const close = () => {
+    notNow(inviteTokens);
+    onClose(false);
+  };
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={close}>
+      <Pressable accessibilityRole="button" style={styles.shade} onPress={close} />
+      <View style={styles.sheet}>
+        <ScrollView contentContainerStyle={styles.content}>
+          {load.status === "loaded" ? (
+            <Loaded
+              token={token}
+              businessName={load.businessName}
+              onJoined={() => {
+                inviteTokens.clear();
+                onClose(true);
+              }}
+              onNotNow={close}
+            />
+          ) : view.kind === "loading" ? (
+            <StateCard inline tone="neutral" title={view.title} />
+          ) : view.kind === "gone" ? (
+            <StateCard
+              inline
+              tone="danger"
+              title={view.title}
+              action={{ label: view.action, onPress: close }}
+            />
+          ) : view.kind === "loaded" ? null : (
+            <StateCard
+              inline
+              tone={view.kind === "offline" ? "warning" : "danger"}
+              title={view.title}
+              body={view.body}
+              action={{ label: view.action, onPress: retry }}
+            />
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function Loaded({
+  token,
+  businessName,
+  onJoined,
+  onNotNow,
+}: {
+  token: string;
+  businessName: string;
+  onJoined: () => void;
+  onNotNow: () => void;
+}) {
+  const sheet = useJoinSheet(token, businessName);
+  const { view, outcome } = sheet;
+  const join = async () => {
+    const done = await sheet.join();
+    if (done?.kind === "joined") onJoined();
+  };
+  return (
+    <>
+      <View style={styles.top}>
+        <View style={styles.tile}>
+          <Text style={styles.tileText}>{view.initials}</Text>
+        </View>
+        <Text style={styles.eyebrow}>{view.eyebrow}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {view.title}
+        </Text>
+        <Text style={styles.body}>{view.body}</Text>
+      </View>
+      <View style={styles.rows}>
+        {view.rows.map((row, i) => (
+          <View key={row.label} style={[styles.row, i > 0 && styles.line]}>
+            <Text style={styles.rowLabel}>{row.label}</Text>
+            <Text style={styles.rowValue}>{row.value}</Text>
+          </View>
+        ))}
+      </View>
+      {outcome && outcome.kind !== "joined" ? (
+        <StateCard
+          inline
+          tone={outcome.kind === "offline" ? "warning" : "danger"}
+          title={outcome.text}
+        />
+      ) : null}
+      <Button
+        variant="accent"
+        label={view.join}
+        loading={sheet.joining}
+        disabled={outcome?.kind === "gone"}
+        onPress={() => void join()}
+      />
+      <Button variant="ghost" label={view.notNow} onPress={onNotNow} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  shade: { flex: 1 },
+  sheet: {
+    maxHeight: "85%",
+    borderTopStartRadius: radius.xl,
+    borderTopEndRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+  },
+  content: { gap: space.lg, padding: space.xl },
+  top: { alignItems: "center", gap: space.sm },
+  tile: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.ink,
+  },
+  tileText: { ...textStyles.title2, color: colors.surface },
+  eyebrow: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.title2, color: colors.ink, textAlign: "center" },
+  body: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
+  rows: {
+    borderRadius: radius.lg,
+    backgroundColor: colors.background,
+    paddingHorizontal: space.lg,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
+  line: { borderTopWidth: 1, borderTopColor: colors.separator },
+  rowLabel: { ...textStyles.body, color: colors.inkMuted, flex: 1 },
+  rowValue: { ...textStyles.body, color: colors.ink, flexShrink: 1 },
+});

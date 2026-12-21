@@ -69,7 +69,7 @@ the proof; the invite binds to the first account that uses it.
 
 New feature folder `apps/mobile/src/features/team` (door `index.ts`); screens thin, logic in `.ts`.
 
-**Invite a tech** (`252:9095`), route `app/team/invite.tsx`:
+**Invite a tech** (`252:9095`), route `app/team/invite/[businessId].tsx` (like `job-types/[businessId]`):
 
 - "Team · {business}", title "Invite a tech", Cancel. Name, Mobile phone (`toE164`, like the web
   `checkInvite`), Tech share: "Business default {n}%" (from `getBusinessSplit`) or "Custom for

@@ -24,7 +24,7 @@ const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const TECH_FIRST = "0193b6a0-7c00-7000-8000-000000000001";
 const OWNER = ["team.manage", "business.manage", "job.view_all"] as const;
 const TOKEN = "k7Qx9-invite-token";
-const LINK = `jovi://join?token=${TOKEN}`;
+const LINK = `jovi://join#t=${TOKEN}`;
 
 type Input = {
   query?: { businessId: string };
@@ -68,6 +68,7 @@ const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   techPercent: 40,
   percentInUse: 40,
   openJobs: 0,
+  loginEmail: null,
   ...parts,
 });
 
