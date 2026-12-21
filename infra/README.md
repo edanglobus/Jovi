@@ -78,7 +78,12 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    terraform init -migrate-state -backend-config=../envs/bootstrap.gcs.tfbackend
    ```
 
-   On another computer or later: `terraform init -backend-config=../envs/bootstrap.gcs.tfbackend`.
+   On another computer or later, from this folder:
+
+   ```bash
+   gcloud storage cp gs://<prod project>-bootstrap-state/bootstrap/terraform.tfvars .
+   terraform init -backend-config=../envs/bootstrap.gcs.tfbackend
+   ```
 
    Set `budget_currency` to your billing account's currency (`gcloud billing accounts describe
    <id>` shows it). Budgets in another currency fail with "invalid argument".
@@ -96,6 +101,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Terraform saves the state to the bucket on every change and the bucket keeps the last 20 older
    versions. `terraform.tfvars` is git-ignored: after changing it, copy it there too
    (`gcloud storage cp terraform.tfvars gs://<prod project>-bootstrap-state/bootstrap/`).
+   The bucket is private and no CI identity is granted access on it, but the prod `tf-apply` identity
+   can still reach it through `roles/storage.admin` on the prod project.
 
 2. **Fill the env files** from the outputs: project ids and `github_wif_pool` in
    `envs/<env>.tfvars`, bucket names in `envs/<env>.gcs.tfbackend`, your Supabase org slug.

@@ -80,7 +80,8 @@ resource "google_billing_budget" "env" {
   display_name    = "jovi-${each.key} monthly"
 
   budget_filter {
-    projects = ["projects/${each.value.project_id}"]
+    # By number: Google stores it that way, so the id would show as a change on every plan.
+    projects = ["projects/${var.create_projects ? google_project.env[each.key].number : each.value.project_id}"]
   }
 
   amount {
