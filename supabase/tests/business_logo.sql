@@ -4,7 +4,7 @@
 -- Spec: agent-os/specs/2026-12-21-0730-business-logo
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000148' || tag)::uuid
@@ -281,6 +281,49 @@ select results_eq(
            files.logo_target(pg_temp.id('00b'), pg_temp.id('c01'))$$,
   format($$values (%L::text, null::text, null::text)$$, pg_temp.path('00a', 'c01')),
   'Given files.logo_target, when it is asked for the ready logo, a replaced logo or a logo of another business, then only the ready one answers its path'
+);
+
+-- Two finishes in one business (review of PR 573): c10 then c11, both pending with a file. The
+-- later one replaces the earlier one; the one-ready index never trips.
+insert into files.business_logos (id, business_id, file_name, mime_type, size_bytes, status,
+                                  uploaded_by) values
+  (pg_temp.id('c10'), pg_temp.id('00a'), 'key-pro-10.png', 'image/png', 1000, 'pending', pg_temp.id('a00')),
+  (pg_temp.id('c11'), pg_temp.id('00a'), 'key-pro-11.png', 'image/png', 1000, 'pending', pg_temp.id('a00'));
+insert into storage.objects (bucket_id, name, owner, metadata) values
+  ('logos', pg_temp.path('00a', 'c10'), pg_temp.id('a00'), '{"size": 1000, "mimetype": "image/png"}'),
+  ('logos', pg_temp.path('00a', 'c11'), pg_temp.id('a00'), '{"size": 1000, "mimetype": "image/png"}');
+grant usage on schema extensions to jovi_api;
+create temp table finishes (name text, answer jsonb);
+grant insert, select on finishes to jovi_api;
+create function pg_temp.as_api(person uuid) returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  execute 'set local role jovi_api';
+end
+$$;
+select pg_temp.as_api(pg_temp.id('a00'));
+insert into finishes values ('first', files.finish_logo(pg_temp.id('00a'), pg_temp.id('c10')));
+insert into finishes values ('second', files.finish_logo(pg_temp.id('00a'), pg_temp.id('c11')));
+reset role;
+select results_eq(
+  $$select (select string_agg(answer ->> 'outcome', ',' order by name) from finishes),
+           (select array_agg(id order by id) from files.business_logos
+             where business_id = pg_temp.id('00a') and status = 'ready'),
+           (select status from files.business_logos where id = pg_temp.id('c10'))$$,
+  format($$values ('finished,finished', array[%L::uuid], 'replaced')$$, pg_temp.id('c11')),
+  'Given two pending logos of one business, when both are finished one after the other, then both finish and only the later one is ready'
+);
+-- A second connection is needed to race two finishes; here we check finish holds the
+-- business's logo lock until commit, so a second finish would wait and then replace this one.
+select ok(
+  (select exists (
+     select 1 from pg_locks l,
+            pg_catalog.hashtextextended('files.logo:' || pg_temp.id('00a'), 0) k
+      where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.objsubid = 1
+        and l.classid::bigint = (k >> 32) & 4294967295 and l.objid::bigint = k & 4294967295)),
+  'Given two finishes in one business at once, when the first runs, then it holds the business''s logo lock until commit'
 );
 
 select * from finish();

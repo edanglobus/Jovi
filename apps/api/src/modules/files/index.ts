@@ -1,6 +1,6 @@
 // Module: files. Job files (photos, receipts) and the business logo (B148) kept in Supabase
-// Storage: the row, live rights and short signed links; the bytes never pass through the API. Publishes no events yet. Runs
-// the nightly files.clean_storage queue item (B174).
+// Storage: the row, live rights and short signed links; the bytes never pass through the API.
+// Publishes no events yet. Runs the nightly files.clean_storage queue item (B174).
 // This file is the only public door into the module. Other modules import from here only.
 import { z } from "zod";
 import type { FileStorage, LogoReader, StorageRemover } from "../../integrations/storage";

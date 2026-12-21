@@ -89,6 +89,7 @@ begin
                                     uploaded_by)
   values (start_logo.id, start_logo.business, start_logo.file_name, start_logo.mime,
           start_logo.size, caller)
+  -- A retry keeps the first name; finish takes size and type from Storage, not from here.
   on conflict do nothing;
 
   select l.* into saved from files.business_logos l where l.id = start_logo.id;
@@ -113,6 +114,10 @@ begin
   if not platform.can(finish_logo.business, 'business.manage') then
     return jsonb_build_object('outcome', 'not_found');
   end if;
+  -- Two finishes in one business at once: the second waits here, then replaces the first, so
+  -- the one-ready index never trips.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('files.logo:' || finish_logo.business, 0));
   select l.* into saved from files.business_logos l
    where l.id = finish_logo.id and l.business_id = finish_logo.business
      and l.uploaded_by = auth.uid()
