@@ -551,6 +551,44 @@ export const listMembers = defineRoute({
   errors: [teamNotFound],
 });
 
+// Past members (B305, Edan #517): techs who left on their own, so the owner can erase them too.
+// Spec: agent-os/specs/2026-12-21-0026-web-past-members-erase
+
+/** A tech whose newest membership ended by leaving (B116), never one an owner turned off. */
+export const pastMemberSchema = z.object({
+  userId: z.uuid(),
+  name: z
+    .string()
+    .nullable()
+    .describe("null when erased in this business (a removed person) or never gave a name"),
+  phone: z
+    .string()
+    .nullable()
+    .describe("Contact phone, E.164; null when erased in this business or none given"),
+  leftAt: z.iso.datetime().describe("When they left"),
+  jobs: z.int().min(0).describe("Jobs of this business they still hold, any status"),
+  erasedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("Their data here was erased after they left; null: not erased yet"),
+});
+
+export type PastMember = z.infer<typeof pastMemberSchema>;
+
+export const listPastMembers = defineRoute({
+  id: "listPastMembers",
+  method: "get",
+  path: "/v1/past-members",
+  tag: "identity",
+  summary:
+    "Techs who left the business on their own, unpaged, newest left first, so the owner can erase their data on request. Erased ones stay listed with no name or phone. Never those who manage the business, those still on the team, or one erased while turned off",
+  access: "team.erase",
+  revalidate: "no-store",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ pastMembers: z.array(pastMemberSchema) }) },
+  errors: [teamNotFound],
+});
+
 /** An invite not used, canceled or replaced yet. An expired one stays until resent or canceled. */
 export const pendingInviteSchema = z.object({
   id: z.uuid(),
