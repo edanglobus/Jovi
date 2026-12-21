@@ -284,7 +284,9 @@ Decisions made while writing the contract (all inside the approved choices):
   same 202 and no code, and the request still counts. On confirm the address is checked free
   again in the same transaction (else `code_invalid`), the old address gets a "your login email
   changed" notice through the email port (a failed notice is logged, not an error)
-- **Supabase direct path**: a trigger on `auth.users` refuses a non-empty `encrypted_password`
+- **Supabase direct path**: a trigger on `auth.users` refuses a non-empty `encrypted_password`.
+  Fix 2026-12-21 (`20261221210000_blank_auth_password_on_create`): hosted GoTrue writes a random
+  hash on every new user, so on insert the trigger blanks it; an update to a non-empty value is refused
 - Login events: method `password` in `audit.login_events`, with the device HMAC (B262)
 
 Built (2026-12-19): migrations `20261219210000_password_login`,
