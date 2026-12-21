@@ -335,6 +335,19 @@ begin
   end if;
 end
 $$;
+-- messaging.receipt_sends (B319): one receipt sent mark per done job; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.receipt_sends') is not null then
+    execute $q$insert into messaging.receipt_sends (business_id, job_id, sent_at)
+               select j.business_id, j.id, now() from jobs.jobs j
+                where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+               on conflict do nothing$q$;
+  end if;
+end
+$$;
 -- messaging.evening_summaries (B294): one sent day per business; no role reads it, only
 -- definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -644,7 +657,7 @@ select is(
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.email_context(uuid,text)', 'messaging.evening_summary(uuid,date)',
-        'messaging.mark_read(uuid)',
+        'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
         'messaging.quiet_hours_of(uuid)',

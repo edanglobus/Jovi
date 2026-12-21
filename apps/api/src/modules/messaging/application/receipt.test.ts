@@ -120,15 +120,20 @@ function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
   dbFails = false,
+  markFails = false,
   logoUrl = fakeLogoUrl,
 }: {
   facts?: Record<string, unknown>;
   emailFails?: EmailFailReason;
   dbFails?: boolean;
+  /** B319: saving the receipt sent mark fails (messaging.mark_receipt_sent). */
+  markFails?: boolean;
   /** B148: the files module's logoUrl door; null when the logo reader is `off`. */
   logoUrl?: (businessId: string, logoId: string) => string | null;
 } = {}) {
   let claimed: unknown[] = [];
+  /** B319: the order of sends and marks, to read that the mark comes after the send. */
+  const steps: string[] = [];
   const db = createFakeDb((text) => {
     if (text.includes("claim_events")) {
       const rows = claimed;
@@ -140,12 +145,18 @@ function setup({
       if (dbFails) throw new Error("db down");
       return [{ answer: facts }];
     }
+    if (text.includes("mark_receipt_sent")) {
+      if (markFails) throw new Error("db down");
+      steps.push("mark");
+      return [{}];
+    }
     return [];
   });
   const sent: SentEmail[] = [];
   const email = outsideTransaction("email", {
     async send(message: SentEmail) {
       if (emailFails) throw emailSendFailed(emailFails);
+      steps.push("send");
       sent.push(structuredClone(message));
       return { providerMessageId: `fake-${sent.length}` };
     },
@@ -182,7 +193,9 @@ function setup({
   const marked = (step: "event_delivered" | "event_failed") =>
     db.calls.filter((call) => call.text.includes(step)).length;
   const factCalls = () => db.calls.filter((call) => call.text.includes("receipt_email"));
-  return { sent, lines, reporter, bus, deliver, marked, factCalls };
+  /** B319: the calls that save the receipt sent mark. */
+  const markCalls = () => db.calls.filter((call) => call.text.includes("mark_receipt_sent"));
+  return { sent, lines, reporter, bus, deliver, marked, factCalls, markCalls, steps };
 }
 
 const RECEIPT_PREFIX = `${PUBLIC_API_URL}/r/`;
@@ -539,5 +552,114 @@ describe("The receipt email logo (B148)", () => {
     await deliver();
 
     expect(JSON.stringify(lines)).not.toContain("/logo/");
+  });
+});
+
+// B319: the JobDone listener saves a "receipt sent" mark after the email goes out, so Past job's
+// Timeline can read "Closed · receipt sent". Assumed door (the builder writes it):
+// ReceiptRepo.markSent runs `select messaging.mark_receipt_sent($1, $2)` with [businessId, jobId]
+// and no caller. That one row per job keeps the first time is checked on the real database
+// (receipt.repo.db.test.ts, supabase/tests/receipt_sent_mark.sql).
+// Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark
+describe("The receipt sent mark (B319)", () => {
+  it("Given a done job whose customer gave an email, when the JobDone listener sends the receipt, then the job is marked receipt sent after the send", async () => {
+    const { deliver, sent, markCalls, steps, marked } = setup();
+
+    await deliver();
+
+    expect(sent).toHaveLength(1);
+    expect(markCalls()).toHaveLength(1);
+    expect(markCalls()[0]).toMatchObject({ userId: "system", params: [BUSINESS, JOB] });
+    expect(steps).toEqual(["send", "mark"]);
+    expect(marked("event_delivered")).toBe(1);
+  });
+
+  it("Given a done job whose customer gave no email, when the listener runs, then no receipt sent mark is saved", async () => {
+    const { deliver, sent, markCalls, factCalls, marked } = setup({ facts: skipped("no_email") });
+
+    await deliver();
+
+    expect(factCalls()).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+    expect(markCalls()).toHaveLength(0);
+    expect(marked("event_delivered")).toBe(1);
+  });
+
+  it("Given a suppressed (unsubscribed) address, when the listener sends the receipt, then the job is marked receipt sent (a receipt still goes out)", async () => {
+    const { deliver, sent, markCalls, steps } = setup({ facts: sendFacts({ suppressed: true }) });
+
+    await deliver();
+
+    expect(sent).toHaveLength(1);
+    expect(markCalls()).toHaveLength(1);
+    expect(markCalls()[0]?.params).toEqual([BUSINESS, JOB]);
+    expect(steps).toEqual(["send", "mark"]);
+  });
+
+  it.each(["rejected", "not_allowed"] as const)(
+    "Given the provider refuses the send for good (not retried, %s), when the listener runs, then no receipt sent mark is saved",
+    async (reason) => {
+      const { bus, markCalls, factCalls } = setup({ emailFails: reason });
+
+      const run = bus.publish(jobDone());
+
+      await expect(run).resolves.toBeUndefined();
+      expect(factCalls()).toHaveLength(1);
+      expect(markCalls()).toHaveLength(0);
+    },
+  );
+
+  it("Given the provider is unavailable, when the listener runs, then no mark is saved and the listener throws so the outbox retries", async () => {
+    const { bus, deliver, markCalls, marked, factCalls } = setup({ emailFails: "unavailable" });
+
+    const run = bus.publish(jobDone());
+    await expect(run).rejects.toMatchObject({ name: "EmailSendFailed", reason: "unavailable" });
+    await deliver();
+
+    expect(factCalls()).toHaveLength(2);
+    expect(markCalls()).toHaveLength(0);
+    expect(marked("event_failed")).toBe(1);
+    expect(marked("event_delivered")).toBe(0);
+  });
+
+  it("Given saving the mark fails, when the listener runs, then it throws so the outbox retries", async () => {
+    const { bus, deliver, sent, markCalls, marked } = setup({ markFails: true });
+
+    const run = bus.publish(jobDone());
+    await expect(run).rejects.toThrow("db down");
+    await deliver();
+
+    expect(sent).toHaveLength(2);
+    expect(markCalls()).toHaveLength(2);
+    expect(sent.map((message) => message.idempotencyKey)).toEqual([
+      `receipt-${EVENT}`,
+      `receipt-${EVENT}`,
+    ]);
+    expect(marked("event_failed")).toBe(1);
+    expect(marked("event_delivered")).toBe(0);
+  });
+
+  it("Given the same JobDone twice, when the listener sends both times, then one mark is saved, with the first time", async () => {
+    const { deliver, sent, markCalls, steps } = setup();
+
+    await deliver();
+    await deliver();
+
+    expect(sent).toHaveLength(2);
+    expect(steps).toEqual(["send", "mark", "send", "mark"]);
+    // Both marks name the job, not the event: the database keeps one row, the first time.
+    expect(markCalls().map((call) => call.params)).toEqual([
+      [BUSINESS, JOB],
+      [BUSINESS, JOB],
+    ]);
+  });
+
+  it("Given a mark for a job of business A, when business B's job with the same id is read, then it has no mark", async () => {
+    const { deliver, markCalls } = setup();
+
+    await deliver(jobDone(EVENT, OTHER_BUSINESS_JOB));
+
+    // The mark is saved under the event's business only; the read side is in the db tests.
+    expect(markCalls().map((call) => call.params)).toEqual([[BUSINESS, OTHER_BUSINESS_JOB]]);
   });
 });

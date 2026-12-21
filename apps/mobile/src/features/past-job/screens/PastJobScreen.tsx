@@ -82,7 +82,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           onRetry={link.retry}
         />
         <MoneyCard card={money.card} onRetry={money.retry} />
-        <TimelineCard card={timelineCard(job, timeZone)} />
+        <TimelineCard card={timelineCard(job, timeZone, money.receiptSentAt)} />
       </ScrollView>
       {viewer.open && link.photo && card.kind === "photo" ? (
         <PhotoFullScreen

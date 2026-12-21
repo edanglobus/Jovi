@@ -297,6 +297,7 @@ const money = (parts: Partial<JobMoney> = {}): JobMoney => ({
   partsByBusinessCents: 0,
   techCutCents: 4375,
   businessCutCents: 8125,
+  receiptSentAt: null,
   ...parts,
 });
 
@@ -551,5 +552,69 @@ describe("Past job Timeline card (B316)", () => {
     const cards = pastJobCards({ closePhoto, money: moneyShown });
 
     expect(cards).toEqual(["header", "note", "closePhoto", "money", "timeline"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark (B319), "Phone: Past job Timeline card".
+// Design 73:4165 ("Closed · receipt sent"). Assumed door (the builder writes it):
+//   timelineLines(job, timeZone, receiptSentAt) and timelineCard(job, timeZone, receiptSentAt):
+//   the done line reads "Closed · receipt sent" when receiptSentAt is set, else "Closed"; its
+//   time stays the close time. PastJobScreen passes `money.data?.receiptSentAt ?? null`.
+const RECEIPT_SENT_AT = "2026-11-30T21:26:10.000Z";
+
+/** What the screen passes from the money call: the time, or null while loading or failed. */
+const receiptSentAtOf = (read: ReturnType<typeof moneyRead>) => read.data?.receiptSentAt ?? null;
+
+describe("Past job Timeline card receipt sent (B319)", () => {
+  it('Given a done job whose money answer has `receiptSentAt`, when Past job shows, then the close line reads "Closed · receipt sent" with the close time', () => {
+    const detail = job({ leadSource: "google", timeline: fullTimeline });
+    const read = moneyRead(money({ receiptSentAt: RECEIPT_SENT_AT }));
+
+    const lines = timelineLines(detail, ZONE, receiptSentAtOf(read));
+    const card = timelineCard(detail, ZONE, receiptSentAtOf(read));
+
+    expect(lines.at(-1)).toEqual({ label: "Closed · receipt sent", time: "3:25 PM" });
+    expect(card.lines.at(-1)).toEqual({ label: "Closed · receipt sent", time: "3:25 PM" });
+  });
+
+  it('Given `receiptSentAt` is null, when Past job shows, then the close line reads "Closed"', () => {
+    const detail = job({ leadSource: "google", timeline: fullTimeline });
+    const read = moneyRead(money({ receiptSentAt: null }));
+
+    const lines = timelineLines(detail, ZONE, receiptSentAtOf(read));
+
+    expect(lines.at(-1)).toEqual({ label: "Closed", time: "3:25 PM" });
+  });
+
+  it('Given the money call is loading or failed, when Past job shows, then the close line reads "Closed" and the other lines are as before', () => {
+    const detail = job({ leadSource: "google", timeline: fullTimeline });
+    const before = timelineLines(detail, ZONE);
+    const loading = moneyRead(undefined, { isPending: true });
+    const failed = moneyRead(undefined, { isError: true });
+
+    const whileLoading = timelineLines(detail, ZONE, receiptSentAtOf(loading));
+    const whenFailed = timelineLines(detail, ZONE, receiptSentAtOf(failed));
+
+    for (const lines of [whileLoading, whenFailed]) {
+      expect(lines).toEqual(before);
+      expect(lines.at(-1)).toEqual({ label: "Closed", time: "3:25 PM" });
+    }
+  });
+
+  it("Given `receiptSentAt` is set, when Past job shows, then only the close line changes (created, accepted, on the way, arrived read as before)", () => {
+    const detail = job({ leadSource: "google", timeline: fullTimeline });
+    const without = timelineLines(detail, ZONE, null);
+
+    const withReceipt = timelineLines(detail, ZONE, RECEIPT_SENT_AT);
+
+    expect(withReceipt.slice(0, -1)).toEqual(without.slice(0, -1));
+    expect(labels(withReceipt)).toEqual([
+      "Created by Avi · Google",
+      "Accepted by Dani",
+      "On the way",
+      "Arrived",
+      "Closed · receipt sent",
+    ]);
+    expect(withReceipt.map((line) => line.time)).toEqual(without.map((line) => line.time));
   });
 });

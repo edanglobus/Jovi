@@ -161,6 +161,8 @@ export interface SavedJobMoney {
   businessShareCents: number;
   partsByTechCents: number;
   partsByBusinessCents: number;
+  /** B319: when the receipt email went out (ISO UTC); null when none was sent. */
+  receiptSentAt: string | null;
 }
 
 export type JobMoneyOutcome =

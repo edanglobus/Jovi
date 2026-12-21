@@ -1,4 +1,5 @@
-// Postgres side of JobMoneyRepo: jobs.job_money (migration 20261221103000), B316.
+// Postgres side of JobMoneyRepo: jobs.job_money (migration 20261221103000, B316;
+// receipt_sent_at added in 20261221112200, B319).
 import { moneyParties, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -15,6 +16,11 @@ const moneyRow = z.object({
   business_share_cents: z.int(),
   parts_by_tech_cents: z.int(),
   parts_by_business_cents: z.int(),
+  // B319: Postgres writes "+00:00"; the contract answers ISO UTC ("Z").
+  receipt_sent_at: z
+    .string()
+    .nullable()
+    .transform((at) => (at === null ? null : new Date(at).toISOString())),
 });
 
 const moneyAnswer = z.discriminatedUnion("outcome", [
@@ -32,6 +38,7 @@ const moneyAnswer = z.discriminatedUnion("outcome", [
         businessShareCents: m.business_share_cents,
         partsByTechCents: m.parts_by_tech_cents,
         partsByBusinessCents: m.parts_by_business_cents,
+        receiptSentAt: m.receipt_sent_at,
       },
     }),
   ),
