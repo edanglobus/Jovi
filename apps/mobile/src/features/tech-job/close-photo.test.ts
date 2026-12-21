@@ -9,6 +9,7 @@ import {
   createActionQueue,
   createActionRounds,
   pendingPhoto,
+  QUEUE_KEY_PREFIX,
   queueSummary,
   type SavedAction,
 } from "./close-outbox";
@@ -202,9 +203,14 @@ type CloseAnswer = ApiResult<{ close: JobClose }>;
 
 /** The list, the rounds and the close route, all recording into one `calls`. */
 function setup(
-  opts: { start?: () => ApiResult<never> | undefined; close?: () => CloseAnswer } = {},
+  opts: {
+    start?: () => ApiResult<never> | undefined;
+    close?: () => CloseAnswer;
+    storage?: CloseStorage;
+  } = {},
 ) {
-  const queue = createActionQueue(memoryStorage(), ANN);
+  const storage = opts.storage ?? memoryStorage();
+  const queue = createActionQueue(storage, ANN);
   const { phone, device } = fakePhone();
   const files = fakeFiles(opts.start);
   const closeAnswer = opts.close ?? (() => ({ ok: true as const, value: { close } }));
@@ -230,7 +236,7 @@ function setup(
     return closeAnswer();
   };
   const randomBytes = countingBytes();
-  return { queue, phone, device, files, rounds, send, randomBytes, closesSent };
+  return { queue, storage, phone, device, files, rounds, send, randomBytes, closesSent };
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -565,18 +571,27 @@ describe("offline", () => {
 
 describe("permissions", () => {
   it("Given a photo was saved for business A, when the signed-in person switches to business B, then the photo is not sent under business B (`sameBusiness`, B171)", async () => {
-    let online = false;
-    const s = setup({ start: () => (online ? undefined : offline()) });
-    const added = await addPhoto(s);
-    await closeWith(s, added, "close-key-1", BUSINESS_A);
-    online = true;
+    const storage = memoryStorage();
+    const before = setup({ storage, start: offline });
+    const added = await addPhoto(before);
+    await closeWith(before, added, "close-key-1", BUSINESS_A);
+    const listKey = `${QUEUE_KEY_PREFIX}.${ANN}`;
+    const savedForA = JSON.parse((await storage.getItem(listKey)) ?? "[]") as SavedAction[];
+    expect(savedForA.map((e) => [e.kind, e.businessId])).toEqual([
+      ["photo", BUSINESS_A],
+      ["close", BUSINESS_A],
+    ]);
+    // Business B is now picked: the saved entries are filed under B, their bodies still name A.
+    const filedUnderB = savedForA.map((e) => ({ ...e, businessId: BUSINESS_B }));
+    await storage.setItem(listKey, JSON.stringify(filedUnderB));
 
-    // Business B is now the one picked; the round sends what the list holds.
-    await s.rounds.run();
+    // The app reads the list again and a round runs online.
+    const after = setup({ storage });
+    await after.rounds.run();
 
-    expect(s.files.starts.length).toBeGreaterThan(0);
-    expect(s.files.starts.some((b) => b.businessId === BUSINESS_B)).toBe(false);
-    expect(s.closesSent.some((c) => c.businessId === BUSINESS_B)).toBe(false);
+    expect(after.files.starts).toEqual([]);
+    expect(after.closesSent).toEqual([]);
+    expect(await after.queue.list()).toEqual([]);
   });
 
   it("Given the job was handed to another tech before the photo was sent, when the round sends it, then B170 answers 404 and the photo shows as not sent while the close follows its own answer", async () => {
