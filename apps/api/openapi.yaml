@@ -424,8 +424,9 @@ paths:
     patch:
       operationId: updateBusinessDetails
       summary:
-        Change the business's name, phone, address or time zone. Only the fields sent change; phone
-        or address null clears it, an address is sent whole. Answers the whole business
+        Change the business's name, phone, address, time zone, Google place or settle-up day. Only
+        the fields sent change; phone or address null clears it, an address is sent whole. Answers
+        the whole business
       tags:
         - identity
       security:
@@ -523,6 +524,11 @@ paths:
                         - name
                         - address
                     - type: "null"
+                settleUpWeekday:
+                  description: B195; moves the next settle-up date only, past settle-ups stay
+                  type: integer
+                  minimum: 0
+                  maximum: 6
       responses:
         "200":
           description: Done

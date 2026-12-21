@@ -17,11 +17,11 @@ card and day list, `269:13036`, `269:13232`). The B148 logo rows of those design
 
 ## Routes (all changed, none new)
 
-| Method | Path                                    | Access            | Errors                                         |
-| ------ | --------------------------------------- | ----------------- | ---------------------------------------------- |
-| GET    | `/v1/businesses/{businessId}`           | `business.manage` | as today                                       |
-| PATCH  | `/v1/businesses/{businessId}`           | `business.manage` | as today; 400 `validation_failed` for a bad day |
-| GET    | `/v1/history/months?businessId=`        | `signed_in`       | as today                                       |
+| Method | Path                             | Access            | Errors                                          |
+| ------ | -------------------------------- | ----------------- | ----------------------------------------------- |
+| GET    | `/v1/businesses/{businessId}`    | `business.manage` | as today                                        |
+| PATCH  | `/v1/businesses/{businessId}`    | `business.manage` | as today; 400 `validation_failed` for a bad day |
+| GET    | `/v1/history/months?businessId=` | `signed_in`       | as today                                        |
 
 Contract (written in `packages/shared/src/contract/identity.ts`, exported from `@jovi/shared`):
 
