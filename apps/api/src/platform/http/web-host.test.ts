@@ -1,0 +1,245 @@
+// B107: the API's service also serves the owner web (ADR 0021).
+// Spec: agent-os/specs/2026-12-21-0645-host-owner-web/acceptance.md (HW<n>).
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseAppConfig } from "@jovi/shared";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../../app";
+import { loadConfig, webPublicConfig } from "../config";
+import { createLogger } from "../logger";
+import { createFakeErrorReporter } from "../monitoring";
+import { rejectAllTokens } from "./token";
+import { createWebHost } from "./web-host";
+
+const SUPABASE = "https://abc123.supabase.co";
+const INDEX = '<!doctype html><html><body><div id="root"></div></body></html>';
+const SCRIPT = `console.log(${JSON.stringify("x".repeat(2000))});`;
+
+let webDir: string;
+let outside: string;
+
+beforeAll(() => {
+  const root = mkdtempSync(join(tmpdir(), "jovi-web-"));
+  webDir = join(root, "web");
+  mkdirSync(join(webDir, "assets"), { recursive: true });
+  writeFileSync(join(webDir, "index.html"), INDEX);
+  writeFileSync(join(webDir, "assets", "index-abc123.js"), SCRIPT);
+  writeFileSync(join(webDir, "favicon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+  // The build ships public/config.json for local use; the API's answer must win (HW11).
+  writeFileSync(join(webDir, "config.json"), '{"EXPO_PUBLIC_APP_ENV":"local"}');
+  outside = join(root, "secret.txt");
+  writeFileSync(outside, "outside the web folder");
+});
+
+const required = {
+  TRUSTED_PROXY_COUNT: "1",
+  LIMITS_HMAC_SECRET: "l".repeat(32),
+  RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+};
+
+const devEnv = {
+  ...required,
+  APP_ENV: "dev",
+  PUBLIC_API_URL: "https://jovi-api.example.run.app",
+  SUPABASE_URL: SUPABASE,
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc",
+  SUPABASE_SECRET_KEY: "sb_secret_never_in_config_json",
+  WEB_STAY_LOGGED_IN: "on",
+};
+
+const appWith = (env: Record<string, string> | undefined) =>
+  createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: rejectAllTokens,
+    ...(env
+      ? { web: createWebHost({ dir: webDir, publicConfig: webPublicConfig(loadConfig(env)) }) }
+      : {}),
+  });
+
+describe("off by default", () => {
+  it("HW1. Given no WEB_DIR, when GET / and GET /config.json, then both answer the JSON 404 as today", async () => {
+    const app = appWith(undefined);
+
+    for (const path of ["/", "/config.json"]) {
+      const response = await app.request(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toMatch(/json/);
+    }
+  });
+});
+
+describe("pages and files", () => {
+  it("HW2. Given a web folder, when GET /, then it answers 200 with index.html, cache-control: no-cache and a content security policy with frame-ancestors 'none'", async () => {
+    const response = await appWith(devEnv).request("/");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/text\/html/);
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await response.text()).toBe(INDEX);
+  });
+
+  it("HW3. Given a web folder, when GET /jobs (a page of the router), then it answers index.html", async () => {
+    const app = appWith(devEnv);
+
+    for (const path of ["/jobs", "/insights/history", "/index.html"]) {
+      const response = await app.request(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-cache");
+      expect(await response.text()).toBe(INDEX);
+    }
+  });
+
+  it("HW4. Given a web folder, when GET /assets/index-abc123.js, then it answers the file as JavaScript with cache-control: public, max-age=31536000, immutable", async () => {
+    const response = await appWith(devEnv).request("/assets/index-abc123.js");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/javascript/);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(await response.text()).toBe(SCRIPT);
+  });
+
+  it("HW4. Given a browser that takes gzip, when GET a large asset, then it comes gzipped and still reads the same", async () => {
+    const response = await appWith(devEnv).request("/assets/index-abc123.js", {
+      headers: { "accept-encoding": "gzip, br" },
+    });
+
+    expect(response.headers.get("content-encoding")).toBe("gzip");
+    expect(response.headers.get("vary")).toMatch(/accept-encoding/i);
+    const plain = await new Response(
+      response.body?.pipeThrough(new DecompressionStream("gzip")),
+    ).text();
+    expect(plain).toBe(SCRIPT);
+  });
+
+  it("HW5. Given a web folder, when GET /assets/missing.js, then it answers 404, not index.html", async () => {
+    const response = await appWith(devEnv).request("/assets/missing.js");
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toBe(INDEX);
+  });
+
+  it("HW6. Given a web folder with favicon.svg, when GET /favicon.svg, then it answers the file as SVG", async () => {
+    const response = await appWith(devEnv).request("/favicon.svg");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/image\/svg\+xml/);
+  });
+
+  it("HW7. Given a web folder, when GET a path that climbs out of it (/../, %2e%2e), then it never answers a file outside the folder", async () => {
+    const app = appWith(devEnv);
+
+    for (const path of [
+      "/../secret.txt",
+      "/%2e%2e/secret.txt",
+      "/assets/%2e%2e/%2e%2e/secret.txt",
+      "/%2e%2e%2fsecret.txt",
+      "/assets/..%5c..%5csecret.txt",
+      "/%00",
+      "/%E0%A4%A",
+    ]) {
+      const response = await app.request(`http://localhost${path}`);
+      expect(await response.text(), path).not.toContain("outside the web folder");
+    }
+  });
+
+  it("HW8. Given a web folder, when POST /jobs, then it answers 404", async () => {
+    const response = await appWith(devEnv).request("/jobs", { method: "POST" });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('HW9. Given a web folder, when GET /v1/nope, /auth/nope, /email/nope and /r/nope, then each answers the JSON 404, and GET /health still answers {"status":"ok"}', async () => {
+    const app = appWith(devEnv);
+
+    for (const path of ["/v1/nope", "/auth/nope", "/email/nope", "/r/nope", "/docs"]) {
+      const response = await app.request(path);
+      expect(response.status, path).not.toBe(200);
+      expect(await response.text(), path).not.toBe(INDEX);
+    }
+    const health = await app.request("/health");
+    expect(await health.json()).toEqual({ status: "ok" });
+  });
+});
+
+describe("config for the web", () => {
+  it('HW10. Given APP_ENV dev, PUBLIC_API_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and WEB_STAY_LOGGED_IN on, when GET /config.json, then it answers no-store JSON with exactly the five keys and stay logged in "on", which the shared app schema accepts', async () => {
+    const response = await appWith(devEnv).request("/config.json");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = (await response.json()) as Record<string, string>;
+    expect(body).toEqual({
+      EXPO_PUBLIC_APP_ENV: "dev",
+      EXPO_PUBLIC_API_URL: "https://jovi-api.example.run.app",
+      EXPO_PUBLIC_SUPABASE_URL: SUPABASE,
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc",
+      EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "on",
+    });
+    expect(() => parseAppConfig(body)).not.toThrow();
+  });
+
+  it('HW10b. Given no WEB_STAY_LOGGED_IN, when GET /config.json, then EXPO_PUBLIC_WEB_STAY_LOGGED_IN is "off" (on only after the GoTrue hand check)', async () => {
+    const { WEB_STAY_LOGGED_IN: _, ...rest } = devEnv;
+    const body = (await (await appWith(rest).request("/config.json")).json()) as Record<
+      string,
+      string
+    >;
+
+    expect(body.EXPO_PUBLIC_WEB_STAY_LOGGED_IN).toBe("off");
+  });
+
+  it("HW11. Given the web folder also has a config.json (the build's local one), when GET /config.json, then the API's answer is served, not the file", async () => {
+    const body = (await (await appWith(devEnv).request("/config.json")).json()) as Record<
+      string,
+      string
+    >;
+
+    expect(body.EXPO_PUBLIC_APP_ENV).toBe("dev");
+  });
+
+  it("HW12. Given SUPABASE_SECRET_KEY is set, when GET /config.json, then the body never holds it, and a value that is not set is left out", async () => {
+    const { SUPABASE_PUBLISHABLE_KEY: _, ...noKey } = devEnv;
+    const text = await (await appWith(noKey).request("/config.json")).text();
+
+    expect(text).not.toContain("sb_secret_");
+    expect(JSON.parse(text)).not.toHaveProperty("EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+  });
+
+  it("HW13. Given the content security policy, when read, then connect-src allows self, the Supabase url and its wss: host", async () => {
+    const policy = (await appWith(devEnv).request("/")).headers.get("content-security-policy");
+    const connect = policy?.split(";").find((part) => part.trim().startsWith("connect-src"));
+
+    expect(connect).toContain("'self'");
+    expect(connect).toContain(SUPABASE);
+    expect(connect).toContain("wss://abc123.supabase.co");
+  });
+});
+
+describe("fail fast", () => {
+  it("HW14. Given WEB_DIR and APP_ENV dev with no PUBLIC_API_URL, when config loads, then it fails naming PUBLIC_API_URL", () => {
+    const { PUBLIC_API_URL: _, ...rest } = devEnv;
+
+    expect(() => loadConfig({ ...rest, WEB_DIR: "/app/web" })).toThrow(/PUBLIC_API_URL/);
+    expect(loadConfig({ ...rest, APP_ENV: "local", WEB_DIR: "/app/web" }).WEB_DIR).toBe("/app/web");
+  });
+
+  it("HW15. Given WEB_DIR pointing at a folder with no index.html, when the web host is made, then it throws naming WEB_DIR", () => {
+    const empty = mkdtempSync(join(tmpdir(), "jovi-empty-"));
+
+    expect(() => createWebHost({ dir: empty, publicConfig: {} })).toThrow(/WEB_DIR/);
+  });
+});
+
+describe("permissions", () => {
+  it("HW18. Given no token, when GET / or /config.json, then it answers (public, like the login page) and /v1/* still answers 401 without a token", async () => {
+    const app = appWith(devEnv);
+
+    expect((await app.request("/")).status).toBe(200);
+    expect((await app.request("/config.json")).status).toBe(200);
+    expect((await app.request("/v1/jobs")).status).toBe(401);
+  });
+});

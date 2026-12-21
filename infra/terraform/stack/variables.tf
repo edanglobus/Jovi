@@ -46,6 +46,17 @@ variable "supabase_password_version" {
   default     = 1
 }
 
+variable "supabase_publishable_key" {
+  description = "Supabase publishable key (sb_publishable_...). Public, per environment; empty until known."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.supabase_publishable_key == "" || startswith(var.supabase_publishable_key, "sb_publishable_")
+    error_message = "supabase_publishable_key must start with sb_publishable_ (never the sb_secret_ key)."
+  }
+}
+
 variable "site_url" {
   description = "Base URL the auth flow redirects to."
   type        = string
@@ -73,6 +84,8 @@ variable "api" {
     # Broad caps per minute (RATE_LIMIT_USER_PER_MINUTE, RATE_LIMIT_IP_PER_MINUTE), 1 to 100000.
     rate_limit_user_per_minute = optional(number, 300)
     rate_limit_ip_per_minute   = optional(number, 1200)
+    # Web "Stay logged in" box, on or off (WEB_STAY_LOGGED_IN). On only after the GoTrue hand check.
+    web_stay_logged_in = optional(string, "off")
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})
   })
@@ -91,6 +104,11 @@ variable "api" {
   validation {
     condition     = alltrue([for cap in [var.api.rate_limit_user_per_minute, var.api.rate_limit_ip_per_minute] : cap >= 1 && cap <= 100000 && floor(cap) == cap])
     error_message = "api.rate_limit_user_per_minute and api.rate_limit_ip_per_minute must be whole numbers from 1 to 100000 (RATE_LIMIT_*_PER_MINUTE in the API config)."
+  }
+
+  validation {
+    condition     = contains(["on", "off"], var.api.web_stay_logged_in)
+    error_message = "api.web_stay_logged_in must be on or off (WEB_STAY_LOGGED_IN in the API config)."
   }
 
   validation {

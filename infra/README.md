@@ -125,6 +125,20 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Never put a secret value (for example the Twilio auth token) in `supabase_settings` or any
    tfvars: those go to git. Set it in the Supabase dashboard or Secret Manager.
 
+## Owner web (B107, ADR 0021)
+
+The API image also holds the web build (`/app/web`, `WEB_DIR`), so the web lives on the API's
+own URL (dev: https://jovi-api-ef5wxkjlcq-ue.a.run.app). Same origin: `/v1` and the "Stay logged
+in" cookie (`/auth/web-session`, B118) need no CORS and no proxy, and `TRUSTED_PROXY_COUNT` stays
+
+1. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_URL`, `SUPABASE_URL`,
+   `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`), so each environment needs `public_api_url` and
+   `supabase_publishable_key` in its `envs/<env>.tfvars`. Set `api.web_stay_logged_in = "on"` only
+   after the GoTrue hand check (`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`)
+   passed on that environment's project. Both deploy smoke tests check `/` and
+   `/config.json`. GoTrue's per-IP refresh limit is shared by all web users (refresh comes from the
+   API): watch it. A custom domain later points at this service.
+
 ## Database migrations (`db-migrate.yml`)
 
 `supabase/migrations` reach a hosted project only through this workflow: on push to `develop`
@@ -222,6 +236,9 @@ Set the app values once per EAS environment (same names as `.env.example`, all p
 then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_EMAIL_LOGIN`
 (`on` or `off`; the phone app reads it as `on` when not set) and, once the API is
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
+For `development` and `preview` these are the dev values: `EXPO_PUBLIC_APP_ENV=dev`,
+`EXPO_PUBLIC_API_URL=https://jovi-api-ef5wxkjlcq-ue.a.run.app`, the dev `SUPABASE_URL` and
+`supabase_publishable_key` from `envs/dev.tfvars`. `eas env:list --environment preview` shows them.
 
 What each kind of build needs:
 
@@ -261,11 +278,3 @@ After a provider upgrade run, in both folders,
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm
-- Web hosting (B107), for "Stay logged in" (B118): forward `/auth/web-session/*` to the API on the
-  web's own origin, then set `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on` and `TRUSTED_PROXY_COUNT=2`; first
-  check `auth.sessions.not_after` on the hosted project. GoTrue's per-IP refresh limit is now
-  shared by all web users (refresh comes from the API): watch it. Until then the committed
-  `apps/web/public/config.json` ships the flag `off`. With `TRUSTED_PROXY_COUNT` left at its
-  default behind the web host, the API's own per-IP limit (30 per 10 min) sees one address for
-  every web user: set it to the real hop count before turning the flag on. Run the GoTrue hand
-  check in `agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md` (B163) first

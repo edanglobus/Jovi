@@ -14,3 +14,4 @@ export {
   rejectAllTokens,
   type TokenVerifier,
 } from "./token";
+export { createWebHost, type WebHost, type WebHostOptions } from "./web-host";

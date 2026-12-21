@@ -116,6 +116,9 @@ jobs:
           ok=""
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && ok=1 && break; sleep 1; done
           if [ -z "$ok" ]; then docker logs api; exit 1; fi
+          # The owner web rides in the image (B107, ADR 0021): the page and its config answer.
+          curl -fsS localhost:8080/ | grep -q '<div id="root">' || { echo "::error::/ is not the web page"; docker logs api; exit 1; }
+          curl -fsS localhost:8080/config.json | jq -e .EXPO_PUBLIC_APP_ENV > /dev/null || { echo "::error::/config.json did not answer"; exit 1; }
           gcloud auth configure-docker "${IMAGE_NAME%%/*}" --quiet
           # code- last: it marks the build as done, so a failed run before it can safely re-run.
           # A push may fail only because the tag exists (immutable: a re-run, or another run built

@@ -68,6 +68,12 @@ const configFields = z.object({
   SUPABASE_PUBLISHABLE_KEY: optionalEnv(
     z.string().startsWith("sb_publishable_", "Must start with sb_publishable_"),
   ),
+  // Folder of the owner web build (B107, ADR 0021). The image sets /app/web; not set (local dev,
+  // tests): the API serves no web pages.
+  WEB_DIR: optionalEnv(z.string().min(1)),
+  // "Stay logged in for 30 days" on the hosted web (B118). Off until the GoTrue hand check
+  // (spec 2026-12-15-0555-web-session-hardening) passed on that environment's project.
+  WEB_STAY_LOGGED_IN: z.enum(["on", "off"]).default("off"),
 });
 
 // Checks across fields. Kept apart so apiConfigKeys can still read the object's shape.
@@ -85,6 +91,13 @@ const configSchema = configFields.superRefine((config, ctx) => {
         ctx.addIssue({ code: "custom", path: [key], message: "Required with supabase" });
     }
   }
+  // The hosted web's API base is its own origin, so it needs the public URL (B107).
+  if (config.WEB_DIR && config.APP_ENV !== "local" && !config.PUBLIC_API_URL)
+    ctx.addIssue({
+      code: "custom",
+      path: ["PUBLIC_API_URL"],
+      message: "Required with WEB_DIR outside local",
+    });
   if (config.EMAIL_PROVIDER !== "resend") return;
   for (const key of [
     "EMAIL_API_KEY",
@@ -124,6 +137,24 @@ export const emailLinks = (
   publicApiUrl: config.PUBLIC_API_URL ?? FAKE_PUBLIC_API_URL,
 });
 
+/**
+ * The owner web's public settings, served as /config.json (B107, ADR 0021). Same names as the
+ * app's EXPO_PUBLIC_* values; only public values, and a value not set is left out. This origin
+ * serves /auth/web-session; WEB_STAY_LOGGED_IN turns the box on once the hand check passed.
+ */
+export function webPublicConfig(config: Config): Record<string, string> {
+  const values: Record<string, string | undefined> = {
+    EXPO_PUBLIC_APP_ENV: config.APP_ENV,
+    EXPO_PUBLIC_API_URL: config.PUBLIC_API_URL,
+    EXPO_PUBLIC_SUPABASE_URL: config.SUPABASE_URL,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: config.SUPABASE_PUBLISHABLE_KEY,
+    EXPO_PUBLIC_WEB_STAY_LOGGED_IN: config.WEB_STAY_LOGGED_IN,
+  };
+  return Object.fromEntries(
+    Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  );
+}
+
 /** What to log at startup: the environment and which features are on, never a value. */
 export const configSummary = (config: Config) => ({
   appEnv: config.APP_ENV,
@@ -137,6 +168,7 @@ export const configSummary = (config: Config) => ({
   emailLinkSecret: Boolean(config.EMAIL_LINK_SECRET),
   publicApiUrl: Boolean(config.PUBLIC_API_URL),
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
+  web: Boolean(config.WEB_DIR),
   pooler: poolerMode(config.DATABASE_URL),
   poolSize: config.DB_MAX_CONNECTIONS,
   // server.ts uses the shared Postgres store whenever there is a database.
