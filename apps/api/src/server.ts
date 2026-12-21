@@ -9,6 +9,7 @@ import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
 import {
   createFileStorage,
+  createLogoReader,
   createStorageRemover,
   createStorageWriter,
 } from "./integrations/storage";
@@ -70,6 +71,7 @@ const app = createApp({
   maps: createMapsProvider(config),
   storage: createFileStorage(config),
   storageRemover: createStorageRemover(config),
+  logoReader: createLogoReader(config),
   storageWriter: createStorageWriter(config),
   sessionMinter,
   leakedPasswords: createLeakedPasswords(config),

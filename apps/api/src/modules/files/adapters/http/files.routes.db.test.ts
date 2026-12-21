@@ -8,7 +8,13 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type ApiError, storageBuckets } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFakeFileStorage, createFakeLogoReader } from "../../../../integrations/storage";
+import * as storageIntegration from "../../../../integrations/storage";
+import {
+  createFakeFileStorage,
+  createFakeLogoReader,
+  type LogoReader,
+} from "../../../../integrations/storage";
+import { loadConfig } from "../../../../platform/config";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 import { makeReceiptToken, makeUnsubscribeToken } from "../../../messaging";
@@ -1510,6 +1516,110 @@ describe("logo link (B148)", () => {
     expect(logged).not.toContain("v1.not-a-real-token");
     expect(logged).not.toContain(signed);
     expect(logged).not.toContain("storage.fake.invalid");
+  });
+});
+
+// B318: the logo link with the real Supabase logo reader (secret key, `logos` only), built by
+// `createLogoReader(config, { fetch })` with a fake Storage answer. No network.
+// Spec: agent-os/specs/2026-12-21-2227-logo-reader
+const READER_URL = "https://abc.supabase.co";
+const READER_KEY = "sb_secret_fake_reader_key";
+
+/** The real logo reader on a fake Storage that signs every `logos` path; keeps each request. */
+function supabaseLogoReader(answer: "ok" | "down" = "ok") {
+  const calls: { method: string; path: string; body: unknown; apikey: string | null }[] = [];
+  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    const path = decodeURIComponent(url.pathname);
+    calls.push({
+      method: (init?.method ?? "GET").toUpperCase(),
+      path,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      apikey: new Headers(init?.headers).get("apikey"),
+    });
+    if (answer === "down") return new Response("{}", { status: 503 });
+    const signed = `${path.replace("/storage/v1", "")}?token=signed-logo-token-${calls.length}`;
+    return Response.json({ signedURL: signed });
+  }) as typeof globalThis.fetch;
+  const make = (storageIntegration as unknown as Record<string, unknown>).createLogoReader as
+    | ((config: unknown, deps: { fetch: typeof globalThis.fetch }) => LogoReader)
+    | undefined;
+  if (!make) throw new Error("createLogoReader is not exported from integrations/storage");
+  const reader = make(
+    loadConfig({
+      TRUSTED_PROXY_COUNT: "1",
+      LIMITS_HMAC_SECRET: "l".repeat(32),
+      RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+      STORAGE_PROVIDER: "supabase",
+      SUPABASE_URL: READER_URL,
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fake_test_key",
+      SUPABASE_SECRET_KEY: READER_KEY,
+    }),
+    { fetch },
+  );
+  return { reader, calls };
+}
+
+/** The logo shop, with the real reader in place of the fake. */
+async function readerOnShop(answer: "ok" | "down" = "ok") {
+  const s = await shop();
+  const { reader, calls } = supabaseLogoReader(answer);
+  const lines: LogoLine[] = [];
+  const app = db.app({
+    storage: s.storage,
+    logoReader: reader,
+    logger: keepingLogger(lines),
+    emailLinks: { secret: LOGO_SECRET, publicApiUrl: LOGO_API_URL },
+  } as Parameters<TestDb["app"]>[0]);
+  return { ...s, app, reader: createFakeLogoReader(), lines, readerCalls: calls };
+}
+
+describe("logo link with the reader on (B318)", () => {
+  it("Given the reader is on and the business's current logo, when its logo link is opened, then the answer is 302 to a link the reader signed for `logos/<business_id>/<logo_id>` for 300 seconds, with the B148 headers", async () => {
+    const s = await readerOnShop();
+    const id = await finishedLogo(s);
+
+    const response = await openLogoLink(s, logoLinkOf(s.businessId, id));
+
+    expect(response.status).toBe(302);
+    expect(s.readerCalls).toEqual([
+      {
+        method: "POST",
+        path: `/storage/v1/object/sign/logos/${s.businessId}/${id}`,
+        body: { expiresIn: 300 },
+        apikey: READER_KEY,
+      },
+    ]);
+    const location = new URL(String(response.headers.get("Location")));
+    expect(location.origin).toBe(READER_URL);
+    expect(location.pathname).toBe(`/storage/v1/object/sign/logos/${s.businessId}/${id}`);
+    expect(response.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+
+  it("Given the reader is on, when a logo link is opened, answered or fails, then the logs hold no secret key, token, logo link or signed link", async () => {
+    const s = await readerOnShop();
+    const id = await finishedLogo(s);
+    const token = makeLogoToken(LOGO_SECRET, s.businessId, id);
+    const found = await openLogoLink(s, `/logo/${token}`);
+    const signed = String(found.headers.get("Location"));
+    await openLogoLink(s, "/logo/v1.not-a-real-token");
+    const down = await readerOnShop("down");
+    const downId = await finishedLogo(down);
+    const downToken = makeLogoToken(LOGO_SECRET, down.businessId, downId);
+    const failed = await openLogoLink(down, `/logo/${downToken}`);
+
+    const logged = JSON.stringify([...s.lines, ...down.lines]);
+
+    expect(found.status).toBe(302);
+    expect(failed.status).toBe(503);
+    expect(logged).not.toContain(READER_KEY);
+    expect(logged).not.toContain(token);
+    expect(logged).not.toContain(downToken);
+    expect(logged).not.toContain("v1.not-a-real-token");
+    expect(logged).not.toContain(signed);
+    expect(logged).not.toContain("signed-logo-token");
   });
 });
 

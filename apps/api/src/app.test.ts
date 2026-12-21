@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { type ApiError, apiRoutes, MAX_BODY_BYTES, pageRoutes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -453,5 +455,31 @@ describe("queue worker handlers", () => {
     expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
       [true, ["0193b6a0-7c00-7000-8000-0000000000f3"]],
     ]);
+  });
+});
+
+// B318: the real logo reader holds the secret key, so only the files module gets it (ADR 0015,
+// fourth allowed use). Spec: agent-os/specs/2026-12-21-2227-logo-reader
+describe("logo reader wiring (B318)", () => {
+  it("given `server.ts`, when the app is built, then the logo reader comes from `createLogoReader(config)` and goes only to the files module (the `/logo/{token}` route and the logo link maker), never to other modules, routes or jobs", () => {
+    const server = readFileSync(join(__dirname, "server.ts"), "utf8");
+    const appSource = readFileSync(join(__dirname, "app.ts"), "utf8");
+
+    const serverUses = server.split("\n").filter((line) => /\blogoReader\b/.test(line));
+    const handedOn = appSource
+      .split("\n")
+      .filter((line) => /\blogoReader\b/.test(line))
+      .filter((line) => !/^\s*logoReader\?: LogoReader;$/.test(line))
+      .filter((line) => !/^\s*logoReader: outsideTransaction\(/.test(line))
+      .filter((line) => !/^\s*logoReader,$/.test(line));
+
+    expect(serverUses.map((line) => line.trim())).toEqual([
+      "logoReader: createLogoReader(config),",
+    ]);
+    expect(server).toMatch(
+      /import \{[^}]*\bcreateLogoReader\b[^}]*\} from "\.\/integrations\/storage"/,
+    );
+    expect(handedOn).toHaveLength(1);
+    expect(handedOn[0]).toContain("createFilesModule(");
   });
 });

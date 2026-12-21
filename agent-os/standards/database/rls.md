@@ -32,13 +32,16 @@
   shows it as `( SELECT fn() AS x)`); arguments with nested parentheses count as unwrapped
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
-  in three adapters, never for tables: Auth admin calls by the session minter; the Storage
+  in four adapters, never for tables: Auth admin calls by the session minter; the Storage
   remover (`integrations/storage`, `remove` only) given only to the nightly
-  `files.clean_storage` job; and the Storage writer (`integrations/storage`,
-  `StorageWriter.put` only) given only to the `analytics.export_jobs` queue handler (B173,
-  approved by Edan on #515, 2026-12-20). None goes to a route. The writer saves only to the
-  `exports` bucket (the adapter refuses any other bucket before calling Storage, tested) at
-  `<business_id>/<export_id>.xlsx` ([ADR 0015](../../decisions/0015-session-after-api-check.md))
+  `files.clean_storage` job; the Storage writer (`integrations/storage`, `StorageWriter.put`
+  only) given only to the `analytics.export_jobs` queue handler (B173, approved by Edan on #515,
+  2026-12-20); and the LogoReader (`integrations/storage`, read only, B318, approved by Edan on
+  #574) given only to the `/logo/{token}` route. That route is the only one that gets the key.
+  The writer saves only to the `exports` bucket at `<business_id>/<export_id>.xlsx`; the
+  LogoReader makes read links only in the `logos` bucket, at most 300 s long. Each adapter
+  refuses any other bucket (and the LogoReader a bad path or time) before calling Storage,
+  tested ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - Service role only in named background jobs. Never in the app
 - No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
   only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201

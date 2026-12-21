@@ -90,11 +90,15 @@ export interface LinkSigner {
   read(target: FileTarget, accessToken: string, seconds: number): Promise<Signed>;
 }
 
-/** One file the nightly cleanup removes (B174). attachmentId: the deleted row to mark, else null. */
+/**
+ * One file the nightly cleanup removes (B174). attachmentId: the deleted row to mark, else null.
+ * logoId: the ended or abandoned logo row to mark (B318), else null.
+ */
 export interface StaleFile {
   bucket: string;
   path: string;
   attachmentId: string | null;
+  logoId: string | null;
 }
 
 /** Deletes files with the server's key (the storage remover port). Gone paths are fine. */
@@ -102,12 +106,17 @@ export interface FileRemover {
   remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
 }
 
-/** files.stale_files and files.mark_files_removed (migration 20261220174200), run as the system. */
+/**
+ * files.stale_files, files.mark_files_removed (migration 20261220174200) and
+ * files.mark_logos_removed (B318), run as the system.
+ */
 export interface StaleFiles {
   /** Up to `max` stale files of the business, oldest first. A receipt only once deleted. */
   list(businessId: string, max: number): Promise<StaleFile[]>;
   /** Marks deleted rows whose file is gone; answers how many it marked. */
   markRemoved(businessId: string, ids: string[]): Promise<number>;
+  /** Marks logo rows whose file is gone (an abandoned upload also ends); answers how many. */
+  markLogosRemoved(businessId: string, ids: string[]): Promise<number>;
 }
 
 /** A logo row as the files functions answer it (B148), with where its file lives. */
