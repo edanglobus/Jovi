@@ -3,6 +3,8 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeEmailSender } from "../../../../integrations/email";
+import { createFakeSmsProvider } from "../../../../integrations/sms";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
@@ -1082,5 +1084,115 @@ describe("GET /v1/me/businesses permissions", () => {
     expect((await listOf(ownerA)).map((line) => line.id)).toEqual([a.businessId]);
     expect(ownerB.status, await ownerB.clone().text()).toBe(200);
     expect((await listOf(ownerB)).map((line) => line.id)).toEqual([b.businessId]);
+  });
+});
+
+// B313: an invite sends nothing, and a tech owns their own business.
+// Spec: agent-os/specs/2026-12-21-0900-invite-and-own-business-tests (acceptance).
+
+/** Rows in every table that would hold a message waiting to go out. */
+async function waitingMessages() {
+  const [row] = await db.admin`
+    select (select count(*) from platform.outbox)::int as outbox,
+           (select count(*) from platform.queue)::int as queue,
+           (select count(*) from messaging.notifications)::int as notifications,
+           (select count(*) from identity.sms_codes)::int as sms_codes,
+           (select count(*) from identity.email_codes)::int as email_codes`;
+  return row;
+}
+
+/** A tech of business B (joined by invite) who then creates business A through the API. */
+async function techOfBOwnsA() {
+  const b = await shop();
+  const tech = await joinedTech(b);
+  const aId = randomUUID();
+  const created = await send(b.app, tech.bearer, "POST", "/v1/businesses", {
+    id: aId,
+    name: "Alpha Locks",
+    timeZone: "America/Chicago",
+    tradePack: "locksmith",
+  });
+  await rename(b.businessId, "Beta Keys");
+  return { b, aId, created, userId: tech.userId };
+}
+
+describe("POST /v1/invites sends nothing on the real database", () => {
+  it("Given `POST /v1/invites` on the real database, when it answers 201, then no row is added to `platform.outbox`, `platform.queue`, `messaging.notifications`, `identity.sms_codes` or `identity.email_codes`, and the fake SMS and email senders hold nothing", async () => {
+    const sms = createFakeSmsProvider();
+    const email = createFakeEmailSender();
+    const s = await shop();
+    const app = db.app({ sms, email });
+    const before = await waitingMessages();
+
+    const response = await send(app, s.owner, "POST", "/v1/invites", {
+      businessId: s.businessId,
+      phone: nextPhone(),
+      name: "Ann",
+    });
+
+    expect(response.status, await response.clone().text()).toBe(201);
+    expect(await waitingMessages()).toEqual(before);
+    expect(sms.sent).toEqual([]);
+    expect(email.sent).toEqual([]);
+  });
+});
+
+describe("a tech owns their own business on the real database", () => {
+  it("Given a tech of business B who joined by invite, when they create business A by `POST /v1/businesses`, then their next token holds every owner action in A and only the tech actions in B, and `GET /v1/me/businesses` lists A as owned and B as not owned", async () => {
+    const { b, aId, created, userId } = await techOfBOwnsA();
+    const ownerActions = (await db.admin`select key from identity.permissions order by key`).map(
+      (r) => r.key as string,
+    );
+    const techActions = (
+      await db.admin`
+        select rp.permission_key as key from identity.role_permissions rp
+          join identity.roles r on r.id = rp.role_id
+         where r.business_id = ${b.businessId} and r.key = 'technician' and rp.deleted_at is null
+         order by 1`
+    ).map((r) => r.key as string);
+
+    const token = await db.tokenFor(userId);
+    const list = await myBusinesses(b.app, token.bearer);
+
+    expect(created.status, await created.clone().text()).toBe(201);
+    expect([...(token.caller.businesses[aId] ?? [])].sort()).toEqual(ownerActions);
+    expect([...(token.caller.businesses[b.businessId] ?? [])].sort()).toEqual(techActions);
+    expect(techActions).not.toContain("team.manage");
+    expect(list.status, await list.clone().text()).toBe(200);
+    expect(await listOf(list)).toEqual([
+      { id: aId, name: "Alpha Locks", owner: true },
+      { id: b.businessId, name: "Beta Keys", owner: false },
+    ]);
+  });
+});
+
+describe("invites for a tech who owns their own business: permissions", () => {
+  it("Given that person (owner of A, tech of B), when they call `POST /v1/invites` for A, then the answer is 201; for B, then the answer is 403 `permission_denied`", async () => {
+    const { b, aId, userId } = await techOfBOwnsA();
+    const { bearer } = await db.tokenFor(userId);
+
+    const forA = await send(b.app, bearer, "POST", "/v1/invites", {
+      businessId: aId,
+      phone: nextPhone(),
+      name: "Ann",
+    });
+    const forB = await send(b.app, bearer, "POST", "/v1/invites", {
+      businessId: b.businessId,
+      phone: nextPhone(),
+      name: "Ann",
+    });
+
+    expect(forA.status, await forA.clone().text()).toBe(201);
+    expect(forB.status, await forB.clone().text()).toBe(403);
+    expect(await codeOf(forB)).toBe("permission_denied");
+  });
+
+  it("Given B's owner, when they call `GET /v1/invites` for A, then the answer is 404 `not_found`", async () => {
+    const { b, aId } = await techOfBOwnsA();
+
+    const response = await send(b.app, b.owner, "GET", `/v1/invites?businessId=${aId}`);
+
+    expect(response.status, await response.clone().text()).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
   });
 });
