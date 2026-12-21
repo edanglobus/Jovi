@@ -1,6 +1,7 @@
 // `/setup/job-types`, business setup step 2 (B285). Thin: the steps are `job-types-steps.ts`, the
 // state `use-setup-job-types.ts`. Design: design/web/new-business-setup-team-and-roles/
-// setup-job-types-and-prices-step-2.png (154:9180).
+// setup-job-types-and-prices-step-2.png (154:9180). B300 percent column:
+// design/web/new-job-type-share-big-exports-and-past-members-web/ (253:12562, 253:12797).
 import { Navigate } from "@tanstack/react-router";
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { type TextKey, t } from "../../../i18n";
@@ -47,12 +48,14 @@ function Input({
   value,
   bad,
   focus = false,
+  placeholder,
   onChange,
 }: {
   label: TextKey;
   value: string;
   bad: boolean;
   focus?: boolean;
+  placeholder?: TextKey;
   onChange: (value: string) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -66,6 +69,7 @@ function Input({
       type="text"
       aria-label={t(label)}
       aria-invalid={bad || undefined}
+      placeholder={placeholder && t(placeholder)}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       style={inputStyle(bad)}
@@ -73,10 +77,38 @@ function Input({
   );
 }
 
+/** B300: the owner's percent box, with Clear while it holds text. */
+function shareColumn(view: View, lines: (row: JobTypeRow) => RowLines): Column<JobTypeRow> {
+  return {
+    key: "share",
+    header: t("setUpJobTypes.share"),
+    cell: (row) => (
+      <Cell>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+          <Input
+            label="setUpJobTypes.shareLabel"
+            placeholder="setUpJobTypes.shareEmpty"
+            value={row.typed.share}
+            bad={Boolean(lines(row).share)}
+            onChange={(value) => view.change(row.key, "share", value)}
+          />
+          {row.typed.share.trim() !== "" && (
+            <Button variant="ghost" onPress={() => view.change(row.key, "share", "")}>
+              {t("setUpJobTypes.clear")}
+            </Button>
+          )}
+        </div>
+        <Line line={lines(row).share} />
+      </Cell>
+    ),
+  };
+}
+
 function columns(view: View): Column<JobTypeRow & { id: string }>[] {
   const lines = (row: JobTypeRow): RowLines => view.lines[row.key] ?? {};
   const typed = (row: JobTypeRow, field: keyof RowText) => (value: string) =>
     view.change(row.key, field, value);
+  const share = view.withShare ? [shareColumn(view, lines)] : [];
   return [
     {
       key: "name",
@@ -120,7 +152,20 @@ function columns(view: View): Column<JobTypeRow & { id: string }>[] {
         </Cell>
       ),
     },
+    ...share,
   ];
+}
+
+function ShareInfo({ view }: { view: View }) {
+  if (!view.withShare) return null;
+  const percent = view.defaultPercent;
+  return (
+    <p style={{ ...text("footnote"), margin: 0, color: "var(--color-ink-muted)" }}>
+      {percent === null
+        ? t("setUpJobTypes.shareInfoNoDefault")
+        : t("setUpJobTypes.shareInfo", { percent: `${percent}%` })}
+    </p>
+  );
 }
 
 function Body({ view }: { view: View }) {
@@ -129,6 +174,7 @@ function Body({ view }: { view: View }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
       <Table columns={columns(view)} rows={view.rows.map((row) => ({ ...row, id: row.key }))} />
+      <ShareInfo view={view} />
       <div>
         <Button variant="ghost" onPress={view.add}>
           {t("setUpJobTypes.add")}

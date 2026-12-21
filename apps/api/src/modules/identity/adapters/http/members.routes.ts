@@ -1,12 +1,13 @@
 // HTTP side of people in a business (specs 2026-12-13-2205-disable-tech, 2026-12-15-0600-re-enable-tech,
 // 2026-12-15-0635-team-list, 2026-12-19-0215-tech-leaves-business,
-// 2026-12-19-2300-tech-deletion-request).
+// 2026-12-19-2300-tech-deletion-request, 2026-12-21-0026-web-past-members-erase).
 import {
   disableMember as disableMemberRoute,
   enableMember as enableMemberRoute,
   eraseMember as eraseMemberRoute,
   leaveBusiness as leaveBusinessRoute,
   listMembers as listMembersRoute,
+  listPastMembers as listPastMembersRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound } from "../../../../platform/errors";
@@ -17,6 +18,7 @@ import type {
   eraseMember,
   leaveBusiness,
   listMembers,
+  listPastMembers,
   MemberChangeError,
 } from "../../application/members";
 
@@ -26,6 +28,7 @@ export interface MemberRouteDeps {
   leaveBusiness: ReturnType<typeof leaveBusiness>;
   eraseMember: ReturnType<typeof eraseMember>;
   listMembers: ReturnType<typeof listMembers>;
+  listPastMembers: ReturnType<typeof listPastMembers>;
 }
 
 function refuse(error: MemberChangeError): never {
@@ -39,6 +42,12 @@ export function mountMemberRoutes(app: Hono<AppEnv>, deps: MemberRouteDeps) {
   mountRoute(app, listMembersRoute, async ({ caller, query }) => {
     assertCan(caller, query.businessId, "team.manage");
     return deps.listMembers(caller.userId, query.businessId);
+  });
+
+  // team.erase: the list exists to erase. The definer checks it again, live.
+  mountRoute(app, listPastMembersRoute, async ({ caller, query }) => {
+    assertCan(caller, query.businessId, "team.erase");
+    return deps.listPastMembers(caller.userId, query.businessId);
   });
 
   mountRoute(app, disableMemberRoute, async ({ caller, body }) => {
