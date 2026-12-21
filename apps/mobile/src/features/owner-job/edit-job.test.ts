@@ -16,8 +16,8 @@
 //     and view(now) gains jobTypeId (the picked id), jobTypeSheetOpen and jobTypeProblem (a 400
 //     with path `jobTypeId` or `customFields.<key>`)
 //   jobTypeSheetWords(): { title, helper, cancel }
-//   jobTypeRows(job, jobTypes, pickedId): { id, name, line, picked }[], the live types in pack
-//     order, the job's own type first when it is no longer live
+//   jobTypeRows(job, jobTypes, pickedId): { id, name, line, picked, type }[], the live types in
+//     pack order, the job's own type first when it is no longer live; `type` is what a tap picks
 import type { ApiResult, Calendar, CalendarJob, JobDetail, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createEditJobFlow, editOverlapDialog, jobTypeRows, jobTypeSheetWords } from "./edit-job";
@@ -411,9 +411,15 @@ describe("Job type picker (design 252:9008)", () => {
       cancel: "Cancel",
     });
     expect(rows).toEqual([
-      { id: AC, name: "AC service call", line: "Usually 1 h 30 min", picked: true },
-      { id: WATER_HEATER, name: "Water heater repair", line: "Usually 2 h", picked: false },
-      { id: DRAIN, name: "Drain cleaning", line: "Usually 45 min", picked: false },
+      { id: AC, name: "AC service call", line: "Usually 1 h 30 min", picked: true, type: ac },
+      {
+        id: WATER_HEATER,
+        name: "Water heater repair",
+        line: "Usually 2 h",
+        picked: false,
+        type: waterHeater,
+      },
+      { id: DRAIN, name: "Drain cleaning", line: "Usually 45 min", picked: false, type: drain },
     ]);
   });
 
@@ -428,6 +434,8 @@ describe("Job type picker (design 252:9008)", () => {
       [WATER_HEATER, false],
     ]);
     expect(rows[0]).toMatchObject({ name: "AC service call", line: "Usually 1 h 30 min" });
+    // A tap on it picks the job's own type (its saved name and length), not the edited row.
+    expect(rows[0]?.type).toEqual({ id: AC, name: "AC service call", durationMinutes: 90 });
   });
 
   it('Given the sheet, when the owner taps Water heater repair (120 min), then the sheet closes, the card shows "Water heater repair" and "Job type · usually 2 h", and Length shows 2 h picked', () => {
@@ -467,6 +475,19 @@ describe("Job type picker (design 252:9008)", () => {
 
     const outcome = await flow.save();
 
+    expect(api.sent).toEqual([]);
+    expect(outcome).toEqual({ kind: "unchanged" });
+  });
+
+  it("Given a 45 min job, when the owner picks Water heater repair then the job's own type again and taps Save changes, then Length shows 45 min again and nothing is sent", async () => {
+    const api = fakeCall();
+    const flow = flowFor(api, job({ durationMinutes: 45 }));
+
+    flow.pickJobType(waterHeater);
+    flow.pickJobType(ac);
+    const outcome = await flow.save();
+
+    expect(flow.view(now).length.minutes).toBe(45);
     expect(api.sent).toEqual([]);
     expect(outcome).toEqual({ kind: "unchanged" });
   });

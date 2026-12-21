@@ -172,12 +172,16 @@ export function createEditJobFlow(options: {
     closeJobTypes() {
       sheetOpen = false;
     },
-    /** A row of the sheet: closes it; another type fills Length with its usual length. */
+    /**
+     * A row of the sheet: closes it; another type fills Length with its usual length. The job's
+     * own type again gives back the job's saved length, so nothing changed is sent.
+     */
     pickJobType(type: PickedType) {
       sheetOpen = false;
       if (type.id === (pickedType?.id ?? job.jobTypeId)) return;
-      pickedType = type.id === job.jobTypeId ? null : type;
-      durationMinutes = type.durationMinutes;
+      const own = type.id === job.jobTypeId;
+      pickedType = own ? null : type;
+      durationMinutes = own ? job.durationMinutes : type.durationMinutes;
       lengthPicked = false;
       otherOpen = false;
       fieldErrors = Object.fromEntries(
@@ -235,6 +239,8 @@ export interface JobTypeRow {
   name: string;
   line: string;
   picked: boolean;
+  /** What a tap on the row picks. */
+  type: PickedType;
 }
 
 /**
@@ -246,13 +252,15 @@ export function jobTypeRows(
   jobTypes: readonly PickedType[],
   pickedId: string,
 ): JobTypeRow[] {
-  const own = { id: job.jobTypeId, ...job.jobType };
+  const { name, durationMinutes } = job.jobType;
+  const own: PickedType = { id: job.jobTypeId, name, durationMinutes };
   const types = jobTypes.some((type) => type.id === job.jobTypeId) ? jobTypes : [own, ...jobTypes];
   return types.map((type) => ({
     id: type.id,
     name: type.name,
     line: t("ownerJob.edit.jobTypeUsually", { length: lengthChipText(type.durationMinutes) }),
     picked: type.id === pickedId,
+    type,
   }));
 }
 

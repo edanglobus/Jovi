@@ -25,12 +25,6 @@ export function JobTypeSheet({
   const card = types
     ? null
     : ownerJobStateCard(read.isPending ? "loading" : isOffline(read.error) ? "offline" : "failed");
-  // The job's own type may be no longer live: picking it again keeps the job's own.
-  const pick = (id: string) => {
-    const live = types?.find((type) => type.id === id);
-    onPick(live ?? { id, ...job.jobType });
-  };
-
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
@@ -64,7 +58,7 @@ export function JobTypeSheet({
                   key={row.id}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: row.picked }}
-                  onPress={() => pick(row.id)}
+                  onPress={() => onPick(row.type)}
                   style={[styles.row, index > 0 && styles.separated]}
                 >
                   <View style={[styles.radio, row.picked && styles.radioOn]}>
