@@ -6,36 +6,49 @@ Decision: ADR 0022. Research: `research.md` in this folder.
 
 ## Design v4 (Figma page "08 New look · v4", file Zn91RbDfi7swH1Nbhb93Hk)
 
-| Section                  | Figma node | Repo picture                          |
-| ------------------------ | ---------- | ------------------------------------- |
-| Foundations              | 288:230    | `design/v4/foundations.png`           |
-| Components               | 287:36     | `design/v4/components.png`            |
-| Web: Jobs, Today         | 290:200    | `design/v4/web-jobs-and-today.png`    |
-| Phone: Today, Job, Close | 291:434    | `design/v4/phone-today-job-close.png` |
+The look is **Ledger v4.4** (Edan picked it on 2026-12-22 after glass v4.1, clean v4.2 and clean
+glass v4.3, which are kept in Figma marked superseded).
 
-Frames: web Jobs 290:201, web Today 290:623, phone Today 291:435, phone Job 291:581, phone Close
-the job 291:675. Figma variables: `Jovi v4 / Color` (primitive + semantic) and
+| Section                      | Figma node | Repo picture                   |
+| ---------------------------- | ---------- | ------------------------------ |
+| Foundations                  | 288:230    | `design/v4/foundations.png`    |
+| Components                   | 287:36     | `design/v4/components.png`     |
+| Ledger v4.4 screens + motion | 303:1707   | `design/v4/screens-ledger.png` |
+
+Frames to build from: web Jobs 303:1709, web Today 303:1937, phone Today 303:2072, phone Job
+303:2145, phone Close the job 303:2203, Motion and feel card in the same section. The older v4
+sections (290:200, 291:434) use the same variables but not every Ledger detail: follow 303:*.
+Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`) and
 `Jovi v4 / Radius & Space`.
 
 ## Rules the screens follow
 
-- **Color**: page `gray/50` (web) or `gray/100` (phone grouped), cards white with a 1 px
-  `gray/200` border (web) or a very soft shadow (phone). Text `gray/900`, secondary `gray/600`.
-  One blue (`brand/600 #155EEF`) only for the main action, links, focus ring and active tab.
-  Status = soft badge (bg 50, border 200, text 700, dot). No gradients, no glow
+- **Color (Ledger)**: calm like a bank statement. Page warm paper `gray/50 #F7F6F3`, cards white
+  with a crisp 1 px `gray/200 #E6E3DC` line, the same line between sidebar, rows and list items.
+  Text and the main action are deep ink `gray/900 #0E1B2B` (hover `gray/800`). Jovi blue
+  `brand/600 #155EEF` only for the logo, links and focus. `money/positive #0B7A55` (evergreen)
+  only for money earned and growth (+12%): the only green. Statuses are a small colored dot and
+  plain `text/secondary` label, no fill. Canceled money is struck through. Avatars get a soft
+  tint per person. No gradients, no glow, no colored background
 - **Type**: Inter. Web body 14/20, phone body 16-17. Titles Semi Bold with -2% tracking (web page
   title 30/38, phone large title 34/41 Bold). Money uses tabular numbers
-- **Buttons**: Primary, Secondary, Tertiary, Destructive. Web sm 36 / md 40, radius 8, label
-  14/600. Phone xl 48 capsule, label 16/600. Primary has a 1 px inner highlight and a soft
-  shadow. One Primary per view. Focus ring 4 px brand at 24%
+- **Buttons**: Primary (ink), Secondary (white, 1 px line), Tertiary, Destructive. All pill
+  shaped (`radius/full`). Web sm 36 / md 40, label 14/600. Phone xl 48, label 16/600. One Primary
+  per view. Focus ring 4 px brand at 24%
 - **Tables (web)**: white card, radius 12, header row 44 on `gray/50` with 12/500 labels, rows 64
   with two lines (title + gray detail), checkbox column, avatar initials, right-aligned money,
-  hairline row lines, hover `gray/50`, selected `brand/25`, footer "Page 1 of N" + Previous/Next
+  hairline row lines, hover `gray/50`, selected `gray/100`, footer "Page 1 of N" + Previous/Next
 - **Phone**: large title, inset grouped lists (radius 16), one hero card for the next job,
-  floating glass tab bar (Today, Jobs, Money, Me) plus a round New job button, sticky glass action
+  floating white tab bar (Today, Jobs, Money, Me) plus a round New job button, sticky white action
   bar for the main action, sheets with a grabber and Cancel on the left
 - **Icons**: Lucide (`lucide-react`, `lucide-react-native`), 20 px in web controls, 22-24 on
   the phone, 2 px stroke, behind one `Icon` component with a name map
+
+- **Motion and feel** (Figma card in 303:1707): soft springs (about 0.35 s) for sheets, drawers
+  and the tab bar; buttons and rows press to 97%; sheets slide up on the phone, drawers on web;
+  the tab bar shrinks on scroll down; money rolls to its new value; first-load rows rise 8 px,
+  30 ms apart; haptics with meaning on the phone (success on close job and offer taken, light
+  tick on pickers, warning on errors); all motion off under reduced motion, nothing loops
 
 ## Structure
 
