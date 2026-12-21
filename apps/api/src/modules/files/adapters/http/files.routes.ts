@@ -2,10 +2,14 @@
 // to Storage; these routes only check rights, keep the row and sign links.
 import {
   finishAttachmentUpload,
+  finishBusinessLogo,
   getAttachmentLink,
+  getBusinessLogo,
   getJobClosePhoto,
   listJobAttachments,
+  removeBusinessLogo,
   startAttachmentUpload,
+  startBusinessLogo,
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import {
@@ -18,12 +22,16 @@ import {
 import type { Caller } from "../../../../platform/http";
 import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
 import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
+import type { finishLogo, readLogo, removeLogo, startLogo } from "../../application/business-logo";
 import type { closePhoto } from "../../application/close-photo";
 import type { finishUpload } from "../../application/finish-upload";
 import {
   ATTACHMENT_RETRIES_PER_ID,
   ATTACHMENT_START_WINDOW_MS,
   ATTACHMENT_STARTS_PER_USER,
+  LOGO_RETRIES_PER_ID,
+  LOGO_START_WINDOW_MS,
+  LOGO_STARTS_PER_USER,
 } from "../../application/limits";
 import type { listJobFiles } from "../../application/list-job-files";
 import type { SignFailure, StorageFailed } from "../../application/ports";
@@ -36,6 +44,10 @@ export interface FileRouteDeps {
   readLink: ReturnType<typeof readLink>;
   listJobFiles: ReturnType<typeof listJobFiles>;
   closePhoto: ReturnType<typeof closePhoto>;
+  readLogo: ReturnType<typeof readLogo>;
+  startLogo: ReturnType<typeof startLogo>;
+  finishLogo: ReturnType<typeof finishLogo>;
+  removeLogo: ReturnType<typeof removeLogo>;
   /** Shared by every API instance (B178). */
   rateLimits: RateLimits;
 }
@@ -89,24 +101,51 @@ const tooManyPending = (limit: "attachment_pending_per_job" | "attachment_pendin
     limit,
   });
 
+interface StartLimits {
+  /** Rate limit names: the id seen, the person's budget, the id's retries. */
+  names: { id: string; budget: string; retry: string };
+  starts: number;
+  retries: number;
+  windowMs: number;
+}
+
+const attachmentStarts: StartLimits = {
+  names: {
+    id: "attachment_start_id",
+    budget: "attachment_start_per_user",
+    retry: "attachment_start_retry",
+  },
+  starts: ATTACHMENT_STARTS_PER_USER,
+  retries: ATTACHMENT_RETRIES_PER_ID,
+  windowMs: ATTACHMENT_START_WINDOW_MS,
+};
+
+/** B148: 10 new logos per person per hour, same retry rule. */
+const logoStarts: StartLimits = {
+  names: { id: "logo_start_id", budget: "logo_start_per_user", retry: "logo_start_retry" },
+  starts: LOGO_STARTS_PER_USER,
+  retries: LOGO_RETRIES_PER_ID,
+  windowMs: LOGO_START_WINDOW_MS,
+};
+
 /**
  * B223: a new id spends one of the person's starts and is marked seen for the window. An id this
  * person already started in the window is a retry: no start spent, its own small cap. One `take`
  * decides new or retry, so two instances can't both count one id as new.
  */
-async function takeStart(rateLimits: RateLimits, userId: string, attachmentId: string) {
-  const windowMs = ATTACHMENT_START_WINDOW_MS;
-  const idKey = `${userId}:${attachmentId}`;
+async function takeStart(rateLimits: RateLimits, limits: StartLimits, userId: string, id: string) {
+  const { names, windowMs } = limits;
+  const idKey = `${userId}:${id}`;
   const full = await rateLimits.take([
-    { name: "attachment_start_id", key: idKey, limit: 1, windowMs },
-    { name: "attachment_start_per_user", key: userId, limit: ATTACHMENT_STARTS_PER_USER, windowMs },
+    { name: names.id, key: idKey, limit: 1, windowMs },
+    { name: names.budget, key: userId, limit: limits.starts, windowMs },
   ]);
   if (!full) return;
-  if (full.name !== "attachment_start_id") {
+  if (full.name !== names.id) {
     throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
   }
   const retryFull = await rateLimits.take([
-    { name: "attachment_start_retry", key: idKey, limit: ATTACHMENT_RETRIES_PER_ID, windowMs },
+    { name: names.retry, key: idKey, limit: limits.retries, windowMs },
   ]);
   if (retryFull) throw rateLimited(retryFull.name, retryAfterSeconds(retryFull.waitMs));
 }
@@ -116,7 +155,7 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
     assertCan(caller, body.businessId, "job.update_status");
     // A refused call never reaches the database (B202). Shared by every instance (B178); the
     // pending cap in files.start_upload is the hard net.
-    await takeStart(deps.rateLimits, caller.userId, body.id);
+    await takeStart(deps.rateLimits, attachmentStarts, caller.userId, body.id);
     const result = await deps.startUpload(caller.userId, tokenOf(caller), body);
     if (result.ok) return result.value;
     switch (result.error) {
@@ -180,5 +219,58 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
     if (result.ok) return { photo: result.value };
     if (result.error === "not_found") throw noFile();
     throw storageError(c, result);
+  });
+  mountLogoRoutes(app, deps);
+}
+
+const badLogo = () =>
+  validationFailed([{ path: "mimeType", message: "Pick a PNG or JPG under 2 MB" }]);
+
+/** B148: the business logo, for holders of business.manage. Links are signed as the caller. */
+function mountLogoRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
+  mountRoute(app, getBusinessLogo, async ({ caller, params, c }) => {
+    assertCan(caller, params.businessId, "business.manage");
+    const result = await deps.readLogo(caller.userId, tokenOf(caller), params.businessId);
+    if (result.ok) return { logo: result.value };
+    if ("storage" in result) throw storageError(c, result);
+    throw noFile();
+  });
+  mountRoute(app, startBusinessLogo, async ({ caller, params, body, c }) => {
+    assertCan(caller, params.businessId, "business.manage");
+    await takeStart(deps.rateLimits, logoStarts, caller.userId, body.id);
+    const result = await deps.startLogo(caller.userId, tokenOf(caller), {
+      ...body,
+      businessId: params.businessId,
+    });
+    if (result.ok) return result.value;
+    switch (result.error) {
+      case "bad_file":
+        throw badLogo();
+      case "taken":
+        throw conflict("logo_id_taken", "This logo id is already used");
+      case "not_found":
+        throw noFile();
+      case "storage_refused":
+      case "storage_unavailable":
+        throw storageError(c, result);
+    }
+  });
+  mountRoute(app, finishBusinessLogo, async ({ caller, params, c }) => {
+    assertCan(caller, params.businessId, "business.manage");
+    const result = await deps.finishLogo(
+      caller.userId,
+      tokenOf(caller),
+      params.businessId,
+      params.logoId,
+    );
+    if (result.ok) return { logo: result.value };
+    if ("storage" in result) throw storageError(c, result);
+    if (result.error === "missing") throw conflict("file_missing", "Upload the file first");
+    throw noFile();
+  });
+  mountRoute(app, removeBusinessLogo, async ({ caller, params }) => {
+    assertCan(caller, params.businessId, "business.manage");
+    const result = await deps.removeLogo(caller.userId, params.businessId);
+    if (!result.ok) throw noFile();
   });
 }

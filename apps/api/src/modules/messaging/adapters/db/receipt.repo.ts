@@ -5,7 +5,7 @@ import { centsSchema, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { ReceiptFacts, ReceiptPageFacts, ReceiptRepo } from "../../application/ports";
-import { postalAddress } from "./email.repo";
+import { logoId, postalAddress } from "./email.repo";
 
 const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
   z.object({
@@ -19,6 +19,7 @@ const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
     amountCents: centsSchema,
     closedAt: z.string(),
     timeZone: z.string(),
+    logoId,
   }),
   z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "no_email"]) }),
 ]);
@@ -39,8 +40,9 @@ const receiptPageAnswer: z.ZodType<ReceiptPageFacts> = z.discriminatedUnion("out
     amountCents: centsSchema,
     paymentMethod: z.enum(paymentMethods),
     techName: z.string().nullable(),
+    logoId,
   }),
-  z.object({ outcome: z.literal("expired"), business: pageBusiness }),
+  z.object({ outcome: z.literal("expired"), business: pageBusiness, logoId }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
 

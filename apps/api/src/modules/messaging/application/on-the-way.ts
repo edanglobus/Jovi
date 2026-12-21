@@ -5,7 +5,7 @@
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail, notRetriedReason } from "./customer-email";
+import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
 import { escapeHtml } from "./html";
 import type { EmailPort, EmailRepo } from "./ports";
 
@@ -23,6 +23,8 @@ interface Deps {
   emails: EmailRepo;
   email: EmailPort;
   unsubscribeUrl: (businessId: string, email: string) => string;
+  /** B148: the logo link; not set, no logo. */
+  logoUrl?: LogoUrl | undefined;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -37,7 +39,7 @@ export const onTheWayLine = (techName: string | null, businessName: string) =>
  * twice carries one idempotency key. Logs ids and reasons only, never the address or the text.
  */
 export const sendOnTheWay =
-  ({ emails, email, unsubscribeUrl, logger, errorReporter }: Deps) =>
+  ({ emails, email, unsubscribeUrl, logoUrl, logger, errorReporter }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { jobId, eventId } = payloadSchema.parse(event.payload);
     const log = logger.child({
@@ -64,6 +66,7 @@ export const sendOnTheWay =
         idempotencyKey: `on-the-way-${eventId}`,
       },
       unsubscribeUrl,
+      logoUrl,
     );
     if (prepared.outcome === "skipped") {
       log.info("on the way email skipped", { reason: prepared.reason });

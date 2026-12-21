@@ -46,7 +46,8 @@ the Supabase host incl. `wss:`, images from self, data, blob and Supabase), `fra
 
 Config checks (fail fast at startup):
 
-- `WEB_DIR` set outside `local` needs `PUBLIC_API_URL` (the web's API base is its own origin)
+- No `PUBLIC_API_URL`: `/config.json` names the page's own origin (same origin anyway), so a
+  deploy that lands before its Terraform apply still starts (first dev deploy, 2026-12-21)
 - `WEB_DIR` without an `index.html` stops startup naming `WEB_DIR`
 
 ## Infra

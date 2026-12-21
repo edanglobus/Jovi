@@ -12,6 +12,7 @@ import { createApp } from "../../../../app";
 import {
   createFakeFileStorage,
   createFileStorage,
+  createOffLogoReader,
   type FileStorage,
 } from "../../../../integrations/storage";
 import { loadConfig } from "../../../../platform/config";
@@ -284,6 +285,11 @@ describe("a caller without an access token", () => {
         db,
         storage: createFakeFileStorage(),
         rateLimits: createMemoryRateLimits(),
+        logoReader: createOffLogoReader(),
+        emailLinks: {
+          secret: "test-email-link-secret-0123456789abcdef",
+          publicApiUrl: "https://api.example.com",
+        },
       }),
     );
 

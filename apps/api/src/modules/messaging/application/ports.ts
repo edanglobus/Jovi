@@ -104,7 +104,14 @@ export interface PostalAddress {
 
 /** What a customer email needs from the database (B125). */
 export type EmailContext =
-  | { outcome: "found"; name: string; address: PostalAddress | null; suppressed: boolean }
+  | {
+      outcome: "found";
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+      /** The business's logo (B148, files.current_logo), null when it has none. */
+      logoId: string | null;
+    }
   | { outcome: "not_found" };
 
 /** The unsubscribe pages: run with no caller, only after the token checked out. */
@@ -121,6 +128,7 @@ export type OnTheWayFacts =
       name: string;
       address: PostalAddress | null;
       suppressed: boolean;
+      logoId: string | null;
     }
   | { outcome: "skipped"; reason: "not_found" | "not_on_the_way" | "no_email" };
 
@@ -137,6 +145,7 @@ export type ReceiptFacts =
       amountCents: Cents;
       closedAt: string;
       timeZone: string;
+      logoId: string | null;
     }
   | { outcome: "skipped"; reason: "not_found" | "no_email" };
 
@@ -154,8 +163,9 @@ export type ReceiptPageFacts =
       amountCents: Cents;
       paymentMethod: PaymentMethod;
       techName: string | null;
+      logoId: string | null;
     }
-  | { outcome: "expired"; business: { name: string; phone: string | null } }
+  | { outcome: "expired"; business: { name: string; phone: string | null }; logoId: string | null }
   | { outcome: "not_found" };
 
 /** What the review request email is made from (B127); address null and suppressed are skipped. */
@@ -167,6 +177,7 @@ export type ReviewRequestFacts =
       address: PostalAddress | null;
       suppressed: boolean;
       placeId: string;
+      logoId: string | null;
     }
   | { outcome: "skipped"; reason: "not_found" | "no_email" | "no_place_id" | "too_late" };
 

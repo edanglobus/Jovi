@@ -30,7 +30,7 @@ import {
   setNotificationSetting,
   setQuietHours,
 } from "./application/center";
-import { prepareCustomerEmail } from "./application/customer-email";
+import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email";
 import { eveningSummary } from "./application/evening-summary";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort } from "./application/ports";
@@ -80,6 +80,10 @@ export function createMessagingModule(deps: {
   errorReporter: ErrorReporter;
   /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */
   emailLinks: EmailLinks;
+  /** B148: the files module's logo link; not set, emails and the receipt page show no logo. */
+  logoUrl?: LogoUrl;
+  /** B148: where logo images load from, for the receipt page CSP; not set, none. */
+  logoImageSources?: () => string[];
 }) {
   const notifications = createNotificationsRepo(deps.db);
   const emails = createEmailRepo(deps.db);
@@ -103,7 +107,7 @@ export function createMessagingModule(deps: {
     setQuietHours: setQuietHours({ notifications }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
     pushSaved: pushSaved(deps),
-    prepareCustomerEmail: prepareCustomerEmail({ emails, unsubscribeUrl }),
+    prepareCustomerEmail: prepareCustomerEmail({ emails, unsubscribeUrl, logoUrl: deps.logoUrl }),
     sendOnTheWay: sendOnTheWay({ emails, unsubscribeUrl: stableUnsubscribeUrl, ...deps }),
     sendReceipt: sendReceipt({
       receipts,
@@ -122,7 +126,9 @@ export function createMessagingModule(deps: {
     receiptPage: receiptPage({
       receipts,
       readToken: (token) => readReceiptToken(secret, token),
+      logoUrl: deps.logoUrl,
     }),
+    logoImageSources: deps.logoImageSources ?? (() => []),
     unsubscribeTarget: unsubscribeTarget({ emails, readToken }),
     unsubscribe: unsubscribe({ emails, readToken }),
   };

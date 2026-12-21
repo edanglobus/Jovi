@@ -10,7 +10,9 @@ import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
 import {
   createFakeFileStorage,
+  createOffLogoReader,
   type FileStorage,
+  type LogoReader,
   type StorageRemover,
   type StorageWriter,
 } from "./integrations/storage";
@@ -34,7 +36,12 @@ import {
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
-import { createFilesModule, createStorageCleanup, mountFileRoutes } from "./modules/files";
+import {
+  createFilesModule,
+  createStorageCleanup,
+  mountFileRoutes,
+  mountLogoPage,
+} from "./modules/files";
 import {
   createIdentityModule,
   type EmailCodeStore,
@@ -103,6 +110,11 @@ export interface AppDeps {
   storage?: FileStorage;
   /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
   storageRemover?: StorageRemover;
+  /**
+   * Not set: off, so no logo links are made and customers see the initials (B148). The real
+   * reader waits for the credential choice (issue #574).
+   */
+  logoReader?: LogoReader;
   /** Not set: the fake. The secret-key writer, given only to the export queue handler (B173). */
   storageWriter?: StorageWriter;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
@@ -156,6 +168,7 @@ function vendorPorts(deps: AppDeps, db: Db) {
       "storage writer",
       deps.storageWriter ?? createFakeFileStorage(),
     ),
+    logoReader: outsideTransaction("logo reader", deps.logoReader ?? createOffLogoReader()),
     leakedPasswords: outsideTransaction(
       "leaked passwords",
       deps.leakedPasswords ?? createFakeLeakedPasswords(),
@@ -203,6 +216,7 @@ export function createApp(deps: AppDeps) {
   // The public pages with no login (B125 unsubscribe, B126 receipt): per address only.
   app.use("/email/*", cap);
   app.use("/r/*", cap);
+  app.use("/logo/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   app.use("/v1/*", cap);
@@ -216,6 +230,7 @@ export function createApp(deps: AppDeps) {
     storage,
     storageRemover,
     storageWriter,
+    logoReader,
     sessions,
     leakedPasswords,
   } = vendorPorts(deps, db);
@@ -279,18 +294,25 @@ export function createApp(deps: AppDeps) {
   mountTechPayRoutes(app, analytics);
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
+  const links = deps.emailLinks ?? emailLinks({});
+  const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
   const messaging = createMessagingModule({
     db,
     push,
     email,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
-    emailLinks: deps.emailLinks ?? emailLinks({}),
+    emailLinks: links,
+    // The business logo (B148) comes from the files module's door.
+    logoUrl: files.logoUrl,
+    logoImageSources: files.logoImageSources,
   });
   mountMessagingRoutes(app, messaging);
   // HTML pages for people with no login (B125), outside /v1 and its auth.
   mountMessagingPages(app, messaging);
-  mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
+  mountFileRoutes(app, files);
+  // The logo link in customer emails and the receipt page (B148), no login.
+  mountLogoPage(app, files);
   subscribeMessaging(events, messaging);
   // Last, so every API route above matches first (ADR 0021).
   deps.web?.mount(app);

@@ -7,7 +7,7 @@ import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail, notRetriedReason } from "./customer-email";
+import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
 import { escapeHtml } from "./html";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
@@ -27,6 +27,8 @@ interface Deps {
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
   receiptUrl: (businessId: string, jobId: string) => string;
+  /** B148: the logo link; not set, no logo. */
+  logoUrl?: LogoUrl | undefined;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -46,7 +48,7 @@ export const receiptDate = (at: string, timeZone: string) =>
  * and the same body. Logs ids and reasons only, never the address, a name or the text.
  */
 export const sendReceipt =
-  ({ receipts, email, unsubscribeUrl, receiptUrl, logger, errorReporter }: Deps) =>
+  ({ receipts, email, unsubscribeUrl, receiptUrl, logoUrl, logger, errorReporter }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { jobId, eventId } = payloadSchema.parse(event.payload);
     const log = logger.child({
@@ -75,6 +77,7 @@ export const sendReceipt =
         idempotencyKey: `receipt-${eventId}`,
       },
       unsubscribeUrl,
+      logoUrl,
     );
     if (prepared.outcome === "skipped") {
       log.info("receipt email skipped", { reason: prepared.reason });
@@ -92,17 +95,27 @@ export const sendReceipt =
     log.info("receipt email sent", { reason: "sent" });
   };
 
+/** What the page shows: the facts, plus the logo link when there is one to show (B148). */
+export type ReceiptPage =
+  | (Exclude<ReceiptPageFacts, { outcome: "not_found" }> & { logoUrl: string | null })
+  | { outcome: "not_found" };
+
 /** The receipt page's facts for a token that checked out (the page reads them with no caller). */
 export const receiptPage =
   ({
     receipts,
     readToken,
+    logoUrl,
   }: {
     receipts: ReceiptRepo;
     readToken: (token: string) => { businessId: string; jobId: string } | null;
+    logoUrl?: LogoUrl | undefined;
   }) =>
-  async (token: string): Promise<ReceiptPageFacts> => {
+  async (token: string): Promise<ReceiptPage> => {
     const target = readToken(token);
     if (target === null) return { outcome: "not_found" };
-    return receipts.page(target.businessId, target.jobId);
+    const facts = await receipts.page(target.businessId, target.jobId);
+    if (facts.outcome === "not_found") return facts;
+    const logo = facts.logoId && logoUrl ? logoUrl(target.businessId, facts.logoId) : null;
+    return { ...facts, logoUrl: logo };
   };

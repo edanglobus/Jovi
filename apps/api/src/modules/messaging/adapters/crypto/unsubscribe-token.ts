@@ -3,7 +3,7 @@
 // old links to work.
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
 import { z } from "zod";
-import { openSealed, randomIv, seal, stableIv } from "./sealed-token";
+import { openSealed, randomIv, seal, stableIv } from "../../../../platform/sealed-token";
 
 // Labels of the first release: changing them breaks every link already sent.
 const KEY = "jovi-email-link-v1";

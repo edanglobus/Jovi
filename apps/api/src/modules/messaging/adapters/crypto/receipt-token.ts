@@ -5,7 +5,7 @@
 // (messaging.receipt_page, 7 days, fails closed): the token has no time in it.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
 import { z } from "zod";
-import { openSealed, seal, stableIv } from "./sealed-token";
+import { openSealed, seal, stableIv } from "../../../../platform/sealed-token";
 
 const KEY = "jovi-receipt-link-v1";
 const IV_KEY = "jovi-receipt-link-iv-v1";

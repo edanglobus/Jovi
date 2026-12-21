@@ -1,5 +1,6 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base, 2026-12-15-1600-upload-limits (B202) and
-// 2026-12-21-0631-close-photo-view (B314: the close photo of a done job).
+// Spec: agent-os/specs/2026-12-15-1030-storage-base, 2026-12-15-1600-upload-limits (B202),
+// 2026-12-21-0631-close-photo-view (B314: the close photo of a done job) and
+// 2026-12-21-0730-business-logo (B148: the business logo and its link).
 // The buckets, and the files routes on a real Postgres with the fake Storage: rows, live rights
 // (jobs.file_access), what Storage saved, the pending cap.
 import { randomUUID } from "node:crypto";
@@ -7,8 +8,11 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type ApiError, storageBuckets } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFakeFileStorage } from "../../../../integrations/storage";
+import { createFakeFileStorage, createFakeLogoReader } from "../../../../integrations/storage";
+import type { LogFields, Logger } from "../../../../platform/logger";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { makeReceiptToken, makeUnsubscribeToken } from "../../../messaging";
+import { makeLogoToken } from "../../index";
 
 const migration = join(
   resolve(__dirname, "../../../../../../.."),
@@ -668,7 +672,7 @@ const readBuckets = () =>
   >`
     select id, public, file_size_limit::bigint::int as file_size_limit, allowed_mime_types
       from storage.buckets
-     where id in ('job-media', 'receipts', 'exports', 'imports')
+     where id in ('job-media', 'receipts', 'exports', 'imports', 'logos')
      order by id`;
 
 describe("storage buckets", () => {
@@ -966,5 +970,597 @@ describe("close photo permissions (B314)", () => {
     expect(before.status, await before.clone().text()).toBe(200);
     await expectNotFound(answers);
     expect(s.storage.calls).toHaveLength(signsBefore);
+  });
+});
+
+// B148: the business logo. One ready logo per business in the private `logos` bucket at
+// <business_id>/<logo_id>; the owner manages it (business.manage). The logo link
+// PUBLIC_API_URL/logo/<token> answers a 302 to a 300 s read link signed by the LogoReader (the
+// fake here; app.ts wires `off` until the credential question is answered).
+// Assumed doors: integrations/storage `createFakeLogoReader()` (calls, fail like the Storage fake,
+// signRead({ bucket, path, seconds })), AppDeps `logoReader`, files index
+// `makeLogoToken(secret, businessId, logoId)` (the token in the logo link).
+const LOGO_SECRET = "test-email-link-secret-0123456789abcdef";
+const LOGO_API_URL = "https://api.example.com";
+const KB = 1024;
+
+interface LogoLine {
+  message: string;
+  fields: LogFields;
+}
+
+/** A logger that keeps every line with its fields (child fields too). */
+function keepingLogger(lines: LogoLine[], base: LogFields = {}): Logger {
+  const keep = (message: string, fields: LogFields = {}) => {
+    lines.push({ message, fields: { ...base, ...fields } });
+  };
+  return {
+    debug: keep,
+    info: keep,
+    warn: keep,
+    error: keep,
+    fatal: keep,
+    child: (fields) => keepingLogger(lines, { ...base, ...fields }),
+  };
+}
+
+/** The shop above with its owner Olive, techs Ann and Al, and the fake logo reader on the app. */
+async function logoShop() {
+  const s = await shop();
+  const reader = createFakeLogoReader();
+  const lines: LogoLine[] = [];
+  const app = db.app({
+    storage: s.storage,
+    logoReader: reader,
+    logger: keepingLogger(lines),
+    emailLinks: { secret: LOGO_SECRET, publicApiUrl: LOGO_API_URL },
+  } as Parameters<TestDb["app"]>[0]);
+  return { ...s, app, reader, lines };
+}
+type LogoShop = Awaited<ReturnType<typeof logoShop>>;
+
+const logoBody = (overrides: Record<string, unknown> = {}) => ({
+  id: randomUUID(),
+  fileName: "bright-home-logo.png",
+  mimeType: "image/png",
+  sizeBytes: 84 * KB,
+  ...overrides,
+});
+const startLogo = (
+  s: LogoShop,
+  who: Person,
+  body: Record<string, unknown>,
+  businessId = s.businessId,
+) => send(s.app, who.bearer, "POST", `/v1/businesses/${businessId}/logo`, body);
+const finishLogo = (s: LogoShop, who: Person, id: string, businessId = s.businessId) =>
+  send(s.app, who.bearer, "POST", `/v1/businesses/${businessId}/logo/${id}/finish`);
+const readLogo = (s: LogoShop, who: Person, businessId = s.businessId) =>
+  send(s.app, who.bearer, "GET", `/v1/businesses/${businessId}/logo`);
+const removeLogo = (s: LogoShop, who: Person, businessId = s.businessId) =>
+  send(s.app, who.bearer, "DELETE", `/v1/businesses/${businessId}/logo`);
+const logoLinkOf = (businessId: string, logoId: string) =>
+  `/logo/${makeLogoToken(LOGO_SECRET, businessId, logoId)}`;
+const openLogoLink = (s: LogoShop, path: string) => s.app.request(path);
+
+async function logoRows(businessId: string) {
+  return db.admin<{ id: string; status: string; uploaded_by: string }[]>`
+    select id, status, uploaded_by from files.business_logos
+     where business_id = ${businessId} order by created_at, id`;
+}
+
+/** Starts, uploads (as Storage would save it) and finishes a logo; gives its id. */
+async function finishedLogo(s: LogoShop, size = 84 * KB, mimetype = "image/png") {
+  const body = logoBody();
+  const started = await startLogo(s, s.olive, body);
+  expect(started.status, await started.clone().text()).toBe(201);
+  await putInStorage("logos", `${s.businessId}/${body.id}`, size, mimetype);
+  const finished = await finishLogo(s, s.olive, body.id);
+  expect(finished.status, await finished.clone().text()).toBe(200);
+  return body.id;
+}
+
+interface LogoAnswer {
+  logo: {
+    id: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    addedAt: string;
+    url: string;
+    expiresAt: string;
+  } | null;
+}
+const logoOf = async (response: Response) => ((await response.clone().json()) as LogoAnswer).logo;
+
+const logoAudits = (businessId: string) => db.admin<{ action: string; row: string }[]>`
+  select action, to_jsonb(l)::text as row from audit.log l
+   where business_id = ${businessId}
+     and (table_name like 'files.business_logo%' or action like '%logo%')
+   order by occurred_at, id`;
+
+describe("business logo: add and replace (B148)", () => {
+  it("Given the owner and an 84 KB PNG, when they start a logo with a new id, then the answer is 201 with `logoId` and a PUT upload link for `logos/<business_id>/<logo_id>`, and the business's current logo is unchanged", async () => {
+    const s = await logoShop();
+    const old = await finishedLogo(s);
+    const body = logoBody();
+
+    const response = await startLogo(s, s.olive, body);
+
+    expect(response.status, await response.clone().text()).toBe(201);
+    const answer = (await response.json()) as {
+      logoId: string;
+      upload: { url: string; method: string };
+    };
+    expect(answer.logoId).toBe(body.id);
+    expect(answer.upload.method).toBe("PUT");
+    expect(new URL(answer.upload.url).pathname).toContain(`/logos/${s.businessId}/${body.id}`);
+    expect(s.storage.calls.at(-1)).toEqual(
+      expect.objectContaining({
+        op: "signUpload",
+        bucket: "logos",
+        path: `${s.businessId}/${body.id}`,
+        accessToken: s.olive.bearer,
+      }),
+    );
+    expect((await logoOf(await readLogo(s, s.olive)))?.id).toBe(old);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id: old, status: "ready" }),
+      expect.objectContaining({ id: body.id, status: "pending", uploaded_by: s.olive.userId }),
+    ]);
+  });
+
+  it("Given a started logo, when the owner starts the same id again, then the answer is 201 with a fresh link and there is still one pending row", async () => {
+    const s = await logoShop();
+    const body = logoBody();
+    const first = await startLogo(s, s.olive, body);
+
+    const again = await startLogo(s, s.olive, body);
+
+    expect(first.status, await first.clone().text()).toBe(201);
+    expect(again.status, await again.clone().text()).toBe(201);
+    const links = [
+      ((await first.json()) as { upload: { url: string } }).upload.url,
+      ((await again.json()) as { upload: { url: string } }).upload.url,
+    ];
+    expect(links[1]).not.toBe(links[0]);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id: body.id, status: "pending" }),
+    ]);
+  });
+
+  it('Given `mimeType` is "image/webp", "image/gif" or "application/pdf", when the owner starts a logo, then the answer is 400 `validation_failed` and no row is saved', async () => {
+    const s = await logoShop();
+
+    const answers = [];
+    for (const mimeType of ["image/webp", "image/gif", "application/pdf"]) {
+      answers.push(await startLogo(s, s.olive, logoBody({ mimeType })));
+    }
+
+    for (const response of answers) {
+      expect(response.status, await response.clone().text()).toBe(400);
+      expect(await codeOf(response)).toBe("validation_failed");
+    }
+    expect(await logoRows(s.businessId)).toEqual([]);
+    expect(s.storage.calls).toEqual([]);
+  });
+
+  it("Given `sizeBytes` is 2,097,153, when the owner starts a logo, then the answer is 400 `validation_failed` and no row is saved; 2,097,152 is accepted", async () => {
+    const s = await logoShop();
+    const fits = logoBody({ sizeBytes: 2_097_152 });
+
+    const tooBig = await startLogo(s, s.olive, logoBody({ sizeBytes: 2_097_153 }));
+    const atLimit = await startLogo(s, s.olive, fits);
+
+    expect(tooBig.status, await tooBig.clone().text()).toBe(400);
+    expect(await codeOf(tooBig)).toBe("validation_failed");
+    expect(atLimit.status, await atLimit.clone().text()).toBe(201);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id: fits.id, status: "pending" }),
+    ]);
+  });
+
+  it("Given the id belongs to a finished logo, or to a logo of another business or person, when the owner starts it, then the answer is 409 `logo_id_taken`", async () => {
+    const a = await logoShop();
+    const b = await logoShop();
+    const finished = await finishedLogo(a);
+    const otherBusiness = logoBody();
+    await startLogo(b, b.olive, otherBusiness);
+    const otherPerson = logoBody();
+    await startLogo(a, a.olive, otherPerson);
+    const coOwner = await officePerson(a, "co_owner", ["business.manage"]);
+
+    const answers = [
+      await startLogo(a, a.olive, logoBody({ id: finished })),
+      await startLogo(a, a.olive, otherBusiness),
+      await startLogo(a, coOwner, otherPerson),
+    ];
+
+    for (const response of answers) {
+      expect(response.status, await response.clone().text()).toBe(409);
+      expect(await codeOf(response)).toBe("logo_id_taken");
+    }
+    expect(await logoRows(b.businessId)).toEqual([
+      expect.objectContaining({ id: otherBusiness.id, status: "pending" }),
+    ]);
+  });
+
+  it("Given the owner started 10 logos in the last hour, when they start an 11th new id, then the answer is 429 `rate_limited` with `Retry-After`; a retry of an id started in the hour still answers 201", async () => {
+    const s = await logoShop();
+    const started = [];
+    for (let i = 0; i < 10; i += 1) {
+      const body = logoBody();
+      const response = await startLogo(s, s.olive, body);
+      expect(response.status, await response.clone().text()).toBe(201);
+      started.push(body);
+    }
+
+    const eleventh = await startLogo(s, s.olive, logoBody());
+    const retry = await startLogo(s, s.olive, started[3] ?? logoBody());
+
+    expect(eleventh.status, await eleventh.clone().text()).toBe(429);
+    expect(await codeOf(eleventh)).toBe("rate_limited");
+    expect(Number(eleventh.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(retry.status, await retry.clone().text()).toBe(201);
+    expect(await logoRows(s.businessId)).toHaveLength(10);
+  });
+
+  it("Given Storage is down, when the owner starts a logo, then the answer is 503 `storage_unavailable`", async () => {
+    const s = await logoShop();
+    s.storage.fail = "unavailable";
+
+    const response = await startLogo(s, s.olive, logoBody());
+
+    expect(response.status, await response.clone().text()).toBe(503);
+    expect(await codeOf(response)).toBe("storage_unavailable");
+  });
+
+  it("Given the file is in Storage, when the owner finishes the logo, then the answer is 200 with `id`, `fileName`, `mimeType` and `sizeBytes` as Storage saved them, `addedAt` and a read link, and it is the business's logo", async () => {
+    const s = await logoShop();
+    const body = logoBody({ mimeType: "image/png", sizeBytes: 84 * KB });
+    await startLogo(s, s.olive, body);
+    await putInStorage("logos", `${s.businessId}/${body.id}`, 83_456, "image/jpeg");
+
+    const response = await finishLogo(s, s.olive, body.id);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const logo = await logoOf(response);
+    expect(logo).toMatchObject({
+      id: body.id,
+      fileName: "bright-home-logo.png",
+      mimeType: "image/jpeg",
+      sizeBytes: 83_456,
+      addedAt: expect.any(String),
+      url: expect.stringContaining(`/logos/${s.businessId}/${body.id}`),
+      expiresAt: expect.any(String),
+    });
+    expect((await logoOf(await readLogo(s, s.olive)))?.id).toBe(body.id);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id: body.id, status: "ready" }),
+    ]);
+  });
+
+  it("Given Storage has no file for the logo, when the owner finishes it, then the answer is 409 `file_missing` and the old logo stays the business's logo", async () => {
+    const s = await logoShop();
+    const old = await finishedLogo(s);
+    const body = logoBody();
+    await startLogo(s, s.olive, body);
+
+    const response = await finishLogo(s, s.olive, body.id);
+
+    expect(response.status, await response.clone().text()).toBe(409);
+    expect(await codeOf(response)).toBe("file_missing");
+    expect((await logoOf(await readLogo(s, s.olive)))?.id).toBe(old);
+  });
+
+  it("Given a finished logo, when the owner finishes it again, then the answer is 200 with the same logo", async () => {
+    const s = await logoShop();
+    const body = logoBody();
+    await startLogo(s, s.olive, body);
+    await putInStorage("logos", `${s.businessId}/${body.id}`, 84 * KB, "image/png");
+    const first = await finishLogo(s, s.olive, body.id);
+
+    const second = await finishLogo(s, s.olive, body.id);
+
+    expect(first.status, await first.clone().text()).toBe(200);
+    expect(second.status, await second.clone().text()).toBe(200);
+    const { url: _a, expiresAt: _b, ...firstLogo } = (await logoOf(first)) ?? {};
+    const { url: _c, expiresAt: _d, ...secondLogo } = (await logoOf(second)) ?? {};
+    expect(secondLogo).toEqual(firstLogo);
+    expect(await logoRows(s.businessId)).toHaveLength(1);
+  });
+
+  it("Given the business has logo X, when the owner finishes logo Y, then reading the logo answers Y and X's logo link answers 404", async () => {
+    const s = await logoShop();
+    const x = await finishedLogo(s);
+    const xLink = logoLinkOf(s.businessId, x);
+    const before = await openLogoLink(s, xLink);
+
+    const y = await finishedLogo(s);
+
+    expect(before.status).toBe(302);
+    expect((await logoOf(await readLogo(s, s.olive)))?.id).toBe(y);
+    expect((await openLogoLink(s, xLink)).status).toBe(404);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id: x, status: "replaced" }),
+      expect.objectContaining({ id: y, status: "ready" }),
+    ]);
+  });
+
+  it("Given the migrations ran, when the `logos` bucket is read, then it is private with a 2 MB limit and PNG and JPEG only, equal to `storageBuckets.logos`", async () => {
+    const rows = await readBuckets();
+
+    const logos = rows.find((row) => row.id === "logos");
+
+    expect(logos).toEqual({
+      id: "logos",
+      public: false,
+      file_size_limit: 2 * MB,
+      allowed_mime_types: expect.arrayContaining(["image/png", "image/jpeg"]),
+    });
+    expect([...(logos?.allowed_mime_types ?? [])].sort()).toEqual(
+      [...storageBuckets.logos.mimeTypes].sort(),
+    );
+    expect(storageBuckets.logos.maxBytes).toBe(2 * MB);
+  });
+});
+
+describe("business logo: read and remove (B148)", () => {
+  it("Given a business with no logo, when the owner reads its logo, then the answer is 200 `{ logo: null }`", async () => {
+    const s = await logoShop();
+
+    const response = await readLogo(s, s.olive);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ logo: null });
+    expect(s.storage.calls).toEqual([]);
+  });
+
+  it("Given a business with a logo, when the owner reads it, then the answer is 200 with the logo and a read link that expires in 300 seconds", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+    const before = Date.now();
+
+    const response = await readLogo(s, s.olive);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const logo = await logoOf(response);
+    expect(logo).toMatchObject({
+      id,
+      fileName: "bright-home-logo.png",
+      mimeType: "image/png",
+      sizeBytes: 84 * KB,
+    });
+    const ends = Date.parse(String(logo?.expiresAt)) - before;
+    expect(ends).toBeGreaterThan(290_000);
+    expect(ends).toBeLessThan(310_000);
+    expect(s.storage.calls.at(-1)).toEqual(
+      expect.objectContaining({
+        op: "signRead",
+        bucket: "logos",
+        path: `${s.businessId}/${id}`,
+        accessToken: s.olive.bearer,
+        seconds: 300,
+      }),
+    );
+  });
+
+  it("Given Storage is down, when the owner reads a logo the business has, then the answer is 503 `storage_unavailable`", async () => {
+    const s = await logoShop();
+    await finishedLogo(s);
+    s.storage.fail = "unavailable";
+
+    const response = await readLogo(s, s.olive);
+
+    expect(response.status, await response.clone().text()).toBe(503);
+    expect(await codeOf(response)).toBe("storage_unavailable");
+  });
+
+  it("Given a business with a logo, when the owner removes it, then the answer is 204, reading the logo answers null, and its logo link answers 404", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+    const link = logoLinkOf(s.businessId, id);
+
+    const response = await removeLogo(s, s.olive);
+
+    expect(response.status, await response.clone().text()).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(await (await readLogo(s, s.olive)).json()).toEqual({ logo: null });
+    expect((await openLogoLink(s, link)).status).toBe(404);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id, status: "removed" }),
+    ]);
+  });
+
+  it("Given a business with no logo, when the owner removes the logo, then the answer is 204 and nothing changes", async () => {
+    const s = await logoShop();
+    const pending = logoBody();
+    await startLogo(s, s.olive, pending);
+    const auditsBefore = await logoAudits(s.businessId);
+
+    const response = await removeLogo(s, s.olive);
+
+    expect(response.status, await response.clone().text()).toBe(204);
+    expect(await logoRows(s.businessId)).toEqual([
+      expect.objectContaining({ id: pending.id, status: "pending" }),
+    ]);
+    expect(await logoAudits(s.businessId)).toEqual(auditsBefore);
+  });
+
+  it("Given the owner finishes or removes a logo, when the audit log is read, then it has one row with the business and the action, and no file name or link", async () => {
+    const s = await logoShop();
+    const body = logoBody({ fileName: "secret-name-logo.png" });
+    await startLogo(s, s.olive, body);
+    await putInStorage("logos", `${s.businessId}/${body.id}`, 84 * KB, "image/png");
+    const beforeFinish = (await logoAudits(s.businessId)).length;
+
+    await finishLogo(s, s.olive, body.id);
+    const afterFinish = await logoAudits(s.businessId);
+    await removeLogo(s, s.olive);
+    const afterRemove = await logoAudits(s.businessId);
+
+    expect(afterFinish.length - beforeFinish).toBe(1);
+    expect(afterRemove.length - afterFinish.length).toBe(1);
+    const added = afterRemove.slice(beforeFinish);
+    expect(new Set(added.map((row) => row.action)).size).toBe(2);
+    for (const row of added) {
+      expect(row.row).toContain(s.businessId);
+      expect(row.row).not.toContain("secret-name-logo");
+      expect(row.row).not.toMatch(/https?:\/\//);
+      expect(row.row).not.toContain("/logo/");
+    }
+  });
+});
+
+describe("logo link (B148)", () => {
+  it("Given the business's current logo, when anyone opens its logo link, then the answer is 302 to a read link of that file that expires in 300 seconds, with `Cache-Control: private, max-age=60`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+
+    const response = await openLogoLink(s, logoLinkOf(s.businessId, id));
+
+    expect(response.status).toBe(302);
+    expect(s.reader.calls).toEqual([
+      expect.objectContaining({ bucket: "logos", path: `${s.businessId}/${id}`, seconds: 300 }),
+    ]);
+    const location = String(response.headers.get("Location"));
+    expect(location).toContain(`/logos/${s.businessId}/${id}`);
+    expect(response.headers.get("Cache-Control")).toBe("private, max-age=60");
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+
+  it("Given a token we did not make, a changed token, a receipt token or an unsubscribe token, when it is opened as a logo link, then the answer is 404 and no link is signed", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+    const good = makeLogoToken(LOGO_SECRET, s.businessId, id);
+    const middle = Math.floor(good.length / 2);
+    const changed = `${good.slice(0, middle)}${good[middle] === "A" ? "B" : "A"}${good.slice(middle + 1)}`;
+    const tokens = [
+      makeLogoToken("other-email-link-secret-0123456789abcdef", s.businessId, id),
+      "v1.not-a-real-token",
+      changed,
+      makeReceiptToken(LOGO_SECRET, s.businessId, id),
+      makeUnsubscribeToken(LOGO_SECRET, s.businessId, "maria@example.com"),
+    ];
+
+    const answers = [];
+    for (const token of tokens) answers.push(await openLogoLink(s, `/logo/${token}`));
+
+    expect(answers.map((response) => response.status)).toEqual([404, 404, 404, 404, 404]);
+    expect(s.reader.calls).toEqual([]);
+  });
+
+  it("Given the logo was replaced or removed, or the business was removed, when its logo link is opened, then the answer is 404", async () => {
+    const replaced = await logoShop();
+    const old = await finishedLogo(replaced);
+    await finishedLogo(replaced);
+    const removed = await logoShop();
+    const gone = await finishedLogo(removed);
+    await removeLogo(removed, removed.olive);
+    const closed = await logoShop();
+    const kept = await finishedLogo(closed);
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${closed.businessId}`;
+
+    const answers = [
+      await openLogoLink(replaced, logoLinkOf(replaced.businessId, old)),
+      await openLogoLink(removed, logoLinkOf(removed.businessId, gone)),
+      await openLogoLink(closed, logoLinkOf(closed.businessId, kept)),
+    ];
+
+    expect(answers.map((response) => response.status)).toEqual([404, 404, 404]);
+    expect([...replaced.reader.calls, ...removed.reader.calls, ...closed.reader.calls]).toEqual([]);
+  });
+
+  it("Given Storage is down, when a current logo link is opened, then the answer is 503", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+    s.reader.fail = "unavailable";
+
+    const response = await openLogoLink(s, logoLinkOf(s.businessId, id));
+
+    expect(response.status).toBe(503);
+  });
+
+  it("Given the same logo, when its link is made twice, then both links are the same (a retried email has the same body)", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+
+    const first = logoLinkOf(s.businessId, id);
+    const second = logoLinkOf(s.businessId, id);
+
+    expect(second).toBe(first);
+    expect((await openLogoLink(s, second)).status).toBe(302);
+  });
+
+  it("Given any logo link answer, when the logs are read, then they hold no token, logo link or signed link", async () => {
+    const s = await logoShop();
+    const id = await finishedLogo(s);
+    const token = makeLogoToken(LOGO_SECRET, s.businessId, id);
+    const found = await openLogoLink(s, `/logo/${token}`);
+    const signed = String(found.headers.get("Location"));
+    await openLogoLink(s, "/logo/v1.not-a-real-token");
+    s.reader.fail = "unavailable";
+    await openLogoLink(s, `/logo/${token}`);
+
+    const logged = JSON.stringify(s.lines);
+
+    expect(found.status).toBe(302);
+    expect(s.lines.length).toBeGreaterThan(0);
+    expect(logged).not.toContain(token);
+    expect(logged).not.toContain("v1.not-a-real-token");
+    expect(logged).not.toContain(signed);
+    expect(logged).not.toContain("storage.fake.invalid");
+  });
+});
+
+describe("business logo permissions (B148)", () => {
+  it("Given a tech or dispatcher of business A, when they read, start, finish or remove A's logo, then they get 403 `permission_denied` and nothing changes", async () => {
+    const s = await logoShop();
+    const current = await finishedLogo(s);
+    const pending = logoBody();
+    await startLogo(s, s.olive, pending);
+    await putInStorage("logos", `${s.businessId}/${pending.id}`, 84 * KB, "image/png");
+    const dispatcher = await officePerson(s, "dispatcher", ["job.view_all", "job.assign"]);
+    const rowsBefore = await logoRows(s.businessId);
+    const callsBefore = s.storage.calls.length;
+
+    const answers = [];
+    for (const who of [s.ann, dispatcher]) {
+      answers.push(
+        await readLogo(s, who),
+        await startLogo(s, who, logoBody()),
+        await finishLogo(s, who, pending.id),
+        await removeLogo(s, who),
+      );
+    }
+
+    for (const response of answers) {
+      expect(response.status, await response.clone().text()).toBe(403);
+      expect(await codeOf(response)).toBe("permission_denied");
+    }
+    expect(await logoRows(s.businessId)).toEqual(rowsBefore);
+    expect(s.storage.calls).toHaveLength(callsBefore);
+    expect((await logoOf(await readLogo(s, s.olive)))?.id).toBe(current);
+  });
+
+  it("Given the owner of business B, when they read, start, finish or remove business A's logo, then they get 404 `not_found`", async () => {
+    const a = await logoShop();
+    const b = await logoShop();
+    const current = await finishedLogo(a);
+    const pending = logoBody();
+    await startLogo(a, a.olive, pending);
+    await putInStorage("logos", `${a.businessId}/${pending.id}`, 84 * KB, "image/png");
+    const rowsBefore = await logoRows(a.businessId);
+
+    const answers = [
+      await readLogo(b, b.olive, a.businessId),
+      await startLogo(b, b.olive, logoBody(), a.businessId),
+      await finishLogo(b, b.olive, pending.id, a.businessId),
+      await removeLogo(b, b.olive, a.businessId),
+    ];
+
+    await expectNotFound(answers);
+    expect(await logoRows(a.businessId)).toEqual(rowsBefore);
+    expect((await logoOf(await readLogo(a, a.olive)))?.id).toBe(current);
   });
 });

@@ -343,6 +343,18 @@ resource "google_artifact_registry_repository_iam_member" "api_deployer" {
   member     = google_service_account.api_deployer[each.key].member
 }
 
+# Terraform apply changes the API's env, which makes a new revision with the image already
+# running, and Cloud Run checks the caller may read that image (B107 apply failed without it).
+resource "google_artifact_registry_repository_iam_member" "tf_apply" {
+  for_each = var.environments
+
+  project    = local.wif_project
+  location   = var.region
+  repository = google_artifact_registry_repository.api_images.name
+  role       = "roles/artifactregistry.reader"
+  member     = google_service_account.tf_apply[each.key].member
+}
+
 data "google_project" "env" {
   for_each = var.environments
 

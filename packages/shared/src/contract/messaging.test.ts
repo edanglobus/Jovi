@@ -141,6 +141,7 @@ describe("page contract (B125)", () => {
       "showUnsubscribe",
       "confirmUnsubscribe",
       "showReceipt",
+      "showBusinessLogo",
     ]);
     expect(problems).toEqual([]);
   });
