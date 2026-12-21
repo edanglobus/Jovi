@@ -29,7 +29,7 @@
 // caller. It raises 42501 when the caller lost the right live (API: 403 permission_denied, no
 // file). The old `audit.record_export` door is gone (B269).
 // Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
-import { type ApiError, EXPORT_MAX_JOBS, type JobsExport } from "@jovi/shared";
+import { type ApiError, EXPORT_INSTANT_MAX_JOBS, type JobsExport } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
@@ -202,14 +202,15 @@ const errorOf = async (response: Response) => ((await response.json()) as ApiErr
 
 describe("POST /v1/exports/jobs", () => {
   it("given an owner with jobs, when they export with filters, then the Jobs sheet holds exactly the jobs searchJobs lists for the same filters, every page, in the same order", async () => {
-    const rows = Array.from({ length: 2500 }, (_, i) => row(i + 1));
+    // B304: at most EXPORT_INSTANT_MAX_JOBS (2,000) jobs, so two pages of 1,000.
+    const rows = Array.from({ length: EXPORT_INSTANT_MAX_JOBS }, (_, i) => row(i + 1));
     const { exportJobs, sheet, searchCalls } = setup(rows);
 
     const response = await exportJobs({ statuses: ["done"], paymentMethods: ["cash"] });
 
     expect(response.status).toBe(200);
     expect(sheet("Jobs").rows.map((r) => r[2])).toEqual(rows.map((r) => r.customer_name));
-    expect(searchCalls()).toHaveLength(3);
+    expect(searchCalls()).toHaveLength(2);
     for (const call of searchCalls()) {
       expect(call.params[2]).toEqual(["done"]);
       expect(call.params[6]).toEqual(["cash"]);
@@ -276,10 +277,10 @@ describe("POST /v1/exports/jobs", () => {
     expect(sheet("Jobs").columns).toContain("Date");
   });
 
-  it("given more than EXPORT_MAX_JOBS matching jobs, when exported, then 422 export_too_large and no file is built", async () => {
+  it("given more than EXPORT_INSTANT_MAX_JOBS matching jobs, when exported, then 422 export_too_large and no file is built", async () => {
     const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
     const { exportJobs, spreadsheet, searchCalls } = setup(rows, {
-      totalJobs: EXPORT_MAX_JOBS + 1,
+      totalJobs: EXPORT_INSTANT_MAX_JOBS + 1,
     });
 
     const response = await exportJobs({});
@@ -733,10 +734,10 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
     expect(kept).toEqual([{ userId: MIKE, businessId: BUSINESS, jobs: 2 }]);
   });
 
-  it("Given more than EXPORT_MAX_JOBS jobs, when exported, then 422 export_too_large and the door is not called", async () => {
+  it("Given more than EXPORT_INSTANT_MAX_JOBS jobs, when exported, then 422 export_too_large and the door is not called", async () => {
     const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
     const { exportJobs, doorCalls, auditCalls, spreadsheet } = setup(rows, {
-      totalJobs: EXPORT_MAX_JOBS + 1,
+      totalJobs: EXPORT_INSTANT_MAX_JOBS + 1,
     });
 
     const response = await exportJobs({});
@@ -863,5 +864,101 @@ describe("POST /v1/exports/jobs removed person (B288)", () => {
     const lines = sheet("Per tech").rows;
     expect(lines.map((line) => line[0])).toEqual(["Removed person", "Unassigned"]);
     expect(lines.at(-1)?.slice(0, 5)).toEqual(["Unassigned", 2, 0, 1, 0]);
+  });
+});
+
+// B304: the instant export refuses more than EXPORT_INSTANT_MAX_JOBS; bigger lists go to the queue.
+// Spec: agent-os/specs/2026-12-21-0230-instant-export-limit
+describe("POST /v1/exports/jobs instant export limit (B304)", () => {
+  const many = (count: number, more: Record<string, unknown> = {}) =>
+    Array.from({ length: count }, (_, i) => row(i + 1, more));
+
+  it("IL1. Given 2,001 matching jobs (`EXPORT_INSTANT_MAX_JOBS` + 1), when the owner posts `/v1/exports/jobs`, then the answer is 422 `export_too_large`, no file is built and the audit door is not called", async () => {
+    const { exportJobs, spreadsheet, doorCalls, auditCalls } = setup(many(1000), {
+      totalJobs: EXPORT_INSTANT_MAX_JOBS + 1,
+    });
+
+    const response = await exportJobs({ businessId: BUSINESS }, "oliveSolo");
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("export_too_large");
+    expect(spreadsheet.built).toHaveLength(0);
+    expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
+  });
+
+  it("IL2. Given exactly 2,000 matching jobs, when exported, then the file is built and the answer's `jobs` is 2,000", async () => {
+    const { exportJobs, spreadsheet } = setup(many(EXPORT_INSTANT_MAX_JOBS));
+
+    const response = await exportJobs({ businessId: BUSINESS }, "oliveSolo");
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as JobsExport).jobs).toBe(2000);
+    expect(spreadsheet.built).toHaveLength(1);
+  });
+
+  it("IL3. Given more than 2,000 matching jobs, when exported, then `searchJobs` is read once (the first page's totals) and no further page is read", async () => {
+    const { exportJobs, searchCalls } = setup(many(3000));
+
+    await exportJobs({ businessId: BUSINESS }, "oliveSolo");
+
+    expect(searchCalls()).toHaveLength(1);
+  });
+
+  it("IL4. Given 1,500 jobs in business A and 1,500 in business B, when a person active in both exports with no `businessId`, then 422 `export_too_large` (the limit counts every business in the file, as before)", async () => {
+    const rows = [
+      ...many(1500),
+      ...Array.from({ length: 1500 }, (_, i) => row(i + 1501, { business_id: SECOND_BUSINESS })),
+    ];
+    const { exportJobs, spreadsheet, doorCalls } = setup(rows);
+
+    const response = await exportJobs({}, "olive");
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("export_too_large");
+    expect(spreadsheet.built).toHaveLength(0);
+    expect(doorCalls()).toHaveLength(0);
+  });
+});
+
+describe("POST /v1/exports/jobs instant export limit permissions (B304)", () => {
+  it("IL9. Given a tech with 2,001 jobs of their own matching, when they export, then 422 `export_too_large` and no audit row (one limit for everyone on the instant export)", async () => {
+    // The database lists only the tech's own jobs for a caller without job.view_all.
+    const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
+    const { exportJobs, spreadsheet, doorCalls, kept } = setup(rows, {
+      totalJobs: EXPORT_INSTANT_MAX_JOBS + 1,
+    });
+
+    const response = await exportJobs({}, "mike");
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("export_too_large");
+    expect(doorCalls()).toHaveLength(0);
+    expect(kept).toEqual([]);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
+  it("IL10. Given a tech with 2,000 jobs of their own, when they export, then they get the file with only their own jobs (B27 rule unchanged)", async () => {
+    const rows = Array.from({ length: EXPORT_INSTANT_MAX_JOBS }, (_, i) => row(i + 1));
+    const { exportJobs, sheet, searchCalls, kept } = setup(rows);
+
+    const response = await exportJobs({}, "mike");
+
+    expect(response.status).toBe(200);
+    expect(searchCalls().every((c) => c.userId === MIKE)).toBe(true);
+    expect(sheet("Jobs").rows).toHaveLength(2000);
+    expect(sheet("Jobs").rows.every((r) => r[4] === "Mike")).toBe(true);
+    expect(kept).toEqual([{ userId: MIKE, businessId: BUSINESS, jobs: 2000 }]);
+  });
+
+  it("IL11. Given a user of business A, when they export with `businessId` of business B, then 404 `not_found` and no file (unchanged)", async () => {
+    const { exportJobs, spreadsheet, doorCalls } = setup();
+
+    const response = await exportJobs({ businessId: OTHER_BUSINESS }, "oliveSolo");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(spreadsheet.built).toHaveLength(0);
+    expect(doorCalls()).toHaveLength(0);
   });
 });
