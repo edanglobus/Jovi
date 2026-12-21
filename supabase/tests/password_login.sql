@@ -6,7 +6,7 @@
 -- keeps going and each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 
 grant usage on schema extensions to jovi_api, anon, authenticated;
 
@@ -177,11 +177,17 @@ select is(
 select is(
   array[
     pg_temp.state_of($$insert into auth.users (id, encrypted_password) values ('00000000-0000-0000-0000-0000000037a5', '')$$),
-    pg_temp.state_of($$insert into auth.users (id, encrypted_password) values ('00000000-0000-0000-0000-0000000037a6', 'a-direct-password')$$) = 'ok',
+    -- Supabase Auth sends its own random hash on every new user: kept as blank, never usable.
+    pg_temp.state_of($$insert into auth.users (id, encrypted_password) values ('00000000-0000-0000-0000-0000000037a6', 'a-direct-password')$$),
     pg_temp.state_of($$update auth.users set encrypted_password = 'a-direct-password' where id = '00000000-0000-0000-0000-0000000037a4'$$) = 'ok'
   ]::text[],
-  array['ok', 'false', 'false'],
+  array['ok', 'ok', 'false'],
   'Given a person with a password, when a client signs in to Supabase directly with it, then it fails'
+);
+select is(
+  (select encrypted_password from auth.users where id = '00000000-0000-0000-0000-0000000037a6'),
+  '',
+  'Given Supabase Auth makes a user with its own random password hash, then the hash is kept blank'
 );
 
 -- Audit rows without a business: only a person's own login change, with no values.
