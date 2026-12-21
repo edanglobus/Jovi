@@ -269,7 +269,7 @@ Tech: local action queue (expo-sqlite) with an idempotency key per action; TanSt
 for reads; on conflict the server wins and the tech is told what changed; photos upload in the
 background.
 
-### F16. Quotes and invoices (V1)
+### F16. Quotes and invoices (light in V0, full in V1)
 
 Tech builds an itemized quote from job type and parts; customer signs on screen or approves by
 SMS link. On close a PDF invoice in the business's name is sent. Tech: `Documents` module with

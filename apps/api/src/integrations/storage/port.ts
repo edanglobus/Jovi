@@ -44,8 +44,8 @@ export interface StorageWriter {
 
 /**
  * Signs short read links of business logos for the logo link in customer emails and the receipt
- * page (B148), where no person's token exists. Read only, `logos` only. The real adapter waits
- * for the credential choice (issue #574); until then app.ts wires `off`.
+ * page (B148), where no person's token exists. Read only, `logos` only. The real adapter uses
+ * the secret key (B318, #574); without it the reader is `off`.
  */
 export interface LogoReader {
   /** False when off: no logo links are made and `/logo/{token}` answers 404. */

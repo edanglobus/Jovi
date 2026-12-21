@@ -4,11 +4,13 @@
 // agent-os/specs/2026-12-21-0730-business-logo (B148).
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
+import * as storageIntegration from "../../../../integrations/storage";
 import {
   createFakeLogoReader,
   createOffLogoReader,
   type LogoReader,
 } from "../../../../integrations/storage";
+import { loadConfig } from "../../../../platform/config";
 import { createFakeDb, type Db } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
@@ -538,5 +540,41 @@ describe("receipt page logo (B148)", () => {
     const logged = JSON.stringify(lines);
     expect(logged).not.toContain(makeLogoToken(SECRET, BUSINESS, LOGO));
     expect(logged).not.toContain("/logo/");
+  });
+});
+
+// B318: the real Supabase logo reader (built from config, no network). The receipt page lets
+// images load from the API and the Storage origin only. Spec: agent-os/specs/2026-12-21-2227-logo-reader
+describe("receipt page logo with the reader on (B318)", () => {
+  it("Given the reader is on and the business has a logo, when the receipt page shows, then its CSP `img-src` holds the API origin and the `SUPABASE_URL` origin only", async () => {
+    const make = (storageIntegration as unknown as Record<string, unknown>).createLogoReader as
+      | ((config: unknown, deps: { fetch: typeof globalThis.fetch }) => LogoReader)
+      | undefined;
+    if (!make) throw new Error("createLogoReader is not exported from integrations/storage");
+    const noNetwork = (async () => {
+      throw new Error("no network in tests");
+    }) as typeof globalThis.fetch;
+    const reader = make(
+      loadConfig({
+        TRUSTED_PROXY_COUNT: "1",
+        LIMITS_HMAC_SECRET: "l".repeat(32),
+        RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL: "https://abc.supabase.co",
+        SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fake_test_key",
+        SUPABASE_SECRET_KEY: "sb_secret_fake_reader_key",
+      }),
+      { fetch: noNetwork },
+    );
+    const { app } = setup({ answer: found({ logoId: LOGO }), logoReader: reader });
+
+    const { response, html } = await open(app, goodToken());
+
+    expect(response.status).toBe(200);
+    expect(imagesOf(html)).toEqual([expect.objectContaining({ src: logoLink(), alt: "" })]);
+    const csp = response.headers.get("content-security-policy") ?? "";
+    expect([...(cspSources(csp, "img-src") ?? [])].sort()).toEqual(
+      ["https://abc.supabase.co", "https://api.example.com"].sort(),
+    );
   });
 });

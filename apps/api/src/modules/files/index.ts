@@ -60,7 +60,7 @@ export function createFilesModule(deps: {
   db: Db;
   storage: FileStorage;
   rateLimits: RateLimits;
-  /** Signs logo read links for the logo link only (B148); `off` until issue #574 is answered. */
+  /** Signs logo read links for the logo link only (B148, real since B318; `off` with no key). */
   logoReader: LogoReader;
   /** Key and public https base of the links in customer emails (platform/config emailLinks). */
   emailLinks: { secret: string; publicApiUrl: string };

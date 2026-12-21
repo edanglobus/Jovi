@@ -771,8 +771,7 @@ describe("POST /v1/jobs/{jobId}/offer/distance", () => {
 
     expect(response.status).toBe(200);
     expect(lines.length).toBeGreaterThan(0);
-    const logged = lines.join("\n");
-    expect(logged).not.toMatch(/40\.69|40\.66|73\.98|"lat"|"lng"|"from"/);
+    expect(withoutTimes(lines)).not.toMatch(/40\.69|40\.66|73\.98|"lat"|"lng"|"from"/);
   });
 });
 
@@ -903,6 +902,11 @@ describe("POST /v1/jobs/{jobId}/offer/distance cap per offer life (B209)", () =>
 
     expect(response.status).toBe(429);
     expect(lines.length).toBeGreaterThan(0);
-    expect(lines.join("\n")).not.toMatch(/40\.69|40\.66|73\.98|"lat"|"lng"|"from"/);
+    expect(withoutTimes(lines)).not.toMatch(/40\.69|40\.66|73\.98|"lat"|"lng"|"from"/);
   });
 });
+
+// A log time like "22:12:40.661Z" would match the 40.66 coordinate, so drop times before checking.
+function withoutTimes(lines: string[]): string {
+  return lines.join("\n").replace(/"time":"[^"]*"/g, '"time":""');
+}

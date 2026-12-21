@@ -18,6 +18,9 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 - F9 Monthly analytics; F10 search and filters; F11 in-app calendar
 - F12 History and Excel export
 - F15 Offline mode for techs; F17 notification settings and center
+- Release basics (Edan 2026-12-22, rows B323-B336): delete my account, Terms and Privacy pages,
+  real push, help and feedback, get started checklist and empty screens, light F16 (estimates
+  approved by email link, invoice with number and PDF, paid marked by hand). No billing in V0
 - Locksmith trade pack only, generic core. Owner web = its own React app
   (`apps/web`, ADR 0016), owner only, sharing contract and tokens through `packages/shared`
 
@@ -28,7 +31,7 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 - WhatsApp fallback for offers; smart dispatch and auto-dispatch rules
 - Advanced calendar (drag, availability, time off); sub-tasks, notes, before/after photos
 - F12 Excel import; F13 subscription and billing (Stripe, web only); F14 inventory;
-  F16 quotes and invoices; price list per job type
+  F16 full (on-screen signature, SMS approval, deposits); price list per job type
 - Before the second business joins: Edan re-confirms the login lockout trade-offs
   (spec 2026-12-13-0840-login, shape.md)
 - Partner role, second factor for owners; business report PDF; repeat-customer reminders
