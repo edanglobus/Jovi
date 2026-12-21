@@ -9,7 +9,7 @@ infra/terraform/
                the shared API image registry
   stack/       everything one environment needs (same code for dev, staging, prod)
   modules/     api-service (Cloud Run + deployer), secrets, backup, supabase-project
-  envs/        <env>.tfvars (non-secret values) and <env>.gcs.tfbackend (where state lives)
+  envs/        <env>.tfvars (non-secret values), <env>.gcs.tfbackend and bootstrap.gcs.tfbackend (where state lives)
 ```
 
 ## What each environment gets
@@ -56,12 +56,15 @@ Workflow `deploy.yml`, why in `agent-os/decisions/0009-build-once-promote.md`.
 You need: a Google Cloud billing account, a Supabase account with an organization (Pro plan for
 prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 
-1. **Bootstrap** (your own login, local state):
+1. **Bootstrap** (your own login). State lives in the versioned bucket `<prod project>-bootstrap-state`.
+   The very first run starts with local state, because that bucket is made here:
 
    ```bash
    gcloud auth application-default login
    cd infra/terraform/bootstrap
    cp terraform.tfvars.example terraform.tfvars   # fill billing account and 3 project ids
+   # First run only: no bucket yet, so keep state local with a temporary override file.
+   printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
    terraform init
    # Projects first. The provider bills API calls to the prod project, which doesn't exist yet,
    # so turn that off for this step with a temporary override file (Terraform reads *_override.tf).
@@ -70,6 +73,16 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    rm bootstrap_override.tf
    gcloud auth application-default set-quota-project <prod project id>
    terraform apply
+   # Move the state to the bucket (fill its name in envs/bootstrap.gcs.tfbackend first).
+   rm backend_override.tf
+   terraform init -migrate-state -backend-config=../envs/bootstrap.gcs.tfbackend
+   ```
+
+   On another computer or later, from this folder:
+
+   ```bash
+   gcloud storage cp gs://<prod project>-bootstrap-state/bootstrap/terraform.tfvars .
+   terraform init -backend-config=../envs/bootstrap.gcs.tfbackend
    ```
 
    Set `budget_currency` to your billing account's currency (`gcloud billing accounts describe
@@ -85,7 +98,11 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    is read-only and can't create it): for each env run
    `terraform -chdir=../stack init -reconfigure -backend-config=../envs/<env>.gcs.tfbackend`.
 
-   Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
+   Terraform saves the state to the bucket on every change and the bucket keeps the last 20 older
+   versions. `terraform.tfvars` is git-ignored: after changing it, copy it there too
+   (`gcloud storage cp terraform.tfvars gs://<prod project>-bootstrap-state/bootstrap/`).
+   The bucket is private and no CI identity is granted access on it, but the prod `tf-apply` identity
+   can still reach it through `roles/storage.admin` on the prod project.
 
 2. **Fill the env files** from the outputs: project ids and `github_wif_pool` in
    `envs/<env>.tfvars`, bucket names in `envs/<env>.gcs.tfbackend`, your Supabase org slug.

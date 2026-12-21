@@ -813,3 +813,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [db-tests] a bare `select pg_temp.run(...)` fixture in a pgTAP file prints `ok`, which prove reads as a test line -> prefix the printed value (`select 'fixture: ' || ...`) or use a function returning void
 - 2026-12-21 [db-tests] a new table with `business_id` fails `business_isolation.sql` test 1 until it gets A and B fixture rows -> add a dynamic insert block next to the table's area when adding the table
 - 2026-12-21 [mobile] the Expo account slug is `jovi.app` (with a dot), not `jovi-app`; a wrong `owner` in app.json makes every `eas env:*` command refuse the project
+- 2026-12-21 [infra] `google_billing_budget` with `projects/<project id>` shows a change on every plan, because Google returns the project number -> use `google_project.env[key].number`

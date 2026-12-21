@@ -1,7 +1,8 @@
 # One-time setup, run by a human with `gcloud auth application-default login`.
 # Creates what CI needs before it can run Terraform itself: projects, APIs, a state bucket,
 # GitHub OIDC trust (no JSON keys) and two CI identities per environment.
-# State stays local (terraform.tfstate here, git-ignored): keep a copy in a password manager.
+# State lives in google_storage_bucket.bootstrap_state (envs/bootstrap.gcs.tfbackend). The very first
+# run starts local and then moves there (infra/README.md).
 
 locals {
   services = [
@@ -79,7 +80,8 @@ resource "google_billing_budget" "env" {
   display_name    = "jovi-${each.key} monthly"
 
   budget_filter {
-    projects = ["projects/${each.value.project_id}"]
+    # By number: Google stores it that way, so the id would show as a change on every plan.
+    projects = ["projects/${var.create_projects ? google_project.env[each.key].number : each.value.project_id}"]
   }
 
   amount {
@@ -106,6 +108,38 @@ resource "google_storage_bucket" "state" {
 
   project                     = each.value.project_id
   name                        = "${each.value.project_id}-tfstate"
+  location                    = upper(var.region)
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+
+  versioning {
+    enabled = true
+  }
+
+  lifecycle_rule {
+    condition {
+      num_newer_versions = 20
+      with_state         = "ARCHIVED"
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  depends_on = [google_project_service.env]
+}
+
+# This folder's own state, apart from the state each environment's CI uses. Versioned, so an older
+# state can be restored. Edited only by a person; the prod apply identity could reach it too
+# (roles/storage.admin on the prod project).
+resource "google_storage_bucket" "bootstrap_state" {
+  project                     = local.wif_project
+  name                        = "${local.wif_project}-bootstrap-state"
   location                    = upper(var.region)
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
