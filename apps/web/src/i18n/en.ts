@@ -962,6 +962,17 @@ export const en = {
   "team.erase.started": "{name} has a job on the way or arrived. Take it back first, then erase.",
   "team.erase.protected": "This person's data can't be erased.",
   "team.erase.failed": "The data wasn't erased. Try again.",
+  // Past members (B305, design 254:13008): techs who left on their own, owner only.
+  "team.past.title": "Past members",
+  "team.past.sub": "People who left the business on their own. Their past jobs and money stay.",
+  "team.past.column.person": "Person",
+  "team.past.column.left": "Left",
+  "team.past.column.stays": "What stays",
+  "team.past.left": "Left on their own, {date}",
+  "team.past.jobs": { one: "{count} job", other: "{count} jobs" },
+  "team.past.erasedJobs": "{jobs} · erased {date}",
+  "team.past.erase": "Erase data",
+  "team.past.erased": "Erased",
 
   // Settings (B295): the page and the Business details drawer with the Google review link.
   "settings.title": "Settings",

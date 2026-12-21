@@ -17,7 +17,7 @@ One new read route, its definer function, and the web section. The erase itself 
 ## Route (contract first, `listPastMembers` in `packages/shared/src/contract/identity.ts`)
 
 `GET /v1/past-members?businessId=`, id `listPastMembers`, tag `identity`, access `team.erase`
-(owners only, the design's "owner only"; the same key as the erase it serves), `no-store`
+(owners only, the design's "owner only"; the same key as the erase it serves), `no-store` (the default; no ETag, B179 keeps `revalidate` for cheap reads)
 (names and phones, as `listMembers`). Unpaged, as the team list (B114): a business has few.
 
 - Answer 200: `{ pastMembers: PastMember[] }`, newest left first (then user id)

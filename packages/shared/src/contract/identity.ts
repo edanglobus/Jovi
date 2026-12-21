@@ -583,7 +583,7 @@ export const listPastMembers = defineRoute({
   summary:
     "Techs who left the business on their own, unpaged, newest left first, so the owner can erase their data on request. Erased ones stay listed with no name or phone. Never those who manage the business, those still on the team, or one erased while turned off",
   access: "team.erase",
-  revalidate: "no-store",
+  // Plain no-store (every route's default), no ETag: B179 keeps revalidate for cheap reads.
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ pastMembers: z.array(pastMemberSchema) }) },
   errors: [teamNotFound],
@@ -1265,6 +1265,7 @@ export const identityRoutes = [
   leaveBusiness,
   eraseMember,
   listMembers,
+  listPastMembers,
   listInvites,
   resendInvite,
   cancelInvite,

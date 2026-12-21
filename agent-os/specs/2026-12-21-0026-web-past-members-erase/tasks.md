@@ -10,11 +10,11 @@ B116 specs, the B282 web erase and the approved design
 "settled" (no state drawn for an open balance) is out of scope and goes to `needs-edan`.
 
 - [x] 1. Spec: shape, acceptance, standards, references; contract `listPastMembers`
-- [ ] 2. Red: add `listPastMembers` to `identityRoutes`, `pnpm contract`; pgTAP
+- [x] 2. Red: add `listPastMembers` to `identityRoutes`, `pnpm contract`; pgTAP
       `past_members.sql`; `members.routes.test.ts`; web `past-members.test.ts`, `api.test.ts`,
       `PastMembers.dom.test.tsx`
-- [ ] 3. Green: migration (`identity.past_members`, `jobs.tech_job_counts`), repo, use case,
+- [x] 3. Green: migration (`identity.past_members`, `jobs.tech_job_counts`), repo, use case,
       route; web `api.ts`, `past-members.ts`, `use-past-members.ts`, `PastMembers.tsx`,
       `EraseDialog` with plain props (drawer passes them), `team-page.tsx`, i18n
-- [ ] 4. Update `apps/web/AGENTS.md` (team line), `supabase/AGENTS.md` if it lists definers;
+- [x] 4. Update `apps/web/AGENTS.md` (team line), `supabase/AGENTS.md` if it lists definers;
       `pnpm verify` green, reviews, PR ready
