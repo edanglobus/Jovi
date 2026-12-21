@@ -1,12 +1,13 @@
 // export_ready rows (B302): read each row's saved export for its words, and open the file on a
 // tap with a fresh short-lived link. Always the row's own business, never the active one.
 import { type ExportWithLink, getExport, type ListedNotification } from "@jovi/shared";
-import { useMutation, useQueries } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { api, valueOrThrow } from "../../auth";
 import { shareDevice } from "../../shell";
 import {
   type ExportRead,
   type ExportReads,
+  type ExportRow,
   exportReadOf,
   exportReadRequest,
   openExportFile,
@@ -29,11 +30,14 @@ async function exportRead(n: ListedNotification): Promise<ExportRead> {
   }
 }
 
+const exportKey = (n: ListedNotification) => ["export", n.businessId, n.exportId] as const;
+
 export function useExportFile(list: readonly ListedNotification[], timeZone: string) {
+  const queryClient = useQueryClient();
   const rows = list.filter((n) => exportReadRequest(n) !== null);
   const reads = useQueries({
     queries: rows.map((n) => ({
-      queryKey: ["export", n.businessId, n.exportId] as const,
+      queryKey: exportKey(n),
       queryFn: () => exportRead(n),
       retry: false,
     })),
@@ -46,10 +50,12 @@ export function useExportFile(list: readonly ListedNotification[], timeZone: str
   const exportReads: ExportReads = byId;
 
   const open = useMutation({
-    mutationFn: (n: ListedNotification) =>
+    mutationFn: (n: ExportRow) =>
       openExportFile({
-        exportId: n.exportId ?? "",
+        exportId: n.exportId,
         read: () => readExport(n),
+        // The tap's answer is the newest: the row's words follow it (expired, gone).
+        remember: (read) => queryClient.setQueryData(exportKey(n), read),
         device: shareDevice,
         timeZone,
         log: (message, data) => console.warn(message, data),

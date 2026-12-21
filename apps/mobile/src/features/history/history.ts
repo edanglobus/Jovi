@@ -15,15 +15,13 @@ import type {
 } from "@jovi/shared";
 import {
   ApiFailure,
+  DEFAULT_LOCALE,
   EXPORT_INSTANT_MAX_JOBS,
   EXPORT_MAX_BUILDING,
   monthBounds,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import type { ShareDevice } from "../shell";
-
-// One locale for money and dates until the app picks one per user (as insights).
-const LOCALE = "en-US";
 
 export interface HistoryFilters {
   /** The Closed chip: done and canceled jobs only. Off: every status. */
@@ -95,7 +93,7 @@ export const historyHeader = (totals: JobSearchPage["totals"]): string =>
 
 export const filterCountLabel = (count: number): string => t("history.showJobs", { count });
 
-const money = new Intl.NumberFormat(LOCALE, {
+const money = new Intl.NumberFormat(DEFAULT_LOCALE, {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
@@ -111,9 +109,11 @@ export interface HistoryRow {
 
 /** "Car lockout" / "Maria Lopez · Mike · Nov 14" / "$180". Hidden names are left out. */
 export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
-  const day = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
-    new Date(item.start),
-  );
+  const day = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    month: "short",
+    day: "numeric",
+    timeZone,
+  }).format(new Date(item.start));
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
@@ -160,12 +160,16 @@ export function exportState(run: {
 
 /** "Jovi · Nov 2026 · 142 jobs.xlsx"; months are labels, so no time zone shift. */
 export function exportFileName(month: string, jobs: number): string {
-  const label = new Intl.DateTimeFormat(LOCALE, {
+  const label = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${month}-01T00:00:00Z`));
-  return t("history.fileName", { month: label, count: jobs, jobs: jobs.toLocaleString(LOCALE) });
+  return t("history.fileName", {
+    month: label,
+    count: jobs,
+    jobs: jobs.toLocaleString(DEFAULT_LOCALE),
+  });
 }
 
 export type { ShareDevice };

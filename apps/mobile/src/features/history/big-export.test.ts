@@ -108,7 +108,7 @@ describe("choose instant or queued (Month detail)", () => {
 });
 
 describe("building sheet", () => {
-  it('PQ4. Given the queue answers 202, when shown, then a sheet shows the XLSX tile, "Jovi · Nov 2026 · 2,480 jobs.xlsx", "Building your file…" and the body text with an OK button, and no share sheet opens', async () => {
+  it('PQ4. Given the queue answers 202, when shown, then a sheet shows the XLSX tile, "Jovi · Nov 2026 · 2,480 jobs.xlsx", "Building your file…" and "Big exports are built in the background. We\'ll send you a notice when the file is ready, usually in a few minutes. You can leave this screen." with an OK button, and no share sheet opens', async () => {
     const f = fakes();
 
     const shown = await press(f, totalsOf(2480));
@@ -215,6 +215,9 @@ describe("building sheet", () => {
 
     await expect(press(f, totalsOf(2480))).rejects.toBe(offline);
 
+    // The one queue ask never reached the API: no building sheet, no second try.
+    expect(f.queueExport).toHaveBeenCalledOnce();
+    expect(f.queueExport.mock.calls[0]?.[0].id).toBe(ID_1);
     expect(exportState({ ...idle, errorCode: "service_unavailable", offline: true })).toBe(
       "offline",
     );

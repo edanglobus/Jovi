@@ -77,10 +77,19 @@ export type ExportRead = { kind: "found"; export: SavedExport } | { kind: "gone"
 /** Export reads by export id; a row with no read yet shows the plain words. */
 export type ExportReads = ReadonlyMap<string, ExportRead>;
 
+/** An export_ready row that names its export; only these read or open a file. */
+export type ExportRow = ListedNotification & { category: "export_ready"; exportId: string };
+
+const isExportRow = (n: ListedNotification): n is ExportRow =>
+  n.category === "export_ready" && n.exportId !== null;
+
+export const exportRowOf = (n: ListedNotification): ExportRow | null => (isExportRow(n) ? n : null);
+
 /** getExport's ask for an export_ready row: always the row's own business. Others: null. */
 export function exportReadRequest(n: ListedNotification) {
-  if (n.category !== "export_ready" || n.exportId === null) return null;
-  return { params: { exportId: n.exportId }, query: { businessId: n.businessId } };
+  const row = exportRowOf(n);
+  if (!row) return null;
+  return { params: { exportId: row.exportId }, query: { businessId: row.businessId } };
 }
 
 /** A failed read: 404 or 403 mean the file is gone; anything else is unknown (null). */
@@ -116,13 +125,17 @@ function exportWords(n: ListedNotification, read: ExportRead | undefined) {
   return { title: t("notifications.exportReady"), subtitle: n.businessName };
 }
 
-/** A tap on an export_ready row marks it read, then opens the file unless it is known gone. */
+/**
+ * A tap on an export_ready row marks it read, then opens the file unless it is known gone. A row
+ * with no export id opens nothing.
+ */
 export function exportTapAction(
-  n: Notification,
+  n: ListedNotification,
   read: ExportRead | undefined,
-): { markRead: boolean; openExport: boolean } {
+): { markRead: boolean; openExport: ExportRow | null } {
   const look = exportLook(read);
-  return { markRead: n.readAt === null, openExport: look === null || look === "ready" };
+  const row = look === null || look === "ready" ? exportRowOf(n) : null;
+  return { markRead: n.readAt === null, openExport: row };
 }
 
 export type ExportOpen = "opened" | "expired" | "gone" | "failed";
@@ -146,21 +159,27 @@ export function savedExportFileName(saved: SavedExport, timeZone: string): strin
 
 /**
  * A tap on a ready row: ask getExport again for a fresh link, download it to the cache and open
- * the share sheet. The link is never logged or kept; a failed download logs the export id only.
+ * the share sheet. What the read learned goes to `remember`, so the row's words follow it. The
+ * link is never logged or kept; a failed download logs the export id only.
  */
 export async function openExportFile(open: {
   exportId: string;
   read: () => Promise<ExportWithLink>;
+  remember: (read: ExportRead) => void;
   device: Pick<ShareDevice, "downloadFile" | "share">;
   timeZone: string;
-  log: (message: string, data: { exportId: string }) => void;
+  log: (message: string, data: { exportId: string; error: string }) => void;
 }): Promise<ExportOpen> {
   let answer: ExportWithLink;
   try {
     answer = await open.read();
   } catch (error) {
-    return exportReadOf(error) ? "gone" : "failed";
+    const gone = exportReadOf(error);
+    if (!gone) return "failed";
+    open.remember(gone);
+    return "gone";
   }
+  open.remember({ kind: "found", export: answer.export });
   if (answer.link === null) return answer.export.state === "expired" ? "expired" : "gone";
   try {
     const uri = await open.device.downloadFile(
@@ -169,8 +188,11 @@ export async function openExportFile(open: {
     );
     await open.device.share(uri, XLSX_MIME_TYPE);
     return "opened";
-  } catch {
-    open.log("export download failed", { exportId: open.exportId });
+  } catch (error) {
+    open.log("export download failed", {
+      exportId: open.exportId,
+      error: error instanceof Error ? error.name : "unknown",
+    });
     return "failed";
   }
 }

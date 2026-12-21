@@ -73,7 +73,8 @@ const open = (
   read: () => Promise<ExportWithLink>,
   dev = device(),
   log = vi.fn((_message: string, _data: unknown) => undefined),
-) => openExportFile({ exportId: EXPORT, read, device: dev, timeZone: ZONE, log });
+  remember: (read: ExportRead) => void = vi.fn(),
+) => openExportFile({ exportId: EXPORT, read, remember, device: dev, timeZone: ZONE, log });
 
 describe("export ready in Notifications", () => {
   it('PQ12. Given an export_ready row whose export is ready with 2,480 jobs, when the inbox shows, then the row reads "Your export is ready" and "2,480 jobs · tap to open", with its time and unread dot as other rows', () => {
@@ -94,6 +95,10 @@ describe("export ready in Notifications", () => {
     const request = exportReadRequest(row);
 
     expect(request).toEqual({ params: { exportId: EXPORT }, query: { businessId: A } });
+    // A row that names no export reads nothing and opens nothing on a tap.
+    const noExport = note({ exportId: null });
+    expect(exportReadRequest(noExport)).toBeNull();
+    expect(exportTapAction(noExport, undefined)).toEqual({ markRead: true, openExport: null });
   });
 
   it('PQ14. Given a ready row, when the owner taps it, then it is marked read, getExport is asked again, the file at link.url is downloaded to the cache as "Jovi · Dec 21, 2026 · 2,480 jobs.xlsx" and the share sheet opens with the Excel mime type', async () => {
@@ -103,7 +108,7 @@ describe("export ready in Notifications", () => {
 
     const result = await open(read, dev);
 
-    expect(tap).toEqual({ markRead: true, openExport: true });
+    expect(tap).toEqual({ markRead: true, openExport: note() });
     expect(read).toHaveBeenCalledOnce();
     expect(dev.downloadFile).toHaveBeenCalledWith(URL, "Jovi · Dec 21, 2026 · 2,480 jobs.xlsx");
     expect(dev.share).toHaveBeenCalledWith("file:///cache/Jovi.xlsx", XLSX_MIME_TYPE);
@@ -118,7 +123,7 @@ describe("export ready in Notifications", () => {
 
     expect(rows[0]?.title).toBe("Export expired");
     expect(rows[0]?.subtitle).toBe("Files are kept 7 days");
-    expect(tap).toEqual({ markRead: true, openExport: false });
+    expect(tap).toEqual({ markRead: true, openExport: null });
   });
 
   it.each(["not_found", "permission_denied"])(
@@ -131,7 +136,7 @@ describe("export ready in Notifications", () => {
 
       expect(read).toEqual({ kind: "gone" });
       expect(rows[0]?.title).toBe("This file is no longer available");
-      expect(tap.openExport).toBe(false);
+      expect(tap.openExport).toBeNull();
     },
   );
 
@@ -143,11 +148,18 @@ describe("export ready in Notifications", () => {
     'PQ17. Given the tap\'s getExport answers with no link (state %s), when shown, then the row reads "Export expired" (state expired) or "This file is no longer available" (any other state), and nothing downloads',
     async (state, result, words) => {
       const dev = device();
+      const reads = new Map<string, ExportRead>(readsOf(found()));
+      const remember = vi.fn((read: ExportRead) => {
+        reads.set(EXPORT, read);
+      });
 
-      const shown = await open(async () => withLink({ state }), dev);
+      const shown = await open(async () => withLink({ state }), dev, undefined, remember);
+      const { rows } = inboxRows([note()], NOW, ZONE, reads);
 
       expect(shown).toBe(result);
       expect(exportOpenWords(shown)).toBe(words);
+      expect(rows[0]?.title).toBe(words);
+      expect(exportTapAction(note(), reads.get(EXPORT)).openExport).toBeNull();
       expect(dev.downloadFile).not.toHaveBeenCalled();
       expect(dev.share).not.toHaveBeenCalled();
     },
@@ -187,7 +199,7 @@ describe("export ready in Notifications", () => {
     expect(failedRead).toBeNull();
     expect(rows[0]?.title).toBe("Your export is ready");
     expect(rows[0]?.subtitle).toBe("Key Pro");
-    expect(tap).toEqual({ markRead: true, openExport: true });
+    expect(tap).toEqual({ markRead: true, openExport: note() });
   });
 
   it("PQ20. Given a download fails, when it is logged, then the log has a fixed message and the export id only, never the link", async () => {
@@ -200,7 +212,7 @@ describe("export ready in Notifications", () => {
     expect(log).toHaveBeenCalledOnce();
     const [message, data] = log.mock.calls[0] ?? [];
     expect(message).toBe("export download failed");
-    expect(data).toEqual({ exportId: EXPORT });
+    expect(data).toEqual({ exportId: EXPORT, error: "Error" });
     expect(JSON.stringify(log.mock.calls)).not.toContain("storage.example");
   });
 

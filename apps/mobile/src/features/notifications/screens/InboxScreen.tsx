@@ -28,7 +28,7 @@ export function InboxScreen() {
     if (n.category === "export_ready") {
       const action = exportTapAction(n, n.exportId ? exportReads.get(n.exportId) : undefined);
       if (action.markRead) void markRead(id);
-      if (action.openExport) open.mutate(n);
+      if (action.openExport) open.mutate(action.openExport);
       else open.reset();
       return;
     }
