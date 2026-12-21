@@ -282,7 +282,7 @@ export const joinInvite = defineRoute({
   path: "/v1/invites/join",
   tag: "identity",
   summary:
-    "Join a business with an invite made for the caller's verified phone. Sending it again answers the same business. Refresh the session after it, so the token holds the business",
+    "Join a business with a live invite link: whoever holds the token joins, no phone match (B130 choice 1). Sending it again answers the same business. Refresh the session after it, so the token holds the business",
   access: "signed_in",
   noBusinessCheck: "The caller has no business yet: the invite made for their phone names it",
   body: z.object({
@@ -293,17 +293,54 @@ export const joinInvite = defineRoute({
     {
       status: 404,
       code: "invite_not_found",
-      when: "No invite has this token, or it is for another phone",
+      when: "No invite has this token, its business is deleted, or the caller has no account",
     },
     {
       status: 409,
       code: "invite_expired",
-      when: "The invite is older than 7 days or replaced",
+      when: "The invite is older than 7 days, replaced, canceled or used by another person",
     },
     {
       status: 429,
       code: "rate_limited",
       when: "The person or their address joined too often in 15 minutes",
+    },
+  ],
+});
+
+// Invite preview (B38, spec 2026-12-21-0300-invite-a-tech-phone, B130 shape "Invite by share
+// sheet and join"). Before sign in, so the Invitation screen can name the business. No inviter
+// name and no percent until issue #539.
+export const invitePreviewSchema = z.object({
+  businessName: z.string(),
+  invitedName: z.string().describe("The name the owner typed on the invite"),
+});
+
+export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+
+export const previewInvite = defineRoute({
+  id: "previewInvite",
+  method: "post",
+  path: "/auth/invites/preview",
+  tag: "identity",
+  summary:
+    "The business name and invited name of a live invite, so the link can be shown before sign in. Never the phone, percent or who sent it. The token goes in the body, so it is never in request logs",
+  access: "public",
+  noBusinessCheck: "Before sign in: the one-time token is the proof, an IP limit guards it",
+  body: z.object({
+    token: z.string().min(43).max(100).describe("From the invite link"),
+  }),
+  response: { status: 200, schema: z.object({ invite: invitePreviewSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "invite_not_found",
+      when: "No live invite has this token: unknown, used, expired, replaced, canceled, or its business is deleted",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "30 previews from this address in 15 minutes",
     },
   ],
 });
@@ -527,6 +564,12 @@ export const teamMemberSchema = z.object({
     .int()
     .min(0)
     .describe("Jobs of this business they hold now: accepted, on the way or arrived"),
+  loginEmail: z
+    .string()
+    .nullable()
+    .describe(
+      "The email they log in with (B38, B130 choice 1); null when they have no email login",
+    ),
 });
 
 export type TeamMember = z.infer<typeof teamMemberSchema>;
@@ -1260,6 +1303,7 @@ export const identityRoutes = [
   suggestBusinessPlaces,
   createInvite,
   joinInvite,
+  previewInvite,
   disableMember,
   enableMember,
   leaveBusiness,

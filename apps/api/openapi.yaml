@@ -1165,8 +1165,10 @@ paths:
   /v1/invites/join:
     post:
       operationId: joinInvite
-      summary: Join a business with an invite made for the caller's verified phone. Sending it again
-        answers the same business. Refresh the session after it, so the token holds the business
+      summary:
+        "Join a business with a live invite link: whoever holds the token joins, no phone match
+        (B130 choice 1). Sending it again answers the same business. Refresh the session after it,
+        so the token holds the business"
       tags:
         - identity
       security:
@@ -1234,13 +1236,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "invite_not_found: No invite has this token, or it is for another phone"
+          description:
+            "invite_not_found: No invite has this token, its business is deleted, or the caller has
+            no account"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "invite_expired: The invite is older than 7 days or replaced"
+          description:
+            "invite_expired: The invite is older than 7 days, replaced, canceled or used by another
+            person"
           content:
             application/json:
               schema:
@@ -1268,6 +1274,85 @@ paths:
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/invites/preview:
+    post:
+      operationId: previewInvite
+      summary:
+        The business name and invited name of a live invite, so the link can be shown before sign
+        in. Never the phone, percent or who sent it. The token goes in the body, so it is never in
+        request logs
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  minLength: 43
+                  maxLength: 100
+                  description: From the invite link
+              required:
+                - token
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite:
+                    type: object
+                    properties:
+                      businessName:
+                        type: string
+                      invitedName:
+                        type: string
+                        description: The name the owner typed on the invite
+                    required:
+                      - businessName
+                      - invitedName
+                    additionalProperties: false
+                required:
+                  - invite
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "invite_not_found: No live invite has this token: unknown, used, expired, replaced,
+            canceled, or its business is deleted"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: 30 previews from this address in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
               schema:
@@ -1837,6 +1922,11 @@ paths:
                           minimum: 0
                           maximum: 9007199254740991
                           description: "Jobs of this business they hold now: accepted, on the way or arrived"
+                        loginEmail:
+                          description: The email they log in with (B38, B130 choice 1); null when they have no email login
+                          type:
+                            - string
+                            - "null"
                       required:
                         - userId
                         - name
@@ -1849,6 +1939,7 @@ paths:
                         - techPercent
                         - percentInUse
                         - openJobs
+                        - loginEmail
                       additionalProperties: false
                 required:
                   - members

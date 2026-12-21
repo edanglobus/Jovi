@@ -50,6 +50,7 @@ import {
   createInvite,
   joinInvite,
   listInvites,
+  previewInvite,
   resendInvite,
 } from "./application/invites";
 import {
@@ -183,6 +184,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),
     listInvites: listInvites(invites),
+    previewInvite: previewInvite(invites),
     resendInvite: resendInvite(invites),
     cancelInvite: cancelInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),

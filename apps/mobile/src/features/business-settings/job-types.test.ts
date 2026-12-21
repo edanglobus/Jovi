@@ -76,6 +76,7 @@ const member = (name: string | null, percentInUse: number, parts: Partial<TeamMe
     techPercent: null,
     percentInUse,
     openJobs: 0,
+    loginEmail: null,
     ...parts,
   }) satisfies TeamMember;
 

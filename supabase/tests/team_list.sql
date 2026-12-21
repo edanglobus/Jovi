@@ -9,7 +9,8 @@ select plan(31);
 
 -- Key Pro (A, default 35 percent): owner Olive (does not take jobs), techs Abe (follows the default),
 -- Ann (40), Zed (disabled), Rex (removed membership), Gus (removed person). Bob Locks (B): owner Bob;
--- Ann is a tech there too. Ivy, Ned and Cass are invited phones with a login but no business yet.
+-- Ann is a tech there too. Ivy, Ned and Cass are invited phones with a login but no business yet
+-- (signed up, so they have an identity user: B38 joins need one).
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000114a0', '+15550011390', now()), ('00000000-0000-0000-0000-0000000114a1', '+15550011402', now()), ('00000000-0000-0000-0000-0000000114a2', '+15550011391', now()),
   ('00000000-0000-0000-0000-0000000114a3', '+15550011392', now()), ('00000000-0000-0000-0000-0000000114a4', '+15550011393', now()), ('00000000-0000-0000-0000-0000000114a5', '+15550011394', now()),
@@ -18,7 +19,9 @@ insert into auth.users (id, phone, phone_confirmed_at) values
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000114a0', '+15550011390', 'Olive'), ('00000000-0000-0000-0000-0000000114a1', '+15550011402', 'Abe'), ('00000000-0000-0000-0000-0000000114a2', '+15550011391', 'Ann'),
   ('00000000-0000-0000-0000-0000000114a3', '+15550011392', 'Zed'), ('00000000-0000-0000-0000-0000000114a4', '+15550011393', 'Rex'), ('00000000-0000-0000-0000-0000000114a5', '+15550011394', 'Gus'),
-  ('00000000-0000-0000-0000-0000000114b0', '+15550011395', 'Bob');
+  ('00000000-0000-0000-0000-0000000114b0', '+15550011395', 'Bob'),
+  ('00000000-0000-0000-0000-0000000114c0', '+15550011401', 'Ivy'), ('00000000-0000-0000-0000-0000000114c1', '+15550011406', 'Ned'),
+  ('00000000-0000-0000-0000-0000000114c2', '+15550011409', 'Cass');
 update identity.users set deleted_at = now() where id = '00000000-0000-0000-0000-0000000114a5';
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000000114a', 'Key Pro', 'America/New_York', 35), ('00000000-0000-0000-0000-00000000114b', 'Bob Locks', 'America/Chicago', 30);

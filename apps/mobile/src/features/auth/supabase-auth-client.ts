@@ -6,13 +6,18 @@ import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import { createChunkedStorage } from "./chunked-storage";
 
+/** Gets a new access token now, so claims the API just changed (a joined business) show. */
+export interface SessionRefresher {
+  refreshSession(): Promise<void>;
+}
+
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
 
 export function createSupabaseAuthClient(
   url: string,
   publishableKey: string,
-): AuthClient & SessionAdopter {
+): AuthClient & SessionAdopter & SessionRefresher {
   const supabase = createClient(url, publishableKey, {
     auth: {
       // The session stays in the keychain or keystore, never AsyncStorage.
@@ -51,6 +56,10 @@ export function createSupabaseAuthClient(
         refresh_token: refreshToken,
       });
       return !error && data.session !== null;
+    },
+    async refreshSession() {
+      // A failed refresh keeps the old token; it refreshes again on its own before it expires.
+      await supabase.auth.refreshSession();
     },
     async getSession() {
       // An error here (bad saved session) means nobody is signed in: Welcome shows, fail closed.

@@ -87,7 +87,8 @@ describe("outbox cleanup report", () => {
   it("given 1 `dropped` queue row of today and no `failed` or `parked` rows, when the cleanup runs, then it raises one warning `outbox cleanup: 0 failed events, 0 parked queue items, 1 dropped queue items` with no row id, business id, requester id, kind, payload value or error text", async () => {
     const requesterId = await testDb.signUp("+15125550248");
     await testDb.admin`
-      insert into identity.users (id, phone, name) values (${requesterId}, '+15125550248', 'Tech')`;
+      insert into identity.users (id, phone, name) values (${requesterId}, '+15125550248', 'Tech')
+        on conflict (id) do update set name = excluded.name`;
     await testDb.admin`
       insert into platform.queue (id, business_id, kind, payload, state, done_at, requested_by, last_error)
       values (${droppedId}, ${businessId}, 'exports.build', '{"exportId": "exp-secret-99"}', 'dropped', now(), ${requesterId}, 'requester-secret-error')`;

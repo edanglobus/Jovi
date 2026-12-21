@@ -211,6 +211,7 @@ const teamRows = [
     tech_percent: null,
     percent_in_use: 35,
     open_jobs: 0,
+    login_email: "olive@keypro.test",
   },
   {
     user_id: ANN,
@@ -224,6 +225,7 @@ const teamRows = [
     tech_percent: 40,
     percent_in_use: 40,
     open_jobs: 3,
+    login_email: "ann@keypro.test",
   },
   {
     user_id: ZED,
@@ -237,6 +239,7 @@ const teamRows = [
     tech_percent: null,
     percent_in_use: 35,
     open_jobs: 1,
+    login_email: null,
   },
 ];
 
@@ -277,6 +280,7 @@ describe("GET /v1/members", () => {
           techPercent: null,
           percentInUse: 35,
           openJobs: 0,
+          loginEmail: "olive@keypro.test",
         },
         {
           userId: ANN,
@@ -290,6 +294,7 @@ describe("GET /v1/members", () => {
           techPercent: 40,
           percentInUse: 40,
           openJobs: 3,
+          loginEmail: "ann@keypro.test",
         },
         {
           userId: ZED,
@@ -303,6 +308,7 @@ describe("GET /v1/members", () => {
           techPercent: null,
           percentInUse: 35,
           openJobs: 1,
+          loginEmail: null,
         },
       ],
     });
@@ -319,6 +325,43 @@ describe("GET /v1/members", () => {
     expect(await response.json()).toEqual({
       members: [expect.objectContaining({ userId: OLIVE, phone: null })],
     });
+  });
+
+  // B38 (spec 2026-12-21-0300-invite-a-tech-phone): with no phone match, the email shows who joined.
+  it("Given an owner, when the team list shows a tech, then it has the tech's login email, and null for a person with no email login", async () => {
+    const { list } = setupTeam();
+
+    const response = await list(`?businessId=${BUSINESS}`, "olive");
+    const { members } = (await response.json()) as {
+      members: { userId: string; loginEmail?: string | null }[];
+    };
+
+    expect(response.status).toBe(200);
+    const emails = Object.fromEntries(members.map((m) => [m.userId, m.loginEmail]));
+    expect(emails).toEqual({ [OLIVE]: "olive@keypro.test", [ANN]: "ann@keypro.test", [ZED]: null });
+  });
+
+  it("Given a tech of a business, when they ask for its team list, then the answer is 403 permission_denied and no login email is returned", async () => {
+    const { list, db } = setupTeam();
+
+    const response = await list(`?businessId=${BUSINESS}`, "ann");
+    const text = await response.text();
+
+    expect(response.status).toBe(403);
+    expect(text).toContain("permission_denied");
+    expect(text).not.toMatch(/@keypro\.test|loginEmail/);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given business A's owner, when they read business B's team list, then no login email is returned", async () => {
+    const { list, db } = setupTeam();
+
+    const response = await list(`?businessId=${OTHER_BUSINESS}`, "olive");
+    const text = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(text).not.toMatch(/@keypro\.test|loginEmail/);
+    expect(db.calls).toEqual([]);
   });
 
   it("given a tech, when they call the team list, then they get 403 permission_denied and the database is not called", async () => {

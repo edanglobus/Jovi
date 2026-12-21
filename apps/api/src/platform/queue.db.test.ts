@@ -96,7 +96,8 @@ describe("enqueue in the caller's transaction", () => {
   it("given a tech without the kind's action, when they enqueue it in an `asCaller` call, then it is refused with forbidden and no queue row is saved", async () => {
     const techId = await testDb.signUp("+15125558173");
     await testDb.admin`
-      insert into identity.users (id, phone, name) values (${techId}, '+15125558173', 'Tech')`;
+      insert into identity.users (id, phone, name) values (${techId}, '+15125558173', 'Tech')
+        on conflict (id) do update set name = excluded.name`;
     await testDb.admin`
       insert into identity.memberships (business_id, user_id, role_id, active)
       select ${businessId}, ${techId}, id, true from identity.roles
