@@ -7,6 +7,7 @@ import {
   ledgerEntryKinds,
   monthScopes,
   monthSettlementStates,
+  nextSettleUpOn,
   type Settlement,
 } from "@jovi/shared";
 import { z } from "zod";
@@ -35,9 +36,23 @@ const monthRow = z
     }),
   );
 
+// B195: the settle-up day; the API decides its next date from the clock in the business zone.
 const monthsAnswer = z
-  .object({ time_zone: z.string(), scope: z.enum(monthScopes), months: z.array(monthRow) })
-  .transform((a) => ({ timeZone: a.time_zone, scope: a.scope, months: a.months }));
+  .object({
+    time_zone: z.string(),
+    scope: z.enum(monthScopes),
+    months: z.array(monthRow),
+    settle_up_weekday: z.int(),
+  })
+  .transform((a) => ({
+    timeZone: a.time_zone,
+    scope: a.scope,
+    months: a.months,
+    settleUp: {
+      weekday: a.settle_up_weekday,
+      nextOn: nextSettleUpOn(a.settle_up_weekday, new Date(), a.time_zone),
+    },
+  }));
 
 export function createHistoryMonthsRepo(db: Db): HistoryMonthsRepo {
   return {

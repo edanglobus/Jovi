@@ -3,7 +3,7 @@ import { listHistoryMonths } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
-import { archiveSections, archiveState, monthDetailSubtitle } from "../archive";
+import { archiveSections, archiveState, monthDetailSubtitle, settleUpCard } from "../archive";
 
 const useMonthsQuery = (businessId: string) =>
   useQuery({
@@ -11,16 +11,19 @@ const useMonthsQuery = (businessId: string) =>
     queryFn: async () => valueOrThrow(await api.call(listHistoryMonths, { query: { businessId } })),
   });
 
-export function useHistoryMonths(businessId: string) {
+/** canChangeDay: the token gives business.manage here (display only), for the settle-up card. */
+export function useHistoryMonths(businessId: string, canChangeDay: boolean) {
   const months = useMonthsQuery(businessId);
+  const state = archiveState({
+    isPending: months.isPending,
+    data: months.data,
+    errorCode: months.error instanceof ApiFailure ? months.error.code : null,
+    offline: isOffline(months.error),
+  });
   return {
     sections: months.data ? archiveSections(months.data) : [],
-    state: archiveState({
-      isPending: months.isPending,
-      data: months.data,
-      errorCode: months.error instanceof ApiFailure ? months.error.code : null,
-      offline: isOffline(months.error),
-    }),
+    state,
+    settleUp: settleUpCard({ data: months.data, state, canChangeDay }),
     retry: () => void months.refetch(),
   };
 }

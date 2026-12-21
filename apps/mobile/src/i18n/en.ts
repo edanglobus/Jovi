@@ -816,6 +816,9 @@ export const en = {
   "archive.failed": "Monthly history couldn't load",
   "archive.settlementOpen": "Settlement open. Export sends exactly what you see.",
   "archive.settlementClosed": "Settlement closed. Export sends exactly what you see.",
+  "archive.settleUp": "This week's settle-up closes {day}.",
+  "archive.settleUpOwner":
+    "This week's settle-up closes {day}. Change the day in Business settings.",
   // The tech's My schedule (B138)
   "mySchedule.open": "My schedule",
   "mySchedule.back": "Today",
@@ -1142,6 +1145,16 @@ export const en = {
   "businessSettings.share.changed": "This job type changed. Pick it again.",
   "businessSettings.share.offline": "You're offline. Your pick is kept: try again.",
   "businessSettings.share.failed": "The share wasn't saved. Try again.",
+  "businessSettings.settleUp.title": "Settle-up day",
+  "businessSettings.settleUp.body":
+    "The day each week you square up with your techs. Past settle-ups stay as they are. You still close each one yourself.",
+  "businessSettings.settleUp.default": "Default",
+  "businessSettings.settleUp.closes": "This week closes",
+  "businessSettings.settleUp.every": "Then every",
+  "businessSettings.settleUp.save": "Save",
+  "businessSettings.settleUp.close": "Close",
+  "businessSettings.settleUp.offline": "You're offline. Your pick is kept: try again.",
+  "businessSettings.settleUp.failed": "The day wasn't saved. Try again.",
   "team.invite.entry": "Invite a tech",
   "team.invite.eyebrow": "Team · {business}",
   "team.invite.title": "Invite a tech",

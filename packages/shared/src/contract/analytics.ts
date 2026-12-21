@@ -1,6 +1,7 @@
 // Analytics routes and shapes: one month in numbers (F9).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import { z } from "zod";
+import { settleUpDaySchema } from "./identity";
 import {
   checkJobFilters,
   DAY_HOURS,
@@ -517,6 +518,8 @@ export const listHistoryMonths = defineRoute({
       years: z.array(z.object({ year: z.int(), revenueCents: z.int(), jobsDone: z.int().min(0) })),
       /** From the current month back to the business's first month, at most HISTORY_MAX_MONTHS. */
       months: z.array(historyMonthSchema),
+      /** This week's settle-up day and date (B195), the same for owner and tech. */
+      settleUp: settleUpDaySchema,
     }),
   },
   errors: [

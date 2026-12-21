@@ -54,11 +54,13 @@ export {
   lanes,
   monthBounds,
   monthChoices,
+  nextSettleUpOn,
   nowLine,
   placeBlock,
   type StatusLook,
   shiftDay,
   statusLook,
+  WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,
 } from "./calendar";
@@ -252,6 +254,7 @@ export {
   confirmPasswordReset,
   createBusiness,
   createInvite,
+  DEFAULT_SETTLE_UP_WEEKDAY,
   disableMember,
   type ErasedMember,
   emailCodeSchema,
@@ -299,10 +302,13 @@ export {
   requestEmailChange,
   requestPasswordReset,
   resendInvite,
+  type SettleUpDay,
   sendSignUpCode,
   sendSmsCode,
   setBusinessSplit,
   setMemberPercent,
+  settleUpDaySchema,
+  settleUpWeekdaySchema,
   setUsername,
   signUp,
   smsCodeSchema,
@@ -530,7 +536,7 @@ export {
   parseApiError,
   type Result,
 } from "./errors";
-export { type DateFormat, formatDate, formatTime } from "./format/date";
+export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,

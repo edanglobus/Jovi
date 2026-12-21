@@ -1,6 +1,6 @@
 // History & Export / History (design owner-companion-history-and-export and its states): one card
 // per year, then its months newest first with the settlement pill; a month opens Month detail.
-import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { Button, colors, IconButton, Notice, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Fragment } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -15,8 +15,9 @@ import { useHistoryMonths } from "../hooks/use-history-months";
 export function HistoryScreen() {
   const signedIn = useSignedIn();
   const businessId = signedIn ? historyBusiness(signedIn.businesses) : null;
-  if (!businessId) return null;
-  return <History businessId={businessId} />;
+  if (!businessId || !signedIn) return null;
+  const canChangeDay = signedIn.businesses[businessId]?.includes("business.manage") ?? false;
+  return <History businessId={businessId} canChangeDay={canChangeDay} />;
 }
 
 interface StateLook {
@@ -44,9 +45,9 @@ const looks: Record<Exclude<ArchiveState, "ready">, StateLook> = {
   gone: { title: "history.gone", tone: "plain" },
 };
 
-function History({ businessId }: { businessId: string }) {
+function History({ businessId, canChangeDay }: { businessId: string; canChangeDay: boolean }) {
   const router = useRouter();
-  const archive = useHistoryMonths(businessId);
+  const archive = useHistoryMonths(businessId, canChangeDay);
   const back = () => router.back();
 
   if (archive.state !== "ready") {
@@ -92,6 +93,7 @@ function History({ businessId }: { businessId: string }) {
           {t("archive.title")}
         </Text>
         <Text style={styles.muted}>{t("archive.subtitle")}</Text>
+        {archive.settleUp ? <Notice body={archive.settleUp} /> : null}
         {archive.sections.map((section) => (
           <View key={section.year} style={[styles.card, styles.surface]}>
             <View accessible accessibilityLabel={section.title}>

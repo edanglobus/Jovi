@@ -25,7 +25,7 @@
 // export right live (API: 403 permission_denied, no file). The old door
 // `audit.record_export` is gone (B269). Spec: agent-os/specs/2026-12-19-0026-export-audit-door
 import type { ApiError, HistoryMonths, SettlementExport } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -79,6 +79,7 @@ const month = (m: string, parts: Record<string, unknown> = {}) => ({
 const monthsAnswer = {
   time_zone: "America/New_York",
   scope: "business",
+  settle_up_weekday: 5,
   months: [
     month("2026-11", {
       revenue_cents: 1842000,
@@ -392,6 +393,7 @@ describe("GET /v1/history/months permissions", () => {
       months: {
         time_zone: "America/New_York",
         scope: "own",
+        settle_up_weekday: 5,
         months: [
           month("2026-10", {
             revenue_cents: 5000,
@@ -423,6 +425,7 @@ describe("GET /v1/history/months permissions", () => {
       months: {
         time_zone: "America/New_York",
         scope: "own",
+        settle_up_weekday: 5,
         months: [
           month("2026-10", {
             revenue_cents: 5000,
@@ -790,5 +793,94 @@ describe("GET /v1/exports/settlements/{settlementId} removed person (B288)", () 
 
     expect(response.status).toBe(200);
     expect(cell("Summary", 0, "Tech")).toBe("Ann");
+  });
+});
+
+// B195 acceptance, API side: History months say when this week's settle-up closes, for the owner
+// and a tech alike. A fake database plays analytics.history_months.
+// Spec: agent-os/specs/2026-12-21-0630-settle-up-day
+//
+// Door the builder must match: analytics.history_months($1) answers `settle_up_weekday`
+// (0 Sunday to 6 Saturday) next to `time_zone`; the API answers `settleUp { weekday, nextOn }`
+// with nextOn read in that time zone.
+
+const dayCallers: Record<string, Caller> = {
+  olive: {
+    userId: OLIVE,
+    businesses: { [BUSINESS]: ["analytics.view_all", "business.manage", "balance.view_all"] },
+  },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "balance.view_own"] } },
+};
+
+const dayMonth = (m: string) => ({
+  month: m,
+  revenue_cents: 0,
+  jobs_done: 0,
+  average_cents: null,
+  business_profit_cents: null,
+  earnings_cents: null,
+  settlement: "open",
+});
+
+function daySetup() {
+  const db = createFakeDb((_text, params) => {
+    const scope = params[0] === BUSINESS ? "business" : "own";
+    return [
+      {
+        answer: {
+          time_zone: "America/New_York",
+          scope,
+          settle_up_weekday: 1,
+          months: [dayMonth("2026-12")],
+        },
+      },
+    ];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = dayCallers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const listMonths = (token: string) =>
+    app.request(`/v1/history/months?businessId=${BUSINESS}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  return { listMonths };
+}
+
+describe("history months settle-up day (B195)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Monday, Dec 21, 2026, 10:00 in New York.
+    vi.setSystemTime(new Date("2026-12-21T15:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe("GET /v1/history/months settle-up day (B195)", () => {
+    it('Given business A\'s day is Monday, when anyone in business A reads History months, then the answer has `settleUp` `{ weekday: 1, nextOn: "2026-12-21" }`, for the owner and for a tech alike', async () => {
+      const { listMonths } = daySetup();
+
+      const owner = await listMonths("olive");
+      const tech = await listMonths("ann");
+
+      expect(owner.status).toBe(200);
+      expect(tech.status).toBe(200);
+      expect(((await owner.json()) as HistoryMonths).settleUp).toEqual({
+        weekday: 1,
+        nextOn: "2026-12-21",
+      });
+      expect(((await tech.json()) as HistoryMonths).settleUp).toEqual({
+        weekday: 1,
+        nextOn: "2026-12-21",
+      });
+    });
   });
 });

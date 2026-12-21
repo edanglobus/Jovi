@@ -76,6 +76,7 @@ const business = (parts: Partial<BusinessDetails> = {}): BusinessDetails => ({
   },
   timeZone: "America/Chicago",
   googlePlace: null,
+  settleUp: { weekday: 5, nextOn: "2026-12-25" },
   ...parts,
 });
 

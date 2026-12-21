@@ -37,6 +37,7 @@ const answer = (parts: Partial<HistoryMonths> = {}): HistoryMonths => ({
     month({ month: "2026-10", revenueCents: 2015000, jobsDone: 151, settlement: "closed" }),
     month({ month: "2025-12", revenueCents: 1210000, jobsDone: 96, settlement: "closed" }),
   ],
+  settleUp: { weekday: 5, nextOn: "2026-12-25" },
   ...parts,
 });
 
