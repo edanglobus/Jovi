@@ -23,6 +23,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Business settings
 
 - Job types **NEW**: [Default](mobile/new-close-photo-big-exports-invite-and-job-edits/business-settings-job-types-default.png), [Tech share sheet](mobile/new-close-photo-big-exports-invite-and-job-edits/business-settings-job-types-tech-share-sheet.png)
+- Settle-up day **NEW**: [Sheet](mobile/new-business-logo-settle-up-day-and-close-photo/business-settings-settle-up-day-sheet.png)
 
 ### Calendar
 
@@ -34,6 +35,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Customer email **NEW**: [Default](mobile/new-new-job-extras-sign-out-and-notices/close-the-job-customer-email-default.png)
 - Photo **NEW**: [Choose](mobile/new-close-photo-big-exports-invite-and-job-edits/close-the-job-photo-choose.png), [Added](mobile/new-close-photo-big-exports-invite-and-job-edits/close-the-job-photo-added.png), [Offline](mobile/new-close-photo-big-exports-invite-and-job-edits/close-the-job-photo-offline.png)
 
+### Customer · Email
+
+- Receipt **NEW**: [With logo](mobile/new-business-logo-settle-up-day-and-close-photo/customer-email-receipt-with-logo.png)
+
 ### Customer · Estimate
 
 - Approve **NEW**: [Default](mobile/new-customer-pages-sms-mobile-web/customer-estimate-approve-default.png)
@@ -44,7 +49,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Customer · Receipt
 
-- Page **NEW**: [Paid](mobile/new-customer-pages-sms-mobile-web/customer-receipt-page-paid.png)
+- Page **NEW**: [Paid](mobile/new-customer-pages-sms-mobile-web/customer-receipt-page-paid.png), [With logo](mobile/new-business-logo-settle-up-day-and-close-photo/customer-receipt-page-with-logo.png)
 
 ### Customer · Review
 
@@ -75,9 +80,9 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 - Compare periods: [Default](mobile/owner-companion-history-and-export/history-and-export-compare-periods-default.png), [Empty](mobile/states-history-and-export/history-and-export-compare-periods-empty.png), [Loading](mobile/states-history-and-export/history-and-export-compare-periods-loading.png), [Error](mobile/states-history-and-export/history-and-export-compare-periods-error.png), [Offline](mobile/states-history-and-export/history-and-export-compare-periods-offline.png), [Long content](mobile/states-history-and-export/history-and-export-compare-periods-long-content.png)
 - Export to Excel **NEW**: [Sheet](mobile/owner-companion-history-and-export/history-and-export-export-to-excel-sheet.png), [Empty](mobile/states-history-and-export/history-and-export-export-to-excel-empty.png), [Loading](mobile/states-history-and-export/history-and-export-export-to-excel-loading.png), [Error](mobile/states-history-and-export/history-and-export-export-to-excel-error.png), [Offline](mobile/states-history-and-export/history-and-export-export-to-excel-offline.png), [Long content](mobile/states-history-and-export/history-and-export-export-to-excel-long-content.png), [Building](mobile/new-close-photo-big-exports-invite-and-job-edits/history-and-export-export-to-excel-building.png)
-- History: [Default](mobile/owner-companion-history-and-export/history-and-export-history-default.png), [Empty](mobile/states-history-and-export/history-and-export-history-empty.png), [Loading](mobile/states-history-and-export/history-and-export-history-loading.png), [Error](mobile/states-history-and-export/history-and-export-history-error.png), [Offline](mobile/states-history-and-export/history-and-export-history-offline.png), [Long content](mobile/states-history-and-export/history-and-export-history-long-content.png)
+- History **NEW**: [Default](mobile/owner-companion-history-and-export/history-and-export-history-default.png), [Empty](mobile/states-history-and-export/history-and-export-history-empty.png), [Loading](mobile/states-history-and-export/history-and-export-history-loading.png), [Error](mobile/states-history-and-export/history-and-export-history-error.png), [Offline](mobile/states-history-and-export/history-and-export-history-offline.png), [Long content](mobile/states-history-and-export/history-and-export-history-long-content.png), [Settle-up day](mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-history-settle-up-day.png)
 - Month detail: [Default](mobile/owner-companion-history-and-export/history-and-export-month-detail-default.png), [Empty](mobile/states-history-and-export/history-and-export-month-detail-empty.png), [Loading](mobile/states-history-and-export/history-and-export-month-detail-loading.png), [Error](mobile/states-history-and-export/history-and-export-month-detail-error.png), [Offline](mobile/states-history-and-export/history-and-export-month-detail-offline.png), [Long content](mobile/states-history-and-export/history-and-export-month-detail-long-content.png)
-- Past job: [Read-only](mobile/owner-companion-history-and-export/history-and-export-past-job-read-only.png), [Empty](mobile/states-history-and-export/history-and-export-past-job-empty.png), [Loading](mobile/states-history-and-export/history-and-export-past-job-loading.png), [Error](mobile/states-history-and-export/history-and-export-past-job-error.png), [Offline](mobile/states-history-and-export/history-and-export-past-job-offline.png), [Long content](mobile/states-history-and-export/history-and-export-past-job-long-content.png)
+- Past job **NEW**: [Read-only](mobile/owner-companion-history-and-export/history-and-export-past-job-read-only.png), [Empty](mobile/states-history-and-export/history-and-export-past-job-empty.png), [Loading](mobile/states-history-and-export/history-and-export-past-job-loading.png), [Error](mobile/states-history-and-export/history-and-export-past-job-error.png), [Offline](mobile/states-history-and-export/history-and-export-past-job-offline.png), [Long content](mobile/states-history-and-export/history-and-export-past-job-long-content.png), [Close photo](mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-past-job-close-photo.png), [Photo did not load](mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-past-job-photo-did-not-load.png), [Photo full size](mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-past-job-photo-full-size.png)
 
 ### Inventory
 
@@ -278,9 +283,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Jobs
 
 - Cancel job **NEW**: [Reason](web/new-team-actions-job-money-insights-and-log-in-web/jobs-cancel-job-reason.png)
+- Close photo **NEW**: [Full size](web/new-business-logo-settle-up-day-and-close-photo-web/jobs-close-photo-full-size.png)
 - Edit job **NEW**: [Drawer](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-edit-job-drawer.png)
 - Job detail **NEW**: [Default](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-default.png), [Empty](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-empty.png), [Loading](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-loading.png), [Error](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-error.png), [Offline](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-offline.png), [Long content](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-long-content.png), [Activity log](web/new-dispatch-edge-cases-web/jobs-job-detail-activity-log.png), [Notes](web/new-dispatch-edge-cases-web/jobs-job-detail-notes.png)
-- Job drawer **NEW**: [Correct amount](web/new-team-actions-job-money-insights-and-log-in-web/jobs-job-drawer-correct-amount.png), [Amount below parts](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-amount-below-parts.png), [Tech share row](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-row.png), [Tech share change](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-change.png)
+- Job drawer **NEW**: [Correct amount](web/new-team-actions-job-money-insights-and-log-in-web/jobs-job-drawer-correct-amount.png), [Amount below parts](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-amount-below-parts.png), [Tech share row](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-row.png), [Tech share change](web/new-job-edit-money-fixes-erase-and-setup-web/jobs-job-drawer-tech-share-change.png), [Close photo](web/new-business-logo-settle-up-day-and-close-photo-web/jobs-job-drawer-close-photo.png)
 - Jobs list: [Default](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-default.png), [Empty](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-empty.png), [Loading](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-loading.png), [Error](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-error.png), [Offline](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-offline.png), [Long content](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-long-content.png)
 - New job **NEW**: [Drawer](web/new-team-actions-job-money-insights-and-log-in-web/jobs-new-job-drawer.png)
 - Reschedule **NEW**: [Modal](web/new-dispatch-edge-cases-web/jobs-reschedule-modal.png)
@@ -326,7 +332,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Settings
 
-- Business details **NEW**: [Google review link](web/new-job-edit-money-fixes-erase-and-setup-web/settings-business-details-google-review-link.png)
+- Business details **NEW**: [Google review link](web/new-job-edit-money-fixes-erase-and-setup-web/settings-business-details-google-review-link.png), [Logo and settle-up day](web/new-business-logo-settle-up-day-and-close-photo-web/settings-business-details-logo-and-settle-up-day.png), [Logo added and day picker](web/new-business-logo-settle-up-day-and-close-photo-web/settings-business-details-logo-added-and-day-picker.png), [Logo too big](web/new-business-logo-settle-up-day-and-close-photo-web/settings-business-details-logo-too-big.png)
 - Business settings: [Default](web/08-settings-owner-and-dispatcher/settings-business-settings-default.png), [Empty](web/08-settings-owner-and-dispatcher/settings-business-settings-empty.png), [Loading](web/08-settings-owner-and-dispatcher/settings-business-settings-loading.png), [Error](web/08-settings-owner-and-dispatcher/settings-business-settings-error.png), [Offline](web/08-settings-owner-and-dispatcher/settings-business-settings-offline.png), [Long content](web/08-settings-owner-and-dispatcher/settings-business-settings-long-content.png)
 - Call routing **NEW**: [Default](web/new-communication-and-system-web/settings-call-routing-default.png)
 - Login & security **NEW**: [Default](web/new-communication-and-system-web/settings-login-and-security-default.png)

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "figmaFile": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk",
-  "exportedAt": "2026-12-20",
+  "exportedAt": "2026-12-21",
   "groups": [
     {
       "platform": "mobile",
@@ -5328,6 +5328,103 @@
       ]
     },
     {
+      "platform": "mobile",
+      "page": "02 Mobile – Technician",
+      "section": "NEW · Business logo, settle-up day and close photo",
+      "sectionNodeId": "268:9122",
+      "folder": "mobile/new-business-logo-settle-up-day-and-close-photo",
+      "approved": "2026-12-21",
+      "intro": "Customer and owner phone · The business logo on receipts and customer emails (B148), the settle-up weekday in Business settings and on History (B195), and the close photo on a past job (B314). Drawn by Claude in the current style; Edan tweaks later.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9122",
+      "screens": [
+        {
+          "id": "268:9125",
+          "name": "Customer / Receipt / Page / With logo",
+          "flow": "Customer · Receipt",
+          "screen": "Page",
+          "state": "With logo",
+          "new": true,
+          "title": "Logo on receipts",
+          "notes": "B148 · The business logo replaces the initials circle on the receipt page and its PDF. No logo yet: the initials stay.",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/customer-receipt-page-with-logo.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9125"
+        },
+        {
+          "id": "268:9192",
+          "name": "Customer / Email / Receipt / With logo",
+          "flow": "Customer · Email",
+          "screen": "Receipt",
+          "state": "With logo",
+          "new": true,
+          "title": "Logo in customer emails",
+          "notes": "B148 · Receipt, on-the-way and review emails show the same logo at the top, next to the business name.",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/customer-email-receipt-with-logo.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9192"
+        },
+        {
+          "id": "268:9263",
+          "name": "Mobile / Business settings / Settle-up day / Sheet",
+          "flow": "Business settings",
+          "screen": "Settle-up day",
+          "state": "Sheet",
+          "new": true,
+          "title": "Settle-up day",
+          "notes": "B195 · Business settings, Settle-up day. Friday by default. A new day moves the next close date only; past settle-ups stay. Closing stays manual.",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/business-settings-settle-up-day-sheet.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9263"
+        },
+        {
+          "id": "268:9419",
+          "name": "Mobile / History & Export / History / Settle-up day",
+          "flow": "History & Export",
+          "screen": "History",
+          "state": "Settle-up day",
+          "new": true,
+          "title": "Settle-up day on History",
+          "notes": "B195 · History shows when this week’s settle-up closes, from the owner’s chosen day. My settle-ups already shows “settle on Fri, Dec 12” (73:4251).",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-history-settle-up-day.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9419"
+        },
+        {
+          "id": "268:9504",
+          "name": "Mobile / History & Export / Past job / Close photo",
+          "flow": "History & Export",
+          "screen": "Past job",
+          "state": "Close photo",
+          "new": true,
+          "title": "Close photo on a past job",
+          "notes": "B314 · The photo the tech added when closing (B67), loaded with a short signed link each time the screen opens. No photo: the card is hidden.",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-past-job-close-photo.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9504"
+        },
+        {
+          "id": "268:9584",
+          "name": "Mobile / History & Export / Past job / Photo did not load",
+          "flow": "History & Export",
+          "screen": "Past job",
+          "state": "Photo did not load",
+          "new": true,
+          "title": "Photo didn’t load",
+          "notes": "B314 · Link expired or no signal: a gray box with Try again, which asks the API for a new link.",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-past-job-photo-did-not-load.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9584"
+        },
+        {
+          "id": "268:9666",
+          "name": "Mobile / History & Export / Past job / Photo full size",
+          "flow": "History & Export",
+          "screen": "Past job",
+          "state": "Photo full size",
+          "new": true,
+          "title": "Full size",
+          "notes": "B314 · Tap the photo to see it full size. Pinch to zoom; Close goes back. Same signed link as the card.",
+          "image": "mobile/new-business-logo-settle-up-day-and-close-photo/history-and-export-past-job-photo-full-size.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=268-9666"
+        }
+      ]
+    },
+    {
       "platform": "web",
       "page": "03 Web – Owner & Dispatcher",
       "section": "Dashboard",
@@ -7353,6 +7450,79 @@
           "notes": "B305 · Same confirm as B282 with the B306 words. After erase the row shows “Removed person · erased <date>”.",
           "image": "web/new-job-type-share-big-exports-and-past-members-web/team-past-members-erase-confirm.png",
           "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=254-13358"
+        }
+      ]
+    },
+    {
+      "platform": "web",
+      "page": "03 Web – Owner & Dispatcher",
+      "section": "NEW · Business logo, settle-up day and close photo (web)",
+      "sectionNodeId": "269:13033",
+      "folder": "web/new-business-logo-settle-up-day-and-close-photo-web",
+      "approved": "2026-12-21",
+      "intro": "Owner web · Logo upload in Business details (B148), the settle-up weekday next to it (B195), and the close photo on the job drawer (B314). Drawn by Claude in the current style; Edan tweaks later.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=269-13033",
+      "screens": [
+        {
+          "id": "269:13036",
+          "name": "Web / Settings / Business details / Logo and settle-up day",
+          "flow": "Settings",
+          "screen": "Business details",
+          "state": "Logo and settle-up day",
+          "new": true,
+          "title": "Logo and settle-up day",
+          "notes": "B148 · B195 · Business details gets a Logo card (PNG or JPG up to 2 MB, kept in a private bucket per business) and a Settle-up day picker, Friday by default.",
+          "image": "web/new-business-logo-settle-up-day-and-close-photo-web/settings-business-details-logo-and-settle-up-day.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=269-13036"
+        },
+        {
+          "id": "269:13232",
+          "name": "Web / Settings / Business details / Logo added and day picker",
+          "flow": "Settings",
+          "screen": "Business details",
+          "state": "Logo added and day picker",
+          "new": true,
+          "title": "Logo added, picking a day",
+          "notes": "B148 · B195 · After upload: the logo, file size, Replace and Remove. The day list shows all seven days; a new day moves the next close date only.",
+          "image": "web/new-business-logo-settle-up-day-and-close-photo-web/settings-business-details-logo-added-and-day-picker.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=269-13232"
+        },
+        {
+          "id": "269:13447",
+          "name": "Web / Settings / Business details / Logo too big",
+          "flow": "Settings",
+          "screen": "Business details",
+          "state": "Logo too big",
+          "new": true,
+          "title": "Logo too big or wrong type",
+          "notes": "B148 · Checked in the browser and again by the API. Over 2 MB or not PNG/JPG: the drop zone turns red and the old logo stays.",
+          "image": "web/new-business-logo-settle-up-day-and-close-photo-web/settings-business-details-logo-too-big.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=269-13447"
+        },
+        {
+          "id": "269:13625",
+          "name": "Web / Jobs / Job drawer / Close photo",
+          "flow": "Jobs",
+          "screen": "Job drawer",
+          "state": "Close photo",
+          "new": true,
+          "title": "Close photo on the job",
+          "notes": "B314 · Closed job drawer shows the close photo under Money, with a short signed link made when the drawer opens. No photo: no card. Edit job is gone once closed.",
+          "image": "web/new-business-logo-settle-up-day-and-close-photo-web/jobs-job-drawer-close-photo.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=269-13625"
+        },
+        {
+          "id": "269:13899",
+          "name": "Web / Jobs / Close photo / Full size",
+          "flow": "Jobs",
+          "screen": "Close photo",
+          "state": "Full size",
+          "new": true,
+          "title": "Close photo full size",
+          "notes": "B314 · Click the photo to open it over the page. Esc or Close goes back to the drawer.",
+          "image": "web/new-business-logo-settle-up-day-and-close-photo-web/jobs-close-photo-full-size.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=269-13899"
         }
       ]
     }
