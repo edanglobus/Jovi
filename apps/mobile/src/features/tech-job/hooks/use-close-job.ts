@@ -1,16 +1,28 @@
 // Close job (F4): sends the close and keeps its answer; with no network the close is saved on
-// the phone and sent later (F15). Rules live in ../close-form.ts, ../close-send.ts and
-// ../close-outbox.ts. Specs: 2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline
+// the phone and sent later (F15). A close photo (B67) is sent first. Rules live in
+// ../close-form.ts, ../close-send.ts, ../close-outbox.ts and ../close-order.ts.
+// Specs: 2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline, 2026-12-21-0230-close-photo
 import { closeJob } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../auth";
+import type { PhotoErrorCode } from "../../photos";
 import { type CloseBody, closeKey, type SentClose } from "../close-form";
-import { closeOrSave, pendingMove, type SendOutcome, trySave, waitingFor } from "../close-outbox";
+import { lostPhotoCode, sendCloseInOrder } from "../close-order";
+import { type Round, type SendOutcome, waitingFor } from "../close-outbox";
+import type { AddedPhoto } from "../close-photo";
 import { closeOutcome } from "../close-send";
 import { useCloseOutbox } from "./use-close-outbox";
 import { workKey } from "./use-job-work";
+
+export interface CloseSend {
+  body: CloseBody;
+  /** The kept close photo, the first time this close is sent with it (B67). */
+  photo: AddedPhoto | null;
+  /** The close failed on its photo (not listed, or the build can't keep photos). */
+  onPhotoLost?: (code: PhotoErrorCode) => void;
+}
 
 export function useCloseJob(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
@@ -19,22 +31,35 @@ export function useCloseJob(businessId: string, jobId: string) {
   // The last close sent: the same body goes again with the same key, so it closes once.
   const sent = useRef<SentClose | null>(null);
 
+  // A move or close that landed in the round makes the job, offers and balance read again.
+  const runRound = async (run: () => Promise<Round>) => {
+    const round = await run();
+    if (round.moved.length > 0 || round.closed.length > 0) void queryClient.invalidateQueries();
+    return round;
+  };
+
   const send = useMutation({
-    mutationFn: async (body: CloseBody) => {
+    mutationFn: async ({ body, photo, onPhotoLost }: CloseSend) => {
       const { key } = closeKey(sent.current, body, randomUUID);
       sent.current = { key, body };
-      // A move of this job waits on the phone: the close goes behind it, in order (B94).
-      if (saved && pendingMove(saved.items, jobId)) {
-        const entry = { key, businessId, jobId, body, kind: "close" as const };
-        // Not saved (locked keychain): the screen says offline, and what was typed stays.
-        setOutcome({ kind: (await trySave(saved.outbox, entry)) ? "saved" : "offline" });
-        return;
-      }
-      const answer = await api.call(closeJob, { params: { jobId }, body, idempotencyKey: key });
-      // Signed out meanwhile: nothing to save under, so the plain answer shows.
-      const result = saved
-        ? await closeOrSave(answer, { key, businessId, jobId, body }, saved.outbox)
-        : closeOutcome(answer);
+      const sendNow = (b: CloseBody, k: string) =>
+        api.call(closeJob, { params: { jobId }, body: b, idempotencyKey: k });
+      const outbox = saved?.outbox;
+      // A move or photo of this job waits on the phone: the close goes behind it, in order (B94,
+      // B67). Signed out meanwhile: nothing to save under, so the plain answer shows.
+      const result = outbox
+        ? await sendCloseInOrder(
+            { key, businessId, jobId, body, photo },
+            {
+              queue: outbox,
+              rounds: { run: () => runRound(outbox.rounds.run) },
+              send: sendNow,
+              device: outbox.device,
+            },
+          )
+        : closeOutcome(await sendNow(body, key));
+      const lost = lostPhotoCode(photo !== null, result);
+      if (lost) onPhotoLost?.(lost);
       setOutcome(result);
       // Closed or changed: the job screen below must read the job again (gone once closed).
       if (result.kind === "closed" || result.kind === "changed") {

@@ -1,5 +1,5 @@
 // Saves a picked job photo into the signed-in person's action list and starts a round (B171).
-// No screen calls it yet: the close photo has no approved phone design (B67).
+// No screen calls it: the close photo (B67) keeps at pick and lists at close (close-order.ts).
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
 import { useQueryClient } from "@tanstack/react-query";
 import { getRandomBytes } from "expo-crypto";
