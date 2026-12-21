@@ -8,6 +8,7 @@ import {
   getBusinessSplit,
   listInvites,
   listMembers,
+  listPastMembers,
   searchJobs,
   setMemberPercent,
 } from "@jovi/shared";
@@ -145,5 +146,22 @@ describe("erase api", () => {
     expect(calls).toEqual([
       { route: eraseMember, input: { body: { businessId: A, userId: DANI } } },
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-0026-web-past-members-erase (B305, Past members section).
+// Assumed shape of `api.ts`: pastMembersQuery(businessId) returns query options on
+// `listPastMembers` under `teamKey(businessId)`, read on every open (`gcTime: 0`, no hold).
+describe("past members api", () => {
+  it("Given the owner's actions for Key Pro hold team.erase and Jordan left, when the Team page shows, then GET /v1/past-members is asked with Key Pro's id under the team key, read on every open", async () => {
+    const { pastMembersQuery, teamKey } = await import("./api");
+    const query = pastMembersQuery(A);
+
+    await query.queryFn();
+
+    expect(query.queryKey.slice(0, 2)).toEqual([...teamKey(A)]);
+    expect(query.staleTime ?? 0).toBe(0);
+    expect(query.gcTime).toBe(0);
+    expect(calls).toEqual([{ route: listPastMembers, input: { query: { businessId: A } } }]);
   });
 });

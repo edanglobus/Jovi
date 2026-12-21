@@ -4,11 +4,13 @@
 // Leave (B116): the caller's own membership ends; the last manager can't leave.
 // Erase (B232): on the person's request the owner erases their data in the business.
 // Team list (B114): everyone not removed, with role, percent and open jobs.
+// Past members (B305): the techs who left on their own, so the owner can erase their data.
 import {
   type ErasedMember,
   err,
   type Member,
   ok,
+  type PastMember,
   type Result,
   type TeamMember,
 } from "@jovi/shared";
@@ -71,4 +73,10 @@ export const listMembers =
   ({ members }: { members: MembersRepo }) =>
   async (userId: string, businessId: string): Promise<{ members: TeamMember[] }> => ({
     members: await members.list(userId, businessId),
+  });
+
+export const listPastMembers =
+  ({ members }: { members: MembersRepo }) =>
+  async (userId: string, businessId: string): Promise<{ pastMembers: PastMember[] }> => ({
+    pastMembers: await members.listPast(userId, businessId),
   });
