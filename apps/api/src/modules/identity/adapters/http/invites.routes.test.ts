@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { type ApiError, INVITE_DAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { type AppDeps, createApp } from "../../../../app";
+import { createFakeEmailSender } from "../../../../integrations/email";
+import { createFakeSmsProvider } from "../../../../integrations/sms";
 import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger, type Logger } from "../../../../platform/logger";
@@ -137,6 +139,23 @@ describe("POST /v1/invites", () => {
     const response = await post("/v1/invites", invite, "olive");
     expect(response.status).toBe(409);
     expect((await errorOf(response)).code).toBe("already_member");
+  });
+});
+
+// B313. Spec: agent-os/specs/2026-12-21-0900-invite-and-own-business-tests
+describe("POST /v1/invites sends nothing", () => {
+  it("Given `POST /v1/invites`, when it answers, then the API sends no SMS and no email", async () => {
+    const sms = createFakeSmsProvider();
+    const email = createFakeEmailSender();
+    const { post, db } = setup("joined", false, { sms, email });
+
+    const response = await post("/v1/invites", invite, "olive");
+
+    expect(response.status).toBe(201);
+    expect(sms.sent).toEqual([]);
+    expect(email.sent).toEqual([]);
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0]?.text).toContain("create_invite");
   });
 });
 
