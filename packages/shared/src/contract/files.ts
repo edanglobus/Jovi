@@ -2,6 +2,7 @@
 // with a signed link; the API only checks rights, keeps the row and mints links.
 // Spec: agent-os/specs/2026-12-15-1030-storage-base
 import { z } from "zod";
+import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 const MB = 1024 * 1024;
@@ -191,3 +192,134 @@ export const fileRoutes = [
   listJobAttachments,
   getJobClosePhoto,
 ] as const;
+
+// Business logo (B148, issue #171): one logo per business, PNG or JPG up to 2 MB, in the
+// private `logos` bucket at `<business_id>/<logo_id>`. The browser checks the file first and
+// the API checks it again; Storage refuses the rest. Shown on receipts and customer emails.
+// Spec: agent-os/specs/2026-12-21-0730-business-logo
+
+/** The logo file rule. The red step adds it to storageBuckets as `logos` with the migration. */
+export const businessLogoFile = {
+  maxBytes: 2 * MB,
+  mimeTypes: ["image/png", "image/jpeg"],
+} as const;
+
+const logoTypes = businessLogoFile.mimeTypes;
+
+/** The business's current logo with a fresh short read link (ATTACHMENT_LINK_SECONDS). */
+export const businessLogoSchema = z.object({
+  id: z.uuid(),
+  fileName: z.string().describe("As the owner picked it, shown in Business details only"),
+  mimeType: z.enum(logoTypes),
+  sizeBytes: z.int().describe("As Storage saved it"),
+  addedAt: z.iso.datetime(),
+  url: z.url().describe("Signed read link; never saved or logged"),
+  expiresAt: z.iso.datetime(),
+});
+export type BusinessLogo = z.infer<typeof businessLogoSchema>;
+
+const logoParams = z.object({ businessId: z.uuid() });
+const logoNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or it was removed",
+} as const;
+
+export const getBusinessLogo = defineRoute({
+  id: "getBusinessLogo",
+  method: "get",
+  path: "/v1/businesses/{businessId}/logo",
+  tag: "files",
+  summary: "The business's current logo with a new short-lived read link; null when it has none",
+  access: "business.manage",
+  revalidate: "no-store",
+  params: logoParams,
+  response: { status: 200, schema: z.object({ logo: businessLogoSchema.nullable() }) },
+  errors: [logoNotFound, storageDown],
+});
+
+export const startBusinessLogo = defineRoute({
+  id: "startBusinessLogo",
+  method: "post",
+  path: "/v1/businesses/{businessId}/logo",
+  tag: "files",
+  summary:
+    "Start a new logo: saves a pending row and answers a signed Storage link the browser PUTs the file to. The old logo stays until finish. The same id again answers a fresh link",
+  access: "business.manage",
+  params: logoParams,
+  body: z.object({
+    id: z.uuid().describe("Made in the browser, so a retry reuses it"),
+    fileName: z.string().trim().min(1).max(200),
+    mimeType: z.enum(logoTypes).describe("PNG or JPG only"),
+    sizeBytes: z.int().min(1).max(businessLogoFile.maxBytes).describe("2 MB at most"),
+  }),
+  response: {
+    status: 201,
+    schema: z.object({ logoId: z.uuid(), upload: uploadLinkSchema }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "Not PNG or JPG, over 2 MB, or a field is wrong",
+    },
+    logoNotFound,
+    {
+      status: 409,
+      code: "logo_id_taken",
+      when: "The id is already used by another business or person, or that logo is finished",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "Too many logos started by this caller in a short time. Retry-After gives the seconds to wait",
+    },
+    storageDown,
+  ],
+});
+
+export const finishBusinessLogo = defineRoute({
+  id: "finishBusinessLogo",
+  method: "post",
+  path: "/v1/businesses/{businessId}/logo/{logoId}/finish",
+  tag: "files",
+  summary:
+    "Make an uploaded logo the business's logo, with the size and type Storage saved; the old one stops showing. Finished again answers the same",
+  access: "business.manage",
+  params: z.object({ businessId: z.uuid(), logoId: z.uuid() }),
+  response: { status: 200, schema: z.object({ logo: businessLogoSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, no such logo of theirs, or it was removed",
+    },
+    { status: 409, code: "file_missing", when: "Storage has no file for it yet" },
+    storageDown,
+  ],
+});
+
+export const removeBusinessLogo = defineRoute({
+  id: "removeBusinessLogo",
+  method: "delete",
+  path: "/v1/businesses/{businessId}/logo",
+  tag: "files",
+  summary:
+    "Remove the business's logo: receipts and emails show the initials again. No logo: also 204",
+  access: "business.manage",
+  params: logoParams,
+  response: { status: 204 },
+  errors: [logoNotFound],
+});
+
+// Page route, not JSON (contract/page.ts): the logo's stable link in customer emails and on the
+// receipt page. Answers a redirect to a short signed read link, so the bucket stays private.
+export const showBusinessLogo = definePage({
+  id: "showBusinessLogo",
+  method: "get",
+  path: "/logo/{token}",
+  tag: "files",
+  summary:
+    "The logo link in customer emails and the receipt page: a 302 to a new short-lived read link of the business's current logo; 404 when it was replaced or removed",
+  params: z.object({ token: pageTokenSchema }),
+});
