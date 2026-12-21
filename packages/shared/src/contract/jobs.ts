@@ -1063,6 +1063,51 @@ export const getJobDetail = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-21-1030-past-job-full (B316). Reads only, writes nothing.
+/** A done job's saved money for Past job's Money card, as last closed or corrected. */
+export const jobMoneySchema = z.object({
+  amountCents: z.int().describe("What the customer paid"),
+  paymentMethod: z.enum(paymentMethods),
+  paidTo: z.enum(moneyParties),
+  techPercent: z.int(),
+  techName: z.string().nullable().describe("null when the tech is not a member now"),
+  businessName: z.string(),
+  partsByTechCents: z.int().describe("Part lines the tech paid; 0 when none"),
+  partsByBusinessCents: z.int().describe("Part lines the business paid; 0 when none"),
+  techCutCents: z
+    .int()
+    .describe("The tech's cut: their share less the parts they paid, below zero on a loss"),
+  businessCutCents: z
+    .int()
+    .describe("The business's cut: its share less the parts it paid, below zero on a loss"),
+});
+export type JobMoney = z.infer<typeof jobMoneySchema>;
+
+export const getJobMoney = defineRoute({
+  id: "getJobMoney",
+  method: "get",
+  path: "/v1/jobs/{jobId}/money",
+  tag: "jobs",
+  summary:
+    "A done job's saved money for the owner: amount, payment method, parts by payer and each side's cut, as last closed or corrected. Writes nothing",
+  access: "job.view_all",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ money: jobMoneySchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is not done (open or canceled), so it has no money",
+    },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
 /** One job on the owner's board: no address or phone; the customer name only with `customer.view`. */
 export const boardJobSchema = z.object({
