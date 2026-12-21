@@ -565,3 +565,182 @@ describe("writing files (StorageWriter)", () => {
     expect(error).toBeInstanceOf(StorageUnavailable);
   });
 });
+
+// B318: the real logo reader with the secret key, `logos` only, 300 s at most (ADR 0015, fourth
+// allowed use; Edan on #574). Spec: agent-os/specs/2026-12-21-2227-logo-reader
+describe("logo reader (LogoReader)", () => {
+  const SECRET_KEY = "sb_secret_fake_test_key";
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+  const LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
+  const LOGO_PATH = `${BUSINESS}/${LOGO}`;
+  const LOGO_TOKEN = "signed-logo-token-1";
+
+  type Reader = {
+    on: boolean;
+    origin: string | null;
+    signRead(input: { bucket: string; path: string; seconds: number }): Promise<{
+      url: string;
+      expiresAt: string;
+    }>;
+  };
+  const factories = storageIntegration as unknown as Record<
+    string,
+    ((...args: unknown[]) => Reader) | undefined
+  >;
+  const build = (env: Record<string, string>, fetch?: typeof globalThis.fetch) => {
+    const make = factories.createLogoReader;
+    if (!make) throw new Error("createLogoReader is not exported from integrations/storage");
+    return make(loadConfig({ ...required, ...env }), fetch ? { fetch } : {});
+  };
+  const supabaseEnv = (secretKey: string | null = SECRET_KEY): Record<string, string> => ({
+    STORAGE_PROVIDER: "supabase",
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+    ...(secretKey === null ? {} : { SUPABASE_SECRET_KEY: secretKey }),
+  });
+  const logoAnswer: Answer = {
+    status: 200,
+    body: { signedURL: `/object/sign/logos/${LOGO_PATH}?token=${LOGO_TOKEN}` },
+  };
+  const reader = (answers: Record<string, Answer>) => {
+    const supabase = fakeSupabase(answers);
+    return { reader: build(supabaseEnv(), supabase.fetch), calls: supabase.calls };
+  };
+
+  it("given the Supabase logo reader with an `sb_secret_` key, when it signs `logos/<b>/<l>` for 300 seconds, then it sends `POST /storage/v1/object/sign/logos/<b>/<l>` with `{ expiresIn: 300 }` and the key as `apikey`, and answers an absolute https link and `expiresAt` 300 seconds ahead", async () => {
+    const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
+    const before = Date.now();
+
+    const link = await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.path).toBe(`/storage/v1/object/sign/logos/${LOGO_PATH}`);
+    expect(calls[0]?.body).toEqual({ expiresIn: 300 });
+    expect(calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
+    expect(calls[0]?.headers.get("authorization")).toBeNull();
+    expect(link.url).toBe(
+      `${SUPABASE_URL}/storage/v1/object/sign/logos/${LOGO_PATH}?token=${LOGO_TOKEN}`,
+    );
+    const ahead = Date.parse(link.expiresAt) - before;
+    expect(ahead).toBeGreaterThanOrEqual(299_000);
+    expect(ahead).toBeLessThanOrEqual(301_000);
+  });
+
+  it.each(["job-media", "receipts", "exports", "imports"])(
+    "given the Supabase logo reader, when it is asked to sign a path in any bucket but `logos` (%s), then it throws `StorageRefused` and no request is sent",
+    async (bucket) => {
+      const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
+
+      const error = await failureOf(logos.signRead({ bucket, path: LOGO_PATH, seconds: 300 }));
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it.each([301, 3600, 604_800])(
+    "given the Supabase logo reader, when it is asked for more than 300 seconds (%i), then it throws `StorageRefused` and no request is sent",
+    async (seconds) => {
+      const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
+
+      const error = await failureOf(logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds }));
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("given the Supabase logo reader, when its object is read, then it has only `on`, `origin` and `signRead` (no upload, put or remove), and every request it sends is a `POST` to `/storage/v1/object/sign/logos/...`", async () => {
+    const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
+
+    await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 });
+    await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 60 });
+    await failureOf(logos.signRead({ bucket: "job-media", path: LOGO_PATH, seconds: 300 }));
+
+    expect(Object.keys(logos).sort()).toEqual(["on", "origin", "signRead"]);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call.method).toBe("POST");
+      expect(call.path.startsWith("/storage/v1/object/sign/logos/")).toBe(true);
+    }
+  });
+
+  it.each([
+    ["400", { status: 400, body: { message: `bad ${LOGO_PATH}` } } as Answer, StorageRefused],
+    ["403", { status: 403, body: { message: `bad ${LOGO_PATH}` } } as Answer, StorageRefused],
+    ["404", { status: 404, body: { message: `no ${LOGO_PATH}` } } as Answer, StorageRefused],
+    ["500", { status: 500, body: { message: `down ${LOGO_PATH}` } } as Answer, StorageUnavailable],
+    ["503", { status: 503, body: { message: `down ${LOGO_PATH}` } } as Answer, StorageUnavailable],
+    ["junk", { status: 200, body: { nope: LOGO_PATH } } as Answer, StorageUnavailable],
+    ["no answer", "network_error" as Answer, StorageUnavailable],
+  ])(
+    "given Storage answers %s, when the reader signs, then it throws `StorageRefused` (400, 403, 404) or `StorageUnavailable` (5xx, junk, no answer), and the message holds no key, path, url or body",
+    async (_name, answer, kind) => {
+      const { reader: logos } = reader({ "POST /storage/v1/object/sign/": answer });
+
+      const error = await failureOf(
+        logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 }),
+      );
+
+      expect(error).toBeInstanceOf(kind);
+      const text = `${error.message} ${error.stack}`;
+      for (const secret of [SECRET_KEY, LOGO_PATH, BUSINESS, LOGO, SUPABASE_URL, "bad ", "down "]) {
+        expect(text).not.toContain(secret);
+      }
+    },
+  );
+
+  it("given the Supabase logo reader, when it is read, then `on` is true and `origin` is the origin of `SUPABASE_URL`", () => {
+    const supabase = fakeSupabase({});
+    const make = factories.createLogoReader;
+    if (!make) throw new Error("createLogoReader is not exported from integrations/storage");
+
+    const logos = make(loadConfig({ ...required, ...supabaseEnv() }), { fetch: supabase.fetch });
+
+    expect(logos.on).toBe(true);
+    expect(logos.origin).toBe(new URL(SUPABASE_URL).origin);
+  });
+
+  it("given `STORAGE_PROVIDER=supabase`, `SUPABASE_URL` and an `sb_secret_` `SUPABASE_SECRET_KEY`, when the logo reader is built, then it is the Supabase reader (`on` true)", async () => {
+    const supabase = fakeSupabase({ "POST /storage/v1/object/sign/": logoAnswer });
+
+    const logos = build(supabaseEnv(), supabase.fetch);
+
+    expect(logos.on).toBe(true);
+    await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 });
+    expect(supabase.calls).toHaveLength(1);
+  });
+
+  it.each([
+    ["STORAGE_PROVIDER=fake", (env: string) => ({ APP_ENV: env, STORAGE_PROVIDER: "fake" })],
+    ["no secret key", (env: string) => ({ APP_ENV: env, ...supabaseEnv(null) })],
+    ["a publishable key", (env: string) => ({ APP_ENV: env, ...supabaseEnv(PUBLISHABLE_KEY) })],
+    [
+      "a legacy service_role JWT",
+      (env: string) => ({ APP_ENV: env, ...supabaseEnv("eyJhbGciOiJIUzI1NiJ9.service_role.sig") }),
+    ],
+  ])(
+    "given %s, when the logo reader is built, then it is `off` (as today) in every `APP_ENV`",
+    async (_name, envOf) => {
+      const supabase = fakeSupabase({ "POST /storage/v1/object/sign/": logoAnswer });
+      const make = factories.createLogoReader;
+      if (!make) throw new Error("createLogoReader is not exported from integrations/storage");
+
+      const readers = ["local", "dev", "staging", "prod"].map((env) =>
+        make(loadConfig({ ...required, GOOGLE_MAPS_API_KEY: "maps-key", ...envOf(env) }), {
+          fetch: supabase.fetch,
+        }),
+      );
+
+      for (const logos of readers) {
+        expect(logos.on).toBe(false);
+        expect(logos.origin).toBeNull();
+        await expect(
+          logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 }),
+        ).rejects.toBeInstanceOf(StorageUnavailable);
+      }
+      expect(supabase.calls).toEqual([]);
+    },
+  );
+});
