@@ -54,6 +54,8 @@ npx expo-doctor              # diagnose dependency and config issues
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
 - Photos go through `features/photos` (shrink by kind: job photo 1600 px, receipt 2400 px; metadata removed, kept by
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
+  The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
+  close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
   A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
