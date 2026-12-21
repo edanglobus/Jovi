@@ -8,7 +8,7 @@
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
-import { composeCustomerEmail, notRetriedReason } from "./customer-email";
+import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
 import { escapeHtml } from "./html";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
 
@@ -17,6 +17,8 @@ interface Deps {
   email: EmailPort;
   /** Stable link: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
+  /** B148: the logo link; not set, no logo. */
+  logoUrl?: LogoUrl | undefined;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -32,7 +34,7 @@ export const reviewLink = (placeId: string) =>
  * the text.
  */
 export const sendReviewRequest =
-  ({ reviewRequests, email, unsubscribeUrl, logger, errorReporter }: Deps) =>
+  ({ reviewRequests, email, unsubscribeUrl, logoUrl, logger, errorReporter }: Deps) =>
   async (item: QueueItem<{ jobId: string }>) => {
     const { businessId } = item;
     const { jobId } = item.payload;
@@ -57,6 +59,7 @@ export const sendReviewRequest =
         idempotencyKey: `review-request-${jobId}`,
       },
       unsubscribeUrl,
+      logoUrl,
     );
     if (prepared.outcome === "skipped") {
       log.info("review request email skipped", { reason: prepared.reason });

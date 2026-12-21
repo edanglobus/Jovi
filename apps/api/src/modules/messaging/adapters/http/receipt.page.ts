@@ -1,16 +1,19 @@
 // The receipt page (B126): GET /r/{token}, tiny HTML, no login, read only, outside /v1. Same
 // headers and look as the unsubscribe pages; layout from the approved design
 // (design/mobile/new-customer-pages-sms-mobile-web/customer-receipt-page-paid.png). The token is
-// never logged: the access log keeps the route pattern only.
-// Spec: agent-os/specs/2026-12-19-0135-receipt-email
+// never logged: the access log keeps the route pattern only. With a logo (B148) the image takes
+// the initials badge's place; it loads from the logo link, which redirects to Storage.
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-21-0730-business-logo
 import { formatMoney, type PaymentMethod, pageTokenSchema, showReceipt } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
 import { escapeHtml } from "../../application/html";
-import type { ReceiptPageFacts } from "../../application/ports";
+import type { ReceiptPage } from "../../application/receipt";
 
 export interface ReceiptPageDeps {
-  receiptPage: (token: string) => Promise<ReceiptPageFacts>;
+  receiptPage: (token: string) => Promise<ReceiptPage>;
+  /** Origins logo images load from (the logo link, then Storage); empty when there is no logo. */
+  logoImageSources: () => string[];
 }
 
 // Every word the page shows (English, US pilot).
@@ -35,18 +38,22 @@ const text = {
   down: "We could not load this receipt right now.",
 };
 
-const headers = {
+const csp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+
+/** Images only from the given origins, and only when the page shows a logo. */
+const headers = (imageSources: string[]) => ({
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer",
   "X-Robots-Tag": "noindex",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
-};
+    imageSources.length > 0 ? `${csp}; img-src ${imageSources.join(" ")}` : csp,
+});
 
 const style = [
   "body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;color:#1f2933;background:#f6f7f9}",
   ".biz{display:flex;align-items:center;gap:.75rem}",
+  ".logo{width:3rem;height:3rem;border-radius:.5rem;object-fit:contain}",
   ".badge{width:3rem;height:3rem;border-radius:50%;background:#1f2933;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}",
   ".name{font-weight:600;font-size:1.125rem}.muted{color:#52606d}",
   ".paid{display:inline-block;background:#e3f4e8;color:#1e7b3a;border-radius:.5rem;padding:.4rem .75rem;margin:1rem 0 .5rem}",
@@ -100,10 +107,18 @@ function htmlPage(title: string, body: string) {
 </head><body>${body}</body></html>`;
 }
 
-const businessHeader = (business: { name: string; phone: string | null }) =>
-  `<div class="biz"><div class="badge" aria-hidden="true">${escapeHtml(initials(business.name))}</div><div><div class="name">${escapeHtml(business.name)}</div>${business.phone ? `<div class="muted">${escapeHtml(phoneOf(business.phone))}</div>` : ""}</div></div>`;
+type Business = { name: string; phone: string | null };
 
-function receiptHtml(facts: Extract<ReceiptPageFacts, { outcome: "found" }>) {
+/** The logo when there is a link to show, else the initials badge. */
+const mark = (business: Business, logoUrl: string | null) =>
+  logoUrl
+    ? `<img class="logo" src="${escapeHtml(logoUrl)}" alt="" width="48" height="48">`
+    : `<div class="badge" aria-hidden="true">${escapeHtml(initials(business.name))}</div>`;
+
+const businessHeader = (business: Business, logoUrl: string | null) =>
+  `<div class="biz">${mark(business, logoUrl)}<div><div class="name">${escapeHtml(business.name)}</div>${business.phone ? `<div class="muted">${escapeHtml(phoneOf(business.phone))}</div>` : ""}</div></div>`;
+
+function receiptHtml(facts: Extract<ReceiptPage, { outcome: "found" }>) {
   const customer = [shortName(facts.customerName), facts.address]
     .filter((part): part is string => Boolean(part))
     .map(escapeHtml)
@@ -111,7 +126,7 @@ function receiptHtml(facts: Extract<ReceiptPageFacts, { outcome: "found" }>) {
   const tech = shortName(facts.techName);
   const method = text.method[facts.paymentMethod];
   const body = [
-    businessHeader(facts.business),
+    businessHeader(facts.business, facts.logoUrl),
     `<div class="paid">&#10003; ${escapeHtml(text.paid(paidAt(facts.closedAt, facts.timeZone)))}</div>`,
     `<h1>${escapeHtml(text.title(facts.number))}</h1>`,
     customer ? `<p class="muted">${customer}</p>` : "",
@@ -128,23 +143,27 @@ function receiptHtml(facts: Extract<ReceiptPageFacts, { outcome: "found" }>) {
 function messagePage(
   title: string,
   body: string,
-  business?: { name: string; phone: string | null },
+  business?: { business: Business; logoUrl: string | null },
 ) {
   return htmlPage(
     title,
-    `${business ? businessHeader(business) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p><footer class="muted">${text.poweredBy}</footer>`,
+    `${business ? businessHeader(business.business, business.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p><footer class="muted">${text.poweredBy}</footer>`,
   );
 }
 
-const answer = (c: Context<AppEnv>, status: 200 | 404 | 410 | 503, html: string) =>
-  c.body(html, status, headers);
+const answer = (
+  c: Context<AppEnv>,
+  status: 200 | 404 | 410 | 503,
+  html: string,
+  imageSources: string[] = [],
+) => c.body(html, status, headers(imageSources));
 
 export function mountReceiptPage(app: Hono<AppEnv>, deps: ReceiptPageDeps) {
   app.get(toHonoPath(showReceipt.path), async (c) => {
     // The link token checked at the edge (input-and-data standard): a bad one costs no query.
     const parsed = pageTokenSchema.safeParse(c.req.param("token"));
     if (!parsed.success) return answer(c, 404, messagePage(text.badTitle, text.bad));
-    let facts: ReceiptPageFacts;
+    let facts: ReceiptPage;
     try {
       facts = await deps.receiptPage(parsed.data);
     } catch (error) {
@@ -152,8 +171,9 @@ export function mountReceiptPage(app: Hono<AppEnv>, deps: ReceiptPageDeps) {
       return answer(c, 503, messagePage(text.downTitle, text.down));
     }
     if (facts.outcome === "not_found") return answer(c, 404, messagePage(text.badTitle, text.bad));
+    const images = facts.logoUrl ? deps.logoImageSources() : [];
     if (facts.outcome === "expired")
-      return answer(c, 410, messagePage(text.expiredTitle, text.expired, facts.business));
-    return answer(c, 200, receiptHtml(facts));
+      return answer(c, 410, messagePage(text.expiredTitle, text.expired, facts), images);
+    return answer(c, 200, receiptHtml(facts), images);
   });
 }

@@ -109,3 +109,47 @@ export interface StaleFiles {
   /** Marks deleted rows whose file is gone; answers how many it marked. */
   markRemoved(businessId: string, ids: string[]): Promise<number>;
 }
+
+/** A logo row as the files functions answer it (B148), with where its file lives. */
+export interface StoredLogo extends FileTarget {
+  id: string;
+  fileName: string;
+  mimeType: "image/png" | "image/jpeg";
+  sizeBytes: number;
+  addedAt: string;
+}
+
+export interface LogoStartRequest {
+  businessId: string;
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export type LogoStartAnswer =
+  | ({ outcome: "started" } & FileTarget)
+  | { outcome: "taken" | "not_found" };
+export type LogoFinishAnswer =
+  | { outcome: "finished"; logo: StoredLogo }
+  | { outcome: "missing" | "not_found" };
+export type LogoReadAnswer =
+  | { outcome: "found"; logo: StoredLogo }
+  | { outcome: "none" | "not_found" };
+
+/** The logo functions (migration 20261221090000). Each runs as the caller but `target`. */
+export interface LogosRepo {
+  /** Saves a pending row, committed before any link is signed (Storage RLS reads it). */
+  start(userId: string, request: LogoStartRequest): Promise<LogoStartAnswer>;
+  finish(userId: string, businessId: string, logoId: string): Promise<LogoFinishAnswer>;
+  current(userId: string, businessId: string): Promise<LogoReadAnswer>;
+  remove(userId: string, businessId: string): Promise<"removed" | "none" | "not_found">;
+  /** Run as the system for the logo link: the file while it is the ready logo, else null. */
+  target(businessId: string, logoId: string): Promise<FileTarget | null>;
+}
+
+/** Signs logo read links with no person's token (the LogoReader port; off: never signs). */
+export interface LogoSigner {
+  readonly on: boolean;
+  read(target: FileTarget, seconds: number): Promise<Signed>;
+}

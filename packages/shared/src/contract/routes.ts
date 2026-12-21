@@ -3,7 +3,7 @@ import { z } from "zod";
 import { analyticsRoutes } from "./analytics";
 import { customerRoutes } from "./customers";
 import { dispatchRoutes } from "./dispatch";
-import { fileRoutes } from "./files";
+import { filePages, fileRoutes } from "./files";
 import { identityRoutes } from "./identity";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
@@ -33,4 +33,4 @@ export const apiRoutes = [
 ] as const;
 
 // Pages answer HTML, so they are not in apiRoutes or openapi.yaml (contract/page.ts, B125).
-export const pageRoutes = [...messagingPages] as const;
+export const pageRoutes = [...messagingPages, ...filePages] as const;

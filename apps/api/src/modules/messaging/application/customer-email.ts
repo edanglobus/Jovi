@@ -1,6 +1,8 @@
 // Every customer email goes out in the business's name with its postal address and an
 // unsubscribe link (ADR 0020 point 4, CAN-SPAM). Unsubscribed addresses get only the receipt.
-// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe (B125), 2026-12-19-0026-on-the-way-email
+// With a logo, the html part starts with it next to the business name (B148).
+// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe (B125), 2026-12-19-0026-on-the-way-email,
+// 2026-12-21-0730-business-logo
 import { escapeHtml } from "./html";
 import type { CustomerEmailMessage, EmailRepo, PostalAddress } from "./ports";
 
@@ -18,10 +20,14 @@ export type PreparedEmail =
   | { outcome: "ready"; message: CustomerEmailMessage }
   | { outcome: "skipped"; reason: "suppressed" | "no_address" | "not_found" };
 
+/** The files module's logo link (B148); null when the logo reader is off. Never logged. */
+export type LogoUrl = (businessId: string, logoId: string) => string | null;
+
 interface Deps {
   emails: EmailRepo;
   /** The full unsubscribe link for this business and address. */
   unsubscribeUrl: (businessId: string, email: string) => string;
+  logoUrl?: LogoUrl | undefined;
 }
 
 /** Postal lines: street[, unit], "city, region postal", country. */
@@ -42,6 +48,11 @@ function htmlFooter(name: string, address: PostalAddress, url: string) {
   return `<hr><p>${lines}</p><p>${escapeHtml(why(name))}<br><a href="${escapeHtml(url)}">Unsubscribe</a></p>`;
 }
 
+/** The logo (48 px, alt "" as the name is next to it) and the business name in one row. */
+function htmlHeader(name: string, logo: string) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td><img src="${escapeHtml(logo)}" alt="" width="48" height="48" style="display:block;border-radius:8px"></td><td style="padding-left:12px;font-weight:600">${escapeHtml(name)}</td></tr></table>`;
+}
+
 /**
  * The provider's answer when a retry can't fix it (EmailSendFailed reasons rejected and
  * not_allowed, checked by shape), else undefined: the listener rethrows so the outbox retries.
@@ -56,13 +67,19 @@ export interface EmailBusiness {
   name: string;
   address: PostalAddress | null;
   suppressed: boolean;
+  /** B148: the business's logo, shown at the top of the html part. */
+  logoId?: string | null;
 }
 
-/** Adds the footer and the sender, or skips (no postal address, or unsubscribed). */
+/**
+ * Adds the footer and the sender, and the logo header when the business has a logo and the logo
+ * link is on, or skips (no postal address, or unsubscribed).
+ */
 export function composeCustomerEmail(
   sender: EmailBusiness,
   email: CustomerEmail,
   unsubscribeUrl: Deps["unsubscribeUrl"],
+  logoUrl?: LogoUrl,
 ): PreparedEmail {
   const to = email.to.trim().toLowerCase();
   // CAN-SPAM needs the postal address in every customer email: none, no email (fail closed).
@@ -70,6 +87,8 @@ export function composeCustomerEmail(
   if (sender.suppressed && email.kind !== "receipt")
     return { outcome: "skipped", reason: "suppressed" };
   const url = unsubscribeUrl(email.businessId, to);
+  const logo = sender.logoId && logoUrl ? logoUrl(email.businessId, sender.logoId) : null;
+  const header = logo ? htmlHeader(sender.name, logo) : "";
   return {
     outcome: "ready",
     message: {
@@ -78,7 +97,7 @@ export function composeCustomerEmail(
       text: `${email.text}\n\n${textFooter(sender.name, sender.address, url)}`,
       ...(email.html === undefined
         ? {}
-        : { html: email.html + htmlFooter(sender.name, sender.address, url) }),
+        : { html: header + email.html + htmlFooter(sender.name, sender.address, url) }),
       senderName: sender.name,
       unsubscribeUrl: url,
       ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
@@ -87,10 +106,10 @@ export function composeCustomerEmail(
 }
 
 export const prepareCustomerEmail =
-  ({ emails, unsubscribeUrl }: Deps) =>
+  ({ emails, unsubscribeUrl, logoUrl }: Deps) =>
   async (userId: string, email: CustomerEmail): Promise<PreparedEmail> => {
     const to = email.to.trim().toLowerCase();
     const context = await emails.context(userId, email.businessId, to);
     if (context.outcome === "not_found") return { outcome: "skipped", reason: "not_found" };
-    return composeCustomerEmail(context, email, unsubscribeUrl);
+    return composeCustomerEmail(context, email, unsubscribeUrl, logoUrl);
   };

@@ -42,6 +42,19 @@ export interface StorageWriter {
   }): Promise<void>;
 }
 
+/**
+ * Signs short read links of business logos for the logo link in customer emails and the receipt
+ * page (B148), where no person's token exists. Read only, `logos` only. The real adapter waits
+ * for the credential choice (issue #574); until then app.ts wires `off`.
+ */
+export interface LogoReader {
+  /** False when off: no logo links are made and `/logo/{token}` answers 404. */
+  readonly on: boolean;
+  /** The https origin the signed links point to, for the receipt page CSP; null when off. */
+  readonly origin: string | null;
+  signRead(input: { bucket: string; path: string; seconds: number }): Promise<SignedLink>;
+}
+
 /** How long Supabase keeps a signed upload link (not settable). */
 export const UPLOAD_LINK_SECONDS = 2 * 60 * 60;
 

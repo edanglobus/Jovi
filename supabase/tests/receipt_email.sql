@@ -284,7 +284,8 @@ select is(
                      'address', '{"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb,
                      'number', pg_temp.number_of('c1'), 'title', 'Lockout', 'amountCents', 37000,
-                     'closedAt', pg_temp.closed_at('c1'), 'timeZone', 'America/Chicago'),
+                     'closedAt', pg_temp.closed_at('c1'), 'timeZone', 'America/Chicago',
+                     'logoId', null),
   'Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when messaging.receipt_email is called for the JobDone event, then it answers send with the address, the business name and postal address, not suppressed, the job number, type, amount, close time and the business''s time zone'
 );
 
@@ -340,7 +341,7 @@ select is(
                      'number', pg_temp.number_of('c1'), 'closedAt', pg_temp.closed_at('c1'),
                      'timeZone', 'America/Chicago', 'customerName', 'Maria Garcia',
                      'address', '1 Main St', 'title', 'Lockout', 'amountCents', 37000,
-                     'paymentMethod', 'cash', 'techName', 'Dani Rosen'),
+                     'paymentMethod', 'cash', 'techName', 'Dani Rosen', 'logoId', null),
   'Given a receipt token of a done job paid in cash, when messaging.receipt_page is called, then it answers found with the business name and phone, the job number, close time, time zone, customer and tech names, job address, type, amount and payment method, and no part, share, percent, customer phone or customer email'
 );
 
@@ -379,7 +380,8 @@ select is(
   jsonb_build_array(pg_temp.page('0a', 'd2'), pg_temp.page('0a', 'd3') ->> 'outcome'),
   jsonb_build_array(
     jsonb_build_object('outcome', 'expired',
-                       'business', jsonb_build_object('name', 'Lock Pros', 'phone', '+15125550100')),
+                       'business', jsonb_build_object('name', 'Lock Pros', 'phone', '+15125550100'),
+                       'logoId', null),
     'found'),
   'Given a close more than 7 days ago, when messaging.receipt_page is called, then it answers expired with only the business name and phone (6 days ago is still found)'
 );
@@ -387,7 +389,8 @@ select is(
 select is(
   pg_temp.page('0a', 'd8'),
   jsonb_build_object('outcome', 'expired',
-                     'business', jsonb_build_object('name', 'Lock Pros', 'phone', '+15125550100')),
+                     'business', jsonb_build_object('name', 'Lock Pros', 'phone', '+15125550100'),
+                     'logoId', null),
   'Given a done job with no close time, when messaging.receipt_page is called, then it answers expired (fails closed; expiry lives in that function only)'
 );
 

@@ -237,7 +237,7 @@ update identity.businesses set deleted_at = now() where id = pg_temp.id('0c');
 select is(
   pg_temp.email('0a', 'c1', (pg_temp.on_the_way_events('c1'))[1]),
   jsonb_build_object('outcome', 'send', 'to', 'carla@example.com', 'techName', 'Dani',
-                     'name', 'Lock Pros', 'suppressed', false,
+                     'name', 'Lock Pros', 'suppressed', false, 'logoId', null,
                      'address', '{"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb),
   'Given a customer with an email and a tech named Dani in business "Lock Pros", when messaging.on_the_way_email is called for the JobMovedOnTheWay event, then it answers send with the address, techName Dani, the business name and postal address, not suppressed'
@@ -247,7 +247,7 @@ select is(
   jsonb_build_array(pg_temp.email('0a', 'c2', (pg_temp.on_the_way_events('c2'))[1]),
                     pg_temp.email('0a', 'c1', (pg_temp.on_the_way_events('c1'))[1])) ->> 0,
   jsonb_build_object('outcome', 'send', 'to', 'carla@example.com', 'techName', 'Dani',
-                     'name', 'Lock Pros', 'suppressed', false,
+                     'name', 'Lock Pros', 'suppressed', false, 'logoId', null,
                      'address', '{"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb)::text,
   'Given the tech or the owner moved the job on the way, when the event is delivered, then the same email goes (the business sends it, not the person)'
