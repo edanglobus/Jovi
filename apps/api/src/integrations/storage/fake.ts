@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type FileStorage,
+  type LogoReader,
   type SignedLink,
   StorageRefused,
   type StorageRemover,
@@ -56,4 +57,33 @@ export function createFakeFileStorage(): FakeFileStorage {
     if (storage.fail === "unavailable") throw new StorageUnavailable(step, 503);
   };
   return storage;
+}
+
+export interface FakeLogoReaderCall {
+  bucket: string;
+  path: string;
+  seconds: number;
+}
+
+export interface FakeLogoReader extends LogoReader {
+  calls: FakeLogoReaderCall[];
+  /** Set to act out Storage saying no or being down; undefined signs again. */
+  fail: "refused" | "unavailable" | undefined;
+}
+
+/** Signs fake logo read links and keeps every call (B148). Used in tests. */
+export function createFakeLogoReader(): FakeLogoReader {
+  const reader: FakeLogoReader = {
+    on: true,
+    origin: "https://storage.fake.invalid",
+    calls: [],
+    fail: undefined,
+    async signRead({ bucket, path, seconds }) {
+      reader.calls.push({ bucket, path, seconds });
+      if (reader.fail === "refused") throw new StorageRefused("logo_read", 403);
+      if (reader.fail === "unavailable") throw new StorageUnavailable("logo_read", 503);
+      return link("sign", bucket, path, seconds);
+    },
+  };
+  return reader;
 }

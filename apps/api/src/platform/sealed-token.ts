@@ -1,7 +1,7 @@
-// The sealed link tokens in customer emails (B125 unsubscribe, B126 receipt): "v1." +
-// base64url(iv | ciphertext | tag), AES-256-GCM. Each kind derives its own key from the one
-// secret, so a token of one kind never opens as another. The GCM tag signs it: a changed token
-// opens as null.
+// The sealed link tokens in customer emails and their links (B125 unsubscribe, B126 receipt,
+// B148 logo): "v1." + base64url(iv | ciphertext | tag), AES-256-GCM. Each kind derives its own key
+// from the one secret, so a token of one kind never opens as another. The GCM tag signs it: a
+// changed token opens as null. In platform so every module that makes such a link can use it.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 
 const PREFIX = "v1.";

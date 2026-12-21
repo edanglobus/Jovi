@@ -1,12 +1,19 @@
 // B126 acceptance "Receipt page" and "Permissions" through createApp().request(), on a fake
 // database that answers messaging.receipt_page like the real one (supabase/tests/receipt_email.sql).
-// Spec: agent-os/specs/2026-12-19-0135-receipt-email
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email; the logo in place of the initials:
+// agent-os/specs/2026-12-21-0730-business-logo (B148).
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
+import {
+  createFakeLogoReader,
+  createOffLogoReader,
+  type LogoReader,
+} from "../../../../integrations/storage";
 import { createFakeDb, type Db } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { makeLogoToken } from "../../../files";
 import { makeReceiptToken, makeUnsubscribeToken } from "../../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -61,9 +68,12 @@ function recordingLogger() {
 function setup({
   answer = found() as Record<string, unknown>,
   dbDown = false,
+  logoReader,
 }: {
   answer?: Record<string, unknown>;
   dbDown?: boolean;
+  /** B148: the LogoReader (integrations/storage); not set: as app.ts wires it today. */
+  logoReader?: LogoReader;
 } = {}) {
   const fake = createFakeDb((text, params) => {
     if (text.includes("receipt_page")) {
@@ -83,7 +93,8 @@ function setup({
     verifyToken: rejectAllTokens,
     ...(dbDown ? {} : { db: fake as Db }),
     emailLinks: { secret: SECRET, publicApiUrl: "https://api.example.com" },
-  });
+    ...(logoReader === undefined ? {} : { logoReader }),
+  } as Parameters<typeof createApp>[0]);
   const pageCalls = () => fake.calls.filter((call) => call.text.includes("receipt_page"));
   return { app, db: fake, lines, pageCalls };
 }
@@ -389,5 +400,143 @@ describe("receipt page permissions", () => {
       ["system", OTHER_BUSINESS, JOB],
     ]);
     expect(other.response.status).toBe(404);
+  });
+});
+
+// B148: the business logo on the receipt page. messaging.receipt_page answers `logoId` (the
+// ready logo, files.current_logo) next to its other keys; the page shows the logo link
+// PUBLIC_API_URL/logo/<token> made by the files module, never a signed Storage link.
+const LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
+const logoLink = () => `https://api.example.com/logo/${makeLogoToken(SECRET, BUSINESS, LOGO)}`;
+
+/** The `<img>` tags of the page with their attributes. */
+const imagesOf = (html: string) =>
+  [...html.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => ({
+    tag,
+    src: /\bsrc="([^"]*)"/.exec(tag)?.[1]?.replace(/&amp;/g, "&"),
+    alt: /\balt="([^"]*)"/.exec(tag)?.[1],
+  }));
+
+/** The CSP's sources of one directive, or null when it has none. */
+const cspSources = (csp: string, directive: string) => {
+  const part = csp
+    .split(";")
+    .map((one) => one.trim())
+    .find((one) => one.startsWith(`${directive} `));
+  return part ? part.split(/\s+/).slice(1) : null;
+};
+
+describe("receipt page logo (B148)", () => {
+  it('Given the business has a logo, when the customer opens the receipt page, then it shows an image with the logo link and `alt=""` in place of the initials badge, with the business name next to it', async () => {
+    const { app } = setup({
+      answer: found({ logoId: LOGO }),
+      logoReader: createFakeLogoReader(),
+    });
+
+    const { response, html } = await open(app, goodToken());
+
+    expect(response.status).toBe(200);
+    expect(imagesOf(html)).toEqual([expect.objectContaining({ src: logoLink(), alt: "" })]);
+    expect(html).not.toContain('class="badge"');
+    expect(shownText(html)).not.toMatch(/\bLP\b/);
+    const header = html.slice(html.indexOf("<img"), html.indexOf("Paid ·"));
+    expect(header).toContain("Lock Pros");
+    expect(html).not.toContain("storage.fake.invalid");
+  });
+
+  it("Given the business has no logo, when the customer opens the receipt page, then it shows the initials badge as today", async () => {
+    const { app } = setup({
+      answer: found({ logoId: null }),
+      logoReader: createFakeLogoReader(),
+    });
+
+    const { response, html } = await open(app, goodToken());
+
+    expect(response.status).toBe(200);
+    expect(imagesOf(html)).toEqual([]);
+    expect(shownText(html)).toMatch(/\bLP\b/);
+    expect(shownText(html)).toContain("Lock Pros");
+  });
+
+  it("Given the business has a logo and the receipt link is expired (410), when the customer opens it, then the page shows the logo image too", async () => {
+    const { app } = setup({
+      answer: { ...expired, logoId: LOGO },
+      logoReader: createFakeLogoReader(),
+    });
+
+    const { response, html } = await open(app, goodToken());
+
+    expect(response.status).toBe(410);
+    expect(imagesOf(html)).toEqual([expect.objectContaining({ src: logoLink(), alt: "" })]);
+    expect(shownText(html)).toContain("Lock Pros");
+    expect(shownText(html)).toContain("This link has expired");
+  });
+
+  it("Given the receipt page, when its headers are read, then the CSP allows images only from the API origin and the Storage origin and still allows no script", async () => {
+    const reader = createFakeLogoReader();
+    const token = goodToken();
+    const answers = {
+      found: await open(setup({ answer: found({ logoId: LOGO }), logoReader: reader }).app, token),
+      expired: await open(
+        setup({ answer: { ...expired, logoId: LOGO }, logoReader: reader }).app,
+        token,
+      ),
+    };
+
+    for (const [page, { response, html }] of Object.entries(answers)) {
+      const csp = response.headers.get("content-security-policy") ?? "";
+      const images = cspSources(csp, "img-src");
+      expect(images, page).not.toBeNull();
+      expect(images, page).toContain("https://api.example.com");
+      expect(images?.length, page).toBeLessThanOrEqual(2);
+      for (const source of images ?? []) {
+        expect(source, page).toMatch(/^https:\/\/[a-z0-9.-]+(:\d+)?$/);
+      }
+      expect(csp, page).toContain("default-src 'none'");
+      expect(csp, page).not.toMatch(/script-src/);
+      expect(html, page).not.toMatch(/<script\b/i);
+    }
+  });
+
+  it("Given the same logo, when the page is opened twice, then both show the same logo link", async () => {
+    const { app } = setup({
+      answer: found({ logoId: LOGO }),
+      logoReader: createFakeLogoReader(),
+    });
+
+    const first = await open(app, goodToken());
+    const second = await open(app, goodToken());
+
+    expect(imagesOf(first.html)[0]?.src).toBe(logoLink());
+    expect(imagesOf(second.html)[0]?.src).toBe(imagesOf(first.html)[0]?.src);
+  });
+
+  it("Given the business has a logo and the logo reader is `off`, when the receipt page shows, then it shows the initials and no logo link, and the logo link answers 404", async () => {
+    const { app } = setup({
+      answer: found({ logoId: LOGO }),
+      logoReader: createOffLogoReader(),
+    });
+
+    const { response, html } = await open(app, goodToken());
+    const logo = await app.request(new URL(logoLink()).pathname);
+
+    expect(response.status).toBe(200);
+    expect(imagesOf(html)).toEqual([]);
+    expect(html).not.toContain("/logo/");
+    expect(shownText(html)).toMatch(/\bLP\b/);
+    expect(logo.status).toBe(404);
+  });
+
+  it("Given the page is opened with a logo, when the logs are read, then they hold no logo link or its token", async () => {
+    const { app, lines } = setup({
+      answer: found({ logoId: LOGO }),
+      logoReader: createFakeLogoReader(),
+    });
+
+    await open(app, goodToken());
+
+    const logged = JSON.stringify(lines);
+    expect(logged).not.toContain(makeLogoToken(SECRET, BUSINESS, LOGO));
+    expect(logged).not.toContain("/logo/");
   });
 });

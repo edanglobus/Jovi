@@ -111,14 +111,22 @@ function recordingLogger(lines: LogLine[], bound: LogFields = {}): Logger {
   };
 }
 
+// B148: the logo link the files module makes (PUBLIC_API_URL/logo/<token>), stable per logo.
+const LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
+const fakeLogoUrl = (businessId: string, logoId: string): string | null =>
+  `${PUBLIC_API_URL}/logo/v1.fake-${businessId}-${logoId}`;
+
 function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
   dbFails = false,
+  logoUrl = fakeLogoUrl,
 }: {
   facts?: Record<string, unknown>;
   emailFails?: EmailFailReason;
   dbFails?: boolean;
+  /** B148: the files module's logoUrl door; null when the logo reader is `off`. */
+  logoUrl?: (businessId: string, logoId: string) => string | null;
 } = {}) {
   let claimed: unknown[] = [];
   const db = createFakeDb((text) => {
@@ -152,6 +160,7 @@ function setup({
     errorReporter: reporter,
     emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
     email,
+    logoUrl,
   } as Parameters<typeof createMessagingModule>[0]);
   const bus = createInMemoryEventBus();
   subscribeMessaging(bus, messaging);
@@ -440,5 +449,95 @@ describe("receipt email permissions", () => {
     expect(sent).toHaveLength(2);
     const [byTech, byOwner] = sent.map(({ idempotencyKey: _key, ...message }) => message);
     expect(byOwner).toEqual(byTech);
+  });
+});
+
+// B148: the business logo at the top of the email, next to the business name. The SQL answer
+// carries `logoId` (files.current_logo); the link comes from the files module (logoUrl).
+// Spec: agent-os/specs/2026-12-21-0730-business-logo
+/** The `<img>` tags of an html part with their src and alt. */
+const logoImagesOf = (html: string) =>
+  [...html.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => ({
+    tag,
+    src: /\bsrc="([^"]*)"/.exec(tag)?.[1]?.replace(/&amp;/g, "&"),
+    alt: /\balt="([^"]*)"/.exec(tag)?.[1],
+  }));
+
+/** Sends the email once with these facts and logo door; gives the message. */
+async function sentWith(facts: Record<string, unknown>, logoUrl = fakeLogoUrl) {
+  const { deliver, sent } = setup({ facts, logoUrl });
+  await deliver();
+  return sent[0];
+}
+
+describe("The receipt email logo (B148)", () => {
+  it("Given the business has a logo, when the email is sent, then its html starts with the logo image and the business name", async () => {
+    const without = await sentWith(sendFacts());
+
+    const withLogo = await sentWith(sendFacts({ logoId: LOGO }));
+
+    const html = String(withLogo?.html);
+    const plain = String(without?.html);
+    expect(plain).not.toBe("undefined");
+    expect(html.endsWith(plain)).toBe(true);
+    const header = html.slice(0, html.length - plain.length);
+    expect(logoImagesOf(header)).toEqual([
+      expect.objectContaining({ src: fakeLogoUrl(BUSINESS, LOGO), alt: "" }),
+    ]);
+    expect(header).toMatch(/width="48"/);
+    expect(header).toMatch(/height="48"/);
+    expect(header.indexOf("<img")).toBeLessThan(header.indexOf("Lock Pros"));
+    expect(
+      header
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    ).toBe("Lock Pros");
+  });
+
+  it("Given the business has a logo, when the email is sent, then its text part is the same as with no logo", async () => {
+    const without = await sentWith(sendFacts());
+
+    const withLogo = await sentWith(sendFacts({ logoId: LOGO }));
+
+    expect(logoImagesOf(String(withLogo?.html))).toHaveLength(1);
+    expect(withLogo?.text).toBe(without?.text);
+    expect(withLogo?.text).not.toContain("/logo/");
+  });
+
+  it("Given the business has no logo, when the email is sent, then its html is the same as today", async () => {
+    const today = await sentWith(sendFacts());
+
+    const noLogo = await sentWith(sendFacts({ logoId: null }));
+
+    expect(noLogo?.html).toBe(today?.html);
+    expect(logoImagesOf(String(noLogo?.html))).toEqual([]);
+  });
+
+  it("Given the business has a logo and the logo reader is `off`, when the email is sent, then it shows no logo link and its html is the same as with no logo", async () => {
+    const today = await sentWith(sendFacts());
+
+    const off = await sentWith(sendFacts({ logoId: LOGO }), () => null);
+
+    expect(logoImagesOf(String(off?.html))).toEqual([]);
+    expect(String(off?.html)).not.toContain("/logo/");
+    expect(off?.html).toBe(today?.html);
+  });
+
+  it("Given the same logo, when the email is sent twice (a retry), then both carry the same html", async () => {
+    const first = await sentWith(sendFacts({ logoId: LOGO }));
+
+    const again = await sentWith(sendFacts({ logoId: LOGO }));
+
+    expect(logoImagesOf(String(first?.html))).toHaveLength(1);
+    expect(again?.html).toBe(first?.html);
+  });
+
+  it("Given the business has a logo, when the email is sent, then the logs hold no logo link", async () => {
+    const { deliver, lines } = setup({ facts: sendFacts({ logoId: LOGO }) });
+
+    await deliver();
+
+    expect(JSON.stringify(lines)).not.toContain("/logo/");
   });
 });

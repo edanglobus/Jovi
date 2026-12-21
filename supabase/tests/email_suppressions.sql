@@ -202,7 +202,7 @@ create temp table contexts on commit drop as
 reset role;
 select is(
   (select jsonb_build_object('key_pro', key_pro, 'gone', gone) from contexts),
-  '{"key_pro": {"outcome": "found", "name": "Key Pro", "suppressed": false,
+  '{"key_pro": {"outcome": "found", "name": "Key Pro", "suppressed": false, "logoId": null,
                 "address": {"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                             "region": "TX", "postal_code": "78701", "country": "US"}},
     "gone": {"sqlstate": "42501"}}'::jsonb,

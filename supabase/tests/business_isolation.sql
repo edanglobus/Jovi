@@ -374,6 +374,13 @@ insert into files.attachments (id, business_id, job_id, kind, bucket, storage_pa
             join identity.memberships m on m.business_id = j.business_id
            where m.user_id in ('00000000-0000-0000-0000-0000000000a1',
                                '00000000-0000-0000-0000-0000000000b1')) f;
+-- files.business_logos (B148): one ready logo per business, added by its owner.
+insert into files.business_logos (id, business_id, file_name, mime_type, size_bytes, status,
+                                  uploaded_by, ready_at) values
+  (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', 'a.png', 'image/png', 4000, 'ready',
+   '00000000-0000-0000-0000-0000000000a0', now()),
+  (gen_random_uuid(), '00000000-0000-0000-0000-00000000000b', 'b.png', 'image/png', 4000, 'ready',
+   '00000000-0000-0000-0000-0000000000b0', now());
 
 -- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
 -- him no jobs, offers or ledger lines of his own.
@@ -550,11 +557,14 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'files.close_photo(uuid,uuid)',
+        'files.finish_logo(uuid,uuid)',
         'files.finish_upload(uuid,uuid)',
         'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'files.logo_of(uuid)', 'files.logo_target(uuid,uuid)',
         'files.mark_files_removed(uuid,uuid[])',
-        'files.read_target(uuid,uuid)',
+        'files.read_target(uuid,uuid)', 'files.remove_logo(uuid)',
         'files.stale_files(uuid,integer)',
+        'files.start_logo(uuid,uuid,text,text,integer)',
         'files.start_upload(uuid,uuid,uuid,text,text,integer,text,integer,integer,integer)',
         'identity.business_details(uuid)', 'identity.business_split(uuid)',
         'identity.cancel_invite(uuid,uuid)',

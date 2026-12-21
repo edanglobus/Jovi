@@ -20,12 +20,19 @@ export const postalAddress = z
   })
   .nullable();
 
+/** The business's logo id (B148, files.current_logo); null when it has none or the key is absent. */
+export const logoId = z
+  .uuid()
+  .nullish()
+  .transform((id) => id ?? null);
+
 const contextAnswer: z.ZodType<EmailContext> = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("found"),
     name: z.string(),
     address: postalAddress,
     suppressed: z.boolean(),
+    logoId,
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
@@ -43,6 +50,7 @@ const onTheWayAnswer: z.ZodType<OnTheWayFacts> = z.discriminatedUnion("outcome",
     name: z.string(),
     address: postalAddress,
     suppressed: z.boolean(),
+    logoId,
   }),
   z.object({
     outcome: z.literal("skipped"),

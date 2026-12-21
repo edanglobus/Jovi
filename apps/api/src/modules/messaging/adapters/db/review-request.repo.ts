@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { ReviewRequestFacts, ReviewRequestRepo } from "../../application/ports";
-import { postalAddress } from "./email.repo";
+import { logoId, postalAddress } from "./email.repo";
 
 const reviewRequestAnswer: z.ZodType<ReviewRequestFacts> = z.discriminatedUnion("outcome", [
   z.object({
@@ -13,6 +13,7 @@ const reviewRequestAnswer: z.ZodType<ReviewRequestFacts> = z.discriminatedUnion(
     address: postalAddress,
     suppressed: z.boolean(),
     placeId: z.string(),
+    logoId,
   }),
   z.object({
     outcome: z.literal("skipped"),

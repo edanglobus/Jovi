@@ -1,6 +1,6 @@
 // Public API of the storage integration (B170). Pick the adapter from config, nowhere else.
 import type { Config } from "../../platform/config";
-import { createFakeFileStorage } from "./fake";
+import { createFakeFileStorage, createFakeLogoReader } from "./fake";
 import type { FileStorage, StorageRemover, StorageWriter } from "./port";
 import {
   createSupabaseFileStorage,
@@ -8,15 +8,22 @@ import {
   createSupabaseStorageWriter,
 } from "./supabase";
 import {
+  createOffLogoReader,
   createUnavailableFileStorage,
   createUnavailableStorageRemover,
   createUnavailableStorageWriter,
 } from "./unavailable";
 
-export type { FakeFileStorage, FakeStorageCall } from "./fake";
-export type { FileStorage, SignedLink, StorageRemover, StorageWriter } from "./port";
+export type { FakeFileStorage, FakeLogoReader, FakeStorageCall } from "./fake";
+export type { FileStorage, LogoReader, SignedLink, StorageRemover, StorageWriter } from "./port";
 export { StorageRefused, StorageUnavailable } from "./port";
-export { createFakeFileStorage, createSupabaseFileStorage, createSupabaseStorageRemover };
+export {
+  createFakeFileStorage,
+  createFakeLogoReader,
+  createOffLogoReader,
+  createSupabaseFileStorage,
+  createSupabaseStorageRemover,
+};
 
 /**
  * STORAGE_PROVIDER=supabase: Supabase Storage (config checks the url and key). Else the fake in

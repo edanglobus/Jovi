@@ -18,6 +18,7 @@ export const storageBuckets = {
   receipts: { maxBytes: 10 * MB, mimeTypes: [...imageTypes, "application/pdf"] },
   exports: { maxBytes: 50 * MB, mimeTypes: [xlsxType, "text/csv", "application/pdf"] },
   imports: { maxBytes: 10 * MB, mimeTypes: [xlsxType, "text/csv"] },
+  logos: { maxBytes: 2 * MB, mimeTypes: ["image/png", "image/jpeg"] },
 } as const;
 export type StorageBucket = keyof typeof storageBuckets;
 
@@ -185,24 +186,13 @@ export const getJobClosePhoto = defineRoute({
   errors: [notFound, storageDown],
 });
 
-export const fileRoutes = [
-  startAttachmentUpload,
-  finishAttachmentUpload,
-  getAttachmentLink,
-  listJobAttachments,
-  getJobClosePhoto,
-] as const;
-
 // Business logo (B148, issue #171): one logo per business, PNG or JPG up to 2 MB, in the
 // private `logos` bucket at `<business_id>/<logo_id>`. The browser checks the file first and
 // the API checks it again; Storage refuses the rest. Shown on receipts and customer emails.
 // Spec: agent-os/specs/2026-12-21-0730-business-logo
 
-/** The logo file rule. The red step adds it to storageBuckets as `logos` with the migration. */
-export const businessLogoFile = {
-  maxBytes: 2 * MB,
-  mimeTypes: ["image/png", "image/jpeg"],
-} as const;
+/** The logo file rule: the `logos` bucket's limits (the migration holds the same values). */
+export const businessLogoFile = storageBuckets.logos;
 
 const logoTypes = businessLogoFile.mimeTypes;
 
@@ -323,3 +313,17 @@ export const showBusinessLogo = definePage({
     "The logo link in customer emails and the receipt page: a 302 to a new short-lived read link of the business's current logo; 404 when it was replaced or removed",
   params: z.object({ token: pageTokenSchema }),
 });
+
+export const filePages = [showBusinessLogo] as const;
+
+export const fileRoutes = [
+  startAttachmentUpload,
+  finishAttachmentUpload,
+  getAttachmentLink,
+  listJobAttachments,
+  getJobClosePhoto,
+  getBusinessLogo,
+  startBusinessLogo,
+  finishBusinessLogo,
+  removeBusinessLogo,
+] as const;
