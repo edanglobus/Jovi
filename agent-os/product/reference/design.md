@@ -1,5 +1,8 @@
 # Design (summary of the Figma file)
 
+> **Superseded for look and tokens by design v4 (ADR 0022, `design/v4/`)**: Inter instead of Geist,
+> Jovi blue `#155EEF`, cool grays. The information architecture below still holds.
+
 Source: Figma file "Jovi" (https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk), state on
 2026-12-12. Figma wins over this file and over spec 6.5 for anything visual. Build screens with
 the `new-screen` skill, which reads the frame from Figma.
