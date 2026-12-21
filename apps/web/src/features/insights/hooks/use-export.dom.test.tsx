@@ -21,6 +21,8 @@ const api = vi.hoisted(() => ({
   answer: (): Promise<unknown> => new Promise(() => undefined),
 }));
 vi.mock("../api", () => ({
+  // B303: the count read first; every list here is small, so the export runs at once as before.
+  countJobs: async () => 142,
   readExport: async (body: Record<string, unknown>) => {
     api.exported.push(body);
     return api.answer();

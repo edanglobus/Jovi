@@ -60,16 +60,30 @@ vi.mock("../../../api", () => ({
         api.exported.push(input.body ?? {});
         return api.exportJobs(input.body ?? {});
       }
-      return quietCards(route.id, input.query ?? {});
+      return quietCards(route.id, input.query ?? input.body ?? {});
     },
   }),
 }));
+/**
+ * B303: the export reads the job count first (`searchJobs`, limit 1). Here every list is small
+ * (at or under EXPORT_INSTANT_MAX_JOBS), so the export runs at once as before.
+ */
+const smallCount = (body: Record<string, unknown>) => ({
+  ok: true,
+  value: {
+    items: [],
+    nextCursor: null,
+    totals: [{ businessId: body.businessId, jobs: 142, amountCents: 1842000 }],
+  },
+});
+
 /**
  * The breakdowns (B191) and tech pay (B235) have their own tests (insights-breakdowns and
  * insights-tech-pay .dom.test.tsx): here they answer an empty month, so their failed lines' Try
  * again never mix with the page's. Any other route fails.
  */
 function quietCards(id: string | undefined, query: Record<string, unknown>) {
+  if (id === "searchJobs") return smallCount(query);
   if (id === "getMonthBreakdowns") return noBreakdowns(query);
   if (id === "getTechPay") return noTechPay(query);
   return { ok: false, error: { code: "internal" } };

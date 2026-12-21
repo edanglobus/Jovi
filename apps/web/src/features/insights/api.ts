@@ -3,11 +3,15 @@ import {
   exportCompare,
   exportJobs,
   exportTechPay,
+  getExport,
   getMonthBreakdowns,
   getMonthInsights,
   getTechPay,
   type JobFilters,
   listHistoryMonths,
+  type QueueJobsExportBody,
+  queueJobsExport,
+  searchJobs,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -20,6 +24,23 @@ export const readBreakdowns = async (query: { businessId: string; month?: string
 
 export const readExport = async (body: JobFilters) =>
   valueOrThrow(await getApi().call(exportJobs, { body }));
+
+/** How many jobs the filters list in their business: one search page of 1, its totals (B303). */
+export const countJobs = async (body: JobFilters & { businessId: string }) => {
+  const page = valueOrThrow(await getApi().call(searchJobs, { body: { ...body, limit: 1 } }));
+  return page.totals
+    .filter((line) => line.businessId === body.businessId)
+    .reduce((sum, line) => sum + line.jobs, 0);
+};
+
+/** Queues a big export (B173); the same id again answers the same. */
+export const queueExport = async (body: QueueJobsExportBody) =>
+  valueOrThrow(await getApi().call(queueJobsExport, { body })).export;
+
+/** A queued export's state, never its link (a signed link is not kept). */
+export const readSavedExport = async (exportId: string, businessId: string) =>
+  valueOrThrow(await getApi().call(getExport, { params: { exportId }, query: { businessId } }))
+    .export;
 
 export const readHistoryMonths = async (query: { businessId: string }) =>
   valueOrThrow(await getApi().call(listHistoryMonths, { query }));

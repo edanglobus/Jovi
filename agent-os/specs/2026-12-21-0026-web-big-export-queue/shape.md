@@ -74,7 +74,7 @@ Shell toolbar bell -> Notifications panel: GET /v1/notifications (first page)
 - "Try again" and "Export again" from a panel row: B173 sends no notice for a failed export, and
   clears the filters when the file is ready, so a row has nothing to export again. The page
   banner keeps Try again while the page is open. Follow-up: API keeps a label or filters
-  (needs Edan: personal data rule, B173 LE15)
+  (needs Edan: personal data rule, B173 LE15; issue #551)
 - The period label in the row ("2026 · …"): the saved export has no period; the row shows the
   job count and date only (same follow-up)
 - Mark all read (no API route for it), the All / Needs you / Money chips, Notification settings
