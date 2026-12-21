@@ -11,4 +11,4 @@ an approved B130 line, which Edan OKed in #210; no new product decision)
       creates A, token and `GET /v1/me/businesses`; invites in A vs B; B's owner vs A
 - [x] 5. Tests pass on today's code. Prove each one can fail (break the behavior locally, see red,
       undo). Any line red on today's code: stop, report, build phase
-- [ ] 6. `pnpm verify` green, retro (learnings in the PR body), PR ready
+- [x] 6. `pnpm verify` green, retro (learnings in the PR body), PR ready

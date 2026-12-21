@@ -29,6 +29,8 @@ create temp table tia_created as
     'America/New_York', 35::smallint) as answer;
 reset role;
 
+-- Columns, in order: create outcome; Tia's role in A; her B membership (id, role, percent,
+-- active, not deleted); live user rows with her login phone (one, no second person made).
 select results_eq(
   $$select (select answer ->> 'outcome' from tia_created),
            (select r.key from identity.memberships m
@@ -43,7 +45,7 @@ select results_eq(
              where m.business_id = '00000000-0000-0000-0000-0000000313bb'
                and m.user_id = '00000000-0000-0000-0000-0000000313a1'),
            (select count(*)::int from identity.users
-             where id = '00000000-0000-0000-0000-0000000313a1')$$,
+             where phone = '+15550313001' and deleted_at is null)$$,
   $$values ('created', 'owner',
             array['00000000-0000-0000-0000-0000000313b1 technician 40 true true'], 1)$$,
   'Given a tech of business B, when they create business A with the same login, then they own A and stay a tech in B'
