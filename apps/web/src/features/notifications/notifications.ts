@@ -1,0 +1,109 @@
+// The web's notification center (F17, B303): row words, time words and an export row's state.
+// The API decides who gets what and every export state; this only shows it.
+// Spec: agent-os/specs/2026-12-21-0026-web-big-export-queue
+import { EXPORT_KEEP_DAYS, type ListedNotification, type SavedExport } from "@jovi/shared";
+import { t } from "../../i18n";
+
+// One locale until the web picks one per user.
+const LOCALE = "en-US";
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Every query of this feature starts with it; a new notice reads them again. */
+export const NOTIFICATIONS_KEY = ["notifications"] as const;
+
+/** "Dec 28" in the browser's zone. */
+const dayText = (at: string) =>
+  new Date(at).toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+
+/** "Now", "5 min", "2 h", then the date ("Dec 12"), as design 254:12789. */
+export function timeText(createdAt: string, now: Date): string {
+  const ago = now.getTime() - new Date(createdAt).getTime();
+  if (ago < MINUTE_MS) return t("notifications.now");
+  if (ago < HOUR_MS) return t("notifications.minutes", { count: Math.floor(ago / MINUTE_MS) });
+  if (ago < DAY_MS) return t("notifications.hours", { count: Math.floor(ago / HOUR_MS) });
+  return dayText(createdAt);
+}
+
+/** A row's words and whether it offers Download. */
+export type RowView = { title: string; line: string; download: boolean };
+
+/** A row of a category with no button: its words, then the job and business it is about. */
+export function plainRow(item: ListedNotification): RowView {
+  return {
+    title: t(`notifications.category.${item.category}`),
+    line: item.jobTitle
+      ? t("notifications.jobLine", { job: item.jobTitle, business: item.businessName })
+      : item.businessName,
+    download: false,
+  };
+}
+
+/** The export a row is about, when it is an `export_ready` row with one. */
+export const exportOf = (item: ListedNotification) =>
+  item.category === "export_ready" ? item.exportId : null;
+
+// Not yours, not in this business, or gone: the API answers the same for each (B173).
+const GONE = new Set(["not_found", "permission_denied"]);
+
+/**
+ * An export row from its export's read: ready with Download, expired, gone, or still asking.
+ * `noFile`: Download's read came back with no link, so a `ready` export is gone after all.
+ */
+export function exportRow(read: {
+  saved: SavedExport | undefined;
+  errorCode: string | null;
+  noFile?: boolean;
+}) {
+  if (read.errorCode !== null && GONE.has(read.errorCode)) {
+    return { title: t("notifications.exportGone"), line: "", download: false };
+  }
+  if (read.errorCode !== null) {
+    return {
+      title: t("notifications.exportReady"),
+      line: t("notifications.fileFailed"),
+      download: true,
+    };
+  }
+  if (!read.saved) {
+    return {
+      title: t("notifications.exportReady"),
+      line: t("notifications.checking"),
+      download: false,
+    };
+  }
+  const { state, jobs, expiresAt } = read.saved;
+  if (state === "expired") {
+    return {
+      title: t("notifications.exportExpired"),
+      line: t("notifications.exportExpiredLine", { days: EXPORT_KEEP_DAYS }),
+      download: false,
+    };
+  }
+  if (state !== "ready" || expiresAt === null || read.noFile) {
+    return { title: t("notifications.exportGone"), line: "", download: false };
+  }
+  return {
+    title: t("notifications.exportReady"),
+    line: t("notifications.exportReadyLine", {
+      count: jobs,
+      jobs: jobs.toLocaleString(LOCALE),
+      date: dayText(expiresAt),
+    }),
+    download: true,
+  };
+}
+
+export type PanelState = "loading" | "error" | "empty" | "ready";
+
+/** Which state the panel shows. */
+export function panelState(query: {
+  isPending: boolean;
+  isError: boolean;
+  count: number;
+}): PanelState {
+  if (query.isError) return "error";
+  if (query.isPending) return "loading";
+  return query.count === 0 ? "empty" : "ready";
+}

@@ -19,12 +19,29 @@ const api = vi.hoisted(() => ({
   compared: [] as Record<string, unknown>[],
   downloaded: [] as { name: string; mimeType: string; base64: string }[],
   answer: (): Promise<unknown> => new Promise(() => undefined),
+  queued: [] as Record<string, unknown>[],
 }));
 vi.mock("../api", () => ({
+  // B303: the count read first; every list here is small, so the export runs at once as before.
+  countJobs: async () => 142,
   readExport: async (body: Record<string, unknown>) => {
     api.exported.push(body);
     return api.answer();
   },
+  // B312: a job list that grew past 2,000 between the count and the export goes to the queue.
+  queueExport: async (body: Record<string, unknown>) => {
+    api.queued.push(body);
+    return {
+      id: body.id,
+      businessId: body.businessId,
+      state: "building",
+      jobs: 2480,
+      createdAt: "2026-12-15T18:00:00.000Z",
+      readyAt: null,
+      expiresAt: null,
+    };
+  },
+  readSavedExport: () => new Promise(() => undefined),
   // B239: the compare export's call (spec shape.md, `readCompareExport(body)`).
   readCompareExport: async (body: Record<string, unknown>) => {
     api.compared.push(body);
@@ -85,6 +102,7 @@ beforeEach(() => {
   api.exported = [];
   api.compared = [];
   api.downloaded = [];
+  api.queued = [];
   api.answer = () => new Promise(() => undefined);
   client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   host = document.createElement("div");
@@ -269,5 +287,25 @@ describe("export hook with the compare ask", () => {
 
     expect(first?.banner).toBeNull();
     expect(renders.at(-1)?.banner).toBeNull();
+  });
+});
+
+describe("export hook: a job list that grew past 2,000 (B312)", () => {
+  it("B312 hook: given a job list counted at 2,000 or less and the export answering 422 `export_too_large`, when Export runs, then the same filters are queued with a uuid id, nothing downloads and the building banner shows", async () => {
+    api.answer = async () => {
+      throw new ApiFailure("export_too_large");
+    };
+    await show(A);
+
+    await press();
+
+    expect(api.exported).toHaveLength(1);
+    expect(api.queued).toHaveLength(1);
+    const { id, ...filters } = api.queued[0] ?? {};
+    expect(String(id)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(filters).toEqual(askFor(A).body);
+    expect(api.downloaded).toEqual([]);
+    expect(renders.at(-1)?.banner).toMatchObject({ type: "info", retry: false });
+    expect(renders.at(-1)?.building).toBe(true);
   });
 });

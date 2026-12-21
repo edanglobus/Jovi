@@ -19,6 +19,8 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        {/* A join link opens it signed in or out (B38). */}
+        <Stack.Screen name="join" />
         <Stack.Protected guard={screen === "welcome"}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -41,6 +43,8 @@ export default function RootLayout() {
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
           <Stack.Screen name="login-security" />
+          <Stack.Screen name="job-types/[businessId]" />
+          <Stack.Screen name="team/invite/[businessId]" options={{ presentation: "modal" }} />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="change-username" />
           <Stack.Screen name="change-email" />

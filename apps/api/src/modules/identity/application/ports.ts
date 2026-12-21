@@ -7,10 +7,12 @@ import type {
   ErasedMember,
   GooglePlace,
   Invite,
+  InvitePreview,
   JobType,
   Member,
   MemberPercent,
   MyBusiness,
+  PastMember,
   PendingInvite,
   TeamMember,
   TradePack,
@@ -116,6 +118,8 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
+  /** Business name and invited name of a live invite, before sign in; null for any other. */
+  preview(tokenHash: string): Promise<InvitePreview | null>;
   /** Open invites of the business, newest first; expired ones too. */
   listPending(userId: string, businessId: string): Promise<PendingInvite[]>;
   /** Replaces an open invite with a new one for the same phone, with this token hash (hex). */
@@ -161,6 +165,8 @@ export interface MembersRepo {
   erase(userId: string, businessId: string, memberId: string): Promise<EraseMemberOutcome>;
   /** Active and disabled members of the business, in team list order. */
   list(userId: string, businessId: string): Promise<TeamMember[]>;
+  /** Techs who left on their own, newest left first, erased ones without name or phone. */
+  listPast(userId: string, businessId: string): Promise<PastMember[]>;
 }
 
 export type SetMemberPercentOutcome =

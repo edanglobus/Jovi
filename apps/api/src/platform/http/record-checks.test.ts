@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, endWebSession, exportJobs, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, readNotification, refreshWebSession, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, endWebSession, exportJobs, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, previewInvite, readNotification, refreshWebSession, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -170,6 +170,8 @@ describe("the routes of the API", () => {
       "listNotifications",
       // Password login (B37): before login, the password, lockout and limits guard it.
       "logInWithPassword",
+      // Invite preview (B38): before sign in, the one-time token is the proof, an IP limit guards it.
+      "previewInvite",
       "readNotification",
       // Same as endWebSession: the cookie proves the person.
       "refreshWebSession",

@@ -5,5 +5,7 @@ export { JobSentToast } from "./components/JobSentToast";
 // Edit job (B273) shows the same Length chips and time picker.
 export { LengthChips } from "./components/LengthChips";
 export { NewJobButton } from "./components/NewJobButton";
+// Edit job's job type sheet (B311) reads the same job types, one cache.
+export { useJobTypes } from "./hooks/use-job-types";
 export { newJobRoute } from "./routes";
 export { NewJobScreen } from "./screens/NewJobScreen";

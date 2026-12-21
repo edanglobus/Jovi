@@ -560,3 +560,13 @@ export async function dropUnsent(
   const dropped = await queue.dropWaiting();
   await Promise.all(dropped.map((saved) => removeFile(device, saved)));
 }
+
+/**
+ * A photo of this job still waiting in the list (B67): a close sent now would land before it,
+ * and B170 takes files only while the job is active. A photo set aside as not sent holds nothing.
+ */
+export const pendingPhoto = (
+  items: readonly SavedAction[],
+  jobId: string,
+): SavedPhoto | undefined =>
+  items.find((s): s is SavedPhoto => s.kind === "photo" && s.jobId === jobId && !s.notSent);

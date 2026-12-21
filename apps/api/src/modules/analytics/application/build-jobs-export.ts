@@ -1,7 +1,7 @@
 // Queue handler of 'analytics.export_jobs' (B173): builds the same workbook as exportJobs, as
 // the person who asked, saves it to the `exports` bucket and marks the row ready (the database
 // then writes their export_ready notice). Spec: agent-os/specs/2026-12-20-1910-large-export-queue
-import { jobFiltersSchema } from "@jovi/shared";
+import { EXPORT_MAX_JOBS, jobFiltersSchema } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { QueueItem } from "../../../platform/queue";
 import { countOf, type ExportJobsDeps, jobsExportFile } from "./export-jobs";
@@ -45,6 +45,7 @@ export const buildJobsExport =
       deps,
       stored.requestedBy,
       { ...filters.data, businessId },
+      EXPORT_MAX_JOBS,
       (totals) => deps.exports.recordRun(stored.requestedBy, businessId, exportId, countOf(totals)),
     );
     if (!built.ok) {

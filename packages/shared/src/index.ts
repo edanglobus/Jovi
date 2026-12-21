@@ -264,6 +264,8 @@ export {
   googlePlaceSchema,
   INVITE_NAME_MAX,
   type Invite,
+  type InvitePreview,
+  invitePreviewSchema,
   inviteSchema,
   isTimeZone,
   joinInvite,
@@ -272,6 +274,7 @@ export {
   listInvites,
   listMembers,
   listMyBusinesses,
+  listPastMembers,
   logInWithPassword,
   loginEmailSchema,
   loginSessionSchema,
@@ -284,8 +287,11 @@ export {
   myBusinessSchema,
   myLoginSchema,
   newPasswordSchema,
+  type PastMember,
   type PendingInvite,
+  pastMemberSchema,
   pendingInviteSchema,
+  previewInvite,
   refreshWebSession,
   requestEmailChange,
   requestPasswordReset,
@@ -533,7 +539,7 @@ export {
 // New record ids (B184).
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
-export { inviteLink } from "./invite-link";
+export { inviteLink, inviteTokenFrom } from "./invite-link";
 export { type Cents, centsSchema, formatMoney, toCents } from "./money";
 export {
   type BusinessActions,

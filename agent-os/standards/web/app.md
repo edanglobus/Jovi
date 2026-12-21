@@ -53,7 +53,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   from `features/ui`; `useOnline()` for the browser's connection. Loaded data stays under the
   offline banner
 - **File downloads**: bytes the API answers (base64) become a `Blob`, a hidden `<a download>` is
-  clicked and removed, and the object URL is freed a moment later (`features/insights/download.ts`)
+  clicked and removed, and the object URL is freed a moment later (`features/insights/download.ts`).
+  A signed link (a queued export, B303) is read on the click, opened the same way and dropped:
+  never shown, put in a query cache, logged or put in the app's URL (`features/notifications/download.ts`)
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page
   logic in plain `.ts` files so it is tested without a browser. A test that needs a real DOM
   (focus, keyboard, `querySelectorAll`) is named `*.dom.test.tsx`: it runs in happy-dom, mounted

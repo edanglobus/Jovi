@@ -282,7 +282,7 @@ export const joinInvite = defineRoute({
   path: "/v1/invites/join",
   tag: "identity",
   summary:
-    "Join a business with an invite made for the caller's verified phone. Sending it again answers the same business. Refresh the session after it, so the token holds the business",
+    "Join a business with a live invite link: whoever holds the token joins, no phone match (B130 choice 1). Sending it again answers the same business. Refresh the session after it, so the token holds the business",
   access: "signed_in",
   noBusinessCheck: "The caller has no business yet: the invite made for their phone names it",
   body: z.object({
@@ -293,17 +293,54 @@ export const joinInvite = defineRoute({
     {
       status: 404,
       code: "invite_not_found",
-      when: "No invite has this token, or it is for another phone",
+      when: "No invite has this token, its business is deleted, or the caller has no account",
     },
     {
       status: 409,
       code: "invite_expired",
-      when: "The invite is older than 7 days or replaced",
+      when: "The invite is older than 7 days, replaced, canceled or used by another person",
     },
     {
       status: 429,
       code: "rate_limited",
       when: "The person or their address joined too often in 15 minutes",
+    },
+  ],
+});
+
+// Invite preview (B38, spec 2026-12-21-0300-invite-a-tech-phone, B130 shape "Invite by share
+// sheet and join"). Before sign in, so the Invitation screen can name the business. No inviter
+// name and no percent until issue #539.
+export const invitePreviewSchema = z.object({
+  businessName: z.string(),
+  invitedName: z.string().describe("The name the owner typed on the invite"),
+});
+
+export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+
+export const previewInvite = defineRoute({
+  id: "previewInvite",
+  method: "post",
+  path: "/auth/invites/preview",
+  tag: "identity",
+  summary:
+    "The business name and invited name of a live invite, so the link can be shown before sign in. Never the phone, percent or who sent it. The token goes in the body, so it is never in request logs",
+  access: "public",
+  noBusinessCheck: "Before sign in: the one-time token is the proof, an IP limit guards it",
+  body: z.object({
+    token: z.string().min(43).max(100).describe("From the invite link"),
+  }),
+  response: { status: 200, schema: z.object({ invite: invitePreviewSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "invite_not_found",
+      when: "No live invite has this token: unknown, used, expired, replaced, canceled, or its business is deleted",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "30 previews from this address in 15 minutes",
     },
   ],
 });
@@ -527,6 +564,12 @@ export const teamMemberSchema = z.object({
     .int()
     .min(0)
     .describe("Jobs of this business they hold now: accepted, on the way or arrived"),
+  loginEmail: z
+    .string()
+    .nullable()
+    .describe(
+      "The email they log in with (B38, B130 choice 1); null when they have no email login",
+    ),
 });
 
 export type TeamMember = z.infer<typeof teamMemberSchema>;
@@ -548,6 +591,44 @@ export const listMembers = defineRoute({
   revalidate: "no-store",
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ members: z.array(teamMemberSchema) }) },
+  errors: [teamNotFound],
+});
+
+// Past members (B305, Edan #517): techs who left on their own, so the owner can erase them too.
+// Spec: agent-os/specs/2026-12-21-0026-web-past-members-erase
+
+/** A tech whose newest membership ended by leaving (B116), never one an owner turned off. */
+export const pastMemberSchema = z.object({
+  userId: z.uuid(),
+  name: z
+    .string()
+    .nullable()
+    .describe("null when erased in this business (a removed person) or never gave a name"),
+  phone: z
+    .string()
+    .nullable()
+    .describe("Contact phone, E.164; null when erased in this business or none given"),
+  leftAt: z.iso.datetime().describe("When they left"),
+  jobs: z.int().min(0).describe("Jobs of this business they still hold, any status"),
+  erasedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("Their data here was erased after they left; null: not erased yet"),
+});
+
+export type PastMember = z.infer<typeof pastMemberSchema>;
+
+export const listPastMembers = defineRoute({
+  id: "listPastMembers",
+  method: "get",
+  path: "/v1/past-members",
+  tag: "identity",
+  summary:
+    "Techs who left the business on their own, unpaged, newest left first, so the owner can erase their data on request. Erased ones stay listed with no name or phone. Never those who manage the business, those still on the team, or one erased while turned off",
+  access: "team.erase",
+  // Plain no-store (every route's default), no ETag: B179 keeps revalidate for cheap reads.
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ pastMembers: z.array(pastMemberSchema) }) },
   errors: [teamNotFound],
 });
 
@@ -1222,11 +1303,13 @@ export const identityRoutes = [
   suggestBusinessPlaces,
   createInvite,
   joinInvite,
+  previewInvite,
   disableMember,
   enableMember,
   leaveBusiness,
   eraseMember,
   listMembers,
+  listPastMembers,
   listInvites,
   resendInvite,
   cancelInvite,

@@ -211,6 +211,7 @@ const teamRows = [
     tech_percent: null,
     percent_in_use: 35,
     open_jobs: 0,
+    login_email: "olive@keypro.test",
   },
   {
     user_id: ANN,
@@ -224,6 +225,7 @@ const teamRows = [
     tech_percent: 40,
     percent_in_use: 40,
     open_jobs: 3,
+    login_email: "ann@keypro.test",
   },
   {
     user_id: ZED,
@@ -237,6 +239,7 @@ const teamRows = [
     tech_percent: null,
     percent_in_use: 35,
     open_jobs: 1,
+    login_email: null,
   },
 ];
 
@@ -277,6 +280,7 @@ describe("GET /v1/members", () => {
           techPercent: null,
           percentInUse: 35,
           openJobs: 0,
+          loginEmail: "olive@keypro.test",
         },
         {
           userId: ANN,
@@ -290,6 +294,7 @@ describe("GET /v1/members", () => {
           techPercent: 40,
           percentInUse: 40,
           openJobs: 3,
+          loginEmail: "ann@keypro.test",
         },
         {
           userId: ZED,
@@ -303,6 +308,7 @@ describe("GET /v1/members", () => {
           techPercent: null,
           percentInUse: 35,
           openJobs: 1,
+          loginEmail: null,
         },
       ],
     });
@@ -319,6 +325,43 @@ describe("GET /v1/members", () => {
     expect(await response.json()).toEqual({
       members: [expect.objectContaining({ userId: OLIVE, phone: null })],
     });
+  });
+
+  // B38 (spec 2026-12-21-0300-invite-a-tech-phone): with no phone match, the email shows who joined.
+  it("Given an owner, when the team list shows a tech, then it has the tech's login email, and null for a person with no email login", async () => {
+    const { list } = setupTeam();
+
+    const response = await list(`?businessId=${BUSINESS}`, "olive");
+    const { members } = (await response.json()) as {
+      members: { userId: string; loginEmail?: string | null }[];
+    };
+
+    expect(response.status).toBe(200);
+    const emails = Object.fromEntries(members.map((m) => [m.userId, m.loginEmail]));
+    expect(emails).toEqual({ [OLIVE]: "olive@keypro.test", [ANN]: "ann@keypro.test", [ZED]: null });
+  });
+
+  it("Given a tech of a business, when they ask for its team list, then the answer is 403 permission_denied and no login email is returned", async () => {
+    const { list, db } = setupTeam();
+
+    const response = await list(`?businessId=${BUSINESS}`, "ann");
+    const text = await response.text();
+
+    expect(response.status).toBe(403);
+    expect(text).toContain("permission_denied");
+    expect(text).not.toMatch(/@keypro\.test|loginEmail/);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given business A's owner, when they read business B's team list, then no login email is returned", async () => {
+    const { list, db } = setupTeam();
+
+    const response = await list(`?businessId=${OTHER_BUSINESS}`, "olive");
+    const text = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(text).not.toMatch(/@keypro\.test|loginEmail/);
+    expect(db.calls).toEqual([]);
   });
 
   it("given a tech, when they call the team list, then they get 403 permission_denied and the database is not called", async () => {
@@ -685,5 +728,130 @@ describe("POST /v1/members/erase", () => {
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
     expect(db.calls).toEqual([]);
+  });
+});
+
+// B305: Past members and Erase on the web Team page. The owner lists the techs who left on their
+// own. Spec: agent-os/specs/2026-12-21-0026-web-past-members-erase (acceptance, route lines; who
+// is listed is pgTAP supabase/tests/past_members.sql).
+// Assumed: the handler calls identity.past_members(businessId), which answers a jsonb array with
+// snake_case keys (user_id, name, phone, left_at, jobs, erased_at), as identity.team_members.
+
+const JORDAN = "0193b6a0-7c00-7000-8000-0000000000d0";
+const LOCK_CO_OWNER = "0193b6a0-7c00-7000-8000-0000000000b0";
+const LEFT_AT = "2026-12-03T17:00:00.000Z";
+
+/** Owners of Key Pro (BUSINESS) and Lock Co (OTHER_BUSINESS), each holding team.erase in their own. */
+const pastCallers: Record<string, Caller> = {
+  ...callers,
+  owner: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "team.erase"] } },
+  lockCoOwner: {
+    userId: LOCK_CO_OWNER,
+    businesses: { [OTHER_BUSINESS]: ["team.manage", "team.erase"] },
+  },
+};
+
+const jordanRow = {
+  user_id: JORDAN,
+  name: "Jordan Hayes",
+  phone: "+13475550188",
+  left_at: LEFT_AT,
+  jobs: 38,
+  erased_at: null,
+};
+
+/** A database that answers like identity.past_members. */
+function setupPast(rows: unknown[] = [jordanRow]) {
+  const db = createFakeDb(() => [{ answer: rows }]);
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = pastCallers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const listPast = (query: string, token: string) =>
+    app.request(`/v1/past-members${query}`, { headers: { authorization: `Bearer ${token}` } });
+  return { listPast, db };
+}
+
+describe("GET /v1/past-members", () => {
+  it("Given Jordan left Key Pro, when the owner lists past members, then Jordan shows with name, phone, leftAt the time he left, jobs the count of Key Pro jobs he still holds and erasedAt null", async () => {
+    const { listPast, db } = setupPast();
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      pastMembers: [
+        {
+          userId: JORDAN,
+          name: "Jordan Hayes",
+          phone: "+13475550188",
+          leftAt: LEFT_AT,
+          jobs: 38,
+          erasedAt: null,
+        },
+      ],
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("Given no one left Key Pro, when the owner lists past members, then the list is empty", async () => {
+    const { listPast } = setupPast([]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ pastMembers: [] });
+  });
+
+  it("Given a caller whose actions for Key Pro hold team.manage but not team.erase, when they list past members, then they get 403", async () => {
+    const { listPast, db } = setupPast();
+    expect((await listPast(`?businessId=${BUSINESS}`, "owner")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "olive");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a tech of Key Pro, when they list past members, then they get 403", async () => {
+    const { listPast, db } = setupPast();
+    expect((await listPast(`?businessId=${BUSINESS}`, "owner")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "ann");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given the owner of Lock Co, when they list Key Pro's past members, then they get 404", async () => {
+    const { listPast, db } = setupPast();
+    expect((await listPast(`?businessId=${OTHER_BUSINESS}`, "lockCoOwner")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "lockCoOwner");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a past members answer, when it is sent, then it is no-store", async () => {
+    const { listPast } = setupPast();
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });

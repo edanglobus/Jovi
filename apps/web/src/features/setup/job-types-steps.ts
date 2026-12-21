@@ -1,5 +1,6 @@
 // Business setup step 2 as plain steps (B285): rows from the job types answer, every check at
 // once, the changed fields, then the save in table order (edits, then new rows). The API decides.
+// B300: the owner's Tech share column, sent after the edits and new rows, on each row's current id.
 import {
   type ApiClient,
   type ApiResult,
@@ -9,7 +10,9 @@ import {
   formatMoney,
   JOB_TYPE_NAME_MAX,
   type JobType,
+  type JobTypePercent,
   MAX_QUOTED_PRICE_CENTS,
+  setJobTypePercent,
 } from "@jovi/shared";
 import { type TextKey, t } from "../../i18n";
 import { centsOfText } from "../ui";
@@ -25,6 +28,8 @@ export interface RowText {
   /** Dollars as typed; blank = no price. */
   min: string;
   max: string;
+  /** Tech share as typed (`40` or `40%`); blank = not set. */
+  share: string;
 }
 
 interface SavedJobType {
@@ -32,6 +37,8 @@ interface SavedJobType {
   name: string;
   priceMinCents: number | null;
   priceMaxCents: number | null;
+  /** The job type's tech percent the API holds (B298); null = not set or not read. */
+  techPercent: number | null;
 }
 
 export interface JobTypeRow {
@@ -47,6 +54,7 @@ export interface JobTypeRow {
 export interface RowLines {
   name?: TextKey;
   price?: TextKey;
+  share?: TextKey;
 }
 
 /** Lines by row key. */
@@ -55,29 +63,56 @@ export type Lines = Record<string, RowLines>;
 const dollars = (cents: number | null) =>
   cents === null ? "" : formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
 
-const savedOf = (jobType: JobType): SavedJobType => ({
+const savedOf = (jobType: JobType, techPercent: number | null): SavedJobType => ({
   id: jobType.id,
   name: jobType.name,
   priceMinCents: jobType.priceMinCents,
   priceMaxCents: jobType.priceMaxCents,
+  techPercent,
 });
 
-/** One row per live job type, in the answered order, prices as dollars. */
-export const rowsOf = (jobTypes: readonly JobType[]): JobTypeRow[] =>
-  jobTypes.map((jobType) => ({
-    key: jobType.id,
-    typed: {
-      name: jobType.name,
-      min: dollars(jobType.priceMinCents),
-      max: dollars(jobType.priceMaxCents),
-    },
-    saved: savedOf(jobType),
-    addKey: "",
-  }));
+const PERCENT_MAX = 100;
+
+/** `40` or `40%` (spaces trimmed) is 40; blank is null; anything else undefined (not a percent). */
+export function percentOfText(text: string): number | null | undefined {
+  const trimmed = text.trim().replace(/\s*%$/, "");
+  if (trimmed === "") return text.trim() === "" ? null : undefined;
+  if (!/^\d{1,3}$/.test(trimmed)) return undefined;
+  const percent = Number(trimmed);
+  return percent <= PERCENT_MAX ? percent : undefined;
+}
+
+/** A saved percent as the box shows it. */
+export const percentText = (percent: number | null) => (percent === null ? "" : `${percent}%`);
+
+/**
+ * One row per live job type, in the answered order, prices as dollars. `percents` (owner only)
+ * fill the Tech share boxes, matched by job type id.
+ */
+export function rowsOf(
+  jobTypes: readonly JobType[],
+  percents: readonly JobTypePercent[] = [],
+): JobTypeRow[] {
+  const byId = new Map(percents.map((each) => [each.jobTypeId, each.techPercent]));
+  return jobTypes.map((jobType) => {
+    const techPercent = byId.get(jobType.id) ?? null;
+    return {
+      key: jobType.id,
+      typed: {
+        name: jobType.name,
+        min: dollars(jobType.priceMinCents),
+        max: dollars(jobType.priceMaxCents),
+        share: percentText(techPercent),
+      },
+      saved: savedOf(jobType, techPercent),
+      addKey: "",
+    };
+  });
+}
 
 export const newRow = (newId: () => string): JobTypeRow => ({
   key: newId(),
-  typed: { name: "", min: "", max: "" },
+  typed: { name: "", min: "", max: "", share: "" },
   saved: null,
   addKey: newId(),
 });
@@ -104,6 +139,7 @@ function rowLines(row: JobTypeRow): RowLines {
   else if (name.length > JOB_TYPE_NAME_MAX) lines.name = "setUpJobTypes.nameTooLong";
   const price = priceLine(row.typed);
   if (price) lines.price = price;
+  if (percentOfText(row.typed.share) === undefined) lines.share = "setUpJobTypes.shareInvalid";
   return lines;
 }
 
@@ -113,7 +149,7 @@ export function checkRows(rows: readonly JobTypeRow[]): Lines {
   for (const row of rows) {
     if (isBlank(row)) continue;
     const found = rowLines(row);
-    if (found.name || found.price) lines[row.key] = found;
+    if (found.name || found.price || found.share) lines[row.key] = found;
   }
   return lines;
 }
@@ -167,6 +203,7 @@ const FIELD_LINES: Record<string, RowLines> = {
   name: { name: "setUpJobTypes.nameTooLong" },
   priceMinCents: { price: "setUpJobTypes.minAboveMax" },
   priceMaxCents: { price: "setUpJobTypes.priceTooHigh" },
+  techPercent: { share: "setUpJobTypes.shareInvalid" },
 };
 
 /** A 400's details as one row's lines; the first line per field wins. */
@@ -175,6 +212,7 @@ function fieldLines(details: readonly { path: string }[]): RowLines {
   return {
     ...lines.find((line) => line.name),
     ...lines.find((line) => line.price),
+    ...lines.find((line) => line.share),
   };
 }
 
@@ -188,7 +226,7 @@ export function failureOf(
     return { kind: "lines", lines: { [key]: { name: "setUpJobTypes.nameTaken" } } };
   }
   const row = answer.status === 400 ? fieldLines(details ?? []) : {};
-  if (row.name || row.price) return { kind: "lines", lines: { [key]: row } };
+  if (row.name || row.price || row.share) return { kind: "lines", lines: { [key]: row } };
   if (code === "job_types_full") return { kind: "error", error: "setUpJobTypes.full" };
   return { kind: "error", error: "setUpJobTypes.failed" };
 }
@@ -228,7 +266,22 @@ export async function saveJobTypes(
   for (const row of saveOrder(rows)) {
     const answer = await send(api, businessId, row, changesOf(row));
     if (!answer.ok) return { outcome: failureOf(answer, row.key), saved };
-    saved[row.key] = savedOf(answer.value.jobType);
+    // A new version keeps the percent (B298 copies it); a new job type has none.
+    saved[row.key] = savedOf(answer.value.jobType, row.saved?.techPercent ?? null);
+  }
+  // B300: percents last, in table order, on the id the edit or add answered.
+  for (const row of rows) {
+    const current = saved[row.key] ?? row.saved;
+    const techPercent = percentOfText(row.typed.share);
+    if (current === null || techPercent === undefined || techPercent === current.techPercent) {
+      continue;
+    }
+    const answer = await api.call(setJobTypePercent, {
+      params: { jobTypeId: current.id },
+      body: { businessId, techPercent },
+    });
+    if (!answer.ok) return { outcome: failureOf(answer, row.key), saved };
+    saved[row.key] = { ...current, techPercent: answer.value.percent.techPercent };
   }
   return { outcome: { kind: "done" }, saved };
 }

@@ -54,6 +54,8 @@ npx expo-doctor              # diagnose dependency and config issues
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
 - Photos go through `features/photos` (shrink by kind: job photo 1600 px, receipt 2400 px; metadata removed, kept by
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
+  The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
+  close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
   A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
@@ -62,5 +64,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - A plain `.ts` file (tested in node) may use another feature only through a door with no
   screens: a door that exports a screen pulls in React Native, which vitest can't load. Shared
   New job and Edit job helpers live in `features/job-time` for this (B273)
+- Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
+  answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
+  exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)

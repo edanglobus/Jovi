@@ -50,6 +50,7 @@ const api = vi.hoisted(() => ({
   historyAsked: [] as Record<string, unknown>[],
   monthAsked: [] as Record<string, unknown>[],
   exported: [] as Record<string, unknown>[],
+  queued: [] as Record<string, unknown>[],
   history: (_query: Record<string, unknown>): unknown => undefined,
   exportJobs: (_body: Record<string, unknown>): unknown => undefined,
 }));
@@ -62,6 +63,19 @@ vi.mock("../../../api", () => ({
     },
   }),
 }));
+
+/**
+ * B303: the export reads the job count first (`searchJobs`, limit 1). Here every list is small
+ * (at or under EXPORT_INSTANT_MAX_JOBS), so the export runs at once as before.
+ */
+const smallCount = (body: Record<string, unknown>) => ({
+  ok: true,
+  value: {
+    items: [],
+    nextCursor: null,
+    totals: [{ businessId: body.businessId, jobs: 142, amountCents: 1842000 }],
+  },
+});
 
 /** The fake API's answer per route id; each keeps what it was asked. */
 const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>) => unknown> = {
@@ -84,9 +98,29 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
       total: { jobsDone: 0, revenueCents: 0, partsPaidBackCents: 0, shareCents: 0 },
     },
   }),
+  searchJobs: (input) => smallCount(input.body ?? {}),
   exportJobs: (input) => {
     api.exported.push(input.body ?? {});
     return api.exportJobs(input.body ?? {});
+  },
+  // B312: an export re-routed after the instant 422 is queued: building, 2,480 jobs.
+  queueJobsExport: (input) => {
+    const body = input.body ?? {};
+    api.queued.push(body);
+    return {
+      ok: true,
+      value: {
+        export: {
+          id: body.id,
+          businessId: body.businessId,
+          state: "building",
+          jobs: 2480,
+          createdAt: "2026-12-15T18:00:00.000Z",
+          readyAt: null,
+          expiresAt: null,
+        },
+      },
+    };
   },
 };
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
@@ -347,6 +381,7 @@ beforeEach(() => {
   api.historyAsked.length = 0;
   api.monthAsked.length = 0;
   api.exported.length = 0;
+  api.queued.length = 0;
   api.history = historyAnswer();
   api.exportJobs = exportAnswer();
   download.blobs.length = 0;
@@ -765,17 +800,18 @@ describe("archive page export to excel", () => {
     expect(isAbove(banner, table())).toBe(true);
   });
 
-  it('Given the export answers 422 `export_too_large`, when it is done, then the banner reads "Too many jobs to export" and "One file holds up to 10,000 jobs." with no Try again', async () => {
+  it('Given the export answers 422 `export_too_large` (the list grew past 2,000 after the count), when it is done, then nothing downloads, the same year goes to the queue (B312) and no "Too many jobs to export" banner shows', async () => {
     api.exportJobs = () => failed("export_too_large");
     await open("/insights/history?year=all");
 
     await press(exportButton());
 
-    const banner = bannerWith("Too many jobs to export");
-    expect(banner).toBeDefined();
-    expect(words(banner as HTMLElement)).toContain("One file holds up to 10,000 jobs.");
-    expect(bannerButton(banner, "Try again")).toBeUndefined();
     expect(download.clicks).toEqual([]);
+    expect(api.queued).toHaveLength(1);
+    const { id: _id, ...filters } = api.queued[0] ?? {};
+    expect(filters).toEqual(api.exported[0]);
+    expect(bannerWith("Too many jobs to export")).toBeUndefined();
+    expect(bannerWith("Building your Excel file")).toBeDefined();
   });
 
   it('Given the export fails with another error, when it is done, then the banner reads "Export failed" with Try again, and Try again asks the same year again', async () => {

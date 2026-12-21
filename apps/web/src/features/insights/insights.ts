@@ -4,6 +4,7 @@
 import {
   type BusinessActions,
   type Cents,
+  EXPORT_MAX_BUILDING,
   EXPORT_MAX_JOBS,
   formatMoney,
   type JobFilters,
@@ -12,6 +13,7 @@ import {
   type MonthNumbers,
   monthBounds,
   monthChoices,
+  type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { pageState, type QueryView, type StatChange } from "../ui";
@@ -171,14 +173,21 @@ export const mayExport = (businesses: BusinessActions, businessId: string | null
   return actions.includes("export.run") && actions.includes("job.view_all");
 };
 
+/** How often a queued export's state is asked while the tab shows (B303). */
+export const EXPORT_POLL_MS = 10_000;
+
 export type ExportBanner = {
-  type: "success" | "error";
+  type: "success" | "error" | "info";
   title: string;
   body: string;
   retry: boolean;
 };
 
-/** The banner after an export: done (the file's own count and total), too large, or failed. */
+/**
+ * The banner after an export: done (the file's own count and total), too large, or failed. Too
+ * large names EXPORT_MAX_JOBS: an instant 422 of a job list is queued instead (B312), so only the
+ * queue's or Compare's 422 reaches here.
+ */
 export function exportBanner(
   run: { answer: JobsExport | undefined; errorCode: string | null },
   businessId: string,
@@ -189,6 +198,14 @@ export function exportBanner(
       type: "error",
       title: t("insights.tooLarge"),
       body: t("insights.tooLargeBody", { max }),
+      retry: false,
+    };
+  }
+  if (run.errorCode === "too_many_exports") {
+    return {
+      type: "error",
+      title: t("insights.tooManyExports", { max: EXPORT_MAX_BUILDING }),
+      body: t("insights.tooManyExportsBody"),
       retry: false,
     };
   }
@@ -212,6 +229,25 @@ export function exportBanner(
     }),
     body: t("insights.exportedBody"),
     retry: false,
+  };
+}
+
+/** The banner of a queued export: building, or didn't finish (new id on Try again); none once ready. */
+export function queuedBanner(saved: Pick<SavedExport, "state" | "jobs">): ExportBanner | null {
+  if (saved.state === "building") {
+    return {
+      type: "info",
+      title: t("insights.building", jobCount(saved.jobs)),
+      body: t("insights.buildingBody"),
+      retry: false,
+    };
+  }
+  if (saved.state === "ready") return null;
+  return {
+    type: "error",
+    title: t("insights.notFinished"),
+    body: t("insights.notFinishedBody"),
+    retry: true,
   };
 }
 

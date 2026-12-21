@@ -36,6 +36,7 @@ function setup(created: CreateInviteOutcome, joined: JoinInviteOutcome = { outco
       calls.push(args);
       return joined;
     },
+    preview: async () => null,
     listPending: async () => [],
     resend: async () => ({ outcome: "not_found" }),
     cancel: async () => ({ outcome: "not_found" }),

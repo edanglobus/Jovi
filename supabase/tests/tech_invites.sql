@@ -6,7 +6,8 @@ select plan(22);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech,
 -- Bob owns Bob Locks. Tia and Ted are new to Jovi, Rex was in Key Pro and was removed, Nia has
--- no verified phone.
+-- no verified phone. B38: everyone who joins has signed up first (an identity user); Tia gave no
+-- contact phone, and whoever holds a live link joins, with no phone match (B130 choice 1).
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000008a0', '+15550000810', now()),
   ('00000000-0000-0000-0000-0000000008a1', '+15550000811', now()),
@@ -19,7 +20,10 @@ insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000008a0', '+15550000810', 'Olive'),
   ('00000000-0000-0000-0000-0000000008a1', '+15550000811', 'Ann'),
   ('00000000-0000-0000-0000-0000000008b0', '+15550000820', 'Bob'),
-  ('00000000-0000-0000-0000-0000000008c3', '+15550000833', 'Rex');
+  ('00000000-0000-0000-0000-0000000008c3', '+15550000833', 'Rex'),
+  ('00000000-0000-0000-0000-0000000008c1', null, 'Tia'),
+  ('00000000-0000-0000-0000-0000000008c2', '+15550000832', 'Ted'),
+  ('00000000-0000-0000-0000-0000000008c4', null, 'Nia');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000000080a', 'Key Pro', 'America/New_York', 40),
   ('00000000-0000-0000-0000-00000000080b', 'Bob Locks', 'America/Chicago', 35);
@@ -136,13 +140,13 @@ select results_eq(
      where m.business_id = '00000000-0000-0000-0000-00000000080a'
        and m.user_id = '00000000-0000-0000-0000-0000000008c1' and m.deleted_at is null$$,
   $$values ('technician', true, 45, true, 'joined', 'Key Pro')$$,
-  'Given an invite for the caller''s verified phone, when they join with its token, then they are an active technician of the business with the invite''s percent and the invite is used'
+  'Given a live invite, when a signed-up person joins with its token, then they are an active technician of the business with the invite''s percent and the invite is used'
 );
 
 select results_eq(
   $$select phone, name from identity.users where id = '00000000-0000-0000-0000-0000000008c1'$$,
   $$values ('+15550000831', 'Tia')$$,
-  'Given a person with no identity user yet, when they join, then their identity user is saved with their verified phone and the invite''s name'
+  'Given a person with no contact phone, when they join, then the invite''s phone becomes their contact phone and their name stays'
 );
 
 create temp table memberships_before as select count(*) n from identity.memberships;
@@ -178,8 +182,8 @@ select results_eq(
            (select used_by = '00000000-0000-0000-0000-0000000008c1' from identity.invites
              where token_hash = pg_temp.hash('tia-1'))
       from bob_used$$,
-  $$values ('not_found', false, 1, true)$$,
-  'Given an invite used by someone else, when another person joins with it, then the answer is not found and nothing is saved'
+  $$values ('expired', false, 1, true)$$,
+  'Given an invite used by someone else, when another person joins with it, then the answer is expired and nothing is saved'
 );
 
 -- Rex was removed; Olive invites him back, and the invite is 8 days old.
@@ -200,7 +204,7 @@ select results_eq(
   'Given an invite older than 7 days, when the invited person joins, then the answer is expired and no membership is added'
 );
 
--- Olive invites Bob's number; Ted joins with that token.
+-- Olive invites Bob's number; Ted joins with that token (B38: no phone match).
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
 select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000820', 'Bob', null, pg_temp.hash('bob-1'));
 reset role;
@@ -213,8 +217,8 @@ select results_eq(
              where user_id = '00000000-0000-0000-0000-0000000008c2'),
            (select used_at is null from identity.invites where token_hash = pg_temp.hash('bob-1'))
       from ted_wrong$$,
-  $$values ('not_found', false, 0, true)$$,
-  'Given an invite for phone A, when a person with verified phone B joins with its token, then the answer is not found and no membership is added'
+  $$values ('joined', true, 1, false)$$,
+  'Given an invite for phone A, when a person with verified phone B joins with its token, then they join (no phone match, B38)'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c2');
@@ -235,8 +239,8 @@ select results_eq(
            exists (select 1 from identity.users where id = '00000000-0000-0000-0000-0000000008c4'),
            exists (select 1 from identity.memberships where user_id = '00000000-0000-0000-0000-0000000008c4')
       from nia_join$$,
-  $$values ('not_found', false, false)$$,
-  'Given a person without a verified phone, when they join, then the answer is not found and nothing is saved'
+  $$values ('joined', true, true)$$,
+  'Given a person without a verified phone, when they join, then they join (no phone match, B38)'
 );
 
 -- Dee was an owner of Key Pro and is disabled; Olive invites her back as a tech.

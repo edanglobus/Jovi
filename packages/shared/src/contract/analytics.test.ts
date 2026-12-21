@@ -1,7 +1,9 @@
 // Analytics contract tests.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as shared from "../index";
-import { apiRoutes, exportCompare, getMonthByArea, myMonthSchema } from "../index";
+import { apiRoutes, exportCompare, exportJobs, getMonthByArea, myMonthSchema } from "../index";
+import { buildOpenApi } from "./openapi";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
@@ -170,5 +172,24 @@ describe("analytics contract: large exports on the queue", () => {
 
     expect(instant).toBe(2_000);
     expect(instant).toBeLessThan(shared.EXPORT_MAX_JOBS);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-0230-instant-export-limit (B304)
+describe("analytics contract: instant export limit (B304)", () => {
+  it("IL8. Given the `exportJobs` contract, when its 422 `export_too_large` is read, then its text names `EXPORT_INSTANT_MAX_JOBS` and `queueJobsExport`, and `openapi.yaml` matches (drift test)", () => {
+    const openapi = readFileSync(
+      new URL("../../../../apps/api/openapi.yaml", import.meta.url),
+      "utf8",
+    ).replace(/\s+/g, " ");
+
+    const tooLarge = exportJobs.errors.find((e) => e.code === "export_too_large");
+    const built = JSON.stringify(buildOpenApi([exportJobs]));
+
+    expect(tooLarge?.status).toBe(422);
+    expect(tooLarge?.when).toContain("EXPORT_INSTANT_MAX_JOBS");
+    expect(tooLarge?.when).toContain("queueJobsExport");
+    expect(built).toContain(tooLarge?.when);
+    expect(openapi).toContain(`export_too_large: ${tooLarge?.when}`);
   });
 });

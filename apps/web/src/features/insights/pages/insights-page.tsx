@@ -128,6 +128,7 @@ export function InsightsPanel({
   menuOpen,
   showExport,
   exporting,
+  building,
   canExport,
   banner,
   onMenu,
@@ -144,6 +145,8 @@ export function InsightsPanel({
   /** `export.run` and `job.view_all` in the business; else no button. */
   showExport: boolean;
   exporting: boolean;
+  /** A queued export of this month or year is building (B303). */
+  building?: boolean;
   canExport: boolean;
   banner: ExportBanner | null;
   onMenu: (open: boolean) => void;
@@ -158,7 +161,12 @@ export function InsightsPanel({
       subtitle={t("insights.subtitle")}
       actions={
         state === "no_access" || !showExport ? undefined : (
-          <ExportButton on={canExport} exporting={exporting} onPress={onExport} />
+          <ExportButton
+            on={canExport}
+            exporting={exporting}
+            building={building}
+            onPress={onExport}
+          />
         )
       }
     />

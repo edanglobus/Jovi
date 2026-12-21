@@ -55,6 +55,7 @@ const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   techPercent: 40,
   percentInUse: 40,
   openJobs: 0,
+  loginEmail: null,
   ...parts,
 });
 
@@ -143,6 +144,8 @@ const ACTIONS = new Set(["setMemberPercent", "disableMember", "enableMember", "e
 function answer(route: string, input: unknown): Result | Promise<Result> {
   if (route === "listMembers") return world.members();
   if (route === "listInvites") return { ok: true, value: { invites } };
+  // B305: an owner with team.erase also reads past members; none here.
+  if (route === "listPastMembers") return { ok: true, value: { pastMembers: [] } };
   if (route === "getBusinessSplit") return world.split();
   if (ACTIONS.has(route)) return world.action(route, input as Input);
   if (route === "searchJobs") return world.jobs();

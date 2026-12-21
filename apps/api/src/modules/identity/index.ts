@@ -50,6 +50,7 @@ import {
   createInvite,
   joinInvite,
   listInvites,
+  previewInvite,
   resendInvite,
 } from "./application/invites";
 import {
@@ -58,6 +59,7 @@ import {
   eraseMember,
   leaveBusiness,
   listMembers,
+  listPastMembers,
 } from "./application/members";
 import { listMyBusinesses } from "./application/my-businesses";
 import {
@@ -182,6 +184,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),
     listInvites: listInvites(invites),
+    previewInvite: previewInvite(invites),
     resendInvite: resendInvite(invites),
     cancelInvite: cancelInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),
@@ -189,6 +192,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     leaveBusiness: leaveBusiness({ members: createMembersRepo(deps.db) }),
     eraseMember: eraseMember({ members: createMembersRepo(deps.db) }),
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
+    listPastMembers: listPastMembers({ members: createMembersRepo(deps.db) }),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),

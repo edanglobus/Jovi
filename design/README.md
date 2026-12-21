@@ -43,6 +43,14 @@ Screens added 2026-12-20 (fix request Accept and pay, amount below parts, edit j
 resend tech picker, erase a removed tech, new owner home, Google review link, change password,
 username and email): `web/new-job-edit-money-fixes-erase-and-setup-web` and
 `mobile/new-edit-job-and-login-edits`.
+Screens added 2026-12-21 (close photo, big exports, Edit job button and job type picker, invite a tech,
+tech share per job type, web job type share, export ready notice, Past members and erase):
+`mobile/new-close-photo-big-exports-invite-and-job-edits` and
+`web/new-job-type-share-big-exports-and-past-members-web`.
+Business logo on receipts, customer emails and web Business details, the settle-up weekday (phone
+Business settings, History, web Business details) and the close photo on a past job and the web job
+drawer (B148, B195, B314): `mobile/new-business-logo-settle-up-day-and-close-photo` and
+`web/new-business-logo-settle-up-day-and-close-photo-web`.
 
 Sample data is the neutral "Bright Home Services" (home services pack); the product is
 trade-neutral. The round **+** (New job) sits bottom right in the tab bar row and never covers

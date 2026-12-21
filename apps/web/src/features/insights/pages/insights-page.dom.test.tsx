@@ -60,16 +60,47 @@ vi.mock("../../../api", () => ({
         api.exported.push(input.body ?? {});
         return api.exportJobs(input.body ?? {});
       }
-      return quietCards(route.id, input.query ?? {});
+      return quietCards(route.id, input.query ?? input.body ?? {});
     },
   }),
 }));
+/**
+ * B303: the export reads the job count first (`searchJobs`, limit 1). Here every list is small
+ * (at or under EXPORT_INSTANT_MAX_JOBS), so the export runs at once as before.
+ */
+const smallCount = (body: Record<string, unknown>) => ({
+  ok: true,
+  value: {
+    items: [],
+    nextCursor: null,
+    totals: [{ businessId: body.businessId, jobs: 142, amountCents: 1842000 }],
+  },
+});
+
+/** B312: the queue's 202 for an export re-routed after the instant 422: building, 2,480 jobs. */
+const queuedAnswer = (body: Record<string, unknown>) => ({
+  ok: true,
+  value: {
+    export: {
+      id: body.id,
+      businessId: body.businessId,
+      state: "building",
+      jobs: 2480,
+      createdAt: "2026-12-15T18:00:00.000Z",
+      readyAt: null,
+      expiresAt: null,
+    },
+  },
+});
+
 /**
  * The breakdowns (B191) and tech pay (B235) have their own tests (insights-breakdowns and
  * insights-tech-pay .dom.test.tsx): here they answer an empty month, so their failed lines' Try
  * again never mix with the page's. Any other route fails.
  */
 function quietCards(id: string | undefined, query: Record<string, unknown>) {
+  if (id === "searchJobs") return smallCount(query);
+  if (id === "queueJobsExport") return queuedAnswer(query);
   if (id === "getMonthBreakdowns") return noBreakdowns(query);
   if (id === "getTechPay") return noTechPay(query);
   return { ok: false, error: { code: "internal" } };
@@ -437,7 +468,7 @@ describe("insights page export to excel", () => {
     expect(api.exported).toHaveLength(1);
   });
 
-  it("Given the answer 422 `export_too_large`, when it arrives, then nothing downloads and the banner says too many jobs, naming the 10,000 limit", async () => {
+  it('Given the answer 422 `export_too_large` (the list grew past 2,000 after the count), when it arrives, then nothing downloads, the export goes to the queue (B312) and no "Too many jobs to export" banner shows', async () => {
     api.exportJobs = () => failed("export_too_large");
     await open();
 
@@ -445,9 +476,9 @@ describe("insights page export to excel", () => {
 
     expect(download.blobs).toEqual([]);
     expect(download.clicks).toEqual([]);
-    const banner = bannerWith("Too many jobs to export");
-    expect(banner).toBeDefined();
-    expect(words(banner as HTMLElement)).toContain("10,000");
+    expect(api.routes.map((route) => (route as { id?: string }).id)).toContain("queueJobsExport");
+    expect(bannerWith("Too many jobs to export")).toBeUndefined();
+    expect(bannerWith("Building your Excel file")).toBeDefined();
   });
 
   it('Given another export failure, when it arrives, then nothing downloads and the "Export failed" banner shows with Try again, which asks again with the same filters', async () => {

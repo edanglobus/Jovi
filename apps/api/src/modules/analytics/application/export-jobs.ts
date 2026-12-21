@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-15-0200-history-export,
 // agent-os/specs/2026-12-15-1130-export-tech-summary
 import {
+  EXPORT_INSTANT_MAX_JOBS,
   EXPORT_MAX_JOBS,
   err,
   type JobFilters,
@@ -130,13 +131,14 @@ export type RecordExport = (totals: JobSearchPage["totals"]) => Promise<void>;
 
 /**
  * The job-list workbook for these filters, read as `userId`: the same sheets for the instant
- * export and the queued one (B173). Records the audit row before the file is built; the queued
- * export passes its own `record`, keyed on its export id.
+ * export and the queued one (B173), each with its own job limit `max` (B304). Records the audit
+ * row before the file is built; the queued export passes its own `record`, keyed on its export id.
  */
 export async function jobsExportFile(
   deps: ExportJobsDeps,
   userId: string,
   filters: JobFilters,
+  max: number,
   record: RecordExport = (totals) =>
     deps.exportAudit.recordJobsExport(
       userId,
@@ -145,7 +147,7 @@ export async function jobsExportFile(
 ): Promise<
   Result<{ file: Uint8Array; totals: JobSearchPage["totals"] }, "export_too_large" | "not_found">
 > {
-  const list = await readList(deps.searchJobs, userId, filters);
+  const list = await readList(deps.searchJobs, userId, filters, max);
   if (list === null) return err("export_too_large");
   const { items, totals } = list;
 
@@ -177,7 +179,8 @@ export const exportJobs =
     userId: string,
     filters: JobFilters,
   ): Promise<Result<JobsExport, "export_too_large" | "not_found">> => {
-    const built = await jobsExportFile(deps, userId, filters);
+    // Bigger lists go to the queue (queueJobsExport), not one request (B304).
+    const built = await jobsExportFile(deps, userId, filters, EXPORT_INSTANT_MAX_JOBS);
     if (!built.ok) return built;
     const { file, totals } = built.value;
     return ok({

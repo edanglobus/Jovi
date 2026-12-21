@@ -1,6 +1,7 @@
 import type { BusinessActions } from "@jovi/shared";
 import { type ReactNode, useCallback, useState } from "react";
 import { NewJobDrawer } from "../../new-job";
+import { NotificationsBell } from "../../notifications";
 import { CONTENT_MAX_WIDTH, NewJobOpener } from "../../ui";
 import { toggleCollapsed } from "../nav";
 import { WebSidebar } from "./WebSidebar";
@@ -39,6 +40,16 @@ export function AppShell({
       />
       <main style={{ flex: 1, minInlineSize: 0, padding: "var(--space-xl)" }}>
         <div style={{ maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>
+          {/* The toolbar at the content's top end: the bell (design 161:8593). */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              marginBlockEnd: "var(--space-md)",
+            }}
+          >
+            <NotificationsBell />
+          </div>
           <NewJobOpener value={openNewJob}>{children}</NewJobOpener>
         </div>
       </main>
