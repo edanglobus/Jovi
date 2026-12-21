@@ -814,3 +814,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [db-tests] a new table with `business_id` fails `business_isolation.sql` test 1 until it gets A and B fixture rows -> add a dynamic insert block next to the table's area when adding the table
 - 2026-12-21 [mobile] the Expo account slug is `jovi.app` (with a dot), not `jovi-app`; a wrong `owner` in app.json makes every `eas env:*` command refuse the project
 - 2026-12-21 [infra] `google_billing_budget` with `projects/<project id>` shows a change on every plan, because Google returns the project number -> use `google_project.env[key].number`
+- 2026-12-21 A trigger on `auth.users` runs as the caller: Supabase Auth inserts as `supabase_auth_admin`, so a trigger function with `revoke ... from public` needs `grant execute ... to supabase_auth_admin`, or every hosted sign-up fails with 500 (B37 refuse_password). Local tests insert as superuser and never see it.
