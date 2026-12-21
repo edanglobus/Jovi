@@ -138,6 +138,7 @@ export const businessDetailsSchema = z.object({
   googlePlace: googlePlaceSchema
     .nullable()
     .describe("The Google review link's place (B295); null: not set, no review email"),
+  settleUp: settleUpDaySchema.describe("The settle-up weekday and its next date (B195)"),
 });
 
 export type BusinessDetails = z.infer<typeof businessDetailsSchema>;

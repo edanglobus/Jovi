@@ -29,3 +29,24 @@ export function formatDate(at: string | Date, format: DateFormat): string {
 export function formatTime(at: string | Date, format: Omit<DateFormat, "show">): string {
   return formatDate(at, { ...format, show: "time" }).replace(/\s/g, " ");
 }
+
+/** "Fri, Dec 25" for a calendar day (`yyyy-mm-dd`, already in the business zone). */
+export function formatDay(day: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** A Sunday (Jan 1, 2023): weekday N is N days after it. */
+const A_SUNDAY = Date.UTC(2023, 0, 1);
+const DAY_MS = 86_400_000;
+
+/** "Friday" for 5 (0 Sunday to 6 Saturday). */
+export function weekdayName(weekday: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(
+    new Date(A_SUNDAY + weekday * DAY_MS),
+  );
+}

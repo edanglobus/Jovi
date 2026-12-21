@@ -1,7 +1,7 @@
 // Postgres side of BusinessDetailsRepo: identity.business_details and identity.update_business
-// (migrations 20261215003000, B295 google place), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
+// (migrations 20261215003000, B295 google place, B195 settle-up day), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
 // and of BusinessManageCheck: identity.check_business_manage (B295).
-import type { BusinessAddress, BusinessDetails } from "@jovi/shared";
+import { type BusinessAddress, type BusinessDetails, nextSettleUpOn } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
@@ -37,6 +37,7 @@ const detailsRow = z
     address: addressRow.nullable(),
     time_zone: z.string(),
     google_place: googlePlaceRow.nullable(),
+    settle_up_weekday: z.int(),
   })
   .transform(
     (b): BusinessDetails => ({
@@ -46,6 +47,11 @@ const detailsRow = z
       address: b.address,
       timeZone: b.time_zone,
       googlePlace: b.google_place,
+      // B195: the API decides the date, from the clock in the business zone.
+      settleUp: {
+        weekday: b.settle_up_weekday,
+        nextOn: nextSettleUpOn(b.settle_up_weekday, new Date(), b.time_zone),
+      },
     }),
   );
 
@@ -104,7 +110,7 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
         // null keeps a field; the flags tell "clear the phone or address" from "keep it". The
         // address goes as text: a string bound to a jsonb param is read as one JSON string.
         const [row] = await query<{ answer: unknown }>(
-          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9) as answer",
+          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10) as answer",
           [
             businessId,
             change.name ?? null,
@@ -121,6 +127,7 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
                 })
               : null,
             change.googlePlace === null,
+            change.settleUpWeekday ?? null,
           ],
         );
         return updateAnswer.parse(row?.answer);

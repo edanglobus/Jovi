@@ -357,6 +357,22 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: "The Google review link's place (B295); null: not set, no review email"
+                      settleUp:
+                        type: object
+                        properties:
+                          weekday:
+                            type: integer
+                            minimum: 0
+                            maximum: 6
+                          nextOn:
+                            type: string
+                            format: date
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        required:
+                          - weekday
+                          - nextOn
+                        additionalProperties: false
+                        description: The settle-up weekday and its next date (B195)
                     required:
                       - id
                       - name
@@ -364,6 +380,7 @@ paths:
                       - address
                       - timeZone
                       - googlePlace
+                      - settleUp
                     additionalProperties: false
                 required:
                   - business
@@ -613,6 +630,22 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: "The Google review link's place (B295); null: not set, no review email"
+                      settleUp:
+                        type: object
+                        properties:
+                          weekday:
+                            type: integer
+                            minimum: 0
+                            maximum: 6
+                          nextOn:
+                            type: string
+                            format: date
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        required:
+                          - weekday
+                          - nextOn
+                        additionalProperties: false
+                        description: The settle-up weekday and its next date (B195)
                     required:
                       - id
                       - name
@@ -620,6 +653,7 @@ paths:
                       - address
                       - timeZone
                       - googlePlace
+                      - settleUp
                     additionalProperties: false
                 required:
                   - business
@@ -16667,11 +16701,27 @@ paths:
                         - earningsCents
                         - settlement
                       additionalProperties: false
+                  settleUp:
+                    type: object
+                    properties:
+                      weekday:
+                        type: integer
+                        minimum: 0
+                        maximum: 6
+                      nextOn:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                    required:
+                      - weekday
+                      - nextOn
+                    additionalProperties: false
                 required:
                   - timeZone
                   - scope
                   - years
                   - months
+                  - settleUp
                 additionalProperties: false
         "400":
           description: |-

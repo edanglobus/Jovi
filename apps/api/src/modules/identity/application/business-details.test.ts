@@ -12,6 +12,7 @@ const business = {
   address: null,
   timeZone: "America/New_York",
   googlePlace: null,
+  settleUp: { weekday: 5, nextOn: "2026-12-25" },
 };
 
 function repo(update: UpdateBusinessOutcome = { outcome: "updated", business }) {

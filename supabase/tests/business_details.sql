@@ -6,7 +6,7 @@
 -- answers { outcome: 'found', business } or 'not_found'. Address lines: issue #171.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro and the removed Old Keys, Ann is
 -- a Key Pro tech. Bob owns Bob Locks. Cal is in no business.
@@ -64,7 +64,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
   execute 'set local role jovi_api';
   begin
-    execute 'select identity.update_business($1, $2, $3, $4, $5, $6, $7, null, false)'
+    execute 'select identity.update_business($1, $2, $3, $4, $5, $6, $7, null, false, null)'
       into result using business, new_name, new_phone, clear_phone, new_time_zone, new_address,
         clear_address;
     insert into answers values (label, coalesce(result ->> 'outcome', 'no outcome'));
@@ -112,11 +112,18 @@ $$;
 
 select has_function(
   'identity', 'update_business',
-  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean'],
-  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address, google_place, clear_google_place) exists'
+  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean', 'smallint'],
+  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address, google_place, clear_google_place, settle_up_weekday) exists'
 );
 
 -- B295 replaced the 7-argument one (google review link).
+-- B195 replaced the 9-argument one (settle-up day).
+select hasnt_function(
+  'identity', 'update_business',
+  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean'],
+  'Given the database, when functions are listed, then the old update_business without the settle-up day is gone'
+);
+
 select hasnt_function(
   'identity', 'update_business', array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean'],
   'Given the database, when functions are listed, then the old update_business without the Google place is gone'
@@ -129,14 +136,14 @@ select hasnt_function(
 
 select results_eq(
   $$select prosecdef from pg_proc
-     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean)'),
+     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint)'),
                    to_regprocedure('identity.business_details(uuid)'))$$,
   $$values (true), (true)$$,
   'Given the database functions, when they are looked up, then both are security definer'
 );
 
 select results_eq(
-  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean)'), 'execute')
+  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint)'), 'execute')
       from unnest(array['jovi_api', 'authenticated', 'anon']) r$$,
   $$values ('jovi_api', true), ('authenticated', false), ('anon', false)$$,
   'Given the database function, when grants are read, then only jovi_api may execute it'
@@ -158,7 +165,8 @@ select is(
   (select answer::jsonb from answers where label = 'owner reads'),
   jsonb_build_object('outcome', 'found', 'business', jsonb_build_object(
     'id', '00000000-0000-0000-0000-00000001130a', 'name', 'Key Pro', 'phone', '+12145550100',
-    'address', null, 'time_zone', 'America/New_York', 'google_place', null)),
+    'address', null, 'time_zone', 'America/New_York', 'google_place', null,
+    'settle_up_weekday', 5)),
   'Given a business with no address, when the owner gets its details, then address is null'
 );
 

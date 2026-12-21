@@ -1,6 +1,16 @@
 // The Business details drawer's words and checks (B295), plain so they are tested without a
 // browser. Spec: agent-os/specs/2026-12-20-2025-google-review-link
-import type { BusinessAddress, BusinessDetails, GooglePlace } from "@jovi/shared";
+import {
+  type BusinessAddress,
+  type BusinessDetails,
+  DEFAULT_LOCALE,
+  DEFAULT_SETTLE_UP_WEEKDAY,
+  formatDay,
+  type GooglePlace,
+  nextSettleUpOn,
+  WEEK_MONDAY_FIRST,
+  weekdayName,
+} from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 import { phoneText } from "../ui";
 
@@ -14,12 +24,15 @@ export interface DetailsForm {
   name: string;
   phone: string;
   place: GooglePlace | null;
+  /** B195: 0 Sunday to 6 Saturday. */
+  settleUpWeekday: number;
 }
 
 export const detailsForm = (business: BusinessDetails): DetailsForm => ({
   name: business.name,
   phone: phoneText(business.phone),
   place: business.googlePlace,
+  settleUpWeekday: business.settleUp.weekday,
 });
 
 /** "1910 Greenville Ave, Dallas, TX 75206": the saved address on one line. */
@@ -39,6 +52,7 @@ export type DetailsChange = {
   name?: string;
   phone?: string | null;
   googlePlace?: GooglePlace | null;
+  settleUpWeekday?: number;
 };
 
 /** Only the fields the owner changed; an empty change sends nothing. */
@@ -47,6 +61,9 @@ export function changedFields(business: BusinessDetails, form: DetailsForm): Det
   if (form.name.trim() !== business.name) change.name = form.name.trim();
   if (form.phone.trim() !== phoneText(business.phone)) change.phone = form.phone.trim() || null;
   if (form.place?.placeId !== business.googlePlace?.placeId) change.googlePlace = form.place;
+  if (form.settleUpWeekday !== business.settleUp.weekday) {
+    change.settleUpWeekday = form.settleUpWeekday;
+  }
   return change;
 }
 
@@ -71,3 +88,20 @@ export function fieldErrors(details: readonly { path: string; message: string }[
 /** The line under the search field for a failed search. */
 export const searchErrorText = (code: string): TextKey =>
   code === "rate_limited" ? "settings.google.limited" : "settings.google.unavailable";
+
+/** The Day list (B195, design 269:13232): Monday to Sunday, Friday marked Default. */
+export const settleUpDays = (): { weekday: number; name: string; isDefault: boolean }[] =>
+  WEEK_MONDAY_FIRST.map((weekday) => ({
+    weekday,
+    name: weekdayName(weekday, DEFAULT_LOCALE),
+    isDefault: weekday === DEFAULT_SETTLE_UP_WEEKDAY,
+  }));
+
+/** "Fri, Dec 25": the saved day's date from the API, a picked day's previewed. */
+export function settleUpCloses(business: BusinessDetails, picked: number, now: Date): string {
+  const day =
+    picked === business.settleUp.weekday
+      ? business.settleUp.nextOn
+      : nextSettleUpOn(picked, now, business.timeZone);
+  return formatDay(day, DEFAULT_LOCALE);
+}

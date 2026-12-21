@@ -311,6 +311,7 @@ function updatedAnswer(given: ApiAnswer | undefined, id: string, body: Record<st
         address: null,
         timeZone: "America/Chicago",
         googlePlace: null,
+        settleUp: { weekday: 5, nextOn: "2026-12-25" },
       },
     })
   );

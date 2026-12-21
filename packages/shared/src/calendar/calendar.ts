@@ -131,3 +131,16 @@ export function statusLook(status: CalendarJob["status"]): StatusLook {
       return "closed";
   }
 }
+
+/** Weekdays as lists show them (B195 design): Monday to Sunday, 0 is Sunday. */
+export const WEEK_MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/**
+ * The next settle-up date (B195): today in the business zone when today is `weekday`
+ * (0 Sunday to 6 Saturday), else the next such day. `yyyy-mm-dd`.
+ */
+export function nextSettleUpOn(weekday: number, now: Date, timeZone: string): string {
+  const today = businessClock(now, timeZone).day;
+  const todayWeekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return addDays(today, (weekday - todayWeekday + 7) % 7);
+}

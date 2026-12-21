@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-20-2025-google-review-link
 -- identity.businesses gets google_place_name and google_place_address next to google_place_id
 -- (B127). The API calls identity.update_business(business, name, phone, clear_phone, time_zone,
--- address, clear_address, google_place, clear_google_place) as jovi_api with the caller's token
+-- address, clear_address, google_place, clear_google_place, settle_up_weekday (B195)) as jovi_api with the caller's token
 -- claims set; google_place is jsonb {place_id, name, address}.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -44,7 +44,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
   execute 'set local role jovi_api';
   begin
-    execute 'select identity.update_business($1, null, null, false, null, null, false, $2, $3)'
+    execute 'select identity.update_business($1, null, null, false, null, null, false, $2, $3, null)'
       into result using '00000000-0000-0000-0000-00000002950a'::uuid, place, clear;
     insert into answers values (label, coalesce(result ->> 'outcome', 'no outcome'));
   exception
@@ -68,7 +68,7 @@ $$;
 
 select has_function(
   'identity', 'update_business',
-  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean'],
+  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean', 'smallint'],
   'Given the database, when the business details function is looked up, then identity.update_business takes google_place and clear_google_place'
 );
 

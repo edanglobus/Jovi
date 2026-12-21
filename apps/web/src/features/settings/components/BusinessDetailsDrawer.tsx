@@ -1,10 +1,10 @@
 // The Business details drawer (B295, design settings-business-details-google-review-link.png):
-// the Business card and the Google review link card, Cancel and Save.
+// the Business card, the Settle-up day card (B195) and the Google review link card, Cancel and Save.
 import type { GooglePlace } from "@jovi/shared";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 import { t } from "../../../i18n";
 import { Button, Drawer, ErrorState, Icon, LoadingState, TextField, text } from "../../ui";
-import { placeCards } from "../business-details";
+import { placeCards, settleUpDays } from "../business-details";
 import { useBusinessDetails } from "../hooks/use-business-details";
 import { type PlaceSearch, usePlaceSearch } from "../hooks/use-place-search";
 import { PlaceCard } from "./PlaceCard";
@@ -73,6 +73,7 @@ export function BusinessDetailsDrawer({
             </p>
           ) : null}
           <BusinessCard details={details} />
+          <SettleUpCard details={details} />
           <GoogleCard businessId={businessId} details={details} />
         </>
       ) : null}
@@ -98,6 +99,43 @@ function BusinessCard({ details }: { details: Details }) {
         error={details.errors.phone}
       />
       <TextField label={t("settings.business.address")} value={details.address} readOnly />
+    </Card>
+  );
+}
+
+/** B195 (design 269:13036): the settle-up weekday; only shown, closing stays manual. */
+function SettleUpCard({ details }: { details: Details }) {
+  const field = useId();
+  const picked = details.form?.settleUpWeekday ?? 0;
+  return (
+    <Card title={t("settings.settleUp.title")} body={t("settings.settleUp.body")}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xs)" }}>
+        <label htmlFor={field} style={{ ...text("subhead"), color: "var(--color-ink-muted)" }}>
+          {t("settings.settleUp.day")}
+        </label>
+        <select
+          id={field}
+          value={String(picked)}
+          onChange={(event) => details.pickDay(Number(event.target.value))}
+          style={{
+            ...text("body"),
+            padding: "var(--space-md)",
+            borderRadius: "var(--radius-md)",
+            border: "1px solid var(--color-separator)",
+            background: "var(--color-surface)",
+            color: "var(--color-ink)",
+          }}
+        >
+          {settleUpDays().map((one) => (
+            <option key={one.weekday} value={String(one.weekday)}>
+              {one.isDefault ? t("settings.settleUp.defaultDay", { day: one.name }) : one.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p style={note("var(--color-ink-muted)")}>
+        {t("settings.settleUp.closes", { day: details.closes(picked) })}
+      </p>
     </Card>
   );
 }
