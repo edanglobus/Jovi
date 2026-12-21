@@ -12,9 +12,18 @@ locals {
     "limits-hmac-secret",         # HMAC key of the SMS code limits (B42)
     "reserved-names-hmac-secret", # HMAC key of used usernames (B37), never rotated
     "twilio-auth-token",
-    "email-api-key",     # re_..., Resend key for customer email (B129 adds the value)
-    "email-link-secret", # keys the email unsubscribe links (B125; B129 adds the value)
+    "email-api-key",       # re_..., Resend key for customer email (B129 adds the value)
+    "email-link-secret",   # keys the email unsubscribe links (B125; B129 adds the value)
+    "google-maps-api-key", # Places API (New) only, server side (B82, ADR 0019)
   ]
+}
+
+# Dev's Maps key secret was made by hand with its value first (2026-12-21), so Terraform adopts it
+# instead of creating it. Staging and prod get the container from Terraform as usual.
+import {
+  for_each = var.environment == "dev" ? toset(["google-maps-api-key"]) : toset([])
+  to       = module.secrets.google_secret_manager_secret.this[each.key]
+  id       = "projects/${var.project_id}/secrets/${each.key}"
 }
 
 module "secrets" {
