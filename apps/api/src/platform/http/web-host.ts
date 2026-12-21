@@ -1,8 +1,8 @@
 // The owner web, served by the API's own service (B107, ADR 0021): same origin as /v1 and
 // /auth/web-session, so the remembered-session cookie works and the API needs no CORS.
 // Spec: agent-os/specs/2026-12-21-0645-host-owner-web.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, resolve, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { extname, join, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Context, Hono } from "hono";
 import type { AppEnv } from "./context";
@@ -19,6 +19,7 @@ export interface WebHost {
 }
 
 // The API's own paths. They keep their own answers and JSON 404, never the web page.
+// A new top-level path mounted in app.ts must be added here too.
 const API_PREFIXES = ["/v1/", "/auth/", "/email/", "/r/"];
 const API_PATHS = new Set(["/v1", "/auth", "/email", "/r", "/health", "/docs", "/openapi.json"]);
 
@@ -87,33 +88,34 @@ function fileIn(root: string, rawPath: string): string | undefined {
   return full.startsWith(root + sep) ? full : undefined;
 }
 
-/** Reads index.html once; throws naming WEB_DIR when the folder holds no build (fail fast). */
+function readBody(full: string): FileBody {
+  const extension = extname(full).toLowerCase();
+  const plain = readFileSync(full);
+  const body: FileBody = { type: TYPES[extension] ?? "application/octet-stream", plain };
+  if (COMPRESSIBLE.has(extension) && plain.byteLength >= GZIP_FROM_BYTES) {
+    body.gzip = gzipSync(plain);
+  }
+  return body;
+}
+
+/** Reads the build once; throws naming WEB_DIR when the folder holds no build (fail fast). */
 export function createWebHost(options: WebHostOptions): WebHost {
   const root = resolve(options.dir);
   const indexPath = resolve(root, "index.html");
   if (!existsSync(indexPath)) {
     throw new Error("WEB_DIR has no index.html. Check the web build is in the image");
   }
-  const index = readFileSync(indexPath);
   const policy = securityPolicy(options.publicConfig.EXPO_PUBLIC_SUPABASE_URL);
   const configBody = JSON.stringify(options.publicConfig);
-  // Files in the image never change while it runs, so each is read and zipped once.
-  const files = new Map<string, FileBody | null>();
-
-  const load = (full: string): FileBody | null => {
-    if (files.has(full)) return files.get(full) ?? null;
-    let body: FileBody | null = null;
-    if (existsSync(full) && statSync(full).isFile()) {
-      const extension = extname(full).toLowerCase();
-      const plain = readFileSync(full);
-      body = { type: TYPES[extension] ?? "application/octet-stream", plain };
-      if (COMPRESSIBLE.has(extension) && plain.byteLength >= GZIP_FROM_BYTES) {
-        body.gzip = gzipSync(plain);
-      }
+  // The build never changes while the image runs: read and zip every file once, so a request
+  // never touches the disk and an unknown path adds nothing to memory.
+  const files = new Map<string, FileBody>();
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const full = join(entry.parentPath, entry.name);
+      files.set(full, readBody(full));
     }
-    files.set(full, body);
-    return body;
-  };
+  }
 
   const send = (c: Context<AppEnv>, body: FileBody, cache: string) => {
     c.header("Cache-Control", cache);
@@ -136,13 +138,13 @@ export function createWebHost(options: WebHostOptions): WebHost {
     const full = fileIn(root, rawPath);
     if (!full) return undefined;
     const asset = path.startsWith("/assets/");
-    const file = full === indexPath ? null : load(full);
+    const file = full === indexPath ? undefined : files.get(full);
     if (file) return { file, cache: asset ? ASSET_CACHE : ROOT_FILE_CACHE };
     // A missing hashed file is a real 404: answering the page would break as a script.
     return asset ? undefined : "page";
   };
 
-  const page = load(indexPath) ?? { type: TYPES[".html"] as string, plain: index };
+  const page = files.get(indexPath) ?? readBody(indexPath);
 
   return {
     mount(app) {

@@ -130,14 +130,14 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 The API image also holds the web build (`/app/web`, `WEB_DIR`), so the web lives on the API's
 own URL (dev: https://jovi-api-ef5wxkjlcq-ue.a.run.app). Same origin: `/v1` and the "Stay logged
 in" cookie (`/auth/web-session`, B118) need no CORS and no proxy, and `TRUSTED_PROXY_COUNT` stays
-
-1. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_URL`, `SUPABASE_URL`,
-   `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`), so each environment needs `public_api_url` and
-   `supabase_publishable_key` in its `envs/<env>.tfvars`. Set `api.web_stay_logged_in = "on"` only
-   after the GoTrue hand check (`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`)
-   passed on that environment's project. Both deploy smoke tests check `/` and
-   `/config.json`. GoTrue's per-IP refresh limit is shared by all web users (refresh comes from the
-   API): watch it. A custom domain later points at this service.
+at one. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_URL`,
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`), so each environment needs
+`public_api_url` and `supabase_publishable_key` in its `envs/<env>.tfvars`. Set
+`api.web_stay_logged_in = "on"` only after the GoTrue hand check
+(`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`) passed on that environment's
+project. Both deploy smoke tests check `/` and `/config.json`. GoTrue's per-IP refresh limit is
+shared by all web users (refresh comes from the API): watch it. A custom domain later points at
+this service.
 
 ## Database migrations (`db-migrate.yml`)
 

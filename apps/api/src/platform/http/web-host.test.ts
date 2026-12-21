@@ -146,20 +146,31 @@ describe("pages and files", () => {
     }
   });
 
+  it("HW7. Given a build read once at start, when a file is added to the folder later, then it is not served (nothing is read per request)", async () => {
+    const app = appWith(devEnv);
+    writeFileSync(join(webDir, "assets", "late.js"), "late");
+
+    expect((await app.request("/assets/late.js")).status).toBe(404);
+  });
+
   it("HW8. Given a web folder, when POST /jobs, then it answers 404", async () => {
     const response = await appWith(devEnv).request("/jobs", { method: "POST" });
 
     expect(response.status).toBe(404);
   });
 
-  it('HW9. Given a web folder, when GET /v1/nope, /auth/nope, /email/nope and /r/nope, then each answers the JSON 404, and GET /health still answers {"status":"ok"}', async () => {
+  it('HW9. Given a web folder, when GET /v1/nope, /auth/nope, /email/nope and /r/nope, then each answers the API error (401 on /v1 with no token, else 404), never the web page, and GET /health still answers {"status":"ok"}', async () => {
     const app = appWith(devEnv);
 
-    for (const path of ["/v1/nope", "/auth/nope", "/email/nope", "/r/nope", "/docs"]) {
+    for (const path of ["/v1/nope", "/auth/nope", "/email/nope", "/r/nope"]) {
       const response = await app.request(path);
-      expect(response.status, path).not.toBe(200);
+      // /v1 checks the token first, so with none it answers 401; the others 404.
+      expect(response.status, path).toBe(path.startsWith("/v1/") ? 401 : 404);
+      // The public pages (/email, /r) answer their own HTML 404; never the web page.
       expect(await response.text(), path).not.toBe(INDEX);
     }
+    // Docs are off here: /docs is the API's path all the same, never the web page.
+    expect(await (await app.request("/docs")).text()).not.toBe(INDEX);
     const health = await app.request("/health");
     expect(await health.json()).toEqual({ status: "ok" });
   });

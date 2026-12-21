@@ -23,7 +23,8 @@ Each line becomes one test with the same words. Tests are written before code. I
       never answers a file outside the folder
 - [x] HW8. Given a web folder, when POST `/jobs`, then it answers 404
 - [x] HW9. Given a web folder, when GET `/v1/nope`, `/auth/nope`, `/email/nope` and `/r/nope`,
-      then each answers the JSON 404, and GET `/health` still answers `{"status":"ok"}`
+      then each answers the API's own error (401 on `/v1` with no token, else 404), never the web
+      page, and GET `/health` still answers `{"status":"ok"}`
 
 ## Config for the web
 
