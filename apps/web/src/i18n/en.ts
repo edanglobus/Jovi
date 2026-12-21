@@ -105,6 +105,16 @@ export const en = {
   "setUpJobTypes.minAboveMax": "The lowest price must not be above the highest.",
   "setUpJobTypes.full": "This business already has the most job types it can have.",
   "setUpJobTypes.failed": "We couldn't save your job types. Try again.",
+  // B300: the owner's Tech share column.
+  "setUpJobTypes.share": "Tech share (optional)",
+  "setUpJobTypes.shareLabel": "Tech share",
+  "setUpJobTypes.shareEmpty": "Tech's own",
+  "setUpJobTypes.clear": "Clear",
+  "setUpJobTypes.shareInvalid": "Whole percent, 0 to 100",
+  "setUpJobTypes.shareInfo":
+    "Tech share is optional. Empty means each tech's own share, or the business default ({percent}). Clear empties it. A single job can still get its own share.",
+  "setUpJobTypes.shareInfoNoDefault":
+    "Tech share is optional. Empty means each tech's own share, or the business default. Clear empties it. A single job can still get its own share.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
   "usePhoneApp.title": "Use the Jovi phone app",
