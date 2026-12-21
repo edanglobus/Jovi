@@ -41,6 +41,7 @@ export default function RootLayout() {
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
           <Stack.Screen name="login-security" />
+          <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="change-username" />
           <Stack.Screen name="change-email" />
