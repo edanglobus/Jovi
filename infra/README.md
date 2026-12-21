@@ -216,7 +216,7 @@ and a line here.
 
 ## App builds (`eas-build.yml`)
 
-The app is linked to the Expo project `jovi` (account `jovi-app`, project id in `apps/mobile/app.json`,
+The app is linked to the Expo project `jovi` (account `jovi.app`, project id in `apps/mobile/app.json`,
 not a secret). `apps/mobile/eas.json` has three profiles, each reading the EAS environment of the
 same name for its `EXPO_PUBLIC_*` values (EAS builds on Expo's servers, so GitHub variables never
 reach the app):
