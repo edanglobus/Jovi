@@ -87,7 +87,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
                 key={row.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${row.title}, ${row.period}, ${row.amount}`}
-                onPress={() => router.push(pastRowRoute(row.id))}
+                onPress={() => router.push(pastRowRoute(row.id, businessId))}
                 style={[styles.row, index > 0 && styles.separated]}
               >
                 <View style={styles.rowText}>

@@ -2,7 +2,6 @@
 // settle-ups; this builds the asks, the words and the states.
 // Spec: agent-os/specs/2026-12-21-1030-tech-my-settle-ups
 import {
-  type ApiResult,
   type Balance,
   type BusinessActions,
   type CallInput,
@@ -10,7 +9,6 @@ import {
   DEFAULT_LOCALE,
   formatDay,
   formatMoney,
-  type HistoryMonths,
   listHistoryMonths,
   type listSettleUps,
   type SettleUpDay,
@@ -19,6 +17,7 @@ import {
 import { t } from "../../i18n";
 import {
   askSettleUps,
+  canOpenSettleUps,
   settleUpPeriod,
   settleUpRoute,
   shortDay,
@@ -46,7 +45,40 @@ export const mySettleUpsRoute = () => ({ pathname: "/settle-ups/mine" }) as cons
 /** The Right now row opens the Money tab, with the balance and its lines. */
 export const rightNowRoute = () => ({ pathname: "/money" }) as const;
 
-export const pastRowRoute = (settlementId: string) => settleUpRoute(settlementId);
+/** Carries the business and side, so a tech who owns another business opens it as their own. */
+export const pastRowRoute = (settlementId: string, businessId: string) =>
+  ({
+    pathname: settleUpRoute(settlementId).pathname,
+    params: { settlementId, businessId, side: "mine" },
+  }) as const;
+
+export interface SettleUpOpener {
+  businessId: string;
+  /** Set when the tech opens their own settle-up; null for the owner. */
+  techUserId: string | null;
+}
+
+/**
+ * Who opens One settle-up, from its route params. `side=mine` counts only for a business where the
+ * person sees only their own; else the owner's rule, then the tech's.
+ */
+export function openSettleUpAs(
+  businesses: BusinessActions,
+  userId: string,
+  params: Readonly<Record<string, string | string[] | undefined>>,
+): SettleUpOpener | null {
+  const { businessId, side } = params;
+  if (side === "mine" && typeof businessId === "string") {
+    const actions = businesses[businessId] ?? [];
+    if (actions.includes("balance.view_own") && !actions.includes("balance.view_all")) {
+      return { businessId, techUserId: userId };
+    }
+  }
+  const owner = canOpenSettleUps(businesses);
+  if (owner) return { businessId: owner, techUserId: null };
+  const tech = canOpenMySettleUps(businesses);
+  return tech ? { businessId: tech, techUserId: userId } : null;
+}
 
 // --- Asks ---
 
@@ -57,17 +89,11 @@ export const askMySettleUps = <T>(
   cursor: string | undefined,
 ) => askSettleUps(call, businessId, null, cursor);
 
-/**
- * The settle-up day (B195), asked on each focus so a changed day shows at once. `call` is api.call,
- * which answers this route's ApiResult; tests pass a looser fake.
- */
-export const askMySettleUpDay = (
-  call: (
-    route: typeof listHistoryMonths,
-    input: CallInput<typeof listHistoryMonths>,
-  ) => Promise<unknown>,
+/** The settle-up day (B195), asked on each focus so a changed day shows at once. */
+export const askMySettleUpDay = <T>(
+  call: (route: typeof listHistoryMonths, input: CallInput<typeof listHistoryMonths>) => Promise<T>,
   businessId: string,
-) => call(listHistoryMonths, { query: { businessId } }) as Promise<ApiResult<HistoryMonths>>;
+) => call(listHistoryMonths, { query: { businessId } });
 
 // --- Words ---
 
@@ -208,15 +234,15 @@ export function mySettleUpsStateCard(state: MySettleUpsState): MySettleUpsStateC
       return { title: t("mySettleUps.loading"), body: null, action: null };
     case "offline":
       return {
-        title: t("history.offline"),
-        body: t("history.offlineBody"),
-        action: t("history.checkConnection"),
+        title: t("mySettleUps.offline"),
+        body: t("mySettleUps.offlineBody"),
+        action: t("mySettleUps.checkConnection"),
       };
     case "failed":
       return {
         title: t("mySettleUps.failed"),
-        body: t("history.failedBody"),
-        action: t("history.retry"),
+        body: t("mySettleUps.failedBody"),
+        action: t("mySettleUps.retry"),
       };
     case "empty":
       return { ...myEmpty(), action: null };

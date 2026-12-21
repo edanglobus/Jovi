@@ -1139,6 +1139,12 @@ export const en = {
   "mySettleUps.loading": "Loading settlements…",
   "mySettleUps.loadMore": "Loading more settlements…",
   "mySettleUps.failed": "Settlements couldn't load",
+  "mySettleUps.failedBody": "No change was confirmed. Try again before continuing.",
+  "mySettleUps.retry": "Try again",
+  "mySettleUps.offline": "You're offline",
+  "mySettleUps.offlineBody":
+    "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
+  "mySettleUps.checkConnection": "Check connection",
   // Job types and their tech share (B299). Design: new-close-photo-big-exports-invite-and-job-edits
   "businessSettings.jobTypes.title": "Job types",
   "businessSettings.jobTypes.range": "{min}–{max}",

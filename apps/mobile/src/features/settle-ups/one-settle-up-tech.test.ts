@@ -9,9 +9,13 @@ import {
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
+import { openSettleUpAs, pastRowRoute } from "./my-settle-ups";
 import { runSettleUpExport, settleUpHeader, settleUpTotalRows } from "./settle-ups";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OWNED_BUSINESS = "0193b6a0-7c00-7000-8000-000000000001";
+const TECH = ["balance.view_own"] as const;
+const OWNER = ["balance.view_own", "balance.view_all", "business.manage"] as const;
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
 const AVI = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ZONE = "America/New_York";
@@ -113,5 +117,36 @@ describe("One settle-up, opened by the tech", () => {
     expect(header.subtitle).toBe("Dani paid you $416.50");
     expect(rows.find((row) => row.key === "share")?.label).toBe("Dani's share");
     expect(rows.at(-1)?.label).toBe("Dani paid you");
+  });
+
+  it("Given a person who is a tech in business A and the owner of business B, when they open a past row from My settle-ups, then One settle-up asks business A with the words from the tech's side", () => {
+    // B sorts first, so the owner's rule alone would pick it.
+    const both = { [OWNED_BUSINESS]: OWNER, [BUSINESS]: TECH };
+    const route = pastRowRoute("0193b6a0-7c00-7000-8000-000000000d01", BUSINESS);
+
+    const opened = openSettleUpAs(both, DANI, route.params);
+
+    expect(route.pathname).toBe("/settle-ups/[settlementId]");
+    expect(opened).toEqual({ businessId: BUSINESS, techUserId: DANI });
+  });
+
+  it("Given the same person opens a settle-up from the owner's list, when it shows, then it asks business B with the owner's words", () => {
+    const both = { [OWNED_BUSINESS]: OWNER, [BUSINESS]: TECH };
+
+    const opened = openSettleUpAs(both, DANI, {
+      settlementId: "0193b6a0-7c00-7000-8000-000000000d01",
+    });
+
+    expect(opened).toEqual({ businessId: OWNED_BUSINESS, techUserId: null });
+  });
+
+  it("Given a link that says `side=mine` for a business where the person sees all, when it opens, then the owner's words show (the link can't make a tech side)", () => {
+    const opened = openSettleUpAs({ [OWNED_BUSINESS]: OWNER }, DANI, {
+      settlementId: "0193b6a0-7c00-7000-8000-000000000d01",
+      businessId: OWNED_BUSINESS,
+      side: "mine",
+    });
+
+    expect(opened).toEqual({ businessId: OWNED_BUSINESS, techUserId: null });
   });
 });

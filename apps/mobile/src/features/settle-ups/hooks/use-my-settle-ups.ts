@@ -42,11 +42,13 @@ export function useMySettleUps(businessId: string, userId: string) {
   const pages = list.data?.pages ?? [];
   const error = balances.error ?? list.error;
   const own = balances.data?.find((row) => row.techId === userId);
+  // Newest first, and only the caller's own, like the Past rows.
+  const lastClosed = pages.flatMap((page) => page.items).find((item) => item.techId === userId);
   return {
     balances: balances.data ?? [],
     pages,
     timeZone: pages[0]?.timeZone ?? null,
-    lastClosedAt: pages[0]?.items[0]?.closedAt ?? null,
+    lastClosedAt: lastClosed?.closedAt ?? null,
     settleUpDay: months.data?.settleUp ?? null,
     businessName,
     state: mySettleUpsState({

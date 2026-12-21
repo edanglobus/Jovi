@@ -98,7 +98,7 @@ function fakeCall(answers: unknown[] = []) {
   const asked: { routeId: string; input: unknown }[] = [];
   const call = async (route: { id: string }, input: unknown) => {
     asked.push({ routeId: route.id, input });
-    return { ok: true as const, value: answers.shift() ?? {} };
+    return { ok: true as const, value: answers.shift() ?? ({} as unknown) };
   };
   return { asked, call };
 }
@@ -304,9 +304,12 @@ describe("Past", () => {
     const item = settleUp();
     const [row] = past([page([item])]).rows;
 
-    const route = pastRowRoute(row?.id ?? "");
+    const route = pastRowRoute(row?.id ?? "", BUSINESS);
 
-    expect(route).toEqual(settleUpRoute(item.id));
+    expect(route).toEqual({
+      pathname: settleUpRoute(item.id).pathname,
+      params: { settlementId: item.id, businessId: BUSINESS, side: "mine" },
+    });
   });
 });
 

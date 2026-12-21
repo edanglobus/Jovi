@@ -10,9 +10,8 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { useBusinessName } from "../hooks/use-business-name";
 import { useSettleUp } from "../hooks/use-settle-up";
-import { canOpenMySettleUps } from "../my-settle-ups";
+import { openSettleUpAs } from "../my-settle-ups";
 import {
-  canOpenSettleUps,
   jobsShown,
   type SettleUpExportState,
   type SettleUpsState,
@@ -24,16 +23,20 @@ import {
 
 export function SettleUpScreen() {
   const signedIn = useSignedIn();
-  const { settlementId } = useLocalSearchParams<{ settlementId: string }>();
+  const { settlementId, businessId, side } = useLocalSearchParams<{
+    settlementId: string;
+    businessId?: string;
+    side?: string;
+  }>();
   if (!signedIn || typeof settlementId !== "string") return null;
-  const ownerBusiness = canOpenSettleUps(signedIn.businesses);
-  if (ownerBusiness) {
-    return <SettleUp businessId={ownerBusiness} settlementId={settlementId} techUserId={null} />;
-  }
-  const techBusiness = canOpenMySettleUps(signedIn.businesses);
-  if (!techBusiness) return null;
+  const opener = openSettleUpAs(signedIn.businesses, signedIn.userId, { businessId, side });
+  if (!opener) return null;
   return (
-    <SettleUp businessId={techBusiness} settlementId={settlementId} techUserId={signedIn.userId} />
+    <SettleUp
+      businessId={opener.businessId}
+      settlementId={settlementId}
+      techUserId={opener.techUserId}
+    />
   );
 }
 

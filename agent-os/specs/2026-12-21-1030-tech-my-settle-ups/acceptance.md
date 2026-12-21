@@ -48,6 +48,8 @@ settle-up day Friday (`settleUp.nextOn` "2026-12-25"). No API change: the screen
 - [ ] Given Dani opens their settle-up with `amountCents` 6300, when it shows, then they read "Bright Home paid you $63.00" / "Bright Home paid you"
 - [ ] Given Dani opens their settle-up, when it shows, then the share row reads "Your share" and Export works as for the owner
 - [ ] Given the owner opens the same settle-up, when it shows, then the words stay as B194 ("Dani paid you", "Dani's share")
+- [ ] Given a person who is a tech in business A and the owner of business B, when they open a past row from My settle-ups, then One settle-up asks business A with the words from the tech's side; opened from the owner's list it asks business B with the owner's words
+- [ ] Given a link that says `side=mine` for a business where the person sees all, when it opens, then the owner's words show
 
 ## States (design states-earnings)
 
