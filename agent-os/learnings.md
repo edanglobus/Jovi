@@ -804,3 +804,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [db] adding a key to a messaging SQL answer breaks the exact-match pgTAP tests in receipt_email, on_the_way_email, review_request_email and email_suppressions -> update their expected json in the same PR
 - 2026-12-21 [db] "one ready row per business" with a row lock on the new row only lets two finishes race into the unique index (500) -> take a per-business advisory lock first (`files.finish_logo`, B148)
 - 2026-12-21 [tests] red pgTAP files had non-hex uuid tags (`l01`) and a wrong plan count -> run `scripts/db-test.sh <file>` on the red step before handing over
+- 2026-12-21 [mobile] a pure `.ts` that imports another feature's door pulls React Native into vitest when that door exports screens eagerly -> make the door require screens on first render (past-job, owner-job pattern)
+- 2026-12-21 [db] a new jovi_api function fails `business_isolation.sql` test 9 until it is added to that file's function grant list -> add it in the same PR as the migration
+- 2026-12-21 [mobile] even `100 - techPercent` on the phone is business logic the AI review flags -> answer every percent and amount the screen shows from the API
+- 2026-12-21 [mobile] a second screen reading the same route can share a query key only if its `queryFn` stores the same shape (`historyMonths`, `myBusinesses`) -> reuse the key with the identical answer, or pick a new key
+- 2026-12-21 [mobile] a link into a shared screen from a person with two roles (tech in A, owner of B) must carry the business and side (`side=mine`) -> the screen can't guess the role from permissions alone (B317 review blocker)
