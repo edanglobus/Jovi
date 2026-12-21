@@ -14,6 +14,7 @@ import { mountFileRoutes } from "./adapters/http/files.routes";
 import { createFileRemover } from "./adapters/storage/file-remover";
 import { createLinkSigner } from "./adapters/storage/link-signer";
 import { cleanStorage } from "./application/clean-storage";
+import { closePhoto } from "./application/close-photo";
 import { finishUpload } from "./application/finish-upload";
 import { listJobFiles } from "./application/list-job-files";
 import { readLink } from "./application/read-link";
@@ -53,6 +54,7 @@ export function createFilesModule(deps: { db: Db; storage: FileStorage; rateLimi
     finishUpload: finishUpload({ files }),
     readLink: readLink({ files, signer }),
     listJobFiles: listJobFiles({ files }),
+    closePhoto: closePhoto({ files, signer }),
     rateLimits: deps.rateLimits,
   };
 }

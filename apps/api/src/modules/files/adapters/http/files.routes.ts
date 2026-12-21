@@ -3,6 +3,7 @@
 import {
   finishAttachmentUpload,
   getAttachmentLink,
+  getJobClosePhoto,
   listJobAttachments,
   startAttachmentUpload,
 } from "@jovi/shared";
@@ -17,6 +18,7 @@ import {
 import type { Caller } from "../../../../platform/http";
 import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
 import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
+import type { closePhoto } from "../../application/close-photo";
 import type { finishUpload } from "../../application/finish-upload";
 import {
   ATTACHMENT_RETRIES_PER_ID,
@@ -33,6 +35,7 @@ export interface FileRouteDeps {
   finishUpload: ReturnType<typeof finishUpload>;
   readLink: ReturnType<typeof readLink>;
   listJobFiles: ReturnType<typeof listJobFiles>;
+  closePhoto: ReturnType<typeof closePhoto>;
   /** Shared by every API instance (B178). */
   rateLimits: RateLimits;
 }
@@ -164,5 +167,18 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
     if (result.error === "bad_cursor")
       throw validationFailed([{ path: "cursor", message: "This cursor is not from this list" }]);
     throw noFile();
+  });
+  // signed_in for the same reason as getAttachmentLink; jobs.file_access is asked live (B314).
+  mountRoute(app, getJobClosePhoto, async ({ caller, params, query, c }) => {
+    assertMember(caller, query.businessId);
+    const result = await deps.closePhoto(
+      caller.userId,
+      tokenOf(caller),
+      query.businessId,
+      params.jobId,
+    );
+    if (result.ok) return { photo: result.value };
+    if (result.error === "not_found") throw noFile();
+    throw storageError(c, result);
   });
 }

@@ -45,7 +45,15 @@ export interface FilesRepo {
   readTarget(userId: string, businessId: string, attachmentId: string): Promise<FileTarget | null>;
   /** Ready files of the job, oldest first; null when the caller can't read the job. */
   jobFiles(userId: string, request: JobFilesRequest): Promise<JobFilesAnswer>;
+  /** The job's newest ready photo (B314); `none` if it has none, null if the job is not readable. */
+  closePhoto(userId: string, businessId: string, jobId: string): Promise<ClosePhotoAnswer>;
 }
+
+/** takenBy: the uploader's name, null when not a member now. */
+export type ClosePhotoAnswer =
+  | (FileTarget & { id: string; takenAt: string; takenBy: string | null })
+  | "none"
+  | null;
 
 export interface SignedLink {
   url: string;

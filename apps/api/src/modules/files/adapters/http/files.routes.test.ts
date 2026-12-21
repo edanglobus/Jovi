@@ -1,5 +1,6 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base, 2026-12-15-1600-upload-limits (B202) and
-// 2026-12-15-2030-upload-retry-after (B223: retries of one id, Retry-After).
+// Spec: agent-os/specs/2026-12-15-1030-storage-base, 2026-12-15-1600-upload-limits (B202),
+// 2026-12-15-2030-upload-retry-after (B223: retries of one id, Retry-After) and
+// 2026-12-21-0631-close-photo-view (B314: the close photo of a done job).
 // Lines that need the real rules of the database (rows, rights, finish, pending cap) are in
 // files.routes.db.test.ts.
 import { randomUUID } from "node:crypto";
@@ -37,6 +38,16 @@ const PATH = `${BUSINESS}/${JOB}/${PHOTO}`;
 const AL = "0193b6a0-7c00-7000-8000-0000000000a2";
 const BUSINESS_B = "0193b6a0-7c00-7000-8000-00000000000b";
 
+/** What files.close_photo answers for a done job with a ready photo taken by Dani (B314). */
+const CLOSE_PHOTO_FOUND = {
+  outcome: "found",
+  id: PHOTO,
+  bucket: "job-media",
+  path: PATH,
+  created_at: "2026-11-30 21:18:00.123456+00",
+  taker_name: "Dani",
+};
+
 const tokens: Record<string, { userId: string; keys: PermissionKey[]; more?: string[] }> = {
   "olive-token": { userId: OLIVE, keys: ["job.view_all", "job.update_status"] },
   "ann-token": { userId: ANN, keys: ["job.accept", "job.update_status"] },
@@ -67,6 +78,7 @@ function setup(
       ];
     if (text.includes("files.read_target"))
       return [{ answer: { outcome: "found", bucket: "job-media", path: PATH } }];
+    if (text.includes("files.close_photo")) return [{ answer: CLOSE_PHOTO_FOUND }];
     return [{ answer: { outcome: "not_found" } }];
   });
   const storage = createFakeFileStorage();
@@ -722,5 +734,98 @@ describe("start retries and Retry-After (B223)", () => {
 
     await expectRateLimited(response);
     expect(db.calls.length).toBe(dbCalls);
+  });
+});
+
+describe("GET /v1/jobs/{jobId}/close-photo (B314)", () => {
+  const closePhotoPath = `/v1/jobs/${JOB}/close-photo?businessId=${BUSINESS}`;
+
+  it("Given the same photo, when the owner asks twice, then each answer carries a newly signed link", async () => {
+    const { send, storage } = setup();
+
+    const first = await send("GET", closePhotoPath, "olive-token");
+    const second = await send("GET", closePhotoPath, "olive-token");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const one = (await first.json()) as { photo: { attachmentId: string; url: string } };
+    const two = (await second.json()) as { photo: { attachmentId: string; url: string } };
+    expect(one.photo.attachmentId).toBe(PHOTO);
+    expect(two.photo.attachmentId).toBe(PHOTO);
+    expect(two.photo.url).not.toBe(one.photo.url);
+    expect(storage.calls.filter((call) => call.op === "signRead")).toHaveLength(2);
+  });
+
+  it("Given Storage can't be reached, when the owner asks, then the answer is 503 `storage_unavailable` and no url is in the body or the log", async () => {
+    const { send, storage, lines } = setup();
+    storage.fail = "unavailable";
+
+    const response = await send("GET", closePhotoPath, "olive-token");
+    const text = await response.text();
+
+    expect(response.status).toBe(503);
+    expect(text).toContain("storage_unavailable");
+    expect(text).not.toContain("https://");
+    expect(storage.calls).toEqual([
+      expect.objectContaining({ op: "signRead", bucket: "job-media", path: PATH, seconds: 300 }),
+    ]);
+    for (const line of lines) {
+      expect(line).not.toContain("storage.fake.invalid");
+      expect(line).not.toContain("olive-token");
+    }
+  });
+
+  it("Given Storage refuses to sign, when the owner asks, then the answer is 404 `not_found` and a warning is logged with the step and status only", async () => {
+    const { send, storage, lines } = setup();
+    const signed = await send("GET", closePhotoPath, "olive-token");
+    storage.fail = "refused";
+
+    const response = await send("GET", closePhotoPath, "olive-token");
+
+    // The same call answers 200 while Storage signs, so the 404 is Storage's refusal.
+    expect(signed.status).toBe(200);
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    const warning = logged(lines).find((entry) => entry.message === "storage refused a link");
+    expect(warning).toMatchObject({ severity: "WARNING", step: "sign_read", status: 403 });
+    const warningText = JSON.stringify(warning);
+    expect(warningText).not.toContain(PATH);
+    expect(warningText).not.toContain("olive-token");
+  });
+
+  it("Given a caller who is not a member of the business, when they ask, then the answer is 404 `not_found`", async () => {
+    const { send, db, storage } = setup();
+    const member = await send("GET", closePhotoPath, "olive-token");
+    const callsBefore = db.calls.length;
+
+    const response = await send(
+      "GET",
+      `/v1/jobs/${JOB}/close-photo?businessId=${BUSINESS_B}`,
+      "olive-token",
+    );
+
+    // The same route answers a member, so the 404 is the membership check.
+    expect(member.status).toBe(200);
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toHaveLength(callsBefore);
+    expect(storage.calls.filter((call) => call.op === "signRead")).toHaveLength(1);
+  });
+
+  it("Given no sign-in, when anyone asks, then the answer is 401 `not_signed_in`", async () => {
+    const { app, db, storage } = setup();
+    const signedIn = await app.request(closePhotoPath, {
+      headers: { authorization: "Bearer olive-token" },
+    });
+    const callsBefore = db.calls.length;
+
+    const response = await app.request(closePhotoPath);
+
+    // The route exists and answers a signed-in owner, so the 401 is the sign-in check.
+    expect(signedIn.status).toBe(200);
+    expect(response.status).toBe(401);
+    expect((await errorOf(response)).code).toBe("not_signed_in");
+    expect(db.calls).toHaveLength(callsBefore);
+    expect(storage.calls.filter((call) => call.op === "signRead")).toHaveLength(1);
   });
 });

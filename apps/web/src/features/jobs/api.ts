@@ -6,6 +6,7 @@ import {
   editJob,
   getCalendar,
   getFreeTechs,
+  getJobClosePhoto,
   getJobDetail,
   HELD_READ_MS,
   type JobSearch,
@@ -87,3 +88,8 @@ export const editTheJob = (jobId: string, body: CallInput<typeof editJob>["body"
 /** One business day of the calendar: Tech busy names the busy job (B273). */
 export const readCalendarDay = async (businessId: string, day: string) =>
   valueOrThrow(await getApi().call(getCalendar, { query: { businessId, from: day, days: 1 } }));
+
+/** B314: a done job's close photo with a new signed link each call; null when it has none. */
+export const readClosePhoto = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(getJobClosePhoto, { params: { jobId }, query: { businessId } }))
+    .photo;

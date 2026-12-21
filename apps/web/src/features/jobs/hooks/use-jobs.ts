@@ -17,6 +17,7 @@ import { drillChip } from "../drill";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
 import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
+import { useClosePhoto } from "./use-close-photo";
 import { useCorrection } from "./use-correction";
 import { useEditJob } from "./use-edit-job";
 import { useJobDetail } from "./use-job-detail";
@@ -163,6 +164,13 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   const userId = useUserId();
   // B273: Edit job; `job.create` is for display only, the API decides.
   const edit = useEditJob(businessId, selectedId, detail, actions);
+  // B314: a done job's close photo, asked when its drawer opens.
+  const closePhoto = useClosePhoto(
+    businessId,
+    selectedId,
+    detail.state === "ready" ? detail.job.status : selected?.status,
+    timeZone ?? "UTC",
+  );
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -188,6 +196,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     canCancel,
     cancel,
     edit,
+    closePhoto,
     userId,
     onSearch: setSearch,
     onFilters: changeFilters,
