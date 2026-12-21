@@ -108,8 +108,9 @@ function useSavedExport(saved: SavedExport | null, online: boolean) {
   const query = useQuery({
     queryKey: savedKey(saved),
     queryFn: async () => {
-      const shown = saved as SavedExport;
-      const now = await readSavedExport(shown.id, shown.businessId);
+      // Never null while enabled; the check keeps the types honest.
+      if (saved === null) return null;
+      const now = await readSavedExport(saved.id, saved.businessId);
       // Ready or failed: its notice is in the list now.
       if (now.state !== "building") void client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
       return now;

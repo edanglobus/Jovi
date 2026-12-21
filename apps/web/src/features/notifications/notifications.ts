@@ -47,8 +47,15 @@ export const exportOf = (item: ListedNotification) =>
 // Not yours, not in this business, or gone: the API answers the same for each (B173).
 const GONE = new Set(["not_found", "permission_denied"]);
 
-/** An export row from its export's read: ready with Download, expired, gone, or still asking. */
-export function exportRow(read: { saved: SavedExport | undefined; errorCode: string | null }) {
+/**
+ * An export row from its export's read: ready with Download, expired, gone, or still asking.
+ * `noFile`: Download's read came back with no link, so a `ready` export is gone after all.
+ */
+export function exportRow(read: {
+  saved: SavedExport | undefined;
+  errorCode: string | null;
+  noFile?: boolean;
+}) {
   if (read.errorCode !== null && GONE.has(read.errorCode)) {
     return { title: t("notifications.exportGone"), line: "", download: false };
   }
@@ -74,7 +81,7 @@ export function exportRow(read: { saved: SavedExport | undefined; errorCode: str
       download: false,
     };
   }
-  if (state !== "ready" || expiresAt === null) {
+  if (state !== "ready" || expiresAt === null || read.noFile) {
     return { title: t("notifications.exportGone"), line: "", download: false };
   }
   return {

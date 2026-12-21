@@ -34,6 +34,7 @@ const api = vi.hoisted(() => ({
   listed: [] as Record<string, unknown>[],
   exportsAsked: [] as { exportId: string; businessId: string }[],
   read: [] as string[],
+  markRead: (): unknown => ({ ok: true, value: { notification: {} } }),
   list: (): unknown => undefined,
   getExport: (_exportId: string, _businessId: string): unknown => undefined,
 }));
@@ -52,7 +53,7 @@ vi.mock("../../api", () => ({
       }
       if (route.id === "readNotification") {
         api.read.push(String(input.params?.notificationId));
-        return { ok: true, value: { notification: {} } };
+        return api.markRead();
       }
       return { ok: false, error: { code: "internal" } };
     },
@@ -162,6 +163,7 @@ beforeEach(() => {
   api.listed.length = 0;
   api.exportsAsked.length = 0;
   api.read.length = 0;
+  api.markRead = () => ({ ok: true, value: { notification: {} } });
   api.list = page([row({})]);
   api.getExport = exportIn("ready");
   clicks = [];
@@ -343,6 +345,58 @@ describe("notifications panel", () => {
     expect(empty).toContain("No notifications yet");
     expect(buttonIn(panel(), "Try again")).toBeDefined();
     expect(api.listed.length).toBeGreaterThan(asked);
+  });
+});
+
+describe("notifications panel download edges", () => {
+  it.each([
+    ["expired", "Export expired"],
+    ["ready", "This file is no longer available"],
+  ] as const)(
+    "WQ27. Given Download's `getExport` answers %s with no link, when shown, then the row reads %s with no Download and nothing downloads",
+    async (state, title) => {
+      await openPanel();
+      api.getExport = (exportId, businessId) => {
+        const answer = exportIn(state)(exportId, businessId) as {
+          value: { export: Record<string, unknown>; link: unknown };
+        };
+        answer.value.link = null;
+        return answer;
+      };
+
+      await press(buttonIn(rowWith("Your export is ready"), "Download"));
+
+      const shown = rowWith(title);
+      expect(shown).toBeDefined();
+      expect(buttonIn(shown, "Download")).toBeUndefined();
+      expect(words(shown)).not.toMatch(/couldn.t get the file/i);
+      expect(clicks).toEqual([]);
+      expect(api.read).toEqual([]);
+    },
+  );
+
+  it("WQ28. Given a download started and `readNotification` fails, then the failure is logged with a fixed message and the notification id only, and the row stays unread", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    api.markRead = () => failed("internal");
+    await openPanel();
+
+    await press(buttonIn(rowWith("Your export is ready"), "Download"));
+
+    expect(clicks).toEqual([{ href: FILE_URL, hidden: true }]);
+    expect(warn).toHaveBeenCalledWith("notification mark read failed", { notificationId: NOTE_1 });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(FILE_URL);
+    expect(rowWith("Your export is ready")?.querySelector('[aria-label="Unread"]')).not.toBeNull();
+  });
+
+  it("WQ29. Given the row's export read and Download both fail, then \"We couldn't get the file\" shows once", async () => {
+    api.getExport = () => failed("storage_unavailable");
+    await openPanel();
+
+    await press(buttonIn(rowWith("Your export is ready"), "Download"));
+
+    const shown = rowWith("Your export is ready");
+    expect(words(shown).match(/couldn.t get the file/gi)).toHaveLength(1);
+    expect(buttonIn(shown, "Download")?.disabled).toBe(false);
   });
 });
 

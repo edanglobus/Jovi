@@ -64,6 +64,13 @@ Each line becomes one test with the same words. Tests are written before code. I
       category's title, its business or job line and its time, with no button
 - [x] WQ23. Given no notifications, when the panel opens, then it shows "No notifications yet";
       given the list read fails, then an error with Try again
+- [x] WQ27. Given Download's `getExport` answers with no link (the file expired or went since the
+      row was read), when shown, then the row reads "Export expired" (state `expired`) or "This
+      file is no longer available" (any other state) with no Download, and nothing downloads
+- [x] WQ28. Given a download started and `readNotification` fails, then the failure is logged
+      with a fixed message and the notification id only (no link), and the row stays unread
+- [x] WQ29. Given the row's export read and Download both fail, then "We couldn't get the file"
+      shows once
 
 ## Permissions
 

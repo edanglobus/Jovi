@@ -40,18 +40,20 @@ export function useNotificationRow(item: ListedNotification) {
     staleTime: 0,
   });
   const download = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<"started" | "no_file"> => {
       const answer = await readExport(exportId as string, item.businessId);
       client.setQueryData(key, answer.export);
-      if (!answer.link) return;
+      // Expired or gone since the row was read: the row shows it instead of a dead Download.
+      if (!answer.link) return "no_file";
       downloadLink(document, answer.link.url);
-      // The file is on its way: a failed mark only leaves the dot.
+      // The file is on its way: a failed mark only leaves the dot. Logged by id, never the link.
       if (item.readAt === null) {
         void markRead(item.id).then(
           () => client.invalidateQueries({ queryKey: LIST_KEY }),
-          () => undefined,
+          () => console.warn("notification mark read failed", { notificationId: item.id }),
         );
       }
+      return "started";
     },
   });
   const view =
@@ -60,10 +62,12 @@ export function useNotificationRow(item: ListedNotification) {
       : exportRow({
           saved: read.data,
           errorCode: read.error ? (codeOf(read.error) ?? "internal") : null,
+          noFile: download.data === "no_file",
         });
   return {
     ...view,
-    downloadFailed: download.isError,
+    // A failed read already says it couldn't get the file: say it once.
+    downloadFailed: download.isError && !read.isError,
     downloading: download.isPending,
     onDownload: () => {
       if (!download.isPending) download.mutate();
