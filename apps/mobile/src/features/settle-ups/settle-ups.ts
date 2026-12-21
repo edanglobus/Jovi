@@ -78,6 +78,13 @@ function dayOf(iso: string | Date, timeZone: string): Day {
   };
 }
 
+/** "Dec 12" in the business time zone; "Dec 12, 2025" in a year other than now's. */
+export function shortDay(iso: string, timeZone: string, now: Date | null): string {
+  const day = dayOf(iso, timeZone);
+  const year = now === null || day.year === dayOf(now, timeZone).year ? "" : `, ${day.year}`;
+  return `${day.month} ${day.day}${year}`;
+}
+
 /**
  * "Dec 7–13": the first settled move's day to the close day. One day: "Dec 12"; across months
  * "Nov 30–Dec 6"; across years "Dec 29, 2025–Jan 3". A year other than now's is added at the end.
@@ -226,11 +233,39 @@ const closeDay = (closedAt: string, timeZone: string, now: Date) => {
   return `${day.weekday}, ${day.month} ${day.day}${year}`;
 };
 
-export function settleUpHeader(detail: SettleUpDetail, now: Date) {
+/** Whose side the words take: the owner's (B194, the default) or the tech's own (B317). */
+export type SettleUpView = { side: "owner" } | { side: "tech"; businessName: string | null };
+
+const OWNER_VIEW: SettleUpView = { side: "owner" };
+
+/**
+ * From the tech's side: "You paid Bright Home" (the tech owed), "Bright Home paid you", or "All
+ * settled". With no name, "the business".
+ */
+export function techSettleDirection(amountCents: number, businessName: string | null): string {
+  if (amountCents < 0) {
+    return businessName === null
+      ? t("mySettleUps.youPaidTheBusiness")
+      : t("mySettleUps.youPaid", { business: businessName });
+  }
+  if (amountCents > 0) {
+    return businessName === null
+      ? t("mySettleUps.theBusinessPaidYou")
+      : t("mySettleUps.paidYou", { business: businessName });
+  }
+  return t("money.settled");
+}
+
+const directionFor = (amountCents: number, name: string, view: SettleUpView) =>
+  view.side === "tech"
+    ? techSettleDirection(amountCents, view.businessName)
+    : settleDirection(amountCents, name);
+
+export function settleUpHeader(detail: SettleUpDetail, now: Date, view = OWNER_VIEW) {
   const { settleUp, timeZone } = detail;
   const name = personName(settleUp.techName);
   const day = closeDay(settleUp.closedAt, timeZone, now);
-  const direction = settleDirection(settleUp.amountCents, name);
+  const direction = directionFor(settleUp.amountCents, name, view);
   return {
     eyebrow:
       settleUp.closedBy === null
@@ -254,7 +289,7 @@ export interface SettleUpTotalRow {
 }
 
 /** The totals card; the last row is the settled amount, never a sum made here. */
-export function settleUpTotalRows(detail: SettleUpDetail): SettleUpTotalRow[] {
+export function settleUpTotalRows(detail: SettleUpDetail, view = OWNER_VIEW): SettleUpTotalRow[] {
   const { totals, settleUp } = detail;
   const name = personName(settleUp.techName);
   return [
@@ -263,12 +298,12 @@ export function settleUpTotalRows(detail: SettleUpDetail): SettleUpTotalRow[] {
     { key: "parts", label: t("settleUps.partsPaidBack"), value: money(totals.partsPaidBackCents) },
     {
       key: "share",
-      label: t("settleUps.techShare", { name }),
+      label: view.side === "tech" ? t("mySettleUps.yourShare") : t("settleUps.techShare", { name }),
       value: money(totals.techShareCents),
     },
     {
       key: "paid",
-      label: settleDirection(settleUp.amountCents, name),
+      label: directionFor(settleUp.amountCents, name, view),
       value: money(Math.abs(settleUp.amountCents)),
     },
   ];
