@@ -302,7 +302,7 @@ export type MonthByArea = z.infer<typeof getMonthByArea.response.schema>;
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 
-/** Most jobs one export holds; more must be narrowed with filters (one request, no background job yet). */
+/** Most jobs a queued or compare export holds; more must be narrowed with filters. */
 export const EXPORT_MAX_JOBS = 10_000;
 
 /** MIME type of the Excel file the export answers. */
@@ -349,7 +349,7 @@ export const exportJobs = defineRoute({
     {
       status: 422,
       code: "export_too_large",
-      when: "More than EXPORT_MAX_JOBS jobs match; narrow the filters",
+      when: "More than EXPORT_INSTANT_MAX_JOBS jobs match; queue it (queueJobsExport) or narrow the filters",
     },
   ],
 });
@@ -360,7 +360,7 @@ export type JobsExport = z.infer<typeof exportJobs.response.schema>;
 // bucket, the requester gets an export_ready notification and reads a short link.
 // Spec: agent-os/specs/2026-12-20-1910-large-export-queue
 
-/** Above this many jobs the screens send the export to the queue; at or below, exportJobs. */
+/** Most jobs exportJobs builds in one request; above it the screens queue the export (B304). */
 export const EXPORT_INSTANT_MAX_JOBS = 2_000;
 
 /** Exports one person may have building in one business at once. */

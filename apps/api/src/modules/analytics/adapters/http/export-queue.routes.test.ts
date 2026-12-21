@@ -190,13 +190,17 @@ describe("small exports stay instant", () => {
     expect(queued()).toEqual([]);
   });
 
-  it("LE6. Given 3,000 matching jobs, when the owner calls `exportJobs`, then the answer is still the 200 file (today's clients keep working)", async () => {
-    const { exportNow, queued } = setup({ jobs: 3000 });
+  // B304 replaces B173's LE6 (3,000 still instant): above EXPORT_INSTANT_MAX_JOBS the instant
+  // export answers 422 now that phone (B302) and web (B303) queue big lists.
+  // Spec: agent-os/specs/2026-12-21-0230-instant-export-limit
+  it("LE6 (B304). Given 3,000 matching jobs, when the owner calls `exportJobs`, then the answer is 422 `export_too_large` and nothing is queued", async () => {
+    const { exportNow, queued, spreadsheet } = setup({ jobs: 3000 });
 
     const response = await exportNow({ businessId: BUSINESS });
 
-    expect(response.status).toBe(200);
-    expect(((await response.json()) as JobsExport).jobs).toBe(3000);
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("export_too_large");
+    expect(spreadsheet.built).toHaveLength(0);
     expect(queued()).toEqual([]);
   });
 });
@@ -280,6 +284,20 @@ describe("POST /v1/exports/jobs/queue", () => {
       expect(call.text).toMatch(/jobs\.search_jobs\(|analytics\.start_jobs_export\(/);
     }
     expect(db.calls.filter((c) => c.text.includes("platform.enqueue"))).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-0230-instant-export-limit (B304)
+describe("queued export keeps EXPORT_MAX_JOBS (B304)", () => {
+  it("IL5. Given 2,480 matching jobs in one business, when the owner queues the export, then the answer is 202 `building` (queue limit stays `EXPORT_MAX_JOBS`)", async () => {
+    const { queue, startCalls } = setup({ jobs: 2480 });
+
+    const response = await queue();
+
+    expect(response.status).toBe(202);
+    const { export: saved } = (await response.json()) as { export: SavedExport };
+    expect(saved).toMatchObject({ state: "building", jobs: 2480 });
+    expect(startCalls().map((c) => c.params[3])).toEqual([2480]);
   });
 });
 

@@ -18,7 +18,12 @@
 //   $3 jobs)`, also as requested_by, keyed on the export so a retry keeps one row (LE39)
 // - then `analytics.finish_export(` ($1 business, $2 export, $3 size in bytes) in `db.asSystem`;
 //   when the list grew past EXPORT_MAX_JOBS, `analytics.fail_export(` ($1 business, $2 export)
-import { EXPORT_MAX_JOBS, type JobsExport, XLSX_MIME_TYPE } from "@jovi/shared";
+import {
+  EXPORT_INSTANT_MAX_JOBS,
+  EXPORT_MAX_JOBS,
+  type JobsExport,
+  XLSX_MIME_TYPE,
+} from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app";
 import { createFakeDb } from "../../../platform/db";
@@ -237,13 +242,16 @@ function setup(options: Options = {}) {
 
 describe("analytics.export_jobs queue handler", () => {
   it("LE13. Given a queued export, when the worker runs it, then one .xlsx with the same Jobs, Summary and Per tech sheets as `exportJobs` for those filters is put in the `exports` bucket at `<business_id>/<export_id>.xlsx`, and the row is `ready` with its size", async () => {
-    const { runItem, exportNow, spreadsheet, puts, callsOf } = setup();
+    // B304: the instant export takes at most EXPORT_INSTANT_MAX_JOBS, so compare at that size.
+    const { runItem, exportNow, spreadsheet, puts, callsOf } = setup({
+      jobs: EXPORT_INSTANT_MAX_JOBS,
+    });
 
     await runItem();
     const instant = await exportNow(FILTERS);
 
     expect(instant.status).toBe(200);
-    expect(((await instant.json()) as JobsExport).jobs).toBe(3000);
+    expect(((await instant.json()) as JobsExport).jobs).toBe(EXPORT_INSTANT_MAX_JOBS);
     expect(spreadsheet.built).toHaveLength(2);
     const [queued, direct] = spreadsheet.built;
     expect(queued?.sheets.map((s) => s.name)).toEqual(["Jobs", "Summary", "Per tech"]);
@@ -268,6 +276,20 @@ describe("analytics.export_jobs queue handler", () => {
     expect(searches.length).toBeGreaterThan(0);
     expect(new Set(searches.map((c) => c.userId))).toEqual(new Set([OLIVE]));
     expect(callsOf("queue_done")).toHaveLength(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-21-0230-instant-export-limit (B304)
+  it("IL6. Given a queued export whose list holds 2,480 jobs, when the worker runs it, then the file is saved with 2,480 jobs and the export is `ready`", async () => {
+    const { runItem, spreadsheet, puts, callsOf, order } = setup({ jobs: 2480 });
+
+    await runItem();
+
+    const jobsSheet = spreadsheet.built.at(-1)?.sheets.find((s) => s.name === "Jobs");
+    expect(jobsSheet?.rows).toHaveLength(2480);
+    expect(puts()).toHaveLength(1);
+    expect(callsOf("analytics.fail_export(")).toEqual([]);
+    expect(callsOf("analytics.finish_export(")).toHaveLength(1);
+    expect(order).toEqual(["audit", "put", "finish"]);
   });
 
   it("LE14. Given a queued export, when the worker runs it, then one `export.run` audit row with the jobs count is written for the requester before the file is saved", async () => {

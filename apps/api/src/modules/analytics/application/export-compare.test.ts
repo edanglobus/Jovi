@@ -431,6 +431,23 @@ describe("exportCompare file", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-21-0230-instant-export-limit (B304)
+describe("exportCompare keeps EXPORT_MAX_JOBS (B304)", () => {
+  it("IL7. Given two months holding 2,480 jobs together, when the compare export is asked, then the file is built (compare keeps `EXPORT_MAX_JOBS`)", async () => {
+    const { run, written, audited } = setup({
+      jobs: novemberJobs(),
+      months: designMonths,
+      claimed: { "2026-11": 2000, "2025-11": 480 },
+    });
+
+    const result = await outcomeOf(run());
+
+    expect(result.ok).toBe(true);
+    expect(written).toHaveLength(1);
+    expect(audited).toHaveLength(1);
+  });
+});
+
 describe("exportCompare permissions", () => {
   it("CE22. given businesses A and B with jobs in the same months, when A's compare export is built, then no sheet holds B's jobs or numbers", async () => {
     const theirs = [
