@@ -1,5 +1,5 @@
 // B113. Spec: agent-os/specs/2026-12-14-2350-business-details
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeDb } from "../../../../platform/db";
 import { createBusinessDetailsRepo } from "./business-details.repo";
 
@@ -12,6 +12,7 @@ const saved = {
   address: null,
   time_zone: "America/New_York",
   google_place: null,
+  settle_up_weekday: 5,
 };
 const details = {
   id: BUSINESS,
@@ -20,6 +21,8 @@ const details = {
   address: null,
   timeZone: "America/New_York",
   googlePlace: null,
+  // B195: Monday Dec 21, 2026 in New York (the clock below); Friday is Dec 25.
+  settleUp: { weekday: 5, nextOn: "2026-12-25" },
 };
 const dallas = {
   street: "100 Main St",
@@ -50,6 +53,15 @@ const brightRow = {
 };
 
 describe("business details repo", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T15:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("given a live business, when its details are read, then identity.business_details runs as the caller and the answer is mapped", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "found", business: saved } }]);
     expect(await createBusinessDetailsRepo(db).details(OLIVE, BUSINESS)).toEqual({
@@ -74,8 +86,8 @@ describe("business details repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9) as answer",
-        params: [BUSINESS, null, null, true, null, null, false, null, false],
+        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10) as answer",
+        params: [BUSINESS, null, null, true, null, null, false, null, false, null],
       },
     ]);
   });
@@ -96,6 +108,7 @@ describe("business details repo", () => {
       false,
       null,
       false,
+      null,
     ]);
   });
 
@@ -116,6 +129,7 @@ describe("business details repo", () => {
       false,
       null,
       false,
+      null,
     ]);
   });
 
@@ -132,6 +146,7 @@ describe("business details repo", () => {
       true,
       null,
       false,
+      null,
     ]);
   });
 
@@ -170,6 +185,7 @@ describe("business details repo", () => {
       false,
       JSON.stringify(brightRow),
       false,
+      null,
     ]);
   });
 
@@ -191,6 +207,7 @@ describe("business details repo", () => {
       false,
       null,
       true,
+      null,
     ]);
   });
 
@@ -201,7 +218,7 @@ describe("business details repo", () => {
 
     await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, { phone: "+12145550106" });
 
-    expect(db.calls[0]?.params?.slice(7)).toEqual([null, false]);
+    expect(db.calls[0]?.params?.slice(7, 9)).toEqual([null, false]);
   });
 
   it("Given a business with a saved Google place, when its details are read, then googlePlace holds its Place ID, name and address", async () => {

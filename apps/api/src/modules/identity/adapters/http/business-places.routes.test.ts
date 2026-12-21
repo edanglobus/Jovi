@@ -65,6 +65,7 @@ function fakeDb() {
     address: null,
     time_zone: "America/Chicago",
     google_place: state.googlePlace,
+    settle_up_weekday: 5,
   });
   return createFakeDb((text, params) => {
     if (text.includes("check_job_create")) return [{ check_job_create: null }];
@@ -256,7 +257,7 @@ describe("PATCH /v1/businesses/{businessId} googlePlace", () => {
     const cleared = await patch({ googlePlace: null });
 
     expect([saved.status, cleared.status]).toEqual([200, 200]);
-    expect(updates(db).map((call) => call.params.slice(7))).toEqual([
+    expect(updates(db).map((call) => call.params.slice(7, 9))).toEqual([
       [JSON.stringify(brightRow), false],
       [null, true],
     ]);

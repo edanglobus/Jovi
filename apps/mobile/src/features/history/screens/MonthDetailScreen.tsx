@@ -18,6 +18,7 @@ import {
   historyBusiness,
   historyHeader,
   historyRow,
+  historyRowRoute,
   historyTiles,
   monthParam,
 } from "../history";
@@ -41,6 +42,7 @@ const monthTitle = (month: string) =>
 
 function MonthDetail({ businessId, month }: { businessId: string; month: string | null }) {
   const router = useRouter();
+  const businesses = useSignedIn()?.businesses ?? {};
   const [filters, setFilters] = useState<HistoryFilters>(defaultHistoryFilters);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [picked, setPicked] = useState<HistoryFilters>(filters);
@@ -82,7 +84,11 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
   if (!ctx) return null;
 
   const tiles = history.numbers ? historyTiles(history.numbers) : [];
-  const rows = history.items.map((item) => historyRow(item, ctx.timeZone));
+  // B314: a done row opens Past job for someone who sees every job.
+  const rows = history.items.map((item) => ({
+    ...historyRow(item, ctx.timeZone),
+    route: historyRowRoute(item, businesses),
+  }));
   const header = (
     <View style={styles.top}>
       <Text style={styles.muted}>{t("history.eyebrow")}</Text>
@@ -148,7 +154,15 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
           ) : undefined
         }
         renderItem={({ item }) => (
-          <View style={styles.row} accessible>
+          <Pressable
+            style={styles.row}
+            accessible
+            accessibilityRole={item.route ? "button" : undefined}
+            disabled={!item.route}
+            onPress={() => {
+              if (item.route) router.push(item.route);
+            }}
+          >
             <View style={styles.rowText}>
               <Text style={styles.rowTitle} numberOfLines={1}>
                 {item.title}
@@ -158,7 +172,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
               </Text>
             </View>
             <Text style={styles.amount}>{item.amount}</Text>
-          </View>
+          </Pressable>
         )}
       />
       <FilterSheet

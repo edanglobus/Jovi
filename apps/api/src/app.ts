@@ -69,6 +69,7 @@ import {
   rateCap,
   requestContext,
   type TokenVerifier,
+  type WebHost,
 } from "./platform/http";
 import type { Logger } from "./platform/logger";
 import type { ErrorReporter } from "./platform/monitoring";
@@ -132,6 +133,8 @@ export interface AppDeps {
   rateLimitUserPerMinute?: number;
   /** RATE_LIMIT_IP_PER_MINUTE. Not set: 1200. */
   rateLimitIpPerMinute?: number;
+  /** The owner web and its /config.json (B107, WEB_DIR). Not set: no web pages. */
+  web?: WebHost;
 }
 
 /**
@@ -289,6 +292,8 @@ export function createApp(deps: AppDeps) {
   mountMessagingPages(app, messaging);
   mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
   subscribeMessaging(events, messaging);
+  // Last, so every API route above matches first (ADR 0021).
+  deps.web?.mount(app);
 
   // Background work (B172). Modules add their handlers through index.ts.
   const queue = createQueueWorker({

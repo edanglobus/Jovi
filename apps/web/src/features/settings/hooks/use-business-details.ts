@@ -17,6 +17,7 @@ import {
   detailsForm,
   type FieldErrors,
   fieldErrors,
+  settleUpCloses,
 } from "../business-details";
 
 const detailsKey = (businessId: string) => ["settings", businessId, "details"] as const;
@@ -73,6 +74,8 @@ export function useBusinessDetails(businessId: string, onSaved: () => void) {
     setName: (name: string) => edit({ name }),
     setPhone: (phone: string) => edit({ phone }),
     pick: (place: GooglePlace | null) => edit({ place }),
+    pickDay: (settleUpWeekday: number) => edit({ settleUpWeekday }),
+    closes: (picked: number) => (business ? settleUpCloses(business, picked, new Date()) : ""),
     save: () => (business && form ? save(business, form) : undefined),
   } as const;
 }

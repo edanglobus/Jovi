@@ -180,6 +180,8 @@ describe("GET /v1/businesses/{businessId}", () => {
         address: null,
         timeZone: "America/New_York",
         googlePlace: null,
+        // B195: Friday by default; its date follows the real clock here.
+        settleUp: { weekday: 5, nextOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
       },
     });
   });
@@ -221,6 +223,8 @@ describe("PATCH /v1/businesses/{businessId}", () => {
         address: null,
         timeZone: "America/New_York",
         googlePlace: null,
+        // B195: Friday by default; its date follows the real clock here.
+        settleUp: { weekday: 5, nextOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
       },
     };
     expect(response.status).toBe(200);

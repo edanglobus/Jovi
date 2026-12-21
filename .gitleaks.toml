@@ -13,6 +13,8 @@ regexes = [
   '''k7Qx9_abc-123''',
   # The fixed public publishable key every local Supabase uses (CLI default, B246); not a secret.
   '''sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH''',
+  # Publishable keys of hosted projects: public by design, they ship in the apps (B107, dev.tfvars).
+  '''sb_publishable_[A-Za-z0-9_]+''',
   # Leaked-password provider name in terraform env (B132); hashicorp-tf-password reads it as a password.
   '''pwnedpasswords''',
   # Fake passwords in the email sign up and reset tests (B132).

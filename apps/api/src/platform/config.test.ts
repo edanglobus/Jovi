@@ -156,6 +156,7 @@ describe("APP_ENV and clear errors", () => {
       emailLinkSecret: false,
       publicApiUrl: false,
       maps: true,
+      web: false,
       pooler: "transaction",
       poolSize: 5,
       rateLimits: "postgres",
@@ -744,5 +745,26 @@ describe("broad rate cap config (B178)", () => {
 
     expect(configSummary(withDb)).toMatchObject({ rateLimits: "postgres" });
     expect(configSummary(withoutDb)).toMatchObject({ rateLimits: "memory" });
+  });
+});
+
+// B107: the API image serves the owner web (ADR 0021). Spec: 2026-12-21-0645-host-owner-web.
+describe("owner web in the API image (B107)", () => {
+  it("HW16. Given the API Dockerfile, when read, then it builds @jovi/web and sets WEB_DIR=/app/web", () => {
+    const dockerfile = readFileSync(join(root, "apps/api/Dockerfile"), "utf8");
+
+    expect(dockerfile).toMatch(/pnpm --filter @jovi\/web build/);
+    expect(dockerfile).toMatch(/COPY --from=build \/repo\/apps\/web\/dist \.\/web/);
+    expect(dockerfile).toMatch(/WEB_DIR=\/app\/web/);
+  });
+
+  it("HW17. Given each Terraform env, when read, then the stack passes SUPABASE_PUBLISHABLE_KEY and dev sets public_api_url", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    const dev = readFileSync(join(root, "infra/terraform/envs/dev.tfvars"), "utf8");
+
+    expect(envBlock).toMatch(/^\s+SUPABASE_PUBLISHABLE_KEY\s+=/m);
+    expect(dev).toMatch(/^\s*public_api_url\s*=\s*"https:\/\/[^"]+"/m);
+    expect(dev).toMatch(/^supabase_publishable_key\s*=\s*"sb_publishable_[^"]+"/m);
   });
 });

@@ -18,6 +18,7 @@ import { cancelLine, cancelShown } from "../cancel";
 import { contactLine, timelineLines } from "../detail";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
 import type { JobDetailView } from "../hooks/use-job-detail";
@@ -28,11 +29,13 @@ import { offerBanner } from "../offers";
 import { priceText } from "../share";
 import { CancelDialog } from "./CancelDialog";
 import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
+import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
 import { EditJobDrawer } from "./EditJob";
 import { UrgentMark } from "./JobsTable";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
+import { PhotoOverlay } from "./PhotoOverlay";
 import { ResendDrawer } from "./ResendTechs";
 import { ShareChangeCard, ShareFooter, ShareMoneyCard } from "./ShareCards";
 
@@ -306,6 +309,7 @@ export function JobDrawer({
   canCancel = false,
   cancel,
   edit,
+  closePhoto,
   userId = null,
   timeZone,
   onClose,
@@ -325,6 +329,8 @@ export function JobDrawer({
   cancel?: CancelView;
   /** B273: Edit job shows only with `job.create` (display only; the API decides). */
   edit?: EditJobView;
+  /** B314: a done job's close photo card under Money, and its full size overlay. */
+  closePhoto?: ClosePhotoView;
   /** The signed-in person: the dialog names no tech when they hold the job themselves. */
   userId?: string | null;
   timeZone: string;
@@ -392,9 +398,11 @@ export function JobDrawer({
             share={share}
             timeZone={timeZone}
           />
+          <ClosePhotoCard closePhoto={closePhoto} />
           <Detail job={job} detail={detail} timeZone={timeZone} />
         </div>
       </Drawer>
+      <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
       <PartsConfirmDialog correction={correction} />
       {cancel ? (
         <CancelDialog

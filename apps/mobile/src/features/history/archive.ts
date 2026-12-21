@@ -2,7 +2,7 @@
 // a month opens Month detail. The API decides the months, numbers and settlement state; this
 // builds the routes, the words and the states.
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
-import type { HistoryMonth, HistoryMonths } from "@jovi/shared";
+import { DEFAULT_LOCALE, formatDay, type HistoryMonth, type HistoryMonths } from "@jovi/shared";
 import { t } from "../../i18n";
 import { wholeDollars } from "./history";
 
@@ -97,3 +97,18 @@ export function archiveState(query: {
 /** Month detail's subtitle once the month's settlement state is known. */
 export const monthDetailSubtitle = (settlement: Settlement): string =>
   t(settlement === "open" ? "archive.settlementOpen" : "archive.settlementClosed");
+
+/**
+ * History's info card (B195, design 268:9419): when this week's settle-up closes, by the API's
+ * date. Only an owner (business.manage, display only) is told where to change the day. None
+ * while the months load or failed.
+ */
+export function settleUpCard(input: {
+  data: HistoryMonths | undefined;
+  state: ArchiveState;
+  canChangeDay: boolean;
+}): string | null {
+  if (!input.data || input.state !== "ready") return null;
+  const day = formatDay(input.data.settleUp.nextOn, DEFAULT_LOCALE);
+  return t(input.canChangeDay ? "archive.settleUpOwner" : "archive.settleUp", { day });
+}

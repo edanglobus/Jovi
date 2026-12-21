@@ -49,6 +49,8 @@ export interface BusinessDetailsChange {
   timeZone?: string | undefined;
   /** B295: saved whole; null clears it; left out: kept. */
   googlePlace?: GooglePlace | null | undefined;
+  /** B195: 0 Sunday to 6 Saturday; left out: kept. */
+  settleUpWeekday?: number | undefined;
 }
 
 export type BusinessDetailsOutcome =

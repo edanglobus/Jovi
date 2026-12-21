@@ -357,6 +357,22 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: "The Google review link's place (B295); null: not set, no review email"
+                      settleUp:
+                        type: object
+                        properties:
+                          weekday:
+                            type: integer
+                            minimum: 0
+                            maximum: 6
+                          nextOn:
+                            type: string
+                            format: date
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        required:
+                          - weekday
+                          - nextOn
+                        additionalProperties: false
+                        description: The settle-up weekday and its next date (B195)
                     required:
                       - id
                       - name
@@ -364,6 +380,7 @@ paths:
                       - address
                       - timeZone
                       - googlePlace
+                      - settleUp
                     additionalProperties: false
                 required:
                   - business
@@ -424,8 +441,9 @@ paths:
     patch:
       operationId: updateBusinessDetails
       summary:
-        Change the business's name, phone, address or time zone. Only the fields sent change; phone
-        or address null clears it, an address is sent whole. Answers the whole business
+        Change the business's name, phone, address, time zone, Google place or settle-up day. Only
+        the fields sent change; phone or address null clears it, an address is sent whole. Answers
+        the whole business
       tags:
         - identity
       security:
@@ -523,6 +541,11 @@ paths:
                         - name
                         - address
                     - type: "null"
+                settleUpWeekday:
+                  description: B195; moves the next settle-up date only, past settle-ups stay
+                  type: integer
+                  minimum: 0
+                  maximum: 6
       responses:
         "200":
           description: Done
@@ -607,6 +630,22 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: "The Google review link's place (B295); null: not set, no review email"
+                      settleUp:
+                        type: object
+                        properties:
+                          weekday:
+                            type: integer
+                            minimum: 0
+                            maximum: 6
+                          nextOn:
+                            type: string
+                            format: date
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        required:
+                          - weekday
+                          - nextOn
+                        additionalProperties: false
+                        description: The settle-up weekday and its next date (B195)
                     required:
                       - id
                       - name
@@ -614,6 +653,7 @@ paths:
                       - address
                       - timeZone
                       - googlePlace
+                      - settleUp
                     additionalProperties: false
                 required:
                   - business
@@ -16661,11 +16701,27 @@ paths:
                         - earningsCents
                         - settlement
                       additionalProperties: false
+                  settleUp:
+                    type: object
+                    properties:
+                      weekday:
+                        type: integer
+                        minimum: 0
+                        maximum: 6
+                      nextOn:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                    required:
+                      - weekday
+                      - nextOn
+                    additionalProperties: false
                 required:
                   - timeZone
                   - scope
                   - years
                   - months
+                  - settleUp
                 additionalProperties: false
         "400":
           description: |-
@@ -18335,6 +18391,124 @@ paths:
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/close-photo:
+    get:
+      operationId: getJobClosePhoto
+      summary:
+        The job's close photo (its newest finished photo) with a new short-lived read link each
+        call; null when it has none
+      tags:
+        - files
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photo:
+                    anyOf:
+                      - type: object
+                        properties:
+                          attachmentId:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          url:
+                            type: string
+                            format: uri
+                            description: Signed read link; never saved or logged
+                          expiresAt:
+                            type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          takenAt:
+                            type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            description: When the tech added it at close (the file row was made)
+                          takenBy:
+                            description: The tech who added it; null when not a member now
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - attachmentId
+                          - url
+                          - expiresAt
+                          - takenAt
+                          - takenBy
+                        additionalProperties: false
+                      - type: "null"
+                required:
+                  - photo
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job or file they may use"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            storage_unavailable: Storage could not be reached, or is not set up here (staging,
+            prod). Nothing was signed; retry
           content:
             application/json:
               schema:
