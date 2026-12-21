@@ -1,7 +1,8 @@
 // Setup step 2's state (B285): the job types read, the typed rows, and Continue (one at a time).
 // The business is the search's `businessId` (or the only one) with `business.manage` (B291):
-// display only, the API checks.
-import { listJobTypes, valueOrThrow } from "@jovi/shared";
+// display only, the API checks. B300: with `team.manage` (display only) the owner's percent column, read
+// with the job types (one retry asks both) and the business default for the info line.
+import { getBusinessSplit, listJobTypePercents, listJobTypes, valueOrThrow } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
@@ -22,22 +23,40 @@ const newId = () => crypto.randomUUID();
 
 export function useSetupJobTypes() {
   const wanted = (useSearch({ strict: false }) as SetupSearch).businessId;
-  const businessId = setupBusiness(useBusinesses(), wanted, "business.manage");
+  const businesses = useBusinesses();
+  const businessId = setupBusiness(businesses, wanted, "business.manage");
+  const withShare = businessId !== null && Boolean(businesses[businessId]?.includes("team.manage"));
   const navigate = useNavigate();
   const read = useQuery({
-    queryKey: ["setup", "job-types", businessId],
+    queryKey: ["setup", "job-types", businessId, withShare],
     queryFn: async () => {
       // `enabled` keeps this from running without a business; the guard tells the types.
       if (businessId === null) throw new Error("No business to read job types for");
-      return valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } }));
+      const query = { query: { businessId } };
+      const [list, percents] = await Promise.all([
+        getApi().call(listJobTypes, query),
+        withShare ? getApi().call(listJobTypePercents, query) : null,
+      ]);
+      return rowsOf(valueOrThrow(list).jobTypes, percents ? valueOrThrow(percents).percents : []);
     },
     enabled: businessId !== null,
     staleTime: 0,
     gcTime: 0,
   });
+  // A failed split read only drops the number from the info line.
+  const split = useQuery({
+    queryKey: ["setup", "split", businessId],
+    queryFn: async () => {
+      if (businessId === null) throw new Error("No business to read the split for");
+      return valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } }));
+    },
+    enabled: withShare,
+    staleTime: 0,
+    gcTime: 0,
+  });
   const [rows, setRows] = useState<JobTypeRow[] | null>(null);
   // Rows start from the first answer, set during render so no empty table flashes.
-  if (rows === null && read.data) setRows(rowsOf(read.data.jobTypes));
+  if (rows === null && read.data) setRows(read.data);
   const [lines, setLines] = useState<Lines>({});
   const [error, setError] = useState<TextKey | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -80,6 +99,8 @@ export function useSetupJobTypes() {
     failed: read.isError,
     retry: () => void read.refetch(),
     rows: rows ?? [],
+    withShare,
+    defaultPercent: split.data?.split.defaultTechPercent ?? null,
     lines,
     error,
     busy,

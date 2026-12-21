@@ -1,11 +1,12 @@
-// The Team page's reads: members and pending invites of the shown business, both under
-// `teamKey`, so an invite reads both again. A 403 or 404 (a read's or the invite's) hides all.
-import { codeOf, type PendingInvite, type TeamMember } from "@jovi/shared";
+// The Team page's reads: members, pending invites and, with team.erase, past members (B305) of
+// the shown business, all under `teamKey`, so an invite or erase reads all again. A 403 or 404
+// (a read's or an action's) hides all.
+import { codeOf, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useOnline } from "../../ui";
-import { membersQuery, readInvites, teamKey } from "../api";
+import { membersQuery, pastMembersQuery, readInvites, teamKey } from "../api";
 import { isGone, type TeamPageState, teamBusiness, teamState } from "../team";
 
 export type TeamView = {
@@ -16,6 +17,8 @@ export type TeamView = {
   /** Undefined while loading or after any failure: nothing old shows. Held while offline. */
   members: TeamMember[] | undefined;
   invites: PendingInvite[] | undefined;
+  /** Techs who left on their own; undefined as members, and always without team.erase. */
+  pastMembers: PastMember[] | undefined;
   onRetry: () => void;
   /** Access went away (an invite answered 403 or 404): hide everything until Try again. */
   onLost: () => void;
@@ -23,6 +26,20 @@ export type TeamView = {
 
 const errorOf = (error: unknown): string | null =>
   error ? (codeOf(error) ?? "internal_error") : null;
+
+/** Past members (B305), read only with team.erase; without it, ready and empty of errors. */
+function usePastRead(businessId: string | null, reads: boolean) {
+  const past = useQuery({ ...pastMembersQuery(businessId as string), enabled: reads });
+  return {
+    error: reads ? errorOf(past.error) : null,
+    ready: !reads || past.data !== undefined,
+    pending: reads && past.isPending,
+    rows: reads ? past.data?.pastMembers : undefined,
+    refetch: () => {
+      if (reads) void past.refetch();
+    },
+  };
+}
 
 export function useTeam(): TeamView {
   const businesses = useBusinesses();
@@ -36,6 +53,9 @@ export function useTeam(): TeamView {
     setLost(false);
   }
   const enabled = businessId !== null;
+  const actions = businessId === null ? [] : (businesses[businessId] ?? []);
+  // Without team.erase the read is not sent (the API would answer 403).
+  const readsPast = enabled && actions.includes("team.erase");
   const members = useQuery({
     ...membersQuery(businessId as string),
     enabled,
@@ -46,12 +66,15 @@ export function useTeam(): TeamView {
     enabled,
     gcTime: 0,
   });
+  const past = usePastRead(businessId, readsPast);
 
-  const errorCode = lost ? "forbidden" : (errorOf(members.error) ?? errorOf(invites.error) ?? null);
-  const hasData = members.data !== undefined && invites.data !== undefined;
+  const errorCode = lost
+    ? "forbidden"
+    : (errorOf(members.error) ?? errorOf(invites.error) ?? past.error ?? null);
+  const hasData = members.data !== undefined && invites.data !== undefined && past.ready;
   const state = teamState({
     businessId,
-    pending: members.isPending || invites.isPending,
+    pending: members.isPending || invites.isPending || past.pending,
     hasData,
     errorCode,
     online,
@@ -61,14 +84,16 @@ export function useTeam(): TeamView {
 
   return {
     businessId,
-    actions: businessId === null ? [] : (businesses[businessId] ?? []),
+    actions,
     state,
     members: shows ? members.data?.members : undefined,
     invites: shows ? invites.data?.invites : undefined,
+    pastMembers: shows ? past.rows : undefined,
     onRetry: () => {
       setLost(false);
       void members.refetch();
       void invites.refetch();
+      past.refetch();
     },
     onLost: () => setLost(true),
   };
