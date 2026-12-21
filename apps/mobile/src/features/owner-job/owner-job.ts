@@ -2,8 +2,17 @@
 // with its Status, Price and Tech share rows. The API decides the job and its percents; this
 // only words them. Spec: agent-os/specs/2026-12-19-0335-job-percent-screens
 // B198: the given-back banner. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
-import { type Cents, formatMoney, formatTime, type JobDetail } from "@jovi/shared";
+// B311: the Edit job button. Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
+import {
+  type BusinessActions,
+  type Cents,
+  formatMoney,
+  formatTime,
+  type JobDetail,
+  type JobStatus,
+} from "@jovi/shared";
 import { t } from "../../i18n";
+import { ownerJobEditRoute } from "./routes";
 
 const LOCALE = "en-US";
 
@@ -148,4 +157,20 @@ export function ownerJobStateCard(state: Exclude<OwnerJobState, "ready">): Owner
         action: { kind: "retry", label: t("ownerJob.checkConnection") },
       };
   }
+}
+
+/** Statuses a job can still be edited in (the API refuses the rest). */
+const OPEN: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];
+
+/**
+ * Edit job (design 252:8929): an open job and `job.create` in the job's own business, from the
+ * session's token. Display only; the API checks every call. Else null.
+ */
+export function editJobButton(
+  job: Pick<JobDetail, "id" | "businessId" | "status">,
+  businesses: BusinessActions,
+): { label: string; route: ReturnType<typeof ownerJobEditRoute> } | null {
+  const canCreate = businesses[job.businessId]?.includes("job.create") ?? false;
+  if (!OPEN.includes(job.status) || !canCreate) return null;
+  return { label: t("ownerJob.editJob"), route: ownerJobEditRoute(job.id, job.businessId) };
 }

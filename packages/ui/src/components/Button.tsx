@@ -1,10 +1,11 @@
 // Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary (black) is the one
 // main action per screen, Accent for positive confirms, Tinted for second actions, Ghost for
-// links, Destructive for cancel and delete. Large buttons fill the width on screens.
+// links, Destructive for cancel and delete. Outline (surface, hairline border, ink text) opens a
+// second screen, as Owner job's Edit job (B311, design 252:8929). Large buttons fill the width.
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
 
-export type ButtonVariant = "primary" | "accent" | "tinted" | "ghost" | "destructive";
+export type ButtonVariant = "primary" | "accent" | "tinted" | "ghost" | "destructive" | "outline";
 export type ButtonSize = "large" | "medium" | "small";
 
 export interface ButtonProps {
@@ -19,12 +20,13 @@ export interface ButtonProps {
   accessibilityLabel?: string;
 }
 
-const fill: Record<ButtonVariant, { background: string; text: string }> = {
+const fill: Record<ButtonVariant, { background: string; text: string; border?: string }> = {
   primary: { background: colors.ink, text: colors.surface },
   accent: { background: colors.accent, text: colors.surface },
   tinted: { background: colors.accentSoft, text: colors.accent },
   ghost: { background: "transparent", text: colors.accent },
   destructive: { background: colors.dangerSoft, text: colors.danger },
+  outline: { background: colors.surface, text: colors.ink, border: colors.separator },
 };
 
 const sizes: Record<ButtonSize, { height: number; paddingHorizontal: number; text: TextStyle }> = {
@@ -62,6 +64,7 @@ export function Button({
           minHeight: shape.height,
           paddingHorizontal: shape.paddingHorizontal,
           backgroundColor: look.background,
+          ...(look.border ? { borderWidth: 1, borderColor: look.border } : {}),
           alignSelf: size === "large" ? "stretch" : "flex-start",
         },
         pressed && styles.pressed,

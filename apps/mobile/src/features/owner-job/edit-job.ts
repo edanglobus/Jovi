@@ -1,6 +1,9 @@
 // Edit job (B273, design E.1 owner-job-edit-job-default): the owner changes a job's time and
 // length. Sends only what differs from the saved job; the API decides (editJob, B85, B204).
 // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit
+// B311 (design 252:9008): the job type sheet. A new type sends jobTypeId with customFields {};
+// its length follows the type unless Length is picked after it.
+// Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
 import {
   type ApiResult,
   businessClock,
@@ -10,6 +13,7 @@ import {
   editJob,
   formatTime,
   type JobDetail,
+  type JobType,
   jobLengthMinutesSchema,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -32,16 +36,24 @@ export type EditOutcome =
   | { kind: "unchanged" | "edited" | "closed" }
   /** `at`: the sent start (UTC), whose day's calendar names the busy jobs. */
   | { kind: "tech_busy"; busyJobIds: string[]; at: string }
-  /** A field's problem, by the body path it belongs to (scheduledAt, durationMinutes). */
+  /** A field's problem, by its body path (scheduledAt, durationMinutes, jobTypeId, customFields.<key>). */
   | { kind: "invalid"; fieldErrors: Record<string, string> }
   | { kind: "gone" | "failed"; message: string };
+
+/** What a job type pick needs: a live type, or the job's own. */
+export type PickedType = Pick<JobType, "id" | "name" | "durationMinutes">;
 
 export interface EditJobView {
   header: string;
   title: string;
   /** The shown time (UTC): the picked one, else the saved one, else the created time. */
   at: string;
+  /** The picked job type's id (the job's own until another is picked). */
+  jobTypeId: string;
   jobType: { name: string; line: string };
+  jobTypeSheetOpen: boolean;
+  /** A 400 on jobTypeId or customFields.<key>, shown under the job type card. */
+  jobTypeProblem: string | null;
   date: string;
   startTime: string;
   startTimeProblem: string | null;
@@ -90,6 +102,11 @@ export function createEditJobFlow(options: {
   let scheduledAt = job.scheduledAt;
   let durationMinutes = job.durationMinutes;
   let otherOpen = false;
+  /** Another type than the job's own; null keeps the job's. */
+  let pickedType: PickedType | null = null;
+  /** Length picked after a type change: sent; else the API gives the new type's length. */
+  let lengthPicked = false;
+  let sheetOpen = false;
   let fieldErrors: Record<string, string> = {};
   let sent: EditBody | null = null;
 
@@ -114,12 +131,15 @@ export function createEditJobFlow(options: {
           : t("ownerJob.edit.header", { number: job.number }),
         title: t("ownerJob.edit.title"),
         at: shown,
+        jobTypeId: pickedType?.id ?? job.jobTypeId,
         jobType: {
-          name: job.jobType.name,
+          name: pickedType?.name ?? job.jobType.name,
           line: t("ownerJob.edit.jobTypeLine", {
-            length: lengthChipText(job.jobType.durationMinutes),
+            length: lengthChipText(pickedType?.durationMinutes ?? job.jobType.durationMinutes),
           }),
         },
+        jobTypeSheetOpen: sheetOpen,
+        jobTypeProblem: jobTypeProblem(fieldErrors),
         date: dateText(shown, now, timeZone),
         startTime: formatTime(shown, { locale: DEFAULT_LOCALE, timeZone }),
         startTimeProblem: fieldErrors.scheduledAt ?? null,
@@ -139,8 +159,30 @@ export function createEditJobFlow(options: {
     /** A chip; null is Other, which keeps the length until minutes are typed. */
     pickLength(minutes: number | null) {
       otherOpen = minutes === null;
-      if (minutes !== null) durationMinutes = minutes;
+      if (minutes !== null) {
+        durationMinutes = minutes;
+        lengthPicked = true;
+      }
       delete fieldErrors.durationMinutes;
+    },
+    openJobTypes() {
+      sheetOpen = true;
+    },
+    /** Cancel or a tap outside: nothing changes. */
+    closeJobTypes() {
+      sheetOpen = false;
+    },
+    /** A row of the sheet: closes it; another type fills Length with its usual length. */
+    pickJobType(type: PickedType) {
+      sheetOpen = false;
+      if (type.id === (pickedType?.id ?? job.jobTypeId)) return;
+      pickedType = type.id === job.jobTypeId ? null : type;
+      durationMinutes = type.durationMinutes;
+      lengthPicked = false;
+      otherOpen = false;
+      fieldErrors = Object.fromEntries(
+        Object.entries(fieldErrors).filter(([path]) => !isJobTypePath(path)),
+      );
     },
     async save(): Promise<EditOutcome> {
       if (!jobLengthMinutesSchema.safeParse(durationMinutes).success) {
@@ -148,10 +190,11 @@ export function createEditJobFlow(options: {
         return { kind: "invalid", fieldErrors };
       }
       const timeChanged = scheduledAt !== null && scheduledAt !== job.scheduledAt;
-      const lengthChanged = durationMinutes !== job.durationMinutes;
-      if (!timeChanged && !lengthChanged) return { kind: "unchanged" };
+      const lengthChanged = pickedType ? lengthPicked : durationMinutes !== job.durationMinutes;
+      if (!pickedType && !timeChanged && !lengthChanged) return { kind: "unchanged" };
       return send({
         businessId: job.businessId,
+        ...(pickedType ? { jobTypeId: pickedType.id, customFields: {} } : {}),
         ...(timeChanged ? { scheduledAt } : {}),
         ...(lengthChanged ? { durationMinutes } : {}),
       });
@@ -171,6 +214,47 @@ export function createEditJobFlow(options: {
 }
 
 export type EditJobFlow = ReturnType<typeof createEditJobFlow>;
+
+const isJobTypePath = (path: string) => path === "jobTypeId" || path.startsWith("customFields.");
+
+/** The job type card's problem: the job type's, else the first custom field's. */
+function jobTypeProblem(fieldErrors: Record<string, string>): string | null {
+  const path = Object.keys(fieldErrors).find(isJobTypePath);
+  return path === undefined ? null : (fieldErrors[path] ?? null);
+}
+
+/** The Job type sheet's words. */
+export const jobTypeSheetWords = () => ({
+  title: t("ownerJob.edit.jobTypeTitle"),
+  helper: t("ownerJob.edit.jobTypeHelper"),
+  cancel: t("ownerJob.edit.cancel"),
+});
+
+export interface JobTypeRow {
+  id: string;
+  name: string;
+  line: string;
+  picked: boolean;
+}
+
+/**
+ * The sheet's rows: the business's live types in pack order. The job's own type, when no longer
+ * live (an edited type is a new row, B112), comes first so the picked mark is never lost.
+ */
+export function jobTypeRows(
+  job: JobDetail,
+  jobTypes: readonly PickedType[],
+  pickedId: string,
+): JobTypeRow[] {
+  const own = { id: job.jobTypeId, ...job.jobType };
+  const types = jobTypes.some((type) => type.id === job.jobTypeId) ? jobTypes : [own, ...jobTypes];
+  return types.map((type) => ({
+    id: type.id,
+    name: type.name,
+    line: t("ownerJob.edit.jobTypeUsually", { length: lengthChipText(type.durationMinutes) }),
+    picked: type.id === pickedId,
+  }));
+}
 
 /** New job's overlap words, with Edit job's buttons ("Change time", "Save anyway"). */
 export function editOverlapDialog(input: {

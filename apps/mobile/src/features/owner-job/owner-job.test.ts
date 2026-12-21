@@ -8,10 +8,20 @@
 //   ownerJobState({ isPending, data, offline }) and ownerJobStateCard(state)
 // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198): ownerJobView(...).givenBack is
 //   { title, line } | null, the banner's words; the screen shows the line in full (it wraps).
-import type { JobDetail } from "@jovi/shared";
+// Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button (B311), design 252:8929:
+//   editJobButton({ status, businessId, id }, businesses: BusinessActions):
+//     { label: "Edit job", route: ownerJobEditRoute(jobId, businessId) } for an open job and a
+//     person with `job.create` in the job's business; else null (display only, the API checks)
+import type { BusinessActions, JobDetail, JobStatus } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { ownerJobState, ownerJobStateCard, ownerJobView, techShareLine } from "./owner-job";
-import { ownerJobRoute } from "./routes";
+import {
+  editJobButton,
+  ownerJobState,
+  ownerJobStateCard,
+  ownerJobView,
+  techShareLine,
+} from "./owner-job";
+import { ownerJobEditRoute, ownerJobRoute } from "./routes";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -180,5 +190,51 @@ describe("Owner job, given back", () => {
 
     expect(long).toHaveLength(300);
     expect(view.givenBack?.line).toBe(`10:12 AM · “${long}”`);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button (B311)
+describe("Owner job Edit job button (design 252:8929)", () => {
+  const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+  const owner: BusinessActions = { [BUSINESS]: ["job.view_all", "job.create"] };
+  const open: JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];
+
+  it('Given an open job (new, offered, accepted, on the way, arrived) and an owner with `job.create` in its business, when Owner job shows, then it has "Edit job" under the Status, Price and Tech share rows', () => {
+    const buttons = open.map((status) => editJobButton(job({ status }), owner));
+
+    expect(buttons.map((button) => button?.label)).toEqual(open.map(() => "Edit job"));
+  });
+
+  it("Given a done or canceled job, when Owner job shows, then there is no Edit job", () => {
+    const done = editJobButton(job({ status: "done" }), owner);
+    const canceled = editJobButton(job({ status: "canceled" }), owner);
+
+    expect([done, canceled]).toEqual([null, null]);
+  });
+
+  it("Given Edit job, when the owner taps it, then the Edit job screen opens for that job and business (`ownerJobEditRoute`)", () => {
+    const button = editJobButton(job(), owner);
+
+    expect(button?.route).toEqual(ownerJobEditRoute(JOB, BUSINESS));
+    expect(button?.route).toEqual({
+      pathname: "/owner-job/edit/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+  });
+
+  it("Given a signed-in person without `job.create` in the job's business, when Owner job shows, then there is no Edit job (display only; the API checks every call, B273)", () => {
+    const viewer: BusinessActions = { [BUSINESS]: ["job.view_all"] };
+
+    const button = editJobButton(job(), viewer);
+
+    expect(button).toBeNull();
+  });
+
+  it("Given `job.create` only in business A, when Owner job shows a job of business B, then there is no Edit job", () => {
+    const ownerOfA: BusinessActions = { [OTHER_BUSINESS]: ["job.view_all", "job.create"] };
+
+    const button = editJobButton(job(), ownerOfA);
+
+    expect(button).toBeNull();
   });
 });

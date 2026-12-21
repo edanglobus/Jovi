@@ -1,12 +1,18 @@
 // Edit job's state (B273): the job and zone from Owner job's reads, the flow from ../edit-job.ts,
-// the save and the overlap dialog. Saved: Owner job and the calendar read again.
+// the save, the overlap dialog and the job type sheet (B311). Saved: Owner job and the calendar
+// read again.
 // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit
 import { businessClock, type Calendar, getCalendar } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { api } from "../../auth";
 import { calendarKey } from "../../calendar";
-import { createEditJobFlow, type EditJobFlow, type EditOutcome } from "../edit-job";
+import {
+  createEditJobFlow,
+  type EditJobFlow,
+  type EditOutcome,
+  type PickedType,
+} from "../edit-job";
 import { ownerJobKey, useOwnerJob } from "./use-owner-job";
 
 export interface EditBusy {
@@ -107,6 +113,9 @@ export function useEditJob(businessId: string, jobId: string, onDone: () => void
     message,
     pickTime: change((picked: Date) => flow?.pickTime(picked)),
     pickLength: change((minutes: number | null) => flow?.pickLength(minutes)),
+    openJobTypes: change(() => flow?.openJobTypes()),
+    closeJobTypes: change(() => flow?.closeJobTypes()),
+    pickJobType: change((type: PickedType) => flow?.pickJobType(type)),
     save: () => (flow ? run(flow.save) : undefined),
     saveAnyway: () => (flow ? run(flow.saveAnyway) : undefined),
     changeTime: change(() => {

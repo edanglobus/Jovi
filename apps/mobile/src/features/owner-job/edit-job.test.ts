@@ -11,9 +11,16 @@
 //     | { kind: "invalid", fieldErrors } | { kind: "gone" | "failed", message }
 //   editOverlapDialog({ techName, busyJobIds, calendar, scheduledAt, durationMinutes }):
 //     { title, body, changeTime, anyway }, New job's overlap words
-import type { ApiResult, Calendar, CalendarJob, JobDetail } from "@jovi/shared";
+// Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button (B311), design 252:9008:
+//   the flow gains openJobTypes(), closeJobTypes() (Cancel, a tap outside) and pickJobType(type),
+//     and view(now) gains jobTypeId (the picked id), jobTypeSheetOpen and jobTypeProblem (a 400
+//     with path `jobTypeId` or `customFields.<key>`)
+//   jobTypeSheetWords(): { title, helper, cancel }
+//   jobTypeRows(job, jobTypes, pickedId): { id, name, line, picked }[], the live types in pack
+//     order, the job's own type first when it is no longer live
+import type { ApiResult, Calendar, CalendarJob, JobDetail, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { createEditJobFlow, editOverlapDialog } from "./edit-job";
+import { createEditJobFlow, editOverlapDialog, jobTypeRows, jobTypeSheetWords } from "./edit-job";
 import { ownerJobView } from "./owner-job";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -361,6 +368,208 @@ describe("Permissions (phone)", () => {
     const api = fakeCall({ editJob: [failed(404, "not_found")] });
     const flow = flowFor(api);
     flow.pickLength(120);
+
+    const outcome = await flow.save();
+
+    expect(outcome).toEqual({ kind: "gone", message: "This job can't be edited anymore." });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button (B311)
+describe("Job type picker (design 252:9008)", () => {
+  const WATER_HEATER = "0193b6a0-7c00-7000-8000-0000000000e2";
+  const DRAIN = "0193b6a0-7c00-7000-8000-0000000000e3";
+  const AC_EDITED = "0193b6a0-7c00-7000-8000-0000000000e4";
+  const type = (id: string, name: string, durationMinutes: number, parts: Partial<JobType> = {}) =>
+    ({
+      id,
+      key: name.toLowerCase().replaceAll(" ", "_"),
+      name,
+      icon: "wrench",
+      durationMinutes,
+      priceMinCents: null,
+      priceMaxCents: null,
+      fields: [],
+      ...parts,
+    }) as JobType;
+  const ac = type(AC, "AC service call", 90);
+  const waterHeater = type(WATER_HEATER, "Water heater repair", 120);
+  const drain = type(DRAIN, "Drain cleaning", 45);
+  const pack = [ac, waterHeater, drain];
+
+  it('Given Edit job of an AC service call job, when the owner taps the job type card, then the "Job type" sheet shows "Picking a type sets its usual length. You can still change it.", the business\'s job types in pack order, each with "Usually 1 h 30 min" style lengths, AC service call picked, and Cancel', () => {
+    const flow = flowFor(fakeCall());
+
+    flow.openJobTypes();
+    const view = flow.view(now);
+    const rows = jobTypeRows(job(), pack, view.jobTypeId);
+
+    expect(view.jobTypeSheetOpen).toBe(true);
+    expect(jobTypeSheetWords()).toEqual({
+      title: "Job type",
+      helper: "Picking a type sets its usual length. You can still change it.",
+      cancel: "Cancel",
+    });
+    expect(rows).toEqual([
+      { id: AC, name: "AC service call", line: "Usually 1 h 30 min", picked: true },
+      { id: WATER_HEATER, name: "Water heater repair", line: "Usually 2 h", picked: false },
+      { id: DRAIN, name: "Drain cleaning", line: "Usually 45 min", picked: false },
+    ]);
+  });
+
+  it("Given a job whose own type row is no longer live (edited later, B112), when the sheet shows, then that type shows first and is picked", () => {
+    const live = [type(AC_EDITED, "AC service call", 60), waterHeater];
+
+    const rows = jobTypeRows(job(), live, AC);
+
+    expect(rows.map((row) => [row.id, row.picked])).toEqual([
+      [AC, true],
+      [AC_EDITED, false],
+      [WATER_HEATER, false],
+    ]);
+    expect(rows[0]).toMatchObject({ name: "AC service call", line: "Usually 1 h 30 min" });
+  });
+
+  it('Given the sheet, when the owner taps Water heater repair (120 min), then the sheet closes, the card shows "Water heater repair" and "Job type · usually 2 h", and Length shows 2 h picked', () => {
+    const flow = flowFor(fakeCall());
+    flow.openJobTypes();
+
+    flow.pickJobType(waterHeater);
+    const view = flow.view(now);
+
+    expect(view.jobTypeSheetOpen).toBe(false);
+    expect(view.jobTypeId).toBe(WATER_HEATER);
+    expect(view.jobType).toEqual({ name: "Water heater repair", line: "Job type · usually 2 h" });
+    expect(view.length.minutes).toBe(120);
+    expect(view.length.chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
+      "2 h",
+    ]);
+  });
+
+  it("Given the sheet, when the owner taps Cancel, then the sheet closes and the job type and Length stay as they were", () => {
+    const flow = flowFor(fakeCall());
+    const before = flow.view(now);
+    flow.openJobTypes();
+
+    flow.closeJobTypes();
+    const view = flow.view(now);
+
+    expect(view.jobTypeSheetOpen).toBe(false);
+    expect(view.jobTypeId).toBe(AC);
+    expect(view.jobType).toEqual(before.jobType);
+    expect(view.length).toEqual(before.length);
+  });
+
+  it("Given the owner picked the job's own type again, when they tap Save changes with nothing else changed, then nothing is sent and the screen goes back", async () => {
+    const api = fakeCall();
+    const flow = flowFor(api);
+    flow.pickJobType(ac);
+
+    const outcome = await flow.save();
+
+    expect(api.sent).toEqual([]);
+    expect(outcome).toEqual({ kind: "unchanged" });
+  });
+
+  it("Given the owner picks Water heater repair and does not touch Length, when they tap Save changes, then editJob is sent with `businessId`, `jobTypeId` (Water heater repair), `customFields` {} and no `durationMinutes`", async () => {
+    const api = fakeCall({ editJob: [edited] });
+    const flow = flowFor(api);
+    flow.pickJobType(waterHeater);
+
+    await flow.save();
+
+    expect(api.sent).toEqual([
+      {
+        route: "editJob",
+        input: {
+          params: { jobId: JOB },
+          body: { businessId: BUSINESS, jobTypeId: WATER_HEATER, customFields: {} },
+        },
+      },
+    ]);
+  });
+
+  it("Given the owner picks Water heater repair then taps 1 h, when they tap Save changes, then editJob is sent with `jobTypeId`, `customFields` {} and `durationMinutes` 60", async () => {
+    const api = fakeCall({ editJob: [edited] });
+    const flow = flowFor(api);
+    flow.pickJobType(waterHeater);
+    flow.pickLength(60);
+
+    await flow.save();
+
+    expect(api.sent.map((s) => s.input.body)).toEqual([
+      { businessId: BUSINESS, jobTypeId: WATER_HEATER, customFields: {}, durationMinutes: 60 },
+    ]);
+  });
+
+  it("Given the owner picks a new type and a new start time, when they tap Save changes, then editJob is sent with `jobTypeId`, `customFields` {} and `scheduledAt`, and no `durationMinutes`", async () => {
+    const api = fakeCall({ editJob: [edited] });
+    const flow = flowFor(api);
+    flow.pickJobType(waterHeater);
+    flow.pickTime(fivePmPick);
+
+    await flow.save();
+
+    expect(api.sent.map((s) => s.input.body)).toEqual([
+      { businessId: BUSINESS, jobTypeId: WATER_HEATER, customFields: {}, scheduledAt: FIVE_PM },
+    ]);
+  });
+
+  it("Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then its message shows under the job type card and the screen stays", async () => {
+    const serial = type(WATER_HEATER, "Water heater repair", 120, {
+      fields: [{ key: "serial", label: "Serial number", type: "text", required: true }],
+    });
+    const api = fakeCall({
+      editJob: [
+        failed(400, "validation_failed", [
+          { path: "customFields.serial", message: "Serial number is required" },
+        ]),
+      ],
+    });
+    const flow = flowFor(api);
+    flow.pickJobType(serial);
+
+    const outcome = await flow.save();
+
+    expect(outcome.kind).toBe("invalid");
+    expect(flow.view(now).jobTypeProblem).toBe("Serial number is required");
+  });
+
+  it("Given the save answers 400 with path `jobTypeId`, when it comes back, then its message shows under the job type card", async () => {
+    const api = fakeCall({
+      editJob: [
+        failed(400, "validation_failed", [
+          { path: "jobTypeId", message: "That job type is not in this business" },
+        ]),
+      ],
+    });
+    const flow = flowFor(api);
+    flow.pickJobType(waterHeater);
+
+    await flow.save();
+
+    expect(flow.view(now).jobTypeProblem).toBe("That job type is not in this business");
+  });
+
+  it("Given a picked type and the save answers 409 `tech_busy`, when the owner taps Save anyway, then editJob is sent again with the same `jobTypeId`, `customFields` and `allowOverlap` true", async () => {
+    const api = fakeCall({ editJob: [techBusy, edited] });
+    const flow = flowFor(api);
+    flow.pickJobType(waterHeater);
+    await flow.save();
+
+    const outcome = await flow.saveAnyway();
+
+    expect(api.sent.map((s) => s.input.body)).toEqual([
+      { businessId: BUSINESS, jobTypeId: WATER_HEATER, customFields: {} },
+      { businessId: BUSINESS, jobTypeId: WATER_HEATER, customFields: {}, allowOverlap: true },
+    ]);
+    expect(outcome).toEqual({ kind: "edited" });
+  });
+
+  it('Given an owner of business A, when the edit sends a job of business B, then the API answers 404 and the screen shows "This job can\'t be edited anymore." (B273, unchanged)', async () => {
+    const api = fakeCall({ editJob: [failed(404, "not_found")] });
+    const flow = flowFor(api);
+    flow.pickJobType(waterHeater);
 
     const outcome = await flow.save();
 

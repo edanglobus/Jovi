@@ -23,9 +23,10 @@ length left untouched after a type change follows the new type.
 
 ## Owner job (`features/owner-job`, design `252:8929`)
 
-- `owner-job.ts` gains `canEditJob(status, actions)`: an open job (new, offered, accepted, on the
-  way, arrived) and the person holds `job.create` in the job's business (the session's
-  `BusinessActions`, as New job's `business.ts` reads them). Display only; the API checks.
+- `owner-job.ts` gains `editJobButton(job, businesses)`: `{ label, route }` for an open job (new,
+  offered, accepted, on the way, arrived) when the person holds `job.create` in the job's own
+  business (`job.businessId` looked up in the session's `BusinessActions`, so `job.create` in
+  business A shows nothing on a job of B); else null. Display only; the API checks.
 - `OwnerJobScreen` shows a full width `outline` "Edit job" button under the rows card; it pushes
   `ownerJobEditRoute(jobId, businessId)`. Coming back, Owner job refetches (B273).
 

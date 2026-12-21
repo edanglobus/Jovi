@@ -1,14 +1,15 @@
 // Edit job (B273, design E.1 owner-job-edit-job-default, Figma 223:21800): the job's time and
-// length. The job type card shows the type only (no designed choice yet). What shows and what is
-// sent is decided in ../edit-job.ts; the save in ../hooks/use-edit-job.ts.
+// length. The job type card opens the Job type sheet (B311, design 252:9008). What shows and what
+// is sent is decided in ../edit-job.ts; the save in ../hooks/use-edit-job.ts.
 import { businessClock } from "@jovi/shared";
 import { Button, colors, Dialog, Icon, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { pickerDate } from "../../job-time";
 import { LengthChips } from "../../new-job";
+import { JobTypeSheet } from "../components/JobTypeSheet";
 import { PickerField } from "../components/PickerField";
 import { editOverlapDialog } from "../edit-job";
 import { type EditJobForm, useEditJob } from "../hooks/use-edit-job";
@@ -61,12 +62,15 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
             {view.title}
           </Text>
         </View>
-        <View style={styles.card}>
-          <View style={styles.grow}>
-            <Text style={styles.headline}>{view.jobType.name}</Text>
-            <Text style={styles.muted}>{view.jobType.line}</Text>
-          </View>
-          <Icon name="chevron-forward" color={colors.inkMuted} />
+        <View style={styles.field}>
+          <Pressable accessibilityRole="button" onPress={form.openJobTypes} style={styles.card}>
+            <View style={styles.grow}>
+              <Text style={styles.headline}>{view.jobType.name}</Text>
+              <Text style={styles.muted}>{view.jobType.line}</Text>
+            </View>
+            <Icon name="chevron-forward" color={colors.inkMuted} />
+          </Pressable>
+          {view.jobTypeProblem ? <Text style={styles.error}>{view.jobTypeProblem}</Text> : null}
         </View>
         <PickerField
           label={t("ownerJob.edit.date")}
@@ -99,6 +103,14 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
         />
       </ScrollView>
       <Overlap form={form} />
+      {view.jobTypeSheetOpen ? (
+        <JobTypeSheet
+          job={job}
+          pickedId={view.jobTypeId}
+          onPick={form.pickJobType}
+          onClose={form.closeJobTypes}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -149,6 +161,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     backgroundColor: colors.surface,
   },
+  field: { gap: space.xs },
   grow: { flex: 1, gap: space.xs },
   error: { ...textStyles.callout, color: colors.danger },
 });

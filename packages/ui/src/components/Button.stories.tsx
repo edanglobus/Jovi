@@ -7,7 +7,14 @@ import { Button, type ButtonVariant } from "./Button";
 const meta: Meta = { title: "Components/Button" };
 export default meta;
 
-const variants: ButtonVariant[] = ["primary", "accent", "tinted", "ghost", "destructive"];
+const variants: ButtonVariant[] = [
+  "primary",
+  "accent",
+  "tinted",
+  "ghost",
+  "destructive",
+  "outline",
+];
 const noop = () => undefined;
 
 export const Variants: StoryObj = {
