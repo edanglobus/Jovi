@@ -2101,6 +2101,17 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                             - type: "null"
                           description: "Their data here was erased after they left; null: not erased yet"
+                        balanceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description:
+                            "Open balance with this business in integer cents, as listBalances: the sum of their
+                            ledger entries not in a settlement. Below 0 they owe the business, above
+                            0 the business owes them, 0 settled. null when the caller's actions here
+                            lack balance.view_all"
                       required:
                         - userId
                         - name
@@ -2108,6 +2119,7 @@ paths:
                         - leftAt
                         - jobs
                         - erasedAt
+                        - balanceCents
                       additionalProperties: false
                 required:
                   - pastMembers

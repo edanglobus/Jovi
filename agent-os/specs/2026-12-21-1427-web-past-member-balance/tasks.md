@@ -9,8 +9,8 @@ plus "settled", "owes $X" or "you owe $X", Erase allowed either way), the approv
 no drawn state and goes to `needs-edan`.
 
 - [x] 1. Spec: shape, acceptance, standards, references
-- [ ] 2. Red: contract `balanceCents` on `pastMemberSchema`, `pnpm contract`; pgTAP `past_members.sql`; `members.routes.test.ts`; web
+- [x] 2. Red: contract `balanceCents` on `pastMemberSchema`, `pnpm contract`; pgTAP `past_members.sql`; `members.routes.test.ts`; web
       `past-members.test.ts`, `PastMembers.dom.test.tsx`
-- [ ] 3. Green: migration (`ledger.tech_balances`, `identity.past_members` with
+- [x] 3. Green: migration (`ledger.tech_balances`, `identity.past_members` with
       `balance_cents`), `members.repo.ts`; web `past-members.ts`, i18n
 - [ ] 4. `pnpm verify` green, reviews, retro, PR ready

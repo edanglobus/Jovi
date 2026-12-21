@@ -758,6 +758,7 @@ const jordanRow = {
   left_at: LEFT_AT,
   jobs: 38,
   erased_at: null,
+  balance_cents: null,
 };
 
 /** A database that answers like identity.past_members. */
@@ -795,6 +796,7 @@ describe("GET /v1/past-members", () => {
           leftAt: LEFT_AT,
           jobs: 38,
           erasedAt: null,
+          balanceCents: null,
         },
       ],
     });
@@ -853,5 +855,125 @@ describe("GET /v1/past-members", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+// B320: the open balance on each past member. Spec:
+// agent-os/specs/2026-12-21-1427-web-past-member-balance (acceptance, route lines; the sums and
+// the balance.view_all gate are pgTAP supabase/tests/past_members.sql).
+// Assumed: identity.past_members adds balance_cents to each row (bigint cents, as ledger.balances;
+// null when the caller lacks balance.view_all), and the repo sends it as balanceCents.
+
+const SAM = "0193b6a0-7c00-7000-8000-0000000000d1";
+const PAST_ERASED_AT = "2026-12-16T18:00:00.000Z";
+
+const balanceCallers: Record<string, Caller> = {
+  ...pastCallers,
+  eraser: { userId: ANN, businesses: { [BUSINESS]: ["team.manage", "team.erase"] } },
+};
+
+/** A database that answers like identity.past_members with balance_cents. */
+function setupBalance(rows: unknown[]) {
+  const db = createFakeDb(() => [{ answer: rows }]);
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = balanceCallers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const listPast = (query: string, token: string) =>
+    app.request(`/v1/past-members${query}`, { headers: { authorization: `Bearer ${token}` } });
+  return { listPast, db };
+}
+
+const balancesOf = async (response: Response) =>
+  ((await response.json()) as { pastMembers: { userId: string; balanceCents: unknown }[] })
+    .pastMembers;
+
+describe("GET /v1/past-members balance", () => {
+  it("Given Jordan left Key Pro owing $416.50 in entries not settled, when the owner lists past members, then Jordan's balanceCents is -41650", async () => {
+    const { listPast } = setupBalance([{ ...jordanRow, balance_cents: -41650 }]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await balancesOf(response)).toEqual([
+      expect.objectContaining({ userId: JORDAN, balanceCents: -41650 }),
+    ]);
+  });
+
+  it("Given Key Pro owes Sam $63.00 in entries not settled, when the owner lists past members, then Sam's balanceCents is 6300", async () => {
+    const { listPast } = setupBalance([
+      { ...jordanRow, user_id: SAM, name: "Sam", jobs: 1, balance_cents: 6300 },
+    ]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await balancesOf(response)).toEqual([
+      expect.objectContaining({ userId: SAM, balanceCents: 6300 }),
+    ]);
+  });
+
+  it("Given Jordan left with no ledger entries, when the owner lists past members, then his balanceCents is 0", async () => {
+    const { listPast } = setupBalance([{ ...jordanRow, balance_cents: 0 }]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await balancesOf(response)).toEqual([
+      expect.objectContaining({ userId: JORDAN, balanceCents: 0 }),
+    ]);
+  });
+
+  it("Given Jordan left owing $416.50 and the owner erased him, when the owner lists past members, then his row has erasedAt set and balanceCents -41650", async () => {
+    const { listPast } = setupBalance([
+      { ...jordanRow, name: null, phone: null, erased_at: PAST_ERASED_AT, balance_cents: -41650 },
+    ]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "owner");
+
+    expect(response.status).toBe(200);
+    expect(await balancesOf(response)).toEqual([
+      expect.objectContaining({ userId: JORDAN, erasedAt: PAST_ERASED_AT, balanceCents: -41650 }),
+    ]);
+  });
+
+  it("Given a caller whose actions for Key Pro hold team.erase but not balance.view_all, when they list past members, then every balanceCents is null", async () => {
+    const { listPast, db } = setupBalance([
+      { ...jordanRow, balance_cents: null },
+      { ...jordanRow, user_id: SAM, name: "Sam", jobs: 1, balance_cents: null },
+    ]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "eraser");
+
+    expect(response.status).toBe(200);
+    expect((await balancesOf(response)).map((m) => m.balanceCents)).toEqual([null, null]);
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("Given a caller whose actions for Key Pro hold team.manage but not team.erase, when they list past members, then they still get 403", async () => {
+    const { listPast, db } = setupBalance([{ ...jordanRow, balance_cents: -41650 }]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "olive");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given the owner of Lock Co, when they list Key Pro's past members, then they still get 404", async () => {
+    const { listPast, db } = setupBalance([{ ...jordanRow, balance_cents: -41650 }]);
+
+    const response = await listPast(`?businessId=${BUSINESS}`, "lockCoOwner");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
   });
 });
