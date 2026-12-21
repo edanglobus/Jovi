@@ -159,6 +159,31 @@ export const listJobAttachments = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-21-0631-close-photo-view (B314)
+/** The close photo of a done job (B67) with a fresh short read link, for job detail and history. */
+export const closePhotoSchema = z.object({
+  attachmentId: z.uuid(),
+  url: z.url().describe("Signed read link; never saved or logged"),
+  expiresAt: z.iso.datetime(),
+  takenAt: z.iso.datetime().describe("When the tech added it at close (the file row was made)"),
+  takenBy: z.string().nullable().describe("The tech who added it; null when not a member now"),
+});
+export type ClosePhoto = z.infer<typeof closePhotoSchema>;
+
+export const getJobClosePhoto = defineRoute({
+  id: "getJobClosePhoto",
+  method: "get",
+  path: "/v1/jobs/{jobId}/close-photo",
+  tag: "files",
+  summary:
+    "The job's close photo (its newest finished photo) with a new short-lived read link each call; null when it has none",
+  access: "signed_in",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ photo: closePhotoSchema.nullable() }) },
+  errors: [notFound, storageDown],
+});
+
 export const fileRoutes = [
   startAttachmentUpload,
   finishAttachmentUpload,
