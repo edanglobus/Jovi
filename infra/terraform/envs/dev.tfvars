@@ -31,6 +31,7 @@ api = {
     RESERVED_NAMES_HMAC_SECRET = "reserved-names-hmac-secret"
     SUPABASE_SECRET_KEY        = "supabase-secret-key"
     EMAIL_LINK_SECRET          = "email-link-secret"
+    GOOGLE_MAPS_API_KEY        = "google-maps-api-key"
     # SENTRY_DSN    = "sentry-dsn"    (no value yet)
     # EMAIL_API_KEY = "email-api-key" (B129 adds the value)
   }

@@ -126,10 +126,10 @@ describe("db smoke check", () => {
     assert.match(out, /fail secret key.*401/);
   });
 
-  it("Given the custom access token hook is off, when the smoke check runs, then it warns and still passes", async () => {
+  it("Given the custom access token hook is off, when the smoke check runs, then it fails: every token would carry no businesses", async () => {
     const { ok, out } = await smoke({ hook: { hook_custom_access_token_enabled: false } });
-    assert.equal(ok, true);
-    assert.match(out, /^warn token hook/m);
+    assert.equal(ok, false);
+    assert.match(out, /^fail token hook/m);
   });
 
   it("Given the Management API refuses the access token, when the smoke check runs, then the hook check warns with the status and the run still passes", async () => {

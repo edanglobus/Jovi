@@ -50,6 +50,9 @@ resource "supabase_settings" "this" {
     security_refresh_token_reuse_interval = 10
     sms_otp_exp                           = 300
     sms_otp_length                        = 6
+    # Puts businesses and permissions in every token (B04). Needs migration 20261212191500 first.
+    hook_custom_access_token_enabled = true
+    hook_custom_access_token_uri     = "pg-functions://postgres/identity/custom_access_token_hook"
   })
 
   api = jsonencode({
