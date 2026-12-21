@@ -158,6 +158,10 @@
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both
+- Past members (B305): `identity.past_members` (`jovi_api`, `team.erase` live) lists people whose
+  newest membership ended by leaving: an erase of a live membership ends it at its own
+  `erased_at`, so that equality marks it erased-not-left. Jobs through the door
+  `jobs.tech_job_counts` (any status, granted to no one)
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

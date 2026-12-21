@@ -6,6 +6,7 @@ import {
   getBusinessSplit,
   listInvites,
   listMembers,
+  listPastMembers,
   searchJobs,
   setMemberPercent,
   valueOrThrow,
@@ -29,6 +30,17 @@ export const membersQuery = (businessId: string) => ({
   queryFn: () => readMembers(businessId),
   staleTime: 0,
   // Names and phones leave memory with the page.
+  gcTime: 0,
+});
+
+export const readPastMembers = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listPastMembers, { query: { businessId } }));
+
+/** Techs who left on their own (B305): read on every open, as the members. */
+export const pastMembersQuery = (businessId: string) => ({
+  queryKey: [...teamKey(businessId), "past"] as const,
+  queryFn: () => readPastMembers(businessId),
+  staleTime: 0,
   gcTime: 0,
 });
 

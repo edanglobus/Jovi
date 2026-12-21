@@ -13,14 +13,20 @@ import {
 
 const savedRow = (key: string, typed: Partial<RowText> = {}): JobTypeRow => ({
   key,
-  typed: { name: "Lockout", min: "95", max: "150", ...typed },
-  saved: { id: key, name: "Lockout", priceMinCents: 9500, priceMaxCents: 15000 },
+  typed: { name: "Lockout", min: "95", max: "150", share: "", ...typed },
+  saved: {
+    id: key,
+    name: "Lockout",
+    priceMinCents: 9500,
+    priceMaxCents: 15000,
+    techPercent: null,
+  },
   addKey: "",
 });
 
 const newRow = (key: string, typed: Partial<RowText> = {}): JobTypeRow => ({
   key,
-  typed: { name: "", min: "", max: "", ...typed },
+  typed: { name: "", min: "", max: "", share: "", ...typed },
   saved: null,
   addKey: `add-${key}`,
 });

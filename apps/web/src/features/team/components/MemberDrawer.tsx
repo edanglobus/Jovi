@@ -166,7 +166,15 @@ export function MemberDrawer({ view }: { view: MemberView }) {
         </div>
       </Drawer>
       {view.confirm.open ? <TurnOffDialog view={view} name={name} /> : null}
-      {view.erase.open ? <EraseDialog view={view} name={name} /> : null}
+      {view.erase.open ? (
+        <EraseDialog
+          name={name}
+          busy={view.busy}
+          failed={view.erase.failed}
+          onKeep={view.onKeepData}
+          onConfirm={view.onConfirmErase}
+        />
+      ) : null}
     </>
   );
 }

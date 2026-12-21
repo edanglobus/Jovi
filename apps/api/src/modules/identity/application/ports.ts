@@ -11,6 +11,7 @@ import type {
   Member,
   MemberPercent,
   MyBusiness,
+  PastMember,
   PendingInvite,
   TeamMember,
   TradePack,
@@ -161,6 +162,8 @@ export interface MembersRepo {
   erase(userId: string, businessId: string, memberId: string): Promise<EraseMemberOutcome>;
   /** Active and disabled members of the business, in team list order. */
   list(userId: string, businessId: string): Promise<TeamMember[]>;
+  /** Techs who left on their own, newest left first, erased ones without name or phone. */
+  listPast(userId: string, businessId: string): Promise<PastMember[]>;
 }
 
 export type SetMemberPercentOutcome =

@@ -105,6 +105,16 @@ export const en = {
   "setUpJobTypes.minAboveMax": "The lowest price must not be above the highest.",
   "setUpJobTypes.full": "This business already has the most job types it can have.",
   "setUpJobTypes.failed": "We couldn't save your job types. Try again.",
+  // B300: the owner's Tech share column.
+  "setUpJobTypes.share": "Tech share (optional)",
+  "setUpJobTypes.shareLabel": "Tech share",
+  "setUpJobTypes.shareEmpty": "Tech's own",
+  "setUpJobTypes.clear": "Clear",
+  "setUpJobTypes.shareInvalid": "Whole percent, 0 to 100",
+  "setUpJobTypes.shareInfo":
+    "Tech share is optional. Empty means each tech's own share, or the business default ({percent}). Clear empties it. A single job can still get its own share.",
+  "setUpJobTypes.shareInfoNoDefault":
+    "Tech share is optional. Empty means each tech's own share, or the business default. Clear empties it. A single job can still get its own share.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
   "usePhoneApp.title": "Use the Jovi phone app",
@@ -1010,6 +1020,17 @@ export const en = {
   "team.erase.started": "{name} has a job on the way or arrived. Take it back first, then erase.",
   "team.erase.protected": "This person's data can't be erased.",
   "team.erase.failed": "The data wasn't erased. Try again.",
+  // Past members (B305, design 254:13008): techs who left on their own, owner only.
+  "team.past.title": "Past members",
+  "team.past.sub": "People who left the business on their own. Their past jobs and money stay.",
+  "team.past.column.person": "Person",
+  "team.past.column.left": "Left",
+  "team.past.column.stays": "What stays",
+  "team.past.left": "Left on their own, {date}",
+  "team.past.jobs": { one: "{count} job", other: "{count} jobs" },
+  "team.past.erasedJobs": "{jobs} · erased {date}",
+  "team.past.erase": "Erase data",
+  "team.past.erased": "Erased",
 
   // Settings (B295): the page and the Business details drawer with the Google review link.
   "settings.title": "Settings",

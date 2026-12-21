@@ -175,7 +175,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
   hides every row until Try again. Invite checks, `sendInvite` and `InviteLink` come from
-  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks
+  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks.
+  Past members (B305): with `team.erase`, `GET /v1/past-members` under `teamKey` (part of the
+  page state; not sent without it) shows a section under the team when not empty (words in
+  `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
+  (plain props) through `hooks/use-past-members.ts`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
