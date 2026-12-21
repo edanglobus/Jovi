@@ -66,22 +66,43 @@ grant execute on function files.stale_files(uuid, integer) to jovi_api;
 -- Marks logo rows of the business whose file the cleanup removed: only rows the stale rule
 -- above still answers (never a ready or fresh one, nor another business's). An abandoned
 -- pending row also ends as removed, so a late finish answers not_found. Answers the count.
+-- The audit trigger on this table covers only insert and delete, so each changed row is
+-- recorded here, like remove_logo: status and time only, never the file name or path. No actor
+-- (the nightly job runs as the system).
 create function files.mark_logos_removed(business uuid, ids uuid[])
 returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
-  marked integer;
+  marked integer := 0;
+  changed record;
 begin
-  update files.business_logos l
-     set file_removed_at = now(),
-         status = case when l.status = 'pending' then 'removed' else l.status end,
-         ended_at = coalesce(l.ended_at, now())
-   where l.business_id = mark_logos_removed.business
-     and l.id = any (mark_logos_removed.ids)
-     and l.file_removed_at is null
-     and ((l.status in ('replaced', 'removed') and l.ended_at < now() - interval '1 day')
-          or (l.status = 'pending' and l.created_at < now() - interval '1 day'));
-  get diagnostics marked = row_count;
+  for changed in
+    with old as (
+      select l.id, l.status
+        from files.business_logos l
+       where l.business_id = mark_logos_removed.business
+         and l.id = any (mark_logos_removed.ids)
+         and l.file_removed_at is null
+         and ((l.status in ('replaced', 'removed') and l.ended_at < now() - interval '1 day')
+              or (l.status = 'pending' and l.created_at < now() - interval '1 day'))
+         for update of l
+    )
+    update files.business_logos l
+       set file_removed_at = now(),
+           status = case when l.status = 'pending' then 'removed' else l.status end,
+           ended_at = coalesce(l.ended_at, now())
+      from old
+     where l.id = old.id
+    returning l.id, old.status as status_before, l.status as status_after, l.file_removed_at
+  loop
+    perform audit.record(mark_logos_removed.business, null, 'files.logo.file_removed',
+                         'files.business_logos', changed.id,
+                         jsonb_build_object('status', changed.status_before),
+                         jsonb_build_object('status', changed.status_after,
+                                            'file_removed_at', changed.file_removed_at),
+                         null);
+    marked := marked + 1;
+  end loop;
   return marked;
 end
 $$;

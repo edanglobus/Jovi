@@ -1,9 +1,9 @@
 // Supabase Storage adapter of the storage port (B170). Signs with the caller's own access token
 // and the publishable key, so Storage RLS checks each link live; no secret key here. The remover
-// (nightly cleanup only, B174), the logo reader (`logos` only, B318) and the writer (export queue handler only, `exports` bucket only,
-// B173, approved on #515) are separate adapters with the secret key. Tokens, keys, paths and
+// (nightly cleanup only, B174), the logo reader (`logos` only, B318) and the writer (export
+// queue handler only, `exports` bucket only, B173, approved on #515) are separate adapters with
+// the secret key. Tokens, keys, paths and
 // signed urls never go in a log or error: only the step and status do.
-import { ATTACHMENT_LINK_SECONDS } from "@jovi/shared";
 import { z } from "zod";
 import {
   type FileStorage,
@@ -157,11 +157,16 @@ export function createSupabaseStorageWriter(deps: SupabaseSecretKeyDeps): Storag
 
 /** The one bucket the logo reader may sign, and its longest link (ADR 0015, fourth use). */
 const READER_BUCKET = "logos";
-const MAX_SECONDS = ATTACHMENT_LINK_SECONDS;
+/** Its own cap, not the attachment one: a change there must not lengthen logo links. */
+const LOGO_LINK_MAX_SECONDS = 300;
+/** Only `<business_id>/<logo_id>`: two uuids, so no `..` or other folder can be signed. */
+const LOGO_PATH =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Signs short read links of business logos with the secret key (B318, Edan on #574). Given only
- * to the files module. Any other bucket or a longer link is refused before a call is made.
+ * to the files module. Any other bucket, a path not `<uuid>/<uuid>`, or a time not in 1..300 s
+ * is refused before a call is made.
  */
 export function createSupabaseLogoReader(
   deps: SupabaseSecretKeyDeps & { secretKey: string },
@@ -172,7 +177,13 @@ export function createSupabaseLogoReader(
     on: true,
     origin: new URL(deps.url).origin,
     async signRead({ bucket, path, seconds }): Promise<SignedLink> {
-      if (bucket !== READER_BUCKET || seconds > MAX_SECONDS) throw new StorageRefused("logo_read");
+      const fair =
+        bucket === READER_BUCKET &&
+        LOGO_PATH.test(path) &&
+        Number.isFinite(seconds) &&
+        seconds > 0 &&
+        seconds <= LOGO_LINK_MAX_SECONDS;
+      if (!fair) throw new StorageRefused("logo_read");
       const response = await answerOf("logo_read", () =>
         deps.fetch(`${storageUrl}/object/sign/${objectPath(bucket, path)}`, {
           method: "POST",
@@ -180,6 +191,7 @@ export function createSupabaseLogoReader(
           body: JSON.stringify({ expiresIn: seconds }),
         }),
       );
+      // A body that is not JSON becomes null, so it fails the parse as unavailable, not a throw.
       const parsed = readBody.safeParse(await response.json().catch(() => null));
       if (!parsed.success) throw new StorageUnavailable("logo_read", response.status);
       return {

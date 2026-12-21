@@ -651,6 +651,27 @@ describe("logo reader (LogoReader)", () => {
     },
   );
 
+  it.each([
+    ["zero seconds", "logos", LOGO_PATH, 0],
+    ["negative seconds", "logos", LOGO_PATH, -5],
+    ["not a number of seconds", "logos", LOGO_PATH, Number.NaN],
+    ["a path with no logo id", "logos", BUSINESS, 300],
+    ["a path one folder up", "logos", `${BUSINESS}/../${LOGO}`, 300],
+    ["a path with an extra part", "logos", `${LOGO_PATH}/x`, 300],
+    ["a path that is not two uuids", "logos", "abc/def", 300],
+    ["an empty bucket", "", LOGO_PATH, 300],
+  ] as const)(
+    "given the Supabase logo reader, when it is asked with %s, then it throws `StorageRefused` and no request is sent",
+    async (_case, bucket, path, seconds) => {
+      const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
+
+      const error = await failureOf(logos.signRead({ bucket, path, seconds }));
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
   it("given the Supabase logo reader, when its object is read, then it has only `on`, `origin` and `signRead` (no upload, put or remove), and every request it sends is a `POST` to `/storage/v1/object/sign/logos/...`", async () => {
     const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
 

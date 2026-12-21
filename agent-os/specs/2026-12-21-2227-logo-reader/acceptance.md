@@ -48,6 +48,7 @@ acceptance lines for the logo link, receipt page and emails hold once the reader
 - [ ] Given the `authenticated` or `service_role` role, when it calls `files.mark_logos_removed` or the new `files.stale_files`, then it is refused
 - [ ] Given logo ids of business B, when `files.mark_logos_removed` runs for business A, then no row of B changes
 - [ ] Given the `ready` logo, a logo replaced 1 hour ago and a pending one started 1 hour ago, when `files.mark_logos_removed` runs with their ids, then none of them change
+- [ ] Given `files.mark_logos_removed` changed 3 logo rows, then `audit.log` has one `files.logo.file_removed` row per changed row (status before and after, no file name or path), and none for rows it did not change
 - [ ] Given a member of business A, when they select `files.business_logos`, then `file_removed_at` changes nothing they see in the logo answers (`files.logo_of` answers as before)
 
 ## Out of scope

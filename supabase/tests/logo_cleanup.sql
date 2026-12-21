@@ -4,7 +4,7 @@
 -- Spec: agent-os/specs/2026-12-21-2227-logo-reader
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000318' || tag)::uuid
@@ -235,6 +235,21 @@ select is(
         pg_temp.logo_state(pg_temp.id('c4a'))],
   array['3', 'replaced:true:true', 'removed:true:true', 'removed:true:true'],
   'Given `remove` of logos succeeds, when `files.mark_logos_removed` runs, then each logo row gets `file_removed_at`, and an abandoned `pending` row also becomes `removed` with `ended_at`'
+);
+
+select is(
+  (select string_agg(right(row_id::text, 3) || ':' || coalesce(before ->> 'status', '') || '>'
+                     || coalesce(after ->> 'status', '') || ':'
+                     || (after ? 'file_removed_at')::text, ',' order by right(row_id::text, 3))
+     from audit.log
+    where table_name = 'files.business_logos'
+      and action = 'files.logo.file_removed'
+      and business_id = pg_temp.id('00a')
+      and actor_user_id is null
+      and (coalesce(before::text, '') || coalesce(after::text, '')) not like '%.png%'
+      and (coalesce(before::text, '') || coalesce(after::text, '')) not like '%/%'),
+  'c1a:replaced>replaced:true,c2a:removed>removed:true,c4a:pending>removed:true',
+  'Given `files.mark_logos_removed` changed 3 logo rows, then `audit.log` has one `files.logo.file_removed` row per changed row (status before and after, no file name or path), and none for rows it did not change'
 );
 
 select is(
