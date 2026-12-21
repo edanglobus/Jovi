@@ -44,8 +44,9 @@ Each line becomes one test with the same words. Tests are written before code. I
 
 ## Fail fast
 
-- [x] HW14. Given WEB_DIR and APP_ENV dev with no PUBLIC_API_URL, when config loads, then it fails
-      naming PUBLIC_API_URL
+- [x] HW14. Given no PUBLIC_API_URL, when GET `/config.json` through Cloud Run
+      (`x-forwarded-proto: https`), then the API url is the page's own origin and the API still
+      starts (a deploy that runs before the Terraform apply must not crash)
 - [x] HW15. Given WEB_DIR pointing at a folder with no `index.html`, when the web host is made,
       then it throws naming WEB_DIR
 
