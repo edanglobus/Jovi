@@ -789,3 +789,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [db] pgTAP fixtures can't read `identity.invites` as `jovi_api` -> look ids up as the owner into a temp table first, grant select on it, then switch role
 - 2026-12-21 [db] `join_invite` needs a live `identity.users` row (B38), so the db harness `signUp` makes one -> sign-up-shaped test helpers must match the real sign up (B132)
 - 2026-12-21 [api] adding a field to a contract schema breaks every `satisfies <Type>` fixture and red tests miss some -> grep for an existing field of the schema to find all fixtures
+- 2026-12-21 [web] the count and the instant export are two reads, so a list can grow past 2,000 between them -> treat the instant 422 `export_too_large` of a job list as "queue it", never as a banner (B312)
+- 2026-12-21 [db] a pgTAP count by primary key can never fail -> count by what the line protects (live users by login phone; 20261219183100 dropped the unique phone index) (B313)
+- 2026-12-21 [db] local pgTAP setup needs `apt-get update` before installing postgresql-16-pgtap
