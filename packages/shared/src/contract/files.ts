@@ -189,4 +189,5 @@ export const fileRoutes = [
   finishAttachmentUpload,
   getAttachmentLink,
   listJobAttachments,
+  getJobClosePhoto,
 ] as const;

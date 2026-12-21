@@ -21,6 +21,7 @@ import {
   monthBounds,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { pastJobRoute } from "../past-job";
 import type { ShareDevice } from "../shell";
 
 export interface HistoryFilters {
@@ -288,3 +289,12 @@ export const historyBusiness = (businesses: BusinessActions): string | null =>
 /** The route param: a yyyy-mm month, or null for the business's current month. */
 export const monthParam = (value: string | string[] | undefined): string | null =>
   typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : null;
+
+/**
+ * B314: a done row opens Past job when the person has `job.view_all` in the job's business
+ * (display only; the API checks). Canceled rows and techs open nothing.
+ */
+export const historyRowRoute = (item: JobListItem, businesses: BusinessActions) =>
+  item.status === "done" && businesses[item.businessId]?.includes("job.view_all")
+    ? pastJobRoute(item.id, item.businessId)
+    : null;

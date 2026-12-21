@@ -367,6 +367,16 @@ export const en = {
   "jobs.drawer.tech": "Technician",
   "jobs.drawer.payment": "Payment",
   "jobs.drawer.closed": "Closed {time}",
+  // Close photo card and full size (B314, designs 269:13625, 269:13899, phone 268:9584).
+  "jobs.closePhoto.title": "Close photo",
+  "jobs.closePhoto.takenBy": "Taken by {name} at close · {time}",
+  "jobs.closePhoto.taken": "Taken at close · {time}",
+  "jobs.closePhoto.hint": "Click to open full size",
+  "jobs.closePhoto.failed": "Photo didn't load",
+  "jobs.closePhoto.retry": "Try again",
+  "jobs.closePhoto.close": "Close",
+  "jobs.closePhoto.caption": "Close photo · {name} · {when} · Esc to close",
+  "jobs.closePhoto.captionNoName": "Close photo · {when} · Esc to close",
   // Job detail in the drawer (B157, design jobs-and-customers 71:1934).
   "jobs.detail.contact": "{name} · {phone}",
   "jobs.detail.noAccess": "No access to customer details",

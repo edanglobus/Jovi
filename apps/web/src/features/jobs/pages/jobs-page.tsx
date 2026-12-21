@@ -21,6 +21,7 @@ import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
 import type { JobDetailView } from "../hooks/use-job-detail";
@@ -64,6 +65,8 @@ type PanelProps = {
   cancel?: CancelView;
   /** B273: Edit job (display only with `job.create`). */
   edit?: EditJobView;
+  /** B314: the open done job's close photo. */
+  closePhoto?: ClosePhotoView;
   userId?: string | null;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
@@ -197,6 +200,7 @@ export function JobsPanel(props: PanelProps) {
         canCancel={props.canCancel ?? false}
         cancel={props.cancel}
         edit={props.edit}
+        closePhoto={props.closePhoto}
         userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}

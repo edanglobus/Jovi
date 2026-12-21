@@ -1,5 +1,5 @@
-// Postgres side of FilesRepo: files.start_upload, finish_upload, read_target and job_attachments
-// (migrations 20261215103200, B170, and 20261215174100, B202). Each runs as the caller; the
+// Postgres side of FilesRepo: files.start_upload, finish_upload, read_target, job_attachments
+// (migrations 20261215103200, B170, and 20261215174100, B202) and close_photo (B314). Each runs as the caller; the
 // functions check rights live.
 import { type Attachment, attachmentKinds } from "@jovi/shared";
 import { z } from "zod";
@@ -9,7 +9,13 @@ import {
   MAX_PENDING_PER_USER,
   PENDING_COUNT_HOURS,
 } from "../../application/limits";
-import type { FilesRepo, FinishAnswer, JobFilesAnswer, StartAnswer } from "../../application/ports";
+import type {
+  ClosePhotoAnswer,
+  FilesRepo,
+  FinishAnswer,
+  JobFilesAnswer,
+  StartAnswer,
+} from "../../application/ports";
 
 const attachmentFields = {
   id: z.uuid(),
@@ -65,6 +71,29 @@ const listAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
 ]);
 
+const closePhotoAnswer = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("found"),
+      id: z.uuid(),
+      bucket: z.string(),
+      path: z.string(),
+      created_at: utcTime,
+      taker_name: z.string().nullable(),
+    })
+    .transform(
+      (p): ClosePhotoAnswer => ({
+        id: p.id,
+        bucket: p.bucket,
+        path: p.path,
+        takenAt: p.created_at,
+        takenBy: p.taker_name,
+      }),
+    ),
+  z.object({ outcome: z.literal("none") }).transform((): ClosePhotoAnswer => "none"),
+  z.object({ outcome: z.literal("not_found") }).transform((): ClosePhotoAnswer => null),
+]);
+
 export function createFilesRepo(db: Db): FilesRepo {
   const answer = <T>(userId: string, text: string, params: unknown[], schema: z.ZodType<T>) =>
     db.asCaller(userId, async (query) => {
@@ -110,6 +139,13 @@ export function createFilesRepo(db: Db): FilesRepo {
         "select files.job_attachments($1, $2, $3, $4, $5) as answer",
         [r.businessId, r.jobId, r.after?.at ?? null, r.after?.id ?? null, r.rows],
         listAnswer,
+      ),
+    closePhoto: (userId, businessId, jobId) =>
+      answer(
+        userId,
+        "select files.close_photo($1, $2) as answer",
+        [businessId, jobId],
+        closePhotoAnswer,
       ),
   };
 }

@@ -34,7 +34,7 @@ export {
 // Calendar assign (B147): the Tech busy check.
 export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
-export { drawerKeyDown } from "./drawer";
+export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Icon, type IconName } from "./Icon";

@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base and 2026-12-15-1600-upload-limits (B202).
+// Spec: agent-os/specs/2026-12-15-1030-storage-base, 2026-12-15-1600-upload-limits (B202) and
+// 2026-12-21-0631-close-photo-view (B314: the close photo of a done job).
 // The buckets, and the files routes on a real Postgres with the fake Storage: rows, live rights
 // (jobs.file_access), what Storage saved, the pending cap.
 import { randomUUID } from "node:crypto";
@@ -699,5 +700,271 @@ describe("storage buckets", () => {
 
     expect(bucketInsert).toMatch(/on conflict \(id\) do update/);
     expect(await readBuckets()).toEqual(before);
+  });
+});
+
+// B314: the close photo of a done job (its newest ready photo), with a fresh short link.
+const closePhoto = (s: Shop, who: Person, jobId: string, businessId = s.businessId) =>
+  send(s.app, who.bearer, "GET", `/v1/jobs/${jobId}/close-photo?businessId=${businessId}`);
+
+interface ClosePhotoAnswer {
+  photo: {
+    attachmentId: string;
+    url: string;
+    expiresAt: string;
+    takenAt: string;
+    takenBy: string | null;
+  } | null;
+}
+
+/** A done job of Ann's with one ready photo she added before the close; gives both ids. */
+async function doneJobWithPhoto(s: Shop) {
+  const jobId = await job(s, s.ann);
+  const photoId = await finishedPhoto(s, s.ann, jobId);
+  await moveJob(jobId, "done");
+  return { jobId, photoId };
+}
+
+async function createdAtOf(id: string) {
+  const [row] = await db.admin<{ created_at: Date }[]>`
+    select created_at from files.attachments where id = ${id}`;
+  return row?.created_at;
+}
+
+/** A member of the shop with its own role holding `actions` (no owner keys). */
+async function officePerson(s: Shop, key: string, actions: string[]): Promise<Person> {
+  const office = await person();
+  await db.admin`
+    insert into identity.users (id, phone, name)
+    select id, '+' || phone, ${key} from auth.users where id = ${office.userId}
+    on conflict (id) do nothing`;
+  const roleId = randomUUID();
+  await db.admin`
+    insert into identity.roles (id, business_id, key, name)
+    values (${roleId}, ${s.businessId}, ${key}, ${key})`;
+  for (const action of actions) {
+    await db.admin`
+      insert into identity.role_permissions (business_id, role_id, permission_key)
+      values (${s.businessId}, ${roleId}, ${action})`;
+  }
+  await db.admin`
+    insert into identity.memberships (business_id, user_id, role_id, active)
+    values (${s.businessId}, ${office.userId}, ${roleId}, true)`;
+  return { ...office, bearer: (await db.tokenFor(office.userId)).bearer };
+}
+
+async function expectNotFound(responses: Response[]) {
+  for (const response of responses) {
+    expect(response.status, await response.clone().text()).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
+  }
+}
+
+describe("close photo (B314)", () => {
+  it("Given a done job with a ready close photo, when the owner asks for its close photo, then the answer is 200 with the attachment id, a signed url, `expiresAt` 300 s ahead, `takenAt` and the tech's name in `takenBy`", async () => {
+    const s = await shop();
+    const { jobId, photoId } = await doneJobWithPhoto(s);
+    const before = Date.now();
+
+    const response = await closePhoto(s, s.olive, jobId);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { photo: answer } = (await response.json()) as ClosePhotoAnswer;
+    const path = `${s.businessId}/${jobId}/${photoId}`;
+    expect(answer?.attachmentId).toBe(photoId);
+    expect(new URL(answer?.url ?? "").pathname).toContain(`/job-media/${path}`);
+    const lasts = new Date(answer?.expiresAt ?? 0).getTime() - before;
+    expect(lasts).toBeGreaterThan(295_000);
+    expect(lasts).toBeLessThanOrEqual(305_000);
+    expect(new Date(answer?.takenAt ?? 0).getTime()).toBe((await createdAtOf(photoId))?.getTime());
+    expect(answer?.takenBy).toBe("Ann");
+    expect(s.storage.calls.at(-1)).toEqual(
+      expect.objectContaining({ op: "signRead", bucket: "job-media", path, seconds: 300 }),
+    );
+  });
+
+  it("Given a done job with no photo, when the owner asks, then the answer is 200 with `photo: null`", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    await moveJob(jobId, "done");
+    const signsBefore = s.storage.calls.length;
+
+    const response = await closePhoto(s, s.olive, jobId);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ photo: null });
+    expect(s.storage.calls).toHaveLength(signsBefore);
+  });
+
+  it("Given a job whose only photo is still pending (never finished) or deleted, when the owner asks, then the answer is 200 with `photo: null`", async () => {
+    const s = await shop();
+    const pendingJob = await job(s, s.ann);
+    await start(s, s.ann, photo(s, pendingJob));
+    await moveJob(pendingJob, "done");
+    const deletedJob = await job(s, s.ann);
+    const deleted = await finishedPhoto(s, s.ann, deletedJob);
+    await db.admin`update files.attachments set deleted_at = now() where id = ${deleted}`;
+    await moveJob(deletedJob, "done");
+
+    const answers = [
+      await closePhoto(s, s.olive, pendingJob),
+      await closePhoto(s, s.olive, deletedJob),
+    ];
+
+    for (const response of answers) {
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect(await response.json()).toEqual({ photo: null });
+    }
+  });
+
+  it("Given a job with two ready photos, when the owner asks, then the newest one is answered", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const older = await finishedPhoto(s, s.ann, jobId);
+    const newer = await finishedPhoto(s, s.ann, jobId);
+    await db.admin`
+      update files.attachments set created_at = now() - interval '1 hour' where id = ${older}`;
+    await moveJob(jobId, "done");
+
+    const response = await closePhoto(s, s.olive, jobId);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { photo: answer } = (await response.json()) as ClosePhotoAnswer;
+    expect(answer?.attachmentId).toBe(newer);
+  });
+
+  it("Given a job with a ready receipt file and no photo, when the owner asks, then the answer is 200 with `photo: null`", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const receipt = photo(s, jobId, { kind: "receipt", mimeType: "application/pdf" });
+    const started = await start(s, s.ann, receipt);
+    expect(started.status, await started.clone().text()).toBe(201);
+    await putInStorage(
+      "receipts",
+      `${s.businessId}/${jobId}/${receipt.id}`,
+      90_000,
+      "application/pdf",
+    );
+    const finished = await finish(s, s.ann, receipt.id);
+    expect(finished.status, await finished.clone().text()).toBe(200);
+    await moveJob(jobId, "done");
+
+    const response = await closePhoto(s, s.olive, jobId);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ photo: null });
+  });
+
+  it("Given the tech who took the photo is no longer a member, when the owner asks, then `takenBy` is null and the photo is still answered", async () => {
+    const s = await shop();
+    const { jobId, photoId } = await doneJobWithPhoto(s);
+    await db.admin`
+      insert into identity.erased_members (business_id, user_id, erased_at)
+      values (${s.businessId}, ${s.ann.userId}, now())`;
+
+    const response = await closePhoto(s, s.olive, jobId);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { photo: answer } = (await response.json()) as ClosePhotoAnswer;
+    expect(answer?.attachmentId).toBe(photoId);
+    expect(answer?.url).toEqual(expect.any(String));
+    expect(answer?.takenBy).toBeNull();
+  });
+
+  it("Given the same photo, when the owner asks twice, then each answer carries a newly signed link", async () => {
+    const s = await shop();
+    const { jobId } = await doneJobWithPhoto(s);
+
+    const first = (await (await closePhoto(s, s.olive, jobId)).json()) as ClosePhotoAnswer;
+    const second = (await (await closePhoto(s, s.olive, jobId)).json()) as ClosePhotoAnswer;
+
+    expect(first.photo?.url).toEqual(expect.any(String));
+    expect(second.photo?.url).toEqual(expect.any(String));
+    expect(second.photo?.url).not.toBe(first.photo?.url);
+  });
+});
+
+describe("close photo permissions (B314)", () => {
+  it("Given an owner of business A, when they ask for a close photo of a business B job, then the answer is 404 `not_found`", async () => {
+    const a = await shop();
+    const b = await shop();
+    const { jobId: jobOfB } = await doneJobWithPhoto(b);
+    const { jobId: jobOfA } = await doneJobWithPhoto(a);
+    const own = await closePhoto(a, a.olive, jobOfA);
+    const signsBefore = a.storage.calls.length;
+
+    const answers = [
+      await closePhoto(a, a.olive, jobOfB, b.businessId),
+      await closePhoto(a, a.olive, jobOfB),
+    ];
+
+    // Her own job answers 200, so the 404s are the business check.
+    expect(own.status, await own.clone().text()).toBe(200);
+    await expectNotFound(answers);
+    expect(a.storage.calls).toHaveLength(signsBefore);
+  });
+
+  it("Given the tech who closed the job, when they ask for its close photo after the close, then the answer is 404 `not_found` (B170: a tech reads files only of an active own job)", async () => {
+    const s = await shop();
+    const { jobId } = await doneJobWithPhoto(s);
+    const owner = await closePhoto(s, s.olive, jobId);
+    const signsBefore = s.storage.calls.length;
+
+    const response = await closePhoto(s, s.ann, jobId);
+
+    expect(owner.status, await owner.clone().text()).toBe(200);
+    await expectNotFound([response]);
+    expect(s.storage.calls).toHaveLength(signsBefore);
+  });
+
+  it("Given a tech, when they ask for the close photo of another tech's job, then the answer is 404 `not_found`", async () => {
+    const s = await shop();
+    const active = await job(s, s.ann);
+    await finishedPhoto(s, s.ann, active);
+    const { jobId: done } = await doneJobWithPhoto(s);
+    const owner = await closePhoto(s, s.olive, active);
+    const signsBefore = s.storage.calls.length;
+
+    const answers = [await closePhoto(s, s.al, active), await closePhoto(s, s.al, done)];
+
+    expect(owner.status, await owner.clone().text()).toBe(200);
+    await expectNotFound(answers);
+    expect(s.storage.calls).toHaveLength(signsBefore);
+  });
+
+  it("Given a member whose `job.view_all` was turned off after the token was issued, when they ask, then the answer is 404 `not_found` (checked live)", async () => {
+    const s = await shop();
+    const { jobId } = await doneJobWithPhoto(s);
+    const office = await officePerson(s, "office", ["job.view_all"]);
+    const allowed = await closePhoto(s, office, jobId);
+    await db.admin`
+      delete from identity.role_permissions
+       where business_id = ${s.businessId} and permission_key = 'job.view_all'
+         and role_id = (select role_id from identity.memberships
+                         where business_id = ${s.businessId} and user_id = ${office.userId})`;
+    const signsBefore = s.storage.calls.length;
+
+    const response = await closePhoto(s, office, jobId);
+
+    expect(allowed.status, await allowed.clone().text()).toBe(200);
+    await expectNotFound([response]);
+    expect(s.storage.calls).toHaveLength(signsBefore);
+  });
+
+  it("Given no such job, or a deleted job, when the owner asks, then the answer is 404 `not_found`", async () => {
+    const s = await shop();
+    const { jobId } = await doneJobWithPhoto(s);
+    const before = await closePhoto(s, s.olive, jobId);
+    await db.admin`update jobs.jobs set deleted_at = now() where id = ${jobId}`;
+    const signsBefore = s.storage.calls.length;
+
+    const answers = [
+      await closePhoto(s, s.olive, randomUUID()),
+      await closePhoto(s, s.olive, jobId),
+    ];
+
+    expect(before.status, await before.clone().text()).toBe(200);
+    await expectNotFound(answers);
+    expect(s.storage.calls).toHaveLength(signsBefore);
   });
 });
