@@ -13,11 +13,14 @@ system fonts. Research: `agent-os/specs/2026-12-22-0100-ui-shift-v4/research.md`
 
 ## Decision
 
-- **Design v4** in Figma, page "08 New look · v4": cool gray neutrals, one Jovi blue
-  (`#155EEF`) for the main action, links, focus and the active tab, soft status badges, Inter on
-  both apps (tight tracking on titles, tabular numbers for money), Lucide icons, radius 8 for
-  controls, 12 for web cards, 16 for phone cards and sheets, capsule buttons on the phone, glass
-  only for the phone tab bar and action bars
+- **Design v4, Ledger look (v4.4)** in Figma, page "08 New look · v4": warm paper page, white
+  cards with crisp 1 px warm lines, deep ink navy (`#0E1B2B`) for text and the main action, Jovi
+  blue (`#155EEF`) only for logo, links and focus, evergreen (`#0B7A55`) only for money earned,
+  statuses as dot + text, Inter on both apps (tight tracking on titles, tabular numbers for
+  money), Lucide icons, pill buttons, radius 12 for web cards, 16 for phone cards and sheets, no
+  glass, gradients or glow. Motion: springs, press feedback, meaningful haptics, reduced-motion
+  fallback. Edan chose it over glass and plain-blue variants on 2026-12-22 (finance apps earn
+  trust with few colors that each mean something)
 - **Tokens first**: one source (`@jovi/tokens`, DTCG JSON) generates the web CSS (Tailwind v4
   `@theme` and CSS variables) and `tokens.ts` for the phone. Screens use semantic tokens only
 - **Web**: Tailwind v4 + shadcn/ui on Base UI, restyled to v4, TanStack Table for tables
