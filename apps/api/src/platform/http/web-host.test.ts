@@ -231,11 +231,18 @@ describe("config for the web", () => {
 });
 
 describe("fail fast", () => {
-  it("HW14. Given WEB_DIR and APP_ENV dev with no PUBLIC_API_URL, when config loads, then it fails naming PUBLIC_API_URL", () => {
+  it("HW14. Given no PUBLIC_API_URL, when GET /config.json through Cloud Run (x-forwarded-proto https), then the API url is the page's own origin and the API still starts", async () => {
     const { PUBLIC_API_URL: _, ...rest } = devEnv;
+    const app = appWith({ ...rest, WEB_DIR: webDir });
 
-    expect(() => loadConfig({ ...rest, WEB_DIR: "/app/web" })).toThrow(/PUBLIC_API_URL/);
-    expect(loadConfig({ ...rest, APP_ENV: "local", WEB_DIR: "/app/web" }).WEB_DIR).toBe("/app/web");
+    const body = (await (
+      await app.request("http://jovi.example.run.app/config.json", {
+        headers: { "x-forwarded-proto": "https" },
+      })
+    ).json()) as Record<string, string>;
+
+    expect(body.EXPO_PUBLIC_API_URL).toBe("https://jovi.example.run.app");
+    expect(() => parseAppConfig(body)).not.toThrow();
   });
 
   it("HW15. Given WEB_DIR pointing at a folder with no index.html, when the web host is made, then it throws naming WEB_DIR", () => {

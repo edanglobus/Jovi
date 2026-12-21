@@ -98,6 +98,18 @@ function readBody(full: string): FileBody {
   return body;
 }
 
+/**
+ * The web calls the API on its own origin (ADR 0021). Without PUBLIC_API_URL that origin is the
+ * page's: Cloud Run sends x-forwarded-proto https. A forged Host only changes the forger's answer.
+ */
+function withApiUrl(config: Record<string, string>, c: Context<AppEnv>): Record<string, string> {
+  if (config.EXPO_PUBLIC_API_URL) return config;
+  const url = new URL(c.req.url);
+  const proto = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (proto === "https" || proto === "http") url.protocol = `${proto}:`;
+  return { ...config, EXPO_PUBLIC_API_URL: url.origin };
+}
+
 /** Reads the build once; throws naming WEB_DIR when the folder holds no build (fail fast). */
 export function createWebHost(options: WebHostOptions): WebHost {
   const root = resolve(options.dir);
@@ -106,7 +118,6 @@ export function createWebHost(options: WebHostOptions): WebHost {
     throw new Error("WEB_DIR has no index.html. Check the web build is in the image");
   }
   const policy = securityPolicy(options.publicConfig.EXPO_PUBLIC_SUPABASE_URL);
-  const configBody = JSON.stringify(options.publicConfig);
   // The build never changes while the image runs: read and zip every file once, so a request
   // never touches the disk and an unknown path adds nothing to memory.
   const files = new Map<string, FileBody>();
@@ -152,7 +163,7 @@ export function createWebHost(options: WebHostOptions): WebHost {
         c.header("Cache-Control", "no-store");
         c.header("X-Content-Type-Options", "nosniff");
         c.header("Content-Type", "application/json; charset=utf-8");
-        return c.body(configBody);
+        return c.body(JSON.stringify(withApiUrl(options.publicConfig, c)));
       });
       // Added after every API route, so those always match first.
       app.get("*", (c) => {

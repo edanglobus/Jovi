@@ -793,3 +793,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [db] a pgTAP count by primary key can never fail -> count by what the line protects (live users by login phone; 20261219183100 dropped the unique phone index) (B313)
 - 2026-12-21 [db] local pgTAP setup needs `apt-get update` before installing postgresql-16-pgtap
 - 2026-12-21 [infra] the hosted web needs the `__Host-` session cookie and `/v1` on its own origin, and the API sends no CORS -> the API image serves the web build and answers `/config.json` from its env (ADR 0021); a public value only GitHub env vars hold can be read from a past workflow log's `env:` block (B107)
+- 2026-12-21 [infra] Terraform changing Cloud Run env makes a new revision of the running image, and Cloud Run checks the caller may read it -> the tf-apply SA needs reader on the shared registry (bootstrap); and a deploy can land before its Terraform apply, so new required env must not crash startup (B107)

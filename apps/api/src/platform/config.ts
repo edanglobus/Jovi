@@ -91,13 +91,6 @@ const configSchema = configFields.superRefine((config, ctx) => {
         ctx.addIssue({ code: "custom", path: [key], message: "Required with supabase" });
     }
   }
-  // The hosted web's API base is its own origin, so it needs the public URL (B107).
-  if (config.WEB_DIR && config.APP_ENV !== "local" && !config.PUBLIC_API_URL)
-    ctx.addIssue({
-      code: "custom",
-      path: ["PUBLIC_API_URL"],
-      message: "Required with WEB_DIR outside local",
-    });
   if (config.EMAIL_PROVIDER !== "resend") return;
   for (const key of [
     "EMAIL_API_KEY",
