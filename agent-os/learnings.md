@@ -777,3 +777,15 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [mobile] adding a method to a shell port broke every test fake typed as the whole port -> take `Pick<Port, ...>` of only the methods a function uses
 - 2026-12-21 [ui] a new `@jovi/ui` story variant changes its visual baseline -> plan one extra CI round and take the CI `*-actual.png` as the baseline
 - 2026-12-21 [testing] the B294 DB test used a fixed business zone and failed CI `db` every day from 19:00 Chicago (01:00 UTC) to local midnight -> a test that plans by local time picks its zone from the current time, or passes a fixed clock (#555)
+- 2026-12-21 [agents] the pre-push hook refuses a red-tests-only push, so test-writer's commit stays local -> the build phase builds on the local red commit (no reset to origin) and pushes red plus green together
+- 2026-12-21 [analytics] instant and queued exports share `jobsExportFile` -> `max` is a required parameter (instant `EXPORT_INSTANT_MAX_JOBS`, queue `EXPORT_MAX_JOBS`) so no caller gets a limit by default
+- 2026-12-21 [mobile/tests] a "switches business" test that only sends under A proves nothing -> rewrite the saved list so entries name B while bodies name A, then check the round sends nothing (fails without `sameBusiness`)
+- 2026-12-21 [deps] `pnpm install` with pnpm 10.28.0 here drops every `libc:` line in `pnpm-lock.yaml` -> after adding one package, restore pre-develop's lockfile, add only that package's entries, check with `pnpm install --frozen-lockfile`
+- 2026-12-21 [mobile] the picker's raw cache copy may hold GPS EXIF and `PhotoDevice.remove` won't touch it -> `PhotoPicker.discard` deletes it after keeping
+- 2026-12-21 [mobile] a hook's unmount cleanup sees only the state before an async pick finished -> track `shown` in a ref and clean the pick's result when the screen is gone
+- 2026-12-21 [mobile] Biome cognitive complexity (max 15) trips on screens with many steps -> put a step's extra UI inside its step component, not as more ternaries in the screen
+- 2026-12-21 [mobile] a file guard reading `>\s*[A-Za-z][^<{]*<` as raw JSX text trips on inline arrows like `onPress={() => router.back()}` -> use block-body handlers in guarded screens
+- 2026-12-21 [git] a pre-push `verify:changed` can fail once and pass on a plain retry -> retry once before hunting for a cause; never `--no-verify`
+- 2026-12-21 [db] pgTAP fixtures can't read `identity.invites` as `jovi_api` -> look ids up as the owner into a temp table first, grant select on it, then switch role
+- 2026-12-21 [db] `join_invite` needs a live `identity.users` row (B38), so the db harness `signUp` makes one -> sign-up-shaped test helpers must match the real sign up (B132)
+- 2026-12-21 [api] adding a field to a contract schema breaks every `satisfies <Type>` fixture and red tests miss some -> grep for an existing field of the schema to find all fixtures
