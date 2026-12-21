@@ -111,8 +111,8 @@ export interface AppDeps {
   /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
   storageRemover?: StorageRemover;
   /**
-   * Not set: off, so no logo links are made and customers see the initials (B148). The real
-   * reader waits for the credential choice (issue #574).
+   * Not set: off, so no logo links are made and customers see the initials (B148). server.ts
+   * passes the secret-key reader (B318); only the files module gets it.
    */
   logoReader?: LogoReader;
   /** Not set: the fake. The secret-key writer, given only to the export queue handler (B173). */

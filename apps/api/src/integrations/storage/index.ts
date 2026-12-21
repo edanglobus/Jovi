@@ -1,9 +1,10 @@
 // Public API of the storage integration (B170). Pick the adapter from config, nowhere else.
 import type { Config } from "../../platform/config";
 import { createFakeFileStorage, createFakeLogoReader } from "./fake";
-import type { FileStorage, StorageRemover, StorageWriter } from "./port";
+import type { FileStorage, LogoReader, StorageRemover, StorageWriter } from "./port";
 import {
   createSupabaseFileStorage,
+  createSupabaseLogoReader,
   createSupabaseStorageRemover,
   createSupabaseStorageWriter,
 } from "./supabase";
@@ -84,6 +85,25 @@ export function createStorageWriter(
   return createSupabaseStorageWriter({
     url: config.SUPABASE_URL,
     secretKey: config.SUPABASE_SECRET_KEY,
+    fetch: deps.fetch ?? globalThis.fetch,
+  });
+}
+
+/**
+ * The logo reader with the secret key, for the files module only (B318, ADR 0015 fourth use).
+ * Supabase with an sb_secret_ key: the real reader. Anything else: off in every env, so
+ * customers see the initials, never a broken image. Never the legacy service_role JWT.
+ */
+export function createLogoReader(
+  config: Config,
+  deps: { fetch?: typeof globalThis.fetch } = {},
+): LogoReader {
+  const key = config.SUPABASE_SECRET_KEY;
+  if (config.STORAGE_PROVIDER !== "supabase" || !config.SUPABASE_URL) return createOffLogoReader();
+  if (!key?.startsWith("sb_secret_")) return createOffLogoReader();
+  return createSupabaseLogoReader({
+    url: config.SUPABASE_URL,
+    secretKey: key,
     fetch: deps.fetch ?? globalThis.fetch,
   });
 }

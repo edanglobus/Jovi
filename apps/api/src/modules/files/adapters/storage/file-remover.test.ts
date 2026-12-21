@@ -30,21 +30,25 @@ const exportFile: StaleFile = {
   bucket: "exports",
   path: `${BUSINESS}/report-1.csv`,
   attachmentId: null,
+  logoId: null,
 };
 const importFile: StaleFile = {
   bucket: "imports",
   path: `${BUSINESS}/sheet-1.csv`,
   attachmentId: null,
+  logoId: null,
 };
 const deletedPhoto: StaleFile = {
   bucket: "job-media",
   path: `${BUSINESS}/${JOB}/${PHOTO}`,
   attachmentId: PHOTO,
+  logoId: null,
 };
 const orphanPhoto: StaleFile = {
   bucket: "job-media",
   path: `${BUSINESS}/${JOB}/0193b6a0-7c00-7000-8000-0000000000f2`,
   attachmentId: null,
+  logoId: null,
 };
 
 /**
@@ -78,6 +82,10 @@ function fakeStaleFiles(files: StaleFile[], storage: FakeFileStorage) {
       marks.push({ businessId, ids: [...ids] });
       for (const id of ids) marked.add(id);
       return ids.length;
+    },
+    // No logo files in these B174 cases.
+    async markLogosRemoved() {
+      return 0;
     },
   };
   return { repo, lists, marks };
@@ -156,6 +164,7 @@ describe("files.clean_storage item", () => {
       bucket: "exports",
       path: `${BUSINESS}/report-${n}.csv`,
       attachmentId: null,
+      logoId: null,
     }));
     const { run, removes } = setup(files);
 
@@ -208,6 +217,7 @@ describe("files.clean_storage item", () => {
       bucket: "exports",
       path: `${BUSINESS}/report-${n}.csv`,
       attachmentId: null,
+      logoId: null,
     }));
     const controller = new AbortController();
     const { run, removes } = setup(files, () => controller.abort());
@@ -224,16 +234,19 @@ describe("files.clean_storage item", () => {
       bucket: "job-media",
       path: `${otherBusiness}/${JOB}/${PHOTO}`,
       attachmentId: PHOTO,
+      logoId: null,
     };
     const receipt: StaleFile = {
       bucket: "receipts",
       path: `${BUSINESS}/${JOB}/receipt-1`,
       attachmentId: null,
+      logoId: null,
     };
     const unknownBucket: StaleFile = {
       bucket: "avatars",
       path: `${BUSINESS}/me.png`,
       attachmentId: null,
+      logoId: null,
     };
     const { run, removes, stale, lines } = setup([foreign, receipt, unknownBucket, exportFile]);
 
@@ -252,6 +265,7 @@ describe("files.clean_storage item", () => {
       bucket: "receipts",
       path: `${BUSINESS}/${JOB}/${receiptId}`,
       attachmentId: receiptId,
+      logoId: null,
     };
     const { run, removes, stale } = setup([deletedReceipt]);
 
@@ -259,5 +273,121 @@ describe("files.clean_storage item", () => {
 
     expect(removes()).toEqual([{ op: "remove", bucket: "receipts", paths: [deletedReceipt.path] }]);
     expect(stale.marks).toEqual([{ businessId: BUSINESS, ids: [receiptId] }]);
+  });
+});
+
+// B318: logo files no one can reach any more (replaced, removed, abandoned uploads) are removed
+// from `logos` and their rows marked. Spec: agent-os/specs/2026-12-21-2227-logo-reader
+// Assumed doors: StaleFile gains `logoId`, StaleFiles gains `markLogosRemoved(businessId, ids)`.
+describe("files.clean_storage item: logos (B318)", () => {
+  type LogoFile = StaleFile & { logoId: string | null };
+  const OLD_LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
+  const GONE_LOGO = "0193b6a0-7c00-7000-8000-0000000000d2";
+  const PENDING_LOGO = "0193b6a0-7c00-7000-8000-0000000000d3";
+  const logoFile = (logoId: string | null, path = `${BUSINESS}/${logoId}`): LogoFile => ({
+    bucket: "logos",
+    path,
+    attachmentId: null,
+    logoId,
+  });
+
+  /** Like fakeStaleFiles, with logo rows: a logo leaves once it is marked. */
+  function logoSetup(files: LogoFile[], removeFails = false) {
+    const storage = createFakeFileStorage();
+    const markedLogos = new Set<string>();
+    const logoMarks: { businessId: string; ids: string[] }[] = [];
+    const marks: { businessId: string; ids: string[] }[] = [];
+    const repo = {
+      async list(_businessId: string, max: number) {
+        return files.filter((file) => !(file.logoId && markedLogos.has(file.logoId))).slice(0, max);
+      },
+      async markRemoved(businessId: string, ids: string[]) {
+        marks.push({ businessId, ids: [...ids] });
+        return ids.length;
+      },
+      async markLogosRemoved(businessId: string, ids: string[]) {
+        logoMarks.push({ businessId, ids: [...ids] });
+        for (const id of ids) markedLogos.add(id);
+        return ids.length;
+      },
+    };
+    const { logger, lines } = captureLogger();
+    if (removeFails) storage.fail = "unavailable";
+    const run = cleanStorage({
+      staleFiles: repo as unknown as StaleFiles,
+      storage: createFileRemover(storage),
+      logger,
+    });
+    const removes = () => storage.calls.flatMap((call) => (call.op === "remove" ? [call] : []));
+    return { run, storage, removes, logoMarks, marks, lines };
+  }
+
+  it("given stale logos, when the item runs, then the remover gets one `remove` for bucket `logos` with exactly their paths", async () => {
+    const files = [logoFile(OLD_LOGO), logoFile(GONE_LOGO), logoFile(PENDING_LOGO)];
+    const { run, removes } = logoSetup(files);
+
+    await run(item, context());
+
+    expect(removes()).toHaveLength(1);
+    expect(removes()[0]?.bucket).toBe("logos");
+    expect([...(removes()[0]?.paths ?? [])].sort()).toEqual(files.map((file) => file.path).sort());
+  });
+
+  it("given `remove` of logos succeeds, when the item runs, then each logo row gets `file_removed_at` (an abandoned `pending` row also becomes `removed` with `ended_at`, in `files.mark_logos_removed`)", async () => {
+    const { run, logoMarks, marks } = logoSetup([
+      logoFile(OLD_LOGO),
+      logoFile(PENDING_LOGO),
+      { ...deletedPhoto, logoId: null },
+    ]);
+
+    await run(item, context());
+
+    expect(logoMarks).toHaveLength(1);
+    expect(logoMarks[0]?.businessId).toBe(BUSINESS);
+    expect([...(logoMarks[0]?.ids ?? [])].sort()).toEqual([OLD_LOGO, PENDING_LOGO].sort());
+    expect(marks).toEqual([{ businessId: BUSINESS, ids: [PHOTO] }]);
+  });
+
+  it("given `remove` fails, when the item runs, then no logo row is marked and the queue retries the item", async () => {
+    const { run, logoMarks, marks } = logoSetup([logoFile(OLD_LOGO), logoFile(GONE_LOGO)], true);
+
+    const work = run(item, context());
+
+    await expect(work).rejects.toBeInstanceOf(StorageUnavailable);
+    expect(logoMarks).toEqual([]);
+    expect(marks).toEqual([]);
+  });
+
+  it("given a `logos` file with no `logo_id`, or whose path is not exactly `<businessId>/<logoId>`, when the item runs, then it is never passed to `remove`, not marked, and counted as skipped with no path in the log", async () => {
+    const otherBusiness = "0193b6a0-7c00-7000-8000-00000000000b";
+    const odd = [
+      logoFile(null, `${BUSINESS}/${GONE_LOGO}`),
+      logoFile(GONE_LOGO, `${BUSINESS}/${PENDING_LOGO}`),
+      logoFile(PENDING_LOGO, `${otherBusiness}/${PENDING_LOGO}`),
+      logoFile(OLD_LOGO, `${BUSINESS}/${OLD_LOGO}/extra`),
+      logoFile(OLD_LOGO, `${BUSINESS}/x/../${OLD_LOGO}`),
+    ];
+    const good = logoFile(OLD_LOGO);
+    const { run, removes, logoMarks, lines } = logoSetup([...odd, good]);
+
+    await run(item, context());
+
+    expect(removes()).toEqual([{ op: "remove", bucket: "logos", paths: [good.path] }]);
+    expect(logoMarks).toEqual([{ businessId: BUSINESS, ids: [OLD_LOGO] }]);
+    const text = JSON.stringify(lines);
+    expect(text).toContain('"skipped":5');
+    for (const file of odd) expect(text).not.toContain(file.path);
+    expect(text).not.toContain(GONE_LOGO);
+  });
+
+  it("given the item ran, when it runs again, then `remove` is not called for the same logos", async () => {
+    const { run, removes } = logoSetup([logoFile(OLD_LOGO), logoFile(GONE_LOGO)]);
+    await run(item, context());
+    const afterFirst = removes().length;
+
+    await run(item, context());
+
+    expect(afterFirst).toBe(1);
+    expect(removes()).toHaveLength(afterFirst);
   });
 });

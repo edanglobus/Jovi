@@ -114,7 +114,7 @@ begin
   execute $q$
     select coalesce(string_agg(s.bucket || ':' || right(s.path, 3) || ':'
                                  || coalesce(right(s.attachment_id::text, 3), '-'), ',' order by n), '')
-      from files.stale_files($1, $2) with ordinality as s(bucket, path, attachment_id, n)
+      from files.stale_files($1, $2) with ordinality as s(bucket, path, attachment_id, logo_id, n)
      where $3::text is null or s.bucket = $3$q$
     into answer using business, max, only_bucket;
   return answer;
