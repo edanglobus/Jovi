@@ -1,8 +1,8 @@
 // Payment / Close job (design/mobile/payment): Enter amount, Parts used, Check and close, then
 // the API's split. Customer canceled asks only the reason (F4). The split preview before close
-// is B90; photo B67; receipt SMS B30. With no network the close is saved and sent later (B28).
-// Specs: agent-os/specs/2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline,
-// 2026-12-14-2105-close-split-preview
+// is B90; one photo of the work B67; receipt SMS B30. With no network the close is saved and
+// sent later (B28). Specs: agent-os/specs/2026-12-14-1620-close-job-screens,
+// 2026-12-14-2020-tech-offline, 2026-12-14-2105-close-split-preview, 2026-12-21-0230-close-photo
 import { type Cents, formatMoney, type JobWork } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,12 +32,15 @@ import {
   typeAmount,
 } from "../close-form";
 import { type SendOutcome, savedMoney } from "../close-outbox";
+import { hasPhotoRow } from "../close-photo";
 import { checkLines, type PreviewView } from "../close-preview";
 import { closedSummary } from "../close-send";
+import { PhotoStep } from "../components/ClosePhoto";
 import { NumberPad } from "../components/NumberPad";
 import { PartsEditor } from "../components/PartsEditor";
 import { SplitPreview } from "../components/SplitPreview";
 import { useCloseJob } from "../hooks/use-close-job";
+import { useClosePhoto } from "../hooks/use-close-photo";
 import { useClosePreview } from "../hooks/use-close-preview";
 import { workKeyFor } from "../hooks/use-job-work";
 import type { CloseMode } from "../routes";
@@ -73,12 +76,15 @@ export function CloseJobScreen({
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
   const preview = useClosePreview(businessId, jobId, form);
+  const photo = useClosePhoto();
 
   const choice: CloseChoice =
     mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form };
   const sendClose = (confirmed: boolean) => {
     const body = closeBody(businessId, choice, confirmed);
-    if (body) send.mutate(body);
+    if (!body) return;
+    const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
+    send.mutate({ body, photo: withPhoto, onPhotoLost: photo.lost });
   };
   const toToday = () => router.dismissTo("/today");
 
@@ -112,7 +118,9 @@ export function CloseJobScreen({
             <SplitPreview view={preview.view} onRetry={preview.retry} />
           </>
         ) : null}
-        {mode === "done" && step === 3 ? <Check form={form} preview={preview.view} /> : null}
+        {mode === "done" && step === 3 ? (
+          <Check form={form} preview={preview.view} photo={photo} />
+        ) : null}
         <Answer outcome={outcome} onBack={() => router.back()} />
         {showConfirm ? (
           <ConfirmParts
@@ -130,7 +138,7 @@ export function CloseJobScreen({
           variant="accent"
           label={footerLabel(mode, step)}
           loading={send.isPending}
-          disabled={mode === "done" && !canGoOn(form)}
+          disabled={mode === "done" && (!canGoOn(form) || photo.state.kind === "working")}
           onPress={() => {
             clearOutcome();
             setTriedReason(true);
@@ -283,8 +291,16 @@ function footerLabel(mode: CloseMode, step: number): string {
   return t("close.send");
 }
 
-/** Check and close: the API's split preview ("You keep"), then what the tech typed. */
-function Check({ form, preview }: { form: CloseForm; preview: PreviewView }) {
+/** Check and close: the API's split preview ("You keep"), what the tech typed, the photo (B67). */
+function Check({
+  form,
+  preview,
+  photo,
+}: {
+  form: CloseForm;
+  preview: PreviewView;
+  photo: ReturnType<typeof useClosePhoto>;
+}) {
   const parts = partsTotals(form.parts);
   const method = form.paymentMethod;
   return (
@@ -310,6 +326,7 @@ function Check({ form, preview }: { form: CloseForm; preview: PreviewView }) {
         />
         <Row label={t("close.paidToRow")} value={t(`close.paidTo.${form.paidTo}`)} />
       </View>
+      {hasPhotoRow("done") ? <PhotoStep photo={photo} preview={preview} /> : null}
     </>
   );
 }
