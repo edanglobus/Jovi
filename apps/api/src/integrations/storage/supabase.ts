@@ -1,11 +1,13 @@
 // Supabase Storage adapter of the storage port (B170). Signs with the caller's own access token
 // and the publishable key, so Storage RLS checks each link live; no secret key here. The remover
-// (nightly cleanup only, B174) and the writer (export queue handler only, `exports` bucket only,
+// (nightly cleanup only, B174), the logo reader (`logos` only, B318) and the writer (export queue handler only, `exports` bucket only,
 // B173, approved on #515) are separate adapters with the secret key. Tokens, keys, paths and
 // signed urls never go in a log or error: only the step and status do.
+import { ATTACHMENT_LINK_SECONDS } from "@jovi/shared";
 import { z } from "zod";
 import {
   type FileStorage,
+  type LogoReader,
   type SignedLink,
   StorageRefused,
   type StorageRemover,
@@ -149,6 +151,41 @@ export function createSupabaseStorageWriter(deps: SupabaseSecretKeyDeps): Storag
           ...(signal ? { signal } : {}),
         }),
       );
+    },
+  };
+}
+
+/** The one bucket the logo reader may sign, and its longest link (ADR 0015, fourth use). */
+const READER_BUCKET = "logos";
+const MAX_SECONDS = ATTACHMENT_LINK_SECONDS;
+
+/**
+ * Signs short read links of business logos with the secret key (B318, Edan on #574). Given only
+ * to the files module. Any other bucket or a longer link is refused before a call is made.
+ */
+export function createSupabaseLogoReader(
+  deps: SupabaseSecretKeyDeps & { secretKey: string },
+): LogoReader {
+  const storageUrl = `${deps.url}/storage/v1`;
+  const key = deps.secretKey;
+  return {
+    on: true,
+    origin: new URL(deps.url).origin,
+    async signRead({ bucket, path, seconds }): Promise<SignedLink> {
+      if (bucket !== READER_BUCKET || seconds > MAX_SECONDS) throw new StorageRefused("logo_read");
+      const response = await answerOf("logo_read", () =>
+        deps.fetch(`${storageUrl}/object/sign/${objectPath(bucket, path)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", apikey: key },
+          body: JSON.stringify({ expiresIn: seconds }),
+        }),
+      );
+      const parsed = readBody.safeParse(await response.json().catch(() => null));
+      if (!parsed.success) throw new StorageUnavailable("logo_read", response.status);
+      return {
+        url: `${storageUrl}${parsed.data.signedURL}`,
+        expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
+      };
     },
   };
 }

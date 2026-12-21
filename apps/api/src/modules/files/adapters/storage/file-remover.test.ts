@@ -30,21 +30,25 @@ const exportFile: StaleFile = {
   bucket: "exports",
   path: `${BUSINESS}/report-1.csv`,
   attachmentId: null,
+  logoId: null,
 };
 const importFile: StaleFile = {
   bucket: "imports",
   path: `${BUSINESS}/sheet-1.csv`,
   attachmentId: null,
+  logoId: null,
 };
 const deletedPhoto: StaleFile = {
   bucket: "job-media",
   path: `${BUSINESS}/${JOB}/${PHOTO}`,
   attachmentId: PHOTO,
+  logoId: null,
 };
 const orphanPhoto: StaleFile = {
   bucket: "job-media",
   path: `${BUSINESS}/${JOB}/0193b6a0-7c00-7000-8000-0000000000f2`,
   attachmentId: null,
+  logoId: null,
 };
 
 /**
@@ -78,6 +82,10 @@ function fakeStaleFiles(files: StaleFile[], storage: FakeFileStorage) {
       marks.push({ businessId, ids: [...ids] });
       for (const id of ids) marked.add(id);
       return ids.length;
+    },
+    // No logo files in these B174 cases.
+    async markLogosRemoved() {
+      return 0;
     },
   };
   return { repo, lists, marks };
@@ -156,6 +164,7 @@ describe("files.clean_storage item", () => {
       bucket: "exports",
       path: `${BUSINESS}/report-${n}.csv`,
       attachmentId: null,
+      logoId: null,
     }));
     const { run, removes } = setup(files);
 
@@ -208,6 +217,7 @@ describe("files.clean_storage item", () => {
       bucket: "exports",
       path: `${BUSINESS}/report-${n}.csv`,
       attachmentId: null,
+      logoId: null,
     }));
     const controller = new AbortController();
     const { run, removes } = setup(files, () => controller.abort());
@@ -224,16 +234,19 @@ describe("files.clean_storage item", () => {
       bucket: "job-media",
       path: `${otherBusiness}/${JOB}/${PHOTO}`,
       attachmentId: PHOTO,
+      logoId: null,
     };
     const receipt: StaleFile = {
       bucket: "receipts",
       path: `${BUSINESS}/${JOB}/receipt-1`,
       attachmentId: null,
+      logoId: null,
     };
     const unknownBucket: StaleFile = {
       bucket: "avatars",
       path: `${BUSINESS}/me.png`,
       attachmentId: null,
+      logoId: null,
     };
     const { run, removes, stale, lines } = setup([foreign, receipt, unknownBucket, exportFile]);
 
@@ -252,6 +265,7 @@ describe("files.clean_storage item", () => {
       bucket: "receipts",
       path: `${BUSINESS}/${JOB}/${receiptId}`,
       attachmentId: receiptId,
+      logoId: null,
     };
     const { run, removes, stale } = setup([deletedReceipt]);
 
