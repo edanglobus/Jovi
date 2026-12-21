@@ -172,13 +172,21 @@ branches), so no other branch's workflow can read its secrets. The environment h
 | `SUPABASE_URL`             | variable | `https://<ref>.supabase.co`                                                     |
 | `SUPABASE_PUBLISHABLE_KEY` | variable | `sb_publishable_...`; the app gets it as `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
 
-The API's own `DATABASE_URL` is a different url with the same name: role `jovi_api` through the
-transaction pooler (port 6543, ADR 0014), in Secret Manager; migrations and dumps stay on 5432.
+The API's own `DATABASE_URL` is a different url with the same name: login `jovi_api_login` (a
+member of `jovi_api` only; each call runs `set local role jovi_api`) through the transaction pooler
+(port 6543, ADR 0014), in Secret Manager; migrations and dumps stay on 5432. A new environment
+makes that login by hand once, as the owner: `create role jovi_api_login login noinherit password
+'...'; grant jovi_api to jovi_api_login;`, then adds the url as a new version of `database-url`.
 The API logs its pooler mode at start and warns outside local if it is not `transaction`. Pool
 budget (B175): `2 x api.max_instances x api.db_max_connections` (2 for the rollout overlap) must fit
 the Supavisor client limit of `supabase_instance_size` (Micro 200); `platform/config.test.ts`
-checks every `envs/*.tfvars`. The dev project was made by hand (eu-west-1,
-not Terraform's us-east-1); move it under Terraform before the pilot.
+checks every `envs/*.tfvars`.
+
+**Order on a brand-new environment:** the first Infra apply creates the Supabase project and turns
+on the Auth hook `identity.custom_access_token_hook`, which only exists after the first Database
+migrate run. Until that run, sign-in fails (there are no users yet). If the apply is refused because
+the function is missing, run Database migrate, then re-run Infra. The migrate smoke check fails
+while the hook is off.
 
 ## Restore test (`restore-test.yml`)
 
