@@ -81,6 +81,7 @@ const jordan = (parts: Partial<PastMember> = {}): PastMember => ({
   leftAt: "2026-12-03T18:00:00.000Z",
   jobs: 38,
   erasedAt: null,
+  balanceCents: null,
   ...parts,
 });
 
@@ -464,5 +465,23 @@ describe("past members erase errors", () => {
     expect(closed).toBeNull();
     expect(confirm()).toBeNull();
     expect(shown()).not.toContain("Take it back first, then erase.");
+  });
+});
+
+// B320: the open balance on the row. Spec: agent-os/specs/2026-12-21-1427-web-past-member-balance
+// (Web: the row's words). Erase stays allowed whatever the balance (issue 552).
+describe("past members balance", () => {
+  it('Given Jordan owes $416.50, when the row shows, then "Erase data" shows and pressing Erase for good sends one POST /v1/members/erase', async () => {
+    world.past = () => ({ ok: true, value: { pastMembers: [jordan({ balanceCents: -41650 })] } });
+    await open();
+    const row = pastRowOf("Jordan Hayes");
+    const eraseData = named(row, "Erase data");
+
+    await press(eraseData);
+    await press(inConfirm("Erase for good"));
+
+    expect(words(row)).toContain("38 jobs · owes $416.50");
+    expect(eraseData).toBeDefined();
+    expect(callsOf("eraseMember")).toEqual([{ body: { businessId: A, userId: JORDAN } }]);
   });
 });

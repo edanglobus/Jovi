@@ -1039,6 +1039,9 @@ export const en = {
   "team.past.left": "Left on their own, {date}",
   "team.past.jobs": { one: "{count} job", other: "{count} jobs" },
   "team.past.erasedJobs": "{jobs} · erased {date}",
+  "team.past.settled": "{jobs} · settled",
+  "team.past.owes": "{jobs} · owes {amount}",
+  "team.past.youOwe": "{jobs} · you owe {amount}",
   "team.past.erase": "Erase data",
   "team.past.erased": "Erased",
 
