@@ -29,6 +29,7 @@ const NO_PARTS_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
 const CORRECTED_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
 const CARD_JOB = "0193b6a0-7c00-7000-8000-0000000000c7";
 const LEFT_TECH_JOB = "0193b6a0-7c00-7000-8000-0000000000c8";
+const PERCENT_40_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
 const OPEN_JOB = "0193b6a0-7c00-7000-8000-0000000000d1";
 const CANCELED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
 const OTHER_BUSINESS_JOB = "0193b6a0-7c00-7000-8000-0000000000d3";
@@ -95,6 +96,7 @@ const savedMoney: Record<string, ReturnType<typeof saved>> = {
   }),
   [CARD_JOB]: saved({ payment_method: "card", paid_to: "business" }),
   [LEFT_TECH_JOB]: saved({ tech_name: null }),
+  [PERCENT_40_JOB]: saved({ tech_percent: 40, tech_share_cents: 7000, business_share_cents: 8000 }),
 };
 
 function setup() {
@@ -153,6 +155,7 @@ describe("GET /v1/jobs/{jobId}/money (B316)", () => {
         paymentMethod: "cash",
         paidTo: "tech",
         techPercent: 35,
+        businessPercent: 65,
         techName: "Dani",
         businessName: "Bright Home",
         partsByTechCents: 2500,
@@ -162,6 +165,15 @@ describe("GET /v1/jobs/{jobId}/money (B316)", () => {
       },
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, CASH_JOB] });
+  });
+
+  it("Given a done job with tech percent 40%, when the owner asks, then `businessPercent` is 60 (the API words both percents, the phone does no math)", async () => {
+    const { ask } = setup();
+
+    const response = await ask(PERCENT_40_JOB);
+
+    expect(response.status).toBe(200);
+    expect(await moneyOf(response)).toMatchObject({ techPercent: 40, businessPercent: 60 });
   });
 
   it("Given a done job of $200, parts $40 paid by the tech, tech percent 35%, when the owner asks, then the tech cut is 5600 and the business cut is 10400 (shares $96 and $104 less the tech's parts)", async () => {

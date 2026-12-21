@@ -214,6 +214,7 @@ describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
       paymentMethod: "cash",
       paidTo: "tech",
       techPercent: 35,
+      businessPercent: 65,
       techName: "Dani",
       businessName: "Bright Home",
       partsByTechCents: 2500,

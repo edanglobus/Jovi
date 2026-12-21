@@ -9,6 +9,7 @@ sees all), v0-acceptance F4; designs 73:4165 and 268:9504.
 ## API: getJobMoney
 
 - [ ] Given a done job of $150, parts $25 paid by the tech, cash, tech percent 35%, when the owner asks for its money, then the answer is 200 with amount 15000, `cash`, paid to `tech`, percent 35, the tech's and the business's names, parts by tech 2500, parts by business 0, tech cut 4375 and business cut 8125
+- [ ] Given a done job with tech percent 40%, when the owner asks, then `businessPercent` is 60 (the API words both percents, the phone does no math)
 - [ ] Given a done job of $200, parts $40 paid by the tech, tech percent 35%, when the owner asks, then the tech cut is 5600 and the business cut is 10400 (shares $96 and $104 less the tech's parts)
 - [ ] Given a done job of $40, parts $50 paid by the tech, tech percent 35%, when the owner asks, then the tech cut is -350 and the business cut is -650 (the leftover cent of loss goes to the business)
 - [ ] Given parts paid by both the tech and the business, when the owner asks, then each payer's parts are answered apart and each cut is its share less its own parts

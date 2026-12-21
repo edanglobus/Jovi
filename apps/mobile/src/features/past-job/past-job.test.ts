@@ -290,6 +290,7 @@ const money = (parts: Partial<JobMoney> = {}): JobMoney => ({
   paymentMethod: "cash",
   paidTo: "tech",
   techPercent: 35,
+  businessPercent: 65,
   techName: "Dani",
   businessName: "Bright Home",
   partsByTechCents: 2500,
@@ -405,6 +406,14 @@ describe("Past job Money card (B316)", () => {
       { label: "Dani's share (35%)", value: "-$3.50" },
       { label: "Bright Home's share (65%)", value: "-$6.50" },
     ]);
+  });
+
+  it("Given the API answers the business percent, when the card shows, then the business share row shows that percent as sent (the phone does no percent math)", () => {
+    const answer = money({ techPercent: 35, businessPercent: 70 });
+
+    const rows = moneyRows(answer);
+
+    expect(labels(rows)).toContain("Bright Home's share (70%)");
   });
 
   it('Given the money call is loading, when Past job shows, then the Money card shows "Loading money" with no Try again', () => {

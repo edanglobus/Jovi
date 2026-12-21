@@ -65,7 +65,7 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
   rows.push(
     { label: techShare, value: money(m.techCutCents) },
     {
-      label: t("pastJob.money.share", { name: m.businessName, percent: 100 - m.techPercent }),
+      label: t("pastJob.money.share", { name: m.businessName, percent: m.businessPercent }),
       value: money(m.businessCutCents),
     },
   );

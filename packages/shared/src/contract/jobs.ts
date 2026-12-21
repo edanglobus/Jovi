@@ -1070,6 +1070,7 @@ export const jobMoneySchema = z.object({
   paymentMethod: z.enum(paymentMethods),
   paidTo: z.enum(moneyParties),
   techPercent: z.int(),
+  businessPercent: z.int().describe("100 less techPercent, so the phone does no percent math"),
   techName: z.string().nullable().describe("null when the tech is not a member now"),
   businessName: z.string(),
   partsByTechCents: z.int().describe("Part lines the tech paid; 0 when none"),

@@ -18,5 +18,6 @@ default), and the approved designs 73:4165 and 268:9504. The download button is 
 - [x] 4. Phone: `moneyRows`, `timelineLines`, `use-job-money.ts`, `MoneyCard`, `TimelineCard`
       in `PastJobScreen` under Close photo; `pastJob.money.*`, `pastJob.timeline.*` text
 - [x] 5. Phone: `jobRowRoute` in `features/search`, used by `JobsList.tsx`
-- [ ] 6. Check on a device: Money card, failed money with Try again, timeline, Jobs list tap
+- [ ] 6. Check on a device: Money card, failed money with Try again, timeline, Jobs list tap.
+      Skipped in autopilot (no device); Edan checks on the next build
 - [x] 7. `pnpm verify` green, retro done, PR ready

@@ -8960,6 +8960,11 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
+                      businessPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: 100 less techPercent, so the phone does no percent math
                       techName:
                         description: null when the tech is not a member now
                         type:
@@ -8992,6 +8997,7 @@ paths:
                       - paymentMethod
                       - paidTo
                       - techPercent
+                      - businessPercent
                       - techName
                       - businessName
                       - partsByTechCents
