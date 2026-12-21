@@ -767,3 +767,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [web] (#540) dom tests find the Tech busy dialog by its words; when the drawer also says "is busy then", render the `Dialog` inside the `Drawer` children
 - 2026-12-20 [api] (#540) adding fields to a detail answer breaks older exact-equality route tests -> grep for `toEqual({ job:` in route tests when a red step adds fields
 - 2026-12-20 [mobile] (#540) an overlap outcome must carry the sent start (`at`): both apps read the calendar of the time sent, never the saved one
+- 2026-12-21 [web] DOM text tests grep the hook and page source for the shown words, comments included -> name UI words only through `t()` keys, also in comments
+- 2026-12-21 [ci] full `pnpm verify` timed out unrelated DOM and API tests (5 s) under turbo's parallel load; they pass alone -> rerun the failing package before chasing a timeout
+- 2026-12-21 [contract] `revalidate: "no-store"` also adds ETag/304, which the B179 guard tests allow on four cheap reads only -> a plain `get` route already answers `no-store`; leave `revalidate` off unless the spec asks for ETag
+- 2026-12-21 [web] a new page read needs every DOM test fake of that page to answer it (unknown route = 404 hides the page) -> grep the feature's `*.dom.test.tsx` fakes when adding a read
+- 2026-12-21 [web] setQueryData from a mutation can't show "ready but no link" -> return the outcome from mutationFn and pass it to the view function
+- 2026-12-21 [tests] red tests named after no source file fail `pnpm structure` -> name a dom test after its page or hook file, or put a cross-page test next to the `index.ts` door
+- 2026-12-21 [mobile] `t()` puts a param in with `String(value)`, so `{count}` shows 2480 -> pass a formatted param next to `count` (count picks the plural)
+- 2026-12-21 [mobile] adding a method to a shell port broke every test fake typed as the whole port -> take `Pick<Port, ...>` of only the methods a function uses
+- 2026-12-21 [ui] a new `@jovi/ui` story variant changes its visual baseline -> plan one extra CI round and take the CI `*-actual.png` as the baseline
+- 2026-12-21 [testing] the B294 DB test used a fixed business zone and failed CI `db` every day from 19:00 Chicago (01:00 UTC) to local midnight -> a test that plans by local time picks its zone from the current time, or passes a fixed clock (#555)
