@@ -7,7 +7,7 @@ import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { customerEmailSchema } from "./customers";
-import { jobTypeSchema } from "./jobs";
+import { jobTypeSchema, WEEKDAYS } from "./jobs";
 import { defineRoute } from "./route";
 
 /** True for an IANA time zone name the runtime knows ("America/New_York"). */
@@ -108,6 +108,26 @@ export const googlePlaceSchema = z.object({
 
 export type GooglePlace = z.infer<typeof googlePlaceSchema>;
 
+// Settle-up day (B195, Edan #286): the weekday the owner squares up with techs. Shown only;
+// closing a week stays manual. Spec: agent-os/specs/2026-12-21-0630-settle-up-day
+
+/** Friday: the settle-up day a business starts with (Edan #286). */
+export const DEFAULT_SETTLE_UP_WEEKDAY = 5;
+
+/** 0 (Sunday) to 6 (Saturday), as search weekdays (WEEKDAYS). */
+export const settleUpWeekdaySchema = z
+  .int()
+  .min(0)
+  .max(WEEKDAYS - 1);
+
+/** The settle-up day and its next date, read in the business time zone. */
+export const settleUpDaySchema = z.object({
+  weekday: settleUpWeekdaySchema,
+  /** Today when today is the weekday, else the next such day; yyyy-mm-dd in the business zone. */
+  nextOn: z.iso.date(),
+});
+export type SettleUpDay = z.infer<typeof settleUpDaySchema>;
+
 /** What customer messages and receipts show about the business (B113). */
 export const businessDetailsSchema = z.object({
   id: z.uuid(),
@@ -173,7 +193,7 @@ export const updateBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "Change the business's name, phone, address or time zone. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
+    "Change the business's name, phone, address, time zone, Google place or settle-up day. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
   access: "business.manage",
   params: businessParams,
   body: z
@@ -186,6 +206,9 @@ export const updateBusinessDetails = defineRoute({
         .nullable()
         .optional()
         .describe("Saved whole (B295); null clears it (no review email); left out: kept"),
+      settleUpWeekday: settleUpWeekdaySchema
+        .optional()
+        .describe("B195; moves the next settle-up date only, past settle-ups stay"),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {
       message: "Send at least one field",
