@@ -1,5 +1,6 @@
 // One settle-up (design new-settle-ups-job-share-and-give-backs S.2): who closed it, its totals,
-// its jobs (a job opens its read-only screen) and Export. Nothing here changes the settle-up.
+// its jobs (a job opens its read-only screen) and Export. Nothing here changes the settle-up. A tech
+// opens their own one from My settle-ups (B317), with the words from their side.
 import { Button, colors, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -7,12 +8,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { useBusinessName } from "../hooks/use-business-name";
 import { useSettleUp } from "../hooks/use-settle-up";
+import { canOpenMySettleUps } from "../my-settle-ups";
 import {
   canOpenSettleUps,
   jobsShown,
   type SettleUpExportState,
   type SettleUpsState,
+  type SettleUpView,
   settleUpHeader,
   settleUpJobRoute,
   settleUpTotalRows,
@@ -21,14 +25,34 @@ import {
 export function SettleUpScreen() {
   const signedIn = useSignedIn();
   const { settlementId } = useLocalSearchParams<{ settlementId: string }>();
-  const businessId = signedIn ? canOpenSettleUps(signedIn.businesses) : null;
-  if (!businessId || typeof settlementId !== "string") return null;
-  return <SettleUp businessId={businessId} settlementId={settlementId} />;
+  if (!signedIn || typeof settlementId !== "string") return null;
+  const ownerBusiness = canOpenSettleUps(signedIn.businesses);
+  if (ownerBusiness) {
+    return <SettleUp businessId={ownerBusiness} settlementId={settlementId} techUserId={null} />;
+  }
+  const techBusiness = canOpenMySettleUps(signedIn.businesses);
+  if (!techBusiness) return null;
+  return (
+    <SettleUp businessId={techBusiness} settlementId={settlementId} techUserId={signedIn.userId} />
+  );
 }
 
-function SettleUp({ businessId, settlementId }: { businessId: string; settlementId: string }) {
+/** techUserId: set when the tech opens their own settle-up; null for the owner. */
+function SettleUp({
+  businessId,
+  settlementId,
+  techUserId,
+}: {
+  businessId: string;
+  settlementId: string;
+  techUserId: string | null;
+}) {
   const router = useRouter();
   const one = useSettleUp(businessId, settlementId);
+  const businessName = useBusinessName(techUserId ?? "", businessId, techUserId !== null);
+  const view: SettleUpView =
+    techUserId === null ? { side: "owner" } : { side: "tech", businessName };
+  const backLabel = techUserId === null ? t("settleUps.title") : t("mySettleUps.title");
   const [expanded, setExpanded] = useState(false);
   const detail = one.detail;
 
@@ -36,10 +60,10 @@ function SettleUp({ businessId, settlementId }: { businessId: string; settlement
     <View style={styles.backRow}>
       <IconButton
         icon="chevron-back"
-        accessibilityLabel={t("settleUps.title")}
+        accessibilityLabel={backLabel}
         onPress={() => router.back()}
       />
-      <Text style={styles.muted}>{t("settleUps.title")}</Text>
+      <Text style={styles.muted}>{backLabel}</Text>
     </View>
   );
 
@@ -54,7 +78,7 @@ function SettleUp({ businessId, settlementId }: { businessId: string; settlement
     );
   }
 
-  const header = settleUpHeader(detail, new Date());
+  const header = settleUpHeader(detail, new Date(), view);
   const jobs = jobsShown(detail.jobs, expanded, detail.timeZone);
 
   return (
@@ -67,7 +91,7 @@ function SettleUp({ businessId, settlementId }: { businessId: string; settlement
         </Text>
         <Text style={styles.muted}>{header.subtitle}</Text>
         <View style={styles.card}>
-          {settleUpTotalRows(detail).map((row) => (
+          {settleUpTotalRows(detail, view).map((row) => (
             <View key={row.key} style={[styles.totalRow, row.key === "paid" && styles.separated]}>
               <Text style={row.key === "paid" ? styles.headline : styles.body}>{row.label}</Text>
               <Text style={row.key === "paid" ? styles.headline : styles.body}>{row.value}</Text>
