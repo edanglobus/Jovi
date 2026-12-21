@@ -121,7 +121,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
   banner shows only on the month or year it asked for, B213; B303: the count is read first by
   `searchJobs` `limit` 1, above `EXPORT_INSTANT_MAX_JOBS` the ask goes to `queueJobsExport` with
-  a uuid made per press (a retry of the same POST reuses it), "Building file…" and an info banner
+  a uuid made per press (a retry of the same POST reuses it; an instant 422 `export_too_large`
+  after a count of 2,000 or less is queued the same way, B312), "Building file…" and an info banner
   while `getExport` is asked every `EXPORT_POLL_MS` (visible, online; by the export's own
   business), a building run stays in view across chips and businesses). Logic in `insights.ts`;
   `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight with

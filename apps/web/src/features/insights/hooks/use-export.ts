@@ -1,6 +1,7 @@
 // Export to Excel, shared by This month (B106), History (B211) and Compare (B239): ask, download,
 // then the banner. A job list above EXPORT_INSTANT_MAX_JOBS goes to the queue instead, and its
-// state is asked every EXPORT_POLL_MS while the tab shows and the browser is online (B303).
+// state is asked every EXPORT_POLL_MS while the tab shows and the browser is online (B303). A list
+// that grew past the count before the export ran (instant 422 `export_too_large`) is queued too (B312).
 import { codeOf, EXPORT_INSTANT_MAX_JOBS, type JobFilters, type SavedExport } from "@jovi/shared";
 import {
   type Mutation,
@@ -42,13 +43,25 @@ type Run = { id: number; state: MutationState<Ran, unknown, ExportRun> };
 const isJobList = (body: ExportAsk["body"]): body is JobFilters & { businessId: string } =>
   !("with" in body) && typeof body.businessId === "string";
 
-/** Count, then the file at once or the queue (B303). */
+/** Count, then the file at once or the queue (B303); a list that grew since the count is queued (B312). */
 async function runExport(asked: ExportRun): Promise<Ran> {
   const { body } = asked;
-  if (isJobList(body) && (await countJobs(body)) > EXPORT_INSTANT_MAX_JOBS) {
-    return { kind: "queued", saved: await queueExport({ ...body, id: asked.queueId }) };
+  if (!isJobList(body)) return downloaded(asked, await readAsk(body));
+  const queue = async (): Promise<Ran> => ({
+    kind: "queued",
+    saved: await queueExport({ ...body, id: asked.queueId }),
+  });
+  if ((await countJobs(body)) > EXPORT_INSTANT_MAX_JOBS) return queue();
+  try {
+    return downloaded(asked, await readExport(body));
+  } catch (error) {
+    if (codeOf(error) === "export_too_large") return queue();
+    throw error;
   }
-  const answer = await readAsk(body);
+}
+
+/** Saves the file the instant export answered. */
+function downloaded(asked: ExportRun, answer: Awaited<ReturnType<typeof readAsk>>): Ran {
   downloadFile(document, {
     name: asked.fileName(answer.jobs),
     mimeType: answer.mimeType,

@@ -183,7 +183,11 @@ export type ExportBanner = {
   retry: boolean;
 };
 
-/** The banner after an export: done (the file's own count and total), too large, or failed. */
+/**
+ * The banner after an export: done (the file's own count and total), too large, or failed. Too
+ * large names EXPORT_MAX_JOBS: an instant 422 of a job list is queued instead (B312), so only the
+ * queue's or Compare's 422 reaches here.
+ */
 export function exportBanner(
   run: { answer: JobsExport | undefined; errorCode: string | null },
   businessId: string,
