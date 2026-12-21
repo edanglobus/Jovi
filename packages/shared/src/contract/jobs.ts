@@ -1081,6 +1081,12 @@ export const jobMoneySchema = z.object({
   businessCutCents: z
     .int()
     .describe("The business's cut: its share less the parts it paid, below zero on a loss"),
+  receiptSentAt: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When the receipt email went out; null when none was sent (no email, failed, or closed before B319)",
+    ),
 });
 export type JobMoney = z.infer<typeof jobMoneySchema>;
 

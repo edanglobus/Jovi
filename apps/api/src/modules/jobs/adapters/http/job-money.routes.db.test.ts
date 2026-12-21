@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeEmailSender } from "../../../../integrations/email";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
@@ -221,6 +222,7 @@ describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
       partsByBusinessCents: 0,
       techCutCents: 4375,
       businessCutCents: 8125,
+      receiptSentAt: null,
     });
   }, 60_000);
 
@@ -414,5 +416,118 @@ describe("GET /v1/jobs/{jobId}/money permissions against the real database (B316
 
     expect(signedIn.status, await signedIn.clone().text()).toBe(200);
     await expectError(response, 401, "not_signed_in");
+  }, 60_000);
+});
+
+// B319: getJobMoney answers `receiptSentAt`. The job is closed done with the customer's email
+// through the real route, and the outbox delivers JobDone to the messaging listener, which sends
+// the receipt through the fake email port and saves the mark. The SQL rules are in
+// supabase/tests/receipt_sent_mark.sql.
+// Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark
+
+/** A shop with a postal address (the receipt needs one to send). */
+async function shopWithAddress(name = "Bright Home") {
+  const s = await shop(name);
+  await db.admin`
+    update identity.businesses
+       set address_street = '412 7th St', address_city = 'Austin', address_region = 'TX',
+           address_postal_code = '78701', address_country = 'US'
+     where id = ${s.businessId}`;
+  return s;
+}
+
+/** Dani closes the job done for $150 cash with the customer's email; JobDone is then delivered. */
+async function doneJobWithReceipt(s: Shop) {
+  const email = createFakeEmailSender();
+  const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+  const jobId = await arrivedJob(s);
+  const closed = await post(
+    app,
+    s.dani.bearer,
+    `/v1/jobs/${jobId}/close`,
+    {
+      businessId: s.businessId,
+      result: "done",
+      amountCents: 15000,
+      parts: [byTech(2500)],
+      paymentMethod: "cash",
+      customerEmail: "carla@example.com",
+    },
+    randomUUID(),
+  );
+  expect(closed.status, await closed.clone().text()).toBe(200);
+  const before = Date.now();
+  await app.outbox.deliverDue();
+  const after = Date.now();
+  expect(email.sent.filter((message) => message.subject.startsWith("Your receipt"))).toHaveLength(
+    1,
+  );
+  return { jobId, before, after };
+}
+
+describe("GET /v1/jobs/{jobId}/money receiptSentAt against the real database (B319)", () => {
+  it("Given a done job whose receipt email was sent, when the owner asks for its money, then `receiptSentAt` is the time it was sent", async () => {
+    const s = await shopWithAddress();
+    const { jobId, before, after } = await doneJobWithReceipt(s);
+
+    const answer = await moneyOf(await money(s, s.olive, jobId));
+
+    expect(answer).toMatchObject({
+      amountCents: 15000,
+      partsByTechCents: 2500,
+      techCutCents: 4375,
+      businessCutCents: 8125,
+    });
+    const sentAt = String(answer.receiptSentAt);
+    expect(sentAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
+    expect(Date.parse(sentAt)).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(sentAt)).toBeLessThanOrEqual(after + 1000);
+  }, 60_000);
+
+  it("Given a done job with no receipt sent, when the owner asks, then `receiptSentAt` is null and the rest of the money is as before", async () => {
+    const s = await shopWithAddress();
+    const jobId = await doneJob(s, { amountCents: 15000, parts: [byTech(2500)] });
+
+    const response = await money(s, s.olive, jobId);
+
+    expect(await moneyOf(response)).toEqual({
+      amountCents: 15000,
+      paymentMethod: "cash",
+      paidTo: "tech",
+      techPercent: 35,
+      businessPercent: 65,
+      techName: "Dani",
+      businessName: "Bright Home",
+      partsByTechCents: 2500,
+      partsByBusinessCents: 0,
+      techCutCents: 4375,
+      businessCutCents: 8125,
+      receiptSentAt: null,
+    });
+  }, 60_000);
+});
+
+describe("GET /v1/jobs/{jobId}/money receiptSentAt permissions against the real database (B319)", () => {
+  it("Given an owner of business A, when they ask for the money of a business B job with a receipt sent, then the answer is 404 `not_found`", async () => {
+    const a = await shopWithAddress("A Locks");
+    const b = await shopWithAddress("B Locks");
+    const { jobId } = await doneJobWithReceipt(b);
+    const theirs = await money(b, b.olive, jobId);
+
+    const inOwnBusiness = await money(a, a.olive, jobId);
+    const inOtherBusiness = await money(a, a.olive, jobId, b.businessId);
+
+    expect((await moneyOf(theirs)).receiptSentAt).toEqual(expect.any(String));
+    await expectError(inOwnBusiness, 404, "not_found");
+    await expectError(inOtherBusiness, 404, "not_found");
+  }, 60_000);
+
+  it("Given a tech, when they ask for the money of their own done job, then the answer is 403 `permission_denied`", async () => {
+    const s = await shopWithAddress();
+    const { jobId } = await doneJobWithReceipt(s);
+
+    const response = await money(s, s.dani, jobId);
+
+    await expectError(response, 403, "permission_denied");
   }, 60_000);
 });

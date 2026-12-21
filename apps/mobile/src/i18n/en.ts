@@ -1084,6 +1084,7 @@ export const en = {
   "pastJob.timeline.withSource": "{line} · {source}",
   "pastJob.timeline.acceptedBy": "Accepted by {name}",
   "pastJob.timeline.backToNew": "Back to Unassigned",
+  "pastJob.timeline.closedReceiptSent": "Closed · receipt sent",
   "pastJob.timeline.status.new": "Created",
   "pastJob.timeline.status.offered": "Offered",
   "pastJob.timeline.status.accepted": "Accepted",

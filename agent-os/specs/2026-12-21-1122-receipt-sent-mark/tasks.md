@@ -9,15 +9,15 @@ spec 1 (records with receipt), F3 (status changes), 8.6 (deny by default) and th
 "Decisions" are small and reversible; a "not sent" line or resend is out of scope.
 
 - [x] 1. Save spec documentation (`shape.md`, `acceptance.md`, `standards.md`)
-- [ ] 2. Red (`test-writer`): add `receiptSentAt` to `jobMoneySchema` in `contract/jobs.ts`,
+- [x] 2. Red (`test-writer`): add `receiptSentAt` to `jobMoneySchema` in `contract/jobs.ts`,
       `pnpm contract`, stage `openapi.yaml`; messaging `receipt.test.ts` and
       `receipt.repo.db.test.ts`; jobs route and db tests; phone `past-job.test.ts`
-- [ ] 3. Migration: `messaging.receipt_sends`, `mark_receipt_sent`, `receipt_sent_at`,
+- [x] 3. Migration: `messaging.receipt_sends`, `mark_receipt_sent`, `receipt_sent_at`,
       `jobs.job_money` replaced; `ReceiptRepo.markSent` (db and fake); `sendReceipt` marks
       after a sent email
-- [ ] 4. Jobs: `JobMoneyRepo` maps `receipt_sent_at`; `getJobMoney` answers it
-- [ ] 5. Phone: `timelineLines` takes `receiptSentAt`; `PastJobScreen` passes it from
+- [x] 4. Jobs: `JobMoneyRepo` maps `receipt_sent_at`; `getJobMoney` answers it
+- [x] 5. Phone: `timelineLines` takes `receiptSentAt`; `PastJobScreen` passes it from
       `useJobMoney`; `pastJob.timeline.closedReceiptSent` text
 - [ ] 6. Check on a device: close a job with an email, open Past job. Skipped in autopilot (no
       device); Edan checks on the next build
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- [x] 7. `pnpm verify` green, retro done, PR ready

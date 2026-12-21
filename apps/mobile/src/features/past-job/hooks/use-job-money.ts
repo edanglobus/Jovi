@@ -8,5 +8,7 @@ export function useJobMoney(businessId: string, jobId: string) {
   return {
     card: moneyCard({ isPending: query.isPending, isError: query.isError, data: query.data }),
     retry: () => void query.refetch(),
+    /** B319: null while loading or failed, so the close line reads "Closed". */
+    receiptSentAt: query.data?.receiptSentAt ?? null,
   };
 }

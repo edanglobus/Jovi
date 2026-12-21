@@ -34,6 +34,11 @@ const OPEN_JOB = "0193b6a0-7c00-7000-8000-0000000000d1";
 const CANCELED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
 const OTHER_BUSINESS_JOB = "0193b6a0-7c00-7000-8000-0000000000d3";
 const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000d9";
+const RECEIPT_SENT_JOB = "0193b6a0-7c00-7000-8000-0000000000e1";
+const OTHER_BUSINESS_RECEIPT_JOB = "0193b6a0-7c00-7000-8000-0000000000e2";
+// As Postgres writes a timestamptz in jsonb; the API answers it as ISO UTC.
+const RECEIPT_SENT_AT_SQL = "2026-12-18T03:31:05.123+00:00";
+const RECEIPT_SENT_AT = "2026-12-18T03:31:05.123Z";
 
 const callers: Record<string, Caller> = {
   owner: {
@@ -59,6 +64,8 @@ const saved = (parts: Record<string, unknown> = {}) => ({
   business_share_cents: 8125,
   parts_by_tech_cents: 2500,
   parts_by_business_cents: 0,
+  // B319: jobs.job_money answers when the receipt email went out (null: none sent).
+  receipt_sent_at: null,
   ...parts,
 });
 
@@ -97,6 +104,7 @@ const savedMoney: Record<string, ReturnType<typeof saved>> = {
   [CARD_JOB]: saved({ payment_method: "card", paid_to: "business" }),
   [LEFT_TECH_JOB]: saved({ tech_name: null }),
   [PERCENT_40_JOB]: saved({ tech_percent: 40, tech_share_cents: 7000, business_share_cents: 8000 }),
+  [RECEIPT_SENT_JOB]: saved({ receipt_sent_at: RECEIPT_SENT_AT_SQL }),
 };
 
 function setup() {
@@ -162,6 +170,7 @@ describe("GET /v1/jobs/{jobId}/money (B316)", () => {
         partsByBusinessCents: 0,
         techCutCents: 4375,
         businessCutCents: 8125,
+        receiptSentAt: null,
       },
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, CASH_JOB] });
@@ -345,5 +354,103 @@ describe("GET /v1/jobs/{jobId}/money permissions (B316)", () => {
     expect(response.status).toBe(401);
     expect((await errorOf(response)).code).toBe("not_signed_in");
     expect(db.calls).toHaveLength(callsBefore);
+  });
+});
+
+// B319: getJobMoney answers `receiptSentAt` for Past job's Timeline card.
+// Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark
+describe("GET /v1/jobs/{jobId}/money receiptSentAt (B319)", () => {
+  it("Given a done job whose receipt email was sent, when the owner asks for its money, then `receiptSentAt` is the time it was sent", async () => {
+    const { ask } = setup();
+
+    const response = await ask(RECEIPT_SENT_JOB);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await moneyOf(response)).toEqual({
+      amountCents: 15000,
+      paymentMethod: "cash",
+      paidTo: "tech",
+      techPercent: 35,
+      businessPercent: 65,
+      techName: "Dani",
+      businessName: "Bright Home",
+      partsByTechCents: 2500,
+      partsByBusinessCents: 0,
+      techCutCents: 4375,
+      businessCutCents: 8125,
+      receiptSentAt: RECEIPT_SENT_AT,
+    });
+  });
+
+  it("Given a done job with no receipt sent, when the owner asks, then `receiptSentAt` is null and the rest of the money is as before", async () => {
+    const { ask } = setup();
+
+    const response = await ask(CASH_JOB);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const money = await moneyOf(response);
+    expect(money).toHaveProperty("receiptSentAt", null);
+    expect(money).toMatchObject({
+      amountCents: 15000,
+      paymentMethod: "cash",
+      techCutCents: 4375,
+      businessCutCents: 8125,
+    });
+  });
+});
+
+describe("GET /v1/jobs/{jobId}/money receiptSentAt permissions (B319)", () => {
+  function setupWithOtherBusiness() {
+    const db = createFakeDb((text, params) => {
+      if (!text.includes("job_money")) return [{}];
+      const [businessId, jobId] = params.map(String);
+      // Olive is not in business B, and B's job is not in A: both answer not_found.
+      const money = businessId === BUSINESS ? savedMoney[String(jobId)] : undefined;
+      return [{ answer: money ? { outcome: "found", money } : { outcome: "not_found" } }];
+    });
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (token) => {
+        const found = callers[token];
+        if (!found) throw new Error("unknown test token");
+        return found;
+      },
+      db,
+    });
+    const ask = (job: string, { business = BUSINESS, token = "owner" } = {}) =>
+      app.request(`/v1/jobs/${job}/money?businessId=${business}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+    return { ask, db };
+  }
+
+  it("Given an owner of business A, when they ask for the money of a business B job with a receipt sent, then the answer is 404 `not_found`", async () => {
+    const { ask } = setupWithOtherBusiness();
+    const own = await ask(RECEIPT_SENT_JOB);
+
+    const inOwnBusiness = await ask(OTHER_BUSINESS_RECEIPT_JOB);
+    const inOtherBusiness = await ask(OTHER_BUSINESS_RECEIPT_JOB, { business: OTHER_BUSINESS });
+
+    expect(own.status, await own.clone().text()).toBe(200);
+    expect((await moneyOf(own)).receiptSentAt).toBe(RECEIPT_SENT_AT);
+    for (const response of [inOwnBusiness, inOtherBusiness]) {
+      expect(response.status).toBe(404);
+      const text = await response.text();
+      expect(JSON.parse(text).error.code).toBe("not_found");
+      expect(text).not.toContain("receiptSentAt");
+    }
+  });
+
+  it("Given a tech, when they ask for the money of their own done job, then the answer is 403 `permission_denied`", async () => {
+    const { ask, db } = setupWithOtherBusiness();
+
+    const response = await ask(RECEIPT_SENT_JOB, { token: "tech" });
+
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toContain("receiptSentAt");
+    expect(db.calls).toHaveLength(0);
   });
 });

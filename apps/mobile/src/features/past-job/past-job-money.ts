@@ -133,8 +133,15 @@ function lineLabel(entry: TimelineEntry, job: Pick<JobDetail, "leadSource">): st
   }
 }
 
-/** Oldest first; the day goes in front of a time that is not on the close day. */
-export function timelineLines(job: JobDetail, timeZone: string): TimelineLine[] {
+/**
+ * Oldest first; the day goes in front of a time that is not on the close day. The close line
+ * reads "Closed · receipt sent" when the receipt email went out (B319).
+ */
+export function timelineLines(
+  job: JobDetail,
+  timeZone: string,
+  receiptSentAt: string | null = null,
+): TimelineLine[] {
   const close = job.timeline.findLast((entry) => entry.toStatus === "done");
   const closeDay = close ? dayOf(close.at, timeZone) : null;
   return job.timeline
@@ -143,16 +150,23 @@ export function timelineLines(job: JobDetail, timeZone: string): TimelineLine[] 
       const time = formatTime(entry.at, { locale: LOCALE, timeZone });
       const day = dayOf(entry.at, timeZone);
       return {
-        label: lineLabel(entry, job),
+        label:
+          entry === close && receiptSentAt !== null
+            ? t("pastJob.timeline.closedReceiptSent")
+            : lineLabel(entry, job),
         time: day === closeDay ? time : `${day}, ${time}`,
       };
     });
 }
 
-export function timelineCard(job: JobDetail, timeZone: string) {
+export function timelineCard(
+  job: JobDetail,
+  timeZone: string,
+  receiptSentAt: string | null = null,
+) {
   return {
     title: t("pastJob.timeline.title"),
     subtitle: t("pastJob.timeline.subtitle"),
-    lines: timelineLines(job, timeZone),
+    lines: timelineLines(job, timeZone, receiptSentAt),
   };
 }

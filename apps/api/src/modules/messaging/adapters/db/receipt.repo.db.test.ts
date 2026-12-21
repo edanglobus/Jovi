@@ -216,3 +216,117 @@ describe("receipt email on a real database (B126)", () => {
     );
   });
 });
+
+// B319: the JobDone listener saves a "receipt sent" mark (messaging.receipt_sends) after the email
+// goes out. The SQL rules are in supabase/tests/receipt_sent_mark.sql.
+// Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark
+const receiptSends = (jobId: string) => db.admin<{ business_id: string; sent_at: Date }[]>`
+  select business_id, sent_at from messaging.receipt_sends where job_id = ${jobId}`;
+
+/** Puts the job's JobDone back in the outbox, as a retry of the same event. */
+const redeliver = (jobId: string) => db.admin`
+  update platform.outbox set state = 'waiting', next_try_at = now() - interval '1 second'
+   where name = 'JobDone' and payload ->> 'jobId' = ${jobId}`;
+
+const refusingEmail = (reason: "rejected" | "unavailable"): EmailSender => ({
+  send: async () => {
+    throw new EmailSendFailed(reason, reason === "rejected" ? 422 : 503);
+  },
+});
+
+describe("The receipt sent mark on a real database (B319)", () => {
+  it("Given a done job whose customer gave an email, when the JobDone listener sends the receipt, then the job is marked receipt sent after the send", async () => {
+    const email = createFakeEmailSender();
+    const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+    const before = Date.now();
+
+    await app.outbox.deliverDue();
+
+    const after = Date.now();
+    expect(email.sent.filter((message) => message.subject.startsWith("Your receipt"))).toHaveLength(
+      1,
+    );
+    const rows = await receiptSends(s.jobId);
+    expect(rows.map((row) => row.business_id)).toEqual([s.businessId]);
+    const sentAt = rows[0]?.sent_at.getTime() ?? Number.NaN;
+    expect(sentAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(sentAt).toBeLessThanOrEqual(after + 1000);
+  }, 60_000);
+
+  it("Given a done job whose customer gave no email, when the listener runs, then no receipt sent mark is saved", async () => {
+    const email = createFakeEmailSender();
+    const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s);
+    expect(closed.status, await closed.clone().text()).toBe(200);
+
+    await app.outbox.deliverDue();
+
+    expect((await jobDoneRows(s.jobId)).map(({ state }) => state)).toEqual(["delivered"]);
+    expect(await receiptSends(s.jobId)).toEqual([]);
+  }, 60_000);
+
+  it("Given the provider refuses the send for good (not retried), when the listener runs, then no receipt sent mark is saved", async () => {
+    const app = db.app({ email: refusingEmail("rejected") } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+
+    await app.outbox.deliverDue();
+
+    expect((await jobDoneRows(s.jobId)).map(({ state }) => state)).toEqual(["delivered"]);
+    expect(await receiptSends(s.jobId)).toEqual([]);
+  }, 60_000);
+
+  it("Given the provider is unavailable, when the listener runs, then no mark is saved and the listener throws so the outbox retries", async () => {
+    const app = db.app({ email: refusingEmail("unavailable") } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+
+    await app.outbox.deliverDue();
+
+    expect((await jobDoneRows(s.jobId)).map(({ state }) => state)).toEqual(["waiting"]);
+    expect(await receiptSends(s.jobId)).toEqual([]);
+  }, 60_000);
+
+  it("Given the same JobDone twice, when the listener sends both times, then one mark is saved, with the first time", async () => {
+    const email = createFakeEmailSender();
+    const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, s, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+    await app.outbox.deliverDue();
+    const first = await receiptSends(s.jobId);
+    await redeliver(s.jobId);
+
+    await app.outbox.deliverDue();
+
+    const receipts = email.sent.filter((message) => message.subject.startsWith("Your receipt"));
+    expect(receipts).toHaveLength(2);
+    expect(first).toHaveLength(1);
+    const rows = await receiptSends(s.jobId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.sent_at.getTime()).toBe(first[0]?.sent_at.getTime());
+  }, 60_000);
+
+  it("Given a mark for a job of business A, when business B's job with the same id is read, then it has no mark", async () => {
+    const email = createFakeEmailSender();
+    const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+    const a = await arrivedJobOfDani(app);
+    const b = await arrivedJobOfDani(app);
+    const closed = await closeDone(app, a, "maria@example.com");
+    expect(closed.status, await closed.clone().text()).toBe(200);
+    await app.outbox.deliverDue();
+
+    const [read] = await db.admin<{ own: Date | null; other: Date | null }[]>`
+      select messaging.receipt_sent_at(${a.businessId}, ${a.jobId}) as own,
+             messaging.receipt_sent_at(${b.businessId}, ${a.jobId}) as other`;
+
+    expect(read?.own).toBeInstanceOf(Date);
+    expect(read?.other).toBeNull();
+  }, 60_000);
+});

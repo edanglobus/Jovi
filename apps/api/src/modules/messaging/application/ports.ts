@@ -239,6 +239,8 @@ export interface ReceiptRepo {
   facts(businessId: string, jobId: string, eventId: string): Promise<ReceiptFacts>;
   /** For the receipt page, after the link token checked out. */
   page(businessId: string, jobId: string): Promise<ReceiptPageFacts>;
+  /** B319: saves that the job's receipt went out; a second mark keeps the first time. */
+  markSent(businessId: string, jobId: string): Promise<void>;
 }
 
 /**
