@@ -308,6 +308,43 @@ export const joinInvite = defineRoute({
   ],
 });
 
+// Invite preview (B38, spec 2026-12-21-0300-invite-a-tech-phone, B130 shape "Invite by share
+// sheet and join"). Before sign in, so the Invitation screen can name the business. No inviter
+// name and no percent until issue #539.
+export const invitePreviewSchema = z.object({
+  businessName: z.string(),
+  invitedName: z.string().describe("The name the owner typed on the invite"),
+});
+
+export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+
+export const previewInvite = defineRoute({
+  id: "previewInvite",
+  method: "post",
+  path: "/auth/invites/preview",
+  tag: "identity",
+  summary:
+    "The business name and invited name of a live invite, so the link can be shown before sign in. Never the phone, percent or who sent it. The token goes in the body, so it is never in request logs",
+  access: "public",
+  noBusinessCheck: "Before sign in: the one-time token is the proof, an IP limit guards it",
+  body: z.object({
+    token: z.string().min(43).max(100).describe("From the invite link"),
+  }),
+  response: { status: 200, schema: z.object({ invite: invitePreviewSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "invite_not_found",
+      when: "No live invite has this token: unknown, used, expired, replaced, canceled, or its business is deleted",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "30 previews from this address in 15 minutes",
+    },
+  ],
+});
+
 export const memberSchema = z.object({
   businessId: z.uuid(),
   userId: z.uuid(),
