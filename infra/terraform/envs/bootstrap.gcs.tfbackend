@@ -1,0 +1,3 @@
+# terraform -chdir=bootstrap init -backend-config=../envs/bootstrap.gcs.tfbackend
+bucket = "jovi-prod-q4k5-bootstrap-state"
+prefix = "bootstrap"

@@ -1,6 +1,6 @@
 # 0015 How the API makes a Supabase session, and who owns the SMS code
 
-Status: accepted (third secret key use, B173 Storage writer, approved by Edan on #515, 2026-12-20); point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
+Status: accepted (third secret key use, B173 Storage writer, approved by Edan on #515, 2026-12-20; fourth use, B318 `LogoReader`, approved by Edan on #574, 2026-12-21); point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
 Date: 2026-12-14
 
 ## Context
@@ -74,8 +74,8 @@ These are hard requirements, each becomes an acceptance line:
   the Storage remover in `integrations/storage` (`StorageRemover.remove`, its own port and
   adapter, `sb_secret_` only), given only to the nightly `files.clean_storage` queue job, never
   to request-path code. It deletes only paths under the business's own folder in `exports`,
-  `imports` and `job-media`, and in `receipts` only a deleted receipt's photo past 30 days
-  (Edan on #406); the handler drops anything else
+  `imports`, `job-media` and (since #574) `logos`, and in `receipts` only a deleted receipt's
+  photo past 30 days (Edan on #406); the handler drops anything else
 - **Third allowed use (B173, approved by Edan on #515, 2026-12-20):** the Storage writer in
   `integrations/storage` (`StorageWriter.put`, its own port and adapter, `sb_secret_` only),
   given only to the `analytics.export_jobs` queue handler, never to request-path code. It saves
@@ -85,6 +85,14 @@ These are hard requirements, each becomes an acceptance line:
   publishable key has no insert right on `exports` (Storage RLS is read-only there). Rejected
   option: an insert policy on `exports` and an upload link signed with the requester's token
   when the export is queued (more moving parts, and the link lasts only 2 hours)
+- **Fourth allowed use (B318, approved by Edan on #574, 2026-12-21):** the logo reader in
+  `integrations/storage` (`LogoReader`, its own port and adapter, `sb_secret_` only), given
+  only to the `/logo/{token}` route, never to other request-path code. Read-only: it only signs
+  300-second read links for the private `logos` bucket, for customer emails and the receipt
+  page (no signed-in person there). The adapter refuses any other bucket and any write before
+  calling Storage. Token rules (sealed, one business's current logo, same 404 for a bad token
+  and a missing logo) are in the business-logo spec's acceptance.md. Rejected
+  option: an anon read policy on `logos` (the bucket would be readable without the API)
 - Same answer and same work for known and unknown phone, email or username (B37, B42)
 - Hosted project: Auth signup off, anonymous off, phone and email providers off; a smoke test
   that `/signup` and `/otp` with the publishable key answer provider-disabled. The dev project
