@@ -476,6 +476,23 @@ describe("Supabase refresh token rotation (B118)", () => {
   });
 });
 
+// The login hook puts businesses and permissions in every token (B04). Set by Terraform so a new
+// environment can't miss it (dev us-east-1 did, 2026-12-21). Spec: agent-os/specs/2026-12-12-1915-auth-middleware
+describe("Supabase access token hook (B04)", () => {
+  it("Given infra/terraform/modules/supabase-project/main.tf, when its auth settings are read, then the custom access token hook is on and points at identity.custom_access_token_hook", () => {
+    const module = readFileSync(
+      join(root, "infra/terraform/modules/supabase-project/main.tf"),
+      "utf8",
+    );
+
+    const enabled = module.match(/^\s*hook_custom_access_token_enabled\s*=\s*(\S+)/m)?.[1];
+    const uri = module.match(/^\s*hook_custom_access_token_uri\s*=\s*"([^"]+)"/m)?.[1];
+
+    expect(enabled).toBe("true");
+    expect(uri).toBe("pg-functions://postgres/identity/custom_access_token_hook");
+  });
+});
+
 // B175: pool size, pooler mode, pool budget. Spec: agent-os/specs/2026-12-15-1630-db-connections
 describe("DB connections (B175)", () => {
   const stackEnvNames = () => {
