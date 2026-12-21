@@ -34,6 +34,8 @@ const api = vi.hoisted(() => ({
   exported: [] as Record<string, unknown>[],
   queued: [] as Record<string, unknown>[],
   count: 2480,
+  // B312: the instant export's answer; `export_too_large` when the list grew after the count.
+  instantTooLarge: false,
 }));
 vi.mock("../../api", () => ({
   getApi: () => ({
@@ -117,6 +119,7 @@ const fakeRoutes: Record<string, (input: Input) => Answer> = {
   },
   exportJobs: (input) => {
     api.exported.push(input.body ?? {});
+    if (api.instantTooLarge) return { ok: false, error: { code: "export_too_large" } };
     return {
       ok: true,
       value: {
@@ -255,6 +258,7 @@ beforeEach(() => {
   api.exported.length = 0;
   api.queued.length = 0;
   api.count = 2480;
+  api.instantTooLarge = false;
   auth.businesses = { [A]: OWNER };
   vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => true);
   URL.createObjectURL = vi.fn(() => "blob:jovi/1");
@@ -320,5 +324,23 @@ describe("big export on History", () => {
     expect(exportButton()).toBeUndefined();
     expect(api.routes).not.toContain("searchJobs");
     expect(api.routes).not.toContain("queueJobsExport");
+  });
+});
+
+describe("web export, a list that grew past 2,000 goes to the queue (B312, History)", () => {
+  it("XL3. Given History with year 2026, a count of 2,000 and `exportJobs` answering 422 `export_too_large`, when the owner presses Export to Excel, then `queueJobsExport` gets the year's filters (`archiveExportBody`)", async () => {
+    api.count = 2000;
+    api.instantTooLarge = true;
+    await open("/insights/history?year=2026");
+
+    await press(exportButton());
+
+    expect(api.exported).toHaveLength(1);
+    expect(api.exported[0]).toMatchObject(YEAR_2026);
+    expect(api.queued).toHaveLength(1);
+    const { id, ...filters } = api.queued[0] ?? {};
+    expect(String(id)).toMatch(UUID);
+    expect(filters).toEqual(YEAR_2026);
+    expect(building()).toBeDefined();
   });
 });

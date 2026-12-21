@@ -546,6 +546,22 @@ describe("compare page export to excel", () => {
     expect([...(banner?.querySelectorAll("button") ?? [])].map(words)).not.toContain("Try again");
   });
 
+  it("XL8. Given Compare and `exportCompare` answering 422 `export_too_large`, when shown, then the banner names the 10,000 limit and nothing is queued (Compare has no queue)", async () => {
+    auth.businesses = { [A]: OWNER };
+    api.exportCompare = () => failed("export_too_large");
+    await open();
+
+    await press(exportButton());
+
+    const banner = bannerWith("Too many jobs to export");
+    expect(banner).toBeDefined();
+    expect(words(banner as HTMLElement)).toContain("One file holds up to 10,000 jobs.");
+    const ids = api.routes.map((route) => (route as { id?: string }).id);
+    expect(ids).not.toContain("queueJobsExport");
+    expect(ids).not.toContain("searchJobs");
+    expect(api.compared).toHaveLength(1);
+  });
+
   it("CE15. Given the browser is offline, when the page shows, then Export to Excel is off", async () => {
     auth.businesses = { [A]: OWNER };
     online = false;

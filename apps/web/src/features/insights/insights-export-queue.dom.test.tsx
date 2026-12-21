@@ -38,6 +38,7 @@ const api = vi.hoisted(() => ({
   polled: [] as { exportId: unknown; businessId: unknown }[],
   listed: 0,
   count: (_body: Record<string, unknown>): unknown => undefined,
+  instant: (_body: Record<string, unknown>): unknown => undefined,
   queue: (_body: Record<string, unknown>): unknown => undefined,
   getExport: (_exportId: string, _businessId: string): unknown => undefined,
 }));
@@ -69,15 +70,7 @@ const fakeRoutes: Record<string, (input: Input) => unknown> = {
   },
   exportJobs: (input) => {
     api.exported.push(input.body ?? {});
-    return {
-      ok: true,
-      value: {
-        fileBase64: "UEsDBA==",
-        mimeType: XLSX_MIME_TYPE,
-        jobs: 142,
-        totals: [{ businessId: A, jobs: 142, amountCents: 1842000 }],
-      },
-    };
+    return api.instant(input.body ?? {});
   },
   queueJobsExport: (input) => {
     api.queued.push(input.body ?? {});
@@ -192,6 +185,17 @@ const exportIn =
   });
 
 const failed = (code: string): Answer => ({ ok: false, error: { code } });
+
+/** The instant export's 200: a file of 142 jobs. */
+const fileAnswer = (): Answer => ({
+  ok: true,
+  value: {
+    fileBase64: "UEsDBA==",
+    mimeType: XLSX_MIME_TYPE,
+    jobs: 142,
+    totals: [{ businessId: A, jobs: 142, amountCents: 1842000 }],
+  },
+});
 
 // The month's filters (B106 `exportBody`): November 2026 in America/Chicago, done and canceled.
 const MONTH_FILTERS = {
@@ -332,6 +336,17 @@ async function setVisible(next: boolean) {
   await settle();
 }
 
+/**
+ * B312: opens This month for A, counts 2,000 jobs, and `exportJobs` answers 422
+ * `export_too_large` (the list grew between the count and the export); presses Export to Excel.
+ */
+async function growOne() {
+  api.count = countOf(EXPORT_INSTANT_MAX_JOBS);
+  api.instant = () => failed("export_too_large");
+  await open();
+  await press(exportButton());
+}
+
 /** Opens This month for A, counts 2,480 jobs and presses Export to Excel: one queued export. */
 async function queueOne(inShell = false) {
   api.count = countOf(2480);
@@ -348,6 +363,7 @@ beforeEach(() => {
   api.polled.length = 0;
   api.listed = 0;
   api.count = countOf(142);
+  api.instant = fileAnswer;
   api.queue = queuedAnswer;
   api.getExport = exportIn("building");
   auth.businesses = { [A]: OWNER };
@@ -620,5 +636,124 @@ describe("big export: permissions (This month)", () => {
     const asked = api.polled.filter((one) => one.exportId === id);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.every((one) => one.businessId === A)).toBe(true);
+  });
+});
+
+describe("web export, a list that grew past 2,000 goes to the queue (B312, This month)", () => {
+  it("XL1. Given This month with filters F, a count of 2,000 and `exportJobs` answering 422 `export_too_large`, when the owner presses Export to Excel, then `queueJobsExport` is called once with a uuid id and the same filters F, and nothing downloads", async () => {
+    const download = vi.mocked(HTMLAnchorElement.prototype.click);
+
+    await growOne();
+
+    expect(api.searched).toHaveLength(1);
+    expect(api.exported).toHaveLength(1);
+    expect(api.queued).toHaveLength(1);
+    const { id, ...filters } = api.queued[0] ?? {};
+    expect(String(id)).toMatch(UUID);
+    expect(filters).toMatchObject(MONTH_FILTERS);
+    expect(filters).not.toHaveProperty("limit");
+    expect(download).not.toHaveBeenCalled();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('XL2. Given that re-routed export answers 202 `building` with 2,480 jobs, when the page shows, then the button reads "Building file…" and is off, the info banner reads "Building your Excel file · 2,480 jobs", and no "Too many jobs to export" banner shows', async () => {
+    await growOne();
+
+    const shownButton = button("Building file…");
+    const banner = building();
+
+    expect(shownButton).toBeDefined();
+    expect(shownButton?.disabled).toBe(true);
+    expect(banner?.getAttribute("role")).toBe("status");
+    expect(words(banner ?? document.createElement("p"))).toContain(
+      "Building your Excel file · 2,480 jobs",
+    );
+    expect(bannerWith("Too many jobs to export")).toBeUndefined();
+  });
+
+  it("XL4. Given the re-routed queue POST fails with a network error, when the owner presses Try again, then the same id is sent again", async () => {
+    api.queue = () => failed("service_unavailable");
+    await growOne();
+    const banner = banners().find((one) => bannerButton(one, "Try again"));
+    api.queue = queuedAnswer;
+
+    await press(bannerButton(banner, "Try again"));
+
+    expect(api.queued).toHaveLength(2);
+    expect(String(api.queued[0]?.id)).toMatch(UUID);
+    expect(api.queued[1]?.id).toBe(api.queued[0]?.id);
+    expect(api.queued[1]).toEqual(api.queued[0]);
+    expect(building()).toBeDefined();
+  });
+
+  it('XL5. Given the re-routed queue answers 422 `export_too_large`, when shown, then the banner reads "Too many jobs to export" and "One file holds up to 10,000 jobs." with no Try again', async () => {
+    api.queue = () => failed("export_too_large");
+
+    await growOne();
+
+    expect(api.queued).toHaveLength(1);
+    const banner = bannerWith("Too many jobs to export");
+    expect(banner).toBeDefined();
+    expect(words(banner ?? document.createElement("p"))).toContain(
+      "One file holds up to 10,000 jobs.",
+    );
+    expect(bannerButton(banner, "Try again")).toBeUndefined();
+    expect(building()).toBeUndefined();
+  });
+
+  it("XL6. Given the re-routed queue answers 429 `too_many_exports`, when shown, then the banner says up to 3 files build at once and to try again when one is ready", async () => {
+    api.queue = () => failed("too_many_exports");
+
+    await growOne();
+
+    expect(api.queued).toHaveLength(1);
+    const banner = bannerWith(/up to 3/i);
+    expect(banner?.getAttribute("role")).toBe("alert");
+    expect(words(banner ?? document.createElement("p"))).toMatch(/at once/i);
+    expect(words(banner ?? document.createElement("p"))).toMatch(/when one is ready/i);
+    expect(building()).toBeUndefined();
+  });
+
+  it('XL7. Given `exportJobs` answers another error (500), when shown, then the "Export failed" banner shows with Try again and nothing is queued (B106 unchanged)', async () => {
+    api.count = countOf(EXPORT_INSTANT_MAX_JOBS);
+    api.instant = () => failed("internal");
+    await open();
+
+    await press(exportButton());
+
+    const banner = bannerWith("Export failed");
+    expect(banner).toBeDefined();
+    expect(bannerButton(banner, "Try again")).toBeDefined();
+    expect(api.exported).toHaveLength(1);
+    expect(api.queued).toEqual([]);
+  });
+
+  it("XL9. Given a re-routed export of business A, when the queue is called and its state is asked, then the businessId sent is A's (never the page's later business)", async () => {
+    await growOne();
+    const id = String(api.queued[0]?.id);
+
+    await changeBusinesses({ [B]: OWNER });
+    await wait(3 * POLL_MS);
+    await changeBusinesses({ [A]: OWNER, [B]: OWNER });
+    await wait(POLL_MS);
+
+    expect(api.queued).toHaveLength(1);
+    expect(api.queued[0]?.businessId).toBe(A);
+    const asked = api.polled.filter((one) => one.exportId === id);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((one) => one.businessId === A)).toBe(true);
+  });
+
+  it("XL10. Given an owner without `export.run`, when This month shows, then there is no Export to Excel button and no export, count or queue call (B106 rule unchanged)", async () => {
+    auth.businesses = { [A]: ["analytics.view_all", "job.view_all"] };
+    api.count = countOf(EXPORT_INSTANT_MAX_JOBS);
+    api.instant = () => failed("export_too_large");
+
+    await open();
+
+    expect(exportButton()).toBeUndefined();
+    expect(api.exported).toEqual([]);
+    expect(api.searched).toEqual([]);
+    expect(api.queued).toEqual([]);
   });
 });
