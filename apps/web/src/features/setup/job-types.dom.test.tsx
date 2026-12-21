@@ -123,7 +123,8 @@ interface Sent {
 }
 
 /**
- * The jobs module's job type routes (B112) on top of the auth fake's fetch: list, edit, add.
+ * The jobs module's job type routes (B112) on top of the auth fake's fetch: list, edit, add. B300:
+ * the owner's percents read (none set) and the business split (35), so the column loads.
  * Every other call goes to the auth fake.
  */
 function stubJobTypes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: JobTypeAnswers) {
@@ -165,8 +166,25 @@ function stubJobTypes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: J
     return json(201, { jobType: { ...jobType(crypto.randomUUID(), "Job"), ...fields } });
   };
 
+  const percents = () =>
+    json(200, {
+      percents: [...stored.values()].map((each) => ({
+        jobTypeId: each.id,
+        name: each.name,
+        techPercent: null,
+      })),
+    });
+
+  const split = (path: string) => {
+    const match = /^\/v1\/businesses\/([^/]+)\/split$/.exec(path);
+    return match ? json(200, { split: { businessId: match[1], defaultTechPercent: 35 } }) : null;
+  };
+
+  const reads = (path: string) => (path === "/v1/job-types/percents" ? percents() : split(path));
+
   const route = ({ method, path, body }: Sent): Promise<Response> | Response | null => {
     if (method === "GET" && path === "/v1/job-types") return list();
+    if (method === "GET") return reads(path);
     if (method === "POST" && path === "/v1/job-types") return add(body);
     const editMatch = /^\/v1\/job-types\/([^/]+)$/.exec(path);
     if (method === "PATCH" && editMatch) return edit(editMatch[1] ?? "", body);
@@ -454,7 +472,8 @@ describe("edit and add (B285)", () => {
     await fillRow(1, 2, "140");
 
     const after = values();
-    expect(after[1]).toEqual(["Car lockout 24/7", "80", "140"]);
+    // The fourth box is the owner's Tech share (B300), empty here.
+    expect(after[1]).toEqual(["Car lockout 24/7", "80", "140", ""]);
     expect(after[0]).toEqual(before[0]);
     expect(after[2]).toEqual(before[2]);
     expect(page.writes()).toEqual([]);
@@ -469,7 +488,7 @@ describe("edit and add (B285)", () => {
     await pressAdd();
 
     expect(rows()).toHaveLength(LIVE.length + 1);
-    expect(values()[LIVE.length]).toEqual(["", "", ""]);
+    expect(values()[LIVE.length]).toEqual(["", "", "", ""]);
     expect(document.activeElement).toBe(inputs(LIVE.length)[0]);
   });
 
