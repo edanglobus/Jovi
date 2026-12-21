@@ -10,13 +10,13 @@ default), and the approved designs 73:4165 and 268:9504. The download button is 
 
 - [x] 1. Save spec documentation; contract `getJobMoney` in `contract/jobs.ts` (exported from
       `@jovi/shared`, not yet in `jobRoutes`)
-- [ ] 2. Red (`test-writer`): add the route to `jobRoutes`, `pnpm contract`, stage
+- [x] 2. Red (`test-writer`): add the route to `jobRoutes`, `pnpm contract`, stage
       `openapi.yaml`; API route and db tests; phone `past-job.test.ts` (money rows, timeline
       lines, card states) and `search.test.ts` (row routes)
-- [ ] 3. Migration `jobs.job_money(business, job)`, `JobMoneyRepo`, `application/get-job-money.ts`,
+- [x] 3. Migration `jobs.job_money(business, job)`, `JobMoneyRepo`, `application/get-job-money.ts`,
       `job-money.routes.ts`, wiring in `index.ts`
-- [ ] 4. Phone: `moneyRows`, `timelineLines`, `use-job-money.ts`, `MoneyCard`, `TimelineCard`
+- [x] 4. Phone: `moneyRows`, `timelineLines`, `use-job-money.ts`, `MoneyCard`, `TimelineCard`
       in `PastJobScreen` under Close photo; `pastJob.money.*`, `pastJob.timeline.*` text
-- [ ] 5. Phone: `jobRowRoute` in `features/search`, used by `JobsList.tsx`
+- [x] 5. Phone: `jobRowRoute` in `features/search`, used by `JobsList.tsx`
 - [ ] 6. Check on a device: Money card, failed money with Try again, timeline, Jobs list tap
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- [x] 7. `pnpm verify` green, retro done, PR ready

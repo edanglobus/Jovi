@@ -13,17 +13,30 @@
 //     failed to load, so a new link clears it
 //   fullSizeView(job, photo, timeZone): { close, title, caption, hint, url }
 //   clampZoom(scale) and photoViewer(state, action): the full size modal ({ open, zoom })
-import { type ApiClient, type ClosePhoto, getJobClosePhoto, type JobDetail } from "@jovi/shared";
+import {
+  type ApiClient,
+  type ClosePhoto,
+  getJobClosePhoto,
+  getJobMoney,
+  type JobDetail,
+  type JobMoney,
+} from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   clampZoom,
   closePhotoCard,
   closePhotoQuery,
   fullSizeView,
+  jobMoneyQuery,
+  moneyCard,
+  moneyRows,
+  pastJobCards,
   pastJobHeader,
   pastJobState,
   pastJobStateCard,
   photoViewer,
+  timelineCard,
+  timelineLines,
 } from "./past-job";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -258,5 +271,276 @@ describe("Close photo full size", () => {
     const closed = photoViewer(zoomed, { type: "close" });
 
     expect(closed).toEqual({ open: false, zoom: 1 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-1030-past-job-full (B316), "Phone: Past job Money card" and
+// "Phone: Past job Timeline card". Assumed door (past-job.ts, or a sibling re-exported there):
+//   moneyRows(money): { label, value }[] (collected, a parts row per payer with parts, tech
+//     first, then the tech's and the business's share rows; the shares are the API's cuts)
+//   moneyCard({ isPending, isError, data }): { kind: "loading", message }
+//     | { kind: "failed", message, retry } | { kind: "money", title, subtitle, rows }
+//   jobMoneyQuery(api, { jobId, businessId }): React Query options, key
+//     ["jobMoney", businessId, jobId]; queryFn answers the JobMoney and throws on a failed call
+//   timelineLines(job, timeZone): { label, time }[] oldest first;
+//     timelineCard(job, timeZone): { title, subtitle, lines }
+//   pastJobCards({ closePhoto, money }): the cards Past job shows, in order
+const money = (parts: Partial<JobMoney> = {}): JobMoney => ({
+  amountCents: 15000,
+  paymentMethod: "cash",
+  paidTo: "tech",
+  techPercent: 35,
+  techName: "Dani",
+  businessName: "Bright Home",
+  partsByTechCents: 2500,
+  partsByBusinessCents: 0,
+  techCutCents: 4375,
+  businessCutCents: 8125,
+  ...parts,
+});
+
+const moneyRead = (
+  data: JobMoney | undefined,
+  state: Partial<{ isPending: boolean; isError: boolean }> = {},
+) => ({
+  isPending: false,
+  isError: false,
+  data,
+  ...state,
+});
+
+const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
+
+describe("Past job Money card (B316)", () => {
+  it('Given the $150 cash job above, when Past job shows, then the Money card reads "Money", "How the $150 was split", "Collected · cash $150.00", "Parts · paid by Dani -$25.00", "Dani\'s share (35%) $43.75" and "Bright Home\'s share (65%) $81.25"', () => {
+    const answer = money();
+
+    const card = moneyCard(moneyRead(answer));
+
+    expect(card).toEqual({
+      kind: "money",
+      title: "Money",
+      subtitle: "How the $150 was split",
+      rows: [
+        { label: "Collected · cash", value: "$150.00" },
+        { label: "Parts · paid by Dani", value: "-$25.00" },
+        { label: "Dani's share (35%)", value: "$43.75" },
+        { label: "Bright Home's share (65%)", value: "$81.25" },
+      ],
+    });
+  });
+
+  it('Given parts paid by the business, when the card shows, then the parts row reads "Parts · paid by Bright Home" with its total below zero', () => {
+    const answer = money({ partsByTechCents: 0, partsByBusinessCents: 1000 });
+
+    const rows = moneyRows(answer);
+
+    expect(rows).toContainEqual({ label: "Parts · paid by Bright Home", value: "-$10.00" });
+    expect(labels(rows)).not.toContain("Parts · paid by Dani");
+  });
+
+  it("Given parts paid by both, when the card shows, then there is one parts row per payer, the tech's first", () => {
+    const answer = money({ partsByTechCents: 2500, partsByBusinessCents: 1000 });
+
+    const rows = moneyRows(answer);
+
+    const parts = rows.filter((row) => row.label.startsWith("Parts"));
+    expect(parts).toEqual([
+      { label: "Parts · paid by Dani", value: "-$25.00" },
+      { label: "Parts · paid by Bright Home", value: "-$10.00" },
+    ]);
+  });
+
+  it("Given no parts, when the card shows, then there is no parts row", () => {
+    const answer = money({
+      partsByTechCents: 0,
+      partsByBusinessCents: 0,
+      techCutCents: 5250,
+      businessCutCents: 9750,
+    });
+
+    const rows = moneyRows(answer);
+
+    expect(labels(rows)).toEqual([
+      "Collected · cash",
+      "Dani's share (35%)",
+      "Bright Home's share (65%)",
+    ]);
+  });
+
+  it('Given each payment method (cash, card, check, Zelle, Venmo), when the card shows, then the collected row names it ("Collected · card")', () => {
+    const methods = ["cash", "card", "check", "zelle", "venmo"] as const;
+
+    const collected = methods.map((paymentMethod) => moneyRows(money({ paymentMethod }))[0]?.label);
+
+    expect(collected).toEqual([
+      "Collected · cash",
+      "Collected · card",
+      "Collected · check",
+      "Collected · Zelle",
+      "Collected · Venmo",
+    ]);
+  });
+
+  it('Given `techName` is null, when the card shows, then the rows read "Tech\'s share (35%)" and "Parts · paid by the tech"', () => {
+    const answer = money({ techName: null });
+
+    const rows = moneyRows(answer);
+
+    expect(labels(rows)).toContain("Tech's share (35%)");
+    expect(labels(rows)).toContain("Parts · paid by the tech");
+  });
+
+  it('Given a loss job, when the card shows, then the shares read "-$3.50" and "-$6.50"', () => {
+    const answer = money({
+      amountCents: 4000,
+      partsByTechCents: 5000,
+      techCutCents: -350,
+      businessCutCents: -650,
+    });
+
+    const rows = moneyRows(answer);
+
+    expect(rows.slice(-2)).toEqual([
+      { label: "Dani's share (35%)", value: "-$3.50" },
+      { label: "Bright Home's share (65%)", value: "-$6.50" },
+    ]);
+  });
+
+  it('Given the money call is loading, when Past job shows, then the Money card shows "Loading money" with no Try again', () => {
+    const read = moneyRead(undefined, { isPending: true });
+
+    const card = moneyCard(read);
+
+    expect(card).toEqual({ kind: "loading", message: "Loading money" });
+  });
+
+  it('Given the money call fails (503 or no network), when the card shows, then it reads "Money didn\'t load" with "Try again", and Try again asks the API again', async () => {
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        error: { code: "service_unavailable", message: "Try again", requestId: "r1" },
+      })
+      .mockResolvedValueOnce({ ok: true, value: { money: money() } });
+    const query = jobMoneyQuery(
+      { call: call as unknown as ApiClient["call"] },
+      { jobId: JOB, businessId: BUSINESS },
+    );
+    await expect(query.queryFn()).rejects.toThrow();
+    const failed = moneyCard(moneyRead(undefined, { isError: true }));
+
+    const again = await query.queryFn();
+
+    expect(failed).toEqual({ kind: "failed", message: "Money didn't load", retry: "Try again" });
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call).toHaveBeenLastCalledWith(getJobMoney, {
+      params: { jobId: JOB },
+      query: { businessId: BUSINESS },
+    });
+    expect(query.queryKey).toEqual(["jobMoney", BUSINESS, JOB]);
+    expect(moneyCard(moneyRead(again))).toMatchObject({ kind: "money" });
+  });
+
+  it("Given the money call fails, when Past job shows, then the header, close photo and timeline still show", () => {
+    const failed = moneyCard(moneyRead(undefined, { isError: true }));
+    const closePhoto = closePhotoCard(ready(photo()), ZONE);
+
+    const cards = pastJobCards({ closePhoto, money: failed });
+
+    expect(cards).toEqual(["header", "note", "closePhoto", "money", "timeline"]);
+  });
+});
+
+// The timeline of the design: created by Avi from Google on Nov 28, the rest on the close day
+// Nov 30 (Chicago, UTC-6).
+const fullTimeline: JobDetail["timeline"] = [
+  { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-11-28T20:36:00.000Z" },
+  { fromStatus: "new", toStatus: "accepted", byName: "Dani", at: "2026-11-30T15:02:00.000Z" },
+  {
+    fromStatus: "accepted",
+    toStatus: "on_the_way",
+    byName: "Dani",
+    at: "2026-11-30T19:40:00.000Z",
+  },
+  { fromStatus: "on_the_way", toStatus: "arrived", byName: "Dani", at: "2026-11-30T20:36:00.000Z" },
+  { fromStatus: "arrived", toStatus: "done", byName: "Dani", at: "2026-11-30T21:25:00.000Z" },
+];
+
+describe("Past job Timeline card (B316)", () => {
+  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the Timeline card reads "Timeline", "Status changes" and the lines "Created by Avi · Google", "Accepted by Dani", "On the way", "Arrived" and "Closed", oldest first', () => {
+    const detail = job({ leadSource: "google", timeline: fullTimeline });
+
+    const card = timelineCard(detail, ZONE);
+
+    expect(card.title).toBe("Timeline");
+    expect(card.subtitle).toBe("Status changes");
+    expect(labels(card.lines)).toEqual([
+      "Created by Avi · Google",
+      "Accepted by Dani",
+      "On the way",
+      "Arrived",
+      "Closed",
+    ]);
+  });
+
+  it('Given each line, when the card shows, then its time is in the business time zone ("2:36 PM"), with the day in front ("Nov 28, 2:36 PM") when it is not the close day', () => {
+    const detail = job({ leadSource: "google", timeline: fullTimeline });
+
+    const lines = timelineLines(detail, ZONE);
+
+    expect(lines.map((line) => line.time)).toEqual([
+      "Nov 28, 2:36 PM",
+      "9:02 AM",
+      "1:40 PM",
+      "2:36 PM",
+      "3:25 PM",
+    ]);
+  });
+
+  it('Given a created line with no person or no lead source, when the card shows, then it reads "Created" or "Created by Avi" alone', () => {
+    const created = fullTimeline[0] as JobDetail["timeline"][number];
+    const nobody = job({ leadSource: null, timeline: [{ ...created, byName: null }] });
+    const noSource = job({ leadSource: null, timeline: [created] });
+
+    const lines = [timelineLines(nobody, ZONE)[0]?.label, timelineLines(noSource, ZONE)[0]?.label];
+
+    expect(lines).toEqual(["Created", "Created by Avi"]);
+  });
+
+  it('Given an accepted line whose person is not a member now, when the card shows, then it reads "Accepted"', () => {
+    const detail = job({
+      timeline: [
+        { fromStatus: "new", toStatus: "accepted", byName: null, at: "2026-11-30T15:02:00.000Z" },
+      ],
+    });
+
+    const lines = timelineLines(detail, ZONE);
+
+    expect(labels(lines)).toEqual(["Accepted"]);
+  });
+
+  it('Given the job was offered, given back to Unassigned and accepted again, when the card shows, then the lines read "Offered", "Back to Unassigned" and "Accepted by Dani" in order', () => {
+    const detail = job({
+      timeline: [
+        { fromStatus: "new", toStatus: "offered", byName: "Avi", at: "2026-11-30T14:00:00.000Z" },
+        { fromStatus: "offered", toStatus: "new", byName: "Mike", at: "2026-11-30T14:20:00.000Z" },
+        { fromStatus: "new", toStatus: "accepted", byName: "Dani", at: "2026-11-30T15:02:00.000Z" },
+      ],
+    });
+
+    const lines = timelineLines(detail, ZONE);
+
+    expect(labels(lines)).toEqual(["Offered", "Back to Unassigned", "Accepted by Dani"]);
+  });
+
+  it("Given the cards of Past job, when it shows, then the order is header, read-only note, Close photo, Money, Timeline", () => {
+    const closePhoto = closePhotoCard(ready(photo()), ZONE);
+    const moneyShown = moneyCard(moneyRead(money()));
+
+    const cards = pastJobCards({ closePhoto, money: moneyShown });
+
+    expect(cards).toEqual(["header", "note", "closePhoto", "money", "timeline"]);
   });
 });

@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent). Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent). Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -16,6 +16,7 @@ import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create-check.repo";
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
+import { createJobMoneyRepo } from "./adapters/db/job-money.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
 import { createJobPercentPreviewRepo } from "./adapters/db/job-percent-preview.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
@@ -41,6 +42,7 @@ import { getCalendar } from "./application/get-calendar";
 import { getCanceledJob } from "./application/get-canceled-job";
 import { getFreeTechs } from "./application/get-free-techs";
 import { getJobDetail } from "./application/get-job-detail";
+import { getJobMoney } from "./application/get-job-money";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { listJobTypePercents } from "./application/list-job-type-percents";
@@ -97,6 +99,7 @@ export function createJobsModule(deps: {
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),
+    getJobMoney: getJobMoney({ moneys: createJobMoneyRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),
     getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),

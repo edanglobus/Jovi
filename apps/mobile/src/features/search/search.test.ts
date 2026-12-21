@@ -9,7 +9,7 @@ import {
   dateBounds,
   filtersChip,
   jobRow,
-  jobRowOpens,
+  jobRowRoute,
   jobsBusiness,
   jobsLine,
   jobsListState,
@@ -372,7 +372,7 @@ describe("states", () => {
 });
 
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): a tap on an open job in the
-// owner's Jobs list opens Owner job; done and canceled rows stay as they are.
+// owner's Jobs list opens Owner job; canceled rows stay as they are (done rows open Past job, B316).
 describe("Jobs list row tap (B187)", () => {
   const owner = ["job.view_all", "team.manage", "customer.view"];
 
@@ -381,20 +381,80 @@ describe("Jobs list row tap (B187)", () => {
     (status) => {
       const row = item({ status, closedAt: null, amountCents: null, paymentMethod: null });
 
-      const opens = jobRowOpens(row, owner);
+      const route = jobRowRoute(row, owner, BUSINESS);
 
-      expect(opens).toBe(true);
+      expect(route).toEqual({
+        pathname: "/owner-job/[jobId]",
+        params: { jobId: row.id, businessId: BUSINESS },
+      });
     },
   );
 
-  it.each(["done", "canceled"] as const)(
-    "Given the owner's Jobs list, when they tap a done or canceled job (%s), then nothing opens, as before",
-    (status) => {
-      const row = item({ status });
+  it("Given the owner's Jobs list, when they tap a canceled job, then nothing opens, as before", () => {
+    const row = item({ status: "canceled" });
 
-      const opens = jobRowOpens(row, owner);
+    const route = jobRowRoute(row, owner, BUSINESS);
 
-      expect(opens).toBe(false);
-    },
-  );
+    expect(route).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-21-1030-past-job-full (B316), "Phone: Jobs list opens Past job".
+// Assumed door: jobRowRoute(item, actions, businessId) in search.ts answers the route a row tap
+// opens (Past job from the past-job door, Owner job from the owner-job door) or null.
+describe("Jobs list row route (B316)", () => {
+  const owner = ["job.view_all", "team.manage", "customer.view"];
+  const tech = ["job.accept", "job.update_status", "job.close"];
+  const office = ["job.view_all"];
+  const JOB = "0193b6a0-7c00-7000-8000-000000000101";
+  const pastJob = { pathname: "/past-job/[jobId]", params: { jobId: JOB, businessId: BUSINESS } };
+
+  it("Given the owner's Jobs list, when they tap a done job, then Past job opens for that job and business", () => {
+    const row = item({ id: JOB, status: "done" });
+
+    const route = jobRowRoute(row, owner, BUSINESS);
+
+    expect(route).toEqual(pastJob);
+  });
+
+  it("Given the owner's Jobs list, when they tap an open job, then Owner job opens, as before", () => {
+    const row = item({
+      id: JOB,
+      status: "arrived",
+      closedAt: null,
+      amountCents: null,
+      paymentMethod: null,
+    });
+
+    const route = jobRowRoute(row, owner, BUSINESS);
+
+    expect(route).toEqual({
+      pathname: "/owner-job/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+  });
+
+  it("Given the owner's Jobs list, when they tap a canceled job, then nothing opens, as before", () => {
+    const row = item({ id: JOB, status: "canceled" });
+
+    const route = jobRowRoute(row, owner, BUSINESS);
+
+    expect(route).toBeNull();
+  });
+
+  it("Given a tech's Jobs list, when they tap their done job, then nothing opens", () => {
+    const row = item({ id: JOB, status: "done", techId: DANI, techName: "Dani" });
+
+    const route = jobRowRoute(row, tech, BUSINESS);
+
+    expect(route).toBeNull();
+  });
+
+  it("Given a member with `job.view_all` but not `team.manage`, when they tap a done job, then Past job opens", () => {
+    const row = item({ id: JOB, status: "done" });
+
+    const route = jobRowRoute(row, office, BUSINESS);
+
+    expect(route).toEqual(pastJob);
+  });
 });

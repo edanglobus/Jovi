@@ -1721,6 +1721,7 @@ export const jobRoutes = [
   getJobWork,
   getCanceledJob,
   getJobDetail,
+  getJobMoney,
   getBoard,
   getCalendar,
   getFreeTechs,

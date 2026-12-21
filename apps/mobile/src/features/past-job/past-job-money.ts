@@ -1,0 +1,158 @@
+// Past job's Money and Timeline cards (B316, design 73:4165). The API answers the cuts; this
+// only words them. Spec: agent-os/specs/2026-12-21-1030-past-job-full
+import {
+  type ApiClient,
+  type Cents,
+  formatMoney,
+  formatTime,
+  getJobMoney,
+  type JobDetail,
+  type JobMoney,
+  valueOrThrow,
+} from "@jovi/shared";
+import { t } from "../../i18n";
+
+const LOCALE = "en-US";
+
+const money = (cents: number, options: { trimZeroCents?: boolean } = {}) =>
+  formatMoney(cents as Cents, LOCALE, "USD", options);
+const below = (cents: number) => money(-cents);
+
+/** A new read each time the screen opens, like the close photo. */
+export const jobMoneyQuery = (
+  api: Pick<ApiClient, "call">,
+  ids: { jobId: string; businessId: string },
+) => ({
+  queryKey: ["jobMoney", ids.businessId, ids.jobId],
+  queryFn: async (): Promise<JobMoney> =>
+    valueOrThrow(
+      await api.call(getJobMoney, {
+        params: { jobId: ids.jobId },
+        query: { businessId: ids.businessId },
+      }),
+    ).money,
+});
+
+export interface MoneyRow {
+  label: string;
+  value: string;
+}
+
+/** Collected, a parts row per payer with parts (tech first), then both cuts. */
+export function moneyRows(m: JobMoney): MoneyRow[] {
+  const tech = m.techName ?? t("pastJob.money.theTech");
+  const rows: MoneyRow[] = [
+    {
+      label: t("pastJob.money.collected", { method: t(`pastJob.money.method.${m.paymentMethod}`) }),
+      value: money(m.amountCents),
+    },
+  ];
+  if (m.partsByTechCents > 0) {
+    rows.push({
+      label: t("pastJob.money.parts", { name: tech }),
+      value: below(m.partsByTechCents),
+    });
+  }
+  if (m.partsByBusinessCents > 0) {
+    rows.push({
+      label: t("pastJob.money.parts", { name: m.businessName }),
+      value: below(m.partsByBusinessCents),
+    });
+  }
+  const techShare = m.techName
+    ? t("pastJob.money.share", { name: m.techName, percent: m.techPercent })
+    : t("pastJob.money.techShare", { percent: m.techPercent });
+  rows.push(
+    { label: techShare, value: money(m.techCutCents) },
+    {
+      label: t("pastJob.money.share", { name: m.businessName, percent: 100 - m.techPercent }),
+      value: money(m.businessCutCents),
+    },
+  );
+  return rows;
+}
+
+export type MoneyCard =
+  | { kind: "loading"; message: string }
+  | { kind: "failed"; message: string; retry: string }
+  | { kind: "money"; title: string; subtitle: string; rows: MoneyRow[] };
+
+export function moneyCard(read: {
+  isPending: boolean;
+  isError: boolean;
+  data: JobMoney | undefined;
+}): MoneyCard {
+  if (read.data) {
+    return {
+      kind: "money",
+      title: t("pastJob.money.title"),
+      subtitle: t("pastJob.money.subtitle", {
+        amount: money(read.data.amountCents, { trimZeroCents: true }),
+      }),
+      rows: moneyRows(read.data),
+    };
+  }
+  if (read.isError) {
+    return { kind: "failed", message: t("pastJob.money.failed"), retry: t("pastJob.retry") };
+  }
+  return { kind: "loading", message: t("pastJob.money.loading") };
+}
+
+export interface TimelineLine {
+  label: string;
+  time: string;
+}
+
+type TimelineEntry = JobDetail["timeline"][number];
+
+const dayOf = (at: string, timeZone: string) =>
+  new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
+    new Date(at),
+  );
+
+function lineLabel(entry: TimelineEntry, job: Pick<JobDetail, "leadSource">): string {
+  switch (entry.toStatus) {
+    case "new": {
+      if (entry.fromStatus) return t("pastJob.timeline.backToNew");
+      const by = entry.byName
+        ? t("pastJob.timeline.createdBy", { name: entry.byName })
+        : t("pastJob.timeline.created");
+      return job.leadSource
+        ? t("pastJob.timeline.withSource", {
+            line: by,
+            source: t(`newJob.source.${job.leadSource}`),
+          })
+        : by;
+    }
+    case "accepted":
+      return entry.byName
+        ? t("pastJob.timeline.acceptedBy", { name: entry.byName })
+        : t("pastJob.timeline.status.accepted");
+    default:
+      return t(`pastJob.timeline.status.${entry.toStatus}`);
+  }
+}
+
+/** Oldest first; the day goes in front of a time that is not on the close day. */
+export function timelineLines(job: JobDetail, timeZone: string): TimelineLine[] {
+  const close = job.timeline.findLast((entry) => entry.toStatus === "done");
+  const closeDay = close ? dayOf(close.at, timeZone) : null;
+  return job.timeline
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .map((entry) => {
+      const time = formatTime(entry.at, { locale: LOCALE, timeZone });
+      const day = dayOf(entry.at, timeZone);
+      return {
+        label: lineLabel(entry, job),
+        time: day === closeDay ? time : `${day}, ${time}`,
+      };
+    });
+}
+
+export function timelineCard(job: JobDetail, timeZone: string) {
+  return {
+    title: t("pastJob.timeline.title"),
+    subtitle: t("pastJob.timeline.subtitle"),
+    lines: timelineLines(job, timeZone),
+  };
+}
