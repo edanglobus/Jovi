@@ -337,7 +337,7 @@ export async function runSettleUpExport(
   ) => Promise<SettlementExport>,
   detail: SettleUpDetail,
   businessId: string,
-  device: ShareDevice,
+  device: Pick<ShareDevice, "writeFile" | "share">,
 ) {
   const answer = await fetchExport(exportSettlement, {
     params: { settlementId: detail.settleUp.id },

@@ -762,8 +762,15 @@ export const en = {
     "No change was confirmed. Review the record before retrying to avoid a duplicate.",
   "history.fileName": {
     one: "Jovi · {month} · 1 job.xlsx",
-    other: "Jovi · {month} · {count} jobs.xlsx",
+    other: "Jovi · {month} · {jobs} jobs.xlsx",
   },
+  // Big exports are queued and built in the background (B302)
+  "history.xlsxTile": "XLSX",
+  "history.building": "Building your file…",
+  "history.buildingBody":
+    "Big exports are built in the background. We'll send you a notice when the file is ready, usually in a few minutes. You can leave this screen.",
+  "history.buildingOk": "OK",
+  "history.tooManyExports": "Up to {count} files build at once. Try again when one is ready.",
   // The months archive (B71)
   "archive.eyebrow": "Money",
   "archive.title": "History",
@@ -850,6 +857,20 @@ export const en = {
   "notifications.category.new_device_login": "New sign-in on another device",
   // B173: the large Excel export the person queued is saved.
   "notifications.category.export_ready": "Excel file ready",
+  // B302: the export_ready row, and opening its file from a tap.
+  "notifications.exportReady": "Your export is ready",
+  "notifications.exportJobs": {
+    one: "1 job · tap to open",
+    other: "{jobs} jobs · tap to open",
+  },
+  "notifications.exportExpired": "Export expired",
+  "notifications.exportKept": "Files are kept {count} days",
+  "notifications.exportGone": "This file is no longer available",
+  "notifications.exportFailed": "We couldn't get the file. Try again.",
+  "notifications.exportFileName": {
+    one: "Jovi · {day} · 1 job.xlsx",
+    other: "Jovi · {day} · {jobs} jobs.xlsx",
+  },
   "notifications.yesterday": "Yesterday",
   "notifications.empty": "No notifications yet",
   "notifications.emptyBody": "New jobs and changes show here.",

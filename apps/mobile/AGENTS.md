@@ -62,5 +62,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - A plain `.ts` file (tested in node) may use another feature only through a door with no
   screens: a door that exports a screen pulls in React Native, which vitest can't load. Shared
   New job and Edit job helpers live in `features/job-time` for this (B273)
+- Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
+  answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
+  exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
