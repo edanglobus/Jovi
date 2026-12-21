@@ -15,4 +15,4 @@ the approved design `253:13033` ("Over 2,000 jobs: queued"), and the B173, B303 
 - [x] 3. Green: `runExport` queues the same body on the instant `export_too_large` of a job
       list; `exportBanner` comment
 - [x] 4. Docs: `apps/web/AGENTS.md` insights export line if it names the 10,000 banner
-- [ ] 5. `pnpm verify` green, reviewers, retro, PR ready
+- [x] 5. `pnpm verify` green, reviewers, retro, PR ready

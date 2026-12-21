@@ -291,7 +291,7 @@ describe("export hook with the compare ask", () => {
 });
 
 describe("export hook: a job list that grew past 2,000 (B312)", () => {
-  it("XL1. Given a job list counted at 2,000 or less and the export answering 422 `export_too_large`, when Export runs, then the same filters are queued with a uuid id, nothing downloads and the building banner shows", async () => {
+  it("B312 hook: given a job list counted at 2,000 or less and the export answering 422 `export_too_large`, when Export runs, then the same filters are queued with a uuid id, nothing downloads and the building banner shows", async () => {
     api.answer = async () => {
       throw new ApiFailure("export_too_large");
     };
