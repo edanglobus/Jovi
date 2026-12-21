@@ -94,6 +94,7 @@ export function ArchivePanel({
   rows,
   showExport,
   exporting,
+  building,
   canExport,
   banner,
   onYear,
@@ -109,6 +110,8 @@ export function ArchivePanel({
   /** `export.run` and `job.view_all` in the business; else no button. */
   showExport: boolean;
   exporting: boolean;
+  /** A queued export of this month or year is building (B303). */
+  building?: boolean;
   canExport: boolean;
   banner: ExportBanner | null;
   onYear: (year: ArchiveYear) => void;
@@ -122,7 +125,12 @@ export function ArchivePanel({
       subtitle={t("insights.historySubtitle")}
       actions={
         state === "no_access" || !showExport ? undefined : (
-          <ExportButton on={canExport} exporting={exporting} onPress={onExport} />
+          <ExportButton
+            on={canExport}
+            exporting={exporting}
+            building={building}
+            onPress={onExport}
+          />
         )
       }
     />

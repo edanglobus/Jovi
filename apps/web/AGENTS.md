@@ -40,7 +40,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
   `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
   with the step's action (else home, never another business); no id: the only such business
-- `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
+- `src/features/notifications/` (B303): `NotificationsBell`, the bell in the shell's toolbar
+  (top end of the content), opens the panel (`role="dialog"`, Escape or a click outside closes):
+  the first page of `listNotifications`; an `export_ready` row reads its export by the row's own
+  businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
+  (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
+  query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
+- `src/features/shell/`: `AppShell` (sidebar, toolbar with the bell, content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
   the drawer: name and main phone (editable), address (read only, one line), the Google review
@@ -113,7 +119,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   with History, runs one at a time per business: runs live in the mutation cache keyed
   `["insights", "export", businessId]`, so a business change or remount keeps them running and
   shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
-  banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
+  banner shows only on the month or year it asked for, B213; B303: the count is read first by
+  `searchJobs` `limit` 1, above `EXPORT_INSTANT_MAX_JOBS` the ask goes to `queueJobsExport` with
+  a uuid made per press (a retry of the same POST reuses it), "Building file…" and an info banner
+  while `getExport` is asked every `EXPORT_POLL_MS` (visible, online; by the export's own
+  business), a building run stays in view across chips and businesses). Logic in `insights.ts`;
   `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight with
   a value is an `AppLink` to the jobs list filtered to it (B266, `drill-links.ts`; the URL shape
   is `features/ui/jobs-drill.ts`, shared with jobs); "Not set" and no tech lines stay plain. `/insights/compare` (B190): Compare periods, two

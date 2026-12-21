@@ -63,6 +63,19 @@ vi.mock("../../../api", () => ({
   }),
 }));
 
+/**
+ * B303: the export reads the job count first (`searchJobs`, limit 1). Here every list is small
+ * (at or under EXPORT_INSTANT_MAX_JOBS), so the export runs at once as before.
+ */
+const smallCount = (body: Record<string, unknown>) => ({
+  ok: true,
+  value: {
+    items: [],
+    nextCursor: null,
+    totals: [{ businessId: body.businessId, jobs: 142, amountCents: 1842000 }],
+  },
+});
+
 /** The fake API's answer per route id; each keeps what it was asked. */
 const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>) => unknown> = {
   listHistoryMonths: (input) => {
@@ -84,6 +97,7 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
       total: { jobsDone: 0, revenueCents: 0, partsPaidBackCents: 0, shareCents: 0 },
     },
   }),
+  searchJobs: (input) => smallCount(input.body ?? {}),
   exportJobs: (input) => {
     api.exported.push(input.body ?? {});
     return api.exportJobs(input.body ?? {});
