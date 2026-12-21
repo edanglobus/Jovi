@@ -17,6 +17,34 @@ let businessId: string;
 
 const silent = createLogger("fatal", {}, () => undefined);
 
+// The planner sends at 19:00 local and the job closed a minute ago must fall on that local day,
+// so the business needs a zone where it is now between 02:00 and 17:59. A fixed zone made the
+// test fail every day from 19:00 Chicago to local midnight.
+const ZONES = [
+  "Pacific/Honolulu",
+  "America/Los_Angeles",
+  "America/Chicago",
+  "America/Sao_Paulo",
+  "Europe/London",
+  "Asia/Jerusalem",
+  "Asia/Dubai",
+  "Asia/Dhaka",
+  "Asia/Shanghai",
+  "Australia/Brisbane",
+  "Pacific/Auckland",
+];
+
+function zoneBeforeSendTime(now: Date): string {
+  const zone = ZONES.find((timeZone) => {
+    const hour = Number(
+      new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now),
+    );
+    return hour >= 2 && hour < 18;
+  });
+  if (!zone) throw new Error("no test time zone before the evening send time");
+  return zone;
+}
+
 beforeAll(async () => {
   testDb = await startTestDb();
   ownerId = await testDb.signUp("+15125558294");
@@ -28,7 +56,7 @@ beforeAll(async () => {
     body: JSON.stringify({
       id: businessId,
       name: "Lone Star Locks",
-      timeZone: "America/Chicago",
+      timeZone: zoneBeforeSendTime(new Date()),
       tradePack: "locksmith",
     }),
   });
