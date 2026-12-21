@@ -638,6 +638,12 @@ export const pastMemberSchema = z.object({
     .datetime()
     .nullable()
     .describe("Their data here was erased after they left; null: not erased yet"),
+  balanceCents: z
+    .int()
+    .nullable()
+    .describe(
+      "Open balance with this business in integer cents, as listBalances: the sum of their ledger entries not in a settlement. Below 0 they owe the business, above 0 the business owes them, 0 settled. null when the caller's actions here lack balance.view_all",
+    ),
 });
 
 export type PastMember = z.infer<typeof pastMemberSchema>;

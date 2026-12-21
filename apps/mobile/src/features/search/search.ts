@@ -22,6 +22,8 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { ownerJobRoute } from "../owner-job";
+import { pastJobRoute } from "../past-job";
 import { MIN_QUERY_CHARS } from "./search-box";
 
 // One locale for money and dates until the app picks one per user (as history).
@@ -165,13 +167,15 @@ export function jobRow(item: JobListItem, timeZone: string): JobRow {
 }
 
 /**
- * Whether a tap on a row opens Owner job (B187): an open job, for someone who sees every job and
- * manages the team. Done and canceled rows open nothing, as before. The screen takes the route
- * from features/owner-job (`ownerJobRoute`), so its path is written once.
+ * Where a tap on a row goes, or null. An open job opens Owner job (B187) for someone who sees
+ * every job and manages the team; a done job opens Past job (B316) for anyone who sees every
+ * job. Canceled rows and techs open nothing. Routes come from their features' doors.
  */
-export function jobRowOpens(item: JobListItem, actions: readonly string[]): boolean {
+export function jobRowRoute(item: JobListItem, actions: readonly string[], businessId: string) {
+  if (!actions.includes("job.view_all")) return null;
+  if (item.status === "done") return pastJobRoute(item.id, businessId);
   const open = statusesOf.open.includes(item.status);
-  return open && actions.includes("job.view_all") && actions.includes("team.manage");
+  return open && actions.includes("team.manage") ? ownerJobRoute(item.id, businessId) : null;
 }
 
 /** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */

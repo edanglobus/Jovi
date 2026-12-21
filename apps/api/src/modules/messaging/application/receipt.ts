@@ -92,6 +92,8 @@ export const sendReceipt =
       errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
       return;
     }
+    // A failing mark throws so the outbox retries; the retry keeps the idempotency key (one email).
+    await receipts.markSent(event.businessId, jobId);
     log.info("receipt email sent", { reason: "sent" });
   };
 
