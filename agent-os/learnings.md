@@ -809,3 +809,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-21 [mobile] even `100 - techPercent` on the phone is business logic the AI review flags -> answer every percent and amount the screen shows from the API
 - 2026-12-21 [mobile] a second screen reading the same route can share a query key only if its `queryFn` stores the same shape (`historyMonths`, `myBusinesses`) -> reuse the key with the identical answer, or pick a new key
 - 2026-12-21 [mobile] a link into a shared screen from a person with two roles (tech in A, owner of B) must carry the business and side (`side=mine`) -> the screen can't guess the role from permissions alone (B317 review blocker)
+- 2026-12-21 [specs] a new required field on an existing answer can't be committed in the spec phase (typecheck of the mapper and fixtures fails in the commit hook) -> say so in `shape.md`; `test-writer` adds the field with the red tests and runs `pnpm contract`
+- 2026-12-21 [db-tests] a bare `select pg_temp.run(...)` fixture in a pgTAP file prints `ok`, which prove reads as a test line -> prefix the printed value (`select 'fixture: ' || ...`) or use a function returning void
+- 2026-12-21 [db-tests] a new table with `business_id` fails `business_isolation.sql` test 1 until it gets A and B fixture rows -> add a dynamic insert block next to the table's area when adding the table
