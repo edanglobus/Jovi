@@ -620,6 +620,7 @@ select is(
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',

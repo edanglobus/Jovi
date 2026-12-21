@@ -8901,6 +8901,170 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/money:
+    get:
+      operationId: getJobMoney
+      summary:
+        "A done job's saved money for the owner: amount, payment method, parts by payer and each
+        side's cut, as last closed or corrected. Writes nothing"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.view_all
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  money:
+                    type: object
+                    properties:
+                      amountCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: What the customer paid
+                      paymentMethod:
+                        type: string
+                        enum:
+                          - cash
+                          - card
+                          - check
+                          - zelle
+                          - venmo
+                      paidTo:
+                        type: string
+                        enum:
+                          - tech
+                          - business
+                      techPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      businessPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: 100 less techPercent, so the phone does no percent math
+                      techName:
+                        description: null when the tech is not a member now
+                        type:
+                          - string
+                          - "null"
+                      businessName:
+                        type: string
+                      partsByTechCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Part lines the tech paid; 0 when none
+                      partsByBusinessCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Part lines the business paid; 0 when none
+                      techCutCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "The tech's cut: their share less the parts they paid, below zero on a loss"
+                      businessCutCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "The business's cut: its share less the parts it paid, below zero on a loss"
+                    required:
+                      - amountCents
+                      - paymentMethod
+                      - paidTo
+                      - techPercent
+                      - businessPercent
+                      - techName
+                      - businessName
+                      - partsByTechCents
+                      - partsByBusinessCents
+                      - techCutCents
+                      - businessCutCents
+                    additionalProperties: false
+                required:
+                  - money
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: "illegal_status_change: The job is not done (open or canceled), so it has no money"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/board:
     get:
       operationId: getBoard

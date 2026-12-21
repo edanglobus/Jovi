@@ -1,5 +1,5 @@
 // Past job (B314, design 73:4165): a done job's header and read-only note, and its close photo
-// card with full size. The rest of the design (money, parts, timeline) is a later row.
+// card with full size; B316 adds the Money and Timeline cards under it.
 import { colors, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -7,8 +7,11 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { ClosePhotoCard } from "../components/ClosePhotoCard";
+import { MoneyCard } from "../components/MoneyCard";
 import { PhotoFullScreen } from "../components/PhotoFullScreen";
+import { TimelineCard } from "../components/TimelineCard";
 import { useClosePhotoLink } from "../hooks/use-close-photo-link";
+import { useJobMoney } from "../hooks/use-job-money";
 import { usePastJob } from "../hooks/use-past-job";
 import {
   closePhotoCard,
@@ -16,12 +19,14 @@ import {
   pastJobHeader,
   pastJobStateCard,
   photoViewer,
+  timelineCard,
 } from "../past-job";
 
 export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const router = useRouter();
   const past = usePastJob(businessId, jobId);
   const link = useClosePhotoLink(businessId, jobId);
+  const money = useJobMoney(businessId, jobId);
   const [viewer, setViewer] = useState({ open: false, zoom: 1 });
 
   const back = (
@@ -76,6 +81,8 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           onImageFailed={link.imageFailed}
           onRetry={link.retry}
         />
+        <MoneyCard card={money.card} onRetry={money.retry} />
+        <TimelineCard card={timelineCard(job, timeZone)} />
       </ScrollView>
       {viewer.open && link.photo && card.kind === "photo" ? (
         <PhotoFullScreen

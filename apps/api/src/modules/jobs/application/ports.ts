@@ -149,6 +149,30 @@ export interface JobDetailRepo {
   view(userId: string, businessId: string, jobId: string): Promise<JobDetailOutcome>;
 }
 
+/** A done job's money as saved on jobs.jobs, with the parts total of each payer (B316). */
+export interface SavedJobMoney {
+  amountCents: number;
+  paymentMethod: PaymentMethod;
+  paidTo: MoneyParty;
+  techPercent: number;
+  techName: string | null;
+  businessName: string;
+  techShareCents: number;
+  businessShareCents: number;
+  partsByTechCents: number;
+  partsByBusinessCents: number;
+}
+
+export type JobMoneyOutcome =
+  | { outcome: "found"; money: SavedJobMoney }
+  | { outcome: "not_found" }
+  | { outcome: "illegal" };
+
+export interface JobMoneyRepo {
+  /** A done job's saved money. Needs job.view_all, checked live (not_found without it). */
+  view(userId: string, businessId: string, jobId: string): Promise<JobMoneyOutcome>;
+}
+
 export interface BoardRepo {
   /** The owner's board for one business, by its time zone. Needs job.view_all. */
   read(userId: string, businessId: string): Promise<Board>;

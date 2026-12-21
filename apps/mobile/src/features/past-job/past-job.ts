@@ -10,6 +10,10 @@ import {
   valueOrThrow,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import type { MoneyCard } from "./past-job-money";
+
+// B316: the Money and Timeline cards live in their own file to keep this one short.
+export * from "./past-job-money";
 
 const LOCALE = "en-US";
 
@@ -178,4 +182,20 @@ export function photoViewer(state: PhotoViewer, action: PhotoViewerAction): Phot
     case "pinch":
       return { ...state, zoom: clampZoom(action.scale) };
   }
+}
+
+export type PastJobCardName = "header" | "note" | "closePhoto" | "money" | "timeline";
+
+/** The cards Past job shows, in order (B316). A failed money read hides nothing else. */
+export function pastJobCards(cards: {
+  closePhoto: ClosePhotoCard;
+  money: MoneyCard;
+}): PastJobCardName[] {
+  return [
+    "header",
+    "note",
+    ...(cards.closePhoto.kind === "none" ? [] : (["closePhoto"] as const)),
+    "money",
+    "timeline",
+  ];
 }
