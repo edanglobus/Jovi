@@ -71,9 +71,16 @@
   trigger `identity.audit_user_change` writes one audit row per business the person is on (the
   API must not record them again). A remove flow sets `deleted_at` before removing memberships
 - Realtime (B122): only `jobs.board_changes` is in `supabase_realtime`, one row per business
-  bumped by trigger `signal_board_change` on `jobs.jobs` (soft delete too) and, for Today (B413),
-  on `ledger.fix_requests`, `ledger.settlements` and `dispatch.availability`. Never publish a table
-  with personal columns: Realtime sends whole rows past the Data API (ADR 0011)
+  bumped by trigger `signal_board_change` on `jobs.jobs` (soft delete too) and, for Today (B413,
+  B420), on `ledger.fix_requests`, `ledger.settlements`, `dispatch.availability`,
+  `dispatch.job_offers`, `identity.memberships` and `identity.businesses` (only the columns the
+  board reads). Never publish a table with personal columns: Realtime sends whole rows past the
+  Data API (ADR 0011)
+- Signals run at commit (B420: `constraint trigger ... deferrable initially deferred`), so the one
+  signal row is the last lock a transaction takes; at once, two writers deadlock through it. Make a
+  new signal trigger the same way. A pgTAP test that reads a signal, or a test or migration that
+  writes one of these tables and then alters or truncates it in the same transaction, starts with
+  `set constraints all immediate;` (else "pending trigger events")
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump

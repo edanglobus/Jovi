@@ -55,11 +55,15 @@ two transactions could wait on each other:
 - New with these triggers if they ran at once: turning a tech off would hold the row from its first
   write, against every pass, accept and status move. Many techs answer one offer, so this would happen
 
+Both simpler versions were tried against the "Locks" tests: plain triggers, and only the new ones
+deferred. Each deadlocked in two of them.
+
 With all signals at commit, a transaction that holds the row wants no other lock, so no circle can go
 through it. Deferring only the new ones is not enough: the job's own signal is in both circles above.
 
 - Only `identity.delete_my_account` signals more than one business. Two people who share a business
-  can't run it at once: it first takes each business's leave lock, in id order
+  can't run it at once: it first takes each business's leave lock, in id order. The re-erase after a
+  restore can too, but it runs alone, by hand
 - `identity.update_business` locks the business `for update`. The signal's upsert touches that row
   only when it inserts, which part 3 removes
 - Waiting for the row at commit keeps the 3 second limit: the answer is 503 `database_busy` and
@@ -71,7 +75,7 @@ through it. Deferring only the new ones is not enough: the job's own signal is i
 - Fix the lock order for all signals instead of leaving out offers and memberships
 - One signal per changed offer, not per statement: a constraint trigger is per row, a send has a few
   techs, and the web asks at most once a second
-- Three merged pgTAP files read the signal inside one transaction, and one alters `jobs.jobs` after
+- Six merged pgTAP files read a signal inside one transaction, or alter or truncate a table after
   writing it. They get `set constraints all immediate` at the start; no check changes
 - A later migration that writes rows of these tables and then alters the same table in one file must
   put `set constraints all immediate;` first (Postgres: "pending trigger events")

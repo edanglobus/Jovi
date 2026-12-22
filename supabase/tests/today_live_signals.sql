@@ -5,6 +5,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(17);
+-- Signals run at commit (B420); this test is one transaction, so they run at once here.
+set constraints all immediate;
 
 -- Olive owns Key Pro (A), Ann (30%) is its tech. Bob owns Bob Locks (B).
 insert into auth.users (id, phone, phone_confirmed_at) values

@@ -7,6 +7,7 @@ import { createLogger, type LogFields, type Logger } from "../../../../platform/
 import {
   expectNoCrash,
   inOrderAtJobRow as inOrderAt,
+  inOrderAtRow,
   startTestDb,
   type TestDb,
   untilWaiting,
@@ -887,4 +888,166 @@ describe("resend push cooldown against the real database (B309)", () => {
     expect(second.status, await second.clone().text()).toBe(201);
     expect(offerPushes(push, jobId).map((m) => m.userId)).toEqual([dani.userId]);
   }, 60_000);
+});
+
+// Spec: agent-os/specs/2026-12-22-2109-today-live-more (acceptance "Locks").
+// Every write that changes the owner's Today bumps the one signal row of the business (B122). The
+// calls below are held at that row, then let go in a known order: a circle would answer 500.
+
+/** A job the tech has, not started. */
+async function acceptedJob(s: Shop, tech: Person) {
+  const jobId = await newJob(s);
+  expect((await assign(s, jobId, tech.userId)).status).toBe(200);
+  return jobId;
+}
+
+const pass = (s: Shop, tech: Person, jobId: string) =>
+  call(tech, "POST", `/v1/jobs/${jobId}/decline`, { businessId: s.businessId });
+const setOff = (s: Shop, tech: Person, jobId: string) =>
+  call(tech, "POST", `/v1/jobs/${jobId}/status`, {
+    businessId: s.businessId,
+    status: "on_the_way",
+  });
+const turnOff = (s: Shop, tech: Person) =>
+  call(s.owner, "POST", "/v1/members/disable", { businessId: s.businessId, userId: tech.userId });
+const moveToDenver = (s: Shop) =>
+  call(s.owner, "PATCH", `/v1/businesses/${s.businessId}`, { timeZone: "America/Denver" });
+
+type Call = () => Response | Promise<Response>;
+
+/** Both calls held at the business's signal row, `first` in front; answers in the order given. */
+async function heldAtSignal(s: Shop, calls: [Call, Call], first: 0 | 1) {
+  const lined = first === 0 ? calls : [calls[1], calls[0]];
+  const answers = await inOrderAtRow(
+    db.admin,
+    (tx) => tx`select 1 from jobs.board_changes where business_id = ${s.businessId} for update`,
+    lined,
+  );
+  await expectNoCrash(answers);
+  return (first === 0 ? answers : answers.reverse()).map((answer) => answer.status);
+}
+
+const orders = [
+  ["the first call in front", 0],
+  ["the second call in front", 1],
+] as const;
+
+describe("two writes that signal the owner's Today, against the real database", () => {
+  it.each(orders)(
+    "Given a tech with two accepted jobs, when the owner turns them off while they set off on the second, in either order, then neither call is a 500 (%s)",
+    async (_, first) => {
+      const s = await shop(1);
+      const [ann] = s.techs as [Person];
+      // Turn off gives the jobs back by id: it has the first one when it wants the second.
+      const jobs = [await acceptedJob(s, ann), await acceptedJob(s, ann)].sort();
+      const second = jobs[1] as string;
+
+      const [off, started] = await heldAtSignal(
+        s,
+        [() => turnOff(s, ann), () => setOff(s, ann, second)],
+        first,
+      );
+
+      expect(off).toBe(200);
+      const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${second}`;
+      expect(job).toEqual(
+        started === 200
+          ? { status: "on_the_way", tech_id: ann.userId }
+          : { status: "new", tech_id: null },
+      );
+    },
+  );
+
+  it.each(orders)(
+    "Given a job offered to two techs, one with an accepted job, when the other accepts while the owner turns that one off, in either order, then neither call is a 500 (%s)",
+    async (_, first) => {
+      const s = await shop(2);
+      const [ann, dan] = s.techs as [Person, Person];
+      await acceptedJob(s, dan);
+      const jobId = await offeredJob(s, [ann, dan]);
+
+      const statuses = await heldAtSignal(
+        s,
+        [() => accept(s, ann, jobId), () => turnOff(s, dan)],
+        first,
+      );
+
+      expect(statuses).toEqual([200, 200]);
+      const open = await db.admin`
+        select 1 from dispatch.job_offers where job_id = ${jobId} and answer is null`;
+      expect(open).toHaveLength(0);
+    },
+  );
+
+  it.each(orders)(
+    "Given a job offered to a tech, when they pass while the owner turns them off, in either order, then neither call is a 500 (%s)",
+    async (_, first) => {
+      const s = await shop(1);
+      const [ann] = s.techs as [Person];
+      const jobId = await offeredJob(s, [ann]);
+
+      const [, off] = await heldAtSignal(
+        s,
+        [() => pass(s, ann, jobId), () => turnOff(s, ann)],
+        first,
+      );
+
+      expect(off).toBe(200);
+      const [offer] = await db.admin`
+        select answer from dispatch.job_offers where job_id = ${jobId}`;
+      expect(["declined", "taken"]).toContain(offer?.answer);
+    },
+  );
+
+  it.each(orders)(
+    "Given a job offered to two techs, when one accepts while the owner changes the time zone, in either order, then neither call is a 500 (%s)",
+    async (_, first) => {
+      const s = await shop(2);
+      const [ann, dan] = s.techs as [Person, Person];
+      const jobId = await offeredJob(s, [ann, dan]);
+
+      const statuses = await heldAtSignal(
+        s,
+        [() => accept(s, ann, jobId), () => moveToDenver(s)],
+        first,
+      );
+
+      expect(statuses).toEqual([200, 200]);
+    },
+  );
+
+  it("Given the signal row is held past the lock limit, when a tech passes, then the answer is 503 `database_busy` and the offer is still open", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+    const jobId = await offeredJob(s, [ann]);
+
+    const answer = await db.admin.begin(async (tx) => {
+      await tx`select 1 from jobs.board_changes where business_id = ${s.businessId} for update`;
+      return pass(s, ann, jobId);
+    });
+
+    expect(answer.status).toBe(503);
+    expect(((await answer.json()) as ApiError).error.code).toBe("database_busy");
+    const [offer] = await db.admin`select answer from dispatch.job_offers where job_id = ${jobId}`;
+    expect(offer).toEqual({ answer: null });
+  });
+});
+
+describe("the migration that adds the signals", () => {
+  it("Given a business from before this change with no signal row, when the migration runs, then it has one", async () => {
+    const old = await startTestDb({ stopBefore: "20261223080000" });
+    try {
+      const id = randomUUID();
+      await old.admin`
+        insert into identity.businesses (id, name, time_zone) values (${id}, 'Key Pro', 'America/Chicago')`;
+      const rows = () => old.admin`select business_id from jobs.board_changes`;
+      expect(await rows()).toEqual([]);
+
+      await old.migrateRest();
+
+      expect(await rows()).toEqual([{ business_id: id }]);
+    } finally {
+      await old.stop();
+    }
+  });
 });
