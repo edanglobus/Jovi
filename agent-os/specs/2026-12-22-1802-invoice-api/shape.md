@@ -32,8 +32,9 @@ New module `apps/api/src/modules/documents` and schema `documents`, as `architec
   every version, its own counter (not the job's or the estimate's number)
 - Status: `draft`, `sent` (screens say "Unpaid"), `paid`, `replaced`
 - `create`: a draft, on any job not canceled or deleted, open or done. Lines left out are copied:
-  1. the job's approved estimate (lines and tax; `estimateNumber` keeps "Made from estimate E-1007")
-  2. else one line: the job type's name x 1 at the job's amount (done) or quoted price
+  1. the job's approved estimate (lines and tax; `estimateNumber` keeps "Made from estimate E-1007").
+     On a done job only when its total equals the amount charged: the invoice must equal the charge
+  2. else one line: the job type's name x 1 at the job's amount (done) or quoted price, tax 0
   3. else (no price yet) no lines
 - `send` freezes: lines, tax, note, totals, and a snapshot of the business (name, phone, postal
   address), bill to (customer name, job address) and the address sent to. Later changes to the
@@ -79,6 +80,9 @@ spreads it into `apiRoutes` and runs `pnpm contract`. All POSTs are idempotent.
   `reviseInvoice` check `invoice_paid` first: paying a version 2 draft when version 1 is paid answers
   `invoice_paid`, not `invoice_draft`
 - `createInvoice` with `lines: []` is a choice, not "left out": an empty draft, nothing is copied
+- A repeat with the same Idempotency-Key runs nothing and reads the invoice again as the caller
+  (`documents.invoice`), so it answers the invoice as it is now. A tech past the contact hours or off
+  the job never gets the old `billTo` and `note` back
 - A tech never sees `sentTo` (null without `job.view_all`, B124). `billTo` and `note` are null for a
   tech once their job closed more than `TECH_CONTACT_HOURS` ago
 
@@ -101,7 +105,9 @@ spreads it into `apiRoutes` and runs `pnpm contract`. All POSTs are idempotent.
 - Definer functions for `jovi_api`, as the caller: `documents.create_invoice`, `job_invoice`,
   `invoice`, `edit_invoice`, `send_invoice`, `revise_invoice`, `pay_invoice`. Every write locks the
   job row first; numbers use a per-business advisory lock
-- Frozen triggers on both tables. After the send only these move: `sent -> paid` (with the paid
+- Partial unique index: one `paid` version per `(business_id, job_id)`
+- Frozen triggers on both tables. A draft may only stay `draft` or become `sent` or `paid` (sent with a
+  payment method). After the send only these move: `sent -> paid` (with the paid
   fields), `sent -> replaced`, `deleted_at`, and the erase below
 - Event `InvoiceSent {invoiceId}` in the outbox, in the send's transaction. No listener in slice 1:
   nothing is emailed, and slice 2 does not send late ones. No `InvoicePaid` event: nobody listens
@@ -110,7 +116,9 @@ spreads it into `apiRoutes` and runs `pnpm contract`. All POSTs are idempotent.
   business_name, business_phone, business_address (a sole owner's are a person's)
 - Erase: `documents.erase_customer_details(business, customer)`, called by `customers.erase` and
   `customers.re_erase` (both replaced, so a restore erases again): customer_name, job_address, sent_to
-  and note become null and line text `erased`. Number, amounts and dates stay: business records
+  and note become null and line text `erased`. Number, amounts and dates stay: business records.
+  After it create, edit, send and revise answer 404 `not_found` (no new code): a second erase returns
+  early, so text saved later would stay for good. Reading and marking paid still work
 
 ## Slice 2 design (own PR, `tasks.md` 7 to 12)
 
@@ -144,5 +152,8 @@ spreads it into `apiRoutes` and runs `pnpm contract`. All POSTs are idempotent.
 - `send` needs the customer's email and the business's postal address (CAN-SPAM: with none, slice 2
   would silently send nothing)
 - Marking paid stays allowed on a job canceled after the send (a call-out fee can still be paid)
+- Lines or a tax the person gives are their choice, also on a done job: only what the API copies must
+  equal the amount charged
+- Invoices are sent by hand; no automatic invoice at the close (F16). The receipt at the close stays
 - "Opened by customer" in the web design's history: cut, it needs open tracking
 - "Due on receipt" is fixed text for the screens and PDF; no due date is stored

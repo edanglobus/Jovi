@@ -1,6 +1,6 @@
 -- B335 slice 1: invoices (light F16). A job has one invoice (one number) in versions; a sent
 -- version is frozen and a fix is a new version. Paid is marked by hand and never touches the
--- ledger or the job's money. Sending writes InvoiceSent; the PDF and the email are slice 2.
+-- ledger or the job's money. Sending writes InvoiceSent; nothing is emailed yet.
 -- Replaces customers.erase and customers.re_erase, so an erase clears invoices too.
 -- Spec: agent-os/specs/2026-12-22-1802-invoice-api
 
@@ -56,6 +56,9 @@ create table documents.invoices (
   check ((status = 'paid') = (paid_at is not null)
          and num_nulls(paid_at, paid_by, payment_method) in (0, 3))
 );
+-- One paid version per job. The functions check it under the job's lock; this stops any other write.
+create unique index invoices_one_paid on documents.invoices (business_id, job_id)
+  where status = 'paid';
 create index invoices_previous_version on documents.invoices (business_id, previous_version_id);
 create index invoices_created_by on documents.invoices (created_by);
 create index invoices_paid_by on documents.invoices (paid_by);
@@ -173,7 +176,7 @@ $$;
 
 -- Frozen copy ------------------------------------------------------------------------------------
 
--- After the send only these move: sent -> paid (with the paid fields), sent -> replaced,
+-- A draft may only stay a draft or go out sent or paid. After the send only these move: sent -> paid (with the paid fields), sent -> replaced,
 -- deleted_at, and the erase's columns to null. Every other column, a new one too, is frozen.
 create function documents.keep_invoice_frozen() returns trigger
 language plpgsql set search_path = '' as $$
@@ -181,6 +184,9 @@ declare
   may_change text[] := array['updated_at', 'deleted_at'];
 begin
   if old.status = 'draft' then
+    if tg_op = 'UPDATE' and new.status not in ('draft', 'sent', 'paid') then
+      raise exception 'a draft can only be sent' using errcode = 'check_violation';
+    end if;
     return case when tg_op = 'DELETE' then old else new end;
   end if;
   if tg_op = 'DELETE' then
@@ -252,6 +258,7 @@ begin
     'approved_estimate', (
       select jsonb_build_object(
                'number', e.number, 'tax_basis_points', e.tax_basis_points,
+               'total_cents', e.total_cents,
                'lines', (select coalesce(jsonb_agg(jsonb_build_object(
                                   'text', l.text, 'quantity', l.quantity, 'unit_cents', l.unit_cents)
                                   order by l.position), '[]')
@@ -341,13 +348,16 @@ language sql set search_path = '' as $$
 $$;
 
 -- Doors for the API (jovi_api, as the caller) ----------------------------------------------------
+-- create, edit, send and revise answer not_found once the job's customer is erased: a second
+-- erase returns early, so a note or line text saved after the first would stay for good.
 -- Each answers {outcome, invoice?}. Every write locks the job row first, then reads the invoice
 -- again, so a write that waited sees the one before it. Totals above 10000000 cents
 -- (MAX_QUOTED_PRICE_CENTS) answer total_too_large and save nothing.
 
 -- Starts the job's invoice as a draft. input: {lines?, tax_basis_points?, note?}. With no lines
 -- key it copies the approved estimate (lines, rate, number), else one line with the job's type
--- and price, else none. Answers created | not_found | job_canceled | invoice_exists |
+-- and price, else none. A done job's invoice must equal what was charged: its estimate is copied
+-- only when the total is the job's amount. Answers created | not_found | job_canceled | invoice_exists |
 -- total_too_large.
 create function documents.create_invoice(business uuid, job uuid, input jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -361,7 +371,7 @@ declare
   next_number integer;
   saved documents.invoices;
 begin
-  if job_now is null then
+  if job_now is null or job_now ->> 'address' is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
   if job_now ->> 'status' = 'canceled' then
@@ -373,7 +383,9 @@ begin
   end if;
   if create_invoice.input ? 'lines' then
     lines := create_invoice.input -> 'lines';
-  elsif jsonb_typeof(job_now -> 'approved_estimate') = 'object' then
+  elsif jsonb_typeof(job_now -> 'approved_estimate') = 'object'
+        and (job_now ->> 'status' <> 'done'
+             or job_now -> 'approved_estimate' -> 'total_cents' = job_now -> 'price_cents') then
     estimate := job_now -> 'approved_estimate';
     lines := estimate -> 'lines';
   elsif job_now ->> 'price_cents' is not null then
@@ -456,7 +468,7 @@ declare
   tax bigint;
   saved documents.invoices;
 begin
-  if job_now is null then
+  if job_now is null or job_now ->> 'address' is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
   current := documents.find_invoice(edit_invoice.business, edit_invoice.invoice_id);
@@ -510,7 +522,7 @@ declare
   is_paid boolean := send_invoice.payment_method is not null;
   saved documents.invoices;
 begin
-  if job_now is null then
+  if job_now is null or job_now ->> 'address' is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
   current := documents.find_invoice(send_invoice.business, send_invoice.invoice_id);
@@ -566,7 +578,7 @@ declare
   job_now jsonb := jobs.invoice_job(revise_invoice.business, current.job_id, true);
   saved documents.invoices;
 begin
-  if job_now is null then
+  if job_now is null or job_now ->> 'address' is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
   current := documents.find_invoice(revise_invoice.business, revise_invoice.invoice_id);

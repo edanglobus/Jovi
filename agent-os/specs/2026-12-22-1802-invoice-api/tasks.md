@@ -14,7 +14,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
       `jobs.invoice_job`, definer functions, erase)
 - [x] 4. Green: `modules/documents` (use cases, repo, routes, door), mounted in `app.ts`
 - [x] 5. Docs: `supabase/AGENTS.md` definer list, permission matrix
-- [ ] 6. `pnpm verify` green, reviews, retro, PR ready
+- [x] 6. `pnpm verify` green, reviews, retro, PR ready
 
 ## Slice 2: PDF and email (own PR, before B336)
 

@@ -21537,8 +21537,8 @@ paths:
       operationId: createInvoice
       summary:
         Start the job's invoice as a draft with its number. With no lines it copies the approved
-        estimate, else one line with the job's type and price. A job has one invoice; fix a sent one
-        with reviseInvoice
+        estimate (for a done job only when its total is the amount charged), else one line with the
+        job's type and price. A job has one invoice; fix a sent one with reviseInvoice
       tags:
         - documents
       security:
@@ -21570,7 +21570,7 @@ paths:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                 lines:
-                  description: Leave out to copy the approved estimate or job price
+                  description: Leave out to copy the approved estimate or the job's price or charged amount
                   maxItems: 50
                   type: array
                   items:
@@ -21861,7 +21861,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "not_found: The caller is not in the business, or no such invoice or job they can price"
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
           content:
             application/json:
               schema:
@@ -22834,7 +22836,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "not_found: The caller is not in the business, or no such invoice or job they can price"
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
           content:
             application/json:
               schema:
@@ -22888,7 +22892,8 @@ paths:
       operationId: sendInvoice
       summary:
         "Freeze a draft and send it: keeps the business and customer details as they are now, the
-        version it fixes becomes replaced, and InvoiceSent goes out (the email and PDF are slice 2)"
+        version it fixes becomes replaced, and an InvoiceSent event is saved. Nothing is emailed
+        yet"
       tags:
         - documents
       security:
@@ -23186,7 +23191,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "not_found: The caller is not in the business, or no such invoice or job they can price"
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
           content:
             application/json:
               schema:
@@ -23543,7 +23550,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "not_found: The caller is not in the business, or no such invoice or job they can price"
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
           content:
             application/json:
               schema:

@@ -106,8 +106,8 @@ const dbAnswer = z.union([
   z.object({ outcome: z.enum(invoiceRefusals) }),
 ]);
 
-/** A stored answer is already in the API's shape. */
-const storedAnswer = z.object({ invoice: invoiceSchema });
+/** What a repeat needs of the first answer. */
+const storedAnswer = z.object({ invoice: invoiceSchema.pick({ id: true }) });
 
 /** The changes in the database's snake case; keys the person left out stay out. */
 const changesJson = ({ lines, taxBasisPoints, note }: InvoiceChanges) =>
@@ -148,7 +148,8 @@ export function createInvoicesRepo(db: Db): InvoicesRepo {
   const call = (userId: string, sql: string, params: unknown[]) =>
     toResult(db.asCaller(userId, (query) => run(query, sql, params)));
 
-  /** Like `call`, once per Idempotency-Key: a repeat gets the first answer. */
+  /** Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller, so a
+   * tech whose access ended does not get the customer's details from the first answer. */
   const callOnce = (
     userId: string,
     scope: { businessId: string } & OnceRequest,
@@ -165,7 +166,9 @@ export function createInvoicesRepo(db: Db): InvoicesRepo {
           });
           if (done.outcome === "reused") throw new Refused("idempotency_key_reused");
           if (done.outcome === "first") return done.value.invoice;
-          return storedAnswer.parse(done.answer).invoice;
+          claimed = true;
+          const { id } = storedAnswer.parse(done.answer).invoice;
+          return await run(query, "documents.invoice($1, $2)", [scope.businessId, id]);
         } catch (error) {
           // The key claim refuses (42501) only a caller who is not a member now, e.g. removed
           // after their token was issued: that is not_found, like every other invoice call.

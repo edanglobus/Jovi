@@ -148,8 +148,13 @@ async function assign(s: Shop, jobId: string) {
   );
 }
 
-/** Ends the job: Ann closes it done for 20000 in cash, or it is canceled or deleted. */
-async function endJob(s: Shop, jobId: string, end: "done" | "canceled" | "deleted") {
+/** Ends the job: Ann closes it done in cash, or it is canceled or deleted. */
+async function endJob(
+  s: Shop,
+  jobId: string,
+  end: "done" | "canceled" | "deleted",
+  amountCents = 20_000,
+) {
   if (end === "deleted") {
     await db.admin`update jobs.jobs set deleted_at = now() where id = ${jobId}`;
     return;
@@ -169,11 +174,30 @@ async function endJob(s: Shop, jobId: string, end: "done" | "canceled" | "delete
   const body = {
     businessId: s.businessId,
     result: "done",
-    amountCents: 20_000,
+    amountCents,
     parts: [],
     paymentMethod: "cash",
   };
   await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
+}
+
+/** Moves a done job's close to before the hours a tech may still see the customer. */
+async function closeLongAgo(jobId: string) {
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`
+      update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
+       where id = ${jobId}`;
+  });
+}
+
+async function eraseCustomer(s: Shop, jobId: string) {
+  const [job] = await db.admin`select customer_id from jobs.jobs where id = ${jobId}`;
+  const body = { businessId: s.businessId };
+  await expectStatus(
+    await call(s.owner, "POST", `/v1/customers/${job?.customer_id}/erase`, body),
+    200,
+  );
 }
 
 const exampleLines = [
@@ -185,14 +209,13 @@ const oneLine = (text: string, unitCents: number) => [
   { text, quantity: 1, unitCents, totalCents: unitCents },
 ];
 
-const create = (s: Shop, who: Person, jobId: string, body: object = {}) =>
-  call(
-    who,
-    "POST",
-    `/v1/jobs/${jobId}/invoices`,
-    { businessId: s.businessId, ...body },
-    randomUUID(),
-  );
+const create = (
+  s: Shop,
+  who: Person,
+  jobId: string,
+  body: object = {},
+  key: string = randomUUID(),
+) => call(who, "POST", `/v1/jobs/${jobId}/invoices`, { businessId: s.businessId, ...body }, key);
 const edit = (s: Shop, who: Person, id: string, body: object) =>
   call(who, "PATCH", `/v1/invoices/${id}`, { businessId: s.businessId, ...body });
 const send = (
@@ -202,16 +225,15 @@ const send = (
   body: { paymentMethod?: string } = {},
   key: string = randomUUID(),
 ) => call(who, "POST", `/v1/invoices/${id}/send`, { businessId: s.businessId, ...body }, key);
-const revise = (s: Shop, who: Person, id: string) =>
-  call(who, "POST", `/v1/invoices/${id}/revise`, { businessId: s.businessId }, randomUUID());
-const pay = (s: Shop, who: Person, id: string, paymentMethod = "cash") =>
-  call(
-    who,
-    "POST",
-    `/v1/invoices/${id}/pay`,
-    { businessId: s.businessId, paymentMethod },
-    randomUUID(),
-  );
+const revise = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
+  call(who, "POST", `/v1/invoices/${id}/revise`, { businessId: s.businessId }, key);
+const pay = (
+  s: Shop,
+  who: Person,
+  id: string,
+  paymentMethod = "cash",
+  key: string = randomUUID(),
+) => call(who, "POST", `/v1/invoices/${id}/pay`, { businessId: s.businessId, paymentMethod }, key);
 const read = (s: Shop, who: Person, id: string) =>
   call(who, "GET", `/v1/invoices/${id}?businessId=${s.businessId}`);
 const readForJob = (s: Shop, who: Person, jobId: string) =>
@@ -458,6 +480,33 @@ describe("invoices: create and read", () => {
       lines: oneLine(await jobTypeName(jobId), 20_000),
       taxBasisPoints: 0,
       totalCents: 20_000,
+      estimateNumber: null,
+    });
+  });
+
+  it("Given a done job with an approved estimate, when an invoice is created with no lines, then it copies the estimate only when its total is the amount charged; else it has one line: the job type's name at that amount, tax 0 and estimateNumber null", async () => {
+    const s = await shop();
+    const same = await newJob(s);
+    const changed = await newJob(s);
+    const estimate = await approvedEstimate(s, same);
+    await approvedEstimate(s, changed);
+    await endJob(s, same, "done", 46_981);
+    // The subtotal without the tax: close, but not what the estimate said.
+    await endJob(s, changed, "done", 43_400);
+
+    const copied = await create(s, s.owner, same);
+    const charged = await create(s, s.owner, changed);
+
+    expect(await answer(copied, 201)).toMatchObject({
+      lines: estimate.lines,
+      taxBasisPoints: 825,
+      totalCents: 46_981,
+      estimateNumber: estimate.number,
+    });
+    expect(await answer(charged, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(changed), 43_400),
+      taxBasisPoints: 0,
+      totalCents: 43_400,
       estimateNumber: null,
     });
   });
@@ -1025,12 +1074,7 @@ describe("invoices: erase", () => {
     const made = [await draft(s, { note: "For Carla" }), await sent(s, { note: "For Carla" })];
     for (const { jobId } of made) {
       await endJob(s, jobId, "canceled");
-      const [job] = await db.admin`select customer_id from jobs.jobs where id = ${jobId}`;
-      const body = { businessId: s.businessId };
-      await expectStatus(
-        await call(s.owner, "POST", `/v1/customers/${job?.customer_id}/erase`, body),
-        200,
-      );
+      await eraseCustomer(s, jobId);
     }
 
     for (const { jobId, invoice } of made) {
@@ -1047,6 +1091,107 @@ describe("invoices: erase", () => {
       });
       expect(byJob).toEqual(byId);
     }
+  });
+});
+
+describe("invoices: write after an erase", () => {
+  it("Given a done job whose customer is erased, when its invoice is created, edited, sent or revised, then it answers 404 not_found and saves nothing; marking a sent one paid still works", async () => {
+    const s = await shop();
+    const bare = await newJob(s);
+    await approvedEstimate(s, bare);
+    const drafted = await draft(s);
+    const mailed = await sent(s);
+    for (const jobId of [bare, drafted.jobId, mailed.jobId]) {
+      await endJob(s, jobId, "done");
+      await eraseCustomer(s, jobId);
+    }
+    const personal = { note: "For Carla", lines: [{ text: "Carla", quantity: 1, unitCents: 1 }] };
+    const before = await answer(await read(s, s.owner, drafted.invoice.id));
+
+    const answers = [
+      await create(s, s.owner, bare),
+      await create(s, s.owner, bare, personal),
+      await edit(s, s.owner, drafted.invoice.id, personal),
+      await send(s, s.owner, drafted.invoice.id),
+      await revise(s, s.owner, mailed.invoice.id),
+    ];
+    const paid = await answer(await pay(s, s.owner, mailed.invoice.id));
+
+    for (const response of answers) await refused(response, 404, "not_found");
+    expect(await countFor(s)).toBe(2);
+    expect(await answer(await read(s, s.owner, drafted.invoice.id))).toEqual(before);
+    expect(paid).toMatchObject({ status: "paid", billTo: null, note: null });
+  });
+});
+
+describe("invoices: the same Idempotency-Key again", () => {
+  it("Given a create, revise or pay, when it is sent again with the same Idempotency-Key, then it answers the same invoice and saves nothing new", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const [createKey, reviseKey, payKey] = [randomUUID(), randomUUID(), randomUUID()];
+
+    const made = await answer(
+      await create(s, s.owner, jobId, { lines: exampleLines }, createKey),
+      201,
+    );
+    const madeAgain = await answer(
+      await create(s, s.owner, jobId, { lines: exampleLines }, createKey),
+      201,
+    );
+    await answer(await send(s, s.owner, made.id));
+    const next = await answer(await revise(s, s.owner, made.id, reviseKey), 201);
+    const nextAgain = await answer(await revise(s, s.owner, made.id, reviseKey), 201);
+    const paid = await answer(await pay(s, s.owner, made.id, "check", payKey));
+    const paidAgain = await answer(await pay(s, s.owner, made.id, "check", payKey));
+
+    expect(madeAgain).toEqual(made);
+    expect(nextAgain).toEqual(next);
+    expect(paidAgain).toEqual(paid);
+    expect(await countFor(s)).toBe(2);
+  });
+
+  it("Given an Idempotency-Key used for one request, when it comes with another body, then it answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const key = randomUUID();
+    const made = await answer(await create(s, s.owner, jobId, { note: "One" }, key), 201);
+
+    const response = await create(s, s.owner, jobId, { note: "Two" }, key);
+
+    await refused(response, 409, "idempotency_key_reused");
+    expect(await answer(await read(s, s.owner, made.id))).toEqual(made);
+  });
+
+  it("Given a tech's create, send, revise and pay, when they come again with the same key after the contact hours, then billTo and note are null; when the job is another tech's, then 404", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done");
+    const keys = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
+    const body = { lines: exampleLines, note: "Gate code 1234" };
+    const made = await answer(await create(s, s.ann, jobId, body, keys[0]), 201);
+    const all = async () => [
+      await create(s, s.ann, jobId, body, keys[0]),
+      await send(s, s.ann, made.id, {}, keys[1]),
+      await revise(s, s.ann, made.id, keys[2]),
+      await pay(s, s.ann, made.id, "cash", keys[3]),
+    ];
+    for (const response of await all()) {
+      expect((await answer(response, response.status)).note).toBe("Gate code 1234");
+    }
+
+    await closeLongAgo(jobId);
+    const late = await all();
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update jobs.jobs set tech_id = ${s.owner.userId} where id = ${jobId}`;
+    });
+    const moved = await all();
+
+    expect(late.map((response) => response.status)).toEqual([201, 200, 201, 200]);
+    for (const response of late) {
+      expect(await answer(response, response.status)).toMatchObject({ billTo: null, note: null });
+    }
+    for (const response of moved) await refused(response, 404, "not_found");
   });
 });
 
@@ -1096,12 +1241,7 @@ describe("invoices: permissions", () => {
     await endJob(s, jobId, "done");
 
     const inside = await answer(await read(s, s.ann, invoice.id));
-    await db.admin.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`
-        update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
-         where id = ${jobId}`;
-    });
+    await closeLongAgo(jobId);
     const late = await answer(await read(s, s.ann, invoice.id));
     const lateByJob = await answer(await readForJob(s, s.ann, jobId));
     const owner = await answer(await read(s, s.owner, invoice.id));
@@ -1117,6 +1257,23 @@ describe("invoices: permissions", () => {
       expect(one).toMatchObject({ billTo: null, note: null, sentTo: null });
     }
     expect(late.lines).toEqual(owner.lines);
+  });
+
+  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech creates, edits, sends or revises its invoice, then it works and the answer has billTo, note and sentTo null", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done");
+    await closeLongAgo(jobId);
+
+    const made = await answer(await create(s, s.ann, jobId, { note: "Gate code 1234" }), 201);
+    const edited = await answer(await edit(s, s.ann, made.id, { note: "Gate code 5678" }));
+    const mailed = await answer(await send(s, s.ann, made.id));
+    const next = await answer(await revise(s, s.ann, made.id), 201);
+
+    for (const one of [made, edited, mailed, next]) {
+      expect(one).toMatchObject({ billTo: null, note: null, sentTo: null });
+    }
+    expect((await answer(await read(s, s.owner, next.id))).note).toBe("Gate code 5678");
   });
 
   it("Given a tech not assigned to the job, when they call any invoice route for it, then they get 404", async () => {

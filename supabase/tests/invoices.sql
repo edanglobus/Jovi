@@ -2,7 +2,7 @@
 -- The route lines are in apps/api/src/modules/documents/adapters/http/invoices.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 -- Fixtures, written as the database owner. Ann owns business A.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -33,13 +33,13 @@ create function pg_temp.job(n int) returns uuid language sql as $$
 create function pg_temp.inv(n int) returns uuid language sql as $$
   select ('00000000-0000-4000-8000-0000003352' || lpad(n::text, 2, '0'))::uuid $$;
 
--- Jobs 1-9 are Carla's, 10 and 11 Erin's (canceled: an erase needs no open job).
+-- Jobs 1-9 and 12 are Carla's, 10 and 11 Erin's (canceled: an erase needs no open job).
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
   select pg_temp.job(n), pg_temp.a(),
-         case when n >= 10 then pg_temp.erin() else '00000000-0000-0000-0000-0000000335f1' end,
-         '00000000-0000-0000-0000-0000000335e1', case when n >= 10 then '2 Main St' else '1 Main St' end,
+         case when n in (10, 11) then pg_temp.erin() else '00000000-0000-0000-0000-0000000335f1' end,
+         '00000000-0000-0000-0000-0000000335e1', case when n in (10, 11) then '2 Main St' else '1 Main St' end,
          '00000000-0000-0000-0000-0000000335a1'
-    from generate_series(1, 11) n;
+    from generate_series(1, 12) n;
 update jobs.jobs set status = 'canceled' where id in (pg_temp.job(10), pg_temp.job(11));
 
 -- One value as text, or the SQLSTATE when the statement fails, so each line fails on its own.
@@ -87,13 +87,18 @@ begin
 end
 $$;
 
--- Invoice 1 is sent, 2 a draft (Carla). Erin's: 10 sent, 11 a draft.
+-- Carla's: 1 is sent, 2 a draft, 9 paid, 12 replaced. Erin's: 10 sent, 11 a draft.
 do $$
 begin
   if to_regclass('documents.invoices') is null then return; end if;
-  perform pg_temp.seed(n) from unnest(array[1, 2, 10, 11]) n;
+  perform pg_temp.seed(n) from unnest(array[1, 2, 9, 10, 11, 12]) n;
   perform pg_temp.mark_sent(1, 'Carla', '1 Main St', 'carla@example.com');
   perform pg_temp.mark_sent(10, 'Erin', '2 Main St', 'erin@example.com');
+  perform pg_temp.mark_sent(n, 'Carla', '1 Main St', 'carla@example.com') from unnest(array[9, 12]) n;
+  update documents.invoices
+     set status = 'paid', paid_at = now(), paid_by = created_by, payment_method = 'cash'
+   where id = pg_temp.inv(9);
+  update documents.invoices set status = 'replaced' where id = pg_temp.inv(12);
 end
 $$;
 
@@ -144,6 +149,33 @@ select is(
   ]) with ordinality t(change, n) order by n),
   array_fill('23514'::text, array[13]),
   'Given a sent invoice, when a direct database write changes its lines, tax, note, totals or saved details, or deletes it, then the trigger refuses it'
+);
+
+-- Each new row passes the table's own checks, so only the frozen rule refuses it.
+create function pg_temp.set_inv(n int, change text) returns text language sql as $$
+  select pg_temp.try(format('update documents.invoices set %s where id = %L', change, pg_temp.inv(n)))
+$$;
+select is(
+  array[
+    pg_temp.set_inv(9, 'status = ''sent'', paid_at = null, paid_by = null, payment_method = null'),
+    pg_temp.set_inv(12, 'status = ''sent'''),
+    pg_temp.set_inv(9, 'payment_method = ''check'''),
+    pg_temp.set_inv(9, 'paid_at = paid_at - interval ''1 day'''),
+    pg_temp.try(format('delete from documents.invoices where id = %L', pg_temp.inv(9))),
+    pg_temp.set_inv(2, 'status = ''replaced'', sent_at = now(), business_name = ''Key Pro''')],
+  array_fill('23514'::text, array[6]),
+  'Given a paid or replaced invoice, when a direct database write makes it sent, changes how or when it was paid, or deletes it, or turns a draft into replaced, then the trigger refuses it'
+);
+select is(
+  pg_temp.try(format(
+    'insert into documents.invoices (business_id, job_id, number, version, previous_version_id, status,
+       tax_basis_points, subtotal_cents, tax_cents, total_cents, business_name, created_by, sent_at,
+       paid_at, paid_by, payment_method)
+     select business_id, job_id, number, 2, id, ''paid'', 0, 0, 0, 0, ''Key Pro'', created_by, now(),
+            now(), created_by, ''cash''
+       from documents.invoices where id = %L', pg_temp.inv(9))),
+  '23505',
+  'Given a job with a paid version, when a direct database write saves a second paid version of it, then the database refuses it'
 );
 
 -- Erase
@@ -283,11 +315,13 @@ select is(
                              union all select * from jsonb_each_text(coalesce(l.after, '{}'))) e
          where l.business_id = pg_temp.a() and e.value is not null
            and ((l.table_name = 'documents.invoices'
-                 and e.key in ('note', 'customer_name', 'job_address', 'sent_to'))
+                 and e.key in ('note', 'customer_name', 'job_address', 'sent_to',
+                               'business_name', 'business_phone', 'business_address'))
                 or (l.table_name = 'documents.invoice_lines' and e.key = 'text'))
          order by 1),
-  array['customer_name changed', 'job_address changed', 'note changed', 'sent_to changed', 'text changed'],
-  'Given an invoice change, when it is saved, then audit.log has the row with the note, line text, customer name, job address and sent to logged as "changed"'
+  array['business_address changed', 'business_name changed', 'business_phone changed',
+        'customer_name changed', 'job_address changed', 'note changed', 'sent_to changed', 'text changed'],
+  'Given an invoice change, when it is saved, then audit.log has the row with the note, line text, customer name, job address, sent to and the business''s name, phone and address logged as "changed"'
 );
 
 select * from finish();

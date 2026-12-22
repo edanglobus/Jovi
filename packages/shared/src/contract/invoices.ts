@@ -1,6 +1,6 @@
 // Invoices (light F16, B335): the bill for a job, with priced lines and a number per business. A
 // sent copy is frozen; a fix is a new version with the same number. Paid is marked by hand: no
-// card is charged and the ledger never changes here. The email and the PDF are slice 2.
+// card is charged and the ledger never changes here. Nothing is emailed yet.
 // Spec: agent-os/specs/2026-12-22-1802-invoice-api
 import { z } from "zod";
 import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
@@ -65,6 +65,11 @@ const notFound = {
   code: "not_found",
   when: "The caller is not in the business, or no such invoice or job they can price",
 } as const;
+/** For writes that may save text about the customer. */
+const notFoundOrErased = {
+  ...notFound,
+  when: `${notFound.when}, or the job's customer was erased`,
+} as const;
 const jobCanceled = {
   status: 409,
   code: "job_canceled",
@@ -93,13 +98,15 @@ export const createInvoice = defineRoute({
   path: "/v1/jobs/{jobId}/invoices",
   tag: "documents",
   summary:
-    "Start the job's invoice as a draft with its number. With no lines it copies the approved estimate, else one line with the job's type and price. A job has one invoice; fix a sent one with reviseInvoice",
+    "Start the job's invoice as a draft with its number. With no lines it copies the approved estimate (for a done job only when its total is the amount charged), else one line with the job's type and price. A job has one invoice; fix a sent one with reviseInvoice",
   // Who may close (price) the job may bill it: the owner any job, a tech their own.
   access: "job.close",
   idempotent: true,
   params: jobParams,
   body: inBusiness.extend({
-    lines: linesInput.optional().describe("Leave out to copy the approved estimate or job price"),
+    lines: linesInput
+      .optional()
+      .describe("Leave out to copy the approved estimate or the job's price or charged amount"),
     taxBasisPoints: taxBasisPoints
       .optional()
       .describe("Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else 0"),
@@ -107,7 +114,7 @@ export const createInvoice = defineRoute({
   }),
   response: { status: 201, schema: invoiceAnswer },
   errors: [
-    notFound,
+    notFoundOrErased,
     jobCanceled,
     { status: 409, code: "invoice_exists", when: "The job already has an invoice" },
     totalTooLarge,
@@ -159,7 +166,7 @@ export const editInvoice = defineRoute({
     note: customerNote.optional(),
   }),
   response: { status: 200, schema: invoiceAnswer },
-  errors: [notFound, jobCanceled, frozen, alreadyPaid, totalTooLarge],
+  errors: [notFoundOrErased, jobCanceled, frozen, alreadyPaid, totalTooLarge],
 });
 
 // Spec: agent-os/specs/2026-12-22-1802-invoice-api
@@ -169,7 +176,7 @@ export const sendInvoice = defineRoute({
   path: "/v1/invoices/{invoiceId}/send",
   tag: "documents",
   summary:
-    "Freeze a draft and send it: keeps the business and customer details as they are now, the version it fixes becomes replaced, and InvoiceSent goes out (the email and PDF are slice 2)",
+    "Freeze a draft and send it: keeps the business and customer details as they are now, the version it fixes becomes replaced, and an InvoiceSent event is saved. Nothing is emailed yet",
   access: "job.close",
   idempotent: true,
   params: invoiceParams,
@@ -181,7 +188,7 @@ export const sendInvoice = defineRoute({
   }),
   response: { status: 200, schema: invoiceAnswer },
   errors: [
-    notFound,
+    notFoundOrErased,
     jobCanceled,
     frozen,
     alreadyPaid,
@@ -213,7 +220,7 @@ export const reviseInvoice = defineRoute({
   body: inBusiness,
   response: { status: 201, schema: invoiceAnswer },
   errors: [
-    notFound,
+    notFoundOrErased,
     jobCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: edit it instead" },
     alreadyPaid,
