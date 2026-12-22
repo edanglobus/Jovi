@@ -42,7 +42,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                              |
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                       |
-| documents | invoices: lines, versions, paid by hand, PDF     | InvoiceSent (outbox, no listener); queue item email_invoice (PDF, then email; B410)                |
+| documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue item email_invoice (PDF, then email; B410)                |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a

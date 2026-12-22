@@ -1,9 +1,10 @@
-// Spec: agent-os/specs/2026-12-22-1802-invoice-api. Route tests on a real database: the money,
-// numbers and frozen copy live in SQL, so a fake repo would only test itself.
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-23-0002-undo-invoice-paid
+// Route tests on a real database: the money, numbers and frozen copy live in SQL, so a fake repo
+// would only test itself.
 import { randomUUID } from "node:crypto";
 import { type ApiError, type Estimate, type Invoice, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { inOrderAtJobRow, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 // One pool for everyone: a pool per person runs Postgres out of connections in a file this long.
@@ -219,6 +220,8 @@ const pay = (
   paymentMethod = "cash",
   key: string = randomUUID(),
 ) => call(who, "POST", `/v1/invoices/${id}/pay`, { businessId: s.businessId, paymentMethod }, key);
+const undo = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
+  call(who, "POST", `/v1/invoices/${id}/undo-paid`, { businessId: s.businessId }, key);
 const read = (s: Shop, who: Person, id: string) =>
   call(who, "GET", `/v1/invoices/${id}?businessId=${s.businessId}`);
 const readForJob = (s: Shop, who: Person, jobId: string) =>
@@ -306,6 +309,56 @@ const sentEvents = async (s: Shop) => [
     select business_id, payload from platform.outbox
      where name = 'InvoiceSent' and business_id = ${s.businessId}`),
 ];
+
+/** The saved status, for an invoice the caller can no longer read. */
+const statusOf = async (invoiceId: string) => {
+  const [row] = await db.admin`select status from documents.invoices where id = ${invoiceId}`;
+  return row?.status as string | undefined;
+};
+
+/** Who undid the paid mark last, and when. */
+async function lastUndo(invoiceId: string) {
+  const [row] = await db.admin<{ by: string | null; at: Date | null }[]>`
+    select paid_undone_by as by, paid_undone_at as at from documents.invoices
+     where id = ${invoiceId}`;
+  return { by: row?.by ?? null, at: row?.at ?? null };
+}
+
+/** The owner becomes a tech of this job, so only a missing right can refuse them, not the own-job rule. */
+async function ownerNowTechOf(s: Shop, jobId: string) {
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`update jobs.jobs set tech_id = ${s.owner.userId} where id = ${jobId}`;
+    await tx`
+      update identity.memberships m set role_id = ann.role_id
+        from identity.memberships ann
+       where m.business_id = ${s.businessId} and m.user_id = ${s.owner.userId}
+         and ann.business_id = m.business_id and ann.user_id = ${s.ann.userId}`;
+  });
+}
+
+/** The owner is removed from the business. */
+async function ownerNowRemoved(s: Shop) {
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`
+      update identity.memberships set active = false
+       where business_id = ${s.businessId} and user_id = ${s.owner.userId}`;
+  });
+}
+
+/** The job, every ledger row and every balance: what a paid mark must never touch. */
+async function moneyOf(s: Shop, jobId: string) {
+  const [job] = await db.admin`select to_jsonb(j) as row from jobs.jobs j where id = ${jobId}`;
+  const entries = await db.admin`
+    select to_jsonb(e) as row from ledger.entries e
+     where business_id = ${s.businessId} order by id`;
+  const balances = await expectStatus(
+    await call(s.owner, "GET", `/v1/balances?businessId=${s.businessId}`),
+    200,
+  );
+  return { job: job?.row, entries: [...entries], balances: await balances.json() };
+}
 
 const jobTypeName = async (jobId: string) => {
   const [row] = await db.admin<{ name: string }[]>`
@@ -967,25 +1020,14 @@ describe("invoices: paid by hand", () => {
     await endJob(s, jobId, "done");
     const made = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
     await answer(await send(s, s.owner, made.id));
-    const money = async () => {
-      const [job] = await db.admin`select to_jsonb(j) as row from jobs.jobs j where id = ${jobId}`;
-      const entries = await db.admin`
-        select to_jsonb(e) as row from ledger.entries e
-         where business_id = ${s.businessId} order by id`;
-      const balances = await expectStatus(
-        await call(s.owner, "GET", `/v1/balances?businessId=${s.businessId}`),
-        200,
-      );
-      return { job: job?.row, entries: [...entries], balances: await balances.json() };
-    };
-    const before = await money();
+    const before = await moneyOf(s, jobId);
 
     const response = await pay(s, s.owner, made.id, "check");
 
     expect((await answer(response)).status).toBe("paid");
     expect(before.entries).not.toHaveLength(0);
     expect(before.job).toMatchObject({ amount_cents: 20_000, payment_method: "cash" });
-    expect(await money()).toEqual(before);
+    expect(await moneyOf(s, jobId)).toEqual(before);
   });
 
   it("Given a draft, when it is marked paid, then it answers 409 invoice_draft; a replaced version answers 409 invoice_replaced; a paid one answers 409 invoice_paid", async () => {
@@ -1079,6 +1121,314 @@ describe("invoices: paid by hand", () => {
     const response = await pay(s, s.owner, invoice.id);
 
     expect((await answer(response)).status).toBe("paid");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0002-undo-invoice-paid
+describe("invoices: undo paid", () => {
+  it("Given a sent invoice marked paid, when the owner undoes it, then it answers 200 with status sent, paidAt and paymentMethod null, and its number, version, lines, totals, billTo and sentAt do not change", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s, { note: "Thank you" });
+    await answer(await pay(s, s.owner, invoice.id, "check"));
+
+    const response = await undo(s, s.owner, invoice.id);
+
+    const after = await answer(response);
+    expect(after).toEqual({ ...invoice, updatedAt: expect.any(String) });
+    expect(after).toMatchObject({ status: "sent", paidAt: null, paymentMethod: null });
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(after);
+  });
+
+  it("Given an invoice a tech marked paid, when the owner undoes it, then it works, also after that tech left or was erased", async () => {
+    const paidByAnn = async () => {
+      const s = await shop();
+      const jobId = await newJob(s);
+      await endJob(s, jobId, "done");
+      const made = await answer(await create(s, s.ann, jobId, { lines: exampleLines }), 201);
+      await answer(await send(s, s.ann, made.id));
+      await answer(await pay(s, s.ann, made.id));
+      return { s, id: made.id };
+    };
+    const [working, left, erased] = [await paidByAnn(), await paidByAnn(), await paidByAnn()];
+    await db.admin`
+      update identity.memberships set active = false
+       where user_id = ${left.s.ann.userId} and business_id = ${left.s.businessId}`;
+    await expectStatus(
+      await call(erased.s.owner, "POST", "/v1/members/erase", {
+        businessId: erased.s.businessId,
+        userId: erased.s.ann.userId,
+      }),
+      200,
+    );
+
+    for (const { s, id } of [working, left, erased]) {
+      const response = await undo(s, s.owner, id);
+
+      expect(await answer(response)).toMatchObject({ status: "sent", paidAt: null });
+    }
+  });
+
+  it("Given a done job with a paid invoice, when the paid mark is undone, then no ledger row is added and the job's amount, payment method, shares and the tech's balance stay the same", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done");
+    const made = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    await answer(await send(s, s.owner, made.id, { paymentMethod: "check" }));
+    const before = await moneyOf(s, jobId);
+
+    const response = await undo(s, s.owner, made.id);
+
+    expect((await answer(response)).status).toBe("sent");
+    expect(before.entries).not.toHaveLength(0);
+    expect(before.job).toMatchObject({ amount_cents: 20_000, payment_method: "cash" });
+    expect(await moneyOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given an undo, when it is saved, then no email is queued and no outbox event is written", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+    const written = async () => {
+      const [row] = await db.admin`
+        select (select count(*)::int from platform.queue where business_id = ${s.businessId}) as queued,
+               (select count(*)::int from platform.outbox where business_id = ${s.businessId}) as events`;
+      return { ...row };
+    };
+    const before = await written();
+
+    const response = await undo(s, s.owner, invoice.id);
+
+    await expectStatus(response, 200);
+    expect(await written()).toEqual(before);
+  });
+
+  it("Given a draft, a sent or a replaced invoice, when its paid mark is undone, then it answers 409 invoice_not_paid and nothing changes", async () => {
+    const s = await shop();
+    const drafted = (await draft(s)).invoice;
+    const stillSent = (await sent(s)).invoice;
+    const { first: replaced, second } = await revised(s);
+    await answer(await send(s, s.owner, second.id));
+
+    for (const { id } of [drafted, stillSent, replaced]) {
+      const before = await answer(await read(s, s.owner, id));
+
+      const response = await undo(s, s.owner, id);
+
+      await refused(response, 409, "invoice_not_paid");
+      expect(await answer(await read(s, s.owner, id))).toEqual(before);
+    }
+  });
+
+  it("Given a paid invoice of a job canceled after the send, when it is undone, then it works; a deleted job answers 404", async () => {
+    const s = await shop();
+    const canceled = await sent(s);
+    await endJob(s, canceled.jobId, "canceled");
+    await answer(await pay(s, s.owner, canceled.invoice.id));
+    const deleted = await sent(s);
+    await answer(await pay(s, s.owner, deleted.invoice.id));
+    await endJob(s, deleted.jobId, "deleted");
+
+    const ofCanceled = await undo(s, s.owner, canceled.invoice.id);
+    const ofDeleted = await undo(s, s.owner, deleted.invoice.id);
+
+    expect((await answer(ofCanceled)).status).toBe("sent");
+    await refused(ofDeleted, 404, "not_found");
+    expect(await statusOf(deleted.invoice.id)).toBe("paid");
+  });
+
+  it("Given a paid invoice whose customer was erased, when it is undone, then it works, billTo, note and sentTo stay null, and it can be marked paid again", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s, { note: "For Carla" });
+    await answer(await pay(s, s.owner, invoice.id));
+    await endJob(s, jobId, "canceled");
+    await eraseCustomer(s, jobId);
+
+    const undone = await answer(await undo(s, s.owner, invoice.id));
+    const paidAgain = await answer(await pay(s, s.owner, invoice.id, "check"));
+
+    const erased = { billTo: null, note: null, sentTo: null };
+    expect(undone).toMatchObject({ ...erased, status: "sent", paidAt: null });
+    expect(paidAgain).toMatchObject({ ...erased, status: "paid", paymentMethod: "check" });
+  });
+});
+
+describe("invoices: after an undo", () => {
+  it("Given an undone invoice, when it is marked paid again with another method, then it is paid with the new paidAt and method, and the last undo stays on the row", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    const first = await answer(await pay(s, s.owner, invoice.id, "cash"));
+    await answer(await undo(s, s.owner, invoice.id));
+    const undone = await lastUndo(invoice.id);
+
+    const response = await pay(s, s.owner, invoice.id, "check");
+
+    const after = await answer(response);
+    expect(after).toMatchObject({ status: "paid", paymentMethod: "check" });
+    expect(Date.parse(after.paidAt ?? "")).toBeGreaterThan(Date.parse(first.paidAt ?? ""));
+    expect(undone.by).toBe(s.owner.userId);
+    expect(await lastUndo(invoice.id)).toEqual(undone);
+  });
+
+  it("Given an invoice undone and marked paid again, when it is undone again, then it works and paid_undone_at is the time of the second undo", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+    await answer(await undo(s, s.owner, invoice.id));
+    const paidAgain = await answer(await pay(s, s.owner, invoice.id));
+
+    const response = await undo(s, s.owner, invoice.id);
+
+    expect(await answer(response)).toMatchObject({ status: "sent", paidAt: null });
+    const { at } = await lastUndo(invoice.id);
+    expect(at?.getTime()).toBeGreaterThanOrEqual(Date.parse(paidAgain.paidAt ?? ""));
+    expectNow(at?.toISOString() ?? null);
+  });
+
+  it("Given an undone invoice, when it is revised and version 2 is sent, then version 1 becomes replaced", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+    await answer(await undo(s, s.owner, invoice.id));
+
+    const second = await answer(await revise(s, s.owner, invoice.id), 201);
+    const mailed = await answer(await send(s, s.owner, second.id));
+
+    expect(mailed).toMatchObject({ status: "sent", version: 2, previousVersionId: invoice.id });
+    expect((await answer(await read(s, s.owner, invoice.id))).status).toBe("replaced");
+  });
+
+  it("Given version 1 paid while a version 2 draft exists, when version 1 is undone, then getJobInvoice answers version 2, and version 2 can be edited and sent", async () => {
+    const s = await shop();
+    const { jobId, first, second } = await revised(s);
+    await answer(await pay(s, s.owner, first.id));
+    const whilePaid = await answer(await readForJob(s, s.owner, jobId));
+
+    await answer(await undo(s, s.owner, first.id));
+
+    expect(whilePaid.id).toBe(first.id);
+    expect((await answer(await readForJob(s, s.owner, jobId))).id).toBe(second.id);
+    const edited = await answer(await edit(s, s.owner, second.id, { note: "Fixed" }));
+    expect(edited.note).toBe("Fixed");
+    expect((await answer(await send(s, s.owner, second.id))).status).toBe("sent");
+  });
+});
+
+describe("invoices: undo paid, repeats and races", () => {
+  it("Given an undo, when it comes again with the same Idempotency-Key, then it answers the invoice as it is now and changes nothing, also when it was marked paid again in between; with another body it answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    const other = (await sent(s)).invoice;
+    await answer(await pay(s, s.owner, invoice.id));
+    const paidOther = await answer(await pay(s, s.owner, other.id));
+    const key = randomUUID();
+    const first = await answer(await undo(s, s.owner, invoice.id, key));
+
+    const repeat = await answer(await undo(s, s.owner, invoice.id, key));
+    const paidAgain = await answer(await pay(s, s.owner, invoice.id, "check"));
+    const late = await answer(await undo(s, s.owner, invoice.id, key));
+    const reused = await undo(s, s.owner, other.id, key);
+
+    expect(first.status).toBe("sent");
+    expect(repeat).toEqual(first);
+    expect(paidAgain.status).toBe("paid");
+    expect(late).toEqual(paidAgain);
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(paidAgain);
+    await refused(reused, 409, "idempotency_key_reused");
+    expect(await answer(await read(s, s.owner, other.id))).toEqual(paidOther);
+  });
+
+  it("Given an undone invoice, when the old payInvoice request comes again with its key, then it answers the invoice as it is now, unpaid", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    const payKey = randomUUID();
+    await answer(await pay(s, s.owner, invoice.id, "cash", payKey));
+    const undone = await answer(await undo(s, s.owner, invoice.id));
+
+    const response = await pay(s, s.owner, invoice.id, "cash", payKey);
+
+    expect(await answer(response)).toEqual(undone);
+    expect(undone).toMatchObject({ status: "sent", paidAt: null, paymentMethod: null });
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(undone);
+  });
+
+  it("Given two undos of one invoice at once with different keys, when both finish, then one works and the other answers 409 invoice_not_paid", async () => {
+    const s = await shop();
+    const again = { ...s.owner, app: db.app({ db: db.openDb(2) }) };
+    const { jobId, invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+
+    const [first, second] = await inOrderAtJobRow(db.admin, jobId, [
+      () => undo(s, s.owner, invoice.id),
+      () => undo(s, again, invoice.id),
+    ]);
+
+    expect((await answer(first as Response)).status).toBe("sent");
+    await refused(second as Response, 409, "invoice_not_paid");
+    expect((await answer(await read(s, s.owner, invoice.id))).status).toBe("sent");
+  });
+});
+
+describe("invoices: undo paid, permissions", () => {
+  it("Given a tech assigned to the job, when they undo a paid mark, also their own, then they get 403 permission_denied and it stays paid", async () => {
+    const s = await shop();
+    const byOwner = await sent(s);
+    const byAnn = await sent(s);
+    await assign(s, byOwner.jobId);
+    await assign(s, byAnn.jobId);
+    await answer(await pay(s, s.owner, byOwner.invoice.id));
+    await answer(await pay(s, s.ann, byAnn.invoice.id));
+
+    for (const { invoice } of [byOwner, byAnn]) {
+      const response = await undo(s, s.ann, invoice.id);
+
+      await refused(response, 403, "permission_denied");
+      expect(await statusOf(invoice.id)).toBe("paid");
+    }
+  });
+
+  it("Given an owner whose rights were taken away after their token was issued, when they undo a paid mark, then a tech now gets 403 and a removed person 404, and it stays paid", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+    await ownerNowTechOf(s, jobId);
+
+    const asTech = await undo(s, s.owner, invoice.id);
+    await ownerNowRemoved(s);
+    const removed = await undo(s, s.owner, invoice.id);
+
+    await refused(asTech, 403, "permission_denied");
+    await refused(removed, 404, "not_found");
+    expect(await statusOf(invoice.id)).toBe("paid");
+  });
+
+  it("Given an owner whose rights were taken away after an undo, when the undo comes again with the same Idempotency-Key, then a tech now gets 403 and a removed person 404", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+    const key = randomUUID();
+    await answer(await undo(s, s.owner, invoice.id, key));
+    await ownerNowTechOf(s, jobId);
+
+    const asTech = await undo(s, s.owner, invoice.id, key);
+    await ownerNowRemoved(s);
+    const removed = await undo(s, s.owner, invoice.id, key);
+
+    await refused(asTech, 403, "permission_denied");
+    await refused(removed, 404, "not_found");
+  });
+
+  it("Given an owner of business A, when they undo a paid mark of business B's invoice, then they get 404 and it stays paid", async () => {
+    const a = await shop();
+    const b = await shop();
+    const { invoice } = await sent(b);
+    const paid = await answer(await pay(b, b.owner, invoice.id));
+
+    const response = await undo(a, a.owner, invoice.id);
+
+    await refused(response, 404, "not_found");
+    expect(await answer(await read(b, b.owner, invoice.id))).toEqual(paid);
+    // B's own owner can, so the 404 is about the business and not a missing route.
+    expect((await answer(await undo(b, b.owner, invoice.id))).status).toBe("sent");
   });
 });
 

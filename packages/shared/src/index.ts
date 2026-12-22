@@ -416,6 +416,7 @@ export {
   resendInvoice,
   reviseInvoice,
   sendInvoice,
+  undoInvoicePaid,
 } from "./contract/invoices";
 export {
   type AddressPlace,

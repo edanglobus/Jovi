@@ -5,6 +5,8 @@ useDefault = true
 [allowlist]
 description = "Known fake test values and IANA time zone names"
 regexes = [
+  # Spec folder names (yyyy-mm-dd-hhmm-kebab-name): next to a word like "api" they look like a key (B421).
+  '''^\d{4}-\d{2}-\d{2}-\d{4}(-[a-z0-9]{1,20})+\.?$''',
   '''wrong-guess-\d+''',
   '''America/[A-Za-z_]+''',
   # Fake Supabase admin keys in auth-session tests (the first one is in B42's history).

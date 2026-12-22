@@ -19,6 +19,8 @@ export const invoiceRefusals = [
   "invoice_paid",
   "invoice_draft",
   "invoice_replaced",
+  "invoice_not_paid",
+  "sent_as_paid",
   "not_newest",
   "total_too_large",
   "no_lines",
@@ -67,6 +69,9 @@ export interface InvoicesRepo {
     input: OneInvoice & { paymentMethod: PaymentMethod },
     once: OnceRequest,
   ): InvoiceResult;
+  /** Makes a paid invoice unpaid (sent) again (B421). Also needs job.change_amount_after_close,
+   * checked live by the database. */
+  undoPaid(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Queues one more email of a sent or paid invoice (B410). */
   resend(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Where the saved PDF is, older versions too. */
