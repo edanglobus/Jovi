@@ -1,6 +1,6 @@
 # Tasks: web design polish
 
-Status: approved
+Status: built
 Approval: Edan asked for refinements on 2026-12-22 ("make a deep research on the app and designs and
 make refinements"). These bring pages to drawings already approved; Edan did not approve this spec by name.
 

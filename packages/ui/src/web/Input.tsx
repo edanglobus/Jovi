@@ -25,6 +25,10 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   end?: ReactNode;
 };
 
+/** A search box is a pill, like the buttons by it (Figma 327:2679). */
+const cornerOf = (type: string | undefined) =>
+  type === "search" ? "rounded-full" : "rounded-control";
+
 export function Input({
   label,
   hideLabel,
@@ -68,8 +72,7 @@ export function Input({
           aria-describedby={describedByAll || undefined}
           className={cn(
             "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none",
-            // A search box is a pill, like the buttons by it (Figma 327:2679).
-            type === "search" ? "rounded-full" : "rounded-control",
+            cornerOf(type),
             size === "lg" ? "h-12 px-3.5 text-body" : "h-10 px-3 text-body-small",
             "placeholder:text-text-placeholder focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
             align === "end" && "text-end tabular-nums",

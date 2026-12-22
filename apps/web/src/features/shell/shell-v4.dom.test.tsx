@@ -10,6 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PageHeader } from "../ui";
 import { AppShell } from ".";
+import { NAV_SECTIONS } from "./nav";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -342,6 +343,19 @@ describe("design polish", () => {
     expect(buttonNamed(header, "New job")).toBeDefined();
     expect(buttonNamed(header, "Notifications")).toBeDefined();
     expect(main()?.querySelectorAll('[aria-label="Notifications"]').length).toBe(1);
+    expect(words(main()).split("New job").length).toBe(2);
+  });
+
+  it("Given a phone's window and a page with a header, then New job and the bell stay on the menu's line, once", async () => {
+    const wide = window.innerWidth;
+    window.innerWidth = 599;
+    await withHeader("/jobs");
+
+    const header = main()?.querySelector("header");
+    expect(buttonNamed(header, "New job")).toBeUndefined();
+    expect(buttonNamed(header, "Notifications")).toBeUndefined();
+    expect(main()?.querySelectorAll('[aria-label="Notifications"]').length).toBe(1);
+    window.innerWidth = wide;
   });
 
   it("Given a section or a page under it, then the browser tab says the section and the app; elsewhere the app alone", async () => {
@@ -353,8 +367,9 @@ describe("design polish", () => {
     expect(document.title).toBe("Servlex");
   });
 
-  it("Given the sidebar, then its logo is the app icon's picture", async () => {
+  it("Given the sidebar, then its logo is the app icon's picture and Jobs has the briefcase", async () => {
     await withHeader("/");
     expect(nav()?.querySelector('img[src="/app-mark.svg"]')).not.toBeNull();
+    expect(NAV_SECTIONS.find((one) => one.key === "jobs")?.icon).toBe("briefcase");
   });
 });
