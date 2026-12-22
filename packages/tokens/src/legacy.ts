@@ -1,7 +1,7 @@
 // v3 design tokens (legacy), synced from Figma on 2026-12-12: variables "Jovi v3/Color" (comments
 // give the Figma name), "Jovi / Space & Radius" and text styles "Jovi/…". Screens still use them
 // through @jovi/shared until the screens move to `tokens`; B355 deletes this file.
-// Moved here from @jovi/shared unchanged (B338): no new value goes here.
+// Moved here from @jovi/shared unchanged (B338): no new value goes here, but one Edan asks for.
 
 export const colors = {
   background: "#F2F2F4", // bg
@@ -14,6 +14,9 @@ export const colors = {
   inkFaint: "#8A8A93", // label3
   accent: "#2F5BEA", // accent
   accentSoft: "#E7EDFD", // accent-soft
+  // Fill and text of the main v3 button: soft blue, Edan 2026-12-22 (v4 brand/100 and brand/800).
+  accentFill: "#D1E0FF", // accent-fill
+  accentFillInk: "#0040C1", // accent-fill-ink
   success: "#1E8E4E", // ok
   successSoft: "#E5F4EA", // ok-soft
   warning: "#B25E00", // warn

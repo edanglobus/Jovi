@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
-import { legacy, tokens as v4Tokens } from "@jovi/tokens";
+import { contrastRatio, legacy, tokens as v4Tokens } from "@jovi/tokens";
 import { describe, expect, it } from "vitest";
 import { colors, radius, space, textStyles, tokens, typography } from "./index";
 
@@ -9,6 +9,10 @@ const font = "Inter";
 const tabular = ["tabular-nums"];
 
 describe("shared design tokens", () => {
+  it("Given accentFillInk on accentFill, then the contrast meets WCAG AA for text (4.5:1)", () => {
+    expect(contrastRatio(colors.accentFillInk, colors.accentFill)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("Given @jovi/shared, then it exports colors, space, radius, textStyles and typography with the Figma values of 2026-12-12, in Inter with tabular money numbers (B339)", () => {
     const tokens = { colors, space, radius, textStyles, typography };
 
@@ -24,6 +28,8 @@ describe("shared design tokens", () => {
         inkFaint: "#8A8A93",
         accent: "#2F5BEA",
         accentSoft: "#E7EDFD",
+        accentFill: "#D1E0FF",
+        accentFillInk: "#0040C1",
         success: "#1E8E4E",
         successSoft: "#E5F4EA",
         warning: "#B25E00",
