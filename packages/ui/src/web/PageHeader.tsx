@@ -8,15 +8,15 @@ export type PageHeaderProps = {
   /** Beside the title: a Badge. */
   badge?: ReactNode;
   subtitle?: string;
-  /** Buttons in a row at the end, top aligned with the title; under it on a phone (B416). */
+  /** Buttons in a row at the end, top aligned with the title; under it on a phone (B416) or with no room. */
   actions?: ReactNode;
 };
 
 export function PageHeader({ title, eyebrow, badge, subtitle, actions }: PageHeaderProps) {
   const heading = <h1 className="m-0 text-heading-1 text-text-primary">{title}</h1>;
   return (
-    <header className="m-0 mb-8 box-border flex items-start justify-between gap-4 font-sans max-[600px]:flex-wrap">
-      <div className="flex min-w-0 flex-col gap-1 max-[600px]:w-full">
+    <header className="m-0 mb-8 box-border flex flex-wrap items-start justify-between gap-4 font-sans">
+      <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1 max-[600px]:basis-full">
         {eyebrow ? <div className="text-body-small text-text-secondary">{eyebrow}</div> : null}
         {badge ? (
           <div className="flex flex-wrap items-center gap-x-5">
@@ -29,9 +29,7 @@ export function PageHeader({ title, eyebrow, badge, subtitle, actions }: PageHea
         {subtitle ? <p className="m-0 text-body-small text-text-secondary">{subtitle}</p> : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 items-center gap-3 max-[600px]:shrink max-[600px]:flex-wrap">
-          {actions}
-        </div>
+        <div className="flex max-w-full flex-wrap items-center gap-3">{actions}</div>
       ) : null}
     </header>
   );

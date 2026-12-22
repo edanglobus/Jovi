@@ -37,7 +37,7 @@ export const NAV_SECTIONS = [
   {
     key: "jobs",
     path: "/jobs",
-    icon: "list",
+    icon: "briefcase",
     labelKey: "nav.jobs",
     place: "list",
     action: "job.view_all",

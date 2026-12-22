@@ -185,6 +185,8 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                         |
 | `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `badge?` (beside the title), `subtitle?`, `actions?` (row at the end); 32 px under it                |
 
+- A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
+  `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways
 - `Textarea` (B334): `label`, `hint?`, `error?`, `textarea` props; the Input's look and rules
 - `LineItems` (B334, estimates; invoices next): `label`, `labels` `{item, quantity, price, total}`, `rows`
   `{id, item, quantity, price, total, remove?}[]` (a cell is text or an `Input`), `add?`, `totals`

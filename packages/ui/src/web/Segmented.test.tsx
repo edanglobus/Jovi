@@ -63,7 +63,7 @@ describe("@jovi/ui/web Segmented", () => {
     expect(week?.className).toContain("data-checked:border-border-default");
     expect(day?.className).toContain("text-text-secondary");
     expect(day?.className).toContain("focus-visible:ring-focus-ring");
-    expect(view.host.querySelector('[role="radiogroup"]')?.className).toContain("bg-bg-selected");
+    expect(view.host.querySelector('[role="radiogroup"]')?.className).toContain("bg-bg-surface");
     view.done();
   });
 
