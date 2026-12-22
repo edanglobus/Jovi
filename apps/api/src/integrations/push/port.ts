@@ -14,3 +14,26 @@ export interface PushMessage {
 export interface PushSender {
   send(message: PushMessage): Promise<void>;
 }
+
+/** The phones of a person (messaging keeps them). The integration imports no module. */
+export interface PushDevices {
+  /** The person's push tokens; none for a deleted account. Never logged. */
+  tokensOf(userId: string): Promise<string[]>;
+  /** Expo said these phones are gone (DeviceNotRegistered). */
+  forget(tokens: string[]): Promise<void>;
+}
+
+export type PushFailReason = "rejected" | "not_allowed" | "unavailable";
+
+/** A failed push. Holds no token, title or body: callers report it. */
+export class PushSendFailed extends Error {
+  readonly reason: PushFailReason;
+  readonly status: number | undefined;
+
+  constructor(reason: PushFailReason, status?: number) {
+    super(status === undefined ? "Push provider call failed" : `Push provider answered ${status}`);
+    this.name = "PushSendFailed";
+    this.reason = reason;
+    this.status = status;
+  }
+}

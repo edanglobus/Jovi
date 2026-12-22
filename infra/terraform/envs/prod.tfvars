@@ -23,6 +23,7 @@ api = {
   #   SUPABASE_SECRET_KEY        = "supabase-secret-key"
   #   EMAIL_API_KEY              = "email-api-key"
   #   EMAIL_LINK_SECRET          = "email-link-secret"
+  #   EXPO_ACCESS_TOKEN          = "expo-access-token"
   #   GOOGLE_MAPS_API_KEY        = "google-maps-api-key"
   # }
 }

@@ -483,7 +483,8 @@ select is(
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'audit.columns',         -- global list of audited columns, no one reads it
-        'audit.login_events')),  -- login log, a login has no business (B229): login_events.sql
+        'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
+        'messaging.push_tokens')),  -- a phone is the person's (B73): push_tokens.sql
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
 );
@@ -710,12 +711,16 @@ select is(
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.email_context(uuid,text)', 'messaging.evening_summary(uuid,date)',
+        'messaging.forget_push_tokens(text[])',
         'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
+        'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
         'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
+        'messaging.register_push_token(text)',
         'messaging.remind_scheduled_jobs(integer,integer)',
+        'messaging.remove_push_token(text)',
         'messaging.review_request_email(uuid,uuid)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',

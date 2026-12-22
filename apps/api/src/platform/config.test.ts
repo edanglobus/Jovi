@@ -856,3 +856,17 @@ describe("support email config (B327)", () => {
     expect(JSON.stringify(set)).not.toContain("support@jovi.test");
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-1500-real-push (B73)
+describe("push config (B73)", () => {
+  it("Given PUSH_PROVIDER=expo and no EXPO_ACCESS_TOKEN, when the config loads, then it fails naming EXPO_ACCESS_TOKEN and not its value", () => {
+    const expo = { ...required, PUSH_PROVIDER: "expo" };
+
+    const missing = () => loadConfig(expo);
+    const short = () => loadConfig({ ...expo, EXPO_ACCESS_TOKEN: "tooshort-value" });
+
+    expect(missing).toThrow(/EXPO_ACCESS_TOKEN/);
+    expect(short).toThrow(/EXPO_ACCESS_TOKEN/);
+    expect(short).not.toThrow(/tooshort-value/);
+  });
+});
