@@ -56,7 +56,7 @@ Each line becomes one test with the same words. Rows B417 (screens) to B429.
       then nothing of B shows
 - [ ] Given My work, My jobs or a job drawer, then there is no export, copy or save customer action
 - [ ] Given a tech saves in A the phone of a customer whose job they closed for B in the last 12
-      months, then a reminder names B and Save still works (waiting for Edan)
+      months, then a reminder names B and Save still works
 - [ ] Given the phone belongs to a customer of B whose job this person never held, then no reminder shows
 - [ ] Given a reminder was shown, then nothing in B says so
 

@@ -63,7 +63,7 @@ the customer.
    and it does not wait for the web
 4. **The customer keeps the owner's name.** Emails, receipts, estimates and invoices for the job go
    out in the owner's business name, as today
-5. **Same phone in the tech's own business** (B429). Waiting for Edan; recommended: a quiet reminder,
+5. **Same phone in the tech's own business** (B429). Edan chose on 2026-12-22: a quiet reminder,
    "You met this customer on a job for Bright Home Services", and the tech can still save. The owner
    is not told: that would show the tech has a business (#231) and be wrong when the tech knew the
    customer first. Match on phone only (buildings share an address), only against jobs this person
