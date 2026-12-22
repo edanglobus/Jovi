@@ -1,6 +1,6 @@
 # Acceptance: Techs log in to the web too
 
-Each line becomes one test with the same words. Rows B417 (screens) to B427.
+Each line becomes one test with the same words. Rows B417 (screens) to B429.
 
 ## Getting in (B418)
 
@@ -47,6 +47,18 @@ Each line becomes one test with the same words. Rows B417 (screens) to B427.
 - [ ] Given a new account picks Join a team and pastes a live invite link, then they land on `/work`
 - [ ] Given an old or wrong link, then a plain message says to ask the business for a new one
 - [ ] Given a tech starts their own business, then they own it and stay a tech in the others
+
+## An owner's customers stay the owner's (B428, B429)
+
+- [ ] Given a tech closed a job, when they list, search or export their jobs, or read its estimate or
+      invoice, then no customer name, phone, address, email or notes show, from the moment of the close
+- [ ] Given a tech closed a job for B and owns A, when they search customers or look up the phone in A,
+      then nothing of B shows
+- [ ] Given My work, My jobs or a job drawer, then there is no export, copy or save customer action
+- [ ] Given a tech saves in A the phone of a customer whose job they closed for B in the last 12
+      months, then a reminder names B and Save still works (waiting for Edan)
+- [ ] Given the phone belongs to a customer of B whose job this person never held, then no reminder shows
+- [ ] Given a reminder was shown, then nothing in B says so
 
 ## Permissions
 

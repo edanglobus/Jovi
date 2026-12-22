@@ -78,7 +78,7 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 - Results show in under one second over 10,000 jobs.
 - Combined filters (e.g. tech + cash + this month) return only jobs matching all of them.
 - A tech's search never returns another tech's jobs.
-- Customer address and phone are hidden from the tech 24 hours after the job closes.
+- Customer address and phone are hidden from the tech as soon as the job closes (Edan, issue #206).
 
 ## F9, F12 Analytics, history, export
 

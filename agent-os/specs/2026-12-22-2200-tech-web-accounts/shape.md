@@ -1,8 +1,10 @@
 # Shape: Techs log in to the web too
 
 Asked by Edan on 2026-12-22: "I want that also tech will have account like owner but they will just
-see him as employer/ contractor or something like that", then "In web". Status: **plan, waiting for
-Edan**. No code before he approves it and the screens (B417).
+see him as employer/ contractor or something like that", then "In web". Later that day: "Yes i want
+that tech will also be able to run their stuff but that they wont steal customer from owners and
+stuff like that, in the end a tech can be also a employer". Status: **direction given, plan and
+screens waiting for Edan**. No code before he approves the screens (B417).
 
 How we read it: a tech signs in to the web app like an owner does and gets a real account there. The
 business that sends the jobs shows as the one they work for, and that business sees the tech as its
@@ -47,6 +49,30 @@ contractor (or employee).
 
 Money is never added across businesses (ADR 0010). Every rule is already the API's; the web adds none.
 
+## An owner's customers stay the owner's
+
+Quiet by design: Edan asked earlier that theft prevention stays in the background and never bothers
+the customer.
+
+1. **Two separate customer lists.** A customer from an owner's job is a row of that owner's business.
+   It never enters the tech's own list, search, suggestions or New job lookup
+2. **No way across.** My work has no copy, export, "save customer" or "new job for this customer"
+3. **Contact ends at close.** Phone, address, name and notes show from accept to close, then never
+   (Edan, #206). The job page does this today. The job list, its search and export, estimate notes
+   and invoices still show name, address or notes for 24 h (`TECH_CONTACT_HOURS`): B428 fixes that,
+   and it does not wait for the web
+4. **The customer keeps the owner's name.** Emails, receipts, estimates and invoices for the job go
+   out in the owner's business name, as today
+5. **Same phone in the tech's own business** (B429). Waiting for Edan; recommended: a quiet reminder,
+   "You met this customer on a job for Bright Home Services", and the tech can still save. The owner
+   is not told: that would show the tech has a business (#231) and be wrong when the tech knew the
+   customer first. Match on phone only (buildings share an address), only against jobs this person
+   closed in the last 12 months, so it tells the tech nothing about other customers
+
+**What no app can stop**: a tech writing the number down, taking a screenshot, or the customer calling
+the tech from an earlier call. Calls through a business number would hide the real number; that needs
+a phone provider, so it is an idea for after V0, not in this plan.
+
 ## Words
 
 - The business sees **Contractor** or **Employee** next to the tech. Contractor by default (most
@@ -79,6 +105,6 @@ Money is never added across businesses (ADR 0010). Every rule is already the API
 
 ## New API
 
-Only the label (B423), shape to be fixed in its own spec: `relation: "contractor" | "employee"` on
+The reminder (B429) and the label (B423). The label's shape to be fixed in its own spec: `relation: "contractor" | "employee"` on
 the membership, `POST /v1/invites` takes it (optional), `listMembers` and `listMyBusinesses` answer
 it, and `team.manage` may change it.
