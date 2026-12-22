@@ -1,49 +1,52 @@
 // Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200,
-// drill-down filters 20261219090000).
+// drill-down filters 20261219090000, shared filter 20261222183000).
 import { type JobListItem, jobNumberSchema, jobStatuses, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobSearchRepo, JobSearchRows } from "../../application/ports";
 
-const itemRow = z
-  .object({
-    id: z.uuid(),
-    business_id: z.uuid(),
-    number: jobNumberSchema,
-    status: z.enum(jobStatuses),
-    urgent: z.boolean(),
-    job_type: z.object({ name: z.string(), icon: z.string() }),
-    customer_id: z.uuid(),
-    customer_name: z.string().nullable(),
-    address: z.string().nullable(),
-    tech_id: z.uuid().nullable(),
-    tech_name: z.string().nullable(),
-    start: z.string(),
-    closed_at: utc.nullable(),
-    amount_cents: z.int().nullable(),
-    payment_method: z.enum(paymentMethods).nullable(),
-  })
-  .transform((r): { at: string; item: JobListItem } => ({
-    // The cursor keeps the database's own text, so microseconds survive.
-    at: r.start,
-    item: {
-      id: r.id,
-      businessId: r.business_id,
-      number: r.number,
-      status: r.status,
-      urgent: r.urgent,
-      jobType: r.job_type,
-      customerId: r.customer_id,
-      customerName: r.customer_name,
-      address: r.address,
-      techId: r.tech_id,
-      techName: r.tech_name,
-      start: utc.parse(r.start),
-      closedAt: r.closed_at,
-      amountCents: r.amount_cents,
-      paymentMethod: r.payment_method,
-    },
-  }));
+/** One row of jobs.list_row, the same in every job list. */
+export const listRow = z.object({
+  id: z.uuid(),
+  business_id: z.uuid(),
+  number: jobNumberSchema,
+  status: z.enum(jobStatuses),
+  urgent: z.boolean(),
+  job_type: z.object({ name: z.string(), icon: z.string() }),
+  customer_id: z.uuid(),
+  customer_name: z.string().nullable(),
+  address: z.string().nullable(),
+  tech_id: z.uuid().nullable(),
+  tech_name: z.string().nullable(),
+  start: z.string(),
+  closed_at: utc.nullable(),
+  amount_cents: z.int().nullable(),
+  payment_method: z.enum(paymentMethods).nullable(),
+});
+
+export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
+  id: r.id,
+  businessId: r.business_id,
+  number: r.number,
+  status: r.status,
+  urgent: r.urgent,
+  jobType: r.job_type,
+  customerId: r.customer_id,
+  customerName: r.customer_name,
+  address: r.address,
+  techId: r.tech_id,
+  techName: r.tech_name,
+  start: utc.parse(r.start),
+  closedAt: r.closed_at,
+  amountCents: r.amount_cents,
+  paymentMethod: r.payment_method,
+});
+
+const itemRow = listRow.transform((r) => ({
+  // The cursor keeps the database's own text, so microseconds survive.
+  at: r.start,
+  item: listItem(r),
+}));
 
 const searchAnswer = z
   .object({

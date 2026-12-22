@@ -1543,6 +1543,89 @@ export const searchJobs = defineRoute({
 
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
+// Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+/** Why a job needs the owner, in the order lists show them. The first that fits wins. */
+export const needsYouReasons = ["late", "no_tech", "not_closed"] as const;
+
+export type NeedsYouReason = (typeof needsYouReasons)[number];
+
+/** One row of the Jobs table: the job list row, plus what the owner sees and acts on. */
+export const jobsTableRowSchema = jobListItemSchema.extend({
+  day: z.iso.date().describe("The day it starts, in the business time zone"),
+  quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
+  needsYou: z.enum(needsYouReasons).nullable().describe("Null when it can wait"),
+  lateSince: z.iso
+    .datetime()
+    .nullable()
+    .describe("UTC. Count the minutes late from here; null when the tech is not late"),
+  techPhone: z
+    .string()
+    .nullable()
+    .describe("Only with team.manage, and only while the tech holds the open job"),
+});
+
+export type JobsTableRow = z.infer<typeof jobsTableRowSchema>;
+
+const jobsTableSearchSchema = checkJobFilters(
+  pageQuerySchema.extend(jobFiltersSchema.shape).extend({
+    businessId: z.uuid(),
+    needsYou: z.literal(true).optional().describe("Only jobs that need you"),
+  }),
+);
+
+export type JobsTableSearch = z.infer<typeof jobsTableSearchSchema>;
+
+// POST for the same reason as searchJobs: the search text can be personal.
+export const searchJobsTable = defineRoute({
+  id: "searchJobsTable",
+  method: "post",
+  path: "/v1/jobs-table/search",
+  tag: "jobs",
+  summary:
+    "The Jobs table of one business: jobs that need you first, then today, then the days ahead, then earlier days. Same filters as the job search; counts and money cover every page",
+  access: "job.view_all",
+  body: jobsTableSearchSchema,
+  response: {
+    status: 200,
+    schema: pageOf(jobsTableRowSchema).extend({
+      timeZone: z.string().describe("IANA zone of the business; days follow it"),
+      today: z.iso.date().describe("The business's today"),
+      groups: z
+        .array(
+          z.object({
+            day: z.iso.date().nullable().describe("Null for the Needs you group"),
+            jobs: z.int().min(1),
+            totalCents: z.int().describe("Done amounts plus quoted prices of open jobs"),
+          }),
+        )
+        .describe(
+          "The groups with a row on this page, in order. Each counts all its matching jobs, other pages too. A row with needsYou is in the Needs you group, any other in its day",
+        ),
+      totals: z.object({
+        jobs: z.int().min(0).describe("Jobs matching the filters"),
+        totalCents: z.int().describe("paidCents plus stillToDoCents"),
+        paidCents: z.int().describe("Amounts of done jobs; a done job counts as paid for now"),
+        stillToDoCents: z.int().describe("Quoted prices of open jobs"),
+      }),
+      needsYouJobs: z
+        .int()
+        .min(0)
+        .describe("Jobs that need you with these filters, leaving out statuses and needsYou"),
+      allJobs: z.int().min(0).describe("Every job of the business, no filter"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type JobsTablePage = z.infer<typeof searchJobsTable.response.schema>;
+
 // Spec: agent-os/specs/2026-12-15-1025-search-extras (B153). Saved filters are the caller's own
 // records in one business (product spec F10: "Saved filters ... data per business").
 /** Most saved filter sets one person keeps in one business. */
@@ -1734,6 +1817,7 @@ export const jobRoutes = [
   getFreeTechs,
   getMySchedule,
   searchJobs,
+  searchJobsTable,
   listSavedFilters,
   saveFilters,
   suggestAddresses,

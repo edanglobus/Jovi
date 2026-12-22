@@ -22,11 +22,13 @@ import {
   listJobTypes,
   MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
+  needsYouReasons,
   paymentMethods,
   previewJobCorrection,
   previewJobPercent,
   resolveAddress,
   searchJobs,
+  searchJobsTable,
   suggestAddresses,
 } from "../index";
 import { buildOpenApi } from "./openapi";
@@ -1016,5 +1018,29 @@ describe("getJobDetail contract (B310)", () => {
     expect(halfMissing).toBe(false);
     expect(notWhole).toBe(false);
     expect(notNumber).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+describe("searchJobsTable contract (B371)", () => {
+  it("Given the API routes, when they are listed, then the jobs table is POST /v1/jobs-table/search for job.view_all", () => {
+    const listed = apiRoutes.filter((route) => route.id === "searchJobsTable");
+
+    expect(listed).toEqual([searchJobsTable]);
+    expect([searchJobsTable.method, searchJobsTable.path, searchJobsTable.access]).toEqual([
+      "post",
+      "/v1/jobs-table/search",
+      "job.view_all",
+    ]);
+  });
+
+  it("Given no businessId, when the body is parsed, then it fails on businessId", () => {
+    const result = searchJobsTable.body.safeParse({});
+
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["businessId"]);
+  });
+
+  it("Given a job that needs you for more than one reason, when the reasons are read, then late comes first, then no tech, then not closed", () => {
+    expect(needsYouReasons).toEqual(["late", "no_tech", "not_closed"]);
   });
 });

@@ -14,6 +14,7 @@
 import type { ApiError, JobSearchPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
+import { encodeCursor } from "../../../../platform/cursor";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -309,17 +310,24 @@ describe("POST /v1/jobs/search", () => {
     },
   );
 
-  it("given a cursor the API did not make, when searching, then 400 `validation_failed`", async () => {
-    const { search, db } = setup();
+  it.each([
+    ["not ours", "not-ours"],
+    ["year 0000", encodeCursor("0000-01-01T00:00:00Z", jobId(1))],
+    ["offset +23:59", encodeCursor("2026-12-14T19:00:00+23:59", jobId(1))],
+  ])(
+    "given a cursor the API did not make (%s), when searching, then 400 `validation_failed`",
+    async (_, cursor) => {
+      const { search, db } = setup();
 
-    const response = await search({ cursor: "not-ours" });
+      const response = await search({ cursor });
 
-    expect(response.status).toBe(400);
-    const error = await errorOf(response);
-    expect(error.code).toBe("validation_failed");
-    expect(error.details?.map((d) => d.path)).toContain("cursor");
-    expect(db.calls).toHaveLength(0);
-  });
+      expect(response.status).toBe(400);
+      const error = await errorOf(response);
+      expect(error.code).toBe("validation_failed");
+      expect(error.details?.map((d) => d.path)).toContain("cursor");
+      expect(db.calls).toHaveLength(0);
+    },
+  );
 
   it("given no token, when searching, then 401 `not_signed_in`", async () => {
     const { search } = setup();
