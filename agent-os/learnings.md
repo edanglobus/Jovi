@@ -953,3 +953,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [database] (#679) calling `ledger.balances` from the home read cost 500 ms at 100k jobs -> a read on every home load gets one grouped query, and an EXPLAIN at 100k jobs before the review
 - 2026-12-22 [specs] (#665) a spec said "approved by Edan" where the source said "the coordinator's go ahead" -> copy the approval line from the source's `tasks.md`, never from the brief
 - 2026-12-22 [web] (#694) the shell was only checked at desktop widths, and Edan found it squeezed on an iPhone; one 420 px drawer also ran off the screen because the page behind it was wider -> open a new page at 390 px and check `document.documentElement.scrollWidth` equals the window's width
+- 2026-12-22 [testing] A test that refuses a short number anywhere in a log line or error answer fails by chance, because the random `requestId` can hold it -> check `requestId` on its own and the rest without it
+- 2026-12-22 [tests] a pool per person in a long db test file used up Postgres's 100 connections -> people in one file share `db.app()`
+- 2026-12-22 [db] `jobs.estimate_job` answers null (404) to a member without `job.view_all` on someone else's job -> check `job.view_all` before calling it when the answer must be 403
+- 2026-12-22 [db] a check like `(a is not null) = (b <> 'x')` passes when b is null -> write `(b is not null and b <> 'x')`
+- 2026-12-22 [db] a signal trigger makes a write also wait on its business's `jobs.board_changes` row -> before adding one to a table, check that its writers take their other locks in the same order as job writes
+- 2026-12-22 [infra] `pg_read_all_data` also gives `usage` on every schema, so what an extension grants to everyone may start to count -> check rights per schema that is ours, not on all
+- 2026-12-22 [infra] the Terraform zip from releases.hashicorp.com downloads fine in a cloud session, and `terraform test` with `mock_provider` plans a module without cloud access -> use it instead of waiting for CI
+- 2026-12-22 [docs] `prettier --write` on `infra/README.md` moves lines inside inline code -> format Markdown with `pnpm format` (Biome) only
