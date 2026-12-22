@@ -199,6 +199,14 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     });
     return inFlight;
   };
+  const personNow = () => memory?.session.userId ?? null;
+  /** "late": the person left before it answered (B390). Keeping it would sign them back in. */
+  const refreshPerson = async (): Promise<WebRefresh | "late"> => {
+    const person = personNow();
+    const answer = await refreshOnce();
+    const isTheirs = !isAccess(answer) || userIdOf(answer.accessToken) === person;
+    return person !== null && person === personNow() && isTheirs ? answer : "late";
+  };
   const schedule = (waitMs: number) => {
     clearTimeout(timer);
     timer = setTimeout(() => void timed(), Math.max(0, waitMs));
@@ -218,10 +226,9 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     void supabase.realtime.setAuth();
     emit(null);
   };
-  const isAccess = (answer: WebRefresh): answer is WebAccess => typeof answer === "object";
+  const isAccess = (answer: WebRefresh | "late"): answer is WebAccess => typeof answer === "object";
   async function timed() {
-    const answer = await refreshOnce();
-    if (!memory) return;
+    const answer = await refreshPerson();
     if (isAccess(answer)) keep(answer);
     // Ended: no more timed tries. The next 401 tries once more, then ends it and log in shows.
     else if (answer === "failed") schedule(REFRESH_RETRY_MS);
@@ -256,20 +263,19 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     isOn: () => memory !== null,
     /** One refresh now (B275 setup): true when a new token is kept. */
     async renew() {
-      const answer = await refreshOnce();
+      const answer = await refreshPerson();
       if (!isAccess(answer)) return false;
       keep(answer);
       return true;
     },
     async renewAfter401() {
-      if (!memory) return false;
-      const answer = await refreshOnce();
+      const answer = await refreshPerson();
       if (isAccess(answer)) {
         keep(answer);
         return true;
       }
       // Not ended (API or network down): keep the session, the person can try again.
-      if (answer === "failed") return false;
+      if (answer === "failed" || answer === "late") return false;
       await api.end();
       forget();
       return false;

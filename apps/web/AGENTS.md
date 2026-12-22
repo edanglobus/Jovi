@@ -14,7 +14,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
   committed `public/config.json` is for local `vite preview` only
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
-  the tab's token; a 401 for that token signs out. `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
+  the tab's token; a 401 for that token signs out; an OK answer that lands after the session ended is dropped as
+  `session_ended` (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
+- `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
+  a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
+  a new one, clears New job drafts and mounts the page again
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
   code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
@@ -164,7 +168,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `<select>` + Price with the type's range as placeholder, custom fields, When read in the business
   zone), Who gets it (`job.assign`: Send to free techs = `sendOffers` with no `techIds`, or Leave
   unassigned). `dispatch.ts` keeps the created job for Try again (no second job). The draft lives
-  in the tab's `sessionStorage` per business (`draft-store.ts`); Cancel and X keep it. Logic in
+  in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel and X keep it, the
+  end of the session clears it (B390). Logic in
   `form.ts`, `when.ts`, `dispatch.ts`; state in `hooks/use-new-job.ts`
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's

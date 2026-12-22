@@ -39,6 +39,8 @@ no one. The idea is the phone's `followSignedInRun` (B359).
   again with `key={run}`. Why not only `clear()`: a late `setQueryData` would write into the shared
   cache, and mounted `useQuery` observers keep the old rows (learning #261). A new client alone is
   not enough either: a mounted observer keeps the client it was made with
+- `AuthGate` picks by the page on screen (the router's matches), not the address: the address is
+  `/log-in` a moment before the page is, and the shell mounted again would read with the tab's token
 - `src/api.ts`: `getApi().call` notes the run before it sends. An OK answer that comes back in a
   later run is dropped as a failure (`session_ended`), and the retry after a remembered refresh is
   not sent in a later run. One place stops late cache writes, late file downloads and the next step

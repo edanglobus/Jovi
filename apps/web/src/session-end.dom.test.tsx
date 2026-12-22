@@ -1,0 +1,619 @@
+// Spec: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out. The whole page as the browser
+// starts it (main.tsx: real router, session, API client and query client) on a stubbed fetch, with
+// two owners on one tab. No network. Three thin wraps let the test look in: every QueryClient made
+// is kept, the router sits in a `[data-page]` box (a new box node = the page was mounted again),
+// and every React root is kept so the test can close the page.
+import type { PhoneE164 } from "@jovi/shared";
+import type { QueryClient } from "@tanstack/react-query";
+import type { Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  API_URL,
+  CODE,
+  CONFIGURED,
+  type memoryStorage,
+  type Person,
+  STAY_LOGGED_IN,
+  SUPABASE_URL,
+  stubBrowser,
+} from "../test/auth.fake";
+// First load is slow: here, not in the first test's time (B362).
+import "./router";
+
+const made = vi.hoisted(() => ({ clients: [] as unknown[], roots: [] as unknown[] }));
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@tanstack/react-query")>();
+  class KeptQueryClient extends real.QueryClient {
+    constructor(...args: ConstructorParameters<typeof real.QueryClient>) {
+      super(...args);
+      made.clients.push(this);
+    }
+  }
+  return { ...real, QueryClient: KeptQueryClient };
+});
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@tanstack/react-router")>();
+  const { createElement } = await import("react");
+  const RouterProvider = (props: Parameters<typeof real.RouterProvider>[0]) =>
+    createElement("div", { "data-page": "" }, createElement(real.RouterProvider, props));
+  return { ...real, RouterProvider };
+});
+vi.mock("react-dom/client", async (importOriginal) => {
+  const real = await importOriginal<typeof import("react-dom/client")>();
+  const createRoot: typeof real.createRoot = (...args) => {
+    const root = real.createRoot(...args);
+    made.roots.push(root);
+    return root;
+  };
+  return { ...real, createRoot };
+});
+
+// The whole page starts in each test, slower than a unit test on a busy machine.
+vi.setConfig({ testTimeout: 20_000 });
+
+/** Where supabase-js keeps the session, and its channel between tabs. */
+const SESSION_KEY = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
+const PHONE = "+15552140198" as PhoneE164;
+const BUSINESS_1 = "0193b6a0-7c00-7000-8000-00000000000a";
+const BUSINESS_2 = "0193b6a0-7c00-7000-8000-00000000000b";
+const ACTIONS = [
+  "business.manage",
+  "customer.view",
+  "job.create",
+  "job.view_all",
+] as const satisfies Person["businesses"][string];
+
+interface Owner extends Person {
+  login: string;
+  businessId: string;
+  businessName: string;
+  customer: string;
+  street: string;
+  amountCents: number;
+}
+const ownerA: Owner = {
+  userId: "user-a",
+  businesses: { [BUSINESS_1]: ACTIONS },
+  login: "alice.owner",
+  businessId: BUSINESS_1,
+  businessName: "Alpha Locks",
+  customer: "Maria Lopez",
+  street: "412 7th Ave",
+  amountCents: 18_123,
+};
+const ownerB: Owner = {
+  userId: "user-b",
+  businesses: { [BUSINESS_2]: ACTIONS },
+  login: "bob.owner",
+  businessId: BUSINESS_2,
+  businessName: "Beta Doors",
+  customer: "Tom Becker",
+  street: "88 Bay Ridge Pkwy",
+  amountCents: 29_456,
+};
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const businessOf = (owner: Owner, name = owner.businessName) => ({
+  business: {
+    id: owner.businessId,
+    name,
+    phone: null,
+    address: null,
+    timeZone: "America/Chicago",
+    googlePlace: null,
+    settleUp: { weekday: 5, nextOn: "2026-12-25" },
+  },
+});
+
+const customerRow = (owner: Owner) => ({
+  id: owner.businessId.replace(/.$/, "1"),
+  businessId: owner.businessId,
+  name: owner.customer,
+  phone: "+17185550199",
+  pastJobCount: 3,
+  spentCents: owner.amountCents,
+  lastAddress: owner.street,
+  lastJob: null,
+});
+
+const jobRow = (owner: Owner) => ({
+  id: owner.businessId.replace(/.$/, "2"),
+  businessId: owner.businessId,
+  number: 1001,
+  status: "done",
+  urgent: false,
+  jobType: { name: "Rekey", icon: "key" },
+  customerId: customerRow(owner).id,
+  customerName: owner.customer,
+  address: owner.street,
+  techId: null,
+  techName: null,
+  start: "2026-12-18T16:00:00.000Z",
+  closedAt: "2026-12-18T17:00:00.000Z",
+  amountCents: owner.amountCents,
+  paymentMethod: "cash",
+});
+
+/** The API's good answer to one owner; every other route answers 404. */
+function answerTo(owner: Owner, method: string, path: string, body: { name?: string }) {
+  const answers: Record<string, unknown> = {
+    "GET /v1/me/login": { email: `${owner.login}@example.com`, username: owner.login },
+    "GET /v1/me/businesses": {
+      businesses: [{ id: owner.businessId, name: owner.businessName, owner: true }],
+    },
+    "POST /v1/customers/search": { items: [customerRow(owner)], nextCursor: null, total: 1 },
+    "POST /v1/jobs/search": {
+      items: [jobRow(owner)],
+      nextCursor: null,
+      totals: [{ businessId: owner.businessId, jobs: 1, amountCents: owner.amountCents }],
+    },
+    "GET /v1/calendar": {
+      timeZone: "America/Chicago",
+      from: "2026-12-22",
+      days: 1,
+      techs: [],
+      jobs: [],
+    },
+    [`GET /v1/businesses/${owner.businessId}`]: businessOf(owner),
+    [`PATCH /v1/businesses/${owner.businessId}`]: businessOf(owner, body.name),
+  };
+  const answer = answers[`${method} ${path}`];
+  return answer ? json(200, answer) : json(404, { error: { code: "not_found", message: "No" } });
+}
+
+const ownerOf = (init: RequestInit | undefined): Owner => {
+  const token = new Headers(init?.headers).get("authorization")?.split(".")[1] ?? "";
+  const { sub } = JSON.parse(atob(token.replace(/-/g, "+").replace(/_/g, "/"))) as { sub: string };
+  return sub === ownerA.userId ? ownerA : ownerB;
+};
+
+interface Call {
+  owner: Owner;
+  call: string;
+}
+
+type Tab = ReturnType<typeof memoryStorage>;
+interface OpenOptions {
+  tab?: Tab;
+  stayLoggedIn?: boolean;
+  logOutFails?: boolean;
+  /** Supabase refuses the refresh token: the session is dead. */
+  refreshDies?: boolean;
+}
+
+/** Opens the page on this tab. `logInAs`, `hold` and the rest drive it from outside. */
+async function openPage(options: OpenOptions = {}) {
+  let person = ownerA;
+  let refuse = false;
+  const holds: { owner: Owner; call: string; done: Promise<void> }[] = [];
+  const calls: Call[] = [];
+  const browser = stubBrowser({
+    person: () => person,
+    ...(options.tab ? { tab: options.tab } : {}),
+    webSession: { start: 200, logOut: options.logOutFails ? 503 : 204 },
+    ...(options.refreshDies ? { supabaseRefresh: 400 } : {}),
+  });
+  const other = browser.fetch.getMockImplementation();
+  browser.fetch.mockImplementation(async (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.endsWith("/config.json")) {
+      return json(200, options.stayLoggedIn ? STAY_LOGGED_IN : CONFIGURED);
+    }
+    if (url.startsWith(API_URL)) return apiAnswer(url, init);
+    if (!other) throw new Error("No fetch to fall back to");
+    return other(input, init);
+  });
+  const apiAnswer = async (url: string, init: RequestInit | undefined) => {
+    const owner = ownerOf(init);
+    const call = `${(init?.method ?? "GET").toUpperCase()} ${new URL(url).pathname}`;
+    calls.push({ owner, call });
+    // Answered as it is when asked: a held answer is still the asker's.
+    const refused = refuse;
+    await holds.find((one) => one.owner === owner && one.call === call)?.done;
+    if (refused) return json(401, { error: { code: "unauthorized", message: "Sign in" } });
+    const [method = "", path = ""] = call.split(" ");
+    return answerTo(owner, method, path, JSON.parse(String(init?.body ?? "{}")));
+  };
+
+  vi.resetModules();
+  await import("./main");
+  await vi.waitFor(() => expect(page()).not.toBeNull(), PAGE_MS);
+  const auth = await import("./features/auth");
+  const api = await import("./api");
+  const { router } = await import("./router");
+  const { authClient, refresher, sessionStore } = auth.getWebAuth();
+
+  return {
+    ...browser,
+    auth,
+    api,
+    calls,
+    refresher,
+    sessionStore,
+    /** Logs in on this tab as someone, also over a person still signed in. */
+    async logInAs(owner: Owner, remember = false) {
+      person = owner;
+      await authClient.verifyCode(PHONE, CODE, { remember });
+      await vi.waitFor(() =>
+        expect(sessionStore.state()).toMatchObject({ session: { userId: owner.userId } }),
+      );
+    },
+    /** From now on this owner's call waits; the answer lands when the returned function runs. */
+    hold(owner: Owner, call: string) {
+      let release: () => void = () => undefined;
+      const done = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      holds.push({ owner, call, done });
+      return () => release();
+    },
+    /** From now on the API answers 401. */
+    refuseToken() {
+      refuse = true;
+    },
+    goTo: (path: string) => router.navigate({ to: path }),
+  };
+}
+
+const page = () => document.querySelector("[data-page]");
+const words = (node: Element | null | undefined) =>
+  node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const shownText = () => words(document.body);
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => words(one) === name);
+const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+const pageClients = () => made.clients as QueryClient[];
+
+/** Every read kept by any query client this page made, as text ("" when none is left). */
+const savedReads = () =>
+  pageClients()
+    .flatMap((client) => client.getQueryCache().getAll())
+    .filter((query) => query.state.data !== undefined)
+    .map((query) => JSON.stringify([query.queryKey, query.state.data]))
+    .join("\n");
+
+/** Longest wait for a page: this machine may run other suites too. */
+const PAGE_MS = 5000;
+const shows = (part: string) => vi.waitFor(() => expect(shownText()).toContain(part), PAGE_MS);
+const atLogIn = () =>
+  vi.waitFor(() => {
+    expect(location.pathname).toBe("/log-in");
+    expect(document.querySelector("form, input")).not.toBeNull();
+  }, PAGE_MS);
+const asked = (calls: Call[], owner: Owner, call: string) =>
+  vi.waitFor(
+    () => expect(calls.filter((one) => one.owner === owner).map((one) => one.call)).toContain(call),
+    PAGE_MS,
+  );
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Each text the page showed from now on, also for a moment. */
+function watchText() {
+  const seen = [shownText()];
+  const observer = new MutationObserver(() => void seen.push(shownText()));
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+  return () => {
+    seen.push(shownText());
+    observer.disconnect();
+    return seen.join("\n");
+  };
+}
+
+async function press(name: string) {
+  await vi.waitFor(() => expect(buttonNamed(name)?.disabled).toBe(false));
+  buttonNamed(name)?.click();
+}
+
+function type(input: HTMLInputElement | null, value: string) {
+  if (!input) throw new Error("no field to type in");
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** Owner A signed in with their name, business and customers read. */
+async function ownerAWithReads(options: OpenOptions = {}) {
+  const tab = await openPage(options);
+  await tab.logInAs(ownerA, options.stayLoggedIn);
+  await shows(ownerA.login);
+  await tab.goTo("/customers");
+  await shows(ownerA.customer);
+  expect(savedReads()).toContain(ownerA.customer);
+  return tab;
+}
+
+/** supabase-js talks to other tabs here; a closed page must not talk to the next test's page. */
+const channels: BroadcastChannel[] = [];
+const RealChannel = globalThis.BroadcastChannel;
+class KeptChannel extends RealChannel {
+  constructor(name: string) {
+    super(name);
+    channels.push(this);
+  }
+}
+
+function closePage() {
+  for (const channel of channels.splice(0)) channel.close();
+  for (const root of made.roots.splice(0) as Root[]) root.unmount();
+  for (const client of made.clients.splice(0) as QueryClient[]) client.clear();
+  document.body.replaceChildren();
+}
+
+function newDocument() {
+  history.replaceState(null, "", "/");
+  const root = document.createElement("div");
+  root.id = "root";
+  document.body.append(root);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("BroadcastChannel", KeptChannel);
+  newDocument();
+});
+
+afterEach(() => {
+  closePage();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("When the saved reads go", () => {
+  it("Given a signed-in owner with saved reads, when they press Log out, then no saved read is left", async () => {
+    const { auth } = await ownerAWithReads();
+
+    // What the Log out button runs.
+    await auth.logOut();
+    await atLogIn();
+
+    expect(savedReads()).toBe("");
+  });
+
+  it("Given a signed-in owner with saved reads, when the API answers 401 for their current token, then no saved read is left", async () => {
+    const { goTo, refuseToken } = await ownerAWithReads();
+    refuseToken();
+
+    await goTo("/jobs");
+    await atLogIn();
+
+    expect(savedReads()).toBe("");
+  });
+
+  it("Given a signed-in owner with saved reads, when the auth client reports no session (log out in another tab), then no saved read is left", async () => {
+    await ownerAWithReads();
+    // What supabase-js in another tab sends to every tab.
+    const otherTab = new BroadcastChannel(SESSION_KEY);
+
+    otherTab.postMessage({ event: "SIGNED_OUT", session: null });
+    await atLogIn();
+
+    expect(savedReads()).toBe("");
+  });
+
+  it("Given a signed-in owner with saved reads, when the auth client reports no session (a dead refresh), then no saved read is left", async () => {
+    const { refresher, tab } = await ownerAWithReads({ refreshDies: true });
+    // supabase-js keeps a session whose access token still works, so this one is past its end.
+    const saved = JSON.parse(tab.getItem(SESSION_KEY) ?? "{}") as Record<string, unknown>;
+    tab.setItem(SESSION_KEY, JSON.stringify({ ...saved, expires_at: 1 }));
+
+    await refresher.refreshSession();
+    await atLogIn();
+
+    expect(savedReads()).toBe("");
+  });
+
+  it("Given owner A with a page open, when the session becomes owner B's with no signed-out step between, then no saved read of A is left and the page is mounted again and reads as B", async () => {
+    const { calls, logInAs, sessionStore } = await ownerAWithReads();
+    const before = page();
+    const states: string[] = [];
+    sessionStore.subscribe(() => states.push(sessionStore.state().status));
+
+    await logInAs(ownerB);
+    await shows(ownerB.login);
+    await shows(ownerB.customer);
+
+    expect(states).not.toContain("signed_out");
+    expect(page()).not.toBe(before);
+    expect(savedReads()).not.toContain(ownerA.login);
+    expect(savedReads()).not.toContain(ownerA.customer);
+    expect(calls.at(-1)?.owner).toBe(ownerB);
+    expect(shownText()).not.toContain(ownerA.login);
+  });
+
+  it("Given owner A logged out, when owner B logs in on the same tab, then the sidebar never shows A's name or business, also before B's reads answer", async () => {
+    const { auth, hold, logInAs } = await ownerAWithReads();
+    const answerLogin = hold(ownerB, "GET /v1/me/login");
+    const answerBusinesses = hold(ownerB, "GET /v1/me/businesses");
+    await auth.logOut();
+    await atLogIn();
+    const seen = watchText();
+
+    await logInAs(ownerB);
+    await vi.waitFor(() => expect(document.querySelector("nav")).not.toBeNull());
+    await pause(50);
+    answerLogin();
+    answerBusinesses();
+    await shows(ownerB.login);
+    await shows(ownerB.businessName);
+
+    const text = seen();
+    expect(text).not.toContain(ownerA.login);
+    expect(text).not.toContain(ownerA.businessName);
+  });
+
+  it("Given a signed-in owner, when their token is refreshed or the same person is reported again, then the saved reads stay and the page is not mounted again", async () => {
+    const { logInAs, refresher, sessionStore } = await ownerAWithReads();
+    const before = page();
+    const token = await sessionStore.accessToken();
+
+    const refreshed = await refresher.refreshSession();
+    await logInAs(ownerA);
+    await pause(50);
+
+    expect(refreshed).toBe(true);
+    expect(await sessionStore.accessToken()).not.toBe(token);
+    expect(page()).toBe(before);
+    expect(savedReads()).toContain(ownerA.login);
+    expect(savedReads()).toContain(ownerA.customer);
+  });
+
+  it("Given a remembered session, when log out fails on the server, then the person stays signed in and the saved reads stay", async () => {
+    const { auth, sessionStore } = await ownerAWithReads({ stayLoggedIn: true, logOutFails: true });
+    const before = page();
+
+    await expect(auth.logOut()).rejects.toThrow();
+    await pause(50);
+
+    expect(sessionStore.state()).toMatchObject({ session: { userId: ownerA.userId } });
+    expect(page()).toBe(before);
+    expect(savedReads()).toContain(ownerA.customer);
+    expect(shownText()).toContain(ownerA.customer);
+  });
+
+  it("Given no one signed in, when a person logs in, then the page is not mounted again", async () => {
+    const { logInAs } = await openPage();
+    await atLogIn();
+    const before = page();
+
+    await logInAs(ownerA);
+    await shows(ownerA.login);
+
+    expect(page()).toBe(before);
+  });
+});
+
+describe("Answers still on their way", () => {
+  it("Given a read on its way, when the session ends before it answers, then the answer is not in the next person's saved reads", async () => {
+    const { auth, calls, hold, logInAs } = await openPage();
+    const answerA = hold(ownerA, "GET /v1/me/login");
+    await logInAs(ownerA);
+    await asked(calls, ownerA, "GET /v1/me/login");
+    await auth.logOut();
+    await atLogIn();
+    await logInAs(ownerB);
+    await shows(ownerB.businessName);
+
+    answerA();
+    await shows(ownerB.login);
+    await pause(50);
+
+    expect(savedReads()).toContain(ownerB.login);
+    expect(savedReads()).not.toContain(ownerA.login);
+    expect(shownText()).not.toContain(ownerA.login);
+  });
+
+  it("Given a write on its way that saves its answer (`setQueryData`), when the session ends before it answers, then nothing is saved for the next person", async () => {
+    const { auth, calls, goTo, hold, logInAs } = await ownerAWithReads();
+    const call = `PATCH /v1/businesses/${BUSINESS_1}`;
+    const answerA = hold(ownerA, call);
+    await goTo("/settings");
+    await press("Business details");
+    await vi.waitFor(() => expect(nameField()).toBeDefined());
+    type(nameField() ?? null, "Alpha Renamed");
+    await press("Save");
+    await asked(calls, ownerA, call);
+    await auth.logOut();
+    await atLogIn();
+    await logInAs(ownerB);
+    await shows(ownerB.login);
+
+    answerA();
+    await pause(50);
+
+    expect(savedReads()).toContain(ownerB.login);
+    expect(savedReads()).not.toContain("Alpha Renamed");
+  });
+
+  it("Given a read that failed and waits to try again, when the session ends, then it is not sent again", async () => {
+    const { auth } = await ownerAWithReads();
+    const read = vi.fn(async () => {
+      throw new Error("network down");
+    });
+    const client = pageClients().find((one) => one.getQueryData(["shell", "login"]) !== undefined);
+    void client?.prefetchQuery({ queryKey: ["probe"], queryFn: read, retry: 3, retryDelay: 200 });
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    await auth.logOut();
+    await atLogIn();
+    await pause(500);
+
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** The Business name field of the Business details drawer. */
+const nameField = () =>
+  [...document.querySelectorAll("label")]
+    .filter((one) => words(one).startsWith("Business name"))
+    .map((one) => one.querySelector("input") ?? document.getElementById(one.htmlFor))
+    .find((one): one is HTMLInputElement => one instanceof HTMLInputElement);
+
+describe("New job draft", () => {
+  const draftKeys = (tab: Tab) =>
+    Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? "").filter((key) =>
+      key.startsWith("jovi.newJob."),
+    );
+
+  /** Owner A with a customer's phone typed in New job. */
+  async function typedDraft() {
+    const page = await ownerAWithReads();
+    await press("New job");
+    await vi.waitFor(() => expect(field("phone")).not.toBeNull());
+    type(field("phone"), "7185550142");
+    await vi.waitFor(() => expect(draftKeys(page.tab)).toHaveLength(1));
+    return page;
+  }
+
+  it("Given a saved New job draft, when the session ends, then every New job draft is gone from the tab and other tab values stay", async () => {
+    const { auth, tab } = await typedDraft();
+    tab.setItem(`jovi.newJob.${ownerA.userId}.${BUSINESS_2}`, "{}");
+    tab.setItem("other.value", "kept");
+
+    await auth.logOut();
+    await atLogIn();
+
+    expect(draftKeys(tab)).toEqual([]);
+    expect(tab.getItem("other.value")).toBe("kept");
+  });
+
+  it("Given a saved draft, when the same signed-in person reloads the page or their token is refreshed, then the draft comes back", async () => {
+    const { refresher, tab } = await typedDraft();
+
+    await refresher.refreshSession();
+    closePage();
+    newDocument();
+    await openPage({ tab });
+    await shows(ownerA.login);
+    await press("New job");
+    await vi.waitFor(() => expect(field("phone")).not.toBeNull());
+
+    expect(field("phone")?.value).toContain("7185550142");
+  });
+});
+
+describe("Permissions", () => {
+  it("Given owner A of business 1 logged out, when owner B of business 2 only logs in on the same tab, then no page shows a customer, job or amount of business 1", async () => {
+    const { auth, goTo, logInAs } = await ownerAWithReads();
+    await goTo("/jobs");
+    await shows("$181.23");
+    await auth.logOut();
+    await atLogIn();
+    const seen = watchText();
+
+    await logInAs(ownerB);
+    await shows(ownerB.login);
+    for (const path of ["/customers", "/jobs"]) {
+      await goTo(path);
+      await shows(ownerB.customer);
+    }
+    await goTo("/");
+    await pause(50);
+
+    const text = seen();
+    expect(text).toContain("$294.56");
+    for (const ofA of [ownerA.customer, ownerA.street, "$181.23", ownerA.businessName]) {
+      expect(text).not.toContain(ofA);
+    }
+    expect(savedReads()).not.toContain(BUSINESS_1);
+  });
+});

@@ -360,6 +360,66 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
     expect((await web.authClient.getSession())?.accessToken).not.toBe(before?.accessToken);
   });
 
+  // B390: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (Answers still on their way)
+  it("Given a remembered session whose refresh is on its way, when the session ends first, then the person is not signed back in", async () => {
+    const { fetch } = stubBrowser({ webSession: { start: 200, refresh: 200 } });
+    const answer = fetch.getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetch.mockImplementation(async (input, init) => {
+      if (String(input).endsWith(`${WEB_SESSION_PATH}/refresh`)) await held;
+      if (!answer) throw new Error("No fetch to fall back to");
+      return answer(input, init);
+    });
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    const told: unknown[] = [];
+    web.authClient.onSessionChange((session) => told.push(session));
+
+    const refreshing = web.refresher.refreshSession();
+    await web.authClient.signOut();
+    release();
+    const refreshed = await refreshing;
+
+    expect(refreshed).toBe(false);
+    expect(web.remembered.isOn()).toBe(false);
+    expect(told.at(-1)).toBeNull();
+  });
+
+  it("Given owner A's refresh is on its way, when A logs out and B logs in remembered before it answers, then B stays signed in", async () => {
+    let person = { userId: "user-a", businesses: OWNER };
+    const { fetch } = stubBrowser({
+      person: () => person,
+      webSession: { start: 200, refresh: 200 },
+    });
+    const answer = fetch.getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetch.mockImplementation(async (input, init) => {
+      if (!answer) throw new Error("No fetch to fall back to");
+      // Answered as it is when asked: the held answer is A's.
+      const now = await answer(input, init);
+      if (String(input).endsWith(`${WEB_SESSION_PATH}/refresh`)) await held;
+      return now;
+    });
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    const refreshing = web.refresher.refreshSession();
+    await web.authClient.signOut();
+    person = { userId: "user-b", businesses: OWNER };
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+
+    release();
+    const refreshed = await refreshing;
+
+    expect(refreshed).toBe(false);
+    expect((await web.authClient.getSession())?.userId).toBe("user-b");
+  });
+
   it("Given no Supabase in config, when the setup refreshes, then it fails closed", async () => {
     const refreshed = await noSessionRefresher.refreshSession();
 

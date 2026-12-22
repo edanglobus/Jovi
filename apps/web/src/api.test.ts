@@ -3,7 +3,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { closeSettlement, getHealth, type PhoneE164 } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CODE, CONFIGURED, loadPage, OWNER, stubBrowser, tokenWith } from "../test/auth.fake";
+import {
+  CODE,
+  CONFIGURED,
+  loadPage,
+  OWNER,
+  STAY_LOGGED_IN,
+  stubBrowser,
+  tokenWith,
+  WEB_SESSION_PATH,
+} from "../test/auth.fake";
 
 const API_URL = "https://api.example.com";
 const UUID = "0193b0a0-0000-7000-8000-0000000000c3";
@@ -163,6 +172,107 @@ describe("web API client with a session", () => {
 
     expect(auth.pageFor(sessionStore.state())).toBe("owner");
     expect(await sessionStore.accessToken()).toBe(tokenWith(OWNER, 2));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (Answers still on their way)
+describe("web API client when the session ends (B390)", () => {
+  const PHONE = "+15552140198" as PhoneE164;
+
+  /** Signed in with a code; `during` runs once while the first API call is on its way. */
+  async function signedIn(during: () => Promise<void> = async () => undefined) {
+    let first = true;
+    const browser = stubBrowser({
+      duringApiCall: async () => {
+        if (!first) return;
+        first = false;
+        await during();
+      },
+    });
+    const page = await loadPage(CONFIGURED);
+    const { authClient, sessionStore } = page.auth.getWebAuth();
+    await sessionStore.start();
+    const logIn = async () => {
+      await authClient.verifyCode(PHONE, CODE);
+      await vi.waitFor(() => expect(sessionStore.state().status).toBe("signed_in"));
+    };
+    await logIn();
+    return { ...browser, ...page, sessionStore, logIn };
+  }
+
+  it("Given an API call on its way, when the session ends before an OK answer, then the call answers a `session_ended` failure", async () => {
+    let end: () => Promise<void> = async () => undefined;
+    const { api, auth, sessionStore } = await signedIn(() => end());
+    end = () => auth.logOut();
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(sessionStore.state().status).toBe("signed_out");
+    expect(result).toMatchObject({ ok: false, error: { code: "session_ended" } });
+  });
+
+  it("Given an API call on its way, when the session ends before an OK answer, then the call answers a `session_ended` failure, also when the same person logged in again", async () => {
+    let end: () => Promise<void> = async () => undefined;
+    const { api, auth, sessionStore, logIn } = await signedIn(() => end());
+    end = async () => {
+      await auth.logOut();
+      await logIn();
+    };
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(sessionStore.state().status).toBe("signed_in");
+    expect(result).toMatchObject({ ok: false, error: { code: "session_ended" } });
+  });
+
+  it("Given an API call on its way, when only the token of the same person is refreshed, then the call answers as it came", async () => {
+    let refresh: () => Promise<void> = async () => undefined;
+    const { api, auth, sessionStore } = await signedIn(() => refresh());
+    refresh = async () => {
+      expect(await auth.getWebAuth().refresher.refreshSession()).toBe(true);
+    };
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(sessionStore.state()).toMatchObject({ session: { accessToken: tokenWith(OWNER, 2) } });
+    expect(result).toEqual({ ok: true, value: { status: "ok" } });
+  });
+
+  it("Given a remembered session and a 401 whose refresh is on its way, when the session ends first, then the call is not sent again and the person is not signed back in", async () => {
+    const { fetch, apiCalls } = stubBrowser({
+      apiStatus: 401,
+      webSession: { start: 200, refresh: 200 },
+    });
+    const answer = fetch.getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let refreshes = 0;
+    fetch.mockImplementation(async (input, init) => {
+      if (String(input).endsWith(`${WEB_SESSION_PATH}/refresh`)) {
+        refreshes += 1;
+        await held;
+      }
+      if (!answer) throw new Error("No fetch to fall back to");
+      return answer(input, init);
+    });
+    const { api, auth } = await loadPage(STAY_LOGGED_IN);
+    const { authClient, remembered, sessionStore } = auth.getWebAuth();
+    await authClient.verifyCode(PHONE, CODE, { remember: true });
+    await sessionStore.start();
+    expect(sessionStore.state().status).toBe("signed_in");
+
+    const call = api.getApi().call(getHealth, {});
+    await vi.waitFor(() => expect(refreshes).toBe(1));
+    await auth.logOut();
+    release();
+    const result = await call;
+
+    expect(result.ok).toBe(false);
+    expect(apiCalls()).toHaveLength(1);
+    expect(remembered.isOn()).toBe(false);
+    expect(sessionStore.state().status).toBe("signed_out");
   });
 });
 

@@ -16,6 +16,7 @@ import {
 import { getConfig } from "../../config";
 import { createWebApi } from "../../web-api";
 import { type LiveJobs, unconfiguredLiveJobs } from "./live-jobs";
+import { createSessionRun, type SessionRun } from "./session-run";
 import {
   createSupabaseWeb,
   noRememberedSession,
@@ -33,6 +34,8 @@ interface WebAuth {
   /** A new token after the business setup (B275), so it holds the new business. */
   refresher: SessionRefresher;
   sessionStore: SessionStore;
+  /** One person's time signed in (B390): what they left on the page goes when it ends. */
+  sessionRun: SessionRun;
   liveJobs: LiveJobs;
   /** "Stay logged in for 30 days" (B118): the API client's one refresh after a 401. */
   remembered: RememberedSession;
@@ -56,13 +59,15 @@ export function getWebAuth(): WebAuth {
             liveJobs: unconfiguredLiveJobs,
             remembered: noRememberedSession,
           };
+    const sessionStore = createSessionStore(authClient);
     webAuth = {
       authClient,
       adopter,
       refresher,
       liveJobs,
       remembered,
-      sessionStore: createSessionStore(authClient),
+      sessionStore,
+      sessionRun: createSessionRun(sessionStore),
     };
   }
   return webAuth;
