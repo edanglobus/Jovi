@@ -47,13 +47,15 @@ Answers, checked against the code on 2026-12-22 (source in brackets):
 
 - **Support address**: from config, never in code. New public value `EXPO_PUBLIC_SUPPORT_EMAIL` (optional email)
   in `app-config.ts`. Web: `webPublicConfig` fills it from the API's `SUPPORT_EMAIL`, so one setting drives both.
-  Phone: the EAS value of the same name. Today it is empty everywhere; open PR 725 sets
-  `support@servlex.app` for dev
-- **Without it**: no Email us button, no address and no "We answer within one business day." (nobody would read
-  the email). Send feedback stays: the API saves it
+  Phone: the EAS value of the same name, set by hand. Dev has `support@servlex.app` (PR 725)
+- **Without it**: no Email us button and no address (nobody would read the email). Send feedback stays: the API
+  saves it
+- **No answer time**: the pictures say "We answer within one business day." It is not shown: a promise Edan has
+  not made
 - **Email us** opens `mailto:`. The address is also shown as text, as a computer or phone may have no mail app
 - **Send feedback**: web, the pictured form. Phone: the picture has only the button, so it opens the web's form (label,
-  "Tell us what to fix or add...", Send) in the same card
+  "Tell us what to fix or add...", Send) in the same card. Its button has no arrow icon: it opens in place, and
+  with the arrow the words wrap on a 390 px phone
 - **Business**: the first by id the person belongs to; on the web the shown one (`viewAllBusiness`). None (phone):
   no Send feedback
 - **Text**: `\r\n` becomes `\n` and other control characters are dropped (a paste would get a 400), then trimmed. Over
@@ -63,14 +65,17 @@ Answers, checked against the code on 2026-12-22 (source in brackets):
 - **After sending**: the field empties, "Thanks. We got your feedback." With an address: "Need an answer? Email us.",
   as feedback carries no reply address (#624). A failure keeps the text. Leaving the page drops it: nothing is
   stored on the device
-- **Offline** it fails at once and nothing waits to be sent later
+- **No answer** (offline, or the answer is lost): "We couldn't check that it was sent. Try again." The app can't
+  know which it was, so it never says nothing was sent. Send again uses the same key: the API answers a repeat with
+  the first answer and counts it once (`send-feedback.ts`). A 2xx answer we can't read says the same. Nothing waits
+  to be sent later
 
 ## Version
 
 - Phone: `1.0.0 (42)` from `expo-application` (already in every build through `expo-notifications`; now a direct
   package, loaded lazily). No build number: `1.0.0`. Module missing: the `app.json` version
 - Web: `1.0.0 (a1b2c3d)`: the version of `apps/web/package.json` (set to 1.0.0, as `app.json`) and the short commit
-  the image was built from. Baked by Vite `define` from `JOVI_BUILD_ONLY_COMMIT`, a build arg in the
+  the image was built from. Baked by Vite `define` (`__BUILD_COMMIT__`, `src/build-info.ts`) from `JOVI_BUILD_ONLY_COMMIT`, a build arg in the
   `Dockerfile` passed by `deploy.yml`: a fact of the build, not a setting. Empty (local): `1.0.0`
 - Sent as `1.0.0+42`; device: phone "iPhone 15, iOS 18.2" (`expo-device`), web the user agent without
   "Mozilla/5.0 ". Both cleaned and cut to their limits; empty reads "unknown"
