@@ -891,7 +891,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [ui] Locally 4 phone stories fail visual on a clean branch (anti-aliasing) while desktop `web-*` pass -> judge only the stories you changed
 - 2026-12-22 [ci] `supabase/tests/erase_member.sql` test 22 (audit rows hold no personal value) failed once on a docs-only PR (#621) and passed on re-run; `apps/web` `job-types.dom.test.tsx` (setup step 1 Continue) hit its 5 s timeout three times in one run -> both are flaky: find the random value or the slow step, don't just re-run
 - 2026-12-22 [docs] Biome formats markdown task lists differently from prettier (continuation indent) -> format spec .md files with `pnpm biome check --write`, not prettier
-- 2026-12-22 [api] `platform.claim_idempotency_key` raises 42501 for a caller removed after their token was issued, so idempotent routes answered 403 not 404 -> estimates repo maps a 42501 raised before the claim succeeds to not_found; other idempotent routes (close) still answer 403 there
+- 2026-12-22 [api] `platform.claim_idempotency_key` raises 42501 for a caller removed after their token was issued, so idempotent routes answered 403 not 404 -> `onceAsCaller` in `platform/idempotency.ts` maps it to not_found (estimates, invoices, close, correct since #700); routes on plain `onceOnly` still answer 403
 - 2026-12-22 [db] a row-returning plpgsql helper (`returns jobs.jobs`, `return null` when refused) keeps definer checks in one place; read the composite with `(f(...)).id is null`
 - 2026-12-22 [docs] a wider cell in a markdown table makes Biome re-pad the whole table (pre-push fails) -> put new facts in a line under the table
 - 2026-12-22 [db] a versioned document whose approval writes the parent (v1 approved while a v2 draft exists) can be approved twice -> under the parent's lock, refuse send, edit, revise and decide once any version is approved
@@ -982,3 +982,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [mobile] (#698) the same commit exports a bundle about 1 MB bigger on another machine -> for a size limit, export the old commit on the same machine too
 - 2026-12-22 [ci] the `visual` job hung 20 minutes on "Install Chromium" (#686) -> look at the job's steps, cancel that run and re-run its failed jobs, don't wait
 - 2026-12-22 [agents] a security review of the design before any code found 12 faults in the session order spec (#687) -> for auth, session and money items run `security-reviewer` on the spec, not only on the code
+- 2026-12-22 [testing] A test that refuses a short number anywhere in a log line or error answer fails by chance, because the random `requestId` can hold it -> check `requestId` on its own and the rest without it
+- 2026-12-22 [tests] a pool per person in a long db test file used up Postgres's 100 connections -> people in one file share `db.app()`
+- 2026-12-22 [db] `jobs.estimate_job` answers null (404) to a member without `job.view_all` on someone else's job -> check `job.view_all` before calling it when the answer must be 403
+- 2026-12-22 [db] a check like `(a is not null) = (b <> 'x')` passes when b is null -> write `(b is not null and b <> 'x')`
+- 2026-12-22 [db] a signal trigger makes a write also wait on its business's `jobs.board_changes` row -> before adding one to a table, check that its writers take their other locks in the same order as job writes
+- 2026-12-22 [infra] `pg_read_all_data` also gives `usage` on every schema, so what an extension grants to everyone may start to count -> check rights per schema that is ours, not on all
+- 2026-12-22 [infra] the Terraform zip from releases.hashicorp.com downloads fine in a cloud session, and `terraform test` with `mock_provider` plans a module without cloud access -> use it instead of waiting for CI
+- 2026-12-22 [docs] `prettier --write` on `infra/README.md` moves lines inside inline code -> format Markdown with `pnpm format` (Biome) only
+- 2026-12-22 [db] the replay skipped every rejoin of a business, so a check on the same row could fail forever -> when a restore check gets a new rule, walk each early return of the replay and test that both agree
+- 2026-12-22 [api] a repo that calls a new SQL function broke route tests of the same module: their fake db answers `[{}]` to SQL it does not know, which shows only as a 500 -> after a repo change run the whole module's tests and add the new function to each fake db
