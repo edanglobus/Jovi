@@ -16,15 +16,15 @@ F17; specs `2026-12-22-1500-real-push` (B73), `2026-12-22-0900-phone-push-signup
 
 ## What the phones can do (checked 2026-12-22, expo-notifications 58.1.12)
 
-| Claim | Where it was checked |
-| --- | --- |
-| `setNotificationCategoryAsync(id, actions)` makes the buttons; the id may not hold `:` or `-` | package `src/setNotificationCategoryAsync.ts` |
-| Expo push takes `categoryId` per message (listed for Android and iOS) | Expo docs, "Sending notifications" |
-| A press arrives as a response with our `actionIdentifier`; a normal tap has `DEFAULT_ACTION_IDENTIFIER` | package `src/NotificationsEmitter.ts` |
-| A press that does not open the app never reaches JS when the app is closed (killed) | package `src/Notifications.types.ts`, `opensAppToForeground` |
-| iOS keeps a press that started the app until JS reads `getLastNotificationResponse()`; the same press can reach the listener too | package `ios/.../NotificationCenterManager.swift`, `EmitterModule.swift` |
-| iOS asks to unlock first for an action that opens the app, and for one with `authenticationRequired` | Apple docs, `UNNotificationActionOptions` |
-| Android ignores `isAuthenticationRequired`, and does not take the push away after a button press | package `ExpoNotificationCategoriesModule.kt`, `NotificationsService.kt` |
+| Claim                                                                                                                                           | Where it was checked                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setNotificationCategoryAsync(id, actions)` makes the buttons; the id may not hold `:` or `-`                                                   | package `src/setNotificationCategoryAsync.ts`                                                                                                                    |
+| Expo push takes `categoryId` per message (listed for Android and iOS)                                                                           | Expo docs, "Sending notifications"                                                                                                                               |
+| A press arrives as a response with our `actionIdentifier`; a normal tap has `DEFAULT_ACTION_IDENTIFIER`                                         | package `src/NotificationsEmitter.ts`                                                                                                                            |
+| A press that does not open the app never reaches JS when the app is closed (killed)                                                             | package `src/Notifications.types.ts`, `opensAppToForeground`                                                                                                     |
+| iOS keeps a press that started the app until JS reads `getLastNotificationResponse()`; the same press can reach the listener too                | package `ios/.../NotificationCenterManager.swift`, `EmitterModule.swift`                                                                                         |
+| iOS asks to unlock first for an action that opens the app, and for one with `authenticationRequired`                                            | Apple docs, `UNNotificationActionOptions`                                                                                                                        |
+| Android ignores `isAuthenticationRequired`, and does not take the push away after a button press                                                | package `ExpoNotificationCategoriesModule.kt`, `NotificationsService.kt`                                                                                         |
 | Android: a push with a title is a "Notification Message"; not in front, the OS shows it, not the package, and only the package adds the buttons | Expo docs "What you need to know"; package `ExpoNotificationBuilder.kt`, `ExpoFirebaseMessagingService.kt`; Expo issues 31503 and 36282 (read through a summary) |
 
 Not verified (needs a real phone and B326's keys): that Expo's service passes `categoryId` on to
@@ -89,15 +89,15 @@ answer is **never** a route param: a link like `jovi://offer/...` must not be ab
 
 ## What the person sees (existing screens and words only)
 
-| API answer | Accept | Can't |
-| --- | --- | --- |
-| ok | Job screen with address and phone | Back, as Pass does; Today when there is no screen behind |
-| 409 `job_taken` | "Job taken", "Someone else accepted this job first." | - |
-| 409 `offer_answered` | - | Same as ok |
-| 404 (canceled, declined, no longer in the business) | "This offer is no longer open" | Same as ok |
-| No network | No-connection words that exist; not kept, not retried | Same |
-| 401 | Signed out as for any call | Same |
-| Other | The offer with the error text and both buttons | Same |
+| API answer                                          | Accept                                                | Can't                                                    |
+| --------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- |
+| ok                                                  | Job screen with address and phone                     | Back, as Pass does; Today when there is no screen behind |
+| 409 `job_taken`                                     | "Job taken", "Someone else accepted this job first."  | -                                                        |
+| 409 `offer_answered`                                | -                                                     | Same as ok                                               |
+| 404 (canceled, declined, no longer in the business) | "This offer is no longer open"                        | Same as ok                                               |
+| No network                                          | No-connection words that exist; not kept, not retried | Same                                                     |
+| 401                                                 | Signed out as for any call                            | Same                                                     |
+| Other                                               | The offer with the error text and both buttons        | Same                                                     |
 
 While it is on its way the screen shows its loading state. Offers have no expiry in V0 (only the
 owner is alerted), so an old offer that is still open can be accepted.
