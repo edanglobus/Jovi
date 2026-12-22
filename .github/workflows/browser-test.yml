@@ -1,0 +1,62 @@
+# A real browser logs in and creates a job on the owner web, on a local stack (B384).
+# On every PR into develop. Feature PRs skip it to stay fast; the label `browser-test` runs it there.
+# No secret: every key and password is random per run.
+# Spec: agent-os/specs/2026-12-22-1800-promotion-browser-test.
+name: Browser test
+
+on:
+  pull_request:
+    # edited: a PR moved to develop must not keep the skipped check of its old target.
+    types: [opened, synchronize, reopened, labeled, edited]
+
+concurrency:
+  group: browser-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: browser
+    if: >-
+      github.base_ref == 'develop' ||
+      contains(github.event.pull_request.labels.*.name, 'browser-test')
+    # Pinned: the runner image ships a stopped Postgres.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Start Postgres (the stub needs pgTAP)
+        run: |
+          pg="$(ls /usr/lib/postgresql | sort -n | tail -1)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-$pg-pgtap"
+          sudo systemctl start postgresql.service
+          sudo -u postgres createuser --superuser "$USER"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the API and the web
+        run: pnpm exec turbo run build --filter=@jovi/api --filter=@jovi/web
+      - name: Install Chromium
+        run: pnpm --filter @jovi/ui exec playwright install --with-deps chromium
+      - name: Log in and create a job
+        env:
+          PGHOST: /var/run/postgresql
+        run: pnpm e2e:web
+      - name: Keep the screenshot and API log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test
+          path: scripts/e2e/out
+          if-no-files-found: ignore
+          retention-days: 7

@@ -15,5 +15,5 @@ Built only from v4 components and `Jovi v4` variables. Phone pictures are 2x, we
 | `phone-invoice`, `web-invoice`                | 296:754, 309:3183 | B336 | Unpaid badge, Mark as paid (by hand), PDF, Resend, history                           |
 | `overview.png`                                | 294:530           | all  | Whole section                                                                        |
 
-Rules (from Ledger v4.4): one ink primary button per screen, Jovi blue only for the logo, links and
+Rules (from Ledger v4.4): buttons are white with an ink line (one primary per screen), Jovi blue only for the logo, links and
 focus, green (`money/positive`) only for money earned, warm 1 px lines between rows.
