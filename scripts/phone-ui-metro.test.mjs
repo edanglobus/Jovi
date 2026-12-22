@@ -225,6 +225,9 @@ const BLOCKS = [
   "Card",
   "GroupCard",
   "ListRow",
+  // Spec: agent-os/specs/2026-12-22-2301-get-started-card (B330).
+  "ProgressBar",
+  "StepRow",
 ];
 const parsed = new Map();
 

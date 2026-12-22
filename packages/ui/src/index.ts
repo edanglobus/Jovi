@@ -26,6 +26,7 @@ export {
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
+export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented";
 export {
   type ShareChoice,
@@ -33,6 +34,7 @@ export {
   type ShareChoicesProps,
 } from "./components/ShareChoices";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
+export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { type HapticKind, haptic } from "./haptic";
 export { colors, radius, space, textStyles, typography } from "./tokens";

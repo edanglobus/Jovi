@@ -26,7 +26,7 @@ a progress bar, the 5 steps in the API's order, and Hide (web) or an X named "Hi
 | `close_job`           | Close a job, "Amount, parts and who was paid"             | Close your first job           | `/jobs`                                         | Jobs tab                   | `job.view_all`                         |
 | `settle_up`           | Settle up, "Pay out or collect each week"                 | Settle up with a tech          | `/money`, when Money shows this business        | Money tab                  | `balance.view_all`                     |
 
-- **Next step** = the first one not done: it has the Start button. Later open steps open too (web:
+- **Next step** = the first one not done that this person can open: it has the Start button. Later open steps open too (web:
   the title is a link; phone: the row, with a chevron). Done steps open nothing
 - **Done**: web grey tile, check, "Done"; phone grey, check, struck through
 
@@ -42,10 +42,13 @@ a progress bar, the 5 steps in the API's order, and Hide (web) or an X named "Hi
   4 s: steps change a few times in all. Other steps are done on other pages, so coming back reads again
 - **Phone**: read when Today gets the focus or the app comes back to the front, and every 60 s while in front
 - **It stops asking** when `show` is false (a done step never goes back and Hide is kept, #625) and
-  after a 403 or 404. A new visit asks once
+  after a 403 or 404. A new visit asks once: per business, a visit ends when the web page or the phone app is
+  opened again (the phone keeps Today mounted between tabs)
+- **Start skips a step the person can't open** and goes to the next one they can, so there is always a way on
 - **Hide waits for the answer**, then the card goes. No confirm, as drawn. A read already on its way is
   canceled first, so it can't bring the card back. A failure keeps the card with one line and Hide on.
-  Offline it fails at once and is not kept to send later (`networkMode: "always"`)
+  Offline it fails at once and is not kept to send later (web: a mutation with `networkMode: "always"`;
+  phone: `hideFlow`, a plain call like `cancelFlow`)
 - **"about 5 minutes"** goes once a job is created: F18's 5 minutes end at the first job; a close and a
   settle-up take days
 - **A step the person or the page can't open** shows without a button or link; never another business's page
@@ -57,7 +60,7 @@ a progress bar, the 5 steps in the API's order, and Hide (web) or an X named "Hi
 
 ## Code
 
-- `packages/shared/src/get-started.ts`: `getStartedNext(steps)` (key or null) and `showsMinutes(steps)`,
+- `packages/shared/src/get-started.ts`: `getStartedNext(steps, canOpen)` (key or null) and `showsMinutes(steps)`,
   used by both apps. Words stay in each app's `i18n`
 - `packages/ui`: `ProgressBar` (`label`, `value`, `max`) and the step, `StepTile` (web) and `StepRow` (phone),
   with stories: apps can't use classes. Icon `circle-check` in the name map
@@ -75,8 +78,7 @@ a progress bar, the 5 steps in the API's order, and Hide (web) or an X named "Hi
 (and its door), `packages/ui/src` (web, components, icons), `packages/ui/visual`, `packages/ui/AGENTS.md`.
 No table. PR 710 also names `packages/ui` (web components): only new files here, plus door lines.
 
-## Question for Edan
+## Out of scope: Continue with no change
 
-- Job types and split counts only after a save (#625). An owner who opens it, likes the defaults
-  and presses Continue saves nothing, so the step never gets done and the card stays until Hide. Should
-  Continue with no change count? Until then: as #625
+Job types and split counts only after a save (#625). An owner who likes the defaults and presses
+Continue saves nothing, so the step stays open until Hide. Counting it is an API change: its own backlog row.

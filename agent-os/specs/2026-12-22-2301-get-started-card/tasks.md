@@ -8,10 +8,10 @@ Traces: backlog B330 and roadmap "Release basics" (Edan 2026-12-22), product-spe
 open are autopilot's decisions in `shape.md`.
 
 - [x] 1. Spec
-- [ ] 2. Failing tests from `acceptance.md` (red)
-- [ ] 3. `@jovi/shared`: `get-started.ts`
-- [ ] 4. `packages/ui`: `ProgressBar`, `StepTile`, `StepRow`, icon, stories and pictures
-- [ ] 5. Web card: words and links, hook, component, mounted on Today; new owner home words
-- [ ] 6. Phone card: words and links, hook, component, mounted in `OwnerBoards`
-- [ ] 7. Look at it: web wide and 390 px, phone stories
-- [ ] 8. `apps/web/AGENTS.md`, `packages/ui/AGENTS.md`, `pnpm verify` green, retro, PR ready
+- [x] 2. Failing tests from `acceptance.md` (red)
+- [x] 3. `@jovi/shared`: `get-started.ts`
+- [x] 4. `packages/ui`: `ProgressBar`, `StepTile`, `StepRow`, icon, stories and pictures
+- [x] 5. Web card: words and links, hook, component, mounted on Today; new owner home words
+- [x] 6. Phone card: words and links, hook, component, mounted in `OwnerBoards`
+- [x] 7. Look at it: web wide and 390 px, phone stories
+- [x] 8. `apps/web/AGENTS.md`, `packages/ui/AGENTS.md`, `pnpm verify` green, retro, PR ready

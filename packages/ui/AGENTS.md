@@ -25,17 +25,19 @@ from `@jovi/shared`.
 The web's names, variants and sizes, React Native's events. Native props pass through, `style` for
 layout only, no `className` (`src/native-props.ts`).
 
-| Name        | Props                                                                                                    |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)       |
-| `Badge`     | `tone`, `children` (a string)                                                                            |
-| `Input`     | `label`, `hideLabel?`, `icon?`, `error?`, `disabled?`, `TextInput` props                                 |
-| `Checkbox`  | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`  |
-| `Avatar`    | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)         |
-| `Segmented` | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic    |
-| `Card`      | `View` props; radius 24, padding 20                                                                      |
-| `GroupCard` | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                               |
-| `ListRow`   | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?` |
+| Name          | Props                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)              |
+| `Badge`       | `tone`, `children` (a string)                                                                                   |
+| `Input`       | `label`, `hideLabel?`, `icon?`, `error?`, `disabled?`, `TextInput` props                                        |
+| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`         |
+| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                |
+| `Segmented`   | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic           |
+| `Card`        | `View` props; radius 24, padding 20                                                                             |
+| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                      |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                      |
+| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330) |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`        |
 
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
@@ -152,18 +154,20 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                      |
-| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                         |
-| `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                  |
-| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                          |
-| `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                       |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346) |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                              |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                        |
-| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                     |
-| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                           |
+| Name          | Props                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                          |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                             |
+| `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                                      |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                         |
+| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330) |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                              |
+| `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                           |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346)                     |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                  |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                            |
+| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                                         |
+| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                                               |
 
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
   the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
