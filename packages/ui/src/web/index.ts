@@ -11,6 +11,7 @@ export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { Dialog, type DialogProps } from "./Dialog";
+export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { Drawer, type DrawerProps } from "./Drawer";
 export type {
   DataTableAction,
@@ -45,5 +46,6 @@ export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { StatStrip, type StatStripItem, type StatStripProps } from "./StatStrip";
 export { StepTile, type StepTileProps } from "./StepTile";
+export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";

@@ -82,10 +82,10 @@ export function Input({
   );
 }
 
-/** The one line under a field: its error, else its hint. */
 type InputLineProps = { [Key in "id" | "hint" | "error"]: string | undefined };
 
-function InputLine({ id, hint, error }: InputLineProps) {
+/** The one line under a field: its error, else its hint. Textarea has the same. */
+export function InputLine({ id, hint, error }: InputLineProps) {
   if (error) {
     return (
       <p id={id} role="alert" className="m-0 text-caption text-status-danger">
