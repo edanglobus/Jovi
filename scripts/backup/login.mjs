@@ -109,7 +109,7 @@ function checkRights(env) {
   });
   const ours = answer.stdout?.split("\n").filter(Boolean) ?? [];
   if (answer.status !== 0 || !ours.length) throw new Error("could not list our schemas");
-  // Not every schema: extensions like pg_net let everyone write to their own queue tables.
+  // Not every schema: extensions like pg_net may let everyone write to their own tables.
   const schemas = [...ours, "public", "supabase_migrations", "auth", "storage"]
     .map((name) => `'${name.replaceAll("'", "''")}'`)
     .join(", ");
