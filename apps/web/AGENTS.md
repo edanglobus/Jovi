@@ -54,7 +54,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
-- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom; toolbar with New job and the bell; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
+- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); toolbar with New job and the bell; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
   the drawer: name and main phone (editable), address (read only, one line), the Google review

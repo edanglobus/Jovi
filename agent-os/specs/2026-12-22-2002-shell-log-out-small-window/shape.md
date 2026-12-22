@@ -43,7 +43,8 @@ Sources, named on each acceptance line:
 - Narrow is a window under 900 px, where the v4 jobs table changes too. One constant and one hook,
   `hooks/use-narrow-window.ts` (`matchMedia("(min-width: 900px)")`, turned around)
 - The menu's state is worked out, not copied in an effect: with no press it is closed when narrow and
-  open when wide. A press counts for the side of 900 px it was made on. Still in memory only
+  open when wide (`hooks/use-sidebar-collapsed.ts`). A press counts for the side of 900 px it was made on, and each side remembers its
+  own last press: one made while narrow never erases an earlier wide one. Still in memory only
 - Closed is today's collapsed sidebar (72 px, icons, "Expand sidebar"). At 390 px that leaves 278 px
   for New job and the bell, at 320 px 208 px
 - Opened on a narrow window it takes 264 px as today and can cover New job, so picking an item closes
@@ -56,7 +57,9 @@ Sources, named on each acceptance line:
 2. 900 px, not a phone width: v4's one small screen number. A half screen window or a tablet starts
    closed too, one press opens it
 3. No scrim or floating menu on narrow windows: closed by default and closing on a pick is enough
-4. Log out asks nothing, as on the phone app page. An unsent New job draft goes with it (B390)
+4. Each side of 900 px keeps its own last press, not one shared choice: opening the menu for a moment
+   on a small window should not change the big one
+5. Log out asks nothing, as on the phone app page. An unsent New job draft goes with it (B390)
 
 ## Out of scope
 

@@ -7,9 +7,9 @@ his: project instruction 8 ("decide small, reversible product choices yourself a
 approved v4 (`../2026-12-22-0100-ui-shift-v4/tasks.md`). The small choices are listed in `shape.md`
 
 - [x] 1. Save spec documentation (no contract change, no table)
-- [ ] 2. Write failing tests for every acceptance line (red)
-- [ ] 3. Log out: `useLogOut` on the auth door, `ShellLayout`, `AppShell` banner, `WebSidebar` menu
-- [ ] 4. Small windows: `use-narrow-window.ts`, the menu's state, close on a pick
-- [ ] 5. Real browser check at the four widths, pictures in the PR
-- [ ] 6. Docs: the shell line in `apps/web/AGENTS.md` and `standards/web/app.md`
-- [ ] 7. `pnpm verify` green, retro, PR body filled
+- [x] 2. Write failing tests for every acceptance line (red)
+- [x] 3. Log out: `useLogOut` on the auth door, `ShellLayout`, `AppShell` banner, `WebSidebar` menu
+- [x] 4. Small windows: `use-narrow-window.ts`, the menu's state, close on a pick
+- [x] 5. Real browser check at the four widths, pictures in `visuals/`
+- [x] 6. Docs: the shell line in `apps/web/AGENTS.md` and `standards/web/app.md`
+- [x] 7. `pnpm verify` green, retro, PR body filled
