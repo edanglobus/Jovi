@@ -48,8 +48,8 @@ export function useInvite(businessId: string | null, onLost: () => void): Invite
     // The 201 holds the join token: it leaves the cache when the dialog closes (reset, gcTime 0).
     gcTime: 0,
     mutationFn: (invite: InviteBody) => sendInvite(businessId as string, invite),
-    onSuccess: ({ invite, token }) => {
-      setSent({ link: inviteLink(token), name: invite.name, phone: invite.phone });
+    onSuccess: ({ invite, token }, { phone }) => {
+      setSent({ link: inviteLink(token), name: invite.name, phone });
       void queryClient.invalidateQueries({ queryKey: teamKey(businessId) });
     },
     onError: (error) => {

@@ -2,8 +2,8 @@
 // name. Called by the documents queue handler; every value is the invoice's frozen copy.
 // Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 import { type Cents, formatMoney } from "@jovi/shared";
+import { escapeHtml } from "../../../platform/html";
 import { composeCustomerEmail, type LogoUrl } from "./customer-email";
-import { escapeHtml } from "./html";
 import type { EmailPort, PostalAddress } from "./ports";
 
 export interface InvoiceEmail {

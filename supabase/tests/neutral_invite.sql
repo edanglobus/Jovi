@@ -55,8 +55,8 @@ select results_eq(
            (select array_agg(k order by k) from jsonb_object_keys(answer) k),
            (select array_agg(k order by k) from jsonb_object_keys(answer -> 'invite') k)
       from answers where who <> 'bob' order by who$$,
-  $$select who, 'created', array['invite', 'outcome'],
-           array['business_id', 'expires_at', 'id', 'name', 'phone', 'tech_percent']
+  $$select who, 'created', array['business_name', 'invite', 'outcome'],
+           array['business_id', 'channel', 'email', 'expires_at', 'id', 'name', 'phone', 'tech_percent']
       from (values ('ann'), ('rex'), ('sam'), ('tia')) w(who)$$,
   'Given a phone with no account, one signed in but in no business, one with an account in another business and one of a removed person, when the owner invites each, then all answers are created with the same keys'
 );

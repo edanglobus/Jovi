@@ -55,6 +55,8 @@ const invite = (parts: Partial<PendingInvite> = {}): PendingInvite => ({
   id: id(),
   name: "Carlos Ruiz",
   phone: "+19295550133",
+  email: null,
+  channel: null,
   techPercent: 40,
   // Midday UTC: Dec 15 in every US time zone.
   sentAt: "2026-12-15T18:00:00.000Z",
@@ -142,6 +144,16 @@ describe("team list", () => {
       sent: "Invite sent Dec 15",
     });
     expect(two?.status).toBe("Expired");
+  });
+
+  // B477: the row needs one line of contact until the new waiting list (B479).
+  it("Given an invite sent by email, when the row shows, then the email stands where the phone would", () => {
+    const [row] = teamRows(
+      [],
+      [invite({ phone: null, email: "carlos@example.com", channel: "email" })],
+    );
+
+    expect(row?.phone).toBe("carlos@example.com");
   });
 });
 

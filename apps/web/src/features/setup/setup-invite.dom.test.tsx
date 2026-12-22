@@ -62,11 +62,14 @@ function stubInvites(
         id: INVITE_ID,
         businessId: body.businessId,
         phone: "+13475550112",
+        email: null,
+        channel: null,
         name: body.name,
         techPercent: body.techPercent ?? 40,
         expiresAt: "2026-12-26T18:00:00.000Z",
       },
       token: TOKEN,
+      link: `https://app.example.com/join#t=${TOKEN}`,
     });
   };
   fetch.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {

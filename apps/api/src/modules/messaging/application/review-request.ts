@@ -5,11 +5,12 @@
 // nothing is sent.
 // Specs: agent-os/specs/2026-12-19-0215-review-request-email,
 // agent-os/specs/2026-12-19-0430-scheduled-sends-queue
+
+import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
 import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
-import { escapeHtml } from "./html";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
 
 interface Deps {
