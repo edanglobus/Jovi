@@ -38,6 +38,12 @@ export { Logo, type LogoProps } from "./Logo";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
 export { NavSheet, type NavSheetProps } from "./NavSheet";
+export {
+  NoticeCard,
+  type NoticeCardProps,
+  NoticePage,
+  type NoticePageProps,
+} from "./NoticePage";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";

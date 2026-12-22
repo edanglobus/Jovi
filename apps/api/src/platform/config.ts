@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { appEnvSchema, baseUrlSchema, optionalEnv, parseEnv } from "@jovi/shared";
+import { appEnvSchema, baseUrlSchema, optionalEnv, parseEnv, storeUrlSchema } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "./logger";
 
@@ -79,6 +79,9 @@ const configFields = z.object({
   // "Stay logged in for 30 days" on the hosted web (B118). Off until the GoTrue hand check
   // (spec 2026-12-15-0555-web-session-hardening) passed on that environment's project.
   WEB_STAY_LOGGED_IN: z.enum(["on", "off"]).default("off"),
+  // The app's page in each store, for the join page (B478). Not set: no button for it.
+  APP_STORE_URL: optionalEnv(storeUrlSchema),
+  PLAY_STORE_URL: optionalEnv(storeUrlSchema),
 });
 
 // Checks across fields. Kept apart so apiConfigKeys can still read the object's shape.
@@ -150,6 +153,8 @@ export function webPublicConfig(config: Config): Record<string, string> {
     EXPO_PUBLIC_SUPABASE_URL: config.SUPABASE_URL,
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: config.SUPABASE_PUBLISHABLE_KEY,
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: config.WEB_STAY_LOGGED_IN,
+    EXPO_PUBLIC_APP_STORE_URL: config.APP_STORE_URL,
+    EXPO_PUBLIC_PLAY_STORE_URL: config.PLAY_STORE_URL,
     // Help shows the address that feedback goes to (B328).
     EXPO_PUBLIC_SUPPORT_EMAIL: config.SUPPORT_EMAIL,
   };

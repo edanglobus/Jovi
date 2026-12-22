@@ -1179,6 +1179,25 @@ export const en = {
   "newJob.done": "Done",
 
   // Team (B103, designs Team & roles and Invite person). Words fit any service business.
+  // The page an invite link opens (B478).
+  "join.loading": "Opening your invite…",
+  "join.title": "Join {business}",
+  "join.body":
+    "Hi {name}, you’re invited as a tech. You get your jobs, addresses and pay in one app.",
+  "join.open": "Open the app",
+  "join.onComputer": "On a computer? Open this link on your phone.",
+  "join.noApp": "Don’t have the app yet?",
+  "join.step.get": "Get the app.",
+  "join.step.ask": "Ask the owner who invited you for the app.",
+  "join.step.back": "Come back to this page and tap Open the app.",
+  "join.appStore": "App Store",
+  "join.googlePlay": "Google Play",
+  "join.until": "This link works once, until {date}. Not expecting it? Close this page.",
+  "join.gone.title": "This invite link no longer works",
+  "join.gone.body": "Ask the owner for a new one.",
+  "join.failed.title": "The invite didn’t open",
+  "join.failed.body": "Check your connection and try again.",
+  "join.retry": "Try again",
   "team.title": "Team",
   "team.people": { one: "{count} person", other: "{count} people" },
   "team.invites": { one: "{count} invite pending", other: "{count} invites pending" },

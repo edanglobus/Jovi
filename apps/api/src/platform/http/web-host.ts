@@ -1,9 +1,11 @@
 // The owner web, served by the API's own service (B107, ADR 0021): same origin as /v1 and
 // /auth/web-session, so the remembered-session cookie works and the API needs no CORS.
 // Spec: agent-os/specs/2026-12-21-0645-host-owner-web.
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
+import { JOIN_PATH } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import type { AppEnv } from "./context";
 
@@ -110,6 +112,13 @@ function withApiUrl(config: Record<string, string>, c: Context<AppEnv>): Record<
   return { ...config, EXPO_PUBLIC_API_URL: url.origin };
 }
 
+/** The join page's link holds an invite token (B478): no trace of it leaves the page. */
+function setLinkPrivacy(c: Context<AppEnv>): void {
+  const isJoin = c.req.path === JOIN_PATH;
+  c.header("Referrer-Policy", isJoin ? "no-referrer" : "strict-origin-when-cross-origin");
+  if (isJoin) c.header("X-Robots-Tag", "noindex");
+}
+
 /**
  * Where to send a browser that opened a page on another address of this service (the run.app
  * url): there the page's calls to PUBLIC_API_URL are blocked (one origin, ADR 0021). Only page
@@ -191,7 +200,7 @@ export function createWebHost(options: WebHostOptions): WebHost {
             return c.redirect(elsewhere, 302);
           }
           c.header("Content-Security-Policy", policy);
-          c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+          setLinkPrivacy(c);
           return send(c, page, "no-cache");
         }
         return send(c, answer.file, answer.cache);

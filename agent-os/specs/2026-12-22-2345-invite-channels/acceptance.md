@@ -18,10 +18,10 @@
 
 ## Join page
 
-- [ ] Given a live link, when it opens in a browser, then it names the business and the invited person, and Open the app opens `jovi://join` with the same token
-- [ ] Given a used, expired, replaced or canceled link, when it opens, then it says the link no longer works and to ask the owner for a new one
-- [ ] Given the page loads, when requests are made, then the token is in no path, query or referrer
-- [ ] Given no store addresses in config, when the page shows, then there are no store buttons
+- [x] Given a live link, when it opens in a browser, then it names the business and the invited person, and Open the app opens `jovi://join` with the same token
+- [x] Given a used, expired, replaced or canceled link, when it opens, then it says the link no longer works and to ask the owner for a new one
+- [x] Given the page loads, when requests are made, then the token is in no path, query or referrer
+- [x] Given no store addresses in config, when the page shows, then there are no store buttons
 
 ## Web and phone form
 

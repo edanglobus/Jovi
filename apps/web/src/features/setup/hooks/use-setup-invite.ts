@@ -2,7 +2,7 @@
 // shown once, Copy link, Skip and Done. Checks, words and the call are features/ui's (invite.ts).
 // The business is the search's `businessId` (or the only one) with `team.manage` (B291):
 // display only, the API checks.
-import { codeOf, inviteLink } from "@jovi/shared";
+import { codeOf } from "@jovi/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -52,11 +52,11 @@ export function useSetupInvite() {
       if (!checked.ok) return;
       setFailed(null);
       try {
-        const { invite, token } = await mutation.mutateAsync({
+        const { invite, link } = await mutation.mutateAsync({
           id: businessId,
           invite: checked.invite,
         });
-        setSent({ link: inviteLink(token), name: invite.name, phone: checked.invite.phone });
+        setSent({ link, name: invite.name, phone: checked.invite.phone });
       } catch (error) {
         setFailed(inviteErrorText(codeOf(error) ?? "internal_error"));
       }

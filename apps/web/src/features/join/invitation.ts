@@ -1,0 +1,27 @@
+// The invite behind the link (B478). The token goes in the request body only.
+import {
+  type ApiClient,
+  type InvitePreview,
+  inviteLink,
+  inviteTokenFrom,
+  previewInvite,
+} from "@jovi/shared";
+
+export type Invitation =
+  | { state: "loading" }
+  | { state: "live"; invite: InvitePreview; appLink: string }
+  | { state: "gone" }
+  | { state: "failed" };
+
+/** Every dead link answers one of these; a cut-off token fails the length check. */
+const GONE = new Set(["invite_not_found", "validation_failed"]);
+
+/** Reads the invite named by the address's hash (`#t=<token>`). */
+export async function readInvitation(call: ApiClient["call"], hash: string): Promise<Invitation> {
+  // One reader for every link form; only the hash matters here.
+  const token = inviteTokenFrom(`jovi://join${hash}`);
+  if (token === null) return { state: "gone" };
+  const answer = await call(previewInvite, { body: { token } });
+  if (answer.ok) return { state: "live", invite: answer.value.invite, appLink: inviteLink(token) };
+  return { state: GONE.has(answer.error.code) ? "gone" : "failed" };
+}

@@ -3,6 +3,9 @@
 // phone app with the app one. The phone reads both.
 // The token sits after `#`, so it is never in a path or query that servers log (B130, #351).
 
+/** The join page on the web address. */
+export const JOIN_PATH = "/join";
+
 const APP_PREFIX = "jovi://join#t=";
 
 /** `jovi://join#t=<token>`, the token URL-encoded: opens the phone app. */
@@ -10,7 +13,7 @@ export const inviteLink = (token: string): string => `${APP_PREFIX}${encodeURICo
 
 /** `<web address>/join#t=<token>`: the link that is sent. `webAddress` comes from config. */
 export const inviteWebLink = (webAddress: string, token: string): string =>
-  `${webAddress.replace(/\/+$/, "")}/join#t=${encodeURIComponent(token)}`;
+  `${webAddress.replace(/\/+$/, "")}${JOIN_PATH}#t=${encodeURIComponent(token)}`;
 
 // Any https host: the token goes to our API only, whatever page the link names.
 const joinLink = /^(?:jovi:\/\/join|https:\/\/[^/?#\s]+\/join)#t=([^&]+)$/;
