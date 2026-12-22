@@ -534,21 +534,26 @@ describe("job drawer tech share change", () => {
     expect(button("Change")).toBeDefined();
   });
 
-  it('Given Change, when pressed, then the row shows the whole-percent stepper (− and +, "Whole percents, 0 to 100") starting at the saved percent; it never goes below 0 or above 100', async () => {
-    await openChange();
-    const start = stepper();
+  // Starts next to each limit: every press draws the page again, and walking all the way took
+  // over 5 s on a busy CI machine.
+  it.each([
+    { saved: 97, press: "Raise share", limit: "100%" },
+    { saved: 3, press: "Lower share", limit: "0%" },
+  ] as const)(
+    'Given Change, when pressed, then the row shows the whole-percent stepper (− and +, "Whole percents, 0 to 100") starting at the saved percent; it never goes below 0 or above 100 ($press from $saved)',
+    async ({ saved, press: name, limit }) => {
+      savedPercent = saved;
+      await openChange();
+      const start = stepper();
 
-    await step("Raise share", 70);
-    const top = stepper();
-    await step("Lower share", 110);
-    const bottom = stepper();
+      await step(name, 5);
 
-    expect(start).toBe("35%");
-    expect(button("Lower share")).toBeDefined();
-    expect(shown()).toContain("Whole percents, 0 to 100");
-    expect(top).toBe("100%");
-    expect(bottom).toBe("0%");
-  });
+      expect(start).toBe(`${saved}%`);
+      expect(button("Lower share")).toBeDefined();
+      expect(shown()).toContain("Whole percents, 0 to 100");
+      expect(stepper()).toBe(limit);
+    },
+  );
 
   it('Given a changed percent, when the preview answers, then the lines read "<tech> gets <before> → <after>" and "Business keeps <before> → <after>"', async () => {
     await openChange();

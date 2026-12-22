@@ -72,4 +72,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   logic in plain `.ts` files so it is tested without a browser. A test that needs a real DOM
   (focus, keyboard, `querySelectorAll`) is named `*.dom.test.tsx`: it runs in happy-dom, mounted
   with `react-dom/client` `createRoot` and React's `act` (no Testing Library). The name is the
-  only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`
+  only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`.
+  A test that opens the real router imports `router` at the top of the file too: its first load
+  is slow and must not count in the first test's 5 s (B362)
+  To test a limit, start next to it: each press draws the page again, and CI is about 5 times
+  slower than a laptop
