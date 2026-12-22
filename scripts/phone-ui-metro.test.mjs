@@ -211,3 +211,162 @@ describe("phone root layout", () => {
     assert.equal(first, 'import "@jovi/ui/styles.css";');
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2011-phone-primitives (B350): the classes of the building blocks,
+// read from their source. A class with no rule is ignored without a word, so each one is compiled.
+const ts = createRequire(join(root, "package.json"))("typescript");
+const BLOCKS = [
+  "Button",
+  "Badge",
+  "Input",
+  "Checkbox",
+  "Avatar",
+  "Segmented",
+  "Card",
+  "GroupCard",
+  "ListRow",
+];
+const parsed = new Map();
+
+function parse(path) {
+  if (!parsed.has(path)) {
+    const code = readFileSync(path, "utf8");
+    parsed.set(
+      path,
+      ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX),
+    );
+  }
+  return parsed.get(path);
+}
+
+function blockFile(name) {
+  const path = join(uiSrc, "components", `${name}.tsx`);
+  assert.ok(existsSync(path), `packages/ui/src/components/${name}.tsx is missing`);
+  return parse(path);
+}
+
+function visit(node, look) {
+  look(node);
+  ts.forEachChild(node, (child) => visit(child, look));
+}
+
+/** The same name in the file it is imported from (only this package's own files). */
+function importedMeaning(specifier, file) {
+  const from = specifier.parent.parent.parent.moduleSpecifier.text;
+  const path = join(dirname(file.fileName), from);
+  const target = from.startsWith(".") && [`${path}.ts`, `${path}.tsx`].find(existsSync);
+  return target
+    ? meaning((specifier.propertyName ?? specifier.name).text, parse(target))
+    : undefined;
+}
+
+/** What a name stands for: a const or function of this file, or of the file it is imported from. */
+function meaning(name, file) {
+  let found;
+  visit(file, (node) => {
+    if (found || node.name?.text !== name) return;
+    if (ts.isVariableDeclaration(node)) found = { node: node.initializer, file };
+    if (ts.isFunctionDeclaration(node)) found = { node: node.body, file };
+    if (ts.isImportSpecifier(node)) found = importedMeaning(node, file);
+  });
+  return found;
+}
+
+const COMPARES = new Set([
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
+
+/** Every class an expression can give: its strings, and those of the names it uses. */
+function classesIn(node, file, seen = new Set()) {
+  if (!node || seen.has(node)) return [];
+  seen.add(node);
+  const all = (nodes) => nodes.flatMap((next) => classesIn(next, file, seen));
+  if (ts.isTypeNode(node)) return [];
+  if (
+    ts.isStringLiteralLike(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddleOrTemplateTail(node)
+  )
+    return node.text.split(/\s+/).filter(Boolean);
+  if (ts.isBinaryExpression(node) && COMPARES.has(node.operatorToken.kind)) return [];
+  if (ts.isElementAccessExpression(node)) return all([node.expression]);
+  if (ts.isPropertyAccessExpression(node)) return all([node.expression]);
+  if (ts.isPropertyAssignment(node)) return all([node.initializer]);
+  if (ts.isConditionalExpression(node)) return all([node.condition, node.whenTrue, node.whenFalse]);
+  if (ts.isIdentifier(node)) {
+    const known = meaning(node.text, file);
+    return known ? classesIn(known.node, known.file, seen) : [];
+  }
+  const children = [];
+  ts.forEachChild(node, (child) => {
+    children.push(child);
+  });
+  return all(children);
+}
+
+/** The classes in every `className` (and `...ClassName`) of a file. */
+function classesOf(file) {
+  const classes = new Set();
+  visit(file, (node) => {
+    if (!ts.isJsxAttribute(node) || !/className$/i.test(node.name.getText())) return;
+    for (const name of classesIn(node.initializer, file)) classes.add(name);
+  });
+  return [...classes];
+}
+
+describe("phone building blocks", () => {
+  it("given every class the new components use, when Uniwind's Metro transformer runs for iOS and for Android, then each makes a native style, and no value holds uncompiled text (vars[, color-mix)", async () => {
+    const byBlock = BLOCKS.map((name) => [name, classesOf(blockFile(name))]);
+    for (const [name, classes] of byBlock) assert.ok(classes.length > 0, `${name} has no classes`);
+    const classes = [...new Set(byBlock.flatMap(([, list]) => list))];
+
+    for (const platform of PLATFORMS) {
+      const { style } = await nativeStyles(platform, classes);
+
+      for (const name of classes) {
+        const values = JSON.stringify(style(name));
+        assert.notEqual(values, "{}", `${name} makes an empty style on ${platform}`);
+        assert.doesNotMatch(values, /vars\[|color-mix/, `${name} on ${platform}`);
+      }
+    }
+  });
+
+  it("given the new components, then no Animated.View has a className", () => {
+    const animated = [];
+    for (const name of BLOCKS) {
+      visit(blockFile(name), (node) => {
+        const opens = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
+        if (opens && /^Animated\./.test(node.tagName.getText())) animated.push([name, node]);
+      });
+    }
+
+    const styled = animated.filter(([, node]) =>
+      node.attributes.properties.some((prop) => /className$/i.test(prop.name?.getText() ?? "")),
+    );
+
+    assert.ok(animated.length > 0, "the Button's press is an Animated.View");
+    assert.deepEqual(
+      styled.map(([name]) => name),
+      [],
+    );
+  });
+
+  it("given a control with text, then its height is a minimum (min-h-*), never fixed", () => {
+    for (const name of ["Button", "Input", "Checkbox", "Segmented", "ListRow"]) {
+      const file = blockFile(name);
+      const classes = classesOf(file);
+      const fixed = classes.filter((item) => /^(?:max-)?h-(?!full$|auto$)/.test(item));
+      visit(file, (node) => {
+        if (ts.isPropertyAssignment(node) && /^(?:maxH|h)eight$/.test(node.name.getText()))
+          fixed.push(node.getText());
+      });
+
+      assert.ok(
+        classes.some((item) => item.startsWith("min-h-")),
+        `${name} has a min-h-* class`,
+      );
+      assert.deepEqual(fixed, [], name);
+    }
+  });
+});

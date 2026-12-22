@@ -1,7 +1,7 @@
 // Job / Canceled by owner / Default (design new-settle-ups-job-share-and-give-backs, B244): what
 // was canceled, by whom and why, and that no money moves. Words come from ../canceled.ts.
 import { type CanceledJob as CanceledJobData, DEFAULT_LOCALE } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

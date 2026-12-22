@@ -1,7 +1,15 @@
 // Invite a tech (design 252:9095): Name, Mobile phone, Tech share and Share invite link, which
 // opens the system share sheet (252:9175). Words and rules come from ../invite-tech.ts; the reads
 // and the send from ../hooks/use-invite-tech.ts.
-import { Button, colors, Notice, ShareChoices, space, TextField, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  Notice,
+  ShareChoices,
+  space,
+  TextField,
+  textStyles,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

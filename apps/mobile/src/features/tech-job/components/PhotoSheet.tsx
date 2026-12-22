@@ -1,6 +1,6 @@
 // Add a photo (B67, design 251:8834): Take a photo, Choose from photos and, once a photo was
 // added, Remove photo. The picker opens only after the sheet has gone (iOS shows one at a time).
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

@@ -1,7 +1,7 @@
 // Parts used: "Split preview" card (design/mobile/payment). Loading, failed and offline stay in
 // the card and never block Continue. Spec: agent-os/specs/2026-12-14-2105-close-split-preview
 import { formatMoney } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { type PreviewView, previewCard } from "../close-preview";

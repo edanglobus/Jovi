@@ -1,5 +1,5 @@
 // Opens Settle-ups from the owner's Money tab (B194). Only for someone who sees every balance.
-import { Button } from "@jovi/ui";
+import { LegacyButton as Button } from "@jovi/ui";
 import { router } from "expo-router";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";

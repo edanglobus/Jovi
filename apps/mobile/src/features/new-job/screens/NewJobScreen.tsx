@@ -7,7 +7,7 @@
 // ../hooks/use-business-choice.ts and ../business.ts.
 import { type Cents, formatMoney, leadSources } from "@jovi/shared";
 import {
-  Button,
+  LegacyButton as Button,
   ChoiceChips,
   colors,
   Dialog,

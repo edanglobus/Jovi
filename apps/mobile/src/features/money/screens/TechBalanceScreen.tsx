@@ -2,7 +2,15 @@
 // screen", B89): the B19 card words, B91 LedgerLines for that tech, and Close week for someone
 // who settles. Spec: agent-os/specs/2026-12-15-0630-owner-balances
 import { type Cents, formatMoney } from "@jovi/shared";
-import { Button, colors, Dialog, IconButton, radius, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  Dialog,
+  IconButton,
+  radius,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

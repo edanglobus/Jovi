@@ -150,6 +150,19 @@
       "plugins": ["./scripts/lint/rtl-start-end.grit"]
     },
     {
+      "includes": ["packages/ui/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": {
+              "level": "error",
+              "options": { "skip": ["Badge", "Button"] }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/web/**"],
       "linter": {
         "rules": {
@@ -192,7 +205,10 @@
                       "tailwindcss/**",
                       "tailwind-merge",
                       "clsx",
-                      "class-variance-authority"
+                      "class-variance-authority",
+                      "expo-haptics",
+                      "react-native-reanimated",
+                      "react-native-worklets"
                     ],
                     "message": "Vendor UI stays inside packages/ui (ADR 0022): use @jovi/ui or @jovi/ui/web."
                   }

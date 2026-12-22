@@ -1,6 +1,6 @@
 // Jobs / Saved sets / Sheet (design N.6): title, subtitle, one row per set (bookmark, name,
 // summary, chevron) and "Save current filters". The words and rows come from savedSetsView.
-import { Button, colors, Icon, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, Icon, radius, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { SavedSetsView } from "../search";

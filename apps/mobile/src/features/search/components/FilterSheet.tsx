@@ -1,7 +1,15 @@
 // Filter jobs / Sheet (design search-and-filters-shared): Date, Status, Technician (owner only),
 // Payment, the Save as toggle, Reset and "Show N jobs". The logic is in search.ts.
 import type { PaymentMethod, SavedDateRange } from "@jovi/shared";
-import { Button, type Choice, ChoiceChips, colors, radius, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  type Choice,
+  ChoiceChips,
+  colors,
+  radius,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {

@@ -1,7 +1,15 @@
 // One settle-up (design new-settle-ups-job-share-and-give-backs S.2): who closed it, its totals,
 // its jobs (a job opens its read-only screen) and Export. Nothing here changes the settle-up. A tech
 // opens their own one from My settle-ups (B317), with the words from their side.
-import { Button, colors, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  IconButton,
+  radius,
+  StateCard,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";

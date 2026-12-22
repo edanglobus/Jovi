@@ -2,8 +2,9 @@
 
 - Build screens from `@jovi/ui` components. A new look = a new component or token, not inline style
 - Classes (Uniwind, B349) work only inside `packages/ui`: `className` in `apps/mobile/src` is a lint
-  error, inline `style={{ }}` warns until B355 (`scripts/lint/*-phone.grit`)
-- Feel: `haptic("success" | "warning" | "error" | "tick")` from `@jovi/ui`, never `expo-haptics`
+  error, inline `style={{ }}` warns until B355, also inside a list or a style function
+  (`scripts/lint/*-phone.grit`)
+- Feel: `haptic("success" | "warning" | "error" | "tick")` from `@jovi/ui`, never `expo-haptics` (lint error)
 - Component and token names match the Figma library "Components · Jovi design system"
 - No raw colors, sizes or fonts in screens. Use tokens (`colors.accent`, `space.md`)
 - v4 tokens live in `@jovi/tokens` (`tokens.color.semantic.text.primary`), re-exported by

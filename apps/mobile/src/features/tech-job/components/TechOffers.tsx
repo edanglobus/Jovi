@@ -1,6 +1,6 @@
 // Today for a tech: their job offers (from notifications, B21). A tap opens the offer.
 import { DEFAULT_LOCALE, formatDate } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

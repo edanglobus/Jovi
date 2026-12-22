@@ -1,7 +1,15 @@
 // Close job / Parts used: the lines on this job with a count stepper, and "Add a part". Van
 // search, scan and recent parts wait on inventory (later versions). Rules: ../close-form.ts
 import { type Cents, formatMoney, type MoneyParty } from "@jovi/shared";
-import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  ChoiceChips,
+  colors,
+  radius,
+  space,
+  TextField,
+  textStyles,
+} from "@jovi/ui";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

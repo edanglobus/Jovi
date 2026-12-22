@@ -1,5 +1,5 @@
 // The kept close photo full size (B67): a plain full-screen view; a tap or Close leaves.
-import { Button, colors, space } from "@jovi/ui";
+import { LegacyButton as Button, colors, space } from "@jovi/ui";
 import { Image, Modal, Pressable, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";

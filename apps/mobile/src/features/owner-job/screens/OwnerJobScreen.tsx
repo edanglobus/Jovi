@@ -2,7 +2,16 @@
 // Price and Tech share rows; the Tech share row opens the sheet (S.5). What shows is decided in
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929);
 // the dispatch buttons are another item.
-import { Button, colors, Icon, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  Icon,
+  IconButton,
+  radius,
+  StateCard,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";

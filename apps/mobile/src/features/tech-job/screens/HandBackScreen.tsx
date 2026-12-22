@@ -1,7 +1,7 @@
 // Give job back (B115): the Reason prompt (design job-flow, Cancel job / Reason prompt) and its
 // states (design states-job-flow: Empty, Loading, Error, Offline, Long content), with words for a
 // hand-back. What shows and what is sent is decided in ../hand-back.ts.
-import { Button, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

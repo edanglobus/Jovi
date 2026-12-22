@@ -1,7 +1,7 @@
 // The lines behind a balance, inside its card (F5, B91): kind, date, signed amount, newest
 // first. Takes any techId so the owner's by-tech screen (B89) can reuse it.
 import { DEFAULT_LOCALE } from "@jovi/shared";
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
