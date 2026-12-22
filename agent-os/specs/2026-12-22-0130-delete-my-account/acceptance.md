@@ -64,17 +64,17 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
 
 ## Out of scope
 
-- **The 30-day undo** of a closed business (`needs-edan`): the design says both "It cannot be
+- **The 30-day undo** of a closed business (later, B387): the design says both "It cannot be
   undone" (the login) and "you get 30 days to change your mind" (the business). Who undoes it
   once the owner's login is gone (a pending login kept 30 days, or support restores it to a new
   account), and what happens to the business's data after 30 days (stays closed, or is purged,
   which the append-only ledger forbids today). This spec only soft deletes the business, so
   nothing is lost
-- **Must the API require an export first** (`needs-edan`): this spec leaves "export first" to the
+- **Must the API require an export first**: no (default kept, #623); this spec leaves "export first" to the
   screens (B324, "Download my data") with the existing exports
-- **Balances in a business the person left** (`needs-edan` to confirm): they do not block here
+- **Balances in a business the person left** (default kept, #623): they do not block here
   (a started job there does block)
-- **A sole owner's business with another tech's started job** (`needs-edan` #623): blocks with
-  `started_job` by default until Edan answers
+- **A sole owner's business with another tech's started job** (default kept, #623): blocks with
+  `started_job`
 - **Telling the techs** their business closed (push or email): no design
 - **Screens**: B324

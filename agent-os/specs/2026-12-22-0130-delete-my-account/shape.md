@@ -113,8 +113,8 @@ Runs as `auth.uid()`, in one transaction, in this order:
 - **Sole owner settles every tech first** (the web design's "Settle up first: Dani owes $310 and
   Mike is owed $85")
 - **A sole owner's business with any started job blocks** (`started_job`, shown in the read):
-  closing it would strand a tech on the way or arrived. Default chosen while `needs-edan` #623
-  is open
+  closing it would strand a tech on the way or arrived. Default kept
+  (#623)
 - **Not locked**: `join_invite` and `create_business` do not take the user row `for share`
   (they would need a full copy each). A join racing a delete is left for a follow-up
 - **A co-owner does not close the business**: another manager keeps it; the caller is erased

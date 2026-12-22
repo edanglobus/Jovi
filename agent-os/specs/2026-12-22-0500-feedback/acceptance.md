@@ -54,7 +54,7 @@ the fake email sender and `SUPPORT_EMAIL=support@jovi.test` unless a line says o
 
 ## Erase
 
-Default chosen while needs-edan #624 is open: the row stays, text and device become `Removed`.
+Default kept (#624): the row stays, text and device become `Removed`.
 
 - [ ] Given a person who sent feedback to A, when the owner erases them (B232), then their feedback rows of A keep sender, screen and app version, text and device become `Removed`, and other senders' rows do not change
 - [ ] Given a person who sent feedback, when they delete their account (B323), then it answers deleted (the sender reference does not block it) and their feedback rows keep the sender with text and device `Removed`
@@ -66,6 +66,6 @@ Default chosen while needs-edan #624 is open: the row stays, text and device bec
   their address (needs-edan). Until then support finds the person by ids
 - The real `SUPPORT_EMAIL` address per environment: set with B129 when Resend goes live
   (needs-edan: which address)
-- How long feedback rows are kept: needs-edan #624 (data kept, Terms and Privacy B325)
+- How long feedback rows are kept: no end date (default kept, #624; Terms and Privacy B325)
 - Screenshots or files with feedback, a support inbox or reply flow in the app, a list or read
   route
