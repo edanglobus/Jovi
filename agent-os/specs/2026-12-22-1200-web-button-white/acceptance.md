@@ -7,41 +7,41 @@ Tests: `packages/ui/src/web/Button.test.tsx`, `packages/tokens/src/dtcg.test.ts`
 
 ## Look
 
-- [ ] Given `<Button>Save</Button>`, then it is primary and md: `bg-bg-surface`,
+- [x] Given `<Button>Save</Button>`, then it is primary and md: `bg-bg-surface`,
       `border-text-primary`, a `text-text-primary` 600 label, a shadow, and no `bg-action-primary`
       [Rule Buttons, ADR, Set 287:184]
-- [ ] Given `variant="secondary"`, then it is `bg-bg-surface` with `border-border-strong`, a
+- [x] Given `variant="secondary"`, then it is `bg-bg-surface` with `border-border-strong`, a
       `text-text-secondary` 500 label and a shadow [Rule Buttons, Set 287:232]
-- [ ] Given `variant="tertiary"`, then it has no fill, no visible border, no shadow and a
+- [x] Given `variant="tertiary"`, then it has no fill, no visible border, no shadow and a
       `text-text-link` 600 label [Rule Buttons and Color, ADR]
-- [ ] Given `variant="destructive"`, then it keeps `bg-action-destructive`, white 600 label and
+- [x] Given `variant="destructive"`, then it keeps `bg-action-destructive`, white 600 label and
       hover `bg-action-destructive-pressed`, with no shadow [Rule "Destructive unchanged", B342]
-- [ ] Given sizes sm, md and xl, then every variant is 36, 40 and 48 px high and pill shaped, and
+- [x] Given sizes sm, md and xl, then every variant is 36, 40 and 48 px high and pill shaped, and
       keeps its own label weight (secondary 500, the others 600) [Rule Buttons, Set]
 
 ## States
 
-- [ ] Given hover or press, then primary and secondary fill with `bg-bg-selected` and keep their
+- [x] Given hover or press, then primary and secondary fill with `bg-bg-selected` and keep their
       border, and tertiary fills with `bg-bg-brand-subtle` [Rule Buttons, Card, B342 name mapping]
-- [ ] Given a pressed button of any variant, then it scales to 97% on the spring from `layer.ts`
+- [x] Given a pressed button of any variant, then it scales to 97% on the spring from `layer.ts`
       [Rule Buttons and Motion, Card]
-- [ ] Given reduced motion, then a pressed button does not scale or animate and still shows its
+- [x] Given reduced motion, then a pressed button does not scale or animate and still shows its
       pressed fill (real browser) [Rule Motion]
-- [ ] Given Tab to a primary button, then it has the 4 px `focus/ring` around its ink border; given
+- [x] Given Tab to a primary button, then it has the 4 px `focus/ring` around its ink border; given
       a mouse click, then no ring (real browser) [Rule Buttons, B342]
-- [ ] Given `disabled`, then primary, secondary and tertiary are at 45% and destructive at 50%, and
+- [x] Given `disabled`, then primary, secondary and tertiary are at 45% and destructive at 50%, and
       a click does not call `onClick` [Rule Buttons, Card, Set 287:418, B342]
 
 ## Tokens
 
-- [ ] Given the semantic colors, then `bg/brand-subtle` is #F5F8FF and `bg/hover` is still #F7F6F3
+- [x] Given the semantic colors, then `bg/brand-subtle` is #F5F8FF and `bg/hover` is still #F7F6F3
       [Rule Buttons, Set 287:358; "no other visual change"]
-- [ ] Given the contrast pairs, then they hold `text/link` on `bg/brand-subtle`, and every pair
+- [x] Given the contrast pairs, then they hold `text/link` on `bg/brand-subtle`, and every pair
       meets WCAG AA [umbrella acceptance, contrast gate]
 
 ## Shell
 
-- [ ] Given a business gives `job.create`, then the toolbar's "New job" is the white Primary
+- [x] Given a business gives `job.create`, then the toolbar's "New job" is the white Primary
       (`bg-bg-surface`, `border-text-primary`) and still opens the New job drawer
       [ADR "white buttons", `screens-ledger.png`]
 
