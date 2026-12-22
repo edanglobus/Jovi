@@ -58,11 +58,11 @@ function sendTx(query: Query): EmailSendTx {
     deleteOld: async (before) => {
       await query("select identity.email_delete_old($1::timestamptz)", [iso(before)]);
     },
-    counts: async ({ addressHmac, ipHmac, hourAgo, dayStart }) => {
+    counts: async ({ purpose, addressHmac, ipHmac, hourAgo, dayStart }) => {
       const [row] = await query(
         `select by_ip, by_address, today, last_to_address_at
-           from identity.email_send_counts($1, $2, $3::timestamptz, $4::timestamptz)`,
-        [addressHmac, ipHmac, iso(hourAgo), iso(dayStart)],
+           from identity.email_send_counts($1, $2, $3, $4::timestamptz, $5::timestamptz)`,
+        [purpose, addressHmac, ipHmac, iso(hourAgo), iso(dayStart)],
       );
       const counts = countsRow.parse(
         row ?? { by_ip: 0, by_address: 0, today: 0, last_to_address_at: null },

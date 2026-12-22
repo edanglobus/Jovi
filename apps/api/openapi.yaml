@@ -3009,12 +3009,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
-            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
-            known or not
+            resend_too_soon: A code of this kind was asked for this address or name less than 30
+            seconds ago, known or not
 
 
-            rate_limited: 5 codes to this address or 20 from this IP in the last hour, or the daily
-            cap for everyone
+            rate_limited: 5 sign up codes to this address or 20 from this IP in the last hour, or
+            the daily cap for everyone
           content:
             application/json:
               schema:
@@ -3208,12 +3208,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
-            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
-            known or not
+            resend_too_soon: A code of this kind was asked for this address or name less than 30
+            seconds ago, known or not
 
 
-            rate_limited: 5 codes for this name or 20 from this IP in the last hour, or the daily
-            cap for everyone
+            rate_limited: 5 reset codes for this name or 20 from this IP in the last hour, or the
+            daily cap for everyone
           content:
             application/json:
               schema:
@@ -3852,12 +3852,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
-            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
-            known or not
+            resend_too_soon: A code of this kind was asked for this address or name less than 30
+            seconds ago, known or not
 
 
-            rate_limited: 5 codes to this address or 20 from this IP in the last hour, or the daily
-            cap for everyone
+            rate_limited: 5 account deletion codes to this address or 20 from this IP in the last
+            hour, or the daily cap for everyone
           content:
             application/json:
               schema:
@@ -4084,12 +4084,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
-            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
-            known or not
+            resend_too_soon: A code of this kind was asked for this address or name less than 30
+            seconds ago, known or not
 
 
-            rate_limited: 5 codes to this address or 20 from this IP in the last hour, or the daily
-            cap for everyone
+            rate_limited: 5 email change codes to this address or 20 from this IP in the last hour,
+            or the daily cap for everyone
           content:
             application/json:
               schema:

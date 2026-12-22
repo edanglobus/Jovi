@@ -44,8 +44,10 @@ export function createMemoryEmailCodeStore(): EmailCodeStore & {
       keep(codes, (row) => ms(row.createdAt) >= ms(before));
       keep(verifyAttempts, (row) => ms(row.at) >= ms(before));
     },
-    counts: async ({ addressHmac, ipHmac, hourAgo, dayStart }) => {
-      const toAddress = codes.filter((row) => row.addressHmac === addressHmac);
+    counts: async ({ purpose, addressHmac, ipHmac, hourAgo, dayStart }) => {
+      const toAddress = codes.filter(
+        (row) => row.addressHmac === addressHmac && row.purpose === purpose,
+      );
       const inHour = (row: EmailCodeRow) => ms(row.createdAt) > ms(hourAgo);
       const last = Math.max(...toAddress.map((row) => ms(row.createdAt)));
       return {

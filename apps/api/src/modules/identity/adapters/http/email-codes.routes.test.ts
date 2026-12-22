@@ -1,5 +1,6 @@
 // B132 acceptance: emailed codes, sign up and forgot password, through the HTTP routes.
 // Spec: agent-os/specs/2026-12-15-0510-login-without-sms (acceptance.md, shape.md "B132 build")
+// B411 lines on the public routes (limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps
 //
 // What these tests need from the build (written red first):
 // - AppDeps `emailCodes` (an EmailCodeStore), `userLogins` (a UserLoginStore) and
@@ -882,6 +883,91 @@ describe("Forgot password (B132)", () => {
     expect(codes.codes).toHaveLength(1);
     expect(again.status).toBe(429);
     expect((await errorOf(again)).code).toBe("resend_too_soon");
+  });
+});
+
+describe("Code limits per purpose (B411)", () => {
+  // Dani has an account with this login email.
+  const DANI = [{ userId: USER_ID, email: EMAIL }];
+  const UNKNOWN = OTHER_EMAIL;
+  type Ask = (address: string, ip: string) => Response | Promise<Response>;
+
+  /** Status and body, without the answer's own requestId, to compare two answers. */
+  const answerOf = async (response: Response) => {
+    const body = (await response.json()) as { error?: { requestId?: string } };
+    if (body.error) delete body.error.requestId;
+    return { status: response.status, body };
+  };
+  /** Asks 31 seconds apart, each from its own IP: only the hourly cap of the address can refuse. */
+  const askTimes = async (times: number, ask: Ask, address = EMAIL) => {
+    const answers = [];
+    for (let i = 0; i < times; i++) {
+      answers.push(await answerOf(await ask(address, `10.4.${times}.${i}`)));
+      at(Date.now() + 31_000);
+    }
+    return answers;
+  };
+  const allPassed = (answers: { status: number }[]) =>
+    expect(answers.map((a) => a.status)).toEqual(answers.map(() => 202));
+
+  it("Given a stranger asked for 5 sign up codes for Dani's email in the last hour, when Dani asks for a password reset, then she gets 202 and the reset code goes out", async () => {
+    const { askSignUpCode, askReset, email } = setup({ accounts: DANI });
+    allPassed(await askTimes(5, askSignUpCode));
+
+    const response = await askReset(EMAIL, OTHER_IP);
+
+    expect(response.status, await response.clone().text()).toBe(202);
+    expect(email.sent).toHaveLength(6);
+    expect(email.sent.at(-1)?.to).toBe(EMAIL);
+    expect(email.sent.at(-1)?.text).toMatch(/code to reset your password is \d{6}\b/);
+  });
+
+  it("Given 5 password resets for Dani's email in the last hour, when a 6th is asked from another IP, then the answer is 429 rate_limited and no email goes out", async () => {
+    const { askReset, email } = setup({ accounts: DANI });
+    allPassed(await askTimes(5, askReset));
+
+    const response = await askReset(EMAIL, OTHER_IP);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(email.sent).toHaveLength(5);
+  });
+
+  it("Given one email with an account, when sign up codes and resets for it are asked from many IPs for one hour, then at most 10 emails go to it", async () => {
+    const { askSignUpCode, askReset, email } = setup({ accounts: DANI });
+
+    for (let i = 0; i < 14; i++) {
+      at(NOW + i * 4 * MINUTE);
+      await askSignUpCode(EMAIL, `10.5.1.${i}`);
+      await askReset(EMAIL, `10.5.2.${i}`);
+    }
+
+    // Exactly the ceiling: 5 of each purpose, neither used up by the other.
+    const notices = email.sent.filter((m) => /already have an account/i.test(m.text));
+    expect(email.sent.every((m) => m.to === EMAIL)).toBe(true);
+    expect({ all: email.sent.length, notices: notices.length }).toEqual({ all: 10, notices: 5 });
+  });
+
+  it("Given Dani's email and an unknown email, when 6 resets are asked for each, then both get the same answers: five 202, then 429 rate_limited", async () => {
+    const { askReset } = setup({ accounts: DANI });
+
+    const forDani = await askTimes(6, askReset, EMAIL);
+    const forUnknown = await askTimes(6, askReset, UNKNOWN);
+
+    expect(forDani.map((a) => a.status)).toEqual([202, 202, 202, 202, 202, 429]);
+    expect(forDani.at(-1)?.body).toMatchObject({ error: { code: "rate_limited" } });
+    expect(forUnknown).toEqual(forDani);
+  });
+
+  it("Given Dani's email and a free email, when 6 sign up codes are asked for each, then both get the same answers: five 202, then 429 rate_limited", async () => {
+    const { askSignUpCode } = setup({ accounts: DANI });
+
+    const forDani = await askTimes(6, askSignUpCode, EMAIL);
+    const forFree = await askTimes(6, askSignUpCode, UNKNOWN);
+
+    expect(forDani.map((a) => a.status)).toEqual([202, 202, 202, 202, 202, 429]);
+    expect(forDani.at(-1)?.body).toMatchObject({ error: { code: "rate_limited" } });
+    expect(forFree).toEqual(forDani);
   });
 });
 

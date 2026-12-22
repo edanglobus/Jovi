@@ -369,12 +369,15 @@ export type NewEmailCode = Pick<
   "purpose" | "addressHmac" | "ipHmac" | "codeHmac" | "createdAt" | "expiresAt" | "userId"
 >;
 
-/** Requests from this IP and for this address in the last hour, and for everyone today (UTC). */
+/**
+ * Requests in the last hour from this IP (every purpose) and for this address (one purpose), and
+ * for everyone today (UTC, every purpose).
+ */
 export interface EmailSendCounts {
   byIp: number;
   byAddress: number;
   today: number;
-  /** The address's newest request of any purpose, for the resend wait. */
+  /** The address's newest request of the purpose, for the resend wait. */
   lastToAddressAt: Date | null;
 }
 
@@ -382,6 +385,7 @@ export interface EmailSendCounts {
 export interface EmailSendTx {
   deleteOld(before: Date): Promise<void>;
   counts(input: {
+    purpose: EmailCodePurpose;
     addressHmac: string;
     ipHmac: string;
     hourAgo: Date;

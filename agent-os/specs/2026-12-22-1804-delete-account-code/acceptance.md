@@ -13,7 +13,7 @@ function lines pgTAP `supabase/tests/delete_my_account.sql`.
 - [x] Given the account deletion email, when it is read, then it says never to share the code and that a business where she is the only owner closes too
 - [x] Given Dani asked for a code, when the database is read, then the row has purpose account_delete, her user id and only HMACs of the address, IP and code
 - [x] Given Dani asked for a code less than 30 seconds ago, when she asks again, then she gets 429 resend_too_soon and no email goes out
-- [x] Given 5 codes of any purpose went to Dani's address in the last hour, when she asks for an account deletion code, then she gets 429 rate_limited and no email goes out
+- [x] Given 5 codes of any purpose went to Dani's address in the last hour, when she asks for an account deletion code, then she gets 429 rate_limited and no email goes out (changed by B411, `../2026-12-22-2104-email-code-caps/`: only her 5 deletion codes refuse it)
 - [x] Given the email vendor fails, when Dani asks for a code, then she gets 503 email_unavailable
 - [x] Given Dani owes $40, when she asks for an account deletion code, then she still gets 202
 
