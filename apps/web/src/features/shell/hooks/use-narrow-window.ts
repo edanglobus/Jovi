@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** From this width in px up the window is wide; the v4 jobs table changes here too. */
+/** From this width in px up the window is wide; the v4 design of the jobs table changes here too. */
 const WIDE_FROM = 900;
 const WIDE_QUERY = `(min-width: ${WIDE_FROM}px)`;
 

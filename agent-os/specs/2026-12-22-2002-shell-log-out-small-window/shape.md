@@ -64,4 +64,10 @@ Sources, named on each acceptance line:
 ## Out of scope
 
 - Which cookie a late answer changes (B396), tabs that share a browser (B394)
+- **A late log out answer ends the next person's session** (security review of PR 682, older than this
+  button): A presses Log out, B logs in on the same tab before A's answer lands, and B is logged out
+  too. It also happens after two presses or a 401 meanwhile. No data of A reaches B. It belongs to the same
+  order of answers as B396, which is built next and now names the page and tab session too, because
+  patching this race piece by piece brought new faults before (B390)
+- The "could not log out" alert stays until the next try or log out
 - A saved menu choice, a phone layout of the pages, switching business, the person's own name
