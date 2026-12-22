@@ -6,4 +6,6 @@
 - Props are small and typed. Variants as a union prop (`variant: "primary" | "ghost"`), like Figma
 - Components show data, they don't fetch it. Data comes from the feature's hooks
 - Each `@jovi/ui` component: one file, one export, named like Figma, a11y label support
+- New components are styled with v4 classes (`bg-bg-surface`, `rounded-card`), no `StyleSheet`; a
+  press uses `usePressScale` (`packages/ui/src/motion`)
 - Change a shared component carefully: check every screen that uses it

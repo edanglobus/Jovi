@@ -75,3 +75,49 @@ test("given style={{ padding: 4 }} in apps/web/src, when lint runs, then it warn
   assert.equal(named.status, 0, named.out);
   assert.equal(count(named.out, INLINE), 0, named.out);
 });
+
+// The phone part of the fence (B349): classes are only scanned in packages/ui.
+const PHONE_INLINE = /StyleSheet[^\n]*@jovi\/ui|@jovi\/ui[^\n]*StyleSheet/g;
+const PHONE_CLASS = /class[^\n]*only[^\n]*packages\/ui/gi;
+const times = (out, pattern) => [...out.matchAll(pattern)].length;
+
+test("given style={{ padding: 4 }} in apps/mobile/src, when lint runs, then it warns (exit 0) and says to use StyleSheet or a @jovi/ui component; style={styles.x} does not warn", () => {
+  const inline = lint(
+    "apps/mobile/src",
+    "export const Box = () => <View style={{ padding: 4 }} />;\n",
+  );
+  const named = lint("apps/mobile/src", "export const Box = () => <View style={styles.x} />;\n");
+
+  assert.equal(inline.status, 0, inline.out);
+  assert.equal(times(inline.out, PHONE_INLINE), 1, inline.out);
+  assert.match(inline.out, /warn/i);
+  assert.equal(count(inline.out, INLINE), 0, `the web's message on the phone\n${inline.out}`);
+  assert.equal(named.status, 0, named.out);
+  assert.equal(times(named.out, PHONE_INLINE), 0, named.out);
+});
+
+test('given className="p-4" in apps/mobile/src, when lint runs, then it is an error that says classes work only in packages/ui; the same in packages/ui/src passes', () => {
+  const code = 'export const Box = () => <View className="p-4" />;\n';
+
+  const app = lint("apps/mobile/src", code);
+  const ui = lint("packages/ui/src", code);
+
+  assert.notEqual(app.status, 0, `lint should fail\n${app.out}`);
+  assert.equal(times(app.out, PHONE_CLASS), 1, app.out);
+  assert.equal(ui.status, 0, ui.out);
+});
+
+test("given apps/mobile/metro.config.js importing uniwind/metro, when lint runs, then it passes; the same import in apps/mobile/src still fails", () => {
+  // `import`, not `require`: Biome's noRestrictedImports does not look at `require`.
+  const code = `import { withUniwindConfig } from "uniwind/metro";
+
+export const config = withUniwindConfig({}, { cssEntryFile: "styles.css" });
+`;
+
+  const config = lint("apps/mobile", code, "metro.config.js");
+  const source = lint("apps/mobile/src", code, "fence.js");
+
+  assert.equal(config.status, 0, config.out);
+  assert.notEqual(source.status, 0, `lint should fail\n${source.out}`);
+  assert.equal(count(source.out, VENDOR), 1, source.out);
+});

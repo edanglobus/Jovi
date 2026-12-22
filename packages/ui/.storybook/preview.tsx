@@ -1,6 +1,8 @@
 import "./fonts.css";
 // The web door's stylesheet for the `Web/*` stories (utilities only, no reset: phone stories keep their look).
 import "../src/web/styles.css";
+// The phone app's stylesheet for every other story.
+import "./phone.css";
 import type { Preview } from "@storybook/react-native-web-vite";
 import { colors } from "../src/tokens";
 

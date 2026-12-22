@@ -35,6 +35,12 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   token lives only in the API's HttpOnly `__Host-` cookie (`/auth/web-session/*` on the web's own
   origin) and the access token only in memory; the box shows only with `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on`. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
   only `features/auth/supabase-auth-client.ts` imports supabase-js
+- **One session owner** (B394, B396): only `features/auth/session-owner.ts` says who is signed in and
+  writes the tab's session. A call that can answer late carries the run it was asked in, and its
+  answer is dropped once that run is over. The API keeps one cookie per session (the name holds the
+  session id), so a late `Set-Cookie` never touches the next person's
+- **`sessionStorage` flag** `jovi.web-session-left` ("1", no id, no secret): this browser may still
+  remember a session. While it is up a log out that fails keeps the person signed in to try again
 - **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
@@ -58,7 +64,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   route (`NotFoundPage`). Sidebar sections are one list, `NAV_SECTIONS` in
   `features/shell/nav.ts`, shown by action (display only). Log out sits in the user footer's menu
   (B393). Under 900 px (`useNarrowWindow`) the sidebar starts collapsed (B402): check a new toolbar
-  or sidebar control at 390 px too. A new section page swaps one
+  or sidebar control at 390 px too. Under 600 px is a phone (`usePhoneWindow`, B415): the sidebar opens
+  over the page. Phone looks of shared parts are the one media block in `features/ui/ui.css` (B416):
+  table rows become labeled lines, so give every `Column` a `header`. A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to its page
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,

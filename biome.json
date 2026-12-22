@@ -19,7 +19,8 @@
       "!**/playwright-report",
       "!apps/web/src/styles/tokens.css",
       "!packages/tokens/src/theme.css",
-      "!packages/tokens/src/tokens.ts"
+      "!packages/tokens/src/tokens.ts",
+      "!packages/ui/src/uniwind-types.d.ts"
     ]
   },
   "formatter": {
@@ -159,7 +160,7 @@
       }
     },
     {
-      "includes": ["apps/**", "!apps/*/vite.config.ts"],
+      "includes": ["apps/**", "!apps/*/vite.config.ts", "!apps/mobile/metro.config.js"],
       "linter": {
         "rules": {
           "style": {
@@ -209,6 +210,10 @@
     {
       "includes": ["apps/web/src/**"],
       "plugins": ["./scripts/lint/inline-style.grit"]
+    },
+    {
+      "includes": ["apps/mobile/src/**"],
+      "plugins": ["./scripts/lint/inline-style-phone.grit", "./scripts/lint/class-name-phone.grit"]
     }
   ]
 }

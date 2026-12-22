@@ -106,7 +106,10 @@ module "backup" {
     host            = module.supabase.session_pooler_host
     user            = "postgres.${module.supabase.project_ref}"
     password_secret = module.supabase.db_password_secret
+    read_only_user  = "jovi_backup.${module.supabase.project_ref}"
   }
+  read_only_login            = var.backup.read_only_login
+  login_password_version     = var.backup.login_password_version
   supabase_url               = module.supabase.api_url
   supabase_secret_key_secret = module.secrets.ids["supabase-secret-key"]
   code_repository            = var.backup.code_repository

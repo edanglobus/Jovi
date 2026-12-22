@@ -31,7 +31,7 @@ export function TableRow<Row extends { id: string }>({
     return (
       <tr style={{ background: "var(--color-surface)" }}>
         {columns.map((column) => (
-          <td key={column.key} style={cellStyle(state)}>
+          <td key={column.key} data-label={column.header} style={cellStyle(state)}>
             {column.cell(row)}
           </td>
         ))}
@@ -55,7 +55,7 @@ export function TableRow<Row extends { id: string }>({
       }}
     >
       {columns.map((column) => (
-        <td key={column.key} style={cellStyle(state)}>
+        <td key={column.key} data-label={column.header} style={cellStyle(state)}>
           {column.cell(row)}
         </td>
       ))}
@@ -65,6 +65,7 @@ export function TableRow<Row extends { id: string }>({
 
 /**
  * A header row and one row per item; with onSelect, a click or Enter on a row selects it.
+ * On a phone each row is a block, one labeled line per column (`ui.css`, B416).
  * `canSelect` leaves some rows read only (Team: those who manage and invites).
  */
 export function Table<Row extends { id: string }>({
@@ -82,6 +83,7 @@ export function Table<Row extends { id: string }>({
 }) {
   return (
     <table
+      data-phone-rows=""
       style={{
         inlineSize: "100%",
         borderCollapse: "collapse",

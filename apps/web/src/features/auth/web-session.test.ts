@@ -264,6 +264,7 @@ describe("remembered session on the web", () => {
     expect(ends).toHaveLength(1);
     expect(ends[0]?.method).toBe("POST");
     expect(ends[0]?.headers.get(WEB_SESSION_HEADER)).toBe("1");
+    expect(ends[0]?.body).toEqual({ userId: "user-1" });
     expect(auth.pageFor(sessionStore.state())).toBe("log_in");
     expect(await sessionStore.accessToken()).toBeNull();
   });
@@ -299,7 +300,7 @@ describe("remembered session on the web", () => {
     expect(auth.pageFor(sessionStore.state())).toBe("owner");
   });
 
-  it("Given a remembered session, when the API answers 401 and that one refresh answers 422 (ended), then endWebSession is called and the log in page shows; no second refresh is tried", async () => {
+  it("Given a remembered session, when the API answers 401 and that one refresh answers 422 (ended), then the log in page shows and endWebSession is not called (B394: it could end a newer log in of the same person); no second refresh is tried", async () => {
     const { api, auth, sessionStore, webCalls } = await rememberedLogIn(
       { refresh: [422, 200] },
       () => 401,
@@ -310,7 +311,7 @@ describe("remembered session on the web", () => {
     await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("log_in"));
     const paths = webCalls().map((call) => call.path);
     expect(paths.filter((path) => path === "/auth/web-session/refresh")).toHaveLength(1);
-    expect(paths.filter((path) => path === "/auth/web-session/log-out")).toHaveLength(1);
+    expect(paths.filter((path) => path === "/auth/web-session/log-out")).toEqual([]);
   });
 
   it("Given a remembered session, when the API answers 401 and that one refresh fails (503 or network), then the original 401 is answered, the session is kept and endWebSession is not called", async () => {

@@ -8,3 +8,75 @@
     opacity: 0.5;
   }
 }
+
+/* A phone (B416; the same 600 px as `usePhoneWindow` and PageHeader). `!important` beats the
+   inline styles of the parts it changes. */
+@media (width < 600px) {
+  /* The browser's own 8 px frame around the page. */
+  body {
+    margin: 0;
+  }
+
+  /* iPhone Safari zooms into the page when a focused field is smaller than 16 px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* A header button sits at the start there (PageHeader), so its menu opens from the start. */
+  [data-header-menu] {
+    inset-inline: 0 auto !important;
+  }
+
+  /* Table rows as blocks: one line per column, its header as the label. */
+  [data-phone-rows],
+  [data-phone-rows] tbody,
+  [data-phone-rows] tbody tr {
+    display: block;
+  }
+
+  /* Still there for screen readers. */
+  [data-phone-rows] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-phone-rows] tbody tr {
+    padding: var(--space-md) var(--space-lg);
+    border-block-end: 1px solid var(--color-separator);
+  }
+
+  [data-phone-rows] td {
+    display: grid;
+    grid-template-columns: minmax(auto, 40%) minmax(0, 1fr);
+    gap: 0 var(--space-md);
+    padding: var(--space-xs) 0 !important;
+    border: none !important;
+    text-align: end !important;
+  }
+
+  [data-phone-rows] td::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1;
+    color: var(--color-ink-muted);
+    text-align: start;
+  }
+
+  [data-phone-rows] td > * {
+    grid-column: 2;
+    justify-self: end;
+    min-inline-size: 0;
+    max-inline-size: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+
+  [data-phone-rows] td:empty {
+    display: none;
+  }
+}

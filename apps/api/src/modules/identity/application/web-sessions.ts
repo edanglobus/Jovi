@@ -1,6 +1,8 @@
 // Web "Stay logged in for 30 days" (B118, spec 2026-12-15-0135-web-stay-logged-in). Order
 // matters: nothing is used up before a step that can fail without harm, and once a refresh token
 // is rotated every path sets the new one in the cookie or ends the session on purpose.
+// A cookie per session (B394, B396, spec 2026-12-22-2004-web-session-order): the last log in is the
+// browser's one remembered session. Older ones are ended, never fallen back to.
 import type { WebAccess } from "@jovi/shared";
 import { z } from "zod";
 import { AppError } from "../../../platform/errors";
@@ -10,16 +12,33 @@ import type { LoginSessions, WebSessionStore } from "./ports";
 /** Cookie life after a failure that follows a rotation: enough for the web's retry. */
 export const RETRY_COOKIE_SECONDS = 60 * 60;
 
-/** What the route does with the cookie: set this token for this long, or clear it. */
-export type CookieChange = { token: string; maxAgeSeconds: number } | "clear";
+/** Sessions one request may touch, so a browser full of planted cookies costs little. */
+const MOST_SESSIONS = 5;
 
-export type WebSessionResult =
-  | { kind: "signed_in"; access: WebAccess; cookie: CookieChange }
-  /** 422 session_invalid. `cookie` absent: leave it alone. */
-  | { kind: "ended"; cookie?: CookieChange }
-  | { kind: "logged_out"; cookie: CookieChange }
-  /** Failed after the token was rotated: set the new cookie, then answer the error. */
-  | { kind: "failed"; error: unknown; cookie: CookieChange };
+/** A session's cookie as sent. All but the token only pick and sort: nothing here is trusted. */
+export interface RememberedCookie {
+  sessionId: string;
+  userId: string;
+  /** Log in + 30 days, in ms: a later log in has a later end. */
+  endsAt: number;
+  token: string;
+}
+
+/** What the route does with one session's cookie: keep this in it for this long, or clear it. */
+export interface CookieChange {
+  sessionId: string;
+  keep?: { endsAt: number; userId: string; token: string; maxAgeSeconds: number };
+}
+
+/** A cookie not named in `cookies` is left alone. */
+export type WebSessionResult = { cookies: CookieChange[] } & (
+  | { kind: "signed_in"; access: WebAccess }
+  /** 422 session_invalid. */
+  | { kind: "ended" }
+  | { kind: "logged_out" }
+  /** Failed after a token was rotated: set the new cookie, then answer the error. */
+  | { kind: "failed"; error: unknown }
+);
 
 export interface WebSessionDeps {
   sessions: LoginSessions;
@@ -29,34 +48,78 @@ export interface WebSessionDeps {
 }
 
 const uuid = z.uuid();
-const ended = (cookie?: CookieChange): WebSessionResult =>
-  cookie ? { kind: "ended", cookie } : { kind: "ended" };
+const ended = (cookies: CookieChange[] = []): WebSessionResult => ({ kind: "ended", cookies });
+const clear = ({ sessionId }: { sessionId: string }): CookieChange => ({ sessionId });
+
+/** Whether the session Supabase answered is the one the cookie names. */
+const isOf = (cookie: RememberedCookie, answered: { sessionId: string; userId: string }) =>
+  cookie.sessionId === answered.sessionId && cookie.userId === answered.userId;
+
+type Age = Pick<RememberedCookie, "endsAt" | "sessionId">;
+/** The newest log in first; the session id splits a tie the same way each time. */
+const byNewest = (a: Age, b: Age) =>
+  b.endsAt - a.endsAt || (a.sessionId < b.sessionId ? 1 : a.sessionId > b.sessionId ? -1 : 0);
 
 export function createWebSessions(deps: WebSessionDeps) {
   const secondsUntil = (at: Date) => Math.floor((at.getTime() - deps.now()) / 1000);
+
+  const logFailure = (error: unknown, reason: string) =>
+    deps.logger.warn("web session log out failed", {
+      reason,
+      code: error instanceof AppError ? error.code : "unknown",
+    });
 
   /** Ends a rotated session nobody will hold; a failure is logged (no token) and swallowed. */
   const endQuietly = async (accessToken: string, reason: string) => {
     try {
       await deps.sessions.logOut(accessToken);
     } catch (error) {
-      deps.logger.warn("web session log out failed", {
-        reason,
-        code: error instanceof AppError ? error.code : "unknown",
-      });
+      logFailure(error, reason);
     }
   };
 
-  const retryCookie = (token: string): CookieChange => ({
-    token,
-    maxAgeSeconds: RETRY_COOKIE_SECONDS,
+  /**
+   * Ends sessions older than the one in use and clears their cookies. Best effort: the newest few
+   * reach Supabase Auth, a failure is only logged, every cookie goes.
+   */
+  const endOlder = async (older: RememberedCookie[]): Promise<CookieChange[]> => {
+    const endOne = async ({ token }: RememberedCookie) => {
+      try {
+        const rotated = await deps.sessions.refresh(token);
+        if (rotated !== "ended") await endQuietly(rotated.session.accessToken, "older_session");
+      } catch (error) {
+        logFailure(error, "older_session");
+      }
+    };
+    await Promise.all(
+      older
+        .toSorted(byNewest)
+        .slice(0, MOST_SESSIONS - 1)
+        .map(endOne),
+    );
+    return older.map(clear);
+  };
+
+  /** The rotated token goes back in its cookie for the web's retry. */
+  const keepForRetry = (cookie: RememberedCookie, token: string): CookieChange => ({
+    sessionId: cookie.sessionId,
+    keep: {
+      endsAt: cookie.endsAt,
+      userId: cookie.userId,
+      token,
+      maxAgeSeconds: RETRY_COOKIE_SECONDS,
+    },
   });
 
   return {
-    /** The bearer's session gets its 30-day cap first, then the body token is rotated. */
+    /**
+     * The bearer's session gets its 30-day cap first, then the body token is rotated. Older
+     * remembered sessions in the request end; a newer one stays.
+     */
     async start(
       caller: { userId: string; sessionId?: string | undefined },
       refreshToken: string,
+      cookies: RememberedCookie[],
     ): Promise<WebSessionResult> {
       const { userId, sessionId } = caller;
       if (!sessionId || !uuid.safeParse(sessionId).success) return ended();
@@ -73,49 +136,77 @@ export function createWebSessions(deps: WebSessionDeps) {
         await endQuietly(rotated.session.accessToken, "start_past_cap");
         return ended();
       }
-      const { accessToken, expiresAt } = rotated.session;
+      const { accessToken, expiresAt, refreshToken: token } = rotated.session;
+      const own = { sessionId, endsAt: notAfter.getTime() };
+      const older = cookies.filter(
+        (cookie) => cookie.sessionId !== sessionId && byNewest(own, cookie) < 0,
+      );
       return {
         kind: "signed_in",
         access: { accessToken, expiresAt },
-        cookie: { token: rotated.session.refreshToken, maxAgeSeconds },
+        cookies: [
+          { sessionId, keep: { endsAt: own.endsAt, userId, token, maxAgeSeconds } },
+          ...(await endOlder(older)),
+        ],
       };
     },
 
-    /** Rotates the cookie token; a session never remembered or past its cap is ended. */
-    async refresh(cookieToken: string | undefined): Promise<WebSessionResult> {
-      if (!cookieToken) return ended("clear");
-      const rotated = await deps.sessions.refresh(cookieToken);
-      if (rotated === "ended") return ended("clear");
+    /**
+     * Rotates the newest log in's token. A session never remembered, past its cap or not the one
+     * its cookie names is ended, and then no older one signs anyone in.
+     */
+    async refresh(cookies: RememberedCookie[]): Promise<WebSessionResult> {
+      const [newest, ...older] = cookies.toSorted(byNewest);
+      if (!newest) return ended();
+      const rotated = await deps.sessions.refresh(newest.token);
+      const allEnded = async () => ended([clear(newest), ...(await endOlder(older))]);
+      if (rotated === "ended") return allEnded();
+      const endAll = async (reason: string) => {
+        await endQuietly(rotated.session.accessToken, reason);
+        return allEnded();
+      };
+      const { sessionId, userId } = rotated;
+      const { accessToken, expiresAt, refreshToken: token } = rotated.session;
+      if (!isOf(newest, rotated)) return endAll("not_the_named_session");
       let notAfter: Date | null;
       try {
-        notAfter = await deps.store.endsAt(rotated.sessionId, rotated.userId);
+        notAfter = await deps.store.endsAt(sessionId, userId);
       } catch (error) {
-        return { kind: "failed", error, cookie: retryCookie(rotated.session.refreshToken) };
+        const kept = keepForRetry(newest, token);
+        return { kind: "failed", error, cookies: [kept, ...(await endOlder(older))] };
       }
-      const maxAgeSeconds = notAfter ? secondsUntil(notAfter) : 0;
-      if (maxAgeSeconds <= 0) {
-        await endQuietly(rotated.session.accessToken, notAfter ? "past_cap" : "never_remembered");
-        return ended("clear");
-      }
-      const { accessToken, expiresAt } = rotated.session;
+      if (!notAfter) return endAll("never_remembered");
+      const maxAgeSeconds = secondsUntil(notAfter);
+      // A cookie that claims a later end than the database's was planted to win.
+      if (maxAgeSeconds <= 0 || newest.endsAt > notAfter.getTime()) return endAll("past_cap");
+      const keep = { endsAt: notAfter.getTime(), userId, token, maxAgeSeconds };
       return {
         kind: "signed_in",
         access: { accessToken, expiresAt },
-        cookie: { token: rotated.session.refreshToken, maxAgeSeconds },
+        cookies: [{ sessionId, keep }, ...(await endOlder(older))],
       };
     },
 
-    /** Rotates once for a fresh access token, then ends that session through Supabase Auth. */
-    async logOut(cookieToken: string | undefined): Promise<WebSessionResult> {
-      if (!cookieToken) return { kind: "logged_out", cookie: "clear" };
-      const rotated = await deps.sessions.refresh(cookieToken);
-      if (rotated === "ended") return { kind: "logged_out", cookie: "clear" };
-      try {
-        await deps.sessions.logOut(rotated.session.accessToken);
-      } catch (error) {
-        return { kind: "failed", error, cookie: retryCookie(rotated.session.refreshToken) };
+    /**
+     * Ends this person's sessions and the ones older than their newest; a newer one of someone else
+     * stays. `userId` only picks among the caller's own cookies.
+     */
+    async logOut(cookies: RememberedCookie[], userId: string): Promise<WebSessionResult> {
+      const sorted = cookies.toSorted(byNewest);
+      const at = sorted.findIndex((cookie) => cookie.userId === userId);
+      const [newest, ...older] = at < 0 ? [] : sorted.slice(at);
+      if (!newest) return { kind: "logged_out", cookies: [] };
+      const rotated = await deps.sessions.refresh(newest.token);
+      if (rotated !== "ended") {
+        const { accessToken, refreshToken } = rotated.session;
+        try {
+          await deps.sessions.logOut(accessToken);
+        } catch (error) {
+          const kept = keepForRetry(newest, refreshToken);
+          return { kind: "failed", error, cookies: [kept, ...(await endOlder(older))] };
+        }
       }
-      return { kind: "logged_out", cookie: "clear" };
+      return { kind: "logged_out", cookies: [clear(newest), ...(await endOlder(older))] };
     },
   };
 }

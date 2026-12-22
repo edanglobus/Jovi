@@ -337,7 +337,7 @@ describe("Small windows (B402)", () => {
   );
 
   it('Given a window under 900 px, when "Expand sidebar" is pressed, then the labels show; "Collapse sidebar" closes it again', async () => {
-    await openShell(390);
+    await openShell(700);
 
     await pressButton("Expand sidebar");
     const expanded = sidebar();
@@ -348,7 +348,7 @@ describe("Small windows (B402)", () => {
   });
 
   it("Given the menu opened on a window under 900 px, when an item is picked, then the menu closes", async () => {
-    await openShell(390);
+    await openShell(700);
     await pressButton("Expand sidebar");
 
     await pickItem("/jobs");
@@ -409,7 +409,7 @@ describe("Small windows (B402)", () => {
   });
 
   it("Given a window under 900 px, when New job is pressed, then the New job drawer opens", async () => {
-    await openShell(390);
+    await openShell(700);
     // Closed, so the menu does not cover the button (happy-dom has no layout to show it).
     const before = sidebar();
 
@@ -429,5 +429,111 @@ describe("Permissions", () => {
 
     expect(linkTo("/settings")).toBeNull();
     expect(menuItems().map(words)).toEqual(["Log out"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2010-web-on-phones (B415).
+describe("The menu on a phone (B415)", () => {
+  const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  const openMenu = () => press(buttonNamed(main(), "Open menu"), "Open menu");
+
+  it('Given a phone, when the shell opens, then no sidebar shows and the toolbar has "Open menu", New job and the bell', async () => {
+    await openShell(599);
+
+    expect(nav()).toBeNull();
+    for (const name of ["Open menu", "New job", "Notifications"]) {
+      expect(buttonNamed(main(), name), name).toBeDefined();
+    }
+  });
+
+  it('Given a phone, when "Open menu" is pressed, then the whole menu with labels shows in a dialog over the page', async () => {
+    await openShell(390);
+
+    await openMenu();
+
+    expect(sheet()?.contains(nav())).toBe(true);
+    expect(main()?.contains(nav())).toBe(false);
+    expect(words(linkTo("/jobs"))).toBe("Jobs");
+    expect(words(linkTo("/settings"))).toBe("Settings");
+    expect(words(nav())).toContain(BUSINESS);
+  });
+
+  it('Given the open menu on a phone, when "Close menu" is pressed, then it closes', async () => {
+    await openShell(390);
+    await openMenu();
+
+    await pressButton("Close menu");
+
+    expect(nav()).toBeNull();
+  });
+
+  it("Given the open menu on a phone, when Escape is pressed, then it closes", async () => {
+    await openShell(390);
+    await openMenu();
+
+    await act(async () => {
+      sheet()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await settle();
+
+    expect(nav()).toBeNull();
+  });
+
+  it("Given the open menu on a phone, when an item is picked, then the page changes and the menu closes", async () => {
+    await openShell(390);
+    await openMenu();
+
+    await pickItem("/jobs");
+
+    expect(shownPage()).toBe("Page /jobs");
+    expect(nav()).toBeNull();
+  });
+
+  it('Given the open menu on a phone, when "Log out" is picked in the account menu, then the log out runs once', async () => {
+    auth.logOut = async () => false;
+    await openShell(390);
+    await openMenu();
+
+    await pickLogOut();
+
+    expect(auth.tries).toBe(1);
+    // The failure shows on the page, so the menu must not cover it.
+    expect(nav()).toBeNull();
+    expect(alertText()).toContain(LOG_OUT_FAILED);
+  });
+
+  it("Given the open menu on a phone, when the window grows to 600 px or more, then the dialog is gone and the icon strip shows", async () => {
+    const { resize } = await openShell(599);
+    await openMenu();
+
+    await resize(600);
+
+    expect(sheet()).toBeNull();
+    expect(sidebar()).toEqual(CLOSED);
+  });
+
+  it('Given a window of 600 to 899 px, then the icon strip shows and there is no "Open menu"', async () => {
+    await openShell(600);
+
+    expect(sidebar()).toEqual(CLOSED);
+    expect(buttonNamed(main(), "Open menu")).toBeUndefined();
+  });
+
+  it("Given a phone, when New job is pressed, then the New job drawer opens", async () => {
+    await openShell(390);
+
+    await press(buttonNamed(main(), "New job"), "New job");
+
+    expect(words(sheet())).toContain("New job");
+  });
+
+  it("Given a person whose business gives only `job.view_all`, when the menu opens on a phone, then Settings is not in it", async () => {
+    auth.actions = ["job.view_all"];
+    await openShell(390);
+
+    await openMenu();
+
+    expect(linkTo("/jobs")).not.toBeNull();
+    expect(linkTo("/settings")).toBeNull();
   });
 });

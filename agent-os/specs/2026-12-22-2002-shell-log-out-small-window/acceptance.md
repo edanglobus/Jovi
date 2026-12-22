@@ -23,6 +23,8 @@ Each line becomes one test with the same words. Tests: `apps/web/src/features/sh
 
 ## Small windows (B402)
 
+Since B415 a window under 600 px has no icon strip, so these lines hold from 600 to 899 px.
+
 - [x] Given a window under 900 px, when the shell opens, then the menu is closed: icons only, the
       button says "Expand sidebar", and New job and the bell show in the toolbar (B402)
 - [x] Given a window of 900 px or more, when the shell opens, then the menu is open, as before

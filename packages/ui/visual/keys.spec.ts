@@ -81,6 +81,24 @@ test("web-drawer keys: Escape closes, Tab stays inside, focus returns to the tri
   await expect(trigger).toBeFocused();
 });
 
+test("web-navsheet keys: Escape closes, Tab stays inside, focus returns to the trigger", async ({
+  page,
+}) => {
+  await open(page, "web-navsheet--from-a-trigger");
+  const trigger = page.getByRole("button", { name: "Open menu" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Menu" });
+  await expect(sheet).toBeVisible();
+  for (let i = 0; i < 5; i += 1) {
+    await page.keyboard.press("Tab");
+    await expect(sheet.locator(":focus")).toHaveCount(1);
+  }
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("web-menu keys: Enter opens on the first item, arrows move, Escape closes and returns focus", async ({
   page,
 }) => {
