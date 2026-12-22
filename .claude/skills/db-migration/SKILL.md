@@ -8,7 +8,7 @@ description: Use when adding or changing database tables, RLS policies, triggers
 
 1. `supabase migration new <short_name>` (never edit a migration that is on main)
 2. Tables go in the module's schema. Required columns: `id uuid primary key default
-   gen_random_uuid()`, `business_id uuid not null`, `created_at`, `updated_at`, `deleted_at`
+   platform.uuid_v7()`, `business_id uuid not null`, `created_at`, `updated_at`, `deleted_at`
 3. `alter table ... enable row level security` and policies keyed by
    `business_id = any ((select platform.my_business_ids())::uuid[])`, actions by
    `platform.can(business_id, key)` (the row's business, ADR 0010).
