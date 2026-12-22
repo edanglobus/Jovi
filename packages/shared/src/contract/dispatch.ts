@@ -159,6 +159,21 @@ export const phonePointSchema = z.object({
   lng: z.number().min(-180).max(180),
 });
 
+/** B376: the offers on top of a tech's Today. */
+export const listMyOffers = defineRoute({
+  id: "listMyOffers",
+  method: "get",
+  path: "/v1/my-offers",
+  tag: "dispatch",
+  summary:
+    "Your own open offers, newest sent first, across every business where you can accept jobs. Same fields as getOffer",
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads across the caller's businesses; the database keeps only businesses where the caller holds job.accept, checked live, and only offers sent to them",
+  response: { status: 200, schema: z.object({ offers: z.array(offerViewSchema) }) },
+  errors: [],
+});
+
 export const measureOfferDistance = defineRoute({
   id: "measureOfferDistance",
   method: "post",
@@ -421,6 +436,7 @@ export const dispatchRoutes = [
   sendOffers,
   assignJob,
   getOffer,
+  listMyOffers,
   measureOfferDistance,
   acceptOffer,
   declineOffer,

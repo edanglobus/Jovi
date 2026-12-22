@@ -5,6 +5,7 @@ import {
   assignJob,
   declineOffer,
   getOffer,
+  listMyOffers,
   listUnavailableTechs,
   measureOfferDistance,
   offerViewSchema,
@@ -112,5 +113,18 @@ describe("sendOffers contract (B309)", () => {
     expect(description).toMatch(/new push/);
     expect(description).toMatch(/unless it was sent less than 1 minute ago/);
     expect(sameRoutes).toEqual([sendOffers]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1805-open-offers (B376)
+describe("listMyOffers contract", () => {
+  it("given the contract, when listMyOffers is read, then it is a GET for any signed-in person that answers the getOffer view", () => {
+    expect([listMyOffers.method, listMyOffers.path, listMyOffers.access]).toEqual([
+      "get",
+      "/v1/my-offers",
+      "signed_in",
+    ]);
+    expect(listMyOffers.response.schema.shape.offers.element).toBe(offerViewSchema);
+    expect(apiRoutes).toContain(listMyOffers);
   });
 });

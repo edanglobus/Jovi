@@ -19,7 +19,14 @@ import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
 import { getAvailability, listUnavailableTechs, setAvailability } from "./application/availability";
 import { handBackJob } from "./application/hand-back";
 import { measureOfferDistance } from "./application/measure-distance";
-import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./application/offers";
+import {
+  acceptOffer,
+  assignJob,
+  declineOffer,
+  getOffer,
+  listMyOffers,
+  sendOffers,
+} from "./application/offers";
 import { pullBackJob } from "./application/pull-back";
 import { takeBackJob } from "./application/take-back";
 
@@ -44,6 +51,7 @@ export function createDispatchModule(deps: {
     sendOffers: sendOffers({ offers, outbox: deps.outbox }),
     assignJob: assignJob({ offers, outbox: deps.outbox }),
     getOffer: getOffer({ offers }),
+    listMyOffers: listMyOffers({ offers }),
     measureOfferDistance: measureOfferDistance({ offers }),
     acceptOffer: acceptOffer({ offers, outbox: deps.outbox }),
     declineOffer: declineOffer({ offers }),

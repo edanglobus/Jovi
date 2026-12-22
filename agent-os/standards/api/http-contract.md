@@ -79,6 +79,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 
 - Query `?limit=` (1-100, default 25) and `?cursor=` (`pageQuerySchema`), answer
   `{ items, nextCursor }` (`pageOf(item)`), `nextCursor: null` on the last page. No page numbers
+- A list that is always a handful (open offers) may answer without a cursor when `shape.md` says why
 - Filters are plain query fields (`?status=open&techId=`). A list filter is one comma-separated value
   (`?status=open,closed`), never a repeated key (only the first is read); sort with `?sort=createdAt` / `-createdAt`
 - A search whose text can be personal (phone, name) is `POST /v1/<things>/search` with the

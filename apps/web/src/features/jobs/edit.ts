@@ -218,6 +218,7 @@ export function editBusyText(input: {
     overlapMinutes: Math.round(overlap),
     freeFrom: null,
     freeUntil: null,
+    jobsThatDay: 0, // busyText does not read it
     clashes: busy.map((one) => ({ jobId: one.id, start: one.start, minutes: one.minutes })),
   };
   const { title, body } = busyText({

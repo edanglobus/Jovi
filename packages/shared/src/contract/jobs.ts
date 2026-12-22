@@ -1272,6 +1272,12 @@ export const freeTechSchema = z.object({
     .datetime()
     .nullable()
     .describe("UTC. Earliest start of the tech's jobs that day, after the job's start"),
+  jobsThatDay: z
+    .int()
+    .min(0)
+    .describe(
+      "Jobs the tech holds or closed in this business on the job's day, in its time zone, this job too when they hold it. Canceled jobs don't count",
+    ),
   /** Same ids assign answers in 409 tech_busy; ordered by start. */
   clashes: z.array(techClashSchema),
 });

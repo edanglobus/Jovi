@@ -1,5 +1,6 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
-// 20261214002000, 20261214203000, 20261215010000, 20261215114000) and the event outbox (20261215065000).
+// 20261214002000, 20261214203000, 20261215010000, 20261215114000,
+// 20261222210000) and the event outbox (20261215065000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -33,31 +34,30 @@ const assignAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "not_open", "bad_tech"]) }),
 ]);
 
+const offerCard = z
+  .object({
+    job_id: z.uuid(),
+    business_id: z.uuid(),
+    job_type: z.object({ name: z.string(), icon: z.string() }),
+    urgent: z.boolean(),
+    scheduled_at: utc.nullable(),
+    sent_at: utc,
+    state: z.enum(offerStates),
+    area: z.string().nullable(),
+  })
+  .transform((o) => ({
+    jobId: o.job_id,
+    businessId: o.business_id,
+    jobType: o.job_type,
+    urgent: o.urgent,
+    scheduledAt: o.scheduled_at,
+    sentAt: o.sent_at,
+    state: o.state,
+    area: o.area,
+  }));
+
 const viewAnswer = z.discriminatedUnion("outcome", [
-  z.object({
-    outcome: z.literal("found"),
-    offer: z
-      .object({
-        job_id: z.uuid(),
-        business_id: z.uuid(),
-        job_type: z.object({ name: z.string(), icon: z.string() }),
-        urgent: z.boolean(),
-        scheduled_at: utc.nullable(),
-        sent_at: utc,
-        state: z.enum(offerStates),
-        area: z.string().nullable(),
-      })
-      .transform((o) => ({
-        jobId: o.job_id,
-        businessId: o.business_id,
-        jobType: o.job_type,
-        urgent: o.urgent,
-        scheduledAt: o.scheduled_at,
-        sentAt: o.sent_at,
-        state: o.state,
-        area: o.area,
-      })),
-  }),
+  z.object({ outcome: z.literal("found"), offer: offerCard }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
@@ -116,6 +116,7 @@ export function createOffersRepo(db: Db): OffersRepo {
       ),
     view: (userId, businessId, jobId) =>
       call(userId, "dispatch.offer_view($1, $2)", [businessId, jobId], viewAnswer),
+    listOpen: (userId) => call(userId, "dispatch.my_open_offers()", [], z.array(offerCard)),
     point: (userId, businessId, jobId) =>
       call(userId, "dispatch.offer_point($1, $2)", [businessId, jobId], pointAnswer),
     accept: (userId, businessId, jobId) =>

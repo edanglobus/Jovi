@@ -630,7 +630,7 @@ describe("getFreeTechs contract", () => {
     expect(apiRoutes).toContain(getFreeTechs);
   });
 
-  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type", () => {
+  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times, jobs that day and clash job ids and times: no customer, address, phone, money or job type", () => {
     const tech = {
       id: MIKE,
       name: "Mike",
@@ -638,6 +638,7 @@ describe("getFreeTechs contract", () => {
       overlapMinutes: 30,
       freeFrom: null,
       freeUntil: null,
+      jobsThatDay: 2,
       clashes: [
         { jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60, address: "1 Main St" },
       ],
