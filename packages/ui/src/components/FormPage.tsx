@@ -36,12 +36,12 @@ export function FormPage({
   insets = { top: 0, bottom: 0 },
 }: FormPageProps) {
   return (
-    <View className="flex-1 bg-bg-surface">
+    <View className="flex-1 bg-bg-surface" style={{ paddingTop: insets.top }}>
       <KeyboardAvoidingView style={FILL} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            paddingTop: insets.top + HEADER,
+            paddingTop: HEADER,
             paddingBottom: insets.bottom + END,
           }}
         >

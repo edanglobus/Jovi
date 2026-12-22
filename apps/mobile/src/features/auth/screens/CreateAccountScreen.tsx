@@ -23,6 +23,7 @@ export function CreateAccountScreen() {
         value={account.form.email}
         onChangeText={account.change("email")}
         error={account.errors.email}
+        ltr
         keyboardType="email-address"
         textContentType="emailAddress"
         autoComplete="email"
@@ -35,11 +36,13 @@ export function CreateAccountScreen() {
         value={account.form.phone}
         onChangeText={account.change("phone")}
         error={account.errors.phone}
+        ltr
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
         autoComplete="tel"
       />
       <PasswordField
+        sending={account.sending}
         label={t("auth.signUp.password")}
         hint={t("auth.signUp.passwordHelper")}
         value={account.form.password}

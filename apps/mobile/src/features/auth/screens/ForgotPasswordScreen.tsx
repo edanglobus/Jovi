@@ -14,6 +14,7 @@ export function ForgotPasswordScreen() {
         value={forgot.name}
         onChangeText={forgot.change}
         error={forgot.error ?? undefined}
+        ltr
         keyboardType="email-address"
         textContentType="username"
         autoComplete="username"

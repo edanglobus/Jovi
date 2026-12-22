@@ -27,6 +27,7 @@ function NewPassword({ name, sentAt }: { name: string; sentAt: Date }) {
         onResend={() => void reset.resend()}
       />
       <PasswordField
+        sending={reset.busy}
         label={t("auth.newPassword.label")}
         hint={t("auth.newPassword.helper")}
         value={reset.password}

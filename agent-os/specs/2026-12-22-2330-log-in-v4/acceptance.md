@@ -53,25 +53,28 @@ Each line becomes one test with the same words, but the "Real browser" lines, ch
 ## Shared parts (`packages/ui/src/components`)
 
 - [x] Given `Input` with `hint`, then it shows and is spoken with the field; with an error too, then the error replaces it
-- [x] Given `Input` with `labelEnd` and `end`, then both show, and a screen reader meets them after the field
+- [x] Given `Input` with `labelEnd` and `end`, then both show, and `labelEnd` stands on the label's row, never over the field
 - [x] Given `PasswordInput`, when Show is pressed, then the text shows and the button says Hide; pressed again, it hides
 - [x] Given the password is shown, when the field is emptied after a wrong try, then the next one starts hidden
 - [x] Given Show (web and phone), then a screen reader hears which field it is for
 - [x] Given `TextLink`, then it is a button, or a link when asked, with a target 44 high
-- [x] Given `FormNote` with an error, then it is read out at once
+- [x] Given the password is shown, when its form is sent, then the field hides again
+- [x] Given an error in `Input` or `FormNote`, then it is read out at once, on an iPhone too
 - [x] Given `FormPage`, then the title is the one heading and back has its words
 - [x] Given `WelcomePage`, then the picture is silent, and the order is logo, title, subtitle, buttons, note
 
 ## Screens
 
-- [x] Given Welcome, then Log in is primary and Create account secondary (with the phone code flag on, as in B44)
+- [x] Given Welcome, then Log in is primary and Create account secondary (only Create account with `passwordLogin` off, as in B44)
 - [x] Given wrong details, then the log in line has the same words as the web and still never says which part was wrong
+- [x] Given wrong details, then only the password turns red, as on the web (B44 marked both fields)
+- [x] Given Log in, then "New here? Create an account" opens Create account
 - [x] Given a failed reset, then its line sits under the code, under the password, or above the button
 - [x] Given the tests of B44, B132 and B281, then they pass; only button looks and words changed here differ
 
 ## By hand
 
-- [ ] On a real iPhone and Android phone: the keyboard never covers the field or the button, VoiceOver reads Show with its field
+- [ ] On a real iPhone and Android phone: the keyboard never covers the field or the button, VoiceOver reads Show with its field and errors at once
 
 # Out of scope
 

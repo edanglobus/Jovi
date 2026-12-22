@@ -11,6 +11,7 @@ export function PhoneNumberScreen() {
       <TextField
         label={t("auth.phone.label")}
         prefix="+1"
+        ltr
         value={phone.typed}
         onChangeText={phone.change}
         error={phone.error}

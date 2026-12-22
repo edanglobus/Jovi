@@ -44,6 +44,7 @@ export function Input({
   return (
     <div className={cn("relative flex flex-col gap-1.5 font-sans", className)}>
       <label
+        id={`${inputId}-label`}
         htmlFor={inputId}
         className={cn("text-label text-text-primary", hideLabel && "sr-only")}
       >

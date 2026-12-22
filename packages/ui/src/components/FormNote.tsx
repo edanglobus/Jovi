@@ -1,5 +1,6 @@
 // Phone FormNote (design/v4/login): one line in a form that belongs to no single field.
 import { Text } from "react-native";
+import { useAnnounce } from "../use-announce";
 
 export type FormNoteProps = {
   /** `error` is red and read out at once. */
@@ -8,6 +9,7 @@ export type FormNoteProps = {
 };
 
 export function FormNote({ tone = "neutral", children }: FormNoteProps) {
+  useAnnounce(tone === "error" ? children : undefined);
   return tone === "error" ? (
     <Text
       role="alert"

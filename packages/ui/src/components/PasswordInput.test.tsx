@@ -9,8 +9,14 @@ vi.mock("react-native", async (load) =>
   (await import("../../testing/phone")).keepPhoneProps(await load<object>()),
 );
 
-const field = (value: string) => (
-  <PasswordInput label="Password" showLabel="Show" hideLabel="Hide" value={value} />
+const field = (value: string, sending = false) => (
+  <PasswordInput
+    label="Password"
+    showLabel="Show"
+    hideLabel="Hide"
+    value={value}
+    sending={sending}
+  />
 );
 
 describe("@jovi/ui PasswordInput", () => {
@@ -28,6 +34,17 @@ describe("@jovi/ui PasswordInput", () => {
 
     press(view.one("button"));
     expect(input.type).toBe("password");
+    view.done();
+  });
+
+  it("Given the password is shown, when its form is sent, then the field hides again and stays hidden", () => {
+    const view = mount(field("secret"));
+    press(view.one("button"));
+
+    view.show(field("secret", true));
+    view.show(field("secret"));
+
+    expect(view.host.querySelector("input")?.type).toBe("password");
     view.done();
   });
 

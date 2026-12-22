@@ -32,7 +32,7 @@ export function PasswordInput({ showLabel, hideLabel, id, ...props }: PasswordIn
       end={
         <TextLink
           aria-controls={inputId}
-          aria-label={`${word}, ${props.label}`}
+          aria-describedby={`${inputId}-label`}
           onClick={() => setShown(!shown)}
         >
           {word}

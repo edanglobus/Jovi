@@ -1,6 +1,7 @@
 import { Button, FormNote, Input, TextLink } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { type ComponentRef, useRef } from "react";
+import { StyleSheet, type TextInput, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { PasswordField } from "../components/form-parts";
@@ -11,6 +12,7 @@ import { useLogIn } from "../hooks/use-log-in";
 export function LogInScreen() {
   const router = useRouter();
   const { view, change, submit } = useLogIn();
+  const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
   const [name, password] = view.fields;
   if (!name || !password) return null;
   // Wrong details: the line sits under the password and still never says which part was wrong.
@@ -22,6 +24,7 @@ export function LogInScreen() {
         value={name.value}
         onChangeText={(value) => change("name", value)}
         error={name.error ?? undefined}
+        ltr
         keyboardType="email-address"
         textContentType="username"
         autoComplete="username"
@@ -29,8 +32,12 @@ export function LogInScreen() {
         autoCorrect={false}
         autoFocus
         returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordField.current?.focus()}
       />
       <PasswordField
+        ref={passwordField}
+        sending={view.button.sending}
         label={password.label}
         value={password.value}
         onChangeText={(value) => change("password", value)}

@@ -5,6 +5,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
 import type { IconName } from "../icons/names";
 import type { NativeProps } from "../native-props";
+import { useAnnounce } from "../use-announce";
 import { Icon } from "./Icon";
 
 export type InputProps = Omit<
@@ -18,18 +19,22 @@ export type InputProps = Omit<
   icon?: IconName;
   /** A short line under the field; an error takes its place. */
   hint?: string;
-  /** Across from the label, e.g. a "Forgot password?" link. A screen reader meets it after the field. */
+  /** Across from the label, e.g. a "Forgot password?" link. It goes under the label when large text leaves no room. */
   labelEnd?: ReactNode;
   /** Inside the field at the end, e.g. Show. */
   end?: ReactNode;
   /** Error text under the field; the line turns red. */
   error?: string;
   disabled?: boolean;
+  /** Emails, phones and passwords read left to right in every language. */
+  ltr?: boolean;
   /** Layout only (margin, flex), on the whole field. */
   style?: StyleProp<ViewStyle>;
 };
 
 const { text, fg } = tokens.color.semantic;
+
+const LTR = { direction: "ltr" } as const;
 
 function lineOf(error: string | undefined, focused: boolean) {
   if (error) return "border-status-danger";
@@ -45,6 +50,7 @@ export function Input({
   end,
   error,
   disabled = false,
+  ltr = false,
   style,
   accessibilityHint,
   onFocus,
@@ -52,17 +58,22 @@ export function Input({
   ...props
 }: InputProps) {
   const [focused, setFocused] = useState(false);
+  useAnnounce(error);
   // React Native has no link from a field to its line, so the spoken hint says it.
   const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
   return (
     <View style={style} className="gap-1.5">
       {/* The field says its label itself. */}
       {hideLabel ? null : (
-        <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
-          {label}
-        </Text>
+        <View className="flex-row flex-wrap justify-between gap-x-4">
+          <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+            {label}
+          </Text>
+          {labelEnd}
+        </View>
       )}
       <View
+        style={ltr ? LTR : undefined}
         className={`min-h-12 flex-row rounded-card border bg-bg-surface ${lineOf(error, focused)} ${disabled ? "opacity-50" : "opacity-100"}`}
       >
         {icon ? (
@@ -90,7 +101,6 @@ export function Input({
         />
         {end !== undefined ? <View className="self-center pe-4">{end}</View> : null}
       </View>
-      {labelEnd !== undefined ? <View className="absolute end-0 top-0">{labelEnd}</View> : null}
       <InputLine hint={hint} error={error} />
     </View>
   );
@@ -102,7 +112,7 @@ type InputLineProps = { [Key in "hint" | "error"]: string | undefined };
 function InputLine({ hint, error }: InputLineProps) {
   if (error) {
     return (
-      <Text aria-live="polite" className="font-sans text-caption text-status-danger">
+      <Text role="alert" aria-live="polite" className="font-sans text-caption text-status-danger">
         {error}
       </Text>
     );

@@ -84,13 +84,13 @@ describe("@jovi/ui Input", () => {
     view.done();
   });
 
-  it("Given labelEnd and end, then both show, and a screen reader meets the field before labelEnd", () => {
+  it("Given labelEnd and end, then both show, and labelEnd stands on the label's row, never over the field", () => {
     const view = mount(<Input label="Password" labelEnd={<b>{FORGOT}</b>} end={<i>{SHOW}</i>} />);
     const forgot = textElement(view.host, FORGOT);
 
     const order = field(view.host).compareDocumentPosition(forgot);
 
-    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(view.host.textContent).toContain(SHOW);
     view.done();
   });
