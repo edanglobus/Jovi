@@ -19,7 +19,8 @@
       "!**/playwright-report",
       "!apps/web/src/styles/tokens.css",
       "!packages/tokens/src/theme.css",
-      "!packages/tokens/src/tokens.ts"
+      "!packages/tokens/src/tokens.ts",
+      "!packages/ui/src/uniwind-types.d.ts"
     ]
   },
   "formatter": {
@@ -149,6 +150,19 @@
       "plugins": ["./scripts/lint/rtl-start-end.grit"]
     },
     {
+      "includes": ["packages/ui/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": {
+              "level": "error",
+              "options": { "skip": ["Badge", "Button"] }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/web/**"],
       "linter": {
         "rules": {
@@ -159,7 +173,7 @@
       }
     },
     {
-      "includes": ["apps/**", "!apps/*/vite.config.ts"],
+      "includes": ["apps/**", "!apps/*/vite.config.ts", "!apps/mobile/metro.config.js"],
       "linter": {
         "rules": {
           "style": {
@@ -191,7 +205,10 @@
                       "tailwindcss/**",
                       "tailwind-merge",
                       "clsx",
-                      "class-variance-authority"
+                      "class-variance-authority",
+                      "expo-haptics",
+                      "react-native-reanimated",
+                      "react-native-worklets"
                     ],
                     "message": "Vendor UI stays inside packages/ui (ADR 0022): use @jovi/ui or @jovi/ui/web."
                   }
@@ -209,6 +226,10 @@
     {
       "includes": ["apps/web/src/**"],
       "plugins": ["./scripts/lint/inline-style.grit"]
+    },
+    {
+      "includes": ["apps/mobile/src/**"],
+      "plugins": ["./scripts/lint/inline-style-phone.grit", "./scripts/lint/class-name-phone.grit"]
     }
   ]
 }

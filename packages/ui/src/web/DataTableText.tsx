@@ -12,13 +12,14 @@ export type DataTableTextProps = {
 
 const TONES = { error: "text-status-danger", warning: "text-status-warning" };
 
+/** Each line stays on one line, cut with "…". */
 export function DataTableText({ top, bottom, tone, muted }: DataTableTextProps) {
   const toned = tone && TONES[tone];
   return (
-    <span className="flex flex-col font-sans tabular-nums">
+    <span className="flex min-w-0 flex-col font-sans tabular-nums">
       <span
         className={cn(
-          "text-body-small",
+          "truncate text-body-small",
           muted ? "font-[400] text-text-tertiary" : "font-[500] text-text-primary",
           bottom === undefined && toned,
         )}
@@ -26,7 +27,7 @@ export function DataTableText({ top, bottom, tone, muted }: DataTableTextProps) 
         {top}
       </span>
       {bottom === undefined ? null : (
-        <span className={cn("text-[13px] font-[400] leading-5 text-text-tertiary", toned)}>
+        <span className={cn("truncate text-[13px] font-[400] leading-5 text-text-tertiary", toned)}>
           {bottom}
         </span>
       )}

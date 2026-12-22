@@ -1,6 +1,14 @@
 // History & Export / History (design owner-companion-history-and-export and its states): one card
 // per year, then its months newest first with the settlement pill; a month opens Month detail.
-import { Button, colors, IconButton, Notice, radius, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  IconButton,
+  Notice,
+  radius,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Fragment } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";

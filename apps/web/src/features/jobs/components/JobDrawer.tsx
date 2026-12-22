@@ -34,11 +34,19 @@ import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line, pairLine } from "./cards";
 import { EditJobDrawer } from "./EditJob";
-import { UrgentMark } from "./JobsTable";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
 import { PhotoOverlay } from "./PhotoOverlay";
 import { ResendDrawer } from "./ResendTechs";
 import { ShareChangeCard, ShareFooter, ShareMoneyCard } from "./ShareCards";
+
+/** The urgent mark beside the status pill. */
+function UrgentMark() {
+  return (
+    <span style={{ ...text("caption"), color: "var(--color-danger)", whiteSpace: "nowrap" }}>
+      {t("jobs.urgent")}
+    </span>
+  );
+}
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (

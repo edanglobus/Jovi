@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, revise, and the customer's decision). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, revise, and the customer's decision, by link or marked by hand). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -42,6 +42,7 @@ import { editJobType } from "./application/edit-job-type";
 import {
   createEstimate,
   decideEstimate,
+  decideEstimateByHand,
   editEstimate,
   getEstimate,
   getJobEstimate,
@@ -129,6 +130,7 @@ export function createJobsModule(deps: {
     editEstimate: editEstimate({ estimates }),
     sendEstimate: sendEstimate({ estimates, outbox: deps.outbox }),
     reviseEstimate: reviseEstimate({ estimates }),
+    decideEstimateByHand: decideEstimateByHand({ estimates, outbox: deps.outbox }),
     /** For the approve page (B333): the customer's decision, with no caller. */
     decideEstimate: decideEstimate({ estimates, outbox: deps.outbox }),
     rateLimits: deps.rateLimits,

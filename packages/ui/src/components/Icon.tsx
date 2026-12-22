@@ -15,6 +15,7 @@ import Ellipsis from "lucide-react-native/icons/ellipsis";
 import House from "lucide-react-native/icons/house";
 import Info from "lucide-react-native/icons/info";
 import List from "lucide-react-native/icons/list";
+import Menu from "lucide-react-native/icons/menu";
 import Minus from "lucide-react-native/icons/minus";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
@@ -61,6 +62,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   undo: Undo2,
   more: Ellipsis,
   briefcase: Briefcase,
+  menu: Menu,
 };
 
 const MIRROR = { transform: [{ scaleX: -1 }] };

@@ -1,0 +1,3 @@
+/* The phone stories' styles: the app's own stylesheet, plus the classes the foundations stories use. */
+@import "../src/styles.css";
+@source "../src/foundations/*.stories.tsx";

@@ -9,10 +9,10 @@ import {
   getJobClosePhoto,
   getJobDetail,
   HELD_READ_MS,
-  type JobSearch,
+  type JobsTableSearch,
   listJobTypes,
   previewJobPercent,
-  searchJobs,
+  searchJobsTable,
   sendOffers,
   setJobPercent,
   valueOrThrow,
@@ -20,9 +20,9 @@ import {
 import { getApi } from "../../api";
 import { cancelInput } from "./cancel";
 
-/** One page of the search (POST, so the search text stays out of URLs and logs). */
-export const readJobs = async (body: JobSearch) =>
-  valueOrThrow(await getApi().call(searchJobs, { body }));
+/** One page of the table (POST, so the search text stays out of URLs and logs). */
+export const readJobs = async (body: JobsTableSearch) =>
+  valueOrThrow(await getApi().call(searchJobsTable, { body }));
 
 /** The business's live job types: the drill chip names its job type (B266). */
 export const readJobTypes = async (businessId: string) =>

@@ -1,6 +1,6 @@
 // Permissions / Location / Prompt and Location / Denied (design new-account-access-and-roles),
 // shown in place of the job on "On the way". The decisions are in ../status-point.ts.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";

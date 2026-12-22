@@ -2,7 +2,7 @@
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
-import { Button } from "./Button";
+import { LegacyButton as Button } from "./LegacyButton";
 
 export interface DialogAction {
   label: string;

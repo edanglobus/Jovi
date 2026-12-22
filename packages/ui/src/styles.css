@@ -1,0 +1,14 @@
+/* The one stylesheet of @jovi/ui, the phone app's UI (B349): the web door's layers plus Uniwind,
+   which turns the classes into native styles. No preflight, and Tailwind's own palette is off. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "@jovi/tokens/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "uniwind";
+
+/* Only this package's phone files make classes: never the app (lint refuses `className` there),
+   and never the web door, which has its own stylesheet. */
+@source "./";
+@source not "./web";
+@source not "./**/*.test.{ts,tsx}";
+@source not "./**/*.stories.tsx";

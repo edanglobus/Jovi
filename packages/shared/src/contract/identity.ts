@@ -1392,7 +1392,7 @@ export const startWebSession = defineRoute({
   path: "/auth/web-session",
   tag: "identity",
   summary:
-    "Stay logged in for 30 days: send the access token of a log in made in this tab as `Authorization: Bearer` and its refresh token in the body. The API caps that session at 30 days from log in first, then rotates the refresh token and sets the new one in an HttpOnly, Secure, SameSite=Strict `__Host-` cookie. Answers only the access token. On any error the sent refresh token is still unused unless the answer says otherwise",
+    "Stay logged in for 30 days: send the access token of a log in made in this tab as `Authorization: Bearer` and its refresh token in the body. The API caps that session at 30 days from log in first, then rotates the refresh token and sets the new one in that session's own HttpOnly, Secure, SameSite=Strict `__Host-` cookie (the name holds the session id). Then ends every older remembered session in the request and clears its cookie; a newer one stays. Answers only the access token. On any error the sent refresh token is still unused unless the answer says otherwise",
   access: "public",
   noBusinessCheck:
     "Log in step: the bearer access token and its refresh token prove the person, no business involved",
@@ -1417,7 +1417,7 @@ export const refreshWebSession = defineRoute({
   path: "/auth/web-session/refresh",
   tag: "identity",
   summary:
-    "A new access token from the remembered session cookie. Rotates the refresh token on every call and sets the new one in the cookie; never moves the 30-day end",
+    "A new access token from the newest remembered session cookie (by log in time). Rotates its refresh token on every call and sets the new one in its cookie; never moves the 30-day end. Older sessions in the request are ended and their cookies cleared. If the newest is ended every cookie is cleared: an older one never signs anyone in",
   access: "public",
   noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
   response: { status: 200, schema: webAccessSchema },
@@ -1443,9 +1443,10 @@ export const endWebSession = defineRoute({
   path: "/auth/web-session/log-out",
   tag: "identity",
   summary:
-    "Log out a remembered web session: rotates the cookie token once, then ends that session through Supabase Auth log out (scope local; its refresh tokens stop working) and clears the cookie. No cookie, or a session already ended: 204 too",
+    "Log out this person's remembered web session: for each cookie of `userId`, and each one older than their newest, rotates the token once, ends that session through Supabase Auth log out (scope local; its refresh tokens stop working) and clears its cookie. Other people's newer cookies stay. `userId` only picks among the caller's own cookies. No cookie of theirs, or a session already ended: 204 too",
   access: "public",
   noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
+  body: z.object({ userId: z.string().min(1).max(64) }),
   response: { status: 204 },
   errors: [
     webHeaderMissing,

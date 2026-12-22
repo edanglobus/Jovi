@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tablePage } from "../../../../test/jobs-table.fake";
 import { JobsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -91,15 +92,9 @@ vi.mock("../../../api", () => ({
       if (route.id === "getJobDetail") return detailCall();
       if (route.id === "previewJobCorrection") return previewCall(input);
       if (route.id === "correctJobAmount") return saveCall(input);
+      if (route.id !== "searchJobsTable") return { ok: false, error: { code: "not_found" } };
       api.searches += 1;
-      return {
-        ok: true,
-        value: {
-          items: [api.job, ...api.more],
-          nextCursor: null,
-          totals: [{ businessId: A, jobs: 1, amountCents: 42000 }],
-        },
-      };
+      return { ok: true, value: tablePage([api.job, ...api.more] as JobListItem[]) };
     },
   }),
 }));
@@ -225,10 +220,15 @@ async function typeAmount(text: string) {
   await settle();
 }
 
+/** The job rows, without the bands. */
+const rows = () =>
+  [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].filter(
+    (one) => !one.querySelector("th"),
+  );
+
 async function openJob() {
   await open();
-  const row = [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")][0];
-  await press(row);
+  await press(rows()[0]);
 }
 
 beforeEach(() => {
@@ -812,8 +812,7 @@ describe("job drawer amount below the parts cost", () => {
     await saveBelowParts();
     const opened = popup() !== null;
 
-    const rows = [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")];
-    await press(rows[1]);
+    await press(rows()[1]);
 
     expect(opened).toBe(true);
     expect(popup()).toBeNull();

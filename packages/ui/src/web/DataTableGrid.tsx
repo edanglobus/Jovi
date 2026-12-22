@@ -48,7 +48,8 @@ export function DataTableGrid<Row extends object>({
 
   return (
     // scroll-pt-10: Shift+Tab stops below the 40 px sticky labels, not under them.
-    <div className="min-h-0 flex-1 scroll-pt-10 overflow-auto">
+    // isolate: the labels' z-10 stays in the table, never over a drawer on the page.
+    <div className="isolate min-h-0 flex-1 scroll-pt-10 overflow-auto">
       <table aria-label={label} className="m-0 w-full border-collapse font-sans">
         <thead className="sticky top-0 z-10">
           <tr className="h-10 bg-bg-surface">
@@ -142,7 +143,12 @@ function GridRow<Row extends object>({
         </td>
       ) : null}
       {columns.map((column, i) => (
-        <td key={column.id} className={cn(CELL, cellAlign(column.align))}>
+        <td
+          key={column.id}
+          // Without a limit a long one-line text would widen its column instead of being cut.
+          style={{ maxWidth: column.minWidth ?? column.width }}
+          className={cn(CELL, cellAlign(column.align))}
+        >
           {i === 0 && !selection ? openButton : null}
           {column.cell(row)}
         </td>

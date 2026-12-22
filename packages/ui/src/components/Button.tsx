@@ -1,87 +1,154 @@
-// Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary (black) is the one
-// main action per screen, Accent for positive confirms, Tinted for second actions, Ghost for
-// links, Destructive for cancel and delete. Outline (surface, hairline border, ink text) opens a
-// second screen, as Owner job's Edit job (B311, design 252:8929). Large buttons fill the width.
-import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
-import { colors, radius, space, textStyles } from "../tokens";
+// Phone Button (Figma 287:448): the web's four looks, xl by default. The target is at least 44 by
+// 44, so sm and md take 44 of height around a smaller look.
+import { tokens } from "@jovi/tokens";
+import type { ComponentProps } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  type GestureResponderEvent,
+  Pressable,
+  type StyleProp,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
+import type { IconName } from "../icons/names";
+import { usePressScale } from "../motion/use-press-scale";
+import type { NativeProps } from "../native-props";
+import { LINE_SHADOW, RAISED_SHADOW } from "../shadows";
+import { Icon } from "./Icon";
 
-export type ButtonVariant = "primary" | "accent" | "tinted" | "ghost" | "destructive" | "outline";
-export type ButtonSize = "large" | "medium" | "small";
+export type ButtonVariant = "primary" | "secondary" | "tertiary" | "destructive";
+export type ButtonSize = "sm" | "md" | "xl";
 
-export interface ButtonProps {
-  label: string;
-  onPress: () => void;
+export type ButtonProps = Omit<
+  NativeProps<ComponentProps<typeof Pressable>>,
+  "children" | "style"
+> & {
+  /** The label. */
+  children: string;
+  /** primary (white, ink border, one per view), secondary (white, gray line), tertiary (blue, no fill), destructive (red). */
   variant?: ButtonVariant;
+  /** sm 36, md 40, xl 48. */
   size?: ButtonSize;
-  disabled?: boolean;
-  /** Shows a spinner and blocks taps while an action runs. */
+  /** Icon before the label. */
+  icon?: IconName;
+  /** A spinner in the icon's place; a press does nothing. */
   loading?: boolean;
-  /** Screen reader text when the label alone is not clear. */
-  accessibilityLabel?: string;
+  /** Layout only (margin, flex). */
+  style?: StyleProp<ViewStyle>;
+};
+
+type Look = { box: string; rest: string; pressed: string; text: string; color: string };
+
+const { text } = tokens.color.semantic;
+
+const LOOKS: Record<ButtonVariant, Look> = {
+  primary: {
+    box: "border-text-primary",
+    rest: "bg-bg-surface",
+    pressed: "bg-bg-selected",
+    text: "font-[600] text-text-primary",
+    color: text.primary,
+  },
+  secondary: {
+    box: "border-border-strong",
+    rest: "bg-bg-surface",
+    pressed: "bg-bg-selected",
+    text: "font-[500] text-text-secondary",
+    color: text.secondary,
+  },
+  tertiary: {
+    box: "border-transparent",
+    rest: "bg-transparent",
+    pressed: "bg-bg-brand-subtle",
+    text: "font-[600] text-text-link",
+    color: text.link,
+  },
+  destructive: {
+    box: "border-transparent",
+    rest: "bg-action-destructive",
+    pressed: "bg-action-destructive-pressed",
+    text: "font-[600] text-text-on-action",
+    color: text.onAction,
+  },
+};
+
+const SHADOWS: Partial<Record<ButtonVariant, ViewStyle>> = {
+  primary: RAISED_SHADOW,
+  secondary: LINE_SHADOW,
+};
+
+const SIZES: Record<ButtonSize, { box: string; text: string; icon: number }> = {
+  sm: { box: "min-h-9 px-3.5", text: "text-label", icon: 16 },
+  md: { box: "min-h-10 px-4", text: "text-label", icon: 20 },
+  xl: { box: "min-h-12 px-5", text: "text-body", icon: 20 },
+};
+
+const fade = (variant: ButtonVariant) => (variant === "destructive" ? "opacity-50" : "opacity-45");
+
+type StartProps = {
+  icon: IconName | undefined;
+  size: number;
+  loading: boolean;
+  color: string;
+};
+
+function Start({ icon, size, loading, color }: StartProps) {
+  if (loading) return <ActivityIndicator size="small" color={color} />;
+  if (!icon) return null;
+  return (
+    <View aria-hidden>
+      <Icon name={icon} size={size} color={color} />
+    </View>
+  );
 }
 
-const fill: Record<ButtonVariant, { background: string; text: string; border?: string }> = {
-  primary: { background: colors.ink, text: colors.surface },
-  accent: { background: colors.accent, text: colors.surface },
-  tinted: { background: colors.accentSoft, text: colors.accent },
-  ghost: { background: "transparent", text: colors.accent },
-  destructive: { background: colors.dangerSoft, text: colors.danger },
-  outline: { background: colors.surface, text: colors.ink, border: colors.separator },
-};
-
-const sizes: Record<ButtonSize, { height: number; paddingHorizontal: number; text: TextStyle }> = {
-  large: { height: 54, paddingHorizontal: space.xl, text: textStyles.headline },
-  medium: { height: 44, paddingHorizontal: space.lg, text: textStyles.headline },
-  small: { height: 32, paddingHorizontal: space.md, text: textStyles.subhead },
-};
-
-// Small buttons look 32 high but still take a 44 pt tap (ui-and-design.md).
-const smallHitSlop = { top: 6, bottom: 6 };
-
 export function Button({
-  label,
-  onPress,
+  children,
   variant = "primary",
-  size = "large",
-  disabled = false,
+  size = "xl",
+  icon,
   loading = false,
-  accessibilityLabel,
+  disabled,
+  onPressIn,
+  onPressOut,
+  ...props
 }: ButtonProps) {
-  const look = fill[variant];
-  const shape = sizes[size];
-  const blocked = disabled || loading;
+  const press = usePressScale();
+  const look = LOOKS[variant];
+  const shape = SIZES[size];
+  const blocked = Boolean(disabled) || loading;
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: blocked, busy: loading }}
+      role="button"
+      {...props}
       disabled={blocked}
-      onPress={onPress}
-      hitSlop={size === "small" ? smallHitSlop : undefined}
-      style={({ pressed }) => [
-        styles.base,
-        {
-          minHeight: shape.height,
-          paddingHorizontal: shape.paddingHorizontal,
-          backgroundColor: look.background,
-          ...(look.border ? { borderWidth: 1, borderColor: look.border } : {}),
-          alignSelf: size === "large" ? "stretch" : "flex-start",
-        },
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
+      aria-disabled={blocked}
+      aria-busy={loading}
+      className="min-h-11 min-w-11 justify-center"
+      onPressIn={(event: GestureResponderEvent) => {
+        press.onPressIn();
+        onPressIn?.(event);
+      }}
+      onPressOut={(event: GestureResponderEvent) => {
+        press.onPressOut();
+        onPressOut?.(event);
+      }}
     >
-      {loading ? (
-        <ActivityIndicator color={look.text} />
-      ) : (
-        <Text style={[shape.text, { color: look.text }]}>{label}</Text>
+      {({ pressed }) => (
+        <Animated.View style={press.style}>
+          <View
+            className={`flex-row items-center justify-center gap-2 rounded-full border py-1 ${look.box} ${pressed ? look.pressed : look.rest} ${shape.box} ${disabled ? fade(variant) : "opacity-100"}`}
+            style={SHADOWS[variant]}
+          >
+            <Start icon={icon} size={shape.icon} loading={loading} color={look.color} />
+            <Text className={`shrink text-center font-sans ${shape.text} ${look.text}`}>
+              {children}
+            </Text>
+          </View>
+        </Animated.View>
       )}
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  base: { alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
-  pressed: { opacity: 0.85 },
-  disabled: { opacity: 0.45 },
-});

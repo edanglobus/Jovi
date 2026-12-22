@@ -46,7 +46,9 @@ export function Toolbar({
         marginBlockEnd: "var(--space-lg)",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
+      <div
+        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-md)" }}
+      >
         <button
           type="button"
           aria-label={t(week ? "calendar.previousWeek" : "calendar.previousDay")}
@@ -69,7 +71,9 @@ export function Toolbar({
         </Button>
         {filter}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-lg)" }}>
+      <div
+        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-lg)" }}
+      >
         <Legend />
         <ViewSwitch view={view} onView={onView} />
       </div>

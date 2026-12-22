@@ -1,6 +1,6 @@
 // One business's calendar (design Calendar, states Calendar): Day or Week, with loading, failed,
 // offline and empty states. A failed reload keeps the last read unless access is gone.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";

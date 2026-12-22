@@ -24,6 +24,7 @@ export type {
   DataTableTotals,
 } from "./data-table-types";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
+export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
@@ -31,6 +32,7 @@ export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
+export { NavSheet, type NavSheetProps } from "./NavSheet";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Sidebar, type SidebarProps } from "./Sidebar";

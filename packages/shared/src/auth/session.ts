@@ -10,8 +10,13 @@ export type SessionState =
 export function createSessionStore(auth: AuthClient) {
   let state: SessionState = { status: "loading" };
   const listeners = new Set<() => void>();
+  /** One up when the person changes or goes, so an answer asked before is known as late (B396). */
+  let changes = 0;
+  const personIn = (one: SessionState) => (one.status === "signed_in" ? one.session.userId : null);
   const set = (session: AuthSession | null) => {
+    const before = personIn(state);
     state = session ? { status: "signed_in", session } : { status: "signed_out" };
+    if (before !== personIn(state)) changes += 1;
     for (const listener of listeners) listener();
   };
 
@@ -24,16 +29,23 @@ export function createSessionStore(auth: AuthClient) {
         listeners.delete(listener);
       };
     },
-    /** Reads the saved session once, then follows sign-in, refresh and sign-out. */
+    /**
+     * Reads the saved session once, then follows sign-in, refresh and sign-out. The read is
+     * dropped if someone came or left meanwhile.
+     */
     async start() {
       auth.onSessionChange(set);
-      set(await auth.getSession());
+      const asked = changes;
+      const saved = await auth.getSession();
+      if (asked === changes) set(saved);
     },
+    /** Signs out who is signed in now, never someone who comes before the client answers. */
     async signOut() {
+      const asked = changes;
       try {
         await auth.signOut();
       } finally {
-        set(null);
+        if (asked === changes) set(null);
       }
     },
     /** A 401 ends the session only if it was for the current token, not an older one. */

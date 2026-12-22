@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tablePage } from "../../../test/jobs-table.fake";
 import { JobsPage } from ".";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -137,12 +138,7 @@ const failed = (status: number, code: string) => ({
 /** The page's reads: one row, its detail, Chicago; the close photo as `closePhoto` answers. */
 function answersFor(rowNow: JobListItem, detailNow: JobDetail, closePhoto: () => unknown) {
   api.answers = {
-    searchJobs: () =>
-      ok({
-        items: [rowNow],
-        nextCursor: null,
-        totals: [{ businessId: A, jobs: 1, amountCents: rowNow.amountCents ?? 0 }],
-      }),
+    searchJobsTable: () => ok(tablePage([rowNow])),
     getJobDetail: () => ok({ job: detailNow }),
     getCalendar: (input) =>
       ok({

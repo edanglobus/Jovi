@@ -2,8 +2,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { defineConfig } from "vitest/config";
 
-// The web door, the shared icon name map and the phone Icon have unit tests. Phone components
-// render through react-native-web (as in Storybook); the rest are checked by Storybook screenshots.
+// Both doors, the shared icon name map, haptic and the phone components have unit tests. Phone
+// components render through react-native-web (as in Storybook); their looks are checked there.
 const require = createRequire(import.meta.url);
 
 export default defineConfig({
@@ -39,9 +39,10 @@ export default defineConfig({
   },
   test: {
     include: [
+      "src/*.test.{ts,tsx}",
       "src/web/**/*.test.{ts,tsx}",
       "src/icons/**/*.test.ts",
-      "src/components/Icon.test.tsx",
+      "src/components/*.test.tsx",
     ],
     environment: "node",
     server: { deps: { inline: ["lucide-react-native", "react-native-svg"] } },

@@ -1,0 +1,16 @@
+// Inline style in the phone app (B349, ADR 0022): a warning until B355 makes it an error. On for
+// apps/mobile/src (biome.json). An object counts by itself, in a list and in a
+// style function (B350). Named styles (`style={styles.row}`, `style={[styles.a, styles.b]}`) do not.
+language js
+
+`style={$value}` as $attr where {
+  $value <: or {
+    JsObjectExpression(),
+    and { or {
+      JsArrayExpression(),
+      JsArrowFunctionExpression()
+    },
+    contains JsObjectExpression() }
+  },
+  register_diagnostic(span=$attr, message="Inline style: use StyleSheet or a @jovi/ui component (an error from B355).", severity="warn")
+}

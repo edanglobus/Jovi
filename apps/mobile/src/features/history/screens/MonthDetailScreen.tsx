@@ -1,6 +1,6 @@
 // History & Export / Month detail (design owner-companion-history-and-export and its states): the
 // month's tiles, the Filters and Closed chips, the job list, and Export to Excel top-right.
-import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";

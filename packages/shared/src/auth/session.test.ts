@@ -87,6 +87,97 @@ describe("session", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-22-2004-web-session-order (Shared session store: B394, B396)
+describe("late answers of the auth client", () => {
+  const ann: AuthSession = { accessToken: "a1", userId: "ann" };
+  const dan: AuthSession = { accessToken: "d1", userId: "dan" };
+
+  /** A promise the test settles by hand. */
+  function byHand<T>() {
+    let resolve: (value: T) => void = () => undefined;
+    let reject: (error: Error) => void = () => undefined;
+    const promise = new Promise<T>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    return { promise, resolve: (value: T) => resolve(value), reject: (e: Error) => reject(e) };
+  }
+
+  /** A client whose events and answers the test sends by hand. */
+  function heldClient() {
+    let change: (session: AuthSession | null) => void = () => undefined;
+    const read = byHand<AuthSession | null>();
+    const signOut = byHand<void>();
+    const store = createSessionStore({
+      ...createFakeAuthClient(),
+      onSessionChange: (listener) => {
+        change = listener;
+        return () => undefined;
+      },
+      getSession: () => read.promise,
+      signOut: () => signOut.promise,
+    });
+    return { store, read, signOut, change: (session: AuthSession | null) => change(session) };
+  }
+
+  /** Ann is signed in and pressed sign out; the client has not answered. */
+  async function annSigningOut() {
+    const client = heldClient();
+    client.read.resolve(ann);
+    await client.store.start();
+    const signingOut = client.store.signOut().catch(() => undefined);
+    return { ...client, signingOut };
+  }
+
+  it.each(["OK", "an error"])(
+    "Given a sign out on its way, when another person signs in before the client answers %s, then the store still says the new person is signed in",
+    async (answer) => {
+      const { store, change, signOut, signingOut } = await annSigningOut();
+      change(dan);
+
+      if (answer === "OK") signOut.resolve();
+      else signOut.reject(new Error("network down"));
+      await signingOut;
+
+      expect(store.state()).toEqual({ status: "signed_in", session: dan });
+    },
+  );
+
+  it("Given a sign out on its way, when the same person signs out and in again before the client answers, then the store still says signed in", async () => {
+    const { store, change, signOut, signingOut } = await annSigningOut();
+    const again = { accessToken: "a2", userId: "ann" };
+    change(null);
+    change(again);
+
+    signOut.resolve();
+    await signingOut;
+
+    expect(store.state()).toEqual({ status: "signed_in", session: again });
+  });
+
+  it("Given start() is still reading the saved session, when another person signs in and then the read answers, then the store says the new person", async () => {
+    const { store, change, read } = heldClient();
+    const starting = store.start();
+    change(dan);
+
+    read.resolve(ann);
+    await starting;
+
+    expect(store.state()).toEqual({ status: "signed_in", session: dan });
+  });
+
+  it('Given start() is still reading, when a "no one" event comes and then the read answers a session, then the store says signed in', async () => {
+    const { store, change, read } = heldClient();
+    const starting = store.start();
+    change(null);
+
+    read.resolve(ann);
+    await starting;
+
+    expect(store.state()).toEqual({ status: "signed_in", session: ann });
+  });
+});
+
 // Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361)
 describe("onPersonLeaves", () => {
   it("Given a signed-in person, when the session refreshes, another person signs in and they sign out, then it runs once for each person who left", async () => {

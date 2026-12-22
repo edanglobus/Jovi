@@ -1,5 +1,5 @@
 // The "My schedule" row on Today, for someone who works jobs in a business (B138).
-import { Button } from "@jovi/ui";
+import { LegacyButton as Button } from "@jovi/ui";
 import { router } from "expo-router";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";

@@ -49,6 +49,14 @@ describe("@jovi/ui/web PageHeader", () => {
     expect(row?.lastElementChild?.contains(h1 ?? null)).toBe(false);
   });
 
+  it("Given a page header with actions, then under 600 px they go below the title", () => {
+    const host = mount(<PageHeader title="Team" actions={<button type="button">Invite</button>} />);
+
+    // A full-width title in a row that wraps pushes the actions to the next line.
+    expect(host.querySelector("header")?.className).toContain("max-[600px]:flex-wrap");
+    expect(host.querySelector("h1")?.parentElement?.className).toContain("max-[600px]:w-full");
+  });
+
   it("Given only `title`, then no subtitle and no actions box show", () => {
     const host = mount(<PageHeader title="Jobs" />);
 

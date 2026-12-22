@@ -1,5 +1,5 @@
 import { codeDigits, formatUsPhone, type PhoneE164, toUsPhone } from "@jovi/shared";
-import { Button, CodeBoxes, colors, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, CodeBoxes, colors, space, textStyles } from "@jovi/ui";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

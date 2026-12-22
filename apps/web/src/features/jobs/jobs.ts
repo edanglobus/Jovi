@@ -1,7 +1,7 @@
-// The owner web's jobs table (F10, design web 03 Jobs list): quick views, filters, search text
-// and paging turned into one search body, the date presets in the business time zone, row words
-// and page states. The API finds and counts the jobs; this only asks and shows.
-// Spec: agent-os/specs/2026-12-15-0030-web-jobs-table
+// The owner web's jobs table (F10): views, filters, search text and paging turned into one search
+// body, the date presets in the business time zone, and page states. The API finds, orders and
+// counts the jobs; this only asks. Row and band words are in table.ts.
+// Specs: agent-os/specs/2026-12-15-0030-web-jobs-table, 2026-12-22-2006-web-jobs-v4
 import {
   addDays,
   businessClock,
@@ -10,9 +10,8 @@ import {
   DEFAULT_LOCALE,
   formatMoney,
   type JobListItem,
-  type JobSearch,
-  type JobSearchPage,
   type JobStatus,
+  type JobsTableSearch,
   type PaymentMethod,
   weekStart,
 } from "@jovi/shared";
@@ -29,25 +28,38 @@ import { drillBody } from "./drill";
 
 /** Jobs per page (spec: 25, server paging). */
 export const JOBS_PAGE_SIZE = 25;
+/** The most rows one ask may bring (the contract's `limit`). */
+const MAX_ROWS_ASKED = 100;
+
+/** Older jobs past Last 7 days: the rows held and one more page, so the list doesn't shrink. */
+export const olderLimit = (held: number): number => Math.min(held + JOBS_PAGE_SIZE, MAX_ROWS_ASKED);
 
 /** The job's tech words: the name, "Removed person" when the id stays without a name, else null. */
 export const jobTechName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>
   job.techId ? personName(job.techName) : null;
 
-export type QuickView = "all" | "dispatch" | "moving" | "paid";
+export type QuickView = "all" | "needs_you" | "moving" | "canceled";
 export type StatusChoice = "open" | "done" | "canceled";
-export type DatePreset = "this_week" | "this_month" | "last_month";
+export type DatePreset = "last_7_days" | "this_week" | "this_month" | "last_month";
+/** A preset, or Last 7 days without its start: what Show older jobs asks once those days end. */
+export type DateFilter = DatePreset | "up_to_today";
 
-export const QUICK_VIEWS: readonly QuickView[] = ["all", "dispatch", "moving", "paid"];
+export const QUICK_VIEWS: readonly QuickView[] = ["all", "needs_you", "moving", "canceled"];
 export const STATUS_CHOICES: readonly StatusChoice[] = ["open", "done", "canceled"];
 // The shared filter sheet's presets (no "Today": not in the approved design).
-export const DATE_PRESETS: readonly DatePreset[] = ["this_week", "this_month", "last_month"];
+export const DATE_PRESETS: readonly DatePreset[] = [
+  "last_7_days",
+  "this_week",
+  "this_month",
+  "last_month",
+];
 
 const QUICK_STATUSES: Record<QuickView, JobStatus[] | undefined> = {
   all: undefined,
-  dispatch: ["new", "offered"],
+  // Not a status: the API decides who needs you (`needsYou` in the body).
+  needs_you: undefined,
   moving: ["accepted", "on_the_way", "arrived"],
-  paid: ["done"],
+  canceled: ["canceled"],
 };
 
 // Open is every status before close, as the search route (B24).
@@ -61,7 +73,7 @@ const CHOICE_STATUSES: Record<StatusChoice, JobStatus[]> = {
 export type JobFilters = {
   view: QuickView | null;
   status: StatusChoice | null;
-  date: DatePreset | null;
+  date: DateFilter | null;
   techIds: string[];
   payments: PaymentMethod[];
 };
@@ -88,7 +100,7 @@ export const withStatus = (filters: JobFilters, status: StatusChoice): JobFilter
     : { ...filters, view: null, status };
 
 /** One date preset at a time; picking it again turns it off. */
-export const withDate = (filters: JobFilters, date: DatePreset | null): JobFilters => ({
+export const withDate = (filters: JobFilters, date: DateFilter | null): JobFilters => ({
   ...filters,
   date: filters.date === date ? null : date,
 });
@@ -126,6 +138,7 @@ const previousMonth = (first: string) => monthStart(addDays(first, -1));
 
 /** The business days a preset covers, `to` not included (week Monday to Sunday). */
 function presetDays(preset: DatePreset, today: string): { from: string; to: string } {
+  if (preset === "last_7_days") return { from: addDays(today, -6), to: addDays(today, 1) };
   if (preset === "this_week") return { from: weekStart(today), to: addDays(weekStart(today), 7) };
   const month = monthStart(today);
   if (preset === "this_month") return { from: month, to: nextMonth(month) };
@@ -143,6 +156,13 @@ export function dateRange(
   return { from: utc(days.from), to: utc(days.to) };
 }
 
+/** The times a date filter asks. The API lists the days ahead before earlier ones, so older jobs
+ * keep the end of Last 7 days: they follow right after it. */
+function dateBody(date: DateFilter, now: Date, timeZone: string): { from?: string; to: string } {
+  if (date !== "up_to_today") return dateRange(date, now, timeZone);
+  return { to: dateRange("last_7_days", now, timeZone).to };
+}
+
 /** The search body: only the parts that are on, so the route sees no empty filter. */
 export function searchBody(ask: {
   businessId: string;
@@ -153,50 +173,24 @@ export function searchBody(ask: {
   timeZone: string;
   /** B266: a This month drill from the URL. Its one value wins over a pick of the same filter. */
   drill?: JobsDrill | null;
-}): JobSearch {
+  /** Rows to ask for, when not one page (`olderLimit`). */
+  limit?: number;
+}): JobsTableSearch {
   const { filters } = ask;
   const statuses = statusesOf(filters);
   return {
     businessId: ask.businessId,
-    limit: JOBS_PAGE_SIZE,
+    limit: ask.limit ?? JOBS_PAGE_SIZE,
     ...(ask.cursor && { cursor: ask.cursor }),
     ...(ask.q && { q: ask.q }),
+    ...(filters.view === "needs_you" && { needsYou: true as const }),
     ...(statuses && { statuses }),
     ...(filters.techIds.length > 0 && { techIds: filters.techIds }),
     ...(filters.payments.length > 0 && { paymentMethods: filters.payments }),
-    ...(filters.date && dateRange(filters.date, ask.now, ask.timeZone)),
+    ...(filters.date && dateBody(filters.date, ask.now, ask.timeZone)),
     ...(ask.drill && drillBody(ask.drill, ask.timeZone)),
   };
 }
-
-/** The business's count and done total (the route answers one per business). */
-export function totalsOf(page: JobSearchPage | undefined): { jobs: number; amountCents: number } {
-  const totals = page?.totals[0];
-  return { jobs: totals?.jobs ?? 0, amountCents: totals?.amountCents ?? 0 };
-}
-
-/** "12 jobs · $2,980.00 total" */
-export const countText = (page: JobSearchPage | undefined): string => {
-  const totals = totalsOf(page);
-  return t("jobs.count", {
-    count: totals.jobs,
-    total: formatMoney(totals.amountCents as Cents),
-  });
-};
-
-/** "Showing 26–40 of 40 jobs" for page `pageNumber` (1 based). */
-export function showingText(page: JobSearchPage, pageNumber: number): string {
-  const from = (pageNumber - 1) * JOBS_PAGE_SIZE + 1;
-  return t("jobs.showing", {
-    from,
-    to: from + page.items.length - 1,
-    count: totalsOf(page).jobs,
-  });
-}
-
-/** The job number in the Job column (design web 03, issue 150). */
-export const numberText = (job: { number: number }): string =>
-  t("jobs.number", { number: job.number });
 
 /** "Water heater repair · " and the job number: the drawer title. */
 export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =>

@@ -1,7 +1,7 @@
 // The owner's Balances for one business (design owner-companion-balances, Balances / Default, and
 // states-balances): the total card, then one row per tech. Tapping a row opens that tech's
 // balance and lines. Words and order come from ../owner-balances.ts.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

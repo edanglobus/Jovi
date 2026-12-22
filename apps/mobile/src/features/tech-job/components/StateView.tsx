@@ -1,5 +1,5 @@
 // Loading, failed and offline for the tech job screens (features.md: every screen has them).
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { ScreenState } from "../screen-state";
