@@ -14,4 +14,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
 - [x] 6. Phone: amount fixed on open, sent, refused note
 - [x] 7. Web: the same, plus the banner for a closed step; fix the `canSend` comment in
       `use-money.ts` and the money lines in `apps/web/AGENTS.md`
-- [ ] 8. `pnpm verify` and `pnpm test:db` green, code, spec, security and db reviews, retro, PR ready
+- [x] 8. `pnpm verify` and `pnpm test:db` green, code, spec, security and db reviews, retro, PR ready
