@@ -1,5 +1,6 @@
 // What the analytics module needs from outside: month numbers, the job list, time zones, files.
 import type {
+  CancelKind,
   GetStarted,
   HistoryMonths,
   JobFilters,
@@ -9,12 +10,15 @@ import type {
   MonthBreakdowns,
   MonthByArea,
   MonthInsights,
+  OwnerInsights,
   Result,
   Settlement,
   SettleUp,
   SettleUpJob,
   TechPay,
 } from "@jovi/shared";
+import type { Sums } from "../domain/numbers";
+import type { BusyBlock } from "../domain/titles";
 
 export interface MonthNumbersRepo {
   /** One month (null: the business's current month) and the month before. Not a member: 42501. */
@@ -29,6 +33,72 @@ export interface MonthBreakdownsRepo {
 export interface MonthByAreaRepo {
   /** One month (null: the business's current month) by area. Not a member: 42501. */
   read(userId: string, businessId: string, month: string | null): Promise<MonthByArea>;
+}
+
+/** The raw sums of one month, of the business or one tech (analytics.owner_insights). Any order. */
+export interface OwnerSums {
+  timeZone: string;
+  month: string;
+  isRunning: boolean;
+  throughDay: number;
+  /** The business's default tech percent; null: none set. */
+  businessPercent: number | null;
+  /** null: the whole business. */
+  tech: OwnerInsights["tech"];
+  /** Only days with a closed job. */
+  days: (Sums & { day: number })[];
+  /** The whole month before. */
+  beforeDays: (Sums & { day: number })[];
+  /** The month and the 5 before, zeros for an empty one. */
+  months: (Sums & { month: string })[];
+  jobTypes: {
+    jobTypeId: string;
+    name: string;
+    jobsDone: number;
+    chargedCents: number;
+    keptCents: number;
+    /** The other techs' jobs of this type; 0 for the whole business. */
+    othersJobsDone: number;
+    othersChargedCents: number;
+  }[];
+  /** Every tech of the business, also when one tech was asked. techId null: jobs with no tech. */
+  techs: (Sums & { techId: string | null; name: string | null })[];
+  /** Blocks with a job only. */
+  busy: BusyBlock[];
+  gotAway: {
+    reason: Exclude<CancelKind, "made_by_mistake">;
+    jobs: number;
+    quotedCents: number;
+    jobsWithoutPrice: number;
+  }[];
+  areas: { area: string | null; jobsDone: number; chargedCents: number; keptCents: number }[];
+  leadSources: OwnerInsights["leadSources"]["rows"];
+  payments: (OwnerInsights["payments"]["rows"][number] & {
+    paidTo: "tech" | "business" | null;
+  })[];
+  /** Open jobs that start this month, with the percents a close would pick from. */
+  booked: {
+    day: number;
+    quotedPriceCents: number | null;
+    jobPercent: number | null;
+    jobTypePercent: number | null;
+    techPercent: number | null;
+  }[];
+  /** Jobs done ever by the business. */
+  jobsEver: number;
+  /** All of them while there are few; empty after that. closedAt is an ISO time in UTC. */
+  firstJobs: (NonNullable<OwnerInsights["firstJobs"]>["jobs"][number] & { chargedCents: number })[];
+}
+
+export interface OwnerInsightsRepo {
+  /**
+   * One month (null: the business's current month) of the business or one tech (null: everyone).
+   * not_found: not a member, or a tech who never was one. No analytics.view_all, live: 42501.
+   */
+  read(
+    userId: string,
+    ask: { businessId: string; month: string | null; techId: string | null },
+  ): Promise<Result<OwnerSums, "not_found" | "future_month">>;
 }
 
 export interface TechPayRepo {
