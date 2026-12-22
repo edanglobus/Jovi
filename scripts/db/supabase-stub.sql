@@ -99,7 +99,8 @@ create table if not exists cron.job (
   schedule text not null,
   command text not null,
   jobname text unique,
-  active boolean not null default true
+  active boolean not null default true,
+  username text not null default current_user
 );
 
 create or replace function cron.schedule(job_name text, schedule text, command text) returns bigint
