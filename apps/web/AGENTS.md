@@ -93,7 +93,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
   phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks. A block of a
   `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
-  only with `job.assign`): techs from `/v1/jobs/{id}/free-techs`, a dashed preview in the Day
+  only with `job.assign`): techs from `/v1/jobs/{id}/free-techs` (an erased one is named in `readFreeTechs`, B466), a dashed preview in the Day
   grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
   `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
   `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same

@@ -1182,3 +1182,72 @@ describe("calendar assign header permissions", () => {
     }
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2306-removed-person-assign (B466)
+describe("calendar assign an erased tech", () => {
+  /** The API answers "" for a person who was erased (`jobs.free_techs`). */
+  const erase = (techId: string) => {
+    world.free = (jobId) => {
+      const techs = jobId === LOCK ? lockTechs() : drainTechs();
+      return {
+        ok: true,
+        value: freeAnswer(
+          jobId,
+          techs.map((one) => (one.id === techId ? { ...one, name: "" } : one)),
+        ),
+      };
+    };
+  };
+
+  it('Given a free tech whose name the API answers as "", when the owner picks them in the calendar\'s Assign drawer, then the row reads "Removed person", the button "Assign to Removed person", the note names them and the preview block reads "Removed person · 5:00 PM · preview"', async () => {
+    erase(DANI);
+    await open();
+    await openJob(DRAIN);
+
+    await press(row(DANI));
+
+    expect(clean(row(DANI))).toContain("Removed person");
+    expect(clean(mainButton())).toBe("Assign to Removed person");
+    expect(clean(drawer())).toContain("Removed person gets a push");
+    expect(clean(preview())).toContain("Removed person · 5:00 PM · preview");
+  });
+
+  it('Given a busy tech whose name the API answers as "", when the assign answers 409 `tech_busy`, then the check reads "Removed person is busy then", its text names them and the last button is "Assign to Removed person anyway"', async () => {
+    erase(MIKE);
+    world.assign = busyAnswer;
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+
+    await press(mainButton());
+
+    expect(clean(busy())).toContain("Removed person is busy then");
+    expect(clean(busy())).toContain("Removed person has Outlet repair 4:30–5:30 PM");
+    expect(clean([...(busy()?.querySelectorAll("button") ?? [])].at(-1))).toBe(
+      "Assign to Removed person anyway",
+    );
+  });
+
+  it('Given another tech is busy and the tech with no name is free, when the check shows, then their button reads "Removed person"', async () => {
+    erase(DANI);
+    world.assign = busyAnswer;
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+
+    await press(mainButton());
+
+    expect(clean(busy())).toContain("Mike is busy then");
+    expect(buttonIn(busy(), "Removed person")).toBeDefined();
+  });
+
+  it('Given a job to move and a tech whose name the API answers as "", when the owner picks them, then the button reads "Move to Removed person"', async () => {
+    erase(MIKE);
+    await open();
+    await openJob(LOCK);
+
+    await press(row(MIKE));
+
+    expect(clean(mainButton())).toBe("Move to Removed person");
+  });
+});
