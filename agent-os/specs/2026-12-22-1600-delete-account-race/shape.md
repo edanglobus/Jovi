@@ -40,7 +40,7 @@ Two connections, forced order (learnings 2026-12-14 [db-tests]): hold the person
 `identity.users` row, start the two calls one by one, wait until each waits, let go. Add an
 `inOrderAtUserRow` (or a generic row) helper next to `inOrderAtJobRow` in
 `apps/api/src/platform/testing/gate.ts`. Tests in
-`apps/api/src/modules/identity/adapters/http/account-race.routes.db.test.ts` (`pnpm test:db`).
+`apps/api/src/modules/identity/adapters/http/account.routes.db.test.ts` (`pnpm test:db`).
 pgTAP runs in one session and cannot show the race.
 
 ## Touches
