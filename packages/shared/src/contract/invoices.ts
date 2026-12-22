@@ -249,6 +249,68 @@ export const payInvoice = defineRoute({
   ],
 });
 
+/** How long a link to an invoice's PDF works. Short: the file holds the customer's address. */
+export const INVOICE_PDF_LINK_SECONDS = 60;
+
+// Not in invoiceRoutes yet: the drift test refuses a route the app does not serve (B410, red step).
+// Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+export const resendInvoice = defineRoute({
+  id: "resendInvoice",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/resend",
+  tag: "documents",
+  summary:
+    "Email a sent or paid invoice again, with the same PDF, to the address it was sent to. For another address make a new version",
+  access: "job.close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness,
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [
+    notFoundOrErased,
+    { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
+    { status: 409, code: "invoice_replaced", when: "A newer version was sent: resend that one" },
+    { status: 429, code: "rate_limited", when: "Too many resends by this caller" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+export const getInvoicePdf = defineRoute({
+  id: "getInvoicePdf",
+  method: "get",
+  path: "/v1/invoices/{invoiceId}/pdf",
+  tag: "documents",
+  summary:
+    "A short-lived signed link to the PDF of a sent invoice, older versions too. A new link each call",
+  access: "job.close",
+  params: invoiceParams,
+  query: inBusiness,
+  response: {
+    status: 200,
+    schema: z.object({
+      url: z.url().describe("Signed read link; never saved or logged"),
+      expiresAt: z.iso.datetime(),
+    }),
+  },
+  errors: [
+    {
+      ...notFound,
+      when: `${notFound.when}; the job's customer was erased; a tech's job closed more than TECH_CONTACT_HOURS ago; or Storage refused the link`,
+    },
+    { status: 409, code: "invoice_draft", when: "The invoice is a draft: it has no PDF" },
+    {
+      status: 409,
+      code: "pdf_not_ready",
+      when: "The PDF is not saved yet. Try again in a moment, or resend the invoice",
+    },
+    {
+      status: 503,
+      code: "storage_unavailable",
+      when: "Storage could not be reached, or is not set up here. Nothing was signed; retry",
+    },
+  ],
+});
+
 export const invoiceRoutes = [
   createInvoice,
   getJobInvoice,
