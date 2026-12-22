@@ -930,3 +930,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [web] (#659) a write in steps can leave `getApi()` between them (file PUT, token refresh) -> check `sessionRun` after that step, or the next one carries the next person's token
 - 2026-12-22 [web] (#659) dropping a late answer in JS does not stop its `Set-Cookie` -> test cookie sessions with a last-write-wins cookie jar, then a refresh and a reload (B396)
 - 2026-12-22 [agents] (#659) a third fix for the same auth race brought a new fault -> when a fix round finds an older fault, give it its own row and design it whole
+- 2026-12-22 [web] (#671) moving New job into the toolbar (#640) hid it behind the open side menu at 390 px, and no test or picture showed it -> look at a moved button at a narrow width too
+- 2026-12-22 [web] (#671) without Docker the web app still runs in a real browser -> run Vite, and use Playwright routes for `/config.json` and `/v1/*` plus a made-up Supabase session in `sessionStorage` (`sb-localhost-auth-token`)
