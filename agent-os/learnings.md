@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-22 [tooling] Biome also reads the folders around the file it lints, so a test that makes and
+  removes files inside the repo breaks another Biome run at the same time ("No such file or
+  directory") -> lint made-up files with `scripts/lint/lint-in-copy.mjs`, never in the repo
 - 2026-12-14 [auth] GoTrue phone OTP has no try cap per code: 12 wrong codes, then the right one
   still logs in. Wrong tries go app to Supabase, so the API can only count them if it owns the
   code. A Send SMS hook that refuses leaves no stored code, but refused calls still spend the
