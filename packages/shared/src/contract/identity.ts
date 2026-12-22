@@ -1185,6 +1185,35 @@ export const getAccountDeletion = defineRoute({
   errors: [databaseBusy],
 });
 
+// B391 (Edan, #623): a stolen session alone can't delete the account. The address is never an input.
+// Spec: agent-os/specs/2026-12-22-1804-delete-account-code
+export const requestAccountDeletionCode = defineRoute({
+  id: "requestAccountDeletionCode",
+  method: "post",
+  path: "/v1/me/delete/codes",
+  tag: "identity",
+  summary:
+    "Email a 6-digit code (valid 10 minutes) to the caller's login email, needed by deleteMyAccount. A new code replaces the earlier one. Open balances and started jobs are checked by the delete, not here",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    {
+      status: 409,
+      code: "no_login_email",
+      when: "The account has no login email to send a code to. Nothing was sent",
+    },
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
 // POST, not DELETE: the delete is final, a DELETE is a soft delete with a restore window.
 export const deleteMyAccount = defineRoute({
   id: "deleteMyAccount",
