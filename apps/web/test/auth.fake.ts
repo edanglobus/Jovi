@@ -31,9 +31,9 @@ const base64Url = (value: unknown) =>
   btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 /** A JWT shaped token (jti n is the nth code accepted in a stubBrowser) with a businesses claim (ADR 0010). Not signed: the web never checks it. */
-export const tokenWith = (businesses: BusinessActions, jti = 0) =>
+export const tokenWith = (businesses: BusinessActions, jti = 0, userId = "user-1") =>
   `${base64Url({ alg: "ES256", typ: "JWT" })}.${base64Url({
-    sub: "user-1",
+    sub: userId,
     jti,
     businesses,
   })}.sig`;
@@ -126,7 +126,14 @@ const networkDown = (): never => {
 };
 
 /** The access token the stub's web session routes hand out: start is 100, the nth refresh that answers 200 is 200 + n. */
-export const webTokenWith = (businesses: BusinessActions, n: number) => tokenWith(businesses, n);
+export const webTokenWith = (businesses: BusinessActions, n: number, userId?: string) =>
+  tokenWith(businesses, n, userId);
+
+/** Who a session is handed out to (B390: two owners on one tab). */
+export interface Person {
+  userId: string;
+  businesses: BusinessActions;
+}
 
 /** One API answer: an HTTP status with its error code, or "network" (fetch throws). */
 export type ApiAnswer =
@@ -167,6 +174,8 @@ interface BrowserOptions {
   /** The password log in and reset routes (B134). */
   auth?: AuthAnswers;
   businesses?: BusinessActions;
+  /** Who the next session is for, read each time (B390); wins over `businesses`. */
+  person?: () => Person;
   tab?: ReturnType<typeof memoryStorage>;
   apiStatus?: number;
   /** The API status for a call made with this bearer token (wins over apiStatus). */
@@ -191,7 +200,7 @@ const SUPABASE_USER = {
 };
 
 /** Supabase Auth's answer to a code: a session for the right code, 403 for a wrong one. */
-function verifyAnswer(init: RequestInit | undefined, businesses: BusinessActions, issued: number) {
+function verifyAnswer(init: RequestInit | undefined, person: Person, issued: number) {
   const body = JSON.parse(String(init?.body ?? "{}")) as { token?: string };
   if (body.token !== CODE) {
     return json(403, {
@@ -200,18 +209,18 @@ function verifyAnswer(init: RequestInit | undefined, businesses: BusinessActions
       msg: "Token has expired or is invalid",
     });
   }
-  return sessionAnswer(businesses, issued);
+  return sessionAnswer(person, issued);
 }
 
 /** A Supabase Auth session for the nth token handed out (a code or a refresh). */
-function sessionAnswer(businesses: BusinessActions, issued: number) {
+function sessionAnswer({ userId, businesses }: Person, issued: number) {
   return json(200, {
-    access_token: tokenWith(businesses, issued),
+    access_token: tokenWith(businesses, issued, userId),
     token_type: "bearer",
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
     refresh_token: `refresh-${issued}`,
-    user: SUPABASE_USER,
+    user: { ...SUPABASE_USER, id: userId },
   });
 }
 
@@ -380,14 +389,16 @@ const failedWith = (status: number) =>
  * The API's /auth/web-session routes on the web's own origin (B118). The cookie is HttpOnly: the
  * page never sees it, so the stub keeps no token the page could read.
  */
-function webSessionRoutes(answers: WebSessionAnswers, businesses: () => BusinessActions) {
+function webSessionRoutes(answers: WebSessionAnswers, person: () => Person) {
   let refreshes = 0;
   let refreshed = 0;
-  const access = (n: number) =>
-    json(200, {
-      accessToken: webTokenWith(businesses(), n),
+  const access = (n: number) => {
+    const { businesses, userId } = person();
+    return json(200, {
+      accessToken: webTokenWith(businesses, n, userId),
       expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
     });
+  };
   const refresh = () => {
     const list = [answers.refresh ?? 422].flat();
     const status = list[Math.min(refreshes, list.length - 1)] ?? 422;
@@ -423,8 +434,15 @@ export function stubBrowser(options: BrowserOptions = {}) {
   let refreshes = 0;
   // A business made by POST /v1/businesses is in every token handed out after it (B275).
   let created: BusinessActions = {};
-  const current = (): BusinessActions => ({ ...(options.businesses ?? OWNER), ...created });
-  const webSession = webSessionRoutes(options.webSession ?? {}, current);
+  const current = (): BusinessActions => ({
+    ...(options.person?.().businesses ?? options.businesses ?? OWNER),
+    ...created,
+  });
+  const person = (): Person => ({
+    userId: options.person?.().userId ?? SUPABASE_USER.id,
+    businesses: current(),
+  });
+  const webSession = webSessionRoutes(options.webSession ?? {}, person);
   const setup = setupRoutes(options.setup ?? {}, (id) => {
     created = { ...created, [id]: OWNER_ACTIONS };
   });
@@ -448,7 +466,7 @@ export function stubBrowser(options: BrowserOptions = {}) {
       if (status === "network") return networkDown();
       if (status !== 200) return json(status, { code: status, msg: "Try again" });
       issued += 1;
-      return sessionAnswer(current(), issued);
+      return sessionAnswer(person(), issued);
     }
     if (url.startsWith(API_URL)) return apiAnswer(options, url, init, passwordSession, setup);
     const path = new URL(url, WEB_ORIGIN).pathname;
@@ -463,7 +481,7 @@ export function stubBrowser(options: BrowserOptions = {}) {
     // supabase-js setSession reads the user of a token it is handed (B134 adoptSession).
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/user`)) return json(200, SUPABASE_USER);
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/verify`)) {
-      const answer = verifyAnswer(init, current(), issued + 1);
+      const answer = verifyAnswer(init, person(), issued + 1);
       if (answer.ok) issued += 1;
       return answer;
     }

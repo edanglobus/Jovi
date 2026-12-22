@@ -43,7 +43,8 @@ vi.mock("../../api", () => ({
     },
   }),
 }));
-vi.mock("../auth", () => ({ useBusinesses: () => ({}) }));
+const auth = vi.hoisted(() => ({ userId: "user-a" as string | null }));
+vi.mock("../auth", () => ({ useBusinesses: () => ({}), useUserId: () => auth.userId }));
 
 const acType: JobType = {
   id: AC,
@@ -224,6 +225,7 @@ beforeEach(() => {
   world.offers = () => ({ ok: true, value: { job: {}, offers: [{}] } });
   world.split = () => ({ ok: true, value: { split: { businessId: A, defaultTechPercent: 35 } } });
   sessionStorage.clear();
+  auth.userId = "user-a";
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement("div");
   document.body.append(host);
@@ -910,7 +912,7 @@ describe("Length chips (B272)", () => {
 
     it("Given a draft saved in the tab before this change (no length), when the drawer opens, then the draft loads with the job type's length", async () => {
       sessionStorage.setItem(
-        `jovi.newJob.${A}`,
+        `jovi.newJob.${auth.userId}.${A}`,
         JSON.stringify({
           id: "0193b6a0-7c00-7000-8000-0000000000f9",
           phone: "(718) 555-0142",
@@ -976,7 +978,7 @@ describe("UUIDv7 job ids (B287)", () => {
 
   it("Given a draft saved in the tab with a v4 job id, when the drawer opens and Create job is pressed, then `createJob` gets that same v4 id", async () => {
     sessionStorage.setItem(
-      `jovi.newJob.${A}`,
+      `jovi.newJob.${auth.userId}.${A}`,
       JSON.stringify({
         id: V4,
         phone: "(718) 555-0142",
@@ -1017,5 +1019,48 @@ describe("UUIDv7 job ids (B287)", () => {
     expect(isUuidV7(String(jobId))).toBe(true);
     expect(isUuidV7(String(token))).toBe(false);
     expect(token).not.toBe(jobId);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (New job draft)
+describe("The draft is its writer's (B390)", () => {
+  /** The page closed and opened again: a new root and new reads on the same tab storage. */
+  function reopenPage() {
+    act(() => root.unmount());
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    root = createRoot(host);
+  }
+  const typed = (name: string) => (input(name) as HTMLInputElement | null)?.value;
+
+  it("Given a draft left by owner A in a tab whose session died while the page was closed, when owner B of the same business opens New job, then the form is empty", async () => {
+    await openDrawer();
+    await type("customerName", "Maria Lopez");
+    await type("phone", "7185550142");
+    await type("address", "412 7th Ave");
+    reopenPage();
+    auth.userId = "user-b";
+
+    await openDrawer();
+
+    expect(typed("customerName")).toBe("");
+    expect(typed("phone")).toBe("");
+    expect(typed("address")).toBe("");
+  });
+
+  it("Given a draft saved under the old key with no person, when an owner opens New job, then the form is empty", async () => {
+    await openDrawer();
+    await type("address", "412 7th Ave");
+    const key = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)).find(
+      (one) => one?.startsWith("jovi.newJob."),
+    );
+    const saved = sessionStorage.getItem(key ?? "") ?? "";
+    reopenPage();
+    sessionStorage.clear();
+    sessionStorage.setItem(`jovi.newJob.${A}`, saved);
+
+    await openDrawer();
+
+    expect(saved).toContain("412 7th Ave");
+    expect(typed("address")).toBe("");
   });
 });

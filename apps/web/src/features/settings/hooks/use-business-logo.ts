@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApi } from "../../../api";
 import { t } from "../../../i18n";
+import { getWebAuth } from "../../auth";
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -78,6 +79,8 @@ export function useBusinessLogo(businessId: string) {
     setProblem(null);
     setBusy(true);
     try {
+      const { sessionRun } = getWebAuth();
+      const run = sessionRun.current();
       const id = crypto.randomUUID();
       const started = await getApi().call(startBusinessLogo, {
         params: { businessId },
@@ -93,6 +96,8 @@ export function useBusinessLogo(businessId: string) {
         return failed();
       }
       if (!(await put(started.value.upload.url, file))) return failed();
+      // The PUT is outside getApi(): never finish it in the next person's name (B390).
+      if (sessionRun.current() !== run) return;
       const finished = await getApi().call(finishBusinessLogo, {
         params: { businessId, logoId: id },
       });

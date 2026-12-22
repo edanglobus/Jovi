@@ -35,6 +35,10 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   token lives only in the API's HttpOnly `__Host-` cookie (`/auth/web-session/*` on the web's own
   origin) and the access token only in memory; the box shows only with `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on`. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
   only `features/auth/supabase-auth-client.ts` imports supabase-js
+- **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
+  the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
+  `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
+  stored key holds the user id. Never make another `QueryClient` in shipped code
 - **The one `localStorage` value** (B276): this browser's random device id, `jovi.device-id`
   (`device-storage.ts`, `device-id.ts`), sent with each log in (B262). No secret, no personal
   data, never logged. Sessions, tokens and drafts never go to `localStorage`
