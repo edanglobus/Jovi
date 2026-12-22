@@ -43,7 +43,9 @@ export function StatCard({
   return (
     <section style={{ ...cardStyle, flex: "1 1 0", minInlineSize: 180 }}>
       <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>{label}</p>
-      <p style={{ ...text("title1"), ...oneLine, margin: 0, color: "var(--color-ink)" }}>{value}</p>
+      <p data-money style={{ ...text("title1"), ...oneLine, margin: 0, color: "var(--color-ink)" }}>
+        {value}
+      </p>
       {line ? (
         <p style={{ ...text("footnote"), margin: 0, color: "var(--color-ink-muted)" }}>{line}</p>
       ) : null}

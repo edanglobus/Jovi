@@ -11,6 +11,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@jovi/tokens": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

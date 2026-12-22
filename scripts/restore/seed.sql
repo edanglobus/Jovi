@@ -1,13 +1,27 @@
 -- Seed for the restore test (scripts/restore/restore.db.test.mjs): two businesses, their people,
--- jobs, ledger entries, one settlement and one erased customer. Fake data only. Never apply this
--- to a real database.
--- Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
+-- jobs, ledger entries, one settlement, one erased customer, one erased member and one deleted
+-- account. Fake data only. Never apply this to a real database.
+-- Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
+-- agent-os/specs/2026-12-22-1601-restore-reerase-people
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000183a0', '+15550018300', now()),
   ('00000000-0000-0000-0000-0000000183a1', '+15550018301', now()),
   ('00000000-0000-0000-0000-0000000183b0', '+15550018310', now()),
-  ('00000000-0000-0000-0000-0000000183b1', '+15550018311', now());
+  ('00000000-0000-0000-0000-0000000183b1', '+15550018311', now()),
+  ('00000000-0000-0000-0000-0000000183b2', '+15550018312', now());
+-- Ray (a2) was erased by Key Pro and Una (a3) deleted her account, both before the dump: no phone.
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-0000000183a2'),
+  ('00000000-0000-0000-0000-0000000183a3');
+insert into identity.users (id, deleted_at) values
+  ('00000000-0000-0000-0000-0000000183a2', '2026-11-02 10:00:00+00'),
+  ('00000000-0000-0000-0000-0000000183a3', '2026-11-03 10:00:00+00');
+-- Zoe (b2) is in no business yet; the restore test deletes her account on the source after the dump.
+insert into identity.users (id, phone, name, username) values
+  ('00000000-0000-0000-0000-0000000183b2', '+15550018312', 'Zoe Zed', 'zoe.b357');
+insert into identity.user_logins (user_id, email, password_hash) values
+  ('00000000-0000-0000-0000-0000000183b2', 'zoe-b357@example.com', '$argon2id$v=19$m=19456,t=2,p=1$zoe');
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000183a0', '+15550018300', 'Olive'),
   ('00000000-0000-0000-0000-0000000183a1', '+15550018301', 'Ann'),
@@ -26,6 +40,20 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
   ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a1', '00000000-0000-0000-0000-0000000183ae', 30),
   ('00000000-0000-0000-0000-00000001830b', '00000000-0000-0000-0000-0000000183b0', '00000000-0000-0000-0000-0000000183bd', null),
   ('00000000-0000-0000-0000-00000001830b', '00000000-0000-0000-0000-0000000183b1', '00000000-0000-0000-0000-0000000183be', null);
+insert into identity.memberships (business_id, user_id, role_id, tech_percent, active, created_at, deleted_at) values
+  ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a2', '00000000-0000-0000-0000-0000000183ae', 30,
+   false, '2026-10-01 10:00:00+00', '2026-11-02 10:00:00+00');
+insert into identity.erased_members (business_id, user_id, erased_at) values
+  ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a2', '2026-11-02 10:00:00+00');
+-- Dynamic so the seed loads before the list exists; the restore tests that need Una fail then.
+do $$
+begin
+  if to_regclass('identity.deleted_accounts') is not null then
+    execute $q$insert into identity.deleted_accounts (user_id, deleted_at)
+               values ('00000000-0000-0000-0000-0000000183a3', '2026-11-03 10:00:00+00')$q$;
+  end if;
+end
+$$;
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000183e1', '00000000-0000-0000-0000-00000001830a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000183e2', '00000000-0000-0000-0000-00000001830b', 'rekey', 'Rekey', 'key', 60);

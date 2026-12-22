@@ -18,7 +18,15 @@ export default defineConfig({
       : {}),
   },
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
-  projects: [{ name: "iphone", use: { ...devices["iPhone 15"], defaultBrowserType: "chromium" } }],
+  // Phone stories on an iPhone, the web door's `Web/*` stories (ids `web-*`) on a desktop.
+  projects: [
+    {
+      name: "iphone",
+      grepInvert: /\bweb-/,
+      use: { ...devices["iPhone 15"], defaultBrowserType: "chromium" },
+    },
+    { name: "desktop", grep: /\bweb-/, use: { ...devices["Desktop Chrome"] } },
+  ],
   webServer: {
     command: "pnpm exec http-server storybook-static -p 6007 -s",
     url: "http://localhost:6007",

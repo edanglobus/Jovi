@@ -35,6 +35,9 @@ npx expo-doctor              # diagnose dependency and config issues
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
+- Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
+  one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
+  file on iOS and Android and a new build
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
 - Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
@@ -64,6 +67,11 @@ npx expo-doctor              # diagnose dependency and config issues
 - A plain `.ts` file (tested in node) may use another feature only through a door with no
   screens: a door that exports a screen pulls in React Native, which vitest can't load. Shared
   New job and Edit job helpers live in `features/job-time` for this (B273)
+- Push goes through the `PushDevice` port in `features/notifications` (`expo-push-device.ts`,
+  expo-notifications and expo-device; `fake-push-device.ts` in tests). Only the explainer asks
+  the phone (F17); `usePushSignUp` in the tabs layout saves the token, kept in memory only and
+  never logged. `followSignedInRun` removes it in an `onBeforeSignOut` step (it needs the session;
+  3 s cap) and forgets it when the session ends: a 401 sign out runs no before step (B359)
 - Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)

@@ -72,12 +72,38 @@ module.exports = {
       name: "web-no-react-native",
       severity: "error",
       comment:
-        "The owner web is plain React (ADR 0016): no React Native, Expo or @jovi/ui. Share through @jovi/shared.",
+        "The owner web is plain React (ADR 0016): no React Native or Expo, and of @jovi/ui only the web door @jovi/ui/web (ADR 0022).",
       from: { path: "^apps/web/" },
       to: {
         path: [
           "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
-          "^packages/ui/",
+          "^packages/ui/(?!src/web/)",
+        ],
+      },
+    },
+    {
+      name: "ui-web-door-no-native",
+      severity: "error",
+      comment:
+        "@jovi/ui/web (packages/ui/src/web) is for the browser: no React Native, Expo or the phone components. It may use the shared icon name map (src/icons, plain TypeScript).",
+      from: { path: "^packages/ui/src/web/" },
+      to: {
+        path: [
+          "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
+          "^packages/ui/src/(?!web/|icons/)",
+        ],
+      },
+    },
+    {
+      name: "ui-icon-names-plain",
+      severity: "error",
+      comment:
+        "packages/ui/src/icons is the icon name map both UI doors share: plain TypeScript, no React Native, Lucide or other ui folders.",
+      from: { path: "^packages/ui/src/icons/", pathNot: "\\.test\\.ts$" },
+      to: {
+        path: [
+          "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+|lucide-[^/]+)/",
+          "^packages/ui/src/(?!icons/)",
         ],
       },
     },
@@ -134,6 +160,29 @@ module.exports = {
       comment: "Shared packages must not depend on apps.",
       from: { path: "^packages/" },
       to: { path: "^apps/" },
+    },
+    {
+      name: "tokens-stand-alone",
+      severity: "error",
+      comment:
+        "@jovi/tokens is pure design data at the bottom: no other workspace package, no React or React Native, no Node API outside its writer and tests.",
+      from: { path: "^packages/tokens/src/", pathNot: "\\.test\\.ts$" },
+      to: {
+        path: [
+          "^(apps|packages)/",
+          "^@jovi/",
+          "^(react|react-dom|react-native)(/|$)",
+          "node_modules/(react|react-native|react-dom|@jovi/[^/]+)/",
+        ],
+        pathNot: "^packages/tokens/",
+      },
+    },
+    {
+      name: "tokens-node-only-in-writer",
+      severity: "error",
+      comment: "Node built-ins in @jovi/tokens only in the writer (scripts/) and tests.",
+      from: { path: "^packages/tokens/src/", pathNot: "\\.test\\.ts$" },
+      to: { dependencyTypes: ["core"] },
     },
     {
       name: "no-app-to-app",

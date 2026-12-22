@@ -17,7 +17,18 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Text** through `t()`. Words fit any service business
 - **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
   the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
-  and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
+  and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint). v4 tokens
+  live in `@jovi/tokens` (`theme.css`, Tailwind v4), loaded through `@jovi/ui/web/styles.css`
+  (B341, no preflight); the unlayered `tokens.css` wins the one shared name (`--radius-full`), a
+  test pins that list. Screens move to classes from B343
+- **Font**: Inter, self-hosted (B339): `public/fonts/` (a byte copy of `@fontsource-variable/inter`),
+  preloaded in `index.html`, `@font-face` with `font-display: swap` in `src/styles/fonts.css`.
+  Never a font CDN. Money digits are tabular (`td`, `data-money`)
+- **Lint fence** (B341, ADR 0022, `biome.json`): no vendor UI import in `apps/` (shadcn, Base UI,
+  Radix, RNR, Uniwind, Lucide, TanStack Table, Tailwind helpers: use `@jovi/ui/web`), no raw hex
+  string in `src/` (`scripts/lint/no-raw-hex.grit`, tests left out), and `style={{...}}` warns
+  (`scripts/lint/inline-style.grit`) until B355 makes it an error. `pnpm lint` shows about 450 of
+  those warnings: `pnpm exec biome check . --diagnostic-level=error` shows errors only
 - **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
 - **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
   `localStorage`; a closed tab signs out. With "Stay logged in for 30 days" (B118) the refresh
@@ -35,7 +46,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   No Supabase in config: the watch stays `down` and the page keeps polling
 - **Owners only**: `AuthGate` shows "use the phone app" when no business gives `job.view_all`
   (`canUseOwnerWeb`, token claim, display only; the API checks every call)
-- **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui`; never import another
+- **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui` (the phone door); only
+  `@jovi/ui/web` from `packages/ui`; never import another
   app; features only through `index.ts`
 - **Shell** (B99): owner pages hang on the pathless `shell` layout route (`routes/shell.tsx`,
   `AppShell` = `WebSidebar` + content); `/log-in` stays outside it, unknown URLs hit the `$`
@@ -44,7 +56,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `routes/<section>.tsx` from `ComingSoonPage` to its page
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
-  `Button`, `Icon`, `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has
+  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has
   read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
   (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,
   `useBusinessDay` (time zone) and `firstBusinessWith(businesses, actions)`. Links use `AppLink` (plain `<a>` in tests, the router's
@@ -60,4 +72,6 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   logic in plain `.ts` files so it is tested without a browser. A test that needs a real DOM
   (focus, keyboard, `querySelectorAll`) is named `*.dom.test.tsx`: it runs in happy-dom, mounted
   with `react-dom/client` `createRoot` and React's `act` (no Testing Library). The name is the
-  only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`
+  only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`.
+  A test that opens the real router imports `router` at the top of the file too: its first load
+  is slow and must not count in the first test's 5 s (B362)

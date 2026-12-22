@@ -1,0 +1,182 @@
+// Saves this phone's push token for the signed-in person and removes it before sign out (B359).
+// Only reads the permission: the explainer is the one place that asks (F17). The token stays in
+// memory only and is never logged.
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
+import { type PushChannel, pushChannels, type SessionStore } from "@jovi/shared";
+import type { PushDevice } from "./push-device";
+
+export interface PushSignUpDeps {
+  device: PushDevice;
+  /** registerPushToken; rejects when the save fails or finds no network. */
+  register: (token: string) => Promise<void>;
+  /** removePushToken; rejects when the remove fails or finds no network. */
+  remove: (token: string) => Promise<void>;
+  /** Longest wait at sign out, for the token read, a save on its way and the remove together. */
+  timeoutMs: number;
+}
+
+// No logger in the app yet: a fixed line and the error's name, never the token.
+const warn = (line: string, error: unknown) =>
+  console.warn(line, error instanceof Error ? error.name : "unknown");
+
+/** Longest wait for each step of a sign-up, so a stuck one never blocks the next try. */
+const STEP_TIMEOUT_MS = 10_000;
+
+/** The work's own end, or a TimeoutError after `ms`. The work itself is not stopped. */
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(Object.assign(new Error("took too long"), { name: "TimeoutError" }));
+    }, ms);
+  });
+  return Promise.race([work, cap]).finally(() => clearTimeout(timer));
+}
+
+/** One person's time signed in. A late answer writes to its own run, never to the next one. */
+interface Run {
+  /** The phone's token, known once read: the server may have it even if no save answered. */
+  token: string | null;
+  /** The token whose save answered in this run. */
+  saved: string | null;
+  /** Work on its way, shared by the calls that need it. */
+  reading: Promise<string> | null;
+  sending: Promise<void> | null;
+  signingUp: Promise<void> | null;
+  /** Set once sign out starts: no new save from here on. */
+  closing: Promise<void> | null;
+}
+
+const newRun = (): Run => ({
+  token: null,
+  saved: null,
+  reading: null,
+  sending: null,
+  signingUp: null,
+  closing: null,
+});
+
+export function createPushSignUp({ device, register, remove, timeoutMs }: PushSignUpDeps) {
+  let run = newRun();
+  const maySave = (mine: Run) => mine === run && mine.closing === null;
+
+  /** Never asks the phone. Null: this phone has no token (simulator, old build). */
+  async function readToken(mine: Run): Promise<string | null> {
+    if (!device.isRealPhone()) return null;
+    mine.reading ??= within(device.token(), STEP_TIMEOUT_MS)
+      .then((token) => {
+        mine.token = token;
+        return token;
+      })
+      .finally(() => {
+        mine.reading = null;
+      });
+    return mine.reading;
+  }
+
+  /** Never rejects. */
+  async function save(mine: Run): Promise<void> {
+    if (!maySave(mine)) return;
+    try {
+      const status = await within(device.status(), STEP_TIMEOUT_MS);
+      if (status !== "granted" || !maySave(mine)) return;
+      const token = await readToken(mine);
+      if (token === null || token === mine.saved || !maySave(mine)) return;
+      mine.sending = within(register(token), STEP_TIMEOUT_MS);
+      await mine.sending;
+      mine.saved = token;
+    } catch (error) {
+      warn("push sign-up failed", error);
+    } finally {
+      mine.sending = null;
+    }
+  }
+
+  /**
+   * Always tries, also when no save answered in this run: an earlier app run or a lost answer may
+   * have left the token on the server. Removing twice is safe. Never rejects.
+   */
+  async function removeToken(mine: Run): Promise<void> {
+    let late = false;
+    const work = async () => {
+      const token = mine.token ?? (await readToken(mine));
+      // Let a save land first, but keep a third of the time for the remove.
+      if (mine.sending !== null)
+        await within(mine.sending, (timeoutMs * 2) / 3).catch(() => undefined);
+      // Too late or the run ended: the session may be gone, or be another person's.
+      if (token === null || late || mine !== run) return;
+      await remove(token);
+    };
+    try {
+      await within(work(), timeoutMs);
+    } catch (error) {
+      warn("push token remove failed", error);
+    } finally {
+      late = true;
+    }
+  }
+
+  return {
+    /** Android needs the channels before any token (Android 13). */
+    async channels(): Promise<void> {
+      try {
+        for (const [id, channel] of Object.entries(pushChannels)) {
+          await device.setChannel(id as PushChannel, channel);
+        }
+      } catch (error) {
+        warn("push channels failed", error);
+      }
+    },
+    /** Saves the token once per signed-in run, when the phone allows it. */
+    async signUp(): Promise<void> {
+      const mine = run;
+      if (mine.signingUp !== null) {
+        await mine.signingUp;
+        // It may have read "not granted" just before the explainer's yes: try once more.
+        if (mine.saved !== null) return;
+      }
+      mine.signingUp ??= save(mine).finally(() => {
+        mine.signingUp = null;
+      });
+      await mine.signingUp;
+    },
+    /** Removes the phone's token while the session still holds one; never stops the sign out. */
+    async beforeSignOut(): Promise<void> {
+      run.closing ??= removeToken(run);
+      await run.closing;
+    },
+    /** Forgets everything about this signed-in run, so the next sign-up saves again. */
+    endRun(): void {
+      run = newRun();
+    },
+  };
+}
+
+export type PushSignUp = ReturnType<typeof createPushSignUp>;
+
+/**
+ * Ends the run with the session, also when no sign-out step runs (a 401, a session that ends by
+ * itself), and after every sign out, also one that failed. A refreshed session keeps the run.
+ */
+export function followSignedInRun(
+  pushSignUp: Pick<PushSignUp, "beforeSignOut" | "endRun">,
+  auth: {
+    session: Pick<SessionStore, "state" | "subscribe">;
+    onBeforeSignOut: (step: () => Promise<void>) => void;
+    onSignOut: (step: () => Promise<void>) => void;
+  },
+): void {
+  const personNow = () => {
+    const state = auth.session.state();
+    return state.status === "signed_in" ? state.session.userId : null;
+  };
+  let person = personNow();
+  auth.session.subscribe(() => {
+    const next = personNow();
+    if (next === person) return;
+    person = next;
+    pushSignUp.endRun();
+  });
+  auth.onBeforeSignOut(pushSignUp.beforeSignOut);
+  auth.onSignOut(async () => pushSignUp.endRun());
+}

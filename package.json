@@ -11,7 +11,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:db": "pnpm --filter @jovi/api test:db",
-    "test:scripts": "node --test \"scripts/*.test.mjs\" \"scripts/load/*.test.mjs\"",
+    "test:scripts": "node --test \"scripts/*.test.mjs\" \"scripts/load/*.test.mjs\" \"scripts/perf/*.test.mjs\"",
     "test:restore": "node --test scripts/restore/restore.db.test.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
@@ -26,7 +26,10 @@
     "local:db": "node scripts/local-db.mjs",
     "local:db:stop": "node scripts/local-db.mjs stop",
     "local:seed": "pnpm --filter @jovi/api seed:local",
-    "local:token": "pnpm --silent --filter @jovi/api token:local"
+    "local:token": "pnpm --silent --filter @jovi/api token:local",
+    "e2e:web": "node scripts/e2e/run.mjs",
+    "perf:web": "node scripts/perf/run.mjs",
+    "perf:compare": "node scripts/perf/compare.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

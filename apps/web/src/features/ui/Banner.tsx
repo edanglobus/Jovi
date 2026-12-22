@@ -1,6 +1,6 @@
+import { Icon, type IconName } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { type Action, Button } from "./Button";
-import { Icon, type IconName } from "./Icon";
 import { text } from "./styles";
 
 // Section 14 banners: one look per type.
@@ -9,11 +9,11 @@ export type BannerType = "info" | "warning" | "error" | "success" | "offline";
 const LOOK: Record<BannerType, { icon: IconName; background: string; color: string }> = {
   info: { icon: "info", background: "var(--color-accent-soft)", color: "var(--color-accent)" },
   warning: {
-    icon: "alert",
+    icon: "warning",
     background: "var(--color-warning-soft)",
     color: "var(--color-warning)",
   },
-  error: { icon: "alert", background: "var(--color-danger-soft)", color: "var(--color-danger)" },
+  error: { icon: "warning", background: "var(--color-danger-soft)", color: "var(--color-danger)" },
   success: {
     icon: "check",
     background: "var(--color-success-soft)",

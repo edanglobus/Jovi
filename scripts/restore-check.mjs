@@ -1,9 +1,11 @@
 // Monthly restore test (restore-test.yml): compares a restored database to the manifest taken
 // from its source. Prints "ok" or "fail" and the check's name, with names and numbers only:
 // a row value, url or password never reaches the log.
-// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
+// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
+// agent-os/specs/2026-12-22-1601-restore-reerase-people
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { createdSchemas, missingMigrations, pgEnv } from "./db-smoke.mjs";
@@ -47,18 +49,37 @@ function checkMigrations(manifest, copy, files) {
   return problems;
 }
 
-// Re-erase after restore adds rows from a newer list and writes their audit rows, so these two
-// (both append-only) may hold more in the copy than in the manifest.
-const MAY_GROW = new Set(["platform.erased_customers", "audit.log"]);
+// Re-erase after restore adds rows from newer lists and writes their audit rows, so these
+// (all append-only) may hold more in the copy than in the manifest.
+const MAY_GROW = new Set([
+  "platform.erased_customers",
+  "identity.erased_members",
+  "identity.deleted_accounts",
+  "audit.log",
+]);
+// A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer,
+// but only when the replay erased someone (its count above 0): any other drop is lost data.
+const MAY_SHRINK = new Set([
+  "identity.user_logins",
+  "identity.email_codes",
+  "jobs.saved_filters",
+  "jobs.picked_places",
+  "messaging.settings",
+  "messaging.quiet_hours",
+  "messaging.push_tokens",
+]);
 
-function checkRowCounts(manifest, copy) {
+function checkRowCounts(manifest, copy, reErased) {
   const names = [...new Set([...Object.keys(manifest.tables), ...Object.keys(copy.tables)])].sort();
   return names.flatMap((name) => {
     const want = manifest.tables[name];
     const got = copy.tables[name];
     if (got === undefined) return [`${name} missing in the restored copy`];
     if (want === undefined) return [`${name} not in the manifest`];
-    const fine = want === got || (MAY_GROW.has(name) && got > want);
+    const fine =
+      want === got ||
+      (MAY_GROW.has(name) && got > want) ||
+      (MAY_SHRINK.has(name) && reErased > 0 && got < want);
     return fine ? [] : [`${name} manifest ${want}, restored ${got}`];
   });
 }
@@ -87,14 +108,33 @@ function checkSettlements(copy) {
   );
 }
 
-/** Listed customers that still hold personal data: ids and counts only, never a value. */
+/** Listed customers, member erases and accounts that still hold personal data: ids and counts only, never a value. */
 function checkErased(copy) {
-  return (copy.erased ?? [])
+  const customers = (copy.erased ?? [])
     .filter((c) => c.personal_columns > 0 || c.unclean_jobs > 0)
     .map(
       (c) =>
         `customer ${c.customer_id} of business ${c.business_id} has ${c.personal_columns} personal columns and ${c.unclean_jobs} jobs with details`,
     );
+  const members = (copy.erased_members ?? [])
+    .filter((m) => m.live_memberships > 0)
+    .map(
+      (m) =>
+        `member ${m.user_id} of business ${m.business_id} has ${m.live_memberships} live memberships from before the erase`,
+    );
+  const accounts = (copy.deleted_accounts ?? [])
+    .filter((a) => a.personal_columns > 0 || a.logins > 0 || a.live_memberships > 0)
+    .map(
+      (a) =>
+        `account ${a.user_id} has ${a.personal_columns} personal columns, ${a.logins} logins and ${a.live_memberships} live memberships`,
+    );
+  return [...customers, ...members, ...accounts];
+}
+
+/** The ok line of the erased check: how many of each list, zeros included. */
+function erasedCounts(copy) {
+  const n = (list) => (list ?? []).length;
+  return `erased: ${n(copy.erased)} customers, ${n(copy.erased_members)} members, ${n(copy.deleted_accounts)} accounts`;
 }
 
 /** Keeps the first line of an error and blanks out urls, quoted text and key values. */
@@ -132,10 +172,22 @@ export async function writeManifest({ read, write, log, env = {} }) {
 }
 
 /**
- * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
- * `files` are the migration file names; `env` only feeds the secrets to hide.
+ * How many people `erased.sh apply` erased again, from the `re_erase_count` file it writes next to the
+ * manifest. No file or not a number: 0, so no table may hold fewer rows.
  */
-export async function runCheck({ manifest, files, read, log, env = {} }) {
+export function reErasedNextTo(manifestPath) {
+  const path = join(dirname(manifestPath), "re_erase_count");
+  if (!existsSync(path)) return 0;
+  const text = readFileSync(path, "utf8").trim();
+  return /^\d+$/.test(text) ? Number(text) : 0;
+}
+
+/**
+ * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
+ * `files` are the migration file names; `env` only feeds the secrets to hide. `reErased` is how
+ * many people the restore erased again (0 when unknown).
+ */
+export async function runCheck({ manifest, files, read, log, env = {}, reErased = 0 }) {
   const secrets = secretsOf(env);
   const fails = [];
   const say = (name, problems) => {
@@ -152,11 +204,11 @@ export async function runCheck({ manifest, files, read, log, env = {} }) {
   }
   if (copy) {
     say("migrations", checkMigrations(manifest, copy, files));
-    say("row counts", checkRowCounts(manifest, copy));
+    say("row counts", checkRowCounts(manifest, copy, reErased));
     say("ledger sums", checkLedger(manifest, copy));
     say("settlements", checkSettlements(copy));
     const erased = checkErased(copy);
-    say(erased.length ? "erased" : `erased: ${(copy.erased ?? []).length} customers`, erased);
+    say(erased.length ? "erased" : erasedCounts(copy), erased);
   }
   if (!fails.length) return 0;
   log(`::error::${fails[0]}`);
@@ -221,6 +273,12 @@ export async function readDatabase(sql, migrationTexts, { settlements = false } 
     result.erased = await json(
       "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs from platform.erased_customers l) t",
     );
+    result.erased_members = await json(
+      "select coalesce(json_agg(t order by t.business_id, t.user_id, t.erased_at), '[]') from (select l.business_id, l.user_id, l.erased_at, (select count(*) from identity.memberships m where m.business_id = l.business_id and m.user_id = l.user_id and m.deleted_at is null and m.created_at <= l.erased_at) as live_memberships from identity.erased_members l) t",
+    );
+    result.deleted_accounts = await json(
+      "select coalesce(json_agg(t order by t.user_id), '[]') from (select l.user_id, coalesce((select num_nonnulls(u.name, u.phone, u.username) from identity.users u where u.id = l.user_id), 0) + (select count(*) from auth.users a where a.id = l.user_id and a.phone is not null) as personal_columns, (select count(*) from identity.user_logins g where g.user_id = l.user_id) as logins, (select count(*) from identity.memberships m where m.user_id = l.user_id and m.deleted_at is null) as live_memberships from identity.deleted_accounts l) t",
+    );
   }
   return result;
 }
@@ -248,6 +306,7 @@ if (isMain) {
       read: () => readDatabase(sql, texts(), { settlements: true }),
       log: out,
       env: process.env,
+      reErased: reErasedNextTo(args[0]),
     });
     process.exit(code);
   } else if (mode === "manifest" && args[0]) {

@@ -9,6 +9,7 @@ import { type AddressRouteDeps, mountAddressRoutes } from "./addresses.routes";
 import { type BoardRouteDeps, mountBoardRoutes } from "./board.routes";
 import { type CalendarRouteDeps, mountCalendarRoutes } from "./calendar.routes";
 import { type CanceledJobRouteDeps, mountCanceledJobRoutes } from "./canceled-job.routes";
+import { type EstimateRouteDeps, mountEstimateRoutes } from "./estimates.routes";
 import { type FreeTechsRouteDeps, mountFreeTechsRoutes } from "./free-techs.routes";
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
@@ -52,6 +53,7 @@ export interface JobRouteDeps
     MyScheduleRouteDeps,
     JobSearchRouteDeps,
     SavedFiltersRouteDeps,
+    EstimateRouteDeps,
     AddressRouteDeps {
   createJob: ReturnType<typeof createJob>;
   /** Shared by every API instance (B178). */
@@ -80,6 +82,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountMyScheduleRoutes(app, deps);
   mountJobSearchRoutes(app, deps);
   mountSavedFiltersRoutes(app, deps);
+  mountEstimateRoutes(app, deps);
   mountAddressRoutes(app, deps, addressLimit);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");

@@ -2,6 +2,7 @@
 // page state helpers. Shell and every web page take them from here.
 import "./ui.css";
 
+export { Icon, type IconName } from "@jovi/ui/web";
 // Calendar and job drawer assign (B263): moved down from both features.
 export {
   assignErrorReason,
@@ -37,7 +38,6 @@ export { Drawer } from "./Drawer";
 export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
-export { Icon, type IconName } from "./Icon";
 export { InviteLink } from "./InviteLink";
 // Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
 export {

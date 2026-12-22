@@ -5,7 +5,8 @@
 - Where shared code goes:
   - Used by app and API (schemas, money, time, permissions) -> `packages/shared`
   - Design tokens -> `packages/shared` (both apps read them)
-  - React Native UI pieces -> `packages/ui`
+  - React Native UI pieces -> `packages/ui` (`@jovi/ui`); web UI pieces -> `packages/ui/src/web`
+    (`@jovi/ui/web`). Vendor UI (shadcn, Base UI, Lucide, TanStack Table) only there (lint fence)
   - API plumbing with no business meaning (db, events, http, logger) -> `apps/api/src/platform`
   - Used inside one module only -> stays in that module
 - Never share by importing another module's internals. Move the code down a level instead

@@ -1,0 +1,110 @@
+// Turns the DTCG JSON into the two committed files: theme.css (Tailwind v4, web and phone) and
+// tokens.ts (plain data for code). Pure; scripts/write-tokens.ts writes the files.
+import { flattenTokens, resolve, resolveColors, type Token } from "./dtcg";
+
+type Dimension = { value: number; unit: "px" | "em" };
+type Typography = {
+  fontFamily: string;
+  fontSize: Dimension;
+  fontWeight: number;
+  lineHeight: number;
+  letterSpacing?: Dimension;
+};
+
+export type TextStyle = {
+  fontFamily: string;
+  fontSize: number;
+  lineHeight: number;
+  fontWeight: string;
+  letterSpacing?: number;
+};
+
+const header = "Written by pnpm --filter @jovi/tokens tokens from src/json. Do not edit.";
+
+/** "on-action" -> "onAction", "heading-1" -> "heading1". */
+function camel(name: string): string {
+  return name.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+/** Tokens under one group ("radius"), by their last name, values resolved. */
+function groupOf(tokens: Map<string, Token>, group: string): [string, unknown][] {
+  return [...tokens]
+    .filter(([path]) => path.startsWith(`${group}.`))
+    .map(([path, token]) => [path.slice(group.length + 1), resolve(tokens, token.value)]);
+}
+
+function textStyle(style: Typography): TextStyle {
+  const size = style.fontSize.value;
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: size,
+    lineHeight: Math.round(size * style.lineHeight),
+    fontWeight: String(style.fontWeight),
+    // React Native takes px: font size x em, 2 places.
+    ...(style.letterSpacing && {
+      letterSpacing: Math.round(size * style.letterSpacing.value * 100) / 100,
+    }),
+  };
+}
+
+/** Puts "text/on-action" -> hex into { text: { onAction: hex } }; a name with no group stays flat. */
+function nest(colors: Record<string, string>): Record<string, string | Record<string, string>> {
+  const nested: Record<string, string | Record<string, string>> = {};
+  for (const [name, hex] of Object.entries(colors)) {
+    const [group = "", key] = name.split("/");
+    if (key === undefined) nested[group] = hex;
+    else nested[group] = { ...(nested[group] as Record<string, string>), [camel(key)]: hex };
+  }
+  return nested;
+}
+
+export function toTokens(files: unknown[]) {
+  const tokens = flattenTokens(files);
+  const colors = resolveColors(files);
+  const px = (entries: [string, unknown][]) =>
+    Object.fromEntries(entries.map(([name, value]) => [camel(name), (value as Dimension).value]));
+  return {
+    color: { primitive: nest(colors.primitive), semantic: nest(colors.semantic) },
+    radius: px(groupOf(tokens, "radius")),
+    space: px(groupOf(tokens, "space")),
+    text: Object.fromEntries(
+      groupOf(tokens, "text").map(([name, style]) => [camel(name), textStyle(style as Typography)]),
+    ),
+    font: Object.fromEntries(
+      groupOf(tokens, "font").map(([name, family]) => [camel(name), family]),
+    ),
+  };
+}
+
+export function toThemeCss(files: unknown[]): string {
+  const tokens = flattenTokens(files);
+  const colors = resolveColors(files);
+  const spacing = resolve(tokens, tokens.get("spacing")?.value) as Dimension;
+  const lines = ["--*: initial;", `--spacing: ${spacing.value}${spacing.unit};`];
+  for (const [name, family] of groupOf(tokens, "font")) lines.push(`--font-${name}: ${family};`);
+  for (const [name, hex] of [
+    ...Object.entries(colors.primitive),
+    ...Object.entries(colors.semantic),
+  ]) {
+    lines.push(`--color-${name.replace("/", "-")}: ${hex};`);
+  }
+  for (const [name, value] of groupOf(tokens, "radius")) {
+    lines.push(`--radius-${name}: ${(value as Dimension).value}px;`);
+  }
+  for (const [name, value] of groupOf(tokens, "text")) {
+    const style = value as Typography;
+    const px = textStyle(style);
+    lines.push(`--text-${name}: ${px.fontSize}px;`);
+    lines.push(`--text-${name}--line-height: ${px.lineHeight}px;`);
+    lines.push(`--text-${name}--font-weight: ${px.fontWeight};`);
+    if (style.letterSpacing) {
+      lines.push(`--text-${name}--letter-spacing: ${style.letterSpacing.value}em;`);
+    }
+  }
+  return `/* ${header} */\n@theme {\n${lines.map((line) => `  ${line}`).join("\n")}\n}\n`;
+}
+
+export function toTokensTs(files: unknown[]): string {
+  const data = JSON.stringify(toTokens(files), null, 2);
+  return `// ${header}\nexport const tokens = ${data} as const;\n`;
+}

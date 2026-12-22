@@ -20,10 +20,14 @@
   `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
   `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables
   `identity.email_codes`, `identity.email_verify_attempts`, `identity.user_logins` (B132: login
-  email, password hash and codes before any business; same rules, definer functions only)
+  email, password hash and codes before any business; same rules, definer functions only), and
+  `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
   of erased customers) and `identity.erased_members` (B232, techs an owner erased): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
+- `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
+  grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
+  touch it
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
   `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks
@@ -45,5 +49,11 @@
 - Service role only in named background jobs. Never in the app
 - No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
   only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201
-  `messaging.alert_stuck_job`, from the stuck alert queue item)
+  `messaging.alert_stuck_job`, from the stuck alert queue item; B73 `messaging.push_tokens_of`
+  and `messaging.forget_push_tokens`, from the push sender; B360 `messaging.keep_push_tickets`,
+  `messaging.due_push_tickets` and `messaging.settle_push_tickets`, from the push sender and the
+  receipts queue item)
+- A no-caller function that reads or deletes a person's data refuses (42501) when
+  `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
+  `jovi_api` with claims
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review

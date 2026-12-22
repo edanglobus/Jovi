@@ -32,21 +32,32 @@ infra/terraform/
   Each apply runs a plan job in `<env>-plan`, then an apply job in `<env>` that re-plans and stops
   if the changes differ. Plan output is never printed in full (it can hold secrets).
 - The API image is deployed by CI with `gcloud run deploy --image`; Terraform ignores only the
-  image tag and owns all other settings.
+  image tag and the traffic split, and owns all other settings.
 
 ## Deploy (API image): build once, promote
 
 Workflow `deploy.yml`, why in `agent-os/decisions/0009-build-once-promote.md`.
 
 - Merge into `develop`: job `image` looks for `code-<git tree hash>` in the shared registry. If
-  this code was never built, it builds, smoke tests `/health` and pushes. Then dev deploys it
+  this code was never built, it builds, smoke tests `/health` and pushes. Then dev's migrations
+  run (`db-migrate.yml`), then dev deploys it
+- Every deploy (`deploy-env.yml`) starts the new version with no traffic, on its own `next` url,
+  and runs `scripts/deploy-smoke.mjs` there. Only when that passed does traffic move. If it fails,
+  the old version keeps serving. On dev the test also logs in as a test owner, lists jobs, creates one
+  and cancels it, all in that owner's business "Deploy check". It reads the variable `SMOKE_EMAIL`
+  and the secret `SMOKE_PASSWORD` of the GitHub environment (make the account with
+  `pnpm --filter @jovi/api dev:test-owner <email>`); with neither set it warns and skips that part.
+  The address shows in the public log, so never use a real person's
+- After a failed test, traffic stays pinned to the old version, so a Terraform config change goes
+  live only with the next good deploy
 - Merge `develop` into `main` (merge commit, same code, same tree): no build. The **same image by
   digest** goes to staging, then to prod after your approval on the `prod` environment. Prod
   images get a `release-<sha>` tag and are kept forever. Other images live 90 days (the 30
   newest always stay), so roll back only to a version that reached prod, or a recent one
 - A hotfix whose code was never built is built once on `main`, then goes the same way
 - Rollback: Actions > Deploy > Run workflow, on `main` (or `develop` for dev), pick the
-  environment and give an older commit sha. It reuses that image and never builds
+  environment and give an older commit sha. It reuses that image, never builds or migrates, and
+  skips the login part of the test
 - Environments differ only in Terraform config and Secret Manager, never in the image
 - `develop` builds the images prod runs, so protect it like `main` (PR only, required checks).
   Only the Deploy workflow in environment `build` may push images
@@ -158,8 +169,8 @@ this service.
 
 ## Database migrations (`db-migrate.yml`)
 
-`supabase/migrations` reach a hosted project only through this workflow: on push to `develop`
-(when migrations change) for `dev`, or by hand (Actions > Database migrate > Run workflow, branch
+`supabase/migrations` reach a hosted project only through this workflow: in each deploy to `dev`,
+before the new version starts (so not while `DEPLOY_ENABLED` is off), or by hand (Actions > Database migrate > Run workflow, branch
 `develop`; other branches skip the job). It runs `supabase db push` and then `scripts/db-smoke.mjs`.
 Limit the `dev` environment to the `develop` branch (Settings > Environments > dev > Deployment
 branches), so no other branch's workflow can read its secrets. The environment holds:
@@ -203,18 +214,21 @@ again`) and the check's `erased` line proves they hold no personal data.
 
 ## Restore runbook
 
-For any real restore (Supabase dashboard or a `pg_dump` file, B230). A backup holds customers
-that were erased after it was taken; the list of erased customers (`platform.erased_customers`,
-ids and times only) inside the backup is as old as the backup. So:
+For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A backup holds
+customers erased, members erased (B232) and accounts deleted (B323) after it was taken; the lists
+inside the backup (`platform.erased_customers`, `identity.erased_members`,
+`identity.deleted_accounts`, ids and times only) are as old as the backup. So:
 
-1. Before any restore, export the newest list: from the database being replaced if it still
-   answers, else from the newest backup. `scripts/restore/erased.sh export erased_customers.csv`
-   (read-only session, PG* env or `DATABASE_URL`)
+1. Before any restore, export the newest lists folder: from the database being replaced if it
+   still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
+   `erased_customers.csv`, `erased_members.csv` and `deleted_accounts.csv` (read-only session,
+   PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one
-3. Apply the list and erase again: `scripts/restore/erased.sh apply <db name> erased_customers.csv`
-   (as the database owner; prints `re-erase: <n> erased again`)
-4. Run the check: `node scripts/restore-check.mjs check <manifest.json>` (with a manifest from
-   `dump.sh`); its `erased` line must be ok
+3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
+   database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
+4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
+   `node scripts/restore-check.mjs check <dir>/manifest.json`. It reads `re_erase_count` next to
+   `manifest.json` (without it, a table with fewer rows than the manifest fails); its `erased` line must be ok
 5. Only then switch over the API and app to the restored database
 
 ## Leaving Supabase (exit plan)

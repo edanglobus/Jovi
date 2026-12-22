@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(30);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -348,6 +348,39 @@ begin
   end if;
 end
 $$;
+-- messaging.push_tickets (B360): one kept Expo ticket per owner's phone; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.push_tickets') is not null then
+    execute $q$with t as (
+                 insert into messaging.push_tokens (user_id, token)
+                 select m.user_id, 'ExponentPushToken[iso-' || m.business_id || ']'
+                   from identity.memberships m
+                  where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')
+                    and m.user_id in ('00000000-0000-0000-0000-0000000000a1',
+                                      '00000000-0000-0000-0000-0000000000b1')
+                 returning id, token)
+               insert into messaging.push_tickets (id, business_id, token_id)
+               select 'iso-' || substr(t.token, 23, 36), substr(t.token, 23, 36)::uuid, t.id
+                 from t$q$;
+  end if;
+end
+$$;
+-- support.feedback (B327): one feedback per member, the owner's too, so each sees their own row.
+-- Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('support.feedback') is not null then
+    execute $q$insert into support.feedback (business_id, user_id, text, screen, app_version, device)
+               select m.business_id, m.user_id, 'Hard to find', 'me/help', '1.4.0', 'iPhone'
+                 from identity.memberships m
+                where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 -- messaging.evening_summaries (B294): one sent day per business; no role reads it, only
 -- definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -374,6 +407,17 @@ begin
   end if;
 end
 $$;
+-- analytics.get_started (B329): one Hide per business, by its owner. No role reads it, only definer
+-- functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('analytics.get_started') is not null then
+    execute $q$insert into analytics.get_started (business_id, hidden_at, hidden_by)
+               values ('00000000-0000-0000-0000-00000000000a', now(), '00000000-0000-0000-0000-0000000000a0'),
+                      ('00000000-0000-0000-0000-00000000000b', now(), '00000000-0000-0000-0000-0000000000b0')$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -394,6 +438,27 @@ insert into files.business_logos (id, business_id, file_name, mime_type, size_by
    '00000000-0000-0000-0000-0000000000a0', now()),
   (gen_random_uuid(), '00000000-0000-0000-0000-00000000000b', 'b.png', 'image/png', 4000, 'ready',
    '00000000-0000-0000-0000-0000000000b0', now());
+
+-- jobs.estimates and jobs.estimate_lines (B332): one draft with a line per job; no role reads
+-- them, only definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('jobs.estimates') is not null then
+    execute $q$insert into jobs.estimates (business_id, job_id, number, version, status,
+                 tax_basis_points, valid_days, subtotal_cents, tax_cents, total_cents, created_by)
+               select j.business_id, j.id, 1000 + row_number() over (partition by j.business_id order by j.id),
+                      1, 'draft', 0, 30, 100, 0, 100, j.created_by
+                 from jobs.jobs j
+                where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity,
+                 unit_cents, total_cents)
+               select e.business_id, e.id, 1, 'Rekey', 1, 100, 100 from jobs.estimates e
+                where e.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 
 -- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
 -- him no jobs, offers or ledger lines of his own.
@@ -438,9 +503,22 @@ select is(
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'audit.columns',         -- global list of audited columns, no one reads it
-        'audit.login_events')),  -- login log, a login has no business (B229): login_events.sql
+        'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
+        'messaging.push_tokens',  -- a phone is the person's (B73): push_tokens.sql
+        'identity.deleted_accounts')),  -- deleted accounts, ids and times (B357): people_re_erase.sql
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
+);
+
+-- B357: the list of deleted accounts has no business (a deleted account may have had none).
+select results_eq(
+  $$select to_regclass('identity.deleted_accounts') is not null,
+           exists (select 1 from pg_attribute a
+                    where a.attrelid = to_regclass('identity.deleted_accounts')
+                      and a.attname = 'business_id' and not a.attisdropped),
+           coalesce((select relrowsecurity from pg_class where oid = to_regclass('identity.deleted_accounts')), false)$$,
+  $$values (true, false, true)$$,
+  'Given the table check, when it runs, then `identity.deleted_accounts` is a named exception with no business_id and RLS on'
 );
 
 select is(
@@ -544,6 +622,7 @@ select is(
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)', 'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
+        'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.read_export(uuid,uuid)',
@@ -584,7 +663,8 @@ select is(
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.check_business_manage(uuid)',
         'identity.create_business(uuid,text,text,smallint)',
-        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
+        'identity.create_invite(uuid,text,text,smallint,bytea)',
+        'identity.delete_my_account()', 'identity.disable_member(uuid,uuid)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
         'identity.email_add_wrong_try(uuid)', 'identity.email_delete_old(timestamp with time zone)',
@@ -598,7 +678,8 @@ select is(
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
-        'identity.member_time_zone(uuid)', 'identity.my_businesses()',
+        'identity.member_time_zone(uuid)', 'identity.my_account_deletion()',
+        'identity.my_businesses()',
         'identity.password_reset_save(uuid,text)',
         'identity.password_reset_save(uuid,text,text[])',
         'identity.password_reset_save(uuid,text,text[],text)',
@@ -630,9 +711,12 @@ select is(
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.correction_peek(uuid,uuid)',
+        'jobs.create_estimate(uuid,uuid,jsonb)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
+        'jobs.decide_estimate(uuid,uuid,text)', 'jobs.edit_estimate(uuid,uuid,jsonb)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
-        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.estimate(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
@@ -641,9 +725,11 @@ select is(
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
-        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.save_customer_email(uuid,uuid,text)',
+        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.revise_estimate(uuid,uuid)',
+        'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone)',
+        'jobs.send_estimate(uuid,uuid)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
         'jobs.stored_job_number(uuid,uuid)',
         'jobs.work_view(uuid,uuid)',
@@ -656,17 +742,24 @@ select is(
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
+        'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)', 'messaging.evening_summary(uuid,date)',
+        'messaging.forget_push_tokens(text[])',
+        'messaging.keep_push_tickets(uuid,jsonb)',
         'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
+        'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
         'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
+        'messaging.register_push_token(text)',
         'messaging.remind_scheduled_jobs(integer,integer)',
+        'messaging.remove_push_token(text)',
         'messaging.review_request_email(uuid,uuid)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
+        'messaging.settle_push_tickets(uuid,text[],text[])',
         'messaging.unsubscribe_email(uuid,text)', 'messaging.unsubscribe_target(uuid)',
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
@@ -675,7 +768,9 @@ select is(
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
-        'platform.take_rate_limits_wait(text[],text[],integer[],integer[])'],
+        'platform.take_rate_limits_wait(text[],text[],integer[],integer[])',
+        'support.feedback_email(uuid)', 'support.send_feedback(uuid,text,text,text,text)',
+        'support.sender_is_member(uuid)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.enqueue(uuid,text,jsonb,timestamp with time zone)` and `platform.take_rate_limits_wait(text[],text[],integer[],integer[])` (`take_rate_limits` now wraps it as security invoker)'
 );
 
@@ -744,6 +839,23 @@ select is(
   array[true],
   'Given `analytics.exports` rows of business A and B, when an owner of A reads `analytics.exports`, then they see none'
 );
+-- B329: the get started Hide is checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.get_started'),
+  array[true],
+  'Given `analytics.get_started` rows of business A and B, when an owner of A reads `analytics.get_started`, then they see none'
+);
+-- B332: estimates are checked by name too (one null row each: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.estimates'),
+  array[true],
+  'Given `jobs.estimates` rows of business A and B, when an owner of A reads `jobs.estimates`, then they see none'
+);
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.estimate_lines'),
+  array[true],
+  'Given `jobs.estimate_lines` rows of business A and B, when an owner of A reads `jobs.estimate_lines`, then they see none'
+);
 reset role;
 
 select set_config('request.jwt.claims',
@@ -796,9 +908,10 @@ select is(
   (select array(select t from unnest(tables) t
                  where t not in ('analytics.monthly_goals', 'dispatch.availability',
                                  'jobs.saved_filters', 'messaging.notifications',
-                                 'messaging.quiet_hours', 'messaging.settings'))
+                                 'messaging.quiet_hours', 'messaging.settings',
+                                 'support.feedback'))
      from owner_a_tables),
-  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability, goal and saved filters'
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability, goal, saved filters and feedback'
 );
 reset role;
 
@@ -813,7 +926,8 @@ select is(
   (select array(select t from unnest(tables) t
                  where t not in ('analytics.monthly_goals', 'dispatch.availability',
                                  'jobs.saved_filters', 'messaging.notifications',
-                                 'messaging.quiet_hours', 'messaging.settings'))
+                                 'messaging.quiet_hours', 'messaging.settings',
+                                 'support.feedback'))
      from owner_a_tables),
   'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'
 );

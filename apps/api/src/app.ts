@@ -5,7 +5,12 @@ import { createSessionMinter, type SessionMinter } from "./integrations/auth-ses
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
 import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
 import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
-import { createFakePushSender, type PushSender } from "./integrations/push";
+import {
+  createFakePushReceipts,
+  createFakePushSender,
+  type PushReceipts,
+  type PushSender,
+} from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
 import {
@@ -23,6 +28,7 @@ import {
   mountExportCompareRoutes,
   mountExportQueueRoutes,
   mountExportRoutes,
+  mountGetStartedRoutes,
   mountInsightsRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
@@ -60,6 +66,7 @@ import {
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
+import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
 import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
@@ -100,6 +107,8 @@ export interface AppDeps {
   db?: Db;
   /** Not set: the fake keeps pushes in memory (server.ts picks the adapter from config). */
   push?: PushSender;
+  /** B360: Expo receipts of kept push tickets; not set, the fake (reads none). */
+  pushReceipts?: PushReceipts;
   /** Not set: the fake keeps emails in memory (server.ts picks the adapter from config). */
   email?: EmailSender;
   /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
@@ -139,6 +148,8 @@ export interface AppDeps {
   reservedNamesHmacSecret?: string;
   /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
   emailLinks?: EmailLinks;
+  /** SUPPORT_EMAIL, where help-screen feedback goes (B327). Not set: saved, not emailed. */
+  supportEmail?: string | undefined;
   /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
   rateLimits?: RateLimits;
   /** RATE_LIMIT_USER_PER_MINUTE. Not set: 300. */
@@ -294,11 +305,13 @@ export function createApp(deps: AppDeps) {
   mountTechPayRoutes(app, analytics);
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
+  mountGetStartedRoutes(app, analytics);
   const links = deps.emailLinks ?? emailLinks({});
   const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
   const messaging = createMessagingModule({
     db,
     push,
+    pushReceipts: outsideTransaction("pushReceipts", deps.pushReceipts ?? createFakePushReceipts()),
     email,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
@@ -314,6 +327,17 @@ export function createApp(deps: AppDeps) {
   // The logo link in customer emails and the receipt page (B148), no login.
   mountLogoPage(app, files);
   subscribeMessaging(events, messaging);
+  // Help-screen feedback (B327): the same email sender, to SUPPORT_EMAIL after the commit.
+  const support = createSupportModule({
+    db,
+    rateLimits,
+    email,
+    supportEmail: deps.supportEmail,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
+  mountSupportRoutes(app, support);
+  subscribeSupport(events, support);
   // Last, so every API route above matches first (ADR 0021).
   deps.web?.mount(app);
 

@@ -33,8 +33,9 @@ export const deviceId = createDeviceId(deviceStorage, randomUUID);
 
 export const sessionStore = createSessionStore(authClient);
 
-/** Sign out with the wipes features add (onSignOut). */
+/** Sign out with the steps features add: before it, while signed in (onBeforeSignOut), and the wipes after it (onSignOut). */
 export const signOutSteps = createSignOut(sessionStore);
+export const onBeforeSignOut = signOutSteps.onBeforeSignOut;
 export const onSignOut = signOutSteps.onSignOut;
 
 /** Offline while the last API call found no network (F15): the tabs show the offline bar. */

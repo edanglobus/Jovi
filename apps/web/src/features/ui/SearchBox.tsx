@@ -1,4 +1,4 @@
-import { Icon } from "./Icon";
+import { Icon } from "@jovi/ui/web";
 import { text } from "./styles";
 
 /** The search box's width (design web 03). */

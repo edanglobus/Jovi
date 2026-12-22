@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(6);
+select plan(9);
 
 create schema hot_test;
 
@@ -86,6 +86,12 @@ insert into ledger.fix_requests (business_id, job_id, tech_id, reason, created_a
          case when n % 5 = 0 then md5('entry ' || p.b || ' ' || p.t || ' ' || n)::uuid end
     from seed_people p, generate_series(1, 100) n;
 
+-- B73: 10 phones per tech (the cap), for the read of messaging.push_tokens_of.
+insert into messaging.push_tokens (user_id, token, updated_at)
+  select p.tech_id, 'ExponentPushToken[hot-' || p.b || '-' || p.t || '-' || n || ']',
+         now() - (n || ' days')::interval
+    from seed_people p, generate_series(1, 10) n;
+
 -- B177: one summary row per business, month, tech and job type, 18 months. Dynamic, so a
 -- missing table fails its own check below, not the whole file.
 do $$
@@ -101,6 +107,26 @@ begin
 end
 $$;
 
+-- B358: a business signed up two years ago, then logged 1000 job and ledger rows and one
+-- of each probed table, so a read by (business_id, occurred_at) would walk them all.
+update identity.businesses set created_at = now() - interval '2 years'
+ where id in (select business_id from seed_people);
+
+insert into audit.log (business_id, action, table_name, row_id, changed_columns, occurred_at)
+  select p.business_id, t.name || '.update', t.name,
+         md5(t.name || ' ' || p.b || ' ' || p.t || ' ' || n)::uuid, '{status}',
+         now() - (n || ' hours')::interval
+    from seed_people p, generate_series(1, 100) n,
+         (values ('jobs.jobs'), ('ledger.entries')) t(name);
+
+insert into audit.log (business_id, action, table_name, row_id, changed_columns, occurred_at)
+  select s.business_id, t.action, t.name, md5(t.name || ' ' || s.b)::uuid, t.columns,
+         now() - interval '1 year'
+    from (select distinct b, business_id from seed_people) s,
+         (values ('identity.businesses.update', 'identity.businesses', '{default_tech_percent}'::text[]),
+                 ('identity.memberships.update', 'identity.memberships', '{tech_percent}'::text[]),
+                 ('jobs.job_types.update', 'jobs.job_types', '{name}'::text[])) t(action, name, columns);
+
 set local session_replication_role = origin;
 do $$
 begin
@@ -113,6 +139,9 @@ analyze jobs.jobs;
 analyze ledger.entries;
 analyze messaging.notifications;
 analyze ledger.fix_requests;
+analyze messaging.push_tokens;
+analyze audit.log;
+analyze identity.businesses;
 
 -- Business 7 and its tech 3 stand for one owner and one tech.
 select is(
@@ -175,6 +204,50 @@ select is(
     md5('business 7')::uuid, '2026-08-01', md5('tech 7 3')::uuid), 'analytics', 'monthly_stats') end,
   '{monthly_stats_key,monthly_stats_key}'::text[],
   'Given seeded data, when the month read of `analytics.stats_numbers` is planned, then it reads `analytics.monthly_stats` only through `monthly_stats_key`'
+);
+
+-- B73: the body of messaging.push_tokens_of, the read before every push.
+select is(
+  hot_test.reads(format(
+    $q$select coalesce(array_agg(p.token order by p.updated_at desc, p.id desc), '{}')
+         from messaging.push_tokens p
+         join identity.users u on u.id = p.user_id and u.deleted_at is null
+        where p.user_id = %L$q$,
+    md5('tech 7 3')::uuid), 'messaging', 'push_tokens'),
+  '{push_tokens_user_updated}'::text[],
+  'Given seeded push tokens, when the read of `messaging.push_tokens_of` is planned, then it reads `messaging.push_tokens` only through `push_tokens_user_updated`'
+);
+
+-- B358: the two audit.log probes of analytics.get_started, as written in their functions.
+select is(
+  hot_test.reads(format(
+    $q$select exists (select 1 from audit.log l
+                join identity.businesses b on b.id = l.business_id
+               where l.business_id = %L
+                 and l.occurred_at > b.created_at
+                 and l.table_name in ('identity.businesses', 'identity.memberships')
+                 and l.action in ('identity.businesses.update', 'identity.memberships.update')
+                 and case l.table_name
+                       when 'identity.businesses' then 'default_tech_percent' = any (l.changed_columns)
+                       else 'tech_percent' = any (l.changed_columns)
+                            and not 'active' = any (l.changed_columns)
+                     end)$q$,
+    md5('business 7')::uuid), 'audit', 'log'),
+  '{log_business_table}'::text[],
+  'Given seeded audit log rows, when the `split_saved` probe of `identity.get_started_signals` is planned, then it reads `audit.log` only through `log_business_table`'
+);
+
+select is(
+  hot_test.reads(format(
+    $q$select exists (select 1 from audit.log l
+                join identity.businesses b on b.id = l.business_id
+               where l.business_id = %L
+                 and l.table_name = 'jobs.job_types'
+                 and l.occurred_at > b.created_at
+                 and not (l.action = 'jobs.job_types.insert' and l.after ->> 'trade_pack' is not null))$q$,
+    md5('business 7')::uuid), 'audit', 'log'),
+  '{log_business_table}'::text[],
+  'Given seeded audit log rows, when the `job_types_saved` probe of `jobs.get_started_signals` is planned, then it reads `audit.log` only through `log_business_table`'
 );
 
 select * from finish();

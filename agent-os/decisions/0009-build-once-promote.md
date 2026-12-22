@@ -33,3 +33,7 @@ moved between builds), and rolling back means building again. Edan approved the 
 What passed staging is byte-for-byte what runs in prod, and rollback is a manual run with an
 older commit (no build). Dev images sit in the prod project's registry, which is fine because
 they hold no data or secrets. A hotfix not yet built gets built once on `main`.
+
+Since 2026-12-22 (B382) each deploy tests the new version with no traffic first, and dev migrates
+its database before that. A failed test leaves the old version serving, so the manual rollback is
+only for problems found later.

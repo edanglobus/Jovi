@@ -3,6 +3,100 @@
 Shared React Native components for the Jovi design system. It re-exports the design tokens
 from `@jovi/shared`.
 
+## Web door `@jovi/ui/web` (`src/web/`, ADR 0022, B341)
+
+- The owner web's UI: Tailwind v4 + shadcn on Base UI (+ TanStack Table, Lucide later), restyled
+  to v4. `src/web/index.ts` is the door; `styles.css` is the one stylesheet the web imports
+  (`@jovi/tokens/theme.css`, no preflight, scans only `src/web`). `cn` joins classes and knows
+  the v4 text and radius names (a new name in `theme.css` fails `cn.test.ts` until `cn` knows it)
+- Never import React Native, Expo or the native components here (`pnpm boundaries`), and the
+  native side never imports `src/web`
+- shadcn CLI: run it in `packages/ui` (`components.json`: `base-vega`, RTL, Lucide, no CSS
+  variables written). It writes `@/web/...` imports: make them relative before commit (the
+  web's Vite does not know `@/`; `door.test.ts` fails on them), and swap stock colors for v4
+  semantic classes (`bg-bg-surface`, `text-text-primary`)
+- `pnpm --filter @jovi/ui test` runs the web door's vitest tests and the phone `Icon` test, which
+  renders through react-native-web (`vitest.config.ts` aliases `react-native` and picks `.web.js`)
+
+## Web primitives (B342, Figma 287:36)
+
+Same names and props on the phone (B350). Each takes its native element's props too, plus
+`className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
+
+| Name        | Props                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                 |
+| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                       |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `error?`                                                                |
+| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?` |
+| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                             |
+| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?`, `defaultValue?`, `onValueChange?`     |
+| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                               |
+
+- No preflight: each primitive sets its own `m-0`, `box-border`, `font-sans`, border reset
+- The theme starts from `--*: initial`, so stock Tailwind scales are gone: `font-semibold`,
+  `shadow-sm` make no CSS. Use `font-[600]` or a token, and look at the screenshot
+- Checkbox is a native `<button>` with a sibling `<label for>`: an enclosing label made Base UI
+  toggle twice. Space toggles it, Enter does not (ARIA)
+- Keys (Tab, Space, arrows) need a real browser, not happy-dom: `visual/keys.spec.ts` runs on
+  the Storybook build in the `visual` job; a test title starting `web-` puts it on `desktop`
+- Stories: `src/web/<Name>.stories.tsx`, title `Web/<Name>`; Storybook adds `@tailwindcss/vite`
+  and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
+  the phone stories on `iphone`
+
+## Web composites (B343, design v4 Jobs 303:1709)
+
+Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStack Table v9
+(`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
+string, `packages/ui` never calls `t()`.
+
+| Name            | Props                                                                                                                                                                                                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?}[]`, `rows` (memoize), `rowId`, `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `pageSize?` 10, `page?` + `pageCount?` + `onPageChange?` (API pages, from 1), `pageLabel`, `previousLabel`, `nextLabel`, `header?`, `empty?` |
+| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                     |
+| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                                                   |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                                                                                     |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                  |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                                       |
+
+- Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`)
+- The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
+  box: it scrolls sideways on narrow windows, and the sticky header sticks inside that box, so
+  give the card a height (`className="max-h-..."`) when the header must stay in view
+- Memoize `rows` (`useMemo`): a new array each render rebuilds every row. A later `pageSize`
+  applies at once (only the page index is state)
+- Dialog's card is `max-h-full overflow-y-auto`: on short or zoomed windows it scrolls and the
+  footer buttons stay reachable. `useToast().show` is the same function every render
+- Base UI's Dialog popup sets no `aria-modal`; Dialog and Drawer add `aria-modal="true"`
+- Focus trap, Escape, focus back and menu arrows are checked in `visual/keys.spec.ts`
+
+## Web shell pieces (B344, design v4 303:1709)
+
+Text props only, as the composites. The app can't style with classes (`styles.css` scans only
+`src/web`), so the shell's layout lives here.
+
+| Name          | Props                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`         |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                   |
+| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                |
+| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                      |
+
+- `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
+
+## Icons (B340)
+
+- One name map, `src/icons/names.ts` (plain TypeScript, the only folder both doors import): name
+  -> Lucide file, plus `mirror` for icons that turn in right-to-left. `Icon` has the same names
+  and props (`name`, `size` 20, `color`) on `@jovi/ui` (`lucide-react-native`) and
+  `@jovi/ui/web` (`lucide-react`)
+- New name: one line in `names.ts` and one import in each `Icon.tsx`, from the icon's own file
+  (`lucide-react/icons/<file>`, the canonical file, not an alias). Never the package root:
+  Metro does not tree-shake. `names.test.ts` checks both doors and builds the web one
+- Storybook aliases `@react-native/assets-registry/registry` (imported by react-native-svg's web
+  build, gone in RN 0.88) to react-native-web's registry (`.storybook/main.ts`)
+
 - Names match the Figma library "Components · Jovi design system" exactly
 - Tokens live in `packages/shared/src/tokens.ts` (ADR 0016); `src/tokens.ts` only re-exports
   them, so components keep `../tokens`. Never add a value here

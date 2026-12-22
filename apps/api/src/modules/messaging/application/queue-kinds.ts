@@ -17,3 +17,8 @@ export const stuckJobAlertKind = defineQueueKind("messaging.stuck_job_alert", {
 export const eveningSummaryKind = defineQueueKind("messaging.evening_summary", {
   schema: z.object({ day: z.iso.date() }),
 });
+// Planned every 15 minutes by pg_cron (messaging.plan_push_receipt_reads, B360): no payload,
+// the handler asks the business's due tickets.
+export const readPushReceiptsKind = defineQueueKind("messaging.read_push_receipts", {
+  schema: z.object({}).strict(),
+});

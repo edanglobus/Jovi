@@ -32,7 +32,8 @@ api = {
     SUPABASE_SECRET_KEY        = "supabase-secret-key"
     EMAIL_LINK_SECRET          = "email-link-secret"
     GOOGLE_MAPS_API_KEY        = "google-maps-api-key"
-    # SENTRY_DSN    = "sentry-dsn"    (no value yet)
-    # EMAIL_API_KEY = "email-api-key" (B129 adds the value)
+    # SENTRY_DSN        = "sentry-dsn"        (no value yet)
+    # EMAIL_API_KEY     = "email-api-key"     (B129 adds the value)
+    # EXPO_ACCESS_TOKEN = "expo-access-token" (B326 adds the value)
   }
 }

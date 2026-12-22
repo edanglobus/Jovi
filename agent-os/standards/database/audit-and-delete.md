@@ -19,10 +19,17 @@
   signal-like too, keyed `(business_id, customer_id)`, and append-only for every role (a trigger
   refuses update, delete and truncate); never trimmed, so a restored copy can be erased again.
   `identity.erased_members` (B232, keyed `(business_id, user_id, erased_at)` since B284, one row
-  per erase) follows the same rules
+  per erase) and `identity.deleted_accounts` (B357, keyed `user_id`, no `business_id`: a named
+  exception in `business_isolation.sql`) follow the same rules
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
+- `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
+  delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
+  `DeviceNotRegistered`, and by a trigger when the account is deleted
+- `messaging.push_tickets` (B360, kept Expo tickets: ids and a time, no token text) is
+  signal-like: no audit trigger, no soft delete, excluded by name in `audit_log.sql`. A ticket
+  lives at most 24 hours; its token's delete takes it (`on delete cascade`)
 - Logins go to `audit.login_events` (B229), not `audit.log`: a login has no business. One row
   per minted session (user id, method, time; no values), written by the API through
   `audit.record_login` after the mint; no row written means no session handed back

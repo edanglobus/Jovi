@@ -13,6 +13,7 @@ import {
   LoadingState,
   OfflineBanner,
   PageHeader,
+  StatCard,
   Table,
   TableRow,
 } from ".";
@@ -49,7 +50,8 @@ describe("PageHeader", () => {
     expect(page).toMatch(/<h1\b[^>]*>Jobs<\/h1>/);
     expect(page).toContain("All jobs this week");
     expect(page.indexOf("Export")).toBeGreaterThan(page.indexOf("Jobs"));
-    expect(page).toMatch(/justify-content:space-between|margin-inline-start:auto/);
+    // B344: the door's PageHeader puts the actions at the end with a class, not an inline style.
+    expect(page).toMatch(/\bjustify-between\b|\bms-auto\b/);
     expect(page).not.toMatch(/\b(left|right)\b/);
   });
 });
@@ -317,5 +319,14 @@ describe("OfflineBanner", () => {
     expect(page).toContain("<svg");
     expect(page).toContain(html("Retry connection"));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-0400-inter-font (B339): money digits line up.
+describe("StatCard", () => {
+  it("Given a StatCard, then its value has data-money", () => {
+    const page = renderToString(<StatCard label="Revenue" value="$1,240" />);
+
+    expect(page).toMatch(/<p[^>]*data-money[^>]*>\$1,240<\/p>/);
   });
 });

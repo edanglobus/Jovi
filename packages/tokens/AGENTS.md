@@ -1,0 +1,15 @@
+# @jovi/tokens
+
+The design tokens, one source for web and phone (ADR 0022, spec
+`agent-os/specs/2026-12-22-0300-jovi-tokens`). Pure data: imports no other workspace package,
+no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
+
+- `src/json/*.tokens.json`: the source, DTCG 2025.10. `primitive.*` (Figma `primitive/*`) and
+  `semantic.*` (aliases only, Figma `text/*`, `bg/*`, ...). Code is the source of truth; change a
+  value here, then `pnpm --filter @jovi/tokens tokens`
+- `src/theme.css` and `src/tokens.ts` are written by that command. Never edit them; a test fails
+  while they are stale. Both are left out of Biome
+- `src/contrast-pairs.ts`: every text/background pair the design uses. Add a pair before a screen
+  uses it; `pnpm test` fails a pair under WCAG AA (4.5:1 text, 3:1 non-text)
+- `legacy` is the v3 set screens still use through `@jovi/shared` until B341 / B349. No new value
+- Export new things through `src/index.ts`

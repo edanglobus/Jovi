@@ -1,4 +1,5 @@
-// Acceptance: agent-os/specs/2026-12-12-1830-build-once-deploy/acceptance.md
+// Acceptance: agent-os/specs/2026-12-12-1830-build-once-deploy/acceptance.md and
+// agent-os/specs/2026-12-22-1700-safer-dev-deploys/acceptance.md ("Order")
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -68,6 +69,23 @@ describe("which environments a run deploys", () => {
         }),
       /commit sha/,
     );
+  });
+});
+
+describe("when a run migrates the dev database", () => {
+  it("Given a push to develop, when the deploy is planned, then migrations run", () => {
+    assert.equal(planDeploy({ event: "push", ref: "refs/heads/develop" }).migrateDev, true);
+  });
+
+  it("Given a rollback to an older commit on dev, when the deploy is planned, then migrations are skipped", () => {
+    const run = { event: "workflow_dispatch", ref: "refs/heads/develop", environment: "dev" };
+
+    assert.equal(planDeploy({ ...run, version: "abc1234" }).migrateDev, false);
+    assert.equal(planDeploy({ ...run, version: "" }).migrateDev, true);
+  });
+
+  it("Given a push to main, when the deploy is planned, then dev migrations are skipped", () => {
+    assert.equal(planDeploy({ event: "push", ref: "refs/heads/main" }).migrateDev, false);
   });
 });
 
@@ -182,6 +200,47 @@ describe("the workflow never rebuilds per environment", () => {
     assert.match(image, /environment: build/);
     assert.match(image, /if: steps\.find\.outputs\.digest == ''/);
     assert.match(image, /MAY_BUILD/);
+  });
+
+  it("Given deploy.yml, when it is read, then dev deploys only after the image and the migrations, and never after a failed or cancelled migration", () => {
+    const migrate = deployJobs["migrate-dev"];
+    assert.match(migrate, /needs: \[plan, image\]/);
+    assert.match(migrate, /if: needs\.plan\.outputs\.migrate_dev == 'true'/);
+    assert.match(migrate, /uses: \.\/\.github\/workflows\/db-migrate\.yml/);
+    // Environment secrets reach a reusable workflow only this way.
+    assert.match(migrate, /secrets: inherit/);
+
+    assert.match(deployJobs.dev, /needs: \[plan, image, migrate-dev\]/);
+    assert.match(deployJobs.dev, /!cancelled\(\) && needs\.plan\.outputs\.dev == 'true'/);
+    assert.match(deployJobs.dev, /needs\.image\.result == 'success'/);
+    // Skipped passes only for a planned skip (a rollback), so it is checked with the plan.
+    assert.match(
+      deployJobs.dev,
+      /needs\.migrate-dev\.result == 'success' \|\| needs\.plan\.outputs\.migrate_dev != 'true'/,
+    );
+    assert.match(deployJobs.dev, /secrets: inherit/);
+  });
+
+  it("Given deploy-env.yml, when it is read, then the new version gets no traffic until the smoke test passed", () => {
+    const deployStep = deployEnv.indexOf("gcloud run deploy jovi-api");
+    const smokeStep = deployEnv.indexOf("node scripts/deploy-smoke.mjs");
+    const switchStep = deployEnv.indexOf("- name: Switch traffic to the new version");
+
+    assert.ok(deployStep > 0 && deployStep < smokeStep && smokeStep < switchStep);
+    assert.match(deployEnv, /--no-traffic --tag=next/);
+    assert.match(deployEnv, /deploy-smoke\.mjs \|\| \{[^}]*exit 1\n/);
+    assert.ok(deployEnv.indexOf("--to-latest") > switchStep);
+    assert.match(deployEnv.slice(switchStep), /--to-latest/);
+    assert.doesNotMatch(deployEnv, /continue-on-error|if: (always|failure)/);
+    assert.match(deployEnv, /SMOKE_PASSWORD: \$\{\{ secrets\.SMOKE_PASSWORD \}\}/);
+  });
+
+  it("Given db-migrate.yml, when it is read, then it runs only from the deploy or by hand, so it never races a deploy", () => {
+    const triggers = read("db-migrate.yml").match(/^on:\n([\s\S]*?)^permissions:/m)[1];
+
+    assert.match(triggers, /^ {2}workflow_call:/m);
+    assert.match(triggers, /^ {2}workflow_dispatch:/m);
+    assert.doesNotMatch(triggers, /push:/);
   });
 
   it("keeps cloud credentials out of the docker build context", () => {

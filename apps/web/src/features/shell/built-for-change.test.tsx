@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BusinessActions } from "@jovi/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { sourcesUnder, wordsOn } from "../../../test/react-tree";
@@ -28,6 +30,11 @@ const OWNER_ALL = {
   ],
 } as const satisfies BusinessActions;
 
+/** The shell reads its business card and footer with TanStack Query (B344). */
+const withQueries = (node: ReactNode) => (
+  <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
+);
+
 describe("built for change", () => {
   it("Given the shell, components and pages of this slice, then every word comes from t() and every color from a tokens.css variable (no raw hex)", () => {
     const allTexts = new Set(
@@ -38,15 +45,19 @@ describe("built for change", () => {
     const pages = [
       ...NAV_SECTIONS.map((section) =>
         renderToString(
-          <AppShell pathname={section.path} businesses={OWNER_ALL}>
-            <ComingSoonPage section={section.key} />
-          </AppShell>,
+          withQueries(
+            <AppShell pathname={section.path} businesses={OWNER_ALL}>
+              <ComingSoonPage section={section.key} />
+            </AppShell>,
+          ),
         ),
       ),
       renderToString(
-        <AppShell pathname="/nowhere" businesses={OWNER_ALL}>
-          <NotFoundPage />
-        </AppShell>,
+        withQueries(
+          <AppShell pathname="/nowhere" businesses={OWNER_ALL}>
+            <NotFoundPage />
+          </AppShell>,
+        ),
       ),
       renderToString(<LoadingState />),
       renderToString(<ErrorState onRetry={() => undefined} />),

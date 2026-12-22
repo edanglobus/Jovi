@@ -22,6 +22,9 @@ const configFields = z.object({
   // 5 SHA-1 characters leave). Every cloud env sets pwnedpasswords (Terraform); the fake knows a few.
   LEAKED_PASSWORDS_PROVIDER: z.enum(["fake", "pwnedpasswords"]).default("fake"),
   PUSH_PROVIDER: z.enum(["fake", "expo"]).default("fake"),
+  // Expo push access token (B73), secret store; Expo "enhanced push security" is on, so pushes
+  // need it. Required with expo. B326 adds the value.
+  EXPO_ACCESS_TOKEN: optionalEnv(z.string().min(20, "At least 20 characters")),
   // Customer email (ADR 0020). "fake" everywhere until B129 has a Resend key and domain.
   EMAIL_PROVIDER: z.enum(["fake", "resend"]).default("fake"),
   // Secret store. The prefix check makes a pasted wrong key fail at startup, not at first send.
@@ -33,6 +36,8 @@ const configFields = z.object({
   PUBLIC_API_URL: optionalEnv(
     baseUrlSchema.refine((url) => url.startsWith("https://"), "Must be an https url"),
   ),
+  // Where help-screen feedback is emailed (B327). One plain address: it is a To address.
+  SUPPORT_EMAIL: optionalEnv(z.email("Must be a@b.c")),
   // /docs and /openapi.json. Off unless "on" (local dev sets it in .env).
   API_DOCS: optionalEnv(z.enum(["on", "off"])),
   // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
@@ -91,12 +96,15 @@ const configSchema = configFields.superRefine((config, ctx) => {
         ctx.addIssue({ code: "custom", path: [key], message: "Required with supabase" });
     }
   }
+  if (config.PUSH_PROVIDER === "expo" && !config.EXPO_ACCESS_TOKEN)
+    ctx.addIssue({ code: "custom", path: ["EXPO_ACCESS_TOKEN"], message: "Required with expo" });
   if (config.EMAIL_PROVIDER !== "resend") return;
   for (const key of [
     "EMAIL_API_KEY",
     "EMAIL_FROM",
     "EMAIL_LINK_SECRET",
     "PUBLIC_API_URL",
+    "SUPPORT_EMAIL",
   ] as const) {
     if (!config[key])
       ctx.addIssue({ code: "custom", path: [key], message: "Required with resend" });
@@ -160,6 +168,7 @@ export const configSummary = (config: Config) => ({
   email: config.EMAIL_PROVIDER,
   emailLinkSecret: Boolean(config.EMAIL_LINK_SECRET),
   publicApiUrl: Boolean(config.PUBLIC_API_URL),
+  supportEmail: Boolean(config.SUPPORT_EMAIL),
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
   web: Boolean(config.WEB_DIR),
   pooler: poolerMode(config.DATABASE_URL),

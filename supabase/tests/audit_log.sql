@@ -35,6 +35,11 @@ select is(
       and (n.nspname, c.relname) <> ('platform', 'erased_customers')
       -- B232: the list of erased members is signal-like too (ids and a time, append-only); no audit trigger.
       and (n.nspname, c.relname) <> ('identity', 'erased_members')
+      -- B360: kept Expo push tickets are signal-like (ids and a time, gone within 24 hours); no audit trigger.
+      and (n.nspname, c.relname) <> ('messaging', 'push_tickets')
+      -- B357: the list of deleted accounts is signal-like too (ids and a time, append-only; no
+      -- business_id, so this line only names it); no audit trigger.
+      and (n.nspname, c.relname) <> ('identity', 'deleted_accounts')
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
                          and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),

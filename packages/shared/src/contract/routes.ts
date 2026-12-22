@@ -3,12 +3,14 @@ import { z } from "zod";
 import { analyticsRoutes } from "./analytics";
 import { customerRoutes } from "./customers";
 import { dispatchRoutes } from "./dispatch";
+import { estimateRoutes } from "./estimates";
 import { filePages, fileRoutes } from "./files";
 import { identityRoutes } from "./identity";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
 import { messagingPages, messagingRoutes } from "./messaging";
 import { defineRoute } from "./route";
+import { supportRoutes } from "./support";
 
 export const getHealth = defineRoute({
   id: "getHealth",
@@ -25,11 +27,13 @@ export const apiRoutes = [
   ...identityRoutes,
   ...customerRoutes,
   ...jobRoutes,
+  ...estimateRoutes,
   ...dispatchRoutes,
   ...ledgerRoutes,
   ...messagingRoutes,
   ...analyticsRoutes,
   ...fileRoutes,
+  ...supportRoutes,
 ] as const;
 
 // Pages answer HTML, so they are not in apiRoutes or openapi.yaml (contract/page.ts, B125).

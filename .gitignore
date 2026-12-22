@@ -45,3 +45,9 @@ playwright-report/
 supabase/.temp/
 supabase/.branches/
 supabase/signing_keys.json
+
+# Perf runs (pnpm perf:web without --save)
+scripts/perf/out/
+
+# Browser test: screenshot and API log of the last run
+scripts/e2e/out/

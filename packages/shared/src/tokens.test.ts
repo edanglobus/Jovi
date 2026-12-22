@@ -1,12 +1,15 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
+import { legacy, tokens as v4Tokens } from "@jovi/tokens";
 import { describe, expect, it } from "vitest";
-import { colors, radius, space, textStyles, typography } from "./index";
+import { colors, radius, space, textStyles, tokens, typography } from "./index";
 
-const font = "Geist";
+// B339: every style says Inter (was "Geist", never shipped); money numbers are tabular.
+const font = "Inter";
+const tabular = ["tabular-nums"];
 
 describe("shared design tokens", () => {
-  it("Given @jovi/shared, then it exports colors, space, radius, textStyles and typography with the Figma values of 2026-12-12", () => {
+  it("Given @jovi/shared, then it exports colors, space, radius, textStyles and typography with the Figma values of 2026-12-12, in Inter with tabular money numbers (B339)", () => {
     const tokens = { colors, space, radius, textStyles, typography };
 
     expect(tokens).toEqual({
@@ -52,10 +55,10 @@ describe("shared design tokens", () => {
         subhead: { fontFamily: font, fontSize: 14, lineHeight: 18, fontWeight: "500" },
         footnote: { fontFamily: font, fontSize: 13, fontWeight: "400" },
         caption: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "500" },
-        numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600" },
-        numberL: { fontFamily: font, fontSize: 24, fontWeight: "600" },
+        numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600", fontVariant: tabular },
+        numberL: { fontFamily: font, fontSize: 24, fontWeight: "600", fontVariant: tabular },
       },
-      typography: { fontFamily: "Geist", monoFamily: "Geist Mono", minSize: 12 },
+      typography: { fontFamily: "Inter", minSize: 12 },
     });
   });
 
@@ -79,5 +82,20 @@ describe("shared design tokens", () => {
     for (const name of ["colors", "space", "radius", "textStyles", "typography"]) {
       expect(uiIndex).toMatch(new RegExp(`\\b${name}\\b`));
     }
+  });
+
+  it("Given @jovi/shared, then colors, space, radius, textStyles and typography are the same objects @jovi/tokens exports as legacy (no second copy of a value)", () => {
+    expect(colors).toBe(legacy.colors);
+    expect(space).toBe(legacy.space);
+    expect(radius).toBe(legacy.radius);
+    expect(textStyles).toBe(legacy.textStyles);
+    expect(typography).toBe(legacy.typography);
+    const sharedTokens = readFileSync(new URL("./tokens.ts", import.meta.url), "utf8");
+    expect(sharedTokens).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it("Given @jovi/shared, then it also exports tokens, the same object as @jovi/tokens", () => {
+    expect(tokens).toBe(v4Tokens);
+    expect(tokens.color.semantic.text.primary).toBe("#0E1B2B");
   });
 });

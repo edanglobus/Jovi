@@ -101,6 +101,7 @@ describe("evening summary item on Postgres", () => {
       logger: silent,
       errorReporter: reporter,
       emailLinks: { secret: "test-email-link-secret-0123456789abcdef", publicApiUrl: "https://x" },
+      pushReceipts: { read: async () => new Map() },
       email: outsideTransaction("email", {
         send: async () => ({ providerMessageId: "fake-1" }),
       }),

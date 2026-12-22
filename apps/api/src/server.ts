@@ -4,7 +4,7 @@ import { createSessionMinter } from "./integrations/auth-session";
 import { createEmailSender } from "./integrations/email";
 import { createLeakedPasswords } from "./integrations/leaked-passwords";
 import { createMapsProvider } from "./integrations/maps";
-import { createPushSender } from "./integrations/push";
+import { createPushReceipts, createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
 import {
@@ -13,6 +13,7 @@ import {
   createStorageRemover,
   createStorageWriter,
 } from "./integrations/storage";
+import { createPushDevices } from "./modules/messaging";
 import {
   configSummary,
   docsEnabled,
@@ -52,7 +53,8 @@ const db = config.DATABASE_URL
   ? createPostgresDb(config.DATABASE_URL, config.DB_MAX_CONNECTIONS)
   : unavailableDb;
 
-const push = createPushSender(config);
+// Expo reads and forgets phones through messaging (B73); the fake needs none.
+const push = createPushSender(config, { devices: createPushDevices(db), logger });
 const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
 if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
   logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: code login and sign up answer 503");
@@ -65,6 +67,7 @@ const app = createApp({
   docs: docsEnabled(config),
   db,
   push,
+  pushReceipts: createPushReceipts(config),
   email: createEmailSender(config),
   sms: createSmsProvider(config),
   spreadsheet: createSpreadsheetWriter(),
@@ -79,6 +82,7 @@ const app = createApp({
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
   reservedNamesHmacSecret: config.RESERVED_NAMES_HMAC_SECRET,
   emailLinks: emailLinks(config),
+  supportEmail: config.SUPPORT_EMAIL,
   // Shared by every instance whenever there is a database (B178); else the memory store.
   ...(config.DATABASE_URL
     ? { rateLimits: createPostgresRateLimits({ db, hmacSecret: config.LIMITS_HMAC_SECRET }) }

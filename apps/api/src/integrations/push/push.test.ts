@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-0900-notifications
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../platform/config";
+import { createLogger } from "../../platform/logger";
 import { createFakePushSender } from "./fake";
 import { createPushSender, type PushMessage } from "./index";
 
@@ -44,9 +45,26 @@ describe("push sender", () => {
     });
   });
 
-  it("given PUSH_PROVIDER=expo, when the push sender is made, then it refuses until its adapter is built (B73)", () => {
-    expect(() => createPushSender(loadConfig({ ...required, PUSH_PROVIDER: "expo" }))).toThrow(
-      /not built/,
-    );
+  // Spec: agent-os/specs/2026-12-22-1500-real-push (B73)
+  it("Given PUSH_PROVIDER=expo and an EXPO_ACCESS_TOKEN, when the push sender is made, then it is the Expo adapter (no more not built refusal)", async () => {
+    const config = loadConfig({
+      ...required,
+      PUSH_PROVIDER: "expo",
+      EXPO_ACCESS_TOKEN: "expo-access-token-0123456789",
+    });
+    const urls: string[] = [];
+    const fetch = (async (url: string | URL | Request) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ data: [{ status: "ok", id: "t-1" }] }));
+    }) as typeof globalThis.fetch;
+    const devices = {
+      tokensOf: async () => ["ExponentPushToken[aaaaaaaaaaaa]"],
+      forget: async () => undefined,
+      keepTickets: async () => undefined,
+    };
+
+    await createPushSender(config, { devices, logger: createLogger("fatal"), fetch }).send(message);
+
+    expect(urls).toEqual(["https://exp.host/--/api/v2/push/send"]);
   });
 });

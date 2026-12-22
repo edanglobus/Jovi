@@ -1,8 +1,9 @@
 // The whole-percent stepper (− <percent>% +), moved down from the member drawer so the job
 // drawer's Tech share row uses the same one (B260, design team-member-drawer-turned-on).
+
+import { Icon } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
 import { t } from "../../i18n";
-import { Icon } from "./Icon";
 import { text } from "./styles";
 
 const stepStyle: CSSProperties = {

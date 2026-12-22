@@ -15,6 +15,7 @@ locals {
     "email-api-key",       # re_..., Resend key for customer email (B129 adds the value)
     "email-link-secret",   # keys the email unsubscribe links (B125; B129 adds the value)
     "google-maps-api-key", # Places API (New) only, server side (B82, ADR 0019)
+    "expo-access-token",   # Expo push access token (B73; B326 adds the value)
   ]
 }
 
@@ -74,6 +75,8 @@ module "api" {
     WEB_STAY_LOGGED_IN = var.api.web_stay_logged_in
     # Public https base of the API: email unsubscribe links point here (B125).
     PUBLIC_API_URL = var.api.public_api_url
+    # Where help-screen feedback is emailed (B327). Required with resend.
+    SUPPORT_EMAIL = var.api.support_email
 
     # Leaked-password check for new passwords (B132): free, no key, every cloud env.
     LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"

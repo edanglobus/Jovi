@@ -1,0 +1,38 @@
+// The color pairs the v4 design uses, checked in CI (contrast-pairs.test.ts). Add a pair here
+// before a screen uses it. Spec: agent-os/specs/2026-12-22-0300-jovi-tokens/shape.md.
+import type { ContrastPair } from "./contrast";
+
+const text = (foreground: string, backgrounds: string[]): ContrastPair[] =>
+  backgrounds.map((background) => ({ foreground, background, kind: "text" }));
+
+const nonText = (foreground: string, backgrounds: string[]): ContrastPair[] =>
+  backgrounds.map((background) => ({ foreground, background, kind: "non-text" }));
+
+const pageBackgrounds = ["bg/surface", "bg/page", "bg/selected"];
+
+export const contrastPairs: readonly ContrastPair[] = [
+  ...text("text/primary", pageBackgrounds),
+  ...text("text/secondary", pageBackgrounds),
+  ...text("text/tertiary", pageBackgrounds),
+  ...text("text/link", pageBackgrounds),
+  ...text("money/positive", pageBackgrounds),
+  // 4.23:1 on bg/page and 3.98:1 on bg/selected: white cards only (question for Edan).
+  ...text("text/quaternary", ["bg/surface"]),
+  ...text("text/on-action", [
+    "action/primary",
+    "action/primary-hover",
+    "action/destructive",
+    "action/destructive-pressed",
+  ]),
+  ...["success", "warning", "danger", "info", "neutral"].flatMap((status) =>
+    nonText(`status/${status}`, ["bg/surface", "bg/page"]),
+  ),
+  // B342 web primitives: avatar tints (neutral is text/secondary on bg/selected, above),
+  // the checked box and its check, the input's error line.
+  ...["success", "warning", "info"].flatMap((tone) =>
+    text(`status/${tone}`, [`status/${tone}-bg`]),
+  ),
+  ...nonText("fg/brand", ["bg/surface"]),
+  ...nonText("text/on-action", ["fg/brand"]),
+  ...text("status/danger", ["bg/surface"]),
+];

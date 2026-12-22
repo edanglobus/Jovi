@@ -155,6 +155,7 @@ describe("APP_ENV and clear errors", () => {
       email: "fake",
       emailLinkSecret: false,
       publicApiUrl: false,
+      supportEmail: false,
       maps: true,
       web: false,
       pooler: "transaction",
@@ -304,6 +305,8 @@ describe("email config (B123)", () => {
     // Required with resend since B125 (unsubscribe links).
     EMAIL_LINK_SECRET: "link-secret-0123456789abcdef-0123456789",
     PUBLIC_API_URL: "https://api.example.com",
+    // Required with resend since B327 (feedback to support).
+    SUPPORT_EMAIL: "support@jovi.test",
   };
 
   it("Given EMAIL_PROVIDER=postmark, when config loads, then it fails naming EMAIL_PROVIDER", () => {
@@ -393,6 +396,8 @@ describe("email link config (B125)", () => {
     EMAIL_FROM: "Jovi <jobs@mail.example.com>",
     EMAIL_LINK_SECRET: "link-secret-0123456789abcdef-0123456789",
     PUBLIC_API_URL: "https://api.example.com",
+    // Required with resend since B327 (feedback to support).
+    SUPPORT_EMAIL: "support@jovi.test",
   };
 
   it("Given EMAIL_PROVIDER=resend and no EMAIL_LINK_SECRET, when config loads, then it fails naming EMAIL_LINK_SECRET", () => {
@@ -797,5 +802,71 @@ describe("owner web in the API image (B107)", () => {
     expect(envBlock).toMatch(/^\s+SUPABASE_PUBLISHABLE_KEY\s+=/m);
     expect(dev).toMatch(/^\s*public_api_url\s*=\s*"https:\/\/[^"]+"/m);
     expect(dev).toMatch(/^supabase_publishable_key\s*=\s*"sb_publishable_[^"]+"/m);
+  });
+});
+
+// B327: where help-screen feedback is emailed. Spec: agent-os/specs/2026-12-22-0500-feedback
+describe("support email config (B327)", () => {
+  const resend = {
+    EMAIL_PROVIDER: "resend",
+    EMAIL_API_KEY: "re_secretkey123",
+    EMAIL_FROM: "Jovi <jobs@mail.example.com>",
+    EMAIL_LINK_SECRET: "link-secret-0123456789abcdef-0123456789",
+    PUBLIC_API_URL: "https://api.example.com",
+  };
+
+  it("Given SUPPORT_EMAIL is support@jovi.test, when the config loads, then it is read", () => {
+    const config = loadConfig({ ...required, SUPPORT_EMAIL: "support@jovi.test" });
+
+    expect((config as Record<string, unknown>).SUPPORT_EMAIL).toBe("support@jovi.test");
+  });
+
+  it("Given SUPPORT_EMAIL is not-an-email or Jovi <support@jovi.test>, when the config loads, then startup fails naming SUPPORT_EMAIL and not its value", () => {
+    for (const bad of ["not-an-email", "Jovi <support@jovi.test>"]) {
+      const run = () => loadConfig({ ...required, SUPPORT_EMAIL: bad });
+
+      expect(run).toThrow(/SUPPORT_EMAIL/);
+      expect(run).not.toThrow(bad === "not-an-email" ? /not-an-email/ : /support@jovi\.test/);
+    }
+  });
+
+  it("Given EMAIL_PROVIDER=resend with every other email value set and no SUPPORT_EMAIL, when the config loads, then startup fails naming SUPPORT_EMAIL", () => {
+    const run = () => loadConfig({ ...required, ...resend });
+
+    expect(run).toThrow(/SUPPORT_EMAIL/);
+  });
+
+  it("Given .env.example and the config schema, when the drift test runs, then both list SUPPORT_EMAIL, and the Terraform stack env names SUPPORT_EMAIL", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    const variables = readFileSync(join(root, "infra/terraform/stack/variables.tf"), "utf8");
+
+    expect(apiConfigKeys).toContain("SUPPORT_EMAIL");
+    expect(exampleNames()).toContain("SUPPORT_EMAIL");
+    expect(envBlock).toMatch(/^\s+SUPPORT_EMAIL\s+=/m);
+    expect(variables).toMatch(/support_email\s*=\s*optional\(string/);
+  });
+
+  it("Given a config, when the startup summary is logged, then it says whether a support email is set, never the address", () => {
+    const set = configSummary(loadConfig({ ...required, SUPPORT_EMAIL: "support@jovi.test" }));
+    const unset = configSummary(loadConfig(required));
+
+    expect(set).toMatchObject({ supportEmail: true });
+    expect(unset).toMatchObject({ supportEmail: false });
+    expect(JSON.stringify(set)).not.toContain("support@jovi.test");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1500-real-push (B73)
+describe("push config (B73)", () => {
+  it("Given PUSH_PROVIDER=expo and no EXPO_ACCESS_TOKEN, when the config loads, then it fails naming EXPO_ACCESS_TOKEN and not its value", () => {
+    const expo = { ...required, PUSH_PROVIDER: "expo" };
+
+    const missing = () => loadConfig(expo);
+    const short = () => loadConfig({ ...expo, EXPO_ACCESS_TOKEN: "tooshort-value" });
+
+    expect(missing).toThrow(/EXPO_ACCESS_TOKEN/);
+    expect(short).toThrow(/EXPO_ACCESS_TOKEN/);
+    expect(short).not.toThrow(/tooshort-value/);
   });
 });

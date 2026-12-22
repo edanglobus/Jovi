@@ -37,7 +37,7 @@ export function Highlights({ cards, drills = {} }: { cards: HighlightCard[]; dri
           {/* The design's chevron: the card opens its jobs (B266). */}
           {drills[card.kind] ? (
             <span style={{ color: "var(--color-ink-muted)", display: "flex" }}>
-              <Icon name="chevron-right" size={16} flip />
+              <Icon name="chevron-forward" size={16} />
             </span>
           ) : null}
         </DrillBox>

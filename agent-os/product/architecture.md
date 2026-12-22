@@ -19,7 +19,9 @@ apps/
     src/features/<f>/  Pages, hooks and API calls for one feature. index.ts is the door
 packages/
   shared/              zod schemas, API contract + typed client, money and time helpers,
-                       permissions, constants, design tokens (both apps read them)
+                       permissions, constants; re-exports the design tokens
+  tokens/              design tokens (DTCG JSON -> Tailwind v4 theme.css + tokens.ts), AA
+                       contrast check; pure data, imports nothing (B338)
   ui/                  React Native components (mobile only), names match Figma
 supabase/migrations/   SQL migrations (one schema per module)
 infra/terraform/       All cloud resources as code (Cloud Run, Supabase, secrets, backups)
@@ -33,15 +35,19 @@ agent-os/              Product, standards, specs, decisions, learnings
 | --------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                    |
 | customers | customers, addresses, history                    | CustomerCreated                                                                                    |
-| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
+| jobs      | job types, create, status, close, estimates      | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
 | dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
 | ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
 | messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)       |
 | analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                              |
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
+| support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                       |
+
+Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
+quoted price. Events `EstimateSent`, `EstimateDecided` (outbox; listeners in B333).
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
-(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
+(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16 invoices and PDFs, if B335 needs it), `trade-packs`
 (job types and custom fields as data). Data model and storage buckets:
 `reference/product-spec.md` section 8.
 
@@ -57,7 +63,8 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 - Business code depends on ports (interfaces), never on a vendor SDK.
 - `platform/` never imports a module. Packages never import apps. Apps never import each other.
 - The web and the phone app share logic, contract and tokens through `@jovi/shared`, never
-  screens. The web never imports React Native, Expo or `@jovi/ui`.
+  screens. The web never imports React Native, Expo or the phone door `@jovi/ui`; it may use
+  the web door `@jovi/ui/web` (`packages/ui/src/web`, Tailwind v4 + shadcn on Base UI, ADR 0022).
 - All business logic lives in the API. The app never writes to the DB directly.
 
 ## Flow of one action

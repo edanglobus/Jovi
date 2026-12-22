@@ -1,0 +1,703 @@
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup (B359): the phone side of real push.
+// Plain TS with the fake PushDevice; register and remove stand in for api.call of
+// registerPushToken and removePushToken (they reject when the save fails or finds no network).
+import {
+  type AuthClient,
+  type AuthSession,
+  createSessionStore,
+  pushChannels,
+  registerPushToken,
+  unconfiguredAuthClient,
+} from "@jovi/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type FakePushDevice, fakePushDevice, fakeToken } from "./fake-push-device";
+import { explainerAnswer } from "./permission";
+
+// Loaded per test, so each test fails on its own while the module is missing.
+const load = () => import("./push-sign-up");
+const loadPort = () => import("./push-device");
+
+/** A save or remove that answers 204. */
+const saved = async (_token: string): Promise<void> => undefined;
+/** A call that never answers (slow network). */
+const never = (): void => undefined;
+
+/** A call that answers only when the test opens it. */
+function held() {
+  let open: () => void = never;
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { promise, open: () => open() };
+}
+
+function setUp(device: FakePushDevice = fakePushDevice(), timeoutMs = 3000) {
+  const register = vi.fn(saved);
+  const remove = vi.fn(saved);
+  return { device, register, remove, timeoutMs };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("Android channels", () => {
+  it("Given the app starts on Android, when sign-up runs, then every entry of pushChannels is set on the phone with the same id, name and importance, before any token is asked", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+
+    await pushSignUp.channels();
+    await pushSignUp.signUp();
+
+    expect(deps.device.channels).toEqual(
+      Object.entries(pushChannels).map(([id, channel]) => ({ id, ...channel })),
+    );
+    const lastChannel = Math.max(
+      ...deps.device.calls.flatMap((call, i) => (call.startsWith("setChannel") ? [i] : [])),
+    );
+    expect(lastChannel).toBeLessThan(deps.device.calls.indexOf("token"));
+  });
+
+  it("Given pushChannels, when the channels are set, then job_offers is max, jobs is high and updates is default (the ids the API sends in channelId)", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+
+    await createPushSignUp(deps).channels();
+
+    const importance = Object.fromEntries(deps.device.channels.map((c) => [c.id, c.importance]));
+    expect(importance).toEqual({ job_offers: "max", jobs: "high", updates: "default" });
+  });
+});
+
+describe("Save the token", () => {
+  it("Given a signed-in person and the phone allows notifications, when the tabs open (app start or right after log in), then the phone's Expo token is saved once with registerPushToken", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+
+    await createPushSignUp(deps).signUp();
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+  });
+
+  it("Given the token was saved in this run, when sign-up runs again (app back to the front), then no second save is sent for the same token", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+
+    await pushSignUp.signUp();
+
+    expect(deps.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given the phone never asked or said no, when sign-up runs, then the phone is not asked, no token is read and nothing is saved", async () => {
+    const { createPushSignUp } = await load();
+    for (const permission of ["undetermined", "denied"] as const) {
+      const deps = setUp(fakePushDevice({ permission }));
+
+      await createPushSignUp(deps).signUp();
+
+      expect(deps.device.asked, permission).toBe(0);
+      expect(deps.device.tokenReads, permission).toBe(0);
+      expect(deps.register, permission).not.toHaveBeenCalled();
+    }
+  });
+
+  it('Given the explainer, when the person taps "Turn on notifications" and the phone says yes, then the token is saved at once', async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp(fakePushDevice({ permission: "undetermined", answer: "granted" }));
+    const pushSignUp = createPushSignUp(deps);
+
+    let saving: Promise<void> | undefined;
+    await explainerAnswer("turn_on", deps.device, () => {
+      saving = pushSignUp.signUp();
+      return saving;
+    });
+    await saving;
+
+    expect(deps.device.asked).toBe(1);
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+  });
+
+  it("Given notifications were turned on in the phone's settings, when the app comes back to the front, then the token is saved", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp(fakePushDevice({ permission: "denied" }));
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+    deps.device.permission = "granted";
+
+    await pushSignUp.signUp();
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+  });
+
+  it("Given a simulator or emulator (not a real phone), when sign-up runs, then no token is read and nothing is saved", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp(fakePushDevice({ realPhone: false }));
+
+    await createPushSignUp(deps).signUp();
+
+    expect(deps.device.tokenReads).toBe(0);
+    expect(deps.register).not.toHaveBeenCalled();
+  });
+
+  it('Given an app built before expo-notifications (no native module), when the permission or sign-up runs, then the permission is "can\'t tell" and nothing is asked, read or saved', async () => {
+    const { createPushSignUp } = await load();
+    const { unavailablePushDevice } = await loadPort();
+    const ask = vi.spyOn(unavailablePushDevice, "ask");
+    const token = vi.spyOn(unavailablePushDevice, "token");
+    const register = vi.fn(saved);
+    const pushSignUp = createPushSignUp({
+      device: unavailablePushDevice,
+      register,
+      remove: vi.fn(saved),
+      timeoutMs: 3000,
+    });
+
+    const status = await unavailablePushDevice.status();
+    await pushSignUp.channels();
+    await pushSignUp.signUp();
+
+    expect(status).toBe("unavailable");
+    expect(unavailablePushDevice.isRealPhone()).toBe(false);
+    expect(ask).not.toHaveBeenCalled();
+    expect(token).not.toHaveBeenCalled();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("Given the phone can't give a token, or the save fails or finds no network, when sign-up runs, then nothing throws and the next start tries again", async () => {
+    const { createPushSignUp } = await load();
+    const noToken = setUp(fakePushDevice({ give: new Error("no Firebase project") }));
+    const failed = setUp();
+    failed.register.mockRejectedValue(new Error("server_error"));
+    const offline = setUp();
+    offline.register.mockRejectedValue(new TypeError("Network request failed"));
+
+    for (const deps of [noToken, failed, offline]) {
+      await expect(createPushSignUp(deps).signUp()).resolves.toBeUndefined();
+    }
+    noToken.device.give = fakeToken;
+    failed.register.mockResolvedValue(undefined);
+    offline.register.mockResolvedValue(undefined);
+    for (const deps of [noToken, failed, offline]) {
+      await createPushSignUp(deps).signUp();
+    }
+
+    expect(noToken.register.mock.calls).toEqual([[fakeToken]]);
+    expect(failed.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+    expect(offline.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+  });
+
+  it("Given a token, when sign-up saves it or fails, then the token is never logged and never written to device storage", async () => {
+    const { createPushSignUp } = await load();
+    const said: unknown[] = [];
+    for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        said.push(...args);
+      });
+    }
+    const localStorageSet = vi.fn();
+    vi.stubGlobal("localStorage", { setItem: localStorageSet, getItem: () => null });
+    const saved = setUp();
+    const failed = setUp();
+    failed.register.mockRejectedValue(new Error(`bad token ${fakeToken}`));
+    failed.remove.mockRejectedValue(new Error(`bad token ${fakeToken}`));
+
+    for (const deps of [saved, failed]) {
+      const pushSignUp = createPushSignUp(deps);
+      await pushSignUp.signUp();
+      await pushSignUp.beforeSignOut();
+    }
+
+    expect(saved.register).toHaveBeenCalled();
+    expect(failed.register).toHaveBeenCalled();
+    expect(JSON.stringify(said.map(String))).not.toContain("abcdefghij0123456789");
+    expect(localStorageSet).not.toHaveBeenCalled();
+    const source = readSource("features/notifications/push-sign-up.ts");
+    for (const storage of [
+      "deviceStorage",
+      "expo-secure-store",
+      "AsyncStorage",
+      "expo-file-system",
+    ]) {
+      expect(source).not.toContain(storage);
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("Remove the token on sign out", () => {
+  // The order of auth's createSignOut (before steps, session ends, wipes; a failed step never
+  // stops it), tested in auth/sign-out.test.ts. Spelled out here: a feature may not import
+  // another feature's sign-out.ts, and the auth door pulls in React Native.
+  function signOutWith(beforeSignOut: () => Promise<void>, seen: string[]) {
+    return {
+      async signOut() {
+        await Promise.allSettled([beforeSignOut()]);
+        seen.push("session ended");
+        seen.push("wiped");
+      },
+    };
+  }
+
+  it("Given a saved token, when the person signs out, then removePushToken is called with it before the session ends, and the sign out finishes", async () => {
+    const { createPushSignUp } = await load();
+    const seen: string[] = [];
+    const deps = setUp();
+    deps.remove.mockImplementation(async (token) => {
+      seen.push(`removed ${token}`);
+    });
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+
+    await signOutWith(pushSignUp.beforeSignOut, seen).signOut();
+
+    expect(seen).toEqual([`removed ${fakeToken}`, "session ended", "wiped"]);
+  });
+
+  it("Given no save worked in this app run (restarted and the save fails, its answer was lost, permission now off, sign-up never ran), when the person signs out, then the phone's token is still read, without asking the phone, and removed", async () => {
+    const { createPushSignUp } = await load();
+    const saveFails = setUp();
+    saveFails.register.mockRejectedValue(new TypeError("Network request failed"));
+    const permissionOff = setUp(fakePushDevice({ permission: "denied" }));
+    // The server saved it, the answer never reached the phone.
+    const answerLost = setUp();
+    const onServer = new Set<string>();
+    answerLost.register.mockImplementation(async (token) => {
+      onServer.add(token);
+      throw new TypeError("Network request failed");
+    });
+    answerLost.remove.mockImplementation(async (token) => {
+      onServer.delete(token);
+    });
+    const neverRan = setUp();
+
+    for (const deps of [saveFails, permissionOff, answerLost, neverRan]) {
+      const seen: string[] = [];
+      const pushSignUp = createPushSignUp(deps);
+      if (deps !== neverRan) await pushSignUp.signUp();
+
+      await signOutWith(pushSignUp.beforeSignOut, seen).signOut();
+
+      expect(deps.remove.mock.calls).toEqual([[fakeToken]]);
+      expect(deps.device.asked).toBe(0);
+      expect(seen).toEqual(["session ended", "wiped"]);
+    }
+    expect(onServer.size).toBe(0);
+  });
+
+  it("Given a phone with no token to give (simulator, old build, a read that fails), when the person signs out, then no remove is sent and the sign out does not wait", async () => {
+    const { createPushSignUp } = await load();
+    const { unavailablePushDevice } = await loadPort();
+    vi.useFakeTimers();
+    for (const device of [
+      fakePushDevice({ realPhone: false }),
+      unavailablePushDevice,
+      fakePushDevice({ give: new Error("no Firebase project") }),
+    ]) {
+      const remove = vi.fn(saved);
+      const pushSignUp = createPushSignUp({
+        device,
+        register: vi.fn(saved),
+        remove,
+        timeoutMs: 3000,
+      });
+      await pushSignUp.signUp();
+      const seen: string[] = [];
+
+      // The fake clock never moves: this ends only if nothing waits for the cap.
+      await signOutWith(pushSignUp.beforeSignOut, seen).signOut();
+
+      expect(seen).toEqual(["session ended", "wiped"]);
+      expect(remove).not.toHaveBeenCalled();
+    }
+  });
+
+  it("Given the remove fails, finds no network or takes more than 3 s, when the person signs out, then they are still signed out and the wipes still run", async () => {
+    const { createPushSignUp } = await load();
+    const failed = setUp();
+    failed.remove.mockRejectedValue(new Error("server_error"));
+    const offline = setUp();
+    offline.remove.mockRejectedValue(new TypeError("Network request failed"));
+    const slow = setUp();
+    slow.remove.mockImplementation(() => new Promise<void>(never));
+    const results: string[][] = [];
+
+    for (const deps of [failed, offline]) {
+      const seen: string[] = [];
+      const pushSignUp = createPushSignUp(deps);
+      await pushSignUp.signUp();
+      await signOutWith(pushSignUp.beforeSignOut, seen).signOut();
+      results.push(seen);
+    }
+    const seen: string[] = [];
+    const pushSignUp = createPushSignUp(slow);
+    await pushSignUp.signUp();
+    vi.useFakeTimers();
+    const signingOut = signOutWith(pushSignUp.beforeSignOut, seen).signOut();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(seen).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await signingOut;
+    results.push(seen);
+
+    expect(results).toEqual([
+      ["session ended", "wiped"],
+      ["session ended", "wiped"],
+      ["session ended", "wiped"],
+    ]);
+  });
+
+  it("Given a person signed out, when another person logs in on the same phone, then the same token is saved again for them", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+    await signOutWith(pushSignUp.beforeSignOut, []).signOut();
+    pushSignUp.endRun();
+
+    await pushSignUp.signUp();
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+  });
+});
+
+describe("Overlapping sign-ups", () => {
+  it("Given a save on its way, when sign-up runs again before it ends (tabs open and app to the front), then one save is sent and both wait for it", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const save = held();
+    deps.register.mockImplementation(() => save.promise);
+    const pushSignUp = createPushSignUp(deps);
+
+    const both = Promise.all([pushSignUp.signUp(), pushSignUp.signUp()]);
+    await vi.waitFor(() => expect(deps.register).toHaveBeenCalled());
+    const third = pushSignUp.signUp();
+    save.open();
+    await Promise.all([both, third]);
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+  });
+});
+
+describe("Sign-ups that got stuck or came too early", () => {
+  it("Given a permission read, token read or save that never ends, when sign-up runs again after 10 s, then it tries again and the token is saved", async () => {
+    const { createPushSignUp } = await load();
+    vi.useFakeTimers();
+    const stuckStatus = setUp();
+    vi.spyOn(stuckStatus.device, "status").mockImplementationOnce(() => new Promise(never));
+    const stuckRead = setUp();
+    vi.spyOn(stuckRead.device, "token").mockImplementationOnce(() => new Promise(never));
+    const stuckSave = setUp();
+    stuckSave.register.mockImplementationOnce(() => new Promise<void>(never));
+
+    for (const deps of [stuckStatus, stuckRead, stuckSave]) {
+      const pushSignUp = createPushSignUp(deps);
+      const first = pushSignUp.signUp();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await first;
+      deps.register.mockClear();
+
+      await pushSignUp.signUp();
+
+      expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+    }
+  });
+
+  it('Given a sign-up that already read "not granted", when the explainer\'s yes starts another before it ends, then the token is still saved', async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const answer = held();
+    vi.spyOn(deps.device, "status").mockImplementationOnce(async () => {
+      await answer.promise;
+      return "undetermined";
+    });
+    const pushSignUp = createPushSignUp(deps);
+
+    const all = [pushSignUp.signUp(), pushSignUp.signUp(), pushSignUp.signUp()];
+    answer.open();
+    await Promise.all(all);
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+  });
+});
+
+describe("Sign out while a save is on its way", () => {
+  it("Given a save on its way, when the person signs out, then the save is awaited and its token removed before the session ends", async () => {
+    const { createPushSignUp } = await load();
+    const seen: string[] = [];
+    const deps = setUp();
+    const save = held();
+    deps.register.mockImplementation(async () => {
+      await save.promise;
+      seen.push("saved");
+    });
+    deps.remove.mockImplementation(async () => {
+      seen.push("removed");
+    });
+    const pushSignUp = createPushSignUp(deps);
+    void pushSignUp.signUp();
+    await vi.waitFor(() => expect(deps.register).toHaveBeenCalled());
+
+    const signingOut = pushSignUp.beforeSignOut().then(() => seen.push("session ended"));
+    save.open();
+    await signingOut;
+
+    expect(seen).toEqual(["saved", "removed", "session ended"]);
+  });
+
+  it("Given a save and a remove that together take more than 3 s, when the person signs out, then the sign out waits 3 s in all, the remove is sent within them and none after that", async () => {
+    const { createPushSignUp } = await load();
+    vi.useFakeTimers();
+    const slowRemove = setUp();
+    slowRemove.register.mockImplementation(() => new Promise((ok) => setTimeout(ok, 2000)));
+    slowRemove.remove.mockImplementation(() => new Promise<void>(never));
+    const slowSave = setUp();
+    const save = held();
+    slowSave.register.mockImplementation(() => save.promise);
+    slowSave.remove.mockImplementation(() => new Promise<void>(never));
+
+    for (const deps of [slowRemove, slowSave]) {
+      const pushSignUp = createPushSignUp(deps);
+      void pushSignUp.signUp();
+      await vi.advanceTimersByTimeAsync(0);
+      const ended = vi.fn();
+      void pushSignUp.beforeSignOut().then(ended);
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(ended).not.toHaveBeenCalled();
+      expect(deps.remove.mock.calls).toEqual([[fakeToken]]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalled();
+    }
+    save.open();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(slowRemove.remove).toHaveBeenCalledTimes(1);
+    expect(slowSave.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given sign out started, when sign-up runs or was still reading the token, then no new save is sent and the token being read is awaited and removed", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+    const remove = held();
+    deps.remove.mockImplementation(() => remove.promise);
+    const reading = setUp();
+    const token = held();
+    const read = vi.spyOn(reading.device, "token").mockImplementation(async () => {
+      await token.promise;
+      return fakeToken;
+    });
+    const stillReading = createPushSignUp(reading);
+
+    const signingOut = pushSignUp.beforeSignOut();
+    await pushSignUp.signUp();
+    remove.open();
+    await signingOut;
+    await pushSignUp.signUp();
+    const signingUp = stillReading.signUp();
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    const readingOut = stillReading.beforeSignOut();
+    token.open();
+    await Promise.all([signingUp, readingOut]);
+
+    expect(deps.register).toHaveBeenCalledTimes(1);
+    expect(reading.register).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(reading.remove.mock.calls).toEqual([[fakeToken]]);
+  });
+
+  it("Given a token read that takes more than 3 s, when the person signs out, then the sign out waits 3 s in all and no remove is sent after that", async () => {
+    const { createPushSignUp } = await load();
+    vi.useFakeTimers();
+    const deps = setUp();
+    const token = held();
+    vi.spyOn(deps.device, "token").mockImplementation(async () => {
+      await token.promise;
+      return fakeToken;
+    });
+    const ended = vi.fn();
+
+    void createPushSignUp(deps).beforeSignOut().then(ended);
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).toHaveBeenCalled();
+    token.open();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(deps.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("The signed-in run ends", () => {
+  const personA = { accessToken: "a1", userId: "person-a" } as AuthSession;
+  const personB = { accessToken: "b1", userId: "person-b" } as AuthSession;
+
+  /** The app's wiring: a real session store, and the sign-out steps run as auth runs them. */
+  async function appWith(deps: ReturnType<typeof setUp>, endSession = saved.bind(null, "")) {
+    const { createPushSignUp, followSignedInRun } = await load();
+    let change: (session: AuthSession | null) => void = never;
+    const auth: AuthClient = {
+      ...unconfiguredAuthClient,
+      getSession: async () => null,
+      onSessionChange: (listener) => {
+        change = listener;
+        return never;
+      },
+      signOut: async () => undefined,
+    };
+    const session = createSessionStore(auth);
+    await session.start();
+    let before = saved.bind(null, "");
+    let after = saved.bind(null, "");
+    const pushSignUp = createPushSignUp(deps);
+    followSignedInRun(pushSignUp, {
+      session,
+      onBeforeSignOut: (step) => {
+        before = step;
+      },
+      onSignOut: (step) => {
+        after = step;
+      },
+    });
+    return {
+      pushSignUp,
+      session,
+      change: (next: AuthSession | null) => change(next),
+      async signOut() {
+        await before();
+        try {
+          await endSession();
+        } finally {
+          await after();
+        }
+      },
+    };
+  }
+
+  it("Given a saved token, when a 401 signs person A out (no before step) and person B logs in, then the token is saved again for B", async () => {
+    const deps = setUp();
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    await app.session.signOutIfToken(personA.accessToken);
+    app.change(personB);
+    await app.pushSignUp.signUp();
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+  });
+
+  it("Given a saved token, when the session turns into another person's or ends by itself, then the token is saved again; a refreshed session of the same person sends nothing", async () => {
+    const deps = setUp();
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    app.change({ ...personA, accessToken: "a2" });
+    await app.pushSignUp.signUp();
+    expect(deps.register).toHaveBeenCalledTimes(1);
+
+    app.change(personB);
+    await app.pushSignUp.signUp();
+    expect(deps.register).toHaveBeenCalledTimes(2);
+
+    app.change(null);
+    app.change(personB);
+    await app.pushSignUp.signUp();
+    expect(deps.register).toHaveBeenCalledTimes(3);
+  });
+
+  it("Given a save still on its way when the run ends, when person B logs in, then B gets their own save and the late one counts for no one", async () => {
+    const deps = setUp();
+    const late = held();
+    deps.register.mockImplementationOnce(() => late.promise);
+    const app = await appWith(deps);
+    app.change(personA);
+    const signingUp = app.pushSignUp.signUp();
+    await vi.waitFor(() => expect(deps.register).toHaveBeenCalledTimes(1));
+
+    app.change(null);
+    app.change(personB);
+    late.open();
+    await signingUp;
+    await app.pushSignUp.signUp();
+    await app.pushSignUp.signUp();
+
+    expect(deps.register).toHaveBeenCalledTimes(2);
+  });
+
+  it("Given the sign out itself failed and the person stays signed in, when sign-up runs again, then the token is saved again", async () => {
+    const deps = setUp();
+    const app = await appWith(deps, async () => {
+      throw new Error("no network");
+    });
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    await expect(app.signOut()).rejects.toThrow("no network");
+    await app.pushSignUp.signUp();
+
+    expect(deps.remove).toHaveBeenCalledTimes(1);
+    expect(deps.register).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Permissions", () => {
+  it("Given signed out, when the app starts, then no token is read and nothing is saved (the tabs, which run sign-up, exist only signed in)", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+
+    // App start signed out: sign-up is built but never run (no tabs).
+    await createPushSignUp(deps).channels();
+
+    expect(deps.device.tokenReads).toBe(0);
+    expect(deps.register).not.toHaveBeenCalled();
+    expect(readSource("app/(tabs)/_layout.tsx")).toContain("usePushSignUp(");
+    expect(readSource("app/_layout.tsx")).not.toContain("usePushSignUp(");
+    expect(readSource("app/(auth)/_layout.tsx")).not.toContain("usePushSignUp(");
+  });
+
+  it("Given an owner, a tech, or a person in business A and B, when sign-up runs, then it is the same single save with no business id (the token is the person's, B73)", async () => {
+    const { createPushSignUp } = await load();
+    const calls: unknown[][] = [];
+    for (const _person of ["owner", "tech", "in business A and B"]) {
+      const deps = setUp();
+
+      await createPushSignUp(deps).signUp();
+
+      calls.push(deps.register.mock.calls);
+    }
+
+    expect(calls).toEqual([[[fakeToken]], [[fakeToken]], [[fakeToken]]]);
+    expect(Object.keys(registerPushToken.body.shape)).toEqual(["token"]);
+  });
+
+  it('Given sign-up, when it runs, then it only reads the permission: only the explainer\'s "Turn on notifications" asks the phone (F17: explain first)', async () => {
+    const { createPushSignUp } = await load();
+    const statuses = ["granted", "denied", "undetermined", "unavailable"] as const;
+    const devices = statuses.map((permission) => fakePushDevice({ permission }));
+
+    for (const device of devices) {
+      const pushSignUp = createPushSignUp(setUp(device));
+      await pushSignUp.channels();
+      await pushSignUp.signUp();
+      await pushSignUp.beforeSignOut();
+    }
+
+    expect(devices.map((device) => device.asked)).toEqual([0, 0, 0, 0]);
+    expect(devices.every((device) => device.calls.includes("status"))).toBe(true);
+  });
+});
+
+// The app has no @types/node (React Native types only), so type just the fs call we use.
+function readSource(path: string): string {
+  const fs = (
+    globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+  ).process.getBuiltinModule("node:fs") as { readFileSync(path: URL, encoding: "utf8"): string };
+  return fs.readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+}

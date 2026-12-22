@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { readTokenFiles } from "../scripts/read-token-files";
+import { checkContrast } from "./contrast";
+import { contrastPairs } from "./contrast-pairs";
+import { resolveColors } from "./dtcg";
+
+const { semantic } = resolveColors(Object.values(readTokenFiles()));
+
+describe("contrast pairs (AA, CI)", () => {
+  it("Given the pairs in contrast-pairs.ts (shape.md Contrast pairs), when the test runs in pnpm test, then every pair meets its bar, and every name in the list is a semantic token", () => {
+    expect(contrastPairs.length).toBeGreaterThan(20);
+    for (const pair of contrastPairs) {
+      expect(Object.keys(semantic)).toContain(pair.foreground);
+      expect(Object.keys(semantic)).toContain(pair.background);
+    }
+
+    expect(checkContrast(contrastPairs, semantic)).toEqual([]);
+  });
+
+  it("Given text/quaternary on bg/page (4.23:1) or bg/selected (3.98:1), when looked up in the pair list, then it is not there (allowed on bg/surface only)", () => {
+    const quaternary = contrastPairs.filter((pair) => pair.foreground === "text/quaternary");
+
+    expect(quaternary.map((pair) => pair.background)).toEqual(["bg/surface"]);
+    for (const background of ["bg/page", "bg/selected"]) {
+      const pair = { foreground: "text/quaternary", background, kind: "text" } as const;
+      expect(checkContrast([pair], semantic), background).toHaveLength(1);
+    }
+  });
+  it("Given the contrast pairs (B342), then they hold the avatar tints, the checked box and the input error line, and every pair meets WCAG AA", () => {
+    const has = (foreground: string, background: string, kind: "text" | "non-text") =>
+      contrastPairs.some(
+        (pair) =>
+          pair.foreground === foreground && pair.background === background && pair.kind === kind,
+      );
+
+    for (const tone of ["success", "warning", "info"]) {
+      expect(has(`status/${tone}`, `status/${tone}-bg`, "text"), tone).toBe(true);
+    }
+    expect(has("text/secondary", "bg/selected", "text")).toBe(true);
+    expect(has("fg/brand", "bg/surface", "non-text")).toBe(true);
+    expect(has("text/on-action", "fg/brand", "non-text")).toBe(true);
+    expect(has("status/danger", "bg/surface", "text")).toBe(true);
+    expect(checkContrast(contrastPairs, semantic)).toEqual([]);
+  });
+});

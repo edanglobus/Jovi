@@ -56,6 +56,5 @@
   --text-number-xl-font-weight: 600;
   --text-number-l-font-size: 24px;
   --text-number-l-font-weight: 600;
-  --font-family: "Geist";
-  --font-mono: "Geist Mono";
+  --font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
