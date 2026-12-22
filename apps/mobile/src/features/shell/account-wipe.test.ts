@@ -10,6 +10,7 @@ const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
 const T0 = Date.parse("2026-12-22T15:00:00Z");
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
+const HOUR = 60 * MINUTE;
 
 type Answer = ApiResult<unknown>;
 const fail = (status: number, code: string): Answer => ({
@@ -27,14 +28,16 @@ const deleted: Answer = {
 };
 const codeSent: Answer = { ok: true, value: { resendAfterSeconds: 30, expiresInSeconds: 600 } };
 
-/** An access token the API would take, made at this time (ms). */
-const tokenMadeAt = (at: number) =>
-  `header.${btoa(JSON.stringify({ iat: Math.floor(at / 1000) }))}.signature`;
+/** An access token made at this time (ms, the server's clock); it lives an hour. */
+const tokenMadeAt = (at: number) => {
+  const iat = Math.floor(at / 1000);
+  return `header.${btoa(JSON.stringify({ iat, exp: iat + 3600 }))}.signature`;
+};
 
-/** One phone: its storage and clock outlive the app. */
-function phone() {
+/** One phone: its storage and clock outlive the app. `clockOff`: how far its clock is ahead. */
+function phone(clockOff = 0) {
   const values = new Map<string, string>();
-  let at = T0;
+  let at = T0 + clockOff;
   let writeFails = false;
   const storage = {
     getItem: async (key: string) => values.get(key) ?? null,
@@ -110,7 +113,7 @@ afterEach(() => {
 describe("The mark on the phone (B324)", () => {
   it('Given delete is pressed, then a mark "sent" with the user id is saved before the call, with no email or code in it', async () => {
     const device = phone();
-    const app = await device.start(DANI);
+    const app = await device.start(DANI, undefined, tokenMadeAt(T0 - 50 * MINUTE));
 
     const isSaved = await app.markSent(DANI);
 
@@ -118,11 +121,11 @@ describe("The mark on the phone (B324)", () => {
     expect(await app.markOf(DANI)).toEqual({
       userId: DANI,
       state: "sent",
-      sentAt: T0,
+      tokenEndsAt: T0 + 10 * MINUTE,
       leftAt: null,
     });
     expect(JSON.parse(device.values.get(ACCOUNT_DELETE_KEY) ?? "[]")).toEqual([
-      { userId: DANI, state: "sent", sentAt: T0, leftAt: null },
+      { userId: DANI, state: "sent", tokenEndsAt: T0 + 10 * MINUTE, leftAt: null },
     ]);
   });
 
@@ -288,7 +291,7 @@ describe("The mark on the phone (B324)", () => {
     expect(await app.markOf(DANI)).toEqual({
       userId: DANI,
       state: "sent",
-      sentAt: T0,
+      tokenEndsAt: null,
       leftAt: T0 + MINUTE,
     });
   });
@@ -348,16 +351,28 @@ describe("The mark on the phone (B324)", () => {
     expect(await next.markOf(DANI)).toMatchObject({ state: "sent", leftAt: null });
   });
 
-  it.each(["while the app runs", "at app start"])(
-    'Given a mark "sent", when that person\'s token was made 5 minutes or more after the send (%s), then the mark goes and nothing is wiped',
-    async (when) => {
-      const device = phone();
-      const old = tokenMadeAt(T0 - 50 * MINUTE);
-      const app = await device.start(DANI, undefined, old);
-      await app.markSent(DANI);
-      await app.markAnswer(DANI, "delete", noAnswer);
-      device.wait(5 * MINUTE);
-      const refreshed = tokenMadeAt(T0 + 5 * MINUTE);
+  /** Dani's delete got no answer; her token of that send is 50 minutes old, on the server's clock. */
+  async function sentWithToken(clockOff = 0) {
+    const device = phone(clockOff);
+    const app = await device.start(DANI, undefined, tokenMadeAt(T0 - 50 * MINUTE));
+    await app.markSent(DANI);
+    await app.markAnswer(DANI, "delete", noAnswer);
+    return { device, app };
+  }
+  /** When that token ends, on the server's clock. */
+  const ENDS = T0 + 10 * MINUTE;
+
+  it.each([
+    ["while the app runs", "right", 0],
+    ["at app start", "right", 0],
+    ["while the app runs", "20 minutes behind", -20 * MINUTE],
+    ["while the app runs", "3 days ahead", 3 * DAY],
+  ])(
+    "Given a mark \"sent\", when that person's token was made 5 minutes or more after the end of the token of the send (%s, the phone's clock is %s), then the mark goes and nothing is wiped",
+    async (when, _, clockOff) => {
+      const { device, app } = await sentWithToken(clockOff);
+      device.wait(15 * MINUTE);
+      const refreshed = tokenMadeAt(ENDS + 5 * MINUTE);
       const before = await app.markOf(DANI);
 
       let current = app;
@@ -382,23 +397,41 @@ describe("The mark on the phone (B324)", () => {
   );
 
   it.each([
-    ["from before the send", T0 - MINUTE],
+    ["from before the send", T0 - MINUTE, 0],
     // Made on the way out, or while the delete was still landing: the account may be gone.
-    ["made with the send", T0],
-    ["made under 5 minutes after it", T0 + 5 * MINUTE - 1000],
+    ["made with the send", T0, 0],
+    ["made with the send, and the phone's clock is 20 minutes behind", T0, -20 * MINUTE],
+    ["made with the send, and the phone's clock is 3 days ahead", T0, 3 * DAY],
+    ["made when the token of the send ended", ENDS, 0],
+    ["made under 5 minutes after that end", ENDS + 5 * MINUTE - 1000, 0],
   ])(
     'Given a mark "sent", when the token of that person is one %s, then the mark stays "sent"',
-    async (_, madeAt) => {
-      const device = phone();
-      const app = await device.start(DANI, undefined, tokenMadeAt(T0 - 50 * MINUTE));
-      await app.markSent(DANI);
-      await app.markAnswer(DANI, "delete", noAnswer);
-      device.wait(10 * MINUTE);
+    async (_, madeAt, clockOff) => {
+      const { device, app } = await sentWithToken(clockOff);
+      device.wait(HOUR);
 
       await app.signIn(DANI, tokenMadeAt(madeAt));
 
-      expect(await app.markOf(DANI)).toMatchObject({ state: "sent", sentAt: T0, leftAt: null });
+      expect(await app.markOf(DANI)).toEqual({
+        userId: DANI,
+        state: "sent",
+        tokenEndsAt: ENDS,
+        leftAt: null,
+      });
       expect(app.wiped).toEqual([]);
+    },
+  );
+
+  it.each(["the token of the send", "the new token"])(
+    'Given a mark "sent", when %s can\'t be read, then the mark stays "sent"',
+    async (which) => {
+      const { device, app } =
+        which === "the new token" ? await sentWithToken() : await sentWithNoAnswer();
+      device.wait(DAY);
+
+      await app.signIn(DANI, which === "the new token" ? "new-token" : tokenMadeAt(T0 + DAY));
+
+      expect(await app.markOf(DANI)).toMatchObject({ state: "sent", leftAt: null });
     },
   );
 
@@ -418,12 +451,57 @@ describe("The mark on the phone (B324)", () => {
       device.wait(MINUTE);
       const late = await device.start(signedIn);
 
-      expect(mark).toEqual({ userId: DANI, state: "sent", sentAt: T0, leftAt: T0 + 30 * DAY });
+      expect(mark).toEqual({
+        userId: DANI,
+        state: "sent",
+        tokenEndsAt: null,
+        leftAt: T0 + 30 * DAY,
+      });
       expect(next.wiped).toEqual([]);
       expect(early.wiped).toEqual([]);
       expect(late.wiped).toEqual([DANI]);
     },
   );
+
+  it('Given a mark "sent" and the phone\'s clock was 30 days ahead when the session ended, when the clock is right again, then the 7 days start then', async () => {
+    const { device, app } = await sentWithNoAnswer();
+    device.wait(30 * DAY);
+    await app.signIn(null);
+    app.close();
+    device.wait(-30 * DAY);
+
+    const next = await device.start(null);
+    const mark = await next.markOf(DANI);
+    next.close();
+    device.wait(7 * DAY);
+    const late = await device.start(null);
+
+    expect(mark?.leftAt).toBe(T0);
+    expect(next.wiped).toEqual([]);
+    expect(late.wiped).toEqual([DANI]);
+  });
+
+  it("Given a second send after one with no answer, when the session ends before its 401 lands, then the mark is back with the end of that session on it", async () => {
+    const { device, app } = await sentWithNoAnswer();
+    await app.markSent(DANI);
+    device.wait(MINUTE);
+    await app.signIn(null);
+
+    await app.markAnswer(DANI, "delete", fail(401, "unauthorized"));
+
+    expect(await app.markOf(DANI)).toMatchObject({ state: "sent", leftAt: T0 + MINUTE });
+  });
+
+  it("Given a second send after one with no answer, when Dani logged in again before its 401 lands, then the mark does not come back", async () => {
+    const { app } = await sentWithNoAnswer();
+    await app.markSent(DANI);
+    await app.signIn(null);
+    await app.signIn(DANI);
+
+    await app.markAnswer(DANI, "delete", fail(401, "unauthorized"));
+
+    expect(await app.markOf(DANI)).toBeNull();
+  });
 
   it("Given Dani's delete is on its way, when Mike is signed in and the 200 lands, then Dani's own mark is \"deleted\" and the next app start wipes only Dani's", async () => {
     const device = phone();

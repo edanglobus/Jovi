@@ -10,6 +10,7 @@ export {
   businessesTruncatedFromToken,
   canUseOwnerWeb,
   isReadableToken,
+  tokenEndsAt,
   tokenMadeAt,
 } from "./claims";
 export {

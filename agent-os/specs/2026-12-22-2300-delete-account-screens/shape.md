@@ -15,7 +15,8 @@ Routes used: `getMyLogin`, `getAccountDeletion`, `requestAccountDeletionCode`, `
   `/delete-account` as a modal
 - **Web**: Settings gets two tabs, Business (today's page) and My account (`/settings/account`): email
   and username (read only), and a "Your data" card with the same two actions. Delete opens a `Dialog`.
-  Tabs are one list (`settings-tabs.ts`), so Help (B328) adds one line
+  Tabs are one list (`settings-tabs.ts`), so Help (B328) adds one line. The picture also has Job
+  types and Notifications: not built here, so they don't show
 
 ## The flow, same on both
 
@@ -55,6 +56,9 @@ code request tells: a deleted account has no login email.
 - `logOut()` can fail (API down, 10 s) and then keeps the person signed in. The dialog then shows only
   "Your account is deleted. We couldn't log you out on this browser." and Try again, which calls
   `logOut()` alone, never the delete. It can't be closed. A reload also ends at log in
+- **Back in the browser** would take the dialog away. The router holds back and forward while the delete is
+  on its way, not known, or the log out is left. It never traps: Cancel lets go when not known, Try again
+  logs out, and a reload and the page's own way to log in always go through
 - `getApi()` drops an answer whose run is over, so a late 200 never logs out the next person
 
 ## Unsent work (phone)
@@ -74,8 +78,8 @@ holds someone else or no one. A late 200 may still write that person's own mark,
 
 ## The mark (phone)
 
-One device storage key, `jovi.accountDelete`: a list of `{ userId, state, sentAt, leftAt }`, no email or
-code. It says that a wipe may be owed after a lost answer, a crash or a failed wipe.
+One device storage key, `jovi.accountDelete`: a list of `{ userId, state, tokenEndsAt, leftAt }`, no email
+or code. It says that a wipe may be owed after a lost answer, a crash or a failed wipe.
 
 - **"sent"**, saved before the call. We don't know if the delete ran
 - **"deleted"**, after a 200, or a code request answering `no_login_email` while "sent". The wipe is owed
@@ -83,11 +87,14 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
 - 409 and 422 say that the account is alive: the mark goes. A code request answering 202 too: it also
   replaces the code of the lost send
 - 401, 429 and other 4xx come before the delete looks at the account, so they prove nothing: the mark goes
-  back to what it was before that send
+  back to what it was before that send, but keeps what was seen since (the session's end, a new log in)
 - The delete ends every session, so a **token refresh that works after it** proves that the account is alive:
-  the mark goes. A plain 200 proves nothing: an old token lives up to an hour. The phone reads the time in
-  the token (`iat`), so a refresh done while the app was closed counts too. It must be 5 minutes newer than
-  `sentAt`: a refresh just before the delete lands (the call itself may do it) proves nothing
+  the mark goes. A plain 200 proves nothing: an old token lives up to an hour. So the mark
+  holds `tokenEndsAt`, the `exp` of the token in use at the send, and only a token whose `iat` is 5 minutes
+  or more past it counts: the API took the delete before that end, so a refresh by the call itself, or while
+  the delete was landing, proves nothing. Both are the server's times; the phone's clock may be wrong by
+  days. A refresh done while the app was closed counts too. A token that can't be read proves nothing. The
+  first refresh comes just before that end, so the proof may take a second one, about an hour later
 - **`no_login_email`** means two things. The code request says it for a deleted account, so "sent" becomes
   "deleted". The delete says it only for a live account that has no email (a deleted one answers 200 again,
   `delete-account.ts` and `identity.delete_my_account(boolean)`), so there it is a 409 like the others
@@ -95,7 +102,8 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
   that never landed must not cost them a close. The list is kept per person, so no one else sees or sends
   it. If the same person logs in again, the account is alive: the mark goes and the closes are sent. If
   not, the first app start 7 days after the session ended wipes it. An app killed before it saw the end
-  has no `leftAt`: the next start with that person not signed in sets it to now
+  has no `leftAt`: the next start with that person not signed in sets it to now. A `leftAt` still to come
+  (the clock was set back) is set to now too, or the work would stay for longer
 - The wipe removes both saved lists (`QUEUE_KEY_PREFIX`, `OUTBOX_KEY_PREFIX`), the person's whole kept photo
   folder and their export folder in the cache. It goes through the live queue if there is one, or a round
   still running would write the list back. Over 5 s it no longer holds the log out; the mark stays
@@ -111,7 +119,9 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
   so the row says "jobs, with customers and money"
 - **Over 2,000 jobs**: queued per business where the person has `export.run`, and the screen says to wait
   for the notice first, as the file can't be opened after the delete. A business without `export.run` is
-  named as not included; with none: History, by month. Each queued export keeps its id for Try again
+  named as not included; with none: History, by month. Each export keeps its id for Try again and
+  Download again, and one already queued is not asked for again. If only some are queued, the screen still
+  says to wait
 - **`permission_denied`** refuses the whole file and names no business: the screen names those where the
   person sees all jobs but has no `export.run` (from the token, display only)
 - **A lost answer and the session's end**: saved closes are kept 7 days, not wiped at once (The mark)
@@ -119,7 +129,7 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
 - **DELETE** counts in any case, spaces around it ignored
 - **Nothing is saved or logged**: digits and email stay in memory, never in a URL or log
 - **A person with no business** sees what is erased and no business lines
-- The web `Dialog` icon tile stays neutral, not red (PR 710 holds `packages/ui`)
+- The web `Dialog` icon tile is red as in the picture: `iconTone="danger"`, new in `packages/ui`
 
 ## Questions for Edan
 
@@ -132,7 +142,8 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
   them; words stay in each app's `t()`
 - Web `features/settings`: `settings-tabs.ts`, `pages/account-page.tsx`, `components/DeleteAccountDialog.tsx`,
   `components/YourDataCard.tsx`, `hooks/use-delete-account.ts`, `hooks/use-my-data.ts`, `account.ts`;
-  `routes/settings-account.tsx`. `downloadFile` moves from `features/insights` to `features/ui`
+  `routes/settings-account.tsx`. `downloadFile` moves from `features/insights` to `features/ui`.
+  `packages/ui`: `Dialog` gets `iconTone`
 - Phone `features/me`: `screens/DeleteAccountScreen.tsx`, `components/YourDataCard.tsx`,
   `hooks/use-delete-account.ts`, `hooks/use-my-data.ts`, `delete-account.ts`; `app/delete-account.tsx`,
   one line in `app/_layout.tsx`. `features/shell` exports the unsent source and its words; the
@@ -144,8 +155,9 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
 ## Touches
 
 `apps/web/src/features/settings`, `apps/web/src/features/ui`, `apps/web/src/features/insights` (one file
-moved, one import), `apps/web/src/routes`, `apps/web/src/router.ts`, `apps/mobile/src/features/me`,
+moved, two imports), `apps/web/src/routes`, `apps/web/src/router.ts`, `apps/mobile/src/features/me`,
 `apps/mobile/src/features/shell` (the mark, app start sweep, share file),
 `apps/mobile/src/features/tech-job` (saved actions storage), `apps/mobile/src/features/photos` (kept folder),
-`apps/mobile/src/app`, `packages/shared/src/auth`, `i18n/en.ts` of both apps. No tables.
+`apps/mobile/src/app`, `packages/shared/src/auth`,
+`packages/ui/src/web/Dialog.tsx`, `i18n/en.ts` of both apps. No tables.
 Phone storage: new key `jovi.accountDelete`; the saved actions keys are removed, their shape stays.

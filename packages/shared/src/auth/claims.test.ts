@@ -5,6 +5,7 @@ import {
   businessesFromToken,
   businessesTruncatedFromToken,
   isReadableToken,
+  tokenEndsAt,
   tokenMadeAt,
 } from "./claims";
 
@@ -107,10 +108,16 @@ describe("businessesTruncatedFromToken", () => {
 });
 
 // Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (The mark: a token refresh)
-describe("tokenMadeAt", () => {
+describe("tokenMadeAt and tokenEndsAt", () => {
   it("Given a token, when its time is read, then it is `iat` in ms, and null for a token that does not say", () => {
     expect(tokenMadeAt(tokenWith({ iat: 1_798_000_000 }))).toBe(1_798_000_000_000);
     expect(tokenMadeAt(tokenWith({ iat: "soon" }))).toBeNull();
     expect(tokenMadeAt("not-a-token")).toBeNull();
+  });
+
+  it("Given a token, when its end is read, then it is `exp` in ms, and null for a token that does not say", () => {
+    expect(tokenEndsAt(tokenWith({ exp: 1_798_003_600 }))).toBe(1_798_003_600_000);
+    expect(tokenEndsAt(tokenWith({ iat: 1_798_000_000 }))).toBeNull();
+    expect(tokenEndsAt("not-a-token")).toBeNull();
   });
 });

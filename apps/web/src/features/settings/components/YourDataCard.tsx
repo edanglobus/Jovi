@@ -79,8 +79,9 @@ export function YourDataCard({ onDelete }: { onDelete: () => void }) {
           onPress={onDelete}
         />
       </GroupCard>
-      {lines.map((line) => (
-        <FormNote key={line} tone={canRetry ? "error" : "neutral"}>
+      {lines.map((line, index) => (
+        // The first line says what failed; the ones after it are news.
+        <FormNote key={line} tone={canRetry && index === 0 ? "error" : "neutral"}>
           {line}
         </FormNote>
       ))}

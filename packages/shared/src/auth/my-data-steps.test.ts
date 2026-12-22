@@ -46,13 +46,37 @@ describe("Download first, shared steps (B324)", () => {
     works = true;
     await steps.tryAgain();
 
-    expect(failed).toEqual({ step: "queue_failed", leftOut: [], notQueued: [null] });
+    expect(failed).toEqual({
+      step: "queue_failed",
+      leftOut: [],
+      notQueued: [null],
+      hasQueued: true,
+    });
     expect(asked).toEqual([
       { id: "id-1", businessId: BRIGHT_HOME },
       { id: "id-2", businessId: FAST_FIX },
       { id: "id-2", businessId: FAST_FIX },
     ]);
     expect(steps.state().step).toBe("queued");
+  });
+
+  it("Given one export is queued and one failed, when Download is pressed again, then the queued one is not asked for again and the other keeps its id", async () => {
+    let works = false;
+    const { steps, asked } = setUp((id) => works || id === BRIGHT_HOME);
+
+    await steps.download();
+    works = true;
+    await steps.download();
+    const second = steps.state().step;
+    await steps.download();
+
+    expect(asked).toEqual([
+      { id: "id-1", businessId: BRIGHT_HOME },
+      { id: "id-2", businessId: FAST_FIX },
+      { id: "id-2", businessId: FAST_FIX },
+    ]);
+    expect(second).toBe("queued");
+    expect(steps.state()).toMatchObject({ step: "queued", hasQueued: true });
   });
 
   it("Given someone else logs in between two queued exports, then the second is not sent", async () => {

@@ -48,6 +48,7 @@ export {
   signUpDetails,
   submitCode,
   type TypeCodeResult,
+  tokenEndsAt,
   tokenMadeAt,
   toUsPhone,
   typeCode,

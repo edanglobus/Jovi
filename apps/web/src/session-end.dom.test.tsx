@@ -219,6 +219,7 @@ async function openPage(options: OpenOptions = {}) {
   let refuse: Owner | "all" | null = null;
   const holds: { owner: Owner; call: string; done: Promise<void> }[] = [];
   const calls: Call[] = [];
+  const failing = new Set<string>();
   const browser = stubBrowser({
     person: () => person,
     ...(options.tab ? { tab: options.tab } : {}),
@@ -244,6 +245,7 @@ async function openPage(options: OpenOptions = {}) {
     const refused = refuse === "all" || refuse === owner;
     await holds.find((one) => one.owner === owner && one.call === call)?.done;
     if (refused) return json(401, { error: { code: "unauthorized", message: "Sign in" } });
+    if (failing.delete(call)) return json(503, { error: { code: "database_busy", message: "" } });
     // The delete ends every session of the person (B323), before the page hears of it.
     if (call === "POST /v1/me/delete") options.servers?.kill(owner);
     const [method = "", path = ""] = call.split(" ");
@@ -282,6 +284,8 @@ async function openPage(options: OpenOptions = {}) {
       holds.push({ owner, call, done });
       return () => release();
     },
+    /** The next one of this call answers 503. */
+    failOnce: (call: string) => void failing.add(call),
     /** From now on the API answers 401, to everyone or to one owner. */
     refuseToken(owner: Owner | "all" = "all") {
       refuse = owner;
@@ -916,6 +920,79 @@ describe("Delete my account (B324)", () => {
       expect(seen()).not.toMatch(/couldn't log you out/i);
     },
   );
+
+  const HELD = "/settings/account";
+  /** The browser's own back button, and the time the router needs to answer it. */
+  async function goBack() {
+    history.back();
+    await pause(100);
+  }
+
+  it("Given the delete is on its way, when the person goes back in the browser, then the dialog stays open until the answer, and log in shows after it", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const page = await ownerAWithReads({ servers, stayLoggedIn: true, remember: true });
+    const release = page.hold(ownerA, DELETE_CALL);
+    await deleteFromSettings(page);
+    const open = dialog();
+
+    await goBack();
+    await goBack();
+    const held = { path: location.pathname, isSame: open !== null && dialog() === open };
+    release();
+    await atLogIn();
+
+    expect(held).toEqual({ path: HELD, isSame: true });
+    expect(page.calls.filter((one) => one.call === DELETE_CALL)).toHaveLength(1);
+    expect(dialog()).toBeNull();
+  });
+
+  it("Given we don't know yet if the delete worked, when the person goes back, then the dialog stays; after Cancel, back works", async () => {
+    const page = await ownerAWithReads();
+    page.failOnce(DELETE_CALL);
+    await deleteFromSettings(page);
+    await vi.waitFor(() => expect(words(dialog())).toContain("We don't know yet"), PAGE_MS);
+
+    await goBack();
+    const held = { path: location.pathname, text: words(dialog()) };
+    await pressIn(dialog, "Cancel");
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    await goBack();
+
+    expect(held.path).toBe(HELD);
+    expect(held.text).toContain("We don't know yet");
+    expect(location.pathname).toBe("/customers");
+    await shows(ownerA.customer);
+  });
+
+  it("Given log out failed after the 200, when the person goes back, then only Try again shows, and Try again still gets them to log in", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const page = await ownerAWithReads({ servers, stayLoggedIn: true, remember: true });
+    servers.fail("log-out", 503);
+    await deleteFromSettings(page);
+    await vi.waitFor(() => expect(words(dialog())).toContain("couldn't log you out"), PAGE_MS);
+
+    await goBack();
+    const held = { path: location.pathname, text: words(dialog()) };
+    servers.fail("log-out", "none");
+    await pressIn(dialog, "Try again");
+    await atLogIn();
+
+    expect(held.path).toBe(HELD);
+    expect(held.text).toContain("Your account is deleted");
+    expect(dialog()).toBeNull();
+  });
+
+  it("Given no delete was sent, when the person goes back, then the page changes as always", async () => {
+    const page = await ownerAWithReads();
+    await page.goTo(HELD);
+    await pressIn(() => document.querySelector("main") ?? document, "Delete my account");
+    await vi.waitFor(() => expect(dialogField()).not.toBeNull(), PAGE_MS);
+
+    await goBack();
+
+    expect(location.pathname).toBe("/customers");
+    expect(dialog()).toBeNull();
+  });
 
   it("Given Avi's delete is on its way, when his session ends, Bo logs in and then the 200 lands, then Bo stays signed in", async () => {
     const servers = createSessionServers([ownerA, ownerB], CODE);

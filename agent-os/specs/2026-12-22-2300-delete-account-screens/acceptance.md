@@ -29,10 +29,11 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 - [ ] [W] [P] Given 2,000 jobs or fewer, when "Download my data" is pressed, then `exportJobs` is asked once with no filter and the file downloads (web) or opens in the share sheet (phone)
 - [ ] [W] [P] Given `exportJobs` answers `export_too_large`, when the person has `export.run` in two businesses, then one export is queued for each, the screen says to wait for the notice before deleting, and a business without `export.run` is named as not included
 - [ ] [W] [P] Given that answer and no `export.run`, then nothing is queued and the screen points to History, month by month
-- [ ] [W] [P] Given two exports are queued and one fails, then that business is named, and Try again sends only that one with the same id
+- [ ] [W] [P] Given two exports are queued and one fails, then that business is named, the screen still says to wait for the notice of the other, and Try again or Download again sends only the failed one with the same id
 - [ ] [W] [P] Given `exportJobs` answers `permission_denied`, then the screen names the businesses whose jobs can't be downloaded, points to History and has no Try again
 - [ ] [W] [P] Given the export fails for another reason, then an error with Try again shows, and delete still works
 - [ ] [P] Given Dani's export is on its way, when her session ends, Mike logs in and the answer lands, then no file is written and no share sheet opens
+- [ ] [P] Given Dani's file is being written, when Mike logs in or her account is known to be deleted before it is done, then the file is removed and no share sheet opens
 - [ ] [W] [P] Given no export was made, when the person deletes, then nothing stops them
 
 ## Type DELETE and get the code
@@ -57,10 +58,12 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 - [ ] [S] Given the delete answers `no_login_email`, then the same message and Log out show as for the send
 - [ ] [S] Given the delete was sent and got no answer or a 5xx, then "We don't know yet if your account was deleted" shows, the digits stay, Try again is the main button and sends the same code, and resend is off
 - [ ] [S] Given a delete with no answer, when Try again gets `rate_limited`, then it says to wait and still says that we don't know yet
+- [ ] [W] [P] Given a delete with no answer, when the check before Try again fails, then no line says that nothing was sent
 - [ ] [S] Given a delete with no answer, when delete is closed and opened again, then a send answering `no_login_email` shows Log out, and any other answer goes on as the first time
 - [ ] [S] Given any call answers 401 or `session_ended`, then the flow stops: no more calls and no log out by the flow
 - [ ] [S] Given the first answer was lost and the account is gone, when Try again gets 200, then the person is logged out as after the first
 - [ ] [W] [P] Given the delete is on its way, when the person presses Cancel, Escape or back, then it stays open until the answer
+- [ ] [W] Given we don't know yet if the delete worked, or its log out failed, when the person goes back in the browser, then the dialog stays; Cancel (not known) or Try again (log out) lets go, and so does a reload
 - [ ] [W] [P] Given Cancel before any delete was sent, then nothing was deleted, and opening again starts at step 1 with empty fields
 
 ## Log out after
@@ -90,7 +93,7 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 
 - [ ] [P] Given delete is pressed, then a mark "sent" with the user id is saved before the call; if it can't be saved, nothing is sent and Try again shows
 - [ ] [P] Given a 409 or 422 to the delete, `no_login_email` too, then the mark goes and nothing is wiped, also on Log out
-- [ ] [P] Given a 401, 429 or another 4xx, then the mark is as it was before that send: gone after a first send, kept after one with no answer
+- [ ] [P] Given a 401, 429 or another 4xx, then the mark is as it was before that send: gone after a first send, kept after one with no answer. What was seen since stays: the session's end is kept, and a mark that a new log in took away does not come back
 - [ ] [P] Given a 200, then the mark is "deleted" before the wipe starts, and goes only when the wipe worked
 - [ ] [P] Given a mark "deleted", when the app starts, then that person's saved actions, photos and export file are wiped and no one else's
 - [ ] [P] Given a mark "sent", when a code request answers 202, then the mark goes; when it answers `no_login_email`, then the mark is "deleted" and Log out wipes first
@@ -98,8 +101,9 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 - [ ] [P] Given a mark "sent" and the session ended, when the same person logs in again, then the mark goes and their saved closes are sent
 - [ ] [P] Given a mark "sent" and the session ended 7 days ago or more, when the app starts, then they are wiped as for "deleted"; 1 minute under 7 days, they stay
 - [ ] [P] Given a mark "sent", when the app starts with that person still signed in, then nothing is wiped
-- [ ] [P] Given a mark "sent", when that person's token was made 5 minutes or more after the send (a refresh, also one seen at app start), then the mark goes and nothing is wiped; a token from before the send, or made under 5 minutes after it, changes nothing
+- [ ] [P] Given a mark "sent", when that person's token was made 5 minutes or more after the end of the token of the send (server times: also with the phone's clock 20 minutes behind or 3 days ahead, and also seen at app start), then the mark goes and nothing is wiped; an older token, or one of the two that can't be read, changes nothing
 - [ ] [P] Given a mark "sent" with no end of session on it (the app was killed), when the app starts and that person is not signed in, then the 7 days start now
+- [ ] [P] Given the end of the session on the mark is still to come (the phone's clock was set back), when the app starts, then the 7 days start now
 
 ## Permissions
 
@@ -111,7 +115,7 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 ## Look
 
 - [ ] [W] [P] Given every word on these screens, then it comes from `t()` and names no trade
-- [ ] [W] Given the dialog and My account at 390 px, then the page does not scroll sideways and the dialog's buttons can be reached
+- [x] Real browser at 390 px (Chromium, looked at 2026-12-22; no test): My account and every step of the dialog do not scroll sideways, a long email wraps, and the dialog's buttons can be reached
 
 ## Out of scope
 

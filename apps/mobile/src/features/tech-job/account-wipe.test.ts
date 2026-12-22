@@ -255,6 +255,44 @@ const noSenders: Senders = {
   readJob: async () => offline as ApiResult<{ job: Pick<Job, "status"> }>,
 };
 
+describe("A delete that never landed (B324)", () => {
+  it("Given Dani's saved close and a lost delete, when her session ends, Mike logs in and then Dani logs in again, then no one else sees or sends it, and her round sends it once", async () => {
+    const { storage } = memoryStorage();
+    let signedIn: string | null = DANI;
+    const sent: string[] = [];
+    /** The queue and rounds a log in makes, as hooks/use-close-outbox.ts does. */
+    const logIn = (userId: string) => {
+      signedIn = userId;
+      const queue = createActionQueue(storage, userId);
+      const senders: Senders = {
+        ...noSenders,
+        close: async (saved) => {
+          sent.push(`${userId} ${saved.key}`);
+          return { ok: true, value: {} as { close: JobClose } };
+        },
+      };
+      return { queue, rounds: createActionRounds(queue, senders, () => signedIn === userId) };
+    };
+    const first = logIn(DANI);
+    await first.queue.save(close("close-1", 1));
+    signedIn = null;
+    await first.rounds.run();
+
+    const mike = logIn(MIKE);
+    await mike.rounds.run();
+    const seenByMike = await mike.queue.list();
+    const sentBefore = [...sent];
+    const again = logIn(DANI);
+    await again.rounds.run();
+    await again.rounds.run();
+
+    expect(seenByMike).toEqual([]);
+    expect(sentBefore).toEqual([]);
+    expect(sent).toEqual([`${DANI} close-1`]);
+    expect(await again.queue.list()).toEqual([]);
+  });
+});
+
 // The app has no @types/node, so type just the fs call we use.
 interface Fs {
   readFileSync(path: URL, encoding: "utf8"): string;

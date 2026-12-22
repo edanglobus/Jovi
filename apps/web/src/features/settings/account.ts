@@ -5,6 +5,7 @@ import {
   type AccountDeletion,
   type Cents,
   type DeleteAccountMessage,
+  type DeleteAccountState,
   formatMoney,
   getMyLogin,
   type MyDataState,
@@ -19,7 +20,8 @@ export const readMyLogin = async () => valueOrThrow(await getApi().call(getMyLog
 const namesText = (names: (string | null)[]) =>
   names.map((name) => name ?? t("settings.data.unnamed")).join(", ");
 
-export function myDataLines({ step, leftOut, notQueued }: MyDataState): string[] {
+export function myDataLines({ step, leftOut, notQueued, hasQueued }: MyDataState): string[] {
+  const wait = hasQueued ? [t("settings.data.queued")] : [];
   const missing =
     leftOut.length > 0 ? [t("settings.data.leftOut", { names: namesText(leftOut) })] : [];
   switch (step) {
@@ -28,13 +30,13 @@ export function myDataLines({ step, leftOut, notQueued }: MyDataState): string[]
     case "queued":
       return [t("settings.data.queued"), ...missing];
     case "queue_failed":
-      return [t("settings.data.notQueued", { names: namesText(notQueued) }), ...missing];
+      return [t("settings.data.notQueued", { names: namesText(notQueued) }), ...wait, ...missing];
     case "too_big":
       return [t("settings.data.tooBig")];
     case "refused":
       return [t("settings.data.refused", { names: namesText(leftOut) })];
     case "failed":
-      return [t("settings.data.failed")];
+      return [t("settings.data.failed"), ...wait];
     default:
       return [];
   }
@@ -85,3 +87,10 @@ export const deleteMessages: Record<DeleteAccountMessage, TextKey> = {
   delete_failed: "settings.delete.failed",
   log_out_failed: "settings.delete.logOutFailed",
 };
+
+/**
+ * The browser's back must not take the dialog away: a delete is on its way, nobody knows if it
+ * worked (Cancel lets go), or the account is gone and only the log out is left.
+ */
+export const mustStayOpen = ({ busy, step, unknown }: DeleteAccountState): boolean =>
+  busy === "delete" || busy === "log_out" || step === "deleted" || unknown;

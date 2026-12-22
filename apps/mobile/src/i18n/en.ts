@@ -192,7 +192,7 @@ export const en = {
   "me.delete.done": "Your account is deleted",
   "me.delete.loading": "Checking your account…",
   "me.delete.loadFailed": "We couldn't check your account. Check your connection and try again.",
-  "me.delete.checkFailed": "We couldn't check your account, so nothing was sent. Try again.",
+  "me.delete.checkFailed": "We couldn't check your account. Try again.",
   "me.delete.changed": "Something changed. Read this again first.",
   "me.delete.sendLimited": "Too many codes. Try again later.",
   "me.delete.sendFailed": "We couldn't send a code. Check your connection and try again.",

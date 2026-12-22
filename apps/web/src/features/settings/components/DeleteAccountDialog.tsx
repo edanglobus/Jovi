@@ -17,7 +17,15 @@ import { useDeleteAccount } from "../hooks/use-delete-account";
 
 function Body({ children }: { children: string }) {
   return (
-    <p style={{ ...text("callout"), margin: 0, color: "var(--color-text-secondary)" }}>
+    // A long email wraps inside the dialog on a phone.
+    <p
+      style={{
+        ...text("callout"),
+        margin: 0,
+        color: "var(--color-text-secondary)",
+        overflowWrap: "anywhere",
+      }}
+    >
       {children}
     </p>
   );

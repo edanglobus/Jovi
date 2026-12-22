@@ -2,7 +2,13 @@
 // a crash or a failed wipe must not leave the person's work on the phone, and a delete that never
 // landed must not cost them a saved close: that is money.
 // Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (The mark)
-import { type ApiResult, mayHaveWorked, type SessionState, tokenMadeAt } from "@jovi/shared";
+import {
+  type ApiResult,
+  mayHaveWorked,
+  type SessionState,
+  tokenEndsAt,
+  tokenMadeAt,
+} from "@jovi/shared";
 import { z } from "zod";
 
 /** Storage key of the list of marks. It holds user ids and times, never an email or a code. */
@@ -12,8 +18,9 @@ const WIPE_LIMIT_MS = 5000;
 /** After a lost answer the saved work stays this long once the session ended. */
 const KEEP_AFTER_LEFT_MS = 7 * 24 * 60 * 60 * 1000;
 /**
- * The delete ends every session, so a token made after it proves that the account is alive. Newer by
- * this much: one made on the way out, while the delete was still landing, proves nothing.
+ * The delete ends every session, so a token made after it proves that the account is alive. The API
+ * took the delete before its token ended, so "after" is this long past that end. Both times are the
+ * server's clock: the phone's may be wrong by days.
  */
 const TOKEN_PROOF_MS = 5 * 60 * 1000;
 
@@ -21,8 +28,9 @@ const markSchema = z.object({
   userId: z.string().min(1),
   /** sent: we don't know if the delete ran. deleted: it did, and the wipe is owed. */
   state: z.enum(["sent", "deleted"]),
-  sentAt: z.number(),
-  /** When that person was first seen not signed in. */
+  /** When the token of the send ends, on the server's clock; null: not known, so no token proves. */
+  tokenEndsAt: z.number().nullable(),
+  /** When that person was first seen not signed in, on the phone's clock. */
   leftAt: z.number().nullable(),
 });
 export type AccountDeleteMark = z.infer<typeof markSchema>;
@@ -85,19 +93,32 @@ export function createAccountWipe({
     return (await readMarks()).find((mark) => mark.userId === userId) ?? null;
   }
 
+  /** When the token in use now ends; null when it is not this person's or can't be read. */
+  function endOfToken(userId: string): number | null {
+    const state = session.state();
+    const isTheirs = state.status === "signed_in" && state.session.userId === userId;
+    return isTheirs ? tokenEndsAt(state.session.accessToken) : null;
+  }
+
   const toDeleted = (mark: AccountDeleteMark): AccountDeleteMark => ({ ...mark, state: "deleted" });
 
   async function afterDelete(userId: string, answer: ApiResult<unknown>) {
     const before = beforeSend.get(userId) ?? null;
     beforeSend.delete(userId);
     if (answer.ok) {
-      const mark = (await markOf(userId)) ?? { userId, sentAt: now(), leftAt: null };
+      const mark = (await markOf(userId)) ?? { userId, tokenEndsAt: null, leftAt: null };
       return put(userId, { ...mark, state: "deleted" });
     }
     if (mayHaveWorked(answer)) return;
     // 409 and 422 are said of a live account only. The others come before the API looks at it.
     const isAlive = answer.status === 409 || answer.status === 422;
-    return put(userId, isAlive ? null : before);
+    // Back to the mark before, with what was seen since: the session ended, or a log in took it away.
+    return change((marks) =>
+      marks.flatMap((mark) => {
+        if (mark.userId !== userId) return [mark];
+        return isAlive || !before ? [] : [{ ...before, leftAt: mark.leftAt }];
+      }),
+    );
   }
 
   /** The code request: a deleted account has no login email. With no mark it may never have had one. */
@@ -129,13 +150,15 @@ export function createAccountWipe({
   function seen(mark: AccountDeleteMark, state: SessionState): AccountDeleteMark | null {
     if (mark.state === "deleted") return mark;
     if (state.status !== "signed_in" || state.session.userId !== mark.userId) {
-      return mark.leftAt === null ? { ...mark, leftAt: now() } : mark;
+      // A time still to come: the clock was set back, and the work would stay for longer.
+      const isKnown = mark.leftAt !== null && mark.leftAt <= now();
+      return isKnown ? mark : { ...mark, leftAt: now() };
     }
     // They logged in again, or their session was refreshed after the delete.
     const madeAt = tokenMadeAt(state.session.accessToken);
-    const isAlive =
-      mark.leftAt !== null || (madeAt !== null && madeAt >= mark.sentAt + TOKEN_PROOF_MS);
-    return isAlive ? null : mark;
+    const isNewer =
+      madeAt !== null && mark.tokenEndsAt !== null && madeAt >= mark.tokenEndsAt + TOKEN_PROOF_MS;
+    return mark.leftAt !== null || isNewer ? null : mark;
   }
 
   const isOwed = (mark: AccountDeleteMark) =>
@@ -153,7 +176,12 @@ export function createAccountWipe({
     async markSent(userId: string): Promise<boolean> {
       try {
         const before = await markOf(userId);
-        await put(userId, { userId, state: "sent", sentAt: now(), leftAt: null });
+        await put(userId, {
+          userId,
+          state: "sent",
+          tokenEndsAt: endOfToken(userId),
+          leftAt: null,
+        });
         beforeSend.set(userId, before);
         return true;
       } catch {

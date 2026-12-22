@@ -19,6 +19,13 @@ import {
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -189,10 +196,20 @@ const settle = async (ms = 5) => {
 };
 async function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const rootRoute = createRootRoute();
+  const page = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings/account",
+    component: AccountPage,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([page]),
+    history: createMemoryHistory({ initialEntries: ["/settings/account"] }),
+  });
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <AccountPage />
+        <RouterProvider router={router as never} />
       </QueryClientProvider>,
     ),
   );
@@ -482,6 +499,8 @@ describe("Download first (B324)", () => {
 
       const [, second, third, ...more] = callsOf(queueJobsExport).map((one) => one.body);
       expect(failed).toContain("Fast Fix");
+      // Bright Home's file is being built: it can't be opened after the delete.
+      expect(failed).toMatch(/wait.*before you delete/i);
       expect(second?.businessId).toBe(FAST_FIX);
       expect(third).toEqual(second);
       expect(more).toEqual([]);
@@ -598,6 +617,20 @@ describe("What the answers say (B324)", () => {
     expect(text).toContain("We don't know yet if your account was deleted");
     expect(callsOf(deleteMyAccount)).toEqual([{ body: { code: CODE } }, { body: { code: CODE } }]);
     expect(logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given a delete with no answer, when the check before Try again fails, then it never says that nothing was sent", async () => {
+    await atCode();
+    world.planned.set(deleteMyAccount.id, noAnswer);
+    await pressDelete();
+    world.planned.set(getAccountDeletion.id, noAnswer);
+
+    await press(button("Try again", dialog()));
+
+    expect(callsOf(deleteMyAccount)).toHaveLength(1);
+    expect(inDialog()).toContain("We don't know yet if your account was deleted");
+    expect(inDialog()).toMatch(/couldn't check/i);
+    expect(inDialog()).not.toMatch(/nothing was sent/i);
   });
 });
 

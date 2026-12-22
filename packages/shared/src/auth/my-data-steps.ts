@@ -15,6 +15,8 @@ export interface MyDataState {
   /** Businesses the message names: not included, refused or not asked for. Null: name not known. */
   leftOut: (string | null)[];
   notQueued: (string | null)[];
+  /** Some file is being built: the person should wait for it before a delete. */
+  hasQueued: boolean;
 }
 
 export interface MyDataDeps {
@@ -28,18 +30,19 @@ export interface MyDataDeps {
   isSamePerson?: () => boolean;
 }
 
-const idle: MyDataState = { step: "idle", leftOut: [], notQueued: [] };
+const idle: MyDataState = { step: "idle", leftOut: [], notQueued: [], hasQueued: false };
 
 export function createMyDataSteps(deps: MyDataDeps) {
   let state = idle;
-  /** Exports still to ask for, with the id each keeps through Try again. */
-  let toQueue: { id: string; businessId: string }[] = [];
+  /** The export of each business, with the id it keeps through Try again and Download again. */
+  const exports = new Map<string, { id: string; isQueued: boolean }>();
   let names: Map<string, string> | null = null;
   const listeners = new Set<() => void>();
   const isSamePerson = deps.isSamePerson ?? (() => true);
 
   const set = (next: Partial<MyDataState>) => {
-    state = { ...idle, ...next };
+    const hasQueued = [...exports.values()].some((one) => one.isQueued);
+    state = { ...idle, hasQueued, ...next };
     for (const listener of listeners) listener();
   };
 
@@ -58,14 +61,16 @@ export function createMyDataSteps(deps: MyDataDeps) {
       .map(([id]) => id);
 
   async function queueAll() {
-    const failed: typeof toQueue = [];
-    for (const one of toQueue) {
+    const failed: string[] = [];
+    for (const [businessId, one] of exports) {
+      if (one.isQueued) continue;
       if (!isSamePerson()) return set(idle);
-      const answer = await deps.api.call(queueJobsExport, { body: one }).catch(() => null);
-      if (!answer?.ok) failed.push(one);
+      const body = { id: one.id, businessId };
+      const answer = await deps.api.call(queueJobsExport, { body }).catch(() => null);
+      if (answer?.ok) one.isQueued = true;
+      else failed.push(businessId);
     }
-    toQueue = failed;
-    const notQueued = await namesOf(failed.map((one) => one.businessId));
+    const notQueued = await namesOf(failed);
     const leftOut = await namesOf(idsWhere((actions) => !actions.includes("export.run")));
     set({ step: failed.length > 0 ? "queue_failed" : "queued", leftOut, notQueued });
   }
@@ -79,7 +84,9 @@ export function createMyDataSteps(deps: MyDataDeps) {
     if (code !== "export_too_large") return set({ step: "failed" });
     const ids = idsWhere((actions) => actions.includes("export.run"));
     if (ids.length === 0) return set({ step: "too_big" });
-    toQueue = ids.map((businessId) => ({ id: deps.newId(), businessId }));
+    for (const id of ids) {
+      if (!exports.has(id)) exports.set(id, { id: deps.newId(), isQueued: false });
+    }
     return queueAll();
   }
 

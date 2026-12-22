@@ -14,9 +14,8 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import { NOTIFICATIONS_KEY } from "../../notifications";
-import { useVisible } from "../../ui";
+import { downloadFile, useVisible } from "../../ui";
 import { countJobs, queueExport, readCompareExport, readExport, readSavedExport } from "../api";
-import { downloadFile } from "../download";
 import { EXPORT_POLL_MS, exportBanner, queuedBanner } from "../insights";
 
 /** Two months of one business (Compare, B239); else the job list's filters. */

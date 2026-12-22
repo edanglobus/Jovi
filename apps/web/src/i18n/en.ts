@@ -1192,7 +1192,7 @@ export const en = {
 
   // Settings (B295): the page and the Business details drawer with the Google review link.
   "settings.title": "Settings",
-  "settings.subtitle": "Your business, team access and log in",
+  "settings.subtitle": "Your business, your team and your own account.",
   "settings.tab.business": "Business",
   "settings.tab.account": "My account",
   // My account (B324, design v0-release/web-delete-account)
@@ -1247,7 +1247,7 @@ export const en = {
   "settings.delete.loading": "Checking your account…",
   "settings.delete.loadFailed":
     "We couldn't check your account. Check your connection and try again.",
-  "settings.delete.checkFailed": "We couldn't check your account, so nothing was sent. Try again.",
+  "settings.delete.checkFailed": "We couldn't check your account. Try again.",
   "settings.delete.changed": "Something changed. Read this again first.",
   "settings.delete.sendLimited": "Too many codes. Try again later.",
   "settings.delete.sendFailed": "We couldn't send a code. Check your connection and try again.",

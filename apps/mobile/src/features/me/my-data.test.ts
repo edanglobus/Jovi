@@ -118,13 +118,16 @@ function setUp({ businesses, jobs = 12 }: { businesses: BusinessActions; jobs?: 
       return `file:///cache/exports/${userId}/${name}`;
     }),
     share: vi.fn(async (_uri: string, _mimeType: string) => undefined),
+    remove: vi.fn(async (_userId: string) => undefined),
   };
+  let mark: "sent" | "deleted" | null = null;
   const data = createMyData({
     api,
     userId: DANI,
     session: { state: () => state },
     businesses,
     files,
+    markOf: async (userId) => (mark && userId === DANI ? { state: mark } : null),
     newId: () => {
       made += 1;
       return `0193b6a0-7c00-7000-8000-${String(made).padStart(12, "0")}`;
@@ -146,6 +149,9 @@ function setUp({ businesses, jobs = 12 }: { businesses: BusinessActions; jobs?: 
       state = userId
         ? { status: "signed_in", session: { accessToken: `token-${userId}`, userId } }
         : { status: "signed_out" };
+    },
+    setMark: (next: typeof mark) => {
+      mark = next;
     },
     text: () => data.view().lines.join("\n"),
   };
@@ -216,6 +222,8 @@ describe("Download first (B324)", () => {
 
       const [, second, third, ...more] = bodies(queueJobsExport.id);
       expect(failed).toContain("Fast Fix");
+      // Bright Home's file is being built: it can't be opened after the delete.
+      expect(failed).toMatch(/wait.*before you delete/i);
       expect(tryAgain).toBe("Try again");
       expect(second?.businessId).toBe(FAST_FIX);
       expect(third).toEqual(second);
@@ -283,6 +291,36 @@ describe("Download first (B324)", () => {
 
     expect(files.write).not.toHaveBeenCalled();
     expect(files.share).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Mike logs in", "mike"],
+    ["Dani's account is known to be deleted", "deleted"],
+  ])(
+    "Given Dani's file is being written, when %s before it is done, then the file is removed and no share sheet opens",
+    async (_, what) => {
+      const { data, files, signIn, setMark } = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
+      files.write.mockImplementationOnce(async () => {
+        if (what === "mike") signIn(MIKE);
+        else setMark("deleted");
+        return "file:///cache/my-data/dani/jovi-jobs.xlsx";
+      });
+
+      await data.download();
+
+      expect(files.remove.mock.calls).toEqual([[DANI]]);
+      expect(files.share).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Given a delete with no answer yet, when the file is written, then it is shared as always", async () => {
+    const { data, files, setMark } = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
+    setMark("sent");
+
+    await data.download();
+
+    expect(files.share).toHaveBeenCalledTimes(1);
+    expect(files.remove).not.toHaveBeenCalled();
   });
 
   it("Given Dani's big export is refused after Mike logged in, then nothing is queued with Mike's token", async () => {

@@ -1,7 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { api, sessionStore, useSignedIn } from "../../auth";
-import { personFiles, shareDevice } from "../../shell";
+import { accountWipe, personFiles, shareDevice } from "../../shell";
 import { createMyData } from "../my-data";
 import { useFormView } from "./use-form-view";
 
@@ -14,7 +14,8 @@ export function useMyData() {
       userId: signedIn?.userId ?? "",
       session: sessionStore,
       businesses: signedIn?.businesses ?? {},
-      files: { write: personFiles.write, share: shareDevice.share },
+      files: { ...personFiles, share: shareDevice.share },
+      markOf: accountWipe.markOf,
       newId: randomUUID,
     }),
   );

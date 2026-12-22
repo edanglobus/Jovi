@@ -165,7 +165,7 @@ function fakePhone(options: { businesses?: AccountDeletionBusiness[]; unsent?: A
         (sent && seen.includes(`code answer no_login_email for ${userId}`));
       if (!sent) return null;
       const state = isDeletedNow ? ("deleted" as const) : ("sent" as const);
-      return { userId, state, sentAt: T0, leftAt: null };
+      return { userId, state, tokenEndsAt: null, leftAt: null };
     }),
     wipe: vi.fn(async (userId: string) => {
       seen.push(`wipe ${userId}`);
@@ -506,6 +506,20 @@ describe("What the answers say (B324)", () => {
     expect(phone.flow.view().button?.label).toBe("Try again");
     expect(phone.flow.view().code?.digits).toBe(CODE);
   });
+
+  it("Given a delete with no answer, when the check before Try again fails, then it never says that nothing was sent", async () => {
+    const phone = await atCode();
+    phone.plan(DELETE, noAnswer);
+    await phone.flow.press();
+    phone.plan(READ, noAnswer);
+
+    await phone.flow.press();
+
+    expect(phone.count(DELETE)).toBe(1);
+    expect(textOf(phone)).toContain("We don't know yet if your account was deleted");
+    expect(phone.flow.view().message).toMatch(/couldn't check/i);
+    expect(textOf(phone)).not.toMatch(/nothing was sent/i);
+  });
 });
 
 describe("Download first (B324)", () => {
@@ -552,7 +566,8 @@ describe("Close and back (B324)", () => {
 });
 
 describe("Whose answer is it (B324)", () => {
-  it("Given the delete answers 200 and the network drops, then Welcome shows, also after a restart", async () => {
+  // With no network, and after a restart: auth/log-out-offline.test.ts.
+  it("Given the delete answers 200, then the phone logs out once, as the last step, and no one is signed in", async () => {
     const phone = await atCode();
 
     await phone.flow.press();

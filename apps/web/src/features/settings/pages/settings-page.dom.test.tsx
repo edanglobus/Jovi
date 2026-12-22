@@ -226,11 +226,11 @@ afterEach(() => {
 });
 
 describe("settings page and the Business details drawer", () => {
-  it('Given an owner on Settings, when the page shows, then it shows "Settings", "Your business, team access and log in" and a Business details button', async () => {
+  it('Given an owner on Settings, when the page shows, then it shows "Settings", "Your business, your team and your own account." and a Business details button', async () => {
     await show();
 
     expect(shown()).toContain("Settings");
-    expect(shown()).toContain("Your business, team access and log in");
+    expect(shown()).toContain("Your business, your team and your own account.");
     expect(shown()).not.toContain("Coming soon");
     expect(named(document, "Business details")).toBeDefined();
   });
