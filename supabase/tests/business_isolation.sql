@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -374,6 +374,17 @@ begin
   end if;
 end
 $$;
+-- analytics.get_started (B329): one Hide per business, by its owner. No role reads it, only definer
+-- functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('analytics.get_started') is not null then
+    execute $q$insert into analytics.get_started (business_id, hidden_at, hidden_by)
+               values ('00000000-0000-0000-0000-00000000000a', now(), '00000000-0000-0000-0000-0000000000a0'),
+                      ('00000000-0000-0000-0000-00000000000b', now(), '00000000-0000-0000-0000-0000000000b0')$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -544,6 +555,7 @@ select is(
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)', 'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
+        'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.read_export(uuid,uuid)',
@@ -584,7 +596,8 @@ select is(
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.check_business_manage(uuid)',
         'identity.create_business(uuid,text,text,smallint)',
-        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
+        'identity.create_invite(uuid,text,text,smallint,bytea)',
+        'identity.delete_my_account()', 'identity.disable_member(uuid,uuid)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
         'identity.email_add_wrong_try(uuid)', 'identity.email_delete_old(timestamp with time zone)',
@@ -598,7 +611,8 @@ select is(
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
-        'identity.member_time_zone(uuid)', 'identity.my_businesses()',
+        'identity.member_time_zone(uuid)', 'identity.my_account_deletion()',
+        'identity.my_businesses()',
         'identity.password_reset_save(uuid,text)',
         'identity.password_reset_save(uuid,text,text[])',
         'identity.password_reset_save(uuid,text,text[],text)',
@@ -743,6 +757,12 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.exports'),
   array[true],
   'Given `analytics.exports` rows of business A and B, when an owner of A reads `analytics.exports`, then they see none'
+);
+-- B329: the get started Hide is checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.get_started'),
+  array[true],
+  'Given `analytics.get_started` rows of business A and B, when an owner of A reads `analytics.get_started`, then they see none'
 );
 reset role;
 

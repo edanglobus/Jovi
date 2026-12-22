@@ -1126,6 +1126,99 @@ export const listMyBusinesses = defineRoute({
   errors: [databaseBusy],
 });
 
+// Delete my account (B323, Apple 5.1.1(v)): the caller deletes their own login and personal data.
+// Spec: agent-os/specs/2026-12-22-0130-delete-my-account
+
+/** An open balance that blocks the delete until it is settled. */
+export const accountDeletionBalanceSchema = z.object({
+  techId: z.uuid(),
+  techName: z.string().nullable().describe("null for a removed person or one with no name"),
+  balanceCents: z
+    .int()
+    .describe(
+      "Open balance in integer cents, as listBalances: below 0 the tech owes the business, above 0 the business owes the tech. Never 0",
+    ),
+});
+
+/** One business the delete touches (a live membership, or a business left with a started job), and what it does there. */
+export const accountDeletionBusinessSchema = z.object({
+  businessId: z.uuid(),
+  name: z.string(),
+  closes: z
+    .boolean()
+    .describe(
+      "The caller is the sole active owner (no other active member holds business.manage): the business closes with the account and every member loses access",
+    ),
+  balances: z
+    .array(accountDeletionBalanceSchema)
+    .describe(
+      "Open balances that block: every tech's when the business closes, else only the caller's own",
+    ),
+  startedJobs: z
+    .int()
+    .min(0)
+    .describe(
+      "Jobs here on the way or arrived that block: every tech's when the business closes, else only the caller's own",
+    ),
+});
+
+export type AccountDeletionBusiness = z.infer<typeof accountDeletionBusinessSchema>;
+
+export const accountDeletionSchema = z.object({
+  canDelete: z.boolean().describe("No business has an open balance or a started job"),
+  businesses: z.array(accountDeletionBusinessSchema),
+});
+
+export type AccountDeletion = z.infer<typeof accountDeletionSchema>;
+
+export const getAccountDeletion = defineRoute({
+  id: "getAccountDeletion",
+  method: "get",
+  path: "/v1/me/account-deletion",
+  tag: "identity",
+  summary:
+    "What deleting the caller's account does: each live business by name then id, whether it closes with the account, the open balances and started jobs that block the delete. A business the caller left is listed only when a job of theirs there is still on the way or arrived (it blocks); its balances are not shown",
+  access: "signed_in",
+  noBusinessCheck:
+    "The caller's own account across their businesses; the database reads only the caller's memberships and own jobs",
+  response: { status: 200, schema: accountDeletionSchema },
+  errors: [databaseBusy],
+});
+
+// POST, not DELETE: the delete is final, a DELETE is a soft delete with a restore window.
+export const deleteMyAccount = defineRoute({
+  id: "deleteMyAccount",
+  method: "post",
+  path: "/v1/me/delete",
+  tag: "identity",
+  summary:
+    "Delete the caller's account: login email, password, name, phone and username go, every session ends, and their data in every business they were ever in is erased as eraseMember does. Money, jobs and audit rows stay and read as a removed person (no name). A business the caller is the sole owner of closes (soft deleted) and its members lose access. Sending it again with a still valid token answers the first delete",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own account, not tied to one business",
+  response: {
+    status: 200,
+    schema: z.object({
+      deletedAt: z.iso.datetime(),
+      closedBusinessIds: z
+        .array(z.uuid())
+        .describe("Businesses that closed with the account; empty on a repeat"),
+    }),
+  },
+  errors: [
+    {
+      status: 409,
+      code: "open_balance",
+      when: "A live business of the caller has an open balance that blocks (see getAccountDeletion). Nothing changed",
+    },
+    {
+      status: 409,
+      code: "started_job",
+      when: "The caller has a job on the way or arrived, or a business that would close has one (see getAccountDeletion). Nothing changed",
+    },
+    databaseBusy,
+  ],
+});
+
 export const changePassword = defineRoute({
   id: "changePassword",
   method: "post",
@@ -1356,6 +1449,8 @@ export const identityRoutes = [
   getMyLogin,
   listMyBusinesses,
   changePassword,
+  getAccountDeletion,
+  deleteMyAccount,
   requestEmailChange,
   confirmEmailChange,
   setUsername,

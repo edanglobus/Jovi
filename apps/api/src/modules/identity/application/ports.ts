@@ -1,5 +1,6 @@
 // What the identity use cases need from the outside. Adapters implement these.
 import type {
+  AccountDeletion,
   Business,
   BusinessAddress,
   BusinessDetails,
@@ -87,6 +88,18 @@ export interface BusinessDetailsRepo {
 export interface BusinessTimeZoneRepo {
   /** The business time zone for an active member of a live business, else null (B164). */
   timeZone(userId: string, businessId: string): Promise<string | null>;
+}
+
+/** The caller's account delete (B323): done, or what blocks it. Nothing changes on a refusal. */
+export type DeleteAccountOutcome =
+  | { outcome: "deleted"; deletedAt: string; closedBusinessIds: string[] }
+  | { outcome: "open_balance" | "started_job" };
+
+export interface AccountRepo {
+  /** What deleting the caller's account does, per live business (B323). */
+  deletion(userId: string): Promise<AccountDeletion>;
+  /** Deletes the caller's account; a repeat answers the first delete (B323). */
+  delete(userId: string): Promise<DeleteAccountOutcome>;
 }
 
 export interface MyBusinessesRepo {

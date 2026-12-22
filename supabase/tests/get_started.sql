@@ -1,0 +1,513 @@
+-- B329 acceptance: the owner's get started checklist, each step done or not from the business's
+-- own data, and one Hide kept per business. Spec: agent-os/specs/2026-12-22-1329-get-started
+-- The API calls analytics.get_started(business) and analytics.hide_get_started(business) as the
+-- role jovi_api, with the caller's token claims set. Doors the builder must match (the API maps
+-- them to camelCase):
+--   ok:            {"outcome": "ok", "steps": [{"key", "done"}] x5 in getStartedStepKeys order,
+--                   "done_count", "all_done", "hidden", "show"}, show = not hidden and not all_done
+--   not a member:  {"outcome": "not_found"} (API: 404), checked live, nothing saved
+--   a member without business.manage, live: raises 42501 (API: 403), nothing saved
+-- The signal doors identity/jobs/ledger.get_started_signals(business) are granted to no one;
+-- only analytics.get_started reads them.
+-- "After signup" here: a business made under session_replication_role = replica (no audit rows)
+-- a day ago; what is done later through doors or plain writes leaves audit rows now.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(30);
+
+grant usage on schema extensions to jovi_api;
+
+-- Short ids: id('101') is a person, id('a01') a business, id('c..') a job.
+create function pg_temp.id(t text) returns uuid language sql immutable as $$
+  select ('00000000-0000-0000-0000-000003290' || t)::uuid
+$$;
+
+-- A phone from a short id: its hex read as a number.
+create function pg_temp.phone(prefix text, t text) returns text language sql immutable as $$
+  select prefix || lpad((('x' || lpad(t, 8, '0'))::bit(32)::int)::text, 4, '0')
+$$;
+
+create function pg_temp.person(t text, name text) returns void language sql as $$
+  insert into auth.users (id, phone, phone_confirmed_at) values (pg_temp.id(t), pg_temp.phone('+1555329', t), now());
+  insert into identity.users (id, phone, name) values (pg_temp.id(t), pg_temp.phone('+1555329', t), name);
+$$;
+
+create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  execute 'set local role jovi_api';
+end
+$$;
+
+create function pg_temp.as_owner() returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+end
+$$;
+
+-- Runs a statement as `person` through the API role. A missing function or a refusal comes back
+-- as {"error": sqlstate}, so it fails its own test and not the whole file.
+create function pg_temp.call_as(person text, statement text, as_role text default 'jovi_api')
+returns jsonb language plpgsql as $$
+declare
+  answer jsonb;
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id(person), 'role', 'authenticated')::text, true);
+  execute format('set local role %I', as_role);
+  begin
+    execute statement into answer;
+  exception when others then
+    answer := jsonb_build_object('error', sqlstate);
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  return answer;
+end
+$$;
+
+create function pg_temp.read(person text, business text) returns jsonb language sql as $$
+  select pg_temp.call_as(person, format('select analytics.get_started(%L)::jsonb', pg_temp.id(business)))
+$$;
+create function pg_temp.hide(person text, business text) returns jsonb language sql as $$
+  select pg_temp.call_as(person, format('select analytics.hide_get_started(%L)::jsonb', pg_temp.id(business)))
+$$;
+
+-- The ok answer with these steps done.
+create function pg_temp.want(j boolean, i boolean, c boolean, cl boolean, s boolean, hidden boolean)
+returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'outcome', 'ok',
+    'steps', jsonb_build_array(
+      jsonb_build_object('key', 'job_types_and_split', 'done', j),
+      jsonb_build_object('key', 'invite_tech', 'done', i),
+      jsonb_build_object('key', 'create_job', 'done', c),
+      jsonb_build_object('key', 'close_job', 'done', cl),
+      jsonb_build_object('key', 'settle_up', 'done', s)),
+    'done_count', j::int + i::int + c::int + cl::int + s::int,
+    'all_done', j and i and c and cl and s,
+    'hidden', hidden,
+    'show', not hidden and not (j and i and c and cl and s))
+$$;
+
+create function pg_temp.step(answer jsonb, key text) returns boolean language sql immutable as $$
+  select (s ->> 'done')::boolean from jsonb_array_elements(answer -> 'steps') s where s ->> 'key' = key
+$$;
+
+-- Hide rows of business a<n>; null when the table is missing.
+create function pg_temp.hidden_rows(n text) returns int language plpgsql as $$
+declare
+  rows_found int;
+begin
+  execute 'select count(*)::int from analytics.get_started where business_id = $1' into rows_found
+    using pg_temp.id('a' || n);
+  return rows_found;
+exception when others then
+  return null;
+end
+$$;
+
+-- A business made a day ago with no audit rows: owner, technician and dispatcher roles, the
+-- owner, one job type and one customer. Its id is a<n>, its owner 1<n>.
+create function pg_temp.old_business(n text) returns void language plpgsql as $$
+begin
+  perform pg_temp.person('1' || n, 'Owner ' || n);
+  set local session_replication_role = replica;
+  insert into identity.businesses (id, name, time_zone, default_tech_percent, created_at)
+    values (pg_temp.id('a' || n), 'Locks ' || n, 'America/New_York', 35, now() - interval '1 day');
+  insert into identity.roles (business_id, key, name) values
+    (pg_temp.id('a' || n), 'owner', 'Owner'),
+    (pg_temp.id('a' || n), 'technician', 'Technician'),
+    (pg_temp.id('a' || n), 'dispatcher', 'Dispatcher');
+  insert into identity.role_permissions (business_id, role_id, permission_key)
+    select r.business_id, r.id, p.key from identity.roles r, identity.permissions p
+     where r.business_id = pg_temp.id('a' || n) and r.key = 'owner'
+    union all
+    select r.business_id, r.id, k from identity.roles r,
+           unnest(array['job.accept', 'job.update_status', 'job.close', 'balance.view_own']) k
+     where r.business_id = pg_temp.id('a' || n) and r.key = 'technician'
+    union all
+    select r.business_id, r.id, k from identity.roles r,
+           unnest(array['job.create', 'job.assign', 'job.view_all', 'customer.view']) k
+     where r.business_id = pg_temp.id('a' || n) and r.key = 'dispatcher';
+  insert into identity.memberships (business_id, user_id, role_id)
+    select r.business_id, pg_temp.id('1' || n), r.id from identity.roles r
+     where r.business_id = pg_temp.id('a' || n) and r.key = 'owner';
+  insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes)
+    values (pg_temp.id('e' || n), pg_temp.id('a' || n), 'rekey', 'Rekey', 'key', 60);
+  insert into customers.customers (id, business_id, phone, name, last_address, job_count)
+    values (pg_temp.id('f' || n), pg_temp.id('a' || n), pg_temp.phone('+1555777', n), 'Carla', '1 Main St', 1);
+  set local session_replication_role = origin;
+end
+$$;
+
+-- A member of business a<n> in role `role_key`, added with no audit row (not a step by itself
+-- except invite_tech, which a tech member makes done).
+create function pg_temp.member(n text, person text, role_key text) returns void language plpgsql as $$
+begin
+  perform pg_temp.person(person, 'Member ' || person);
+  set local session_replication_role = replica;
+  insert into identity.memberships (business_id, user_id, role_id, tech_percent)
+    select r.business_id, pg_temp.id(person), r.id, case when role_key = 'technician' then 35 end
+      from identity.roles r where r.business_id = pg_temp.id('a' || n) and r.key = role_key;
+  set local session_replication_role = origin;
+end
+$$;
+
+create function pg_temp.new_job(n text, job text) returns void language sql as $$
+  insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+  values (pg_temp.id(job), pg_temp.id('a' || n), pg_temp.id('f' || n), pg_temp.id('e' || n), '1 Main St',
+          pg_temp.id('1' || n))
+$$;
+
+create function pg_temp.done(job text, tech text) returns void language plpgsql as $$
+begin
+  update jobs.jobs set status = 'accepted', tech_id = pg_temp.id(tech) where id = pg_temp.id(job);
+  update jobs.jobs set status = 'on_the_way' where id = pg_temp.id(job);
+  update jobs.jobs set status = 'arrived' where id = pg_temp.id(job);
+  update jobs.jobs set status = 'done', amount_cents = 10000, payment_method = 'cash', paid_to = 'tech',
+         tech_percent = 35, tech_share_cents = 3500, business_share_cents = 6500,
+         closed_at = now(), closed_by = pg_temp.id(tech)
+   where id = pg_temp.id(job);
+end
+$$;
+
+create function pg_temp.canceled(n text, job text, tech text) returns void language sql as $$
+  update jobs.jobs set status = 'accepted', tech_id = pg_temp.id(tech) where id = pg_temp.id(job);
+  update jobs.jobs set status = 'canceled', closed_at = now(), closed_by = pg_temp.id('1' || n),
+         cancel_reason = 'Customer called off'
+   where id = pg_temp.id(job);
+$$;
+
+create function pg_temp.invite(n text, phone text, expires timestamptz) returns uuid language sql as $$
+  insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by)
+  values (pg_temp.id('a' || n), phone, 'Tech ' || n, 35,
+          decode(md5(n || phone) || md5(phone || n), 'hex'), expires, pg_temp.id('1' || n))
+  returning id
+$$;
+
+select has_table('analytics', 'get_started', 'analytics.get_started exists');
+select has_function('analytics', 'get_started', array['uuid'], 'analytics.get_started(business) exists');
+select has_function('analytics', 'hide_get_started', array['uuid'],
+  'analytics.hide_get_started(business) exists');
+select has_function('identity', 'get_started_signals', array['uuid'],
+  'identity.get_started_signals(business) exists');
+select has_function('jobs', 'get_started_signals', array['uuid'],
+  'jobs.get_started_signals(business) exists');
+select has_function('ledger', 'get_started_signals', array['uuid'],
+  'ledger.get_started_signals(business) exists');
+
+-- Read the checklist ---------------------------------------------------------------------------
+
+-- A01: Olive signs up like the app does: create the business, then load the trade pack.
+select pg_temp.person('101', 'Olive');
+create temp table pack as select '[
+  {"key": "rekey", "name": "Rekey", "icon": "key", "duration_minutes": 60, "price_min_cents": null,
+   "price_max_cents": null, "fields": []},
+  {"key": "car_lockout", "name": "Car lockout", "icon": "car", "duration_minutes": 30,
+   "price_min_cents": null, "price_max_cents": null, "fields": []}
+]'::jsonb as job_types;
+grant select on pack to jovi_api;
+select pg_temp.as_caller(pg_temp.id('101'));
+select identity.create_business(pg_temp.id('a01'), 'Fresh Locks', 'America/New_York', 35::smallint);
+-- Signup a minute ago: the pack load below (its own request) is then later than created_at, so
+-- only its trade_pack skip keeps the step not done. One transaction has one now().
+select pg_temp.as_owner();
+set local session_replication_role = replica;
+update identity.businesses set created_at = now() - interval '1 minute' where id = pg_temp.id('a01');
+set local session_replication_role = origin;
+select pg_temp.as_caller(pg_temp.id('101'));
+select jobs.load_trade_pack(pg_temp.id('a01'), 'locksmith', (select job_types from pack));
+select pg_temp.as_owner();
+
+create temp table fresh as select pg_temp.read('101', 'a01') as answer;
+select is(
+  (select answer from fresh),
+  pg_temp.want(false, false, false, false, false, false),
+  'Given a business just created by signup (trade pack job types, default split), when the owner reads get started, then all 5 steps are in order and not done, `doneCount` 0, `allDone` false, `hidden` false, `show` true'
+);
+select is(
+  (select pg_temp.step(answer, 'job_types_and_split') from fresh),
+  false,
+  'Given the job types and split loaded at signup, when the owner reads get started, then `job_types_and_split` is not done (signup itself does not count)'
+);
+
+-- Job type saves after signup: a02 edit, a03 add, a04 archive, a05 a job type's tech percent.
+select pg_temp.old_business(n) from unnest(array['02', '03', '04', '05', '06', '07']) n;
+select pg_temp.call_as('102', format('select jobs.edit_job_type(%L, %L, %L)', pg_temp.id('a02'), pg_temp.id('e02'), '{"name": "Rekey a lock"}'));
+select pg_temp.call_as('103', format('select jobs.add_job_type(%L, %L, %L, 30, null, null)', pg_temp.id('a03'), 'Safe', 'key'));
+select pg_temp.call_as('104', format('select jobs.archive_job_type(%L, %L)', pg_temp.id('a04'), pg_temp.id('e04')));
+select pg_temp.call_as('105', format('select jobs.set_job_type_percent(%L, %L, 40::smallint)', pg_temp.id('a05'), pg_temp.id('e05')));
+select results_eq(
+  $$select pg_temp.step(pg_temp.read('1' || n, 'a' || n), 'job_types_and_split')
+      from unnest(array['02', '03', '04', '05']) with ordinality u(n, k) order by k$$,
+  $$values (true), (true), (true), (true)$$,
+  'Given the owner edits a job type, adds one, archives one or sets a job type''s tech percent after signup, when they read get started, then `job_types_and_split` is done'
+);
+
+-- Split saves after signup: a06 the business default, a07 a tech's percent.
+select pg_temp.member('07', '207', 'technician');
+select pg_temp.call_as('106', format('select identity.set_business_split(%L, 45::smallint)', pg_temp.id('a06')));
+select pg_temp.call_as('107', format('select identity.set_member_percent(%L, %L, 50::smallint, false)', pg_temp.id('a07'), pg_temp.id('207')));
+select results_eq(
+  $$select pg_temp.step(pg_temp.read('1' || n, 'a' || n), 'job_types_and_split')
+      from unnest(array['06', '07']) with ordinality u(n, k) order by k$$,
+  $$values (true), (true)$$,
+  'Given the owner changes the business default split or a tech''s percent after signup, when they read get started, then `job_types_and_split` is done'
+);
+
+-- Invites: a08 expired, a09 used, a0a replaced (soft deleted). No tech joined any of them.
+select pg_temp.old_business(n) from unnest(array['08', '09', '0a']) n;
+select pg_temp.invite('08', '+15553290801', now() - interval '1 hour');
+select pg_temp.person('209', 'Ivy');
+create temp table later_invites as
+  select pg_temp.invite('09', '+15553290901', now() + interval '1 day') as used,
+         pg_temp.invite('0a', '+15553291001', now() + interval '1 day') as replaced;
+update identity.invites set used_by = pg_temp.id('209'), used_at = now()
+ where id = (select used from later_invites);
+update identity.invites set deleted_at = now()
+ where id = (select replaced from later_invites);
+select results_eq(
+  $$select pg_temp.read('1' || n, 'a' || n)
+      from unnest(array['08', '09', '0a']) with ordinality u(n, k) order by k$$,
+  $$values (pg_temp.want(false, true, false, false, false, false)),
+           (pg_temp.want(false, true, false, false, false, false)),
+           (pg_temp.want(false, true, false, false, false, false))$$,
+  'Given the owner made an invite, when they read get started, then `invite_tech` is done, also after the invite expired, was used or was replaced'
+);
+
+-- a13: a tech joins by invite; a disabled tech rejoins at a new percent. a14: a tech member, no invite.
+select pg_temp.old_business(n) from unnest(array['13', '14']) n;
+select pg_temp.person('213', 'Nia');
+select pg_temp.member('13', '313', 'technician');
+set local session_replication_role = replica;
+update identity.memberships set active = false
+ where business_id = pg_temp.id('a13') and user_id = pg_temp.id('313');
+set local session_replication_role = origin;
+create temp table joins as
+  select pg_temp.invite('13', '+15553291301', now() + interval '1 day') as fresh,
+         pg_temp.invite('13', '+15553291302', now() + interval '1 day') as back;
+update identity.invites set tech_percent = 40 where id = (select back from joins);
+select pg_temp.call_as(who, format('select identity.join_invite(%L::bytea)', i.token_hash))
+  from (values ('213', (select fresh from joins)), ('313', (select back from joins))) v(who, invite)
+  join identity.invites i on i.id = v.invite;
+select pg_temp.member('14', '214', 'technician');
+select results_eq(
+  $$select (select tech_percent from identity.memberships
+             where business_id = pg_temp.id('a13') and user_id = pg_temp.id('313') and active),
+           pg_temp.step(pg_temp.read('113', 'a13'), 'job_types_and_split')$$,
+  $$values (40::smallint, false)$$,
+  'Given a tech joins by invite or a disabled tech rejoins at a new percent, when the owner reads get started, then `job_types_and_split` is not done (a join is not a split save)'
+);
+select is(
+  pg_temp.read('114', 'a14'),
+  pg_temp.want(false, true, false, false, false, false),
+  'Given a tech is a member and no invite was ever made, when the owner reads get started, then `invite_tech` is done'
+);
+
+-- Jobs: a0b one job canceled, a0c one job deleted.
+select pg_temp.old_business(n) from unnest(array['0b', '0c']) n;
+select pg_temp.member('0b', '20b', 'technician');
+select pg_temp.new_job('0b', 'c0b');
+select pg_temp.canceled('0b', 'c0b', '20b');
+select pg_temp.new_job('0c', 'c0c');
+update jobs.jobs set deleted_at = now() where id = pg_temp.id('c0c');
+select results_eq(
+  $$select pg_temp.step(pg_temp.read('1' || n, 'a' || n), 'create_job')
+      from unnest(array['0b', '0c']) with ordinality u(n, k) order by k$$,
+  $$values (true), (true)$$,
+  'Given a job was created, when the owner reads get started, then `create_job` is done, also after it was canceled or deleted'
+);
+
+-- a0d: one job closed as done. a0b above: one job only canceled.
+select pg_temp.old_business('0d');
+select pg_temp.member('0d', '20d', 'technician');
+select pg_temp.new_job('0d', 'c0d');
+select pg_temp.done('c0d', '20d');
+select results_eq(
+  $$select pg_temp.step(pg_temp.read('10d', 'a0d'), 'close_job'),
+           pg_temp.step(pg_temp.read('10b', 'a0b'), 'close_job')$$,
+  $$values (true, false)$$,
+  'Given a job was closed as done, when the owner reads get started, then `close_job` is done; a job only canceled leaves it not done'
+);
+
+-- a0e: a settle-up closed for its tech.
+select pg_temp.old_business('0e');
+select pg_temp.member('0e', '20e', 'technician');
+insert into ledger.settlements (business_id, tech_id, amount_cents, entry_count, closed_by)
+  values (pg_temp.id('a0e'), pg_temp.id('20e'), -3500, 1, pg_temp.id('10e'));
+select is(
+  pg_temp.step(pg_temp.read('10e', 'a0e'), 'settle_up'),
+  true,
+  'Given a settle-up was closed for a tech, when the owner reads get started, then `settle_up` is done'
+);
+
+-- a0f: an invite and a job created, nothing else.
+select pg_temp.old_business('0f');
+select pg_temp.invite('0f', '+15553291501', now() + interval '1 day');
+select pg_temp.new_job('0f', 'c0f');
+create temp table two_steps as select pg_temp.read('10f', 'a0f') as answer;
+select is(
+  (select answer from two_steps),
+  pg_temp.want(false, true, true, false, false, false),
+  'Given 2 steps are done, when the owner reads get started, then `doneCount` is 2 and `show` is true'
+);
+
+-- a10: every step.
+select pg_temp.old_business('10');
+select pg_temp.call_as('110', format('select jobs.edit_job_type(%L, %L, %L)', pg_temp.id('a10'), pg_temp.id('e10'), '{"name": "Rekey a lock"}'));
+select pg_temp.invite('10', '+15553291601', now() + interval '1 day');
+select pg_temp.member('10', '210', 'technician');
+select pg_temp.new_job('10', 'c10');
+select pg_temp.done('c10', '210');
+insert into ledger.settlements (business_id, tech_id, amount_cents, entry_count, closed_by)
+  values (pg_temp.id('a10'), pg_temp.id('210'), -3500, 1, pg_temp.id('110'));
+select is(
+  pg_temp.read('110', 'a10'),
+  pg_temp.want(true, true, true, true, true, false),
+  'Given all 5 steps are done, when the owner reads get started, then `doneCount` is 5, `allDone` true and `show` false'
+);
+
+select is(
+  pg_temp.read('101', 'a01'),
+  pg_temp.want(false, false, false, false, false, false),
+  'Given business B has jobs, invites and settle-ups, when the owner of business A (none) reads A''s get started, then no step of A is done'
+);
+
+-- Hide ----------------------------------------------------------------------------------------
+
+-- a0f (2 steps done). A second manager: Oscar, also an owner.
+select pg_temp.member('0f', '30f', 'owner');
+create temp table first_hide as select pg_temp.hide('10f', 'a0f') as answer;
+select is(
+  (select answer from first_hide),
+  pg_temp.want(false, true, true, false, false, true),
+  'Given the card shows, when the owner hides it, then the answer is 200 with `hidden` true and `show` false, and the steps unchanged'
+);
+
+select is(
+  pg_temp.read('30f', 'a0f') -> 'hidden',
+  'true'::jsonb,
+  'Given the owner hid it, when anyone with `business.manage` reads get started later, then `hidden` is true (kept for the business)'
+);
+
+-- The first hide time is set back, so a second hide that wrote it again would show.
+do $$
+begin
+  set local session_replication_role = replica;
+  execute 'update analytics.get_started set hidden_at = ''2026-01-01 12:00Z'' where business_id = $1'
+    using pg_temp.id('a0f');
+  set local session_replication_role = origin;
+exception when others then
+  set local session_replication_role = origin;
+end
+$$;
+create temp table audit_before as
+  select count(*)::int as n from audit.log where business_id = pg_temp.id('a0f');
+create temp table second_hide as select pg_temp.hide('10f', 'a0f') as answer;
+create function pg_temp.first_hidden_at() returns timestamptz language plpgsql as $$
+declare
+  at timestamptz;
+begin
+  execute 'select hidden_at from analytics.get_started where business_id = $1' into at using pg_temp.id('a0f');
+  return at;
+exception when others then
+  return null;
+end
+$$;
+select results_eq(
+  $$select (select answer from second_hide) = (select answer from first_hide),
+           pg_temp.first_hidden_at() = '2026-01-01 12:00Z'::timestamptz,
+           (select count(*)::int from audit.log where business_id = pg_temp.id('a0f')) - (select n from audit_before),
+           pg_temp.hidden_rows('0f')$$,
+  $$values (true, true, 0, 1)$$,
+  'Given it is hidden, when the owner hides it again, then the answer is the same 200, the first hide time is kept and no second audit row is written'
+);
+
+select results_eq(
+  $$select table_name, actor_user_id from audit.log
+     where business_id = pg_temp.id('a0f') and table_name = 'analytics.get_started'$$,
+  $$values ('analytics.get_started'::text, pg_temp.id('10f'))$$,
+  'Given the owner hides it, when it saves, then the audit log has one row for `analytics.get_started` with the owner as actor'
+);
+
+select pg_temp.member('0f', '20f', 'technician');
+select pg_temp.done('c0f', '20f');
+select is(
+  pg_temp.read('10f', 'a0f'),
+  pg_temp.want(false, true, true, true, false, true),
+  'Given it is hidden, when more steps get done, then the steps still read from data (hidden only changes `show`)'
+);
+
+-- Permissions ---------------------------------------------------------------------------------
+
+-- a11: Olive's business with a tech and a dispatcher.
+select pg_temp.old_business('11');
+select pg_temp.member('11', '211', 'technician');
+select pg_temp.member('11', '311', 'dispatcher');
+select results_eq(
+  $$select pg_temp.read('211', 'a11') ->> 'error', pg_temp.hide('211', 'a11') ->> 'error',
+           pg_temp.read('311', 'a11') ->> 'error', pg_temp.hide('311', 'a11') ->> 'error',
+           pg_temp.hidden_rows('11')$$,
+  $$values ('42501', '42501', '42501', '42501', 0)$$,
+  'Given a tech or dispatcher of business A (no `business.manage`), when they read or hide A''s get started, then they get 403 `permission_denied` and nothing is saved'
+);
+
+-- a12: the owner's role lost business.manage after the token was issued.
+select pg_temp.old_business('12');
+update identity.role_permissions set deleted_at = now()
+ where business_id = pg_temp.id('a12') and permission_key = 'business.manage';
+select results_eq(
+  $$select pg_temp.read('112', 'a12') ->> 'error', pg_temp.hide('112', 'a12') ->> 'error',
+           pg_temp.hidden_rows('12')$$,
+  $$values ('42501', '42501', 0)$$,
+  'Given the owner lost `business.manage` after the token was issued, when they read or hide, then they get 403 (checked live)'
+);
+
+-- The owner of a10 reads and hides a11.
+select results_eq(
+  $$select pg_temp.read('110', 'a11'), pg_temp.hide('110', 'a11'), pg_temp.hidden_rows('11')$$,
+  $$values ('{"outcome": "not_found"}'::jsonb, '{"outcome": "not_found"}'::jsonb, 0)$$,
+  'Given the owner of business B, when they read or hide business A''s get started, then they get 404 `not_found` and A is not hidden'
+);
+
+-- Olive owns a01 and a0f has a hide row: as the app (authenticated) and as the API role.
+select results_eq(
+  $$select (select relrowsecurity from pg_class where oid = to_regclass('analytics.get_started')),
+           pg_temp.call_as('10f', 'select to_jsonb(count(*)) from analytics.get_started', 'authenticated') ->> 'error',
+           pg_temp.call_as('10f', format('with x as (insert into analytics.get_started (business_id, hidden_at, hidden_by) values (%L, now(), %L) returning 1) select to_jsonb(count(*)) from x', pg_temp.id('a01'), pg_temp.id('101')), 'authenticated') ->> 'error',
+           pg_temp.call_as('10f', 'select to_jsonb(count(*)) from analytics.get_started') ->> 'error',
+           pg_temp.call_as('10f', format('with x as (update analytics.get_started set hidden_at = null where business_id = %L returning 1) select to_jsonb(count(*)) from x', pg_temp.id('a0f'))) ->> 'error'$$,
+  $$values (true, '42501', '42501', '42501', '42501')$$,
+  'Given the database (RLS, no grants), when a member of any business selects or writes `analytics.get_started` directly, then they see and change nothing'
+);
+
+select results_eq(
+  $$select f, to_regprocedure(f) is not null,
+           (select coalesce(array_agg(r order by r), '{}')
+              from (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
+             where to_regprocedure(f) is not null
+               and has_function_privilege(r, to_regprocedure(f)::oid, 'EXECUTE'))
+      from unnest(array['identity.get_started_signals(uuid)', 'jobs.get_started_signals(uuid)',
+                        'ledger.get_started_signals(uuid)']) f order by f$$,
+  $$values ('identity.get_started_signals(uuid)', true, '{}'::text[]),
+           ('jobs.get_started_signals(uuid)', true, '{}'::text[]),
+           ('ledger.get_started_signals(uuid)', true, '{}'::text[])$$,
+  'Given the 3 signal doors, when grants are read, then they exist and no role may run them'
+);
+
+-- Owner 110 (business a10) calls the doors for a0f directly, as the API role and as the app.
+select results_eq(
+  $$select pg_temp.call_as('110', format('select to_jsonb(%s(%L))', f, pg_temp.id('a0f')), r) ->> 'error'
+      from unnest(array['identity.get_started_signals', 'jobs.get_started_signals',
+                        'ledger.get_started_signals']) f,
+           unnest(array['jovi_api', 'authenticated']) r
+     order by f, r$$,
+  $$values ('42501'), ('42501'), ('42501'), ('42501'), ('42501'), ('42501')$$,
+  'Given a member of business B, when they call `identity.get_started_signals`, `jobs.get_started_signals` or `ledger.get_started_signals` for business A directly, then they are refused'
+);
+
+select * from finish();
+rollback;
