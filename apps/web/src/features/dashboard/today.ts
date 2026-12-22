@@ -39,9 +39,12 @@ export function greeting(now: Date, timeZone: string): string {
   return t(minute < EVENING ? "dashboard.greeting.afternoon" : "dashboard.greeting.evening");
 }
 
-/** "Tuesday, December 22. Here is your day.": the board's own day, never the browser's. */
-export const subtitle = (board: Board): string =>
-  t("dashboard.subtitle", {
+/**
+ * "Tuesday, December 22. Here is your day.": the board's own day, never the browser's. `settingUp`:
+ * a new owner with the Get started card (B330).
+ */
+export const subtitle = (board: Board, settingUp = false): string =>
+  t(settingUp ? "dashboard.subtitleSetUp" : "dashboard.subtitle", {
     day: new Intl.DateTimeFormat(DEFAULT_LOCALE, {
       weekday: "long",
       month: "long",
