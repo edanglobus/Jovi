@@ -19,6 +19,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
   and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint). v4 tokens
   live in `@jovi/tokens` (`theme.css`, Tailwind v4); B341 switches the web to it
+- **Font**: Inter, self-hosted (B339): `public/fonts/` (a byte copy of `@fontsource-variable/inter`),
+  preloaded in `index.html`, `@font-face` with `font-display: swap` in `src/styles/fonts.css`.
+  Never a font CDN. Money digits are tabular (`td`, `data-money`)
 - **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
 - **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
   `localStorage`; a closed tab signs out. With "Stay logged in for 30 days" (B118) the refresh
