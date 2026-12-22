@@ -150,6 +150,8 @@ export function webPublicConfig(config: Config): Record<string, string> {
     EXPO_PUBLIC_SUPABASE_URL: config.SUPABASE_URL,
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: config.SUPABASE_PUBLISHABLE_KEY,
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: config.WEB_STAY_LOGGED_IN,
+    // Help shows the address that feedback goes to (B328).
+    EXPO_PUBLIC_SUPPORT_EMAIL: config.SUPPORT_EMAIL,
   };
   return Object.fromEntries(
     Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1])),

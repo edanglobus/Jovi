@@ -21,4 +21,13 @@ describe("@jovi/ui FormNote", () => {
     expect(view.host.querySelector('[role="alert"]')?.textContent).toBe(AGAIN);
     view.done();
   });
+
+  // B328, spec 2026-12-22-2308-help-screens.
+  it("Given a neutral FormNote with announce, then it is a status that is read out, not an alert", () => {
+    const view = mount(<FormNote announce>{AGAIN}</FormNote>);
+
+    expect(view.host.querySelector('[role="status"]')?.textContent).toBe(AGAIN);
+    expect(view.host.querySelector('[role="alert"]')).toBeNull();
+    view.done();
+  });
 });

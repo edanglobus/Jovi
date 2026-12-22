@@ -57,6 +57,8 @@ const appConfigSchema = z
     EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
     // `webStayLoggedIn`: "on" means this web origin forwards /auth/web-session to the API (B118).
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])),
+    // Help shows it with "Email us" (B328). Not set: neither shows.
+    EXPO_PUBLIC_SUPPORT_EMAIL: optionalEnv(z.email()),
   })
   // Sign-in codes and tokens go to these urls: only a local build may use plain http.
   .superRefine((config, ctx) => {

@@ -10,7 +10,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `EXPO_PUBLIC_*` values, and refuses unknown keys. Pages read it with `getConfig()`. Bad or missing config shows the "can't start" page and logs the bad
   names, never values. Never read `import.meta.env` for settings: Vite bakes it into the build,
   and one build runs in every environment (`global/config.md`); a test fails on any
-  `import.meta.env` in `src/`
+  `import.meta.env` in `src/`. A fact of the build itself (its commit) comes from `src/build-info.ts` (B328)
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
 - **Server data** through TanStack Query; the API decides, the web shows

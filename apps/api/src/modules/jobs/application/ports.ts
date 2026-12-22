@@ -605,13 +605,16 @@ export type DecideByHandRefusal =
   | "already_decided"
   | "estimate_replaced"
   | "no_lines"
-  | "total_changed";
+  | "total_changed"
+  | "estimate_changed";
 
-/** A decision marked by hand: what the customer said, how, and the total they answered to. */
+/** A decision marked by hand: what the customer said, how, and the estimate they answered to. */
 export interface HandDecision {
   decision: EstimateDecision;
   how: HandDecisionWay;
   totalCents: number;
+  /** The estimate's updatedAt as the person saw it; left out, only the total is checked. */
+  updatedAt?: string | undefined;
 }
 
 /** What the approve page's decision did (B333). The same decision again answers the same. */

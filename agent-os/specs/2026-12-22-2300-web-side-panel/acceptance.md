@@ -44,6 +44,6 @@
 
 ## Every other panel (B470)
 
-- [ ] Given filters, edit job, resend, assign, settle-up, questions and business details, then they use
+- [ ] Given filters, edit job, resend, assign, settle-up and questions, then they use
       the shared panel and keep all they do today
 - [ ] Given the move is done, then the old Drawer file is gone

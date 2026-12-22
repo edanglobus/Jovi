@@ -54,7 +54,7 @@ another PDF for the same version, and a retry with another body under one email 
   paper as it was sent
 - An email still waiting in the queue at the undo goes out as it was asked for (a window of seconds)
 
-## Database (`supabase/migrations/20261223115000_undo_invoice_paid.sql`)
+## Database (`supabase/migrations/20261223125000_undo_invoice_paid.sql`)
 
 - `documents.invoices` gains `paid_undone_at timestamptz`, `paid_undone_by uuid` (to
   `identity.users`, indexed) and `sent_paid_with text` (the payment methods). Checks: the first two
@@ -72,8 +72,8 @@ another PDF for the same version, and a retry with another body under one email 
 - New `documents.undone_invoice(business, invoice_id)` for `jovi_api`: the read of a repeated undo.
   `documents.invoice` and then `job.change_amount_after_close` live, so a person who lost the right
   gets 403 on the repeat too (as B407)
-- The three constraints are added `not valid` and validated in `20261223115020`; the index of
-  `paid_undone_by` is in `20261223115010` (`standards/database/migrations.md`)
+- The three constraints are added `not valid` and validated in `20261223125020`; the index of
+  `paid_undone_by` is in `20261223125010` (`standards/database/migrations.md`)
 - `resend_invoice` replaced: answers `sent_as_paid` when it is `sent` and has `sent_paid_with`.
   `invoice_to_email` replaced: `paid_with` from the helper. Copy both from `20261223070000`
 

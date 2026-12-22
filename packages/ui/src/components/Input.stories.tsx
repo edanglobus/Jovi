@@ -17,6 +17,7 @@ export const States: StoryObj = {
       <Input label="Phone" defaultValue="512" error="Enter a phone number" />
       <Input label="Address" defaultValue="12 Oak St, Austin" disabled />
       <Input label="Search jobs" hideLabel icon="search" placeholder="Search jobs" />
+      <Input label="Send feedback" multiline placeholder="Tell us what to fix or add…" />
     </View>
   ),
 };

@@ -12,5 +12,6 @@ describe("start pages", () => {
     expect(page).toContain(html(t("start.error.title")));
     expect(page).toContain(html(t("start.error.body")));
     expect(page).toContain('role="alert"');
+    expect(page).toContain('src="/app-mark.svg"');
   });
 });

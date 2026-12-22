@@ -273,11 +273,12 @@ describe("decided by hand", () => {
     expect(writes()).toEqual([]);
   });
 
-  it("Given the check is confirmed, when it is sent, then decideEstimateByHand holds the decision, the way picked and the totalCents that the check showed, and one Idempotency-Key", async () => {
+  it("Given the check is confirmed, when it is sent, then decideEstimateByHand holds the decision, the way picked, the totalCents and the updatedAt of the estimate that the check showed, and one Idempotency-Key", async () => {
     server.estimates = [estimate({ status: "sent" })];
     await open(EstimatePage);
     await press(button("Mark approved"));
     await pickWay("By message");
+    const seenAt = server.estimates[0]?.updatedAt;
 
     await press(inCheck("Confirm"));
 
@@ -288,6 +289,7 @@ describe("decided by hand", () => {
       decision: "approved",
       how: "message",
       totalCents: 46_981,
+      updatedAt: seenAt,
     });
     expect(sent?.idempotencyKey).toBeTruthy();
   });
