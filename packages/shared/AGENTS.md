@@ -13,8 +13,8 @@ permissions. No React, no Node-only APIs, no I/O.
 - `src/ids.ts`: `uuidv7` and `isUuidV7` (B184), the one maker of new record ids on the phone; `isUuid` (B292) checks any version, any case.
   Pass `randomBytes` where there is no global crypto (expo-crypto `getRandomBytes`); never
   `Math.random`
-- `src/tokens.ts`: design tokens (Figma variables, synced 2026-12-12), pure data. Change a value
-  only together with Figma, then `pnpm --filter @jovi/web tokens` (the web's `tokens.css`)
+- `src/tokens.ts`: re-exports the design tokens of `@jovi/tokens` (B338): `tokens` (v4) and the
+  v3 names (`colors`, `space`, `radius`, `textStyles`, `typography`). Never add a value here
 
 - Import only from `@jovi/shared`. Export new things through `src/index.ts`
 - Everything here has tests. Money and permission code: every branch tested

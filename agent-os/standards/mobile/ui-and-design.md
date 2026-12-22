@@ -3,6 +3,9 @@
 - Build screens from `@jovi/ui` components. A new look = a new component or token, not inline style
 - Component and token names match the Figma library "Components · Jovi design system"
 - No raw colors, sizes or fonts in screens. Use tokens (`colors.accent`, `space.md`)
+- v4 tokens live in `@jovi/tokens` (`tokens.color.semantic.text.primary`), re-exported by
+  `@jovi/shared`. Screens keep the v3 names until B349 moves them; a new color pair goes in
+  `contrast-pairs.ts` first (AA check in CI)
 - Text at least 12pt, tap targets at least 44pt, labels for screen readers
 - Every screen explains itself: clear title, one-line subtitle, obvious main action
 - App UI text is US English, always through i18n keys (`global/constants-and-text.md`)

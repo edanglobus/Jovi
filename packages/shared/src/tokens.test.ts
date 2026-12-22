@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
+import { legacy, tokens as v4Tokens } from "@jovi/tokens";
 import { describe, expect, it } from "vitest";
-import { colors, radius, space, textStyles, typography } from "./index";
+import { colors, radius, space, textStyles, tokens, typography } from "./index";
 
 const font = "Geist";
 
@@ -79,5 +80,20 @@ describe("shared design tokens", () => {
     for (const name of ["colors", "space", "radius", "textStyles", "typography"]) {
       expect(uiIndex).toMatch(new RegExp(`\\b${name}\\b`));
     }
+  });
+
+  it("Given @jovi/shared, then colors, space, radius, textStyles and typography are the same objects @jovi/tokens exports as legacy (no second copy of a value)", () => {
+    expect(colors).toBe(legacy.colors);
+    expect(space).toBe(legacy.space);
+    expect(radius).toBe(legacy.radius);
+    expect(textStyles).toBe(legacy.textStyles);
+    expect(typography).toBe(legacy.typography);
+    const sharedTokens = readFileSync(new URL("./tokens.ts", import.meta.url), "utf8");
+    expect(sharedTokens).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it("Given @jovi/shared, then it also exports tokens, the same object as @jovi/tokens", () => {
+    expect(tokens).toBe(v4Tokens);
+    expect(tokens.color.semantic.text.primary).toBe("#0E1B2B");
   });
 });
