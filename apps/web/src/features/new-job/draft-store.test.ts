@@ -106,3 +106,53 @@ describe("New job draft in the tab", () => {
     expect(() => clearDrafts(tab)).not.toThrow();
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-1300-web-new-job-fields (B366).
+describe("New job draft from before the phone's fields (B366)", () => {
+  const saved = (parts: Record<string, unknown>) => {
+    const tab = memoryStorage();
+    const {
+      aptNote: _aptNote,
+      urgent: _urgent,
+      leadSource: _leadSource,
+      notes: _notes,
+      ...older
+    } = emptyDraft(JOB) as unknown as Record<string, unknown>;
+    tab.setItem(
+      `jovi.newJob.${ME}.${A}`,
+      JSON.stringify({ ...older, phone: "7185550142", address: "412 7th Ave", ...parts }),
+    );
+    return tab;
+  };
+
+  it("Given a draft saved before these fields, when the drawer opens, then what was typed shows, with Urgent off and the other three empty", () => {
+    const tab = saved({});
+
+    const draft = readDraft(tab, ME, A);
+
+    expect(draft).toMatchObject({
+      phone: "7185550142",
+      address: "412 7th Ave",
+      aptNote: "",
+      urgent: false,
+      leadSource: null,
+      notes: "",
+    });
+  });
+
+  it.each([
+    ["aptNote", 4],
+    ["urgent", "yes"],
+    ["leadSource", "radio"],
+    ["notes", 4],
+  ])(
+    "Given a draft whose %s is of the wrong type, when it is read, then none comes back",
+    (key, value) => {
+      const tab = saved({ [key]: value });
+
+      const draft = readDraft(tab, ME, A);
+
+      expect(draft).toBeNull();
+    },
+  );
+});

@@ -1,5 +1,7 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+// The apt note joined to the street, the same in both apps (B366).
+export { addressWithNote } from "./address";
 export {
   type AskCodeResult,
   type AuthClient,

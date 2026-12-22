@@ -1,14 +1,14 @@
 // New job drawer (design jobs-new-job-drawer.png, Figma 212:10536, approved 2026-12-18; Edan,
 // issue 183: a drawer, not a page). Customer, Job and Who gets it cards, then Cancel and Create
-// job. Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer
-import type { BusinessActions } from "@jovi/shared";
+// job. Specs: agent-os/specs/2026-12-18-0900-web-new-job-drawer, 2026-12-22-1300-web-new-job-fields
+import { type BusinessActions, leadSources } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
 import { Banner, Button, Drawer } from "../../ui";
 import { draftLength, foundLine, isLastAddress, pricePlaceholder, whoOptions } from "../form";
 import { JOB_EXISTS, type NewJobForm, useNewJob } from "../hooks/use-new-job";
 import { CustomFieldInput } from "./CustomFieldInput";
-import { Card, Note, Problem, TextInput } from "./Fields";
+import { Card, ChipGroup, Note, Problem, TextInput } from "./Fields";
 import { LengthChips } from "./LengthChips";
 import { choiceRow, fieldset, inputStyle, labelText, note, twoColumns } from "./looks";
 import { WhenField } from "./WhenField";
@@ -79,7 +79,7 @@ function Address({ form }: { form: NewJobForm }) {
   );
 }
 
-/** Name and Phone, Email (optional), Address. */
+/** Name and Phone, Email (optional), Address, then the apt note. */
 function Customer({ form }: { form: NewJobForm }) {
   const { draft, errors, customer } = form;
   return (
@@ -120,6 +120,14 @@ function Customer({ form }: { form: NewJobForm }) {
         <Note>{t("newJob.email.hint")}</Note>
       </TextInput>
       <Address form={form} />
+      <TextInput
+        field="aptNote"
+        name="aptNote"
+        label={t("newJob.aptNote")}
+        placeholder={t("newJob.aptNote.placeholder")}
+        value={draft.aptNote}
+        onChange={(value) => form.setField("aptNote", value)}
+      />
     </Card>
   );
 }
@@ -172,7 +180,49 @@ function JobTypeSelect({ form }: { form: NewJobForm }) {
   );
 }
 
-/** Job type and Price, then Length, the type's own fields, then When. */
+/** One checkbox row, off until pressed. */
+function Urgent({ form }: { form: NewJobForm }) {
+  const { urgent } = form.draft;
+  return (
+    <label data-field="urgent" style={choiceRow(urgent)}>
+      <input
+        type="checkbox"
+        name="urgent"
+        checked={urgent}
+        onChange={(event) => form.setField("urgent", event.target.checked)}
+      />
+      <span style={column}>
+        {t("newJob.urgent")}
+        <span style={note}>{t("newJob.urgent.hint")}</span>
+      </span>
+    </label>
+  );
+}
+
+/** Where the customer found the business; pressing the chosen one clears it. */
+function LeadSourceChips({ form }: { form: NewJobForm }) {
+  const { draft, errors } = form;
+  return (
+    <ChipGroup
+      field="leadSource"
+      legend={t("newJob.leadSource")}
+      choices={leadSources.map((source) => ({
+        id: source,
+        label: t(`jobs.detail.source.${source}`),
+        selected: source === draft.leadSource,
+      }))}
+      onPick={(id) =>
+        form.setField(
+          "leadSource",
+          leadSources.find((source) => source === id && source !== draft.leadSource) ?? null,
+        )
+      }
+      error={errors.leadSource}
+    />
+  );
+}
+
+/** Job type and Price, then Length, the type's own fields, When, Urgent, lead source and notes. */
 function Job({ form }: { form: NewJobForm }) {
   const { draft, errors, jobType } = form;
   return (
@@ -214,6 +264,16 @@ function Job({ form }: { form: NewJobForm }) {
         </div>
       ) : null}
       <WhenField form={form} />
+      <Urgent form={form} />
+      <LeadSourceChips form={form} />
+      <TextInput
+        field="notes"
+        name="notes"
+        label={t("newJob.notes")}
+        value={draft.notes}
+        error={errors.notes}
+        onChange={(value) => form.setField("notes", value)}
+      />
     </Card>
   );
 }
