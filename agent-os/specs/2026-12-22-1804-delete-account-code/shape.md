@@ -39,6 +39,8 @@ changing it alone would leave the branch red.
   the address by its HMAC, as `email_change`. Sent with `sendUnderLimits`, so every B132 limit is
   the same and shared: 10 minutes, newest only, 30 s resend, 5 wrong tries, 5 an hour per
   address, 20 an hour per IP, 50 a day; 20 verify calls per IP in 15 minutes
+  (changed by B411, `../2026-12-22-2104-email-code-caps/`: the resend wait and the address cap
+  count per purpose)
 - `claimCode` splits: its check (newest row, live, same HMAC, else a wrong try) becomes a function
   on `EmailVerifyTx` that both use. `claimCode` then marks the code used, as today
 - `AccountRepo.delete(userId, code)`, `code` = `{ addressHmac, isRight(tx) }` or null with no login

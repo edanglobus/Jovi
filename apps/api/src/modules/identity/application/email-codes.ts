@@ -32,6 +32,7 @@ import { type LoginSession, LoginUnavailable, type RequestScope } from "./sms-co
 
 // Abuse and cost guards for everyone, not config (standards/global/config.md, spec choice 2).
 export const EMAIL_CODE_TTL_SECONDS = 600;
+/** The resend wait and the address cap count per purpose, the IP and day caps all codes (B411). */
 export const EMAIL_CODE_RESEND_SECONDS = 30;
 export const EMAIL_CODE_MAX_WRONG_TRIES = 5;
 export const EMAIL_CODES_PER_ADDRESS_PER_HOUR = 5;
@@ -158,7 +159,8 @@ export type Outgoing = (
 
 /**
  * Counts and stores one request under the limits, then sends. The address key counts every
- * request for it, known or not, so a 429 says nothing about accounts (choice 3).
+ * request of the purpose for it, known or not, so a 429 says nothing about accounts (choice 3).
+ * Per purpose (B411): a stranger's resets can't block a person's account deletion code.
  */
 export async function sendUnderLimits(
   deps: Pick<
@@ -179,6 +181,7 @@ export async function sendUnderLimits(
   const outcome = await deps.store.send(async (tx) => {
     await tx.deleteOld(new Date(now.getTime() - EMAIL_CODE_KEEP_MS));
     const counts = await tx.counts({
+      purpose: outgoing.purpose,
       addressHmac,
       ipHmac,
       hourAgo: new Date(now.getTime() - HOUR_MS),

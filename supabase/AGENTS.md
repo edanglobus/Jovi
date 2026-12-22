@@ -214,7 +214,8 @@
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
 - Email login (B132): `identity.email_codes`, `identity.email_verify_attempts` (same shape and
-  advisory lock as the SMS tables; a row with no `code_hmac` counts a request that sent no code)
+  advisory lock as the SMS tables; a row with no `code_hmac` counts a request that sent no code;
+  the address cap and resend wait count per purpose, the IP and day caps all codes, B411)
   and `identity.user_logins` (proven login email, Argon2id hash): RLS on, no policy, no grant.
   `jovi_api` uses only `identity.email_*`, `user_login_by_email`, `sign_up_account` (person,
   login and `sign_up` login row in one call) and `password_reset_save`

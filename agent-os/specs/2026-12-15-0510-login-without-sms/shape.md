@@ -17,8 +17,8 @@ Each has the default this spec is written with. Change one and the matching line
    still create their own business. `join_invite` and `create_business` already allow both;
    the acceptance lines below keep it that way
 2. **Emailed code limits**: 6 digits, valid 10 minutes, at most 5 wrong tries, resend after
-   30 s; 5 codes per email address per hour, 20 per IP per hour, **50 per UTC day for all
-   addresses** with an alert. The Resend free plan sends 100 a day, shared with customer
+   30 s; 5 codes per email address per hour (per purpose since B411), 20 per IP per hour,
+   **50 per UTC day for all addresses** with an alert. The Resend free plan sends 100 a day, shared with customer
    emails, so the day cap is lower than the SMS one (500). Trade-off: three IPs at their hourly
    cap can use up the day cap, and then nobody can sign up or reset until the next UTC day;
    the alert tells us, and a reserved share for `password_reset` is the fix if it happens
@@ -61,7 +61,9 @@ spec and ADR 0015 stand unless a line here changes them.
 - **Purpose** on every code: `sign_up`, `password_reset` or `email_change`. A code works only
   for the purpose and the address it was sent for. No emailed code ever logs a person in by
   itself except as the last step of sign up or reset (which also set a password)
-- Limits as choice 2, counted per address HMAC and IP HMAC across all purposes; checked IP,
+- Limits as choice 2, counted per address HMAC and IP HMAC across all purposes
+  (changed by B411, `../2026-12-22-2104-email-code-caps/`: the address cap and the resend wait
+  count per purpose; the IP and day caps stay shared); checked IP,
   address, day, resend; a refused call stores and sends nothing. Exact across instances (same
   advisory lock idea as B42). Verify calls: 20 per IP per 15 minutes. The send that reaches the
   day cap alerts once (`ErrorReporter`, `email_code_daily_cap_reached`)
@@ -173,8 +175,8 @@ spec and ADR 0015 stand unless a line here changes them.
 | PUT    | `/v1/me/username`                                         | signed_in | B37  | 400, 422 `login_failed`, 409 `username_taken`, 429 `rate_limited`                                                |
 
 `password_rejected` covers too short, too long and leaked, with a reason field the app shows.
-The resend wait and the per-address limit count every request for an address or name, known
-or not, even when nothing is sent, so a 429 says nothing about accounts.
+The resend wait and the per-address limit count every request of a purpose for an address or
+name (B411), known or not, even when nothing is sent, so a 429 says nothing about accounts.
 
 ## B132 build (2026-12-19, autopilot run f574dc7e)
 
