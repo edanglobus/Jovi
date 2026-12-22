@@ -13,7 +13,7 @@ import {
 import { codeDigits } from "./login";
 
 /** What the person types to go on. Not translated: the screen's words name it. */
-export const DELETE_WORD = "DELETE";
+const DELETE_WORD = "DELETE";
 
 export type DeleteAccountMessage =
   | "send_limited"
@@ -68,7 +68,8 @@ const start = {
   busy: null,
 } as const satisfies Partial<DeleteAccountState>;
 
-const isDeleteWord = (typed: string) => typed.trim().toUpperCase() === DELETE_WORD;
+/** Spaces around it and its case don't count. */
+export const isDeleteWord = (typed: string): boolean => typed.trim().toUpperCase() === DELETE_WORD;
 
 type Refusal = Extract<ApiResult<unknown>, { ok: false }>;
 const sessionIsOver = ({ status, error }: Refusal) =>

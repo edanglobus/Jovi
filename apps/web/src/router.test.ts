@@ -230,6 +230,21 @@ describe("router create account (B275)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (Find it).
+describe("router my account (B324)", () => {
+  it("Given `/settings/account`, when it renders, then it shows the My account page inside the shell, with Settings marked in the sidebar", async () => {
+    const settings = await import("./features/settings");
+    const { activeSection } = await import("./features/shell");
+
+    const route = byPath["/settings/account"];
+
+    expect(route?.options.component).toBeDefined();
+    expect(route?.options.component).toBe((settings as Record<string, unknown>).AccountPage);
+    expect(route?.parentRoute).toBe(byPath["/settings"]?.parentRoute);
+    expect(activeSection("/settings/account")).toBe("settings");
+  });
+});
+
 // Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (Every route in the shell).
 describe("router web shell v4 (B344)", () => {
   /** True when the route hangs under the route whose page is ShellLayout. */

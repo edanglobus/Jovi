@@ -14,10 +14,10 @@ export {
 } from "./claims";
 export {
   createDeleteAccountSteps,
-  DELETE_WORD,
   type DeleteAccountMessage,
   type DeleteAccountState,
   type DeleteAccountSteps,
+  isDeleteWord,
   mayHaveWorked,
 } from "./delete-account-steps";
 export {

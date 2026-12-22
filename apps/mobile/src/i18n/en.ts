@@ -182,6 +182,7 @@ export const en = {
     one: "1 job on the way or arrived in {business}",
     other: "{count} jobs on the way or arrived in {business}",
   },
+  "me.delete.word": "DELETE",
   "me.delete.typeWord": "Type DELETE to confirm",
   "me.delete.codeHint": "Next, we email you a code to make sure it's you.",
   "me.delete.codeBody": "This is the last step. It can't be undone.",

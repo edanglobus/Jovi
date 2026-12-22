@@ -49,6 +49,7 @@ export function DeleteAccountScreen() {
             <Input
               label={view.field.label}
               hint={view.hint ?? undefined}
+              placeholder={t("me.delete.word")}
               value={view.field.value}
               onChangeText={flow.typeWord}
               autoCapitalize="characters"

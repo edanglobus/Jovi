@@ -6,6 +6,7 @@ import {
   type DeleteAccountMessage,
   type DeleteAccountState,
   formatMoney,
+  isDeleteWord,
   resendText,
   SMS_CODE_LENGTH,
 } from "@jovi/shared";
@@ -140,7 +141,7 @@ function checkView(state: DeleteAccountState): Partial<DeleteAccountView> {
     lines: clearLines(deletion),
     field: { label: t("me.delete.typeWord"), value: word },
     hint: t("me.delete.codeHint"),
-    button: buttonOf(state, word.trim() === ""),
+    button: buttonOf(state, !isDeleteWord(word)),
   };
 }
 

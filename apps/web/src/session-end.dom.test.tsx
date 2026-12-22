@@ -164,6 +164,24 @@ function answerTo(owner: Owner, method: string, path: string, body: { name?: str
       techs: [],
       jobs: [],
     },
+    // Delete my account (B324): the sole owner with nothing open, so the business closes too.
+    "GET /v1/me/account-deletion": {
+      canDelete: true,
+      businesses: [
+        {
+          businessId: owner.businessId,
+          name: owner.businessName,
+          closes: true,
+          balances: [],
+          startedJobs: 0,
+        },
+      ],
+    },
+    "POST /v1/me/delete/codes": { resendAfterSeconds: 30, expiresInSeconds: 600 },
+    "POST /v1/me/delete": {
+      deletedAt: "2026-12-22T15:05:00.000Z",
+      closedBusinessIds: [owner.businessId],
+    },
     [`GET /v1/businesses/${owner.businessId}`]: businessOf(owner),
     [`PATCH /v1/businesses/${owner.businessId}`]: businessOf(owner, body.name),
   };
@@ -226,6 +244,8 @@ async function openPage(options: OpenOptions = {}) {
     const refused = refuse === "all" || refuse === owner;
     await holds.find((one) => one.owner === owner && one.call === call)?.done;
     if (refused) return json(401, { error: { code: "unauthorized", message: "Sign in" } });
+    // The delete ends every session of the person (B323), before the page hears of it.
+    if (call === "POST /v1/me/delete") options.servers?.kill(owner);
     const [method = "", path = ""] = call.split(" ");
     return answerTo(owner, method, path, JSON.parse(String(init?.body ?? "{}")));
   };
@@ -815,5 +835,117 @@ describe("Late answers touch only their session (B394, B396)", () => {
     await shows(t("logOut.failed"));
     expect(sessionStore.state()).toMatchObject({ session: { userId: ownerA.userId } });
     expect(shownText()).toContain(ownerA.customer);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (Log out after, Permissions). What the
+// dialog says is in features/settings/pages/account-page.dom.test.tsx.
+describe("Delete my account (B324)", () => {
+  const DELETE_CALL = "POST /v1/me/delete";
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+  const dialogField = () => dialog()?.querySelector("input") ?? null;
+  /** Presses the first button there that starts with these words. */
+  async function pressIn(scope: () => ParentNode | null, name: string) {
+    const find = () =>
+      [...(scope()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((one) =>
+        words(one).startsWith(name),
+      );
+    await vi.waitFor(() => expect(find()?.disabled, name).toBe(false), PAGE_MS);
+    find()?.click();
+  }
+
+  /** From Settings, My account to the last press: the delete is on its way. */
+  async function deleteFromSettings(tab: Awaited<ReturnType<typeof openPage>>) {
+    await tab.goTo("/settings/account");
+    await pressIn(() => document.querySelector("main") ?? document, "Delete my account");
+    await vi.waitFor(() => expect(dialogField()).not.toBeNull(), PAGE_MS);
+    type(dialogField(), "DELETE");
+    await pressIn(dialog, "Delete my account");
+    await vi.waitFor(() => expect(words(dialog())).toContain("Sent to"), PAGE_MS);
+    type(dialogField(), CODE);
+    await pressIn(dialog, "Delete my account");
+    await asked(tab.calls, ownerA, DELETE_CALL);
+  }
+  const draftKeys = (tab: Tab) =>
+    Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? "").filter((key) =>
+      key.startsWith("jovi.newJob."),
+    );
+
+  it.each([
+    ["with the box off", false],
+    ["remembered", true],
+  ])(
+    "Given Avi signed in with the box off or remembered (%s), when the delete answers 200, then log in shows, also after a reload, and his saved reads and New job draft are gone",
+    async (_, remember) => {
+      const servers = createSessionServers([ownerA, ownerB], CODE);
+      const options = { servers, stayLoggedIn: true, remember };
+      const page = await ownerAWithReads(options);
+      page.tab.setItem(`jovi.newJob.${ownerA.userId}.${BUSINESS_1}`, "{}");
+
+      await deleteFromSettings(page);
+      await atLogIn();
+      const reads = savedReads();
+      const drafts = draftKeys(page.tab);
+      closePage();
+      newDocument();
+      await openPage({ ...options, tab: page.tab });
+      await atLogIn();
+
+      expect(reads).toBe("");
+      expect(drafts).toEqual([]);
+      expect(shownText()).not.toContain(ownerA.login);
+    },
+  );
+
+  it.each([
+    ["session not found", false, "supabase log out"],
+    ["session_invalid", true, "log-out"],
+  ] as const)(
+    'Given the API ended the session already (%s), when log out runs, then "session not found" and `session_invalid` count as logged out',
+    async (_, remember, route) => {
+      const servers = createSessionServers([ownerA, ownerB], CODE);
+      const page = await ownerAWithReads({ servers, stayLoggedIn: true, remember });
+      const seen = watchText();
+
+      await deleteFromSettings(page);
+      await atLogIn();
+
+      expect(servers.alive(ownerA)).toEqual([]);
+      expect(servers.calls(route)).toHaveLength(1);
+      expect(page.sessionStore.state().status).toBe("signed_out");
+      expect(seen()).not.toMatch(/couldn't log you out/i);
+    },
+  );
+
+  it("Given Avi's delete is on its way, when his session ends, Bo logs in and then the 200 lands, then Bo stays signed in", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const page = await ownerAWithReads({ servers, stayLoggedIn: true, remember: true });
+    const release = page.hold(ownerA, DELETE_CALL);
+    await deleteFromSettings(page);
+    await page.auth.logOut();
+    await atLogIn();
+    await page.logInAs(ownerB, true);
+    await shows(ownerB.login);
+    const logOuts = servers.calls("log-out").length;
+
+    release();
+    await pause(100);
+
+    expect(page.sessionStore.state()).toMatchObject({ session: { userId: ownerB.userId } });
+    expect(servers.calls("log-out")).toHaveLength(logOuts);
+    expect(servers.alive(ownerB)).toHaveLength(1);
+    expect(dialog()).toBeNull();
+    expect(shownText()).toContain(ownerB.login);
+  });
+
+  it('Given Dani logs in on the web, then she still sees "Use the Jovi phone app"', async () => {
+    const dani: Owner = { ...ownerB, businesses: { [BUSINESS_2]: ["job.create"] } };
+    const page = await openPage();
+    await page.logInAs(dani);
+
+    await page.goTo("/settings/account");
+
+    await shows("Use the Jovi phone app");
+    expect(shownText()).not.toContain("Delete my account");
   });
 });

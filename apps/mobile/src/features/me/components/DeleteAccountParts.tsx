@@ -21,10 +21,13 @@ export function DeleteLines({ lines, isWarning }: { lines: string[]; isWarning: 
     <View style={styles.card}>
       {lines.map((line) => (
         <View key={line} style={styles.line}>
-          <Icon
-            name={isWarning ? "warning" : "check"}
-            color={isWarning ? colors.warning : colors.inkMuted}
-          />
+          {/* In a View: next to a long line a bare icon shrinks. */}
+          <View>
+            <Icon
+              name={isWarning ? "warning" : "check"}
+              color={isWarning ? colors.warning : colors.inkMuted}
+            />
+          </View>
           <Text style={styles.text}>{line}</Text>
         </View>
       ))}
