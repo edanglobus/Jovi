@@ -929,6 +929,50 @@ describe("Stop delivery on the phone", () => {
     expect(next.register.mock.calls).toEqual([[fakeToken]]);
   });
 
+  it("Given a saved token and a token read on its way (app back to the front), when the person signs out, then the token is removed at once and delivery is stopped only after that read ended", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+    const token = holdFirstRead(deps.device);
+    const signingUp = pushSignUp.signUp();
+    await vi.waitFor(() => expect(token.read).toHaveBeenCalled());
+
+    const signingOut = pushSignUp.beforeSignOut();
+    await vi.waitFor(() => expect(deps.remove.mock.calls).toEqual([[fakeToken]]));
+    expect(stops(deps.device)).toBe(0);
+    token.open();
+    await Promise.all([signingUp, signingOut]);
+
+    expect(stops(deps.device)).toBe(1);
+  });
+
+  it("Given a token read that outlives its 10 s cap, when it ends after the stop and no signed-in person needs delivery, then delivery is stopped again; when the next person's sign-up already started, it is not", async () => {
+    const { createPushSignUp } = await load();
+    vi.spyOn(console, "warn").mockImplementation(never);
+    vi.useFakeTimers();
+    const nobody = setUp();
+    const next = setUp();
+
+    for (const deps of [nobody, next]) {
+      const token = holdFirstRead(deps.device);
+      const pushSignUp = createPushSignUp(deps);
+      void pushSignUp.beforeSignOut();
+      await vi.advanceTimersByTimeAsync(3000);
+      pushSignUp.endRun();
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(stops(deps.device)).toBe(1);
+      if (deps === next) await pushSignUp.signUp();
+
+      token.open();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    expect(stops(nobody.device)).toBe(2);
+    expect(stops(next.device)).toBe(1);
+    expect(next.register.mock.calls).toEqual([[fakeToken]]);
+  });
+
   it("Given a stop still on its way, when the next person logs in, then their token is read only after the stop ended, or after 10 s, and saved", async () => {
     const { createPushSignUp } = await load();
     vi.spyOn(console, "warn").mockImplementation(never);
@@ -1007,6 +1051,37 @@ describe("Channels never block the sign-up", () => {
 
     expect(deps.register.mock.calls).toEqual([[fakeToken]]);
     expect(warn.mock.calls).toEqual([[expect.any(String), "TimeoutError"]]);
+  });
+
+  it("Given channels that are stuck, when the person signs out or the session ends before the 10 s cap, then no token is read and nothing is saved after it", async () => {
+    const { createPushSignUp } = await load();
+    vi.spyOn(console, "warn").mockImplementation(never);
+    vi.useFakeTimers();
+    const signsOut = setUp();
+    const sessionEnds = setUp();
+    const stays = setUp();
+
+    for (const deps of [signsOut, sessionEnds, stays]) {
+      vi.spyOn(deps.device, "setChannel").mockImplementationOnce(() => new Promise<void>(never));
+      const pushSignUp = createPushSignUp(deps);
+      void pushSignUp.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      if (deps === signsOut) await pushSignUp.beforeSignOut();
+      if (deps !== stays) pushSignUp.endRun();
+      deps.device.calls.length = 0;
+
+      await vi.advanceTimersByTimeAsync(9000);
+    }
+
+    expect(signsOut.device.calls).not.toContain("token");
+    expect(sessionEnds.device.calls).not.toContain("token");
+    expect(signsOut.register).not.toHaveBeenCalled();
+    expect(sessionEnds.register).not.toHaveBeenCalled();
+    expect(stays.register.mock.calls).toEqual([[fakeToken]]);
+    // The hook has no unit test (React Native): it must use start(), not channels() then signUp().
+    const hook = readSource("features/notifications/hooks/use-push-sign-up.ts");
+    expect(hook).toContain("pushSignUp.start()");
+    expect(hook).not.toContain("pushSignUp.channels()");
   });
 });
 

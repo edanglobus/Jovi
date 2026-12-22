@@ -28,7 +28,8 @@ Adapter (`expo-push-device.ts`), names checked in the installed `expo-notificati
 
 1. `setAutoServerRegistrationEnabledAsync(false)`. Every `getExpoPushTokenAsync()` turns it on.
    Left on, a new device token is sent to Expo by itself and delivery comes back
-2. `unregisterForNotificationsAsync()`, also when 1 fails. iOS:
+2. `unregisterForNotificationsAsync()`, also when 1 fails or takes over 1 s (`cappedThen` in
+   `step-cap.ts`, tested there). iOS:
    `unregisterForRemoteNotifications()`, no network. Android: Firebase `deleteToken()`, which can
    need the network
 
@@ -47,9 +48,11 @@ Order inside `beforeSignOut()`, all still within the same 3 s:
 - Then the remove (as today: a save on its way gets 2 s first) and `stopDelivery()` side by side.
   The stop does not wait for the save or the remove, and runs also when both reads failed, the
   permission is off or the remove fails. Never while the token is being read: the read would turn
-  delivery back on
+  delivery back on. With a known token and a read on its way, only the stop waits, not the remove
 - A read still running at 3 s: the sign out goes on, and the stop runs when the read ends (at
   most its 10 s step cap), unless the next signed-in run already started a sign-up
+- A read that outlives its 10 s cap can turn delivery back on after the stop: when it ends, the
+  phone stops again, unless a signed-in run has started a sign-up
 - The next token read, in any run, first waits for a stop on its way (at most 10 s): a late
   Android `deleteToken()` must not kill the next person's token
 - Not a real phone: no read, no stop
@@ -61,6 +64,9 @@ A failed or slow stop is warned about with the error's name only, and never stop
 Each `setChannel` and `setButtons` call gets the 10 s step cap (`STEP_TIMEOUT_MS`). Failure
 handling stays: the first channel that fails or is stuck ends the channels, is warned about, then
 the buttons and the sign-up go on. So the sign-up waits at most 20 s.
+The hook calls `start()` (channels, then the sign-up): it skips the sign-up when that person signed
+out or the session ended meanwhile. After a sign out that failed, the next time the app comes to
+the front signs up again.
 
 ## Decisions (autopilot, small and reversible)
 
@@ -75,6 +81,9 @@ the buttons and the sign-up go on. So the sign-up waits at most 20 s.
   server row left behind and the API drops it (B73, B360). iOS may take longer to report it, but
   the phone shows nothing
 - The app is closed in the seconds between a slow sign out and its late stop: no stop
+- Turning auto-registration off is stuck for over 1 s and ends only after the next person's token
+  read: it stays off for them until the next read. Their token is saved, only a changed device
+  token is not sent to Expo by itself
 
 ## Touches
 

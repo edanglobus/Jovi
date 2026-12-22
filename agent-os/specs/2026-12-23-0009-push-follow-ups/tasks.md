@@ -11,4 +11,4 @@ Traces: backlog B388, product-spec F17 and 8.6, approved spec `2026-12-22-0900-p
 - [x] 4. `push-sign-up.ts`: 10 s cap on each `setChannel` and `setButtons`
 - [x] 5. `expo-push-device.ts`: auto-registration off, then unregister, also when the first fails
 - [x] 6. `apps/mobile/AGENTS.md` push line: sign out also stops delivery on the phone
-- [ ] 7. `pnpm verify` green, reviews, retro, PR ready
+- [x] 7. `pnpm verify` green, reviews, retro, PR ready

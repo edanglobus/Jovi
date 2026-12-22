@@ -13,6 +13,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PushDevice } from "./push-device";
+import { isTimeout, within } from "./step-cap";
 
 export interface PushSignUpDeps {
   device: PushDevice;
@@ -33,17 +34,6 @@ const answers = { opensApp: true, needsUnlock: true };
 
 /** Longest wait for each call to the phone or the save, so a stuck one never blocks the next. */
 const STEP_TIMEOUT_MS = 10_000;
-
-/** The work's own end, or a TimeoutError after `ms`. The work itself is not stopped. */
-function within<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const cap = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(Object.assign(new Error("took too long"), { name: "TimeoutError" }));
-    }, ms);
-  });
-  return Promise.race([work, cap]).finally(() => clearTimeout(timer));
-}
 
 /** One person's time signed in. A late answer writes to its own run, never to the next one. */
 interface Run {
@@ -77,12 +67,26 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
   let stopping = Promise.resolve();
   const maySave = (mine: Run) => mine === run && mine.closing === null;
 
+  /** One read, capped. A read turns delivery on, so one that ends after its cap may need a stop. */
+  async function readOnPhone(): Promise<string> {
+    const read = device.token();
+    try {
+      return await within(read, STEP_TIMEOUT_MS);
+    } catch (error) {
+      if (isTimeout(error)) {
+        const ended = () => stopUnlessNeeded(run);
+        void read.then(ended, ended);
+      }
+      throw error;
+    }
+  }
+
   /** Never asks the phone. Null: this phone has no token (simulator, old build). */
   async function readToken(mine: Run): Promise<string | null> {
     if (!device.isRealPhone()) return null;
     // A late stop would kill the token read now, so let it end first (it has its own cap).
     mine.reading ??= stopping
-      .then(() => within(device.token(), STEP_TIMEOUT_MS))
+      .then(readOnPhone)
       .then((token) => {
         mine.token = token;
         return token;
@@ -120,6 +124,16 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
   }
 
   /**
+   * Stops delivery once this run's read is over, as a read turns it back on. By then the next
+   * person may be signed in and need it: then no stop. Never rejects.
+   */
+  async function stopUnlessNeeded(mine: Run): Promise<void> {
+    await mine.reading?.catch(() => undefined);
+    if (run.started && run.closing === null) return;
+    await stopDelivery();
+  }
+
+  /**
    * Always tries the remove, also when no save answered in this run: an earlier app run or a lost
    * answer may have left the token on the server. Removing twice is safe. Never rejects.
    */
@@ -142,12 +156,7 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
     const work = async () => {
       let token = mine.token ?? (await readOnce());
       if (token === null && !late && mine === run) token = await readOnce();
-      // Only now: a read turns delivery back on. It may end late, when the next person needs it.
-      const nextNeedsIt = mine !== run && run.started && run.closing === null;
-      await Promise.all([
-        token === null ? undefined : removeToken(token),
-        nextNeedsIt ? undefined : stopDelivery(),
-      ]);
+      await Promise.all([token === null ? undefined : removeToken(token), stopUnlessNeeded(mine)]);
     };
     try {
       await within(work(), timeoutMs);
@@ -158,39 +167,49 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
     }
   }
 
-  return {
-    /** Android needs the channels before any token (Android 13). Also sets the offer buttons (B361). */
-    async channels(): Promise<void> {
-      try {
-        for (const [id, channel] of Object.entries(pushChannels)) {
-          await within(device.setChannel(id as PushChannel, channel), STEP_TIMEOUT_MS);
-        }
-      } catch (error) {
-        warn("push channels failed", error);
+  /** Android needs the channels before any token (Android 13). Also sets the offer buttons (B361). */
+  async function channels(): Promise<void> {
+    try {
+      for (const [id, channel] of Object.entries(pushChannels)) {
+        await within(device.setChannel(id as PushChannel, channel), STEP_TIMEOUT_MS);
       }
-      try {
-        const buttons = [
-          { id: offerPushActions.accept, label: t("notifications.offerAccept"), ...answers },
-          { id: offerPushActions.decline, label: t("notifications.offerCant"), ...answers },
-        ];
-        await within(device.setButtons(offerPushCategory, buttons), STEP_TIMEOUT_MS);
-      } catch (error) {
-        warn("push buttons failed", error);
-      }
-    },
-    /** Saves the token once per signed-in run, when the phone allows it. */
-    async signUp(): Promise<void> {
-      const mine = run;
-      mine.started = true;
-      if (mine.signingUp !== null) {
-        await mine.signingUp;
-        // It may have read "not granted" just before the explainer's yes: try once more.
-        if (mine.saved !== null) return;
-      }
-      mine.signingUp ??= save(mine).finally(() => {
-        mine.signingUp = null;
-      });
+    } catch (error) {
+      warn("push channels failed", error);
+    }
+    try {
+      const buttons = [
+        { id: offerPushActions.accept, label: t("notifications.offerAccept"), ...answers },
+        { id: offerPushActions.decline, label: t("notifications.offerCant"), ...answers },
+      ];
+      await within(device.setButtons(offerPushCategory, buttons), STEP_TIMEOUT_MS);
+    } catch (error) {
+      warn("push buttons failed", error);
+    }
+  }
+
+  /** Saves the token once per signed-in run, when the phone allows it. */
+  async function signUp(): Promise<void> {
+    const mine = run;
+    mine.started = true;
+    if (mine.signingUp !== null) {
       await mine.signingUp;
+      // It may have read "not granted" just before the explainer's yes: try once more.
+      if (mine.saved !== null) return;
+    }
+    mine.signingUp ??= save(mine).finally(() => {
+      mine.signingUp = null;
+    });
+    await mine.signingUp;
+  }
+
+  return {
+    channels,
+    signUp,
+    /** The tabs open: channels, then the sign-up, unless that person left meanwhile. */
+    async start(): Promise<void> {
+      const mine = run;
+      await channels();
+      if (maySave(mine)) await signUp();
     },
     /** Removes the token while there is a session and stops delivery; never stops the sign out. */
     async beforeSignOut(): Promise<void> {

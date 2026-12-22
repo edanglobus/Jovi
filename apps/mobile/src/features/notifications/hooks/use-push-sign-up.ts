@@ -30,7 +30,7 @@ export function usePushSignUp() {
   const userId = useSignedIn()?.userId;
   useEffect(() => {
     if (userId === undefined) return;
-    void pushSignUp.channels().then(pushSignUp.signUp);
+    void pushSignUp.start();
     const onState = AppState.addEventListener("change", (state) => {
       if (state === "active") void pushSignUp.signUp();
     });
