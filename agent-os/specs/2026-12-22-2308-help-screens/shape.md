@@ -17,12 +17,12 @@ client does not see `Retry-After`, so the words say "later", not a time.
 Shown by action (display only): with the action in at least one of their businesses. The estimate
 question in the pictures is **left out**: no screen can send one yet. B334 adds it (one line in the list).
 
-| Key       | Needs               | Where | Question                                                                       |
-| --------- | ------------------- | ----- | ------------------------------------------------------------------------------ |
-| `invite`  | `team.manage`       | both  | How do I invite a tech?                                                        |
-| `split`   | none                | both  | How is the money split worked out?                                             |
-| `settle`  | `settlement.manage` | both  | How do I settle up with a tech?                                                |
-| `export`  | `export.run`        | web   | How do I export my jobs to Excel?                                              |
+| Key       | Needs               | Where | Question                                                                                 |
+| --------- | ------------------- | ----- | ---------------------------------------------------------------------------------------- |
+| `invite`  | `team.manage`       | both  | How do I invite a tech?                                                                  |
+| `split`   | none                | both  | How is the money split worked out?                                                       |
+| `settle`  | `settlement.manage` | both  | How do I settle up with a tech?                                                          |
+| `export`  | `export.run`        | web   | How do I export my jobs to Excel?                                                        |
 | `offline` | none                | both  | Phone: Can I close a job without internet? Web: Can a tech close a job without internet? |
 
 Answers, checked against the code on 2026-12-22 (source in brackets):
