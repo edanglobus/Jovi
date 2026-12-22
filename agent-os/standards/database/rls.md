@@ -36,7 +36,7 @@
   shows it as `( SELECT fn() AS x)`); arguments with nested parentheses count as unwrapped
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
-  in four adapters, never for tables: Auth admin calls by the session minter; the Storage
+  in four adapters and the nightly file backup (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
   remover (`integrations/storage`, `remove` only) given only to the nightly
   `files.clean_storage` job; the Storage writer (`integrations/storage`, `StorageWriter.put`
   only) given only to the `analytics.export_jobs` queue handler (B173, approved by Edan on #515,
