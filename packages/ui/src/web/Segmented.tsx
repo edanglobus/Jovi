@@ -1,11 +1,16 @@
 // Web Segmented control on Base UI's radio group: arrow keys move the pick, one tab stop.
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import type { ComponentProps } from "react";
 import { cn } from "./cn";
 
 export type SegmentedOption<T extends string> = { value: T; label: string };
 
-export type SegmentedProps<T extends string> = {
+/** Native props (`name`, `required`, `aria-*`) reach the group. */
+export type SegmentedProps<T extends string> = Omit<
+  ComponentProps<typeof RadioGroup>,
+  "className" | "render" | "children" | "value" | "defaultValue" | "onValueChange"
+> & {
   /** Names the group for screen readers, e.g. "Range". */
   label: string;
   options: readonly SegmentedOption<T>[];

@@ -64,4 +64,15 @@ describe("@jovi/ui/web Checkbox", () => {
     expect(out).toContain("lucide-check");
     expect(out).toContain("ring-focus-ring");
   });
+
+  it("Given native props (name, required, aria-*), then they reach the checkbox", () => {
+    const view = mount(
+      <Checkbox label="Select row" name="rows" required aria-describedby="hint" />,
+    );
+    const box = view.host.querySelector('[role="checkbox"]');
+    expect(box?.getAttribute("aria-describedby")).toBe("hint");
+    expect(box?.getAttribute("aria-required")).toBe("true");
+    expect(view.host.querySelector('input[name="rows"]')).not.toBeNull();
+    view.done();
+  });
 });

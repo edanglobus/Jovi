@@ -43,13 +43,17 @@ Each line becomes one test with the same words. Tests: `packages/ui/src/web/<Nam
       `focus:border-border-brand` ring and `placeholder:text-text-placeholder`
 - [ ] Given `icon="search"`, then the icon sits at the start and the text is padded past it
 - [ ] Given `error="Required"`, then the input is `aria-invalid` and described by the error text
+- [ ] Given a caller's `aria-describedby` and an error, then the input is described by both
 
 ## Checkbox
 
 - [ ] Given `label="Select row"`, then a `role="checkbox"` element is named by the label and
       `aria-checked` follows `checked`
 - [ ] Given a click, then `onCheckedChange` gets the new value, and a second click unticks
-      (happy-dom; Space and Enter come from the native `<button>` Base UI renders)
+      (happy-dom)
+- [ ] Given focus on the checkbox, then Space toggles it and Enter does not (ARIA checkbox;
+      real browser, `visual/keys.spec.ts`)
+- [ ] Given `name`, `required` or `aria-*`, then they reach the checkbox
 - [ ] Given the checkbox, then its hit target is 24 px, the box is 16 px with `border-border-strong`,
       and checked it fills `bg-fg-brand` with the check icon
 
@@ -65,6 +69,9 @@ Each line becomes one test with the same words. Tests: `packages/ui/src/web/<Nam
       "Range" holds three `role="radio"` items and the picked one is `aria-checked="true"`
 - [ ] Given a click on another item, then `onValueChange` gets its value (happy-dom)
 - [ ] Given the picked item, then it is white with a 1 px line; the others are `text-text-secondary`
+- [ ] Given Tab, then the group is one tab stop (its picked item); given an arrow key, then the
+      pick moves (real browser, `visual/keys.spec.ts`)
+- [ ] Given `name` or `aria-*`, then they reach the group
 
 ## Card
 

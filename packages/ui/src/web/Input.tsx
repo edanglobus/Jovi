@@ -14,10 +14,21 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   error?: string;
 };
 
-export function Input({ label, hideLabel, icon, error, id, className, ...props }: InputProps) {
+export function Input({
+  label,
+  hideLabel,
+  icon,
+  error,
+  id,
+  className,
+  "aria-describedby": describedBy,
+  ...props
+}: InputProps) {
   const ownId = useId();
   const inputId = id ?? ownId;
   const errorId = `${inputId}-error`;
+  // Keep the caller's hint and add the error link, never drop one.
+  const describedByAll = [describedBy, error ? errorId : undefined].filter(Boolean).join(" ");
   return (
     <div className={cn("flex flex-col gap-1.5 font-sans", className)}>
       <label
@@ -35,7 +46,7 @@ export function Input({ label, hideLabel, icon, error, id, className, ...props }
         <input
           id={inputId}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={describedByAll || undefined}
           className={cn(
             "m-0 box-border h-10 w-full rounded-control border border-border-strong bg-bg-surface px-3 font-sans text-body-small text-text-primary outline-none",
             "placeholder:text-text-placeholder focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",

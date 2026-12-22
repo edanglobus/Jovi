@@ -37,7 +37,9 @@ Same names and props on the phone (B350). Each takes its native element's props 
 - The theme starts from `--*: initial`, so stock Tailwind scales are gone: `font-semibold`,
   `shadow-sm` make no CSS. Use `font-[600]` or a token, and look at the screenshot
 - Checkbox is a native `<button>` with a sibling `<label for>`: an enclosing label made Base UI
-  toggle twice. Keyboard checked in a real browser (Space, arrows), not only in happy-dom
+  toggle twice. Space toggles it, Enter does not (ARIA)
+- Keys (Tab, Space, arrows) need a real browser, not happy-dom: `visual/keys.spec.ts` runs on
+  the Storybook build in the `visual` job; a test title starting `web-` puts it on `desktop`
 - Stories: `src/web/<Name>.stories.tsx`, title `Web/<Name>`; Storybook adds `@tailwindcss/vite`
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`

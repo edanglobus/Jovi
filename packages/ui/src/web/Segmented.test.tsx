@@ -66,4 +66,14 @@ describe("@jovi/ui/web Segmented", () => {
     expect(view.host.querySelector('[role="radiogroup"]')?.className).toContain("bg-bg-selected");
     view.done();
   });
+
+  it("Given native props (name, aria-*), then they reach the group", () => {
+    const view = mount(
+      <Segmented label="Range" options={options} name="range" aria-describedby="hint" />,
+    );
+    const group = view.host.querySelector('[role="radiogroup"]');
+    expect(group?.getAttribute("aria-describedby")).toBe("hint");
+    expect(view.host.querySelector('input[name="range"]')).not.toBeNull();
+    view.done();
+  });
 });

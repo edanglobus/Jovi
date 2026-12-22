@@ -1,11 +1,15 @@
 // Web Checkbox on Base UI (role, aria-checked, Space). A native button with a sibling label:
 // an enclosing label would click the hidden input twice. The 16 px box sits in a 24 px target.
 import { Checkbox as Base } from "@base-ui/react/checkbox";
-import { useId } from "react";
+import { type ComponentProps, useId } from "react";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 
-export type CheckboxProps = {
+/** Native props (`name`, `required`, `aria-*`) reach the box; `className` styles the row. */
+export type CheckboxProps = Omit<
+  ComponentProps<typeof Base.Root>,
+  "id" | "className" | "render" | "nativeButton" | "children" | "onCheckedChange"
+> & {
   label: string;
   /** Keeps the label for screen readers only (a table row's box). */
   hideLabel?: boolean;

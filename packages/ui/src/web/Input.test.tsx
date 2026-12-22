@@ -53,4 +53,13 @@ describe("@jovi/ui/web Input", () => {
     expect(out).toMatch(new RegExp(`<p[^>]*id="${described}"[^>]*>Required</p>`));
     expect(html(<Input label="Name" />)).not.toContain("aria-invalid");
   });
+
+  it("Given a caller's aria-describedby and an error, then the input is described by both", () => {
+    const out = html(<Input label="Name" aria-describedby="hint" error="Required" />);
+    const id = attr(out, "input", "id");
+    expect(attr(out, "input", "aria-describedby")).toBe(`hint ${id}-error`);
+    expect(
+      attr(html(<Input label="Name" aria-describedby="hint" />), "input", "aria-describedby"),
+    ).toBe("hint");
+  });
 });
