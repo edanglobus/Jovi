@@ -3,7 +3,7 @@
 -- The API calls dispatch.my_open_offers() as the role jovi_api with the caller's claims.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(13);
 
 -- Olive owns Key Pro (New York), Bob owns Bob Locks (Chicago). Ann is a tech in both, Dan only in
 -- Key Pro.
@@ -161,6 +161,30 @@ select is(
   'c6 false',
   'Given another tech''s open offer, then it is not listed'
 );
+
+-- Same sent time: the lower job id comes first, whatever order the offers were sent in.
+update dispatch.job_offers set sent_at = '2031-01-06 12:05Z' where job_id = '00000000-0000-0000-0000-0000003760c2';
+select pg_temp.as_caller('a1');
+insert into answers values ('tie', pg_temp.mine());
+reset role;
+select is(
+  (select pg_temp.ids(answer) from answers where name = 'tie'),
+  'c2,d1,c1',
+  'Given two offers sent at the same time, then the lower job id comes first'
+);
+
+update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-0000003760c1';
+select pg_temp.as_caller('a1');
+insert into answers values ('deleted', pg_temp.mine());
+insert into answers values ('deleted one', dispatch.offer_view('00000000-0000-0000-0000-00000037600a', '00000000-0000-0000-0000-0000003760c1'));
+reset role;
+select is(
+  (select pg_temp.ids(answer) from answers where name = 'deleted')
+    || ' ' || (select answer ->> 'outcome' from answers where name = 'deleted one'),
+  'c2,d1 not_found',
+  'Given an open offer on a deleted job, then it is not listed and its page is not found'
+);
+update jobs.jobs set deleted_at = null where id = '00000000-0000-0000-0000-0000003760c1';
 
 update identity.memberships set active = false
  where business_id = '00000000-0000-0000-0000-00000037600b' and user_id = '00000000-0000-0000-0000-0000003760a1';
