@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-22-1600-delete-account-race (acceptance, all lines) and
 // 2026-12-22-1801-first-business-lock (B363, the describe on a person with no user row), and
-// 2026-12-22-1804-delete-account-code (B391, the describes on the emailed code).
+// 2026-12-22-1804-delete-account-code (B391, the describes on the emailed code), and
+// 2026-12-22-2104-email-code-caps (B411, the describe on code limits per purpose).
 // Races run on two connections in forced order: the gate holds the row the first call runs into
 // (the person's identity.users row; auth.users or identity.permissions when there is none yet).
 import { createHmac, randomUUID } from "node:crypto";
@@ -696,7 +697,7 @@ describe("The emailed code on saved rows", () => {
     const asked = await post(dani.app, dani.bearer, "/auth/password-resets", { name: dani.email });
     expect(asked.status, await asked.clone().text()).toBe(202);
     const resetCode = dani.sent.at(-1)?.text.match(/\b(\d{6})\b/)?.[1] ?? "no code sent";
-    // Past the 30 s resend wait, which all purposes share.
+    // The reset is older, as in real use. The resend wait is per purpose (B411).
     await db.admin`
       update identity.email_codes set created_at = created_at - interval '1 minute'`;
     const deleteCode = await codeFor(dani);
@@ -745,5 +746,53 @@ describe("The emailed code on saved rows", () => {
       select deleted_at is null as open from identity.businesses where id = ${shop.businessId}`;
     expect(business?.open).toBe(true);
     expect(await isDeleted(shop.owner)).toBe(false);
+  });
+});
+
+/** Code rows to the person's address, 10 minutes apart and the newest 10 minutes old. */
+async function seedCodes(who: Person, purpose: "password_reset" | "account_delete", rows: number) {
+  for (let i = 1; i <= rows; i++) {
+    await db.admin`
+      insert into identity.email_codes
+        (purpose, address_hmac, ip_hmac, code_hmac, created_at, expires_at, user_id)
+      values (${purpose}, ${hmac("email", who.email)}, ${hmac("ip", `10.4.11.${i}`)},
+              ${hmac("code", "123456")}, now() - make_interval(mins => ${i * 10}),
+              now() - make_interval(mins => ${i * 10 - 10}),
+              ${purpose === "account_delete" ? who.userId : null})`;
+  }
+}
+
+const askDeleteCode = (who: Person) => post(who.app, who.bearer, "/v1/me/delete/codes");
+
+describe("Code limits per purpose", () => {
+  it("Given 5 password reset rows for an address in the real database, when the next account deletion code and the next reset are asked, then the first gets 202 and the second 429", async () => {
+    const dani = await person();
+    await seedCodes(dani, "password_reset", 5);
+
+    const deleteCode = await askDeleteCode(dani);
+    const reset = await post(dani.app, dani.bearer, "/auth/password-resets", { name: dani.email });
+
+    expect(deleteCode.status, await deleteCode.clone().text()).toBe(202);
+    expect(reset.status, await reset.clone().text()).toBe(429);
+    expect(await codeOf(reset)).toBe("rate_limited");
+    expect(dani.sent.map((m) => m.to)).toEqual([dani.email]);
+  });
+
+  it("Given 4 account deletion codes for Dani's address in the last hour, when two more are asked at once, then only one passes", async () => {
+    const dani = await person();
+    await seedCodes(dani, "account_delete", 4);
+
+    // Both calls wait at the email send lock, so they surely overlap.
+    const answers = await inOrderAtRow(
+      db.admin,
+      (tx) => tx`select pg_advisory_xact_lock(hashtextextended('identity.email_codes', 0))`,
+      [() => askDeleteCode(dani), () => askDeleteCode(dani)],
+    );
+
+    expect(answers.map((r) => r.status).sort()).toEqual([202, 429]);
+    const refused = answers.find((r) => r.status === 429);
+    expect(refused && (await codeOf(refused))).toBe("rate_limited");
+    expect(dani.sent).toHaveLength(1);
+    expect(await codeRowsOf(dani)).toHaveLength(5);
   });
 });

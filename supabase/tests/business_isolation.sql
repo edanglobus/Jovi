@@ -708,6 +708,7 @@ select is(
         'identity.email_mark_used(uuid,timestamp with time zone)', 'identity.email_newest_code(text,text)',
         'identity.email_newest_code(text,text,uuid)',
         'identity.email_release_code(uuid,timestamp with time zone)',
+        'identity.email_send_counts(text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',

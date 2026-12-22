@@ -1,8 +1,9 @@
 -- B132 acceptance: contact phone only, create business without a verified phone, and the email
 -- code and login tables only for jovi_api. Spec: agent-os/specs/2026-12-15-0510-login-without-sms
+-- The last three are B411 (code limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(8);
 
 -- People who signed up by email: Supabase users with a placeholder email and no phone. Each test
 -- has its own ids (see learnings: shared transaction in the red step).
@@ -124,6 +125,72 @@ select ok(
        and p.proname ~ '^(email_|user_login|sign_up|password_reset|login_by)'
        and has_function_privilege(r.who, p.oid, 'EXECUTE')),
   'Given the `anon` or `authenticated` role, when it calls the new definer functions, then it is refused'
+);
+
+-- Code limits per purpose (B411)
+
+-- Address a and IP 1 hold two purposes, the newest is a sign up. The last three rows: a reset over
+-- an hour old, a reset to another address, a reset from another IP.
+insert into identity.email_codes (purpose, address_hmac, ip_hmac, created_at, expires_at)
+select r.purpose, repeat(r.address, 64), repeat(r.ip, 64), now() - r.age, now()
+  from (values
+    ('password_reset', 'a', '1', interval '40 minutes'),
+    ('password_reset', 'a', '1', interval '20 minutes'),
+    ('sign_up', 'a', '1', interval '5 minutes'),
+    ('password_reset', 'a', '1', interval '90 minutes'),
+    ('password_reset', 'b', '1', interval '10 minutes'),
+    ('password_reset', 'a', '2', interval '30 minutes')
+  ) r(purpose, address, ip, age);
+
+-- Runs one query as jovi_api and answers its text, or the SQLSTATE when it fails.
+create function pg_temp.api_answer(query text) returns text
+language plpgsql as $$
+declare
+  answer text;
+begin
+  set local role jovi_api;
+  execute query into answer;
+  reset role;
+  return answer;
+exception when others then
+  return sqlstate;
+end
+$$;
+
+-- by_ip, by_address, today, minutes since last_to_address_at. The "day" starts 2 hours ago here,
+-- so the test never depends on the time it runs.
+create function pg_temp.counts_for(purpose text) returns text
+language sql as $$
+  select pg_temp.api_answer(format(
+    $q$select concat_ws(' ', by_ip, by_address, today,
+                        extract(epoch from now() - last_to_address_at)::int / 60)
+         from identity.email_send_counts(%L::text, repeat('a', 64), repeat('1', 64),
+                                         now() - interval '1 hour', now() - interval '2 hours')$q$,
+    purpose))
+$$;
+
+select is(
+  array[pg_temp.counts_for('password_reset'), pg_temp.counts_for('sign_up'),
+        pg_temp.counts_for('account_delete')],
+  array['4 3 6 20', '4 1 6 5', '4 0 6'],
+  'Given rows of two purposes for one address and IP, when email_send_counts runs with a purpose, then by_address and last_to_address_at read only that purpose, and by_ip and today read both'
+);
+
+select is(
+  (select array_agg(r.who || ' ' || coalesce(has_function_privilege(r.who, to_regprocedure(
+            'identity.email_send_counts(text,text,text,timestamptz,timestamptz)'), 'EXECUTE')::text,
+            'no function') order by r.who)
+     from (values ('anon'), ('authenticated'), ('jovi_api'), ('service_role')) r(who)),
+  array['anon false', 'authenticated false', 'jovi_api true', 'service_role false'],
+  'Given email_send_counts with a purpose, when anon, authenticated or service_role runs it, then it is refused, and jovi_api may run it'
+);
+
+select is(
+  pg_temp.api_answer($$select concat_ws(' ', by_ip, by_address, today)
+    from identity.email_send_counts(repeat('a', 64), repeat('1', 64),
+                                    now() - interval '1 hour', now() - interval '2 hours')$$),
+  '4 4 6',
+  'Given the email_send_counts without a purpose, when jovi_api runs it, then it still answers, for the version that runs during a deploy'
 );
 
 select * from finish();

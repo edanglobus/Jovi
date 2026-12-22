@@ -8,6 +8,7 @@
 //        | {outcome: 'open_balance' | 'started_job' | 'code_invalid'}
 // B391 route lines (the emailed code): agent-os/specs/2026-12-22-1804-delete-account-code. Lines on
 // saved rows, rollbacks and races are account.routes.db.test.ts.
+// B411 lines on the delete code (limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps.
 import { createHmac } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -153,19 +154,26 @@ function setup(answers: Answers, options: { email?: EmailSender } = {}) {
     trustedProxyCount: 1,
     limitsHmacSecret: SECRET,
   });
-  const auth = (token: string | null): Record<string, string> => ({
-    "x-forwarded-for": IP,
+  const auth = (token: string | null, ip = IP): Record<string, string> => ({
+    "x-forwarded-for": ip,
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   });
-  const post = (path: string, token: string | null, body?: unknown) =>
+  const post = (path: string, token: string | null, body?: unknown, ip = IP) =>
     app.request(path, {
       method: "POST",
-      headers: { "content-type": "application/json", ...auth(token) },
+      headers: { "content-type": "application/json", ...auth(token, ip) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   const read = (token: string | null) =>
     app.request("/v1/me/account-deletion", { headers: auth(token) });
   const askCode = (token: string | null) => post("/v1/me/delete/codes", token);
+  // With no token, as anyone can: each call its own IP, so the IP cap stays out of the way.
+  let strangers = 0;
+  const strangerIp = () => `10.4.11.${++strangers}`;
+  const askSignUpCode = (address = DANI_EMAIL) =>
+    post("/auth/sign-up/codes", null, { email: address }, strangerIp());
+  const askReset = (name = DANI_EMAIL) =>
+    post("/auth/password-resets", null, { name }, strangerIp());
   const remove = (token: string | null, code: string) => post("/v1/me/delete", token, { code });
   const lastCode = () => email.sent.at(-1)?.text.match(/\b(\d{6})\b/)?.[1] ?? "no code sent";
   /** Asks for a code and gives it, as read in the email. */
@@ -175,15 +183,20 @@ function setup(answers: Answers, options: { email?: EmailSender } = {}) {
     return lastCode();
   };
   const removeWithCode = async (token: string) => remove(token, await codeFor(token));
-  /** Saves a code row to Dani's login email, as if asked for earlier. */
+  /** Saves a code row to Dani's login email (or another address), as if asked for earlier. */
   const seedCode = (
-    row: { purpose: "sign_up" | "password_reset" | "email_change"; userId?: string; code: string },
+    row: {
+      purpose: "sign_up" | "password_reset" | "email_change";
+      userId?: string;
+      code: string;
+      address?: string;
+    },
     createdAt = NOW,
   ) =>
     codes.codes.push({
       id: `seed-${codes.codes.length}`,
       purpose: row.purpose,
-      addressHmac: hmac("email", DANI_EMAIL),
+      addressHmac: hmac("email", row.address ?? DANI_EMAIL),
       ipHmac: hmac("ip", "9.9.9.9"),
       codeHmac: hmac("code", row.code),
       wrongTries: 0,
@@ -197,6 +210,8 @@ function setup(answers: Answers, options: { email?: EmailSender } = {}) {
     read,
     post,
     askCode,
+    askSignUpCode,
+    askReset,
     remove,
     codeFor,
     removeWithCode,
@@ -430,21 +445,6 @@ describe("POST /v1/me/delete/codes", () => {
     expect(email.sent).toHaveLength(1);
   });
 
-  it("Given 5 codes of any purpose went to Dani's address in the last hour, when she asks for an account deletion code, then she gets 429 rate_limited and no email goes out", async () => {
-    const { seedCode, askCode, email } = setup({});
-    for (const [i, purpose] of (
-      ["sign_up", "password_reset", "email_change", "password_reset", "email_change"] as const
-    ).entries()) {
-      seedCode({ purpose, code: "123456" }, NOW - (50 - i * 10) * MINUTE);
-    }
-
-    const response = await askCode("dani");
-
-    expect(response.status).toBe(429);
-    expect((await errorOf(response)).code).toBe("rate_limited");
-    expect(email.sent).toEqual([]);
-  });
-
   it("Given the email vendor fails, when Dani asks for a code, then she gets 503 email_unavailable", async () => {
     const { askCode } = setup(
       {},
@@ -508,6 +508,149 @@ describe("POST /v1/me/delete/codes", () => {
     expect(email.sent).toEqual([]);
     // The same request with a token is served: the 401 is the route's, not a missing path.
     expect((await askCode("dani")).status).toBe(202);
+  });
+});
+
+/** Asks 5 times, 31 seconds apart, so only the hourly cap can refuse the next one. */
+async function fiveTimes(ask: () => Response | Promise<Response>) {
+  for (let i = 0; i < 5; i++) {
+    const response = await ask();
+    expect(response.status, await response.clone().text()).toBe(202);
+    vi.setSystemTime(Date.now() + 31_000);
+  }
+}
+
+describe("Code limits per purpose (B411)", () => {
+  it("Given a stranger asked for 5 password resets and 5 sign up codes for Dani's email in the last hour, when Dani asks for an account deletion code, then she gets 202 and the code goes to her login email", async () => {
+    const { askReset, askSignUpCode, askCode, email } = setup({});
+    await fiveTimes(() => askReset());
+    await fiveTimes(() => askSignUpCode());
+    const sentBefore = email.sent.length;
+
+    const response = await askCode("dani");
+
+    expect(response.status, await response.clone().text()).toBe(202);
+    const sent = email.sent.slice(sentBefore);
+    expect(sent.map((m) => m.to)).toEqual([DANI_EMAIL]);
+    expect(sent[0]?.text).toMatch(/code to delete your account is \d{6}\b/);
+  });
+
+  it("Given Dani asked for 5 account deletion codes in the last hour, when she asks for a 6th, then she gets 429 rate_limited and no email goes out", async () => {
+    const { askCode, email } = setup({});
+    await fiveTimes(() => askCode("dani"));
+
+    const response = await askCode("dani");
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(email.sent).toHaveLength(5);
+  });
+
+  it("Given Dani asked for 5 account deletion codes in the last hour, when she asks for a password reset, then she gets 202 and the reset code goes out", async () => {
+    const { askCode, askReset, email } = setup({});
+    await fiveTimes(() => askCode("dani"));
+
+    const response = await askReset();
+
+    expect(response.status, await response.clone().text()).toBe(202);
+    expect(email.sent).toHaveLength(6);
+    expect(email.sent.at(-1)?.to).toBe(DANI_EMAIL);
+    expect(email.sent.at(-1)?.text).toMatch(/code to reset your password is \d{6}\b/);
+  });
+
+  it("Given a password reset for Dani's email less than 30 seconds ago, when Dani asks for an account deletion code, then she gets 202 and the code goes out", async () => {
+    const { askCode, askReset, email } = setup({});
+    expect((await askReset()).status).toBe(202);
+    vi.setSystemTime(NOW + 10_000);
+
+    const response = await askCode("dani");
+
+    expect(response.status, await response.clone().text()).toBe(202);
+    expect(email.sent).toHaveLength(2);
+    expect(email.sent.at(-1)?.text).toMatch(/code to delete your account is \d{6}\b/);
+  });
+
+  it("Given Dani asked for an account deletion code less than 30 seconds ago, when she asks for a password reset, then she gets 202 and the reset code goes out", async () => {
+    const { askCode, askReset, email } = setup({});
+    expect((await askCode("dani")).status).toBe(202);
+    vi.setSystemTime(NOW + 10_000);
+
+    const response = await askReset();
+
+    expect(response.status, await response.clone().text()).toBe(202);
+    expect(email.sent).toHaveLength(2);
+    expect(email.sent.at(-1)?.text).toMatch(/code to reset your password is \d{6}\b/);
+  });
+
+  it("Given 50 code requests of different purposes today (UTC), when Dani asks for an account deletion code, then she gets 429 rate_limited and no email goes out", async () => {
+    const { seedCode, askCode, email } = setup({});
+    const purposes = ["sign_up", "password_reset", "email_change"] as const;
+    for (let i = 0; i < 50; i++) {
+      const purpose = purposes[i % purposes.length] ?? "sign_up";
+      // Hours ago and all to other addresses: only the day cap can refuse.
+      seedCode(
+        { purpose, code: "123456", address: `other${i}@example.com` },
+        Date.parse("2026-12-22T00:00:05.000Z"),
+      );
+    }
+
+    const response = await askCode("dani");
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(email.sent).toEqual([]);
+  });
+
+  it("Given Dani has a live account deletion code, when a stranger asks for a password reset for her email, then her deletion code still deletes her account", async () => {
+    const { codeFor, askReset, remove, deletedIds } = setup({ delete: deleted() });
+    const code = await codeFor("dani");
+    vi.setSystemTime(NOW + MINUTE);
+    expect((await askReset()).status).toBe(202);
+
+    const response = await remove("dani", code);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect([...deletedIds]).toEqual([DANI]);
+  });
+
+  it("Given 5 wrong tries on Dani's password reset code, when she deletes her account with her right deletion code, then she gets 200", async () => {
+    const { askReset, codeFor, post, remove, codes, email } = setup({ delete: deleted() });
+    expect((await askReset()).status).toBe(202);
+    const resetCode = email.sent.at(-1)?.text.match(/\b(\d{6})\b/)?.[1] ?? "no code sent";
+    vi.setSystemTime(NOW + MINUTE);
+    const code = await codeFor("dani");
+    for (let i = 0; i < 5; i++) {
+      await post("/auth/password-resets/confirm", null, {
+        name: DANI_EMAIL,
+        code: notThe(resetCode),
+        password: "red-truck-locks-77",
+      });
+    }
+    const triesOnReset = codes.codes.find((row) => row.purpose === "password_reset")?.wrongTries;
+
+    const response = await remove("dani", code);
+
+    expect(triesOnReset).toBe(5);
+    expect(response.status, await response.clone().text()).toBe(200);
+  });
+
+  it("Given Dani asked for 5 account deletion codes, the last one just now, when a stranger asks for a sign up code and a reset for her email, then both answers are 202, the same as for an email with no account", async () => {
+    const { askCode, askSignUpCode, askReset } = setup({});
+    await fiveTimes(() => askCode("dani"));
+    // Back to 1 second after the 5th code.
+    vi.setSystemTime(Date.now() - 30_000);
+
+    const forDani = [await askSignUpCode(), await askReset()];
+    const forNobody = [
+      await askSignUpCode("nobody@example.com"),
+      await askReset("nobody@example.com"),
+    ];
+
+    expect(forDani.map((r) => r.status)).toEqual([202, 202]);
+    expect(forNobody.map((r) => r.status)).toEqual([202, 202]);
+    expect(await Promise.all(forDani.map((r) => r.json()))).toEqual(
+      await Promise.all(forNobody.map((r) => r.json())),
+    );
   });
 });
 

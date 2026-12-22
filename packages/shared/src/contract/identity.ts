@@ -863,7 +863,7 @@ const codeSentSchema = z.object({
 const resendTooSoon = {
   status: 429,
   code: "resend_too_soon",
-  when: "A code was asked for this address or name less than 30 seconds ago, known or not",
+  when: "A code of this kind was asked for this address or name less than 30 seconds ago, known or not",
 } as const;
 
 const emailUnavailable = {
@@ -906,7 +906,7 @@ export const sendSignUpCode = defineRoute({
     {
       status: 429,
       code: "rate_limited",
-      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 sign up codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
     },
     emailUnavailable,
     databaseBusy,
@@ -963,7 +963,7 @@ export const requestPasswordReset = defineRoute({
     {
       status: 429,
       code: "rate_limited",
-      when: "5 codes for this name or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 reset codes for this name or 20 from this IP in the last hour, or the daily cap for everyone",
     },
     emailUnavailable,
     databaseBusy,
@@ -1207,7 +1207,7 @@ export const requestAccountDeletionCode = defineRoute({
     {
       status: 429,
       code: "rate_limited",
-      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 account deletion codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
     },
     emailUnavailable,
     databaseBusy,
@@ -1300,7 +1300,7 @@ export const requestEmailChange = defineRoute({
     {
       status: 429,
       code: "rate_limited",
-      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 email change codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
     },
     emailUnavailable,
     databaseBusy,
