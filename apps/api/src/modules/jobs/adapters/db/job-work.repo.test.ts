@@ -34,6 +34,7 @@ describe("job work repo", () => {
           outcome: "found",
           job: savedJob,
           job_type: { name: "Car lockout", icon: "car" },
+          custom_field_list: [{ key: "car_make", label: "Car make", value: "Honda" }],
           customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
         },
       },
@@ -50,6 +51,7 @@ describe("job work repo", () => {
           createdAt: "2026-12-14T03:00:00.123Z",
         }),
         jobType: { name: "Car lockout", icon: "car" },
+        customFieldList: [{ key: "car_make", label: "Car make", value: "Honda" }],
         customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
       },
     });

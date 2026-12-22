@@ -61,6 +61,13 @@ export const customFieldValueSchema = z.union([z.string().max(200), z.number(), 
 export const customFieldsSchema = z.record(z.string(), customFieldValueSchema);
 export type CustomFields = z.infer<typeof customFieldsSchema>;
 
+// Spec: agent-os/specs/2026-12-22-1803-job-custom-fields (B367)
+/** A job's filled custom fields with their labels, ready to show. */
+export const customFieldListSchema = z
+  .array(z.object({ key: z.string(), label: z.string(), value: customFieldValueSchema }))
+  .describe("Only the filled fields, in the job type's order; labels of the job's own type row");
+export type CustomFieldList = z.infer<typeof customFieldListSchema>;
+
 // Spec: agent-os/specs/2026-12-15-0552-job-number
 /** The first job number of every business (issue #150). */
 export const JOB_NUMBER_START = 1001;
@@ -900,6 +907,7 @@ export const getJobWork = defineRoute({
     schema: z.object({
       job: jobSchema,
       jobType: z.object({ name: z.string(), icon: z.string() }),
+      customFieldList: customFieldListSchema,
       customer: workContactSchema,
     }),
   },
@@ -1023,6 +1031,9 @@ export const jobDetailSchema = z.object({
     })
     .nullable()
     .describe("null without customer.view, or once the customer is erased"),
+  customFieldList: customFieldListSchema.describe(
+    "Only the filled fields, in the job type's order; labels of the job's own type row. [] when customer is null",
+  ),
   timeline: z.array(jobTimelineEntrySchema),
   openOffers: z
     .array(jobOpenOfferSchema)

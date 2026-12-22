@@ -123,6 +123,7 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
   timeline: [{ fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-20T14:00:00.000Z" }],
   openOffers: [],
   declinedTechIds: [],
+  customFieldList: [],
   givenBack: null,
   ...parts,
 });
