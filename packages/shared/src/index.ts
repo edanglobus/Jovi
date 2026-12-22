@@ -247,6 +247,11 @@ export {
   uploadLinkSchema,
 } from "./contract/files";
 export {
+  type AccountDeletion,
+  type AccountDeletionBusiness,
+  accountDeletionBalanceSchema,
+  accountDeletionBusinessSchema,
+  accountDeletionSchema,
   type Business,
   type BusinessAddress,
   type BusinessDetails,
@@ -263,6 +268,7 @@ export {
   createBusiness,
   createInvite,
   DEFAULT_SETTLE_UP_WEEKDAY,
+  deleteMyAccount,
   disableMember,
   type ErasedMember,
   emailCodeSchema,
@@ -271,6 +277,7 @@ export {
   erasedMemberSchema,
   eraseMember,
   type GooglePlace,
+  getAccountDeletion,
   getBusinessDetails,
   getBusinessSplit,
   getBusinessTimeZone,
