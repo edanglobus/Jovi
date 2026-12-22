@@ -8,8 +8,8 @@ section 6 owner flow, design `design/v4/v0-release` get-started. Open questions 
 show again after Hide, "checked" without a save, Hide per person.
 
 - [x] 1. Save spec documentation; contract `getGetStarted`, `hideGetStarted`, `getStartedSchema`, `getStartedStepKeys`
-- [ ] 2. Red: add both routes to `analyticsRoutes`, `pnpm contract`; API route tests, pgTAP (table rules, doors, hide, isolation) from `acceptance.md`
-- [ ] 3. Migration: `analytics.get_started` table, RLS, audit trigger and columns
-- [ ] 4. Migration: the 3 signal doors, `analytics.get_started`, `analytics.hide_get_started`
-- [ ] 5. Analytics module: port methods, Postgres adapter, use cases, routes mounted
+- [x] 2. Red: add both routes to `analyticsRoutes`, `pnpm contract`; API route tests, pgTAP (table rules, doors, hide, isolation) from `acceptance.md`
+- [x] 3. Migration: `analytics.get_started` table, RLS, audit trigger and columns
+- [x] 4. Migration: the 3 signal doors, `analytics.get_started`, `analytics.hide_get_started`
+- [x] 5. Analytics module: port methods, Postgres adapter, use cases, routes mounted
 - [ ] 6. `pnpm verify` green, reviews, retro, PR ready

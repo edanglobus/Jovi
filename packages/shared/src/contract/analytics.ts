@@ -868,7 +868,6 @@ export const getGetStarted = defineRoute({
   summary:
     "The owner's get started checklist: 5 steps, each done or not from the business's data, and whether the card shows",
   access: "business.manage",
-  revalidate: "no-store",
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: getStartedSchema },
   errors: [...getStartedErrors],
@@ -901,4 +900,6 @@ export const analyticsRoutes = [
   exportCompare,
   listSettleUps,
   getSettleUp,
+  getGetStarted,
+  hideGetStarted,
 ] as const;
