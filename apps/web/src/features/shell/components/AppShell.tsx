@@ -2,6 +2,7 @@ import type { BusinessActions } from "@jovi/shared";
 import { Button } from "@jovi/ui/web";
 import { type ReactNode, useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { AppLogo } from "../../brand";
 import { NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
 import { Banner, CONTENT_MAX_WIDTH, firstBusinessWith, NewJobOpener } from "../../ui";
@@ -77,8 +78,16 @@ export function AppShell({
             }}
           >
             {phone ? (
-              <div style={{ marginInlineEnd: "auto" }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-md)",
+                  marginInlineEnd: "auto",
+                }}
+              >
                 <PhoneMenu pathname={pathname} businesses={businesses} onLogOut={account?.logOut} />
+                <AppLogo collapsed />
               </div>
             ) : null}
             {canCreate ? (

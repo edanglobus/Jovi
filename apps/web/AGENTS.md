@@ -245,6 +245,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
   (plain props) through `hooks/use-past-members.ts`
+- `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
+  this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,

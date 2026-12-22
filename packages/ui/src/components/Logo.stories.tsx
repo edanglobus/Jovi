@@ -17,6 +17,7 @@ export const States: StoryObj = {
   render: () => (
     <View style={{ gap: space.xl, padding: space.lg, alignItems: "flex-start" }}>
       <Logo label="Servlex" mark={mark} />
+      <Logo label="Servlex" mark={mark} collapsed size={96} />
     </View>
   ),
 };

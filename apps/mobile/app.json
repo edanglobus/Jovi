@@ -89,7 +89,15 @@
           "isAndroidMotionActivityEnabled": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 96,
+          "backgroundColor": "#F2F2F4"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
