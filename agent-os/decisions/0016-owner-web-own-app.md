@@ -1,6 +1,6 @@
 # 0016 The owner web is its own app in apps/web
 
-Status: accepted (Edan, 2026-12-14)
+Status: accepted (Edan, 2026-12-14); the "owners only" line is superseded by 0023
 Date: 2026-12-14
 
 ## Context
