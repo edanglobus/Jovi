@@ -4,12 +4,14 @@
 import type { LucideIcon } from "lucide-react-native";
 import Bell from "lucide-react-native/icons/bell";
 import Bookmark from "lucide-react-native/icons/bookmark";
+import Briefcase from "lucide-react-native/icons/briefcase";
 import Calendar from "lucide-react-native/icons/calendar";
 import ChartColumn from "lucide-react-native/icons/chart-column";
 import Check from "lucide-react-native/icons/check";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Download from "lucide-react-native/icons/download";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
 import House from "lucide-react-native/icons/house";
 import Info from "lucide-react-native/icons/info";
 import List from "lucide-react-native/icons/list";
@@ -57,6 +59,8 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   sparkle: Sparkles,
   bookmark: Bookmark,
   undo: Undo2,
+  more: Ellipsis,
+  briefcase: Briefcase,
 };
 
 const MIRROR = { transform: [{ scaleX: -1 }] };

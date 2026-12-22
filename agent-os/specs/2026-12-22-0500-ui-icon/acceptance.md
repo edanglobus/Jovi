@@ -6,7 +6,7 @@ through react-native-web), `apps/web/src/features/ui/index.test.ts`.
 
 ## One name map
 
-- [ ] Given the name map, then it has exactly the 24 names in `shape.md`, each with a Lucide
+- [ ] Given the name map, then it has exactly the 26 names (`shape.md`, plus `more` and `briefcase` from B343), each with a Lucide
       file that exists in both `lucide-react` and `lucide-react-native`
 - [ ] Given `@jovi/ui` and `@jovi/ui/web`, then both export `Icon`, `IconName` and `IconProps`
       from the same name map (same names, same props: `name`, `size`, `color`)
@@ -16,7 +16,7 @@ through react-native-web), `apps/web/src/features/ui/index.test.ts`.
 - [ ] Given the web and phone `Icon` files, then each imports every mapped icon from its own
       file (`lucide-react/icons/<file>`, `lucide-react-native/icons/<file>`), one import per
       name, and never the package root or `import *`
-- [ ] Given the web door's `Icon` built by Vite, then the output holds exactly the 24 mapped
+- [ ] Given the web door's `Icon` built by Vite, then the output holds exactly the 26 mapped
       Lucide icons and no other
 
 ## Web `Icon`

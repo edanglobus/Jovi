@@ -65,6 +65,16 @@ describe("@jovi/ui/web Checkbox", () => {
     expect(out).toContain("ring-focus-ring");
   });
 
+  it('Given indeterminate, then the box is aria-checked="mixed", filled, with the minus icon', () => {
+    const view = mount(<Checkbox label="Select all rows" hideLabel indeterminate />);
+    const box = view.host.querySelector('[role="checkbox"]');
+    expect(box?.getAttribute("aria-checked")).toBe("mixed");
+    expect(box?.innerHTML).toContain("group-data-indeterminate:bg-fg-brand");
+    expect(box?.innerHTML).toContain("lucide-minus");
+    expect(box?.innerHTML).not.toContain("lucide-check");
+    view.done();
+  });
+
   it("Given native props (name, required, aria-*), then they reach the checkbox", () => {
     const view = mount(
       <Checkbox label="Select row" name="rows" required aria-describedby="hint" />,
