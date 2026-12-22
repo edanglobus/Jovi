@@ -45,6 +45,8 @@ const APP_NATIVE = [
   "expo-router",
   "expo-secure-store",
   "expo-sharing",
+  // The start screen (2026-12-22-2350-logo-inside-the-apps); shows in the next app build.
+  "expo-splash-screen",
   "expo-status-bar",
   "react-native",
   "react-native-reanimated",
@@ -71,6 +73,7 @@ const APP_PLUGINS = [
   "@react-native-community/datetimepicker",
   "expo-location",
   "expo-notifications",
+  "expo-splash-screen",
 ];
 const PHONE_ONLY = /^(react-native|@react-native|expo|@expo|uniwind)(?![a-z])/;
 
