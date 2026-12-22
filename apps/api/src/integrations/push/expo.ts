@@ -43,13 +43,23 @@ function messagesFor(message: PushMessage, tokens: string[]) {
   }));
 }
 
-/** Tickets come back in the order sent; DeviceNotRegistered means the phone is gone. */
-function goneTokens(tickets: unknown, tokens: string[]): string[] | undefined {
+type Ticket = { status?: unknown; details?: { error?: unknown } } | undefined;
+
+/**
+ * Tickets come back in the order sent. DeviceNotRegistered means the phone is gone; any other
+ * error, or a missing ticket, fails the push. Undefined when the answer has no ticket list.
+ */
+function readTickets(tickets: unknown, tokens: string[]) {
   if (!Array.isArray(tickets)) return undefined;
-  return tokens.filter((_, i) => {
-    const ticket = tickets[i] as { details?: { error?: unknown } } | undefined;
-    return ticket?.details?.error === "DeviceNotRegistered";
+  const gone: string[] = [];
+  let failed = false;
+  tokens.forEach((token, i) => {
+    const ticket = tickets[i] as Ticket;
+    if (ticket?.status === "ok") return;
+    if (ticket?.details?.error === "DeviceNotRegistered") gone.push(token);
+    else failed = true;
   });
+  return { gone, failed };
 }
 
 export function createExpoPushSender({ accessToken, devices, fetch }: ExpoOptions): PushSender {
@@ -77,9 +87,12 @@ export function createExpoPushSender({ accessToken, devices, fetch }: ExpoOption
       if (!answer.ok) throw new PushSendFailed(reasonFor(answer.status), answer.status);
 
       const json = (await answer.json().catch(() => undefined)) as { data?: unknown } | undefined;
-      const gone = goneTokens(json?.data, tokens);
-      if (!gone) throw new PushSendFailed("unavailable", answer.status);
-      if (gone.length > 0) await devices.forget(gone);
+      const tickets = readTickets(json?.data, tokens);
+      if (!tickets) throw new PushSendFailed("unavailable", answer.status);
+      // Forget first: a gone phone is gone even when another ticket failed.
+      if (tickets.gone.length > 0) await devices.forget(tickets.gone);
+      // Not the ticket's message: Expo may echo the token in it.
+      if (tickets.failed) throw new PushSendFailed("unavailable");
     },
   };
 }

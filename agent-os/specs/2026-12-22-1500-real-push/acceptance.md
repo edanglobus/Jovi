@@ -27,6 +27,8 @@ and `2026-12-18-2232-offer-push-area` (see `shape.md`). Each line becomes one te
 - [ ] Given a `job_offer` push, when it is sent, then each message has `interruptionLevel` `time-sensitive`, `priority` high and `channelId` `job_offers`
 - [ ] Given a push of any other category, when it is sent, then `interruptionLevel` is `active`, `priority` default and `channelId` is that category's channel from `pushChannelOf`
 - [ ] Given Expo answers a ticket with `DeviceNotRegistered` for one token, when the send ends, then that token is forgotten and the other stays
+- [ ] Given Expo answers a ticket with an error other than `DeviceNotRegistered`, when the send ends, then gone tokens are forgotten first and the push fails `unavailable`, holding no ticket message or token
+- [ ] Given Expo answers fewer tickets than tokens, when the send ends, then the push fails `unavailable`
 - [ ] Given Expo answers 400, 401 or 403, 429 or 5xx, or the network fails or times out, when a push is sent, then it fails with `rejected`, `not_allowed` or `unavailable`, and the error holds no token, title or body
 - [ ] Given a failed push during an offer, when the offer pushes run, then the failure is reported and the other techs still get theirs (as today)
 - [ ] Given the push channels, when the phone and API read `pushChannels` and `pushChannelOf`, then every category has one channel and `job_offer` alone is in `job_offers`

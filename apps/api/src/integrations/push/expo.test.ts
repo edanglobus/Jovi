@@ -181,6 +181,45 @@ describe("Expo push sender", () => {
     expect(forgotten).toEqual([PHONE]);
   });
 
+  const failure = async (sending: Promise<void>) =>
+    sending.then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+  const noSecrets = (error: unknown) => {
+    const written = inspect(error, { depth: 5 });
+    for (const secret of [PHONE, TABLET, ACCESS_TOKEN, "New job offer", "Lockout", "echo"]) {
+      expect(written).not.toContain(secret);
+    }
+  };
+
+  it("Given Expo answers a ticket with an error other than DeviceNotRegistered, when the send ends, then gone tokens are forgotten first and the push fails unavailable, holding no ticket message or token", async () => {
+    const tickets = [
+      { status: "error", message: `gone ${PHONE}`, details: { error: "DeviceNotRegistered" } },
+      { status: "error", message: `echo ${TABLET}`, details: { error: "MessageRateExceeded" } },
+    ];
+    const { sender, forgotten } = setup({
+      answer: () => new Response(JSON.stringify({ data: tickets })),
+    });
+
+    const error = await failure(sender.send(message()));
+
+    expect(forgotten).toEqual([PHONE]);
+    expect(error).toBeInstanceOf(PushSendFailed);
+    expect(error).toMatchObject({ reason: "unavailable" });
+    noSecrets(error);
+  });
+
+  it("Given Expo answers fewer tickets than tokens, when the send ends, then the push fails unavailable", async () => {
+    const { sender, forgotten } = setup({ answer: () => okTickets(1) });
+
+    const error = await failure(sender.send(message()));
+
+    expect(forgotten).toEqual([]);
+    expect(error).toBeInstanceOf(PushSendFailed);
+    expect(error).toMatchObject({ reason: "unavailable" });
+  });
+
   const down = (name: string) => () => Promise.reject(new DOMException("down", name));
   const status = (code: number) => () =>
     // Expo may echo what was sent: none of it may reach the error.
