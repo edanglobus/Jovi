@@ -8,10 +8,13 @@ Each line becomes one test with the same words. Tests: `packages/tokens/src/*.te
 - [ ] Given every file in `packages/tokens/src/json/`, when it is read, then each token has a
       `$value` and a `$type` (own or from its group) of `color`, `dimension`, `number`,
       `fontFamily`, `fontWeight` or `typography`, and every `{alias}` points to a token that exists
-- [ ] Given the primitive colors, when read, then brand, gray, green, orange and red hold exactly
+- [ ] Given the primitive colors, when read, then brand, gray, success, warning and error hold exactly
       the hex values of the `shape.md` table (uppercase `#RRGGBB`)
 - [ ] Given a semantic color, when read, then it is an alias to a primitive, never a raw hex
       (except `focus/ring`, brand/600 at 24% as `#155EEF3D`)
+- [ ] Given the Figma variable export of node 288:230, when the semantic colors are resolved, then
+      `text/primary` `#0E1B2B`, `text/secondary` `#3B4350`, `text/tertiary` `#5A6270`,
+      `text/quaternary` `#6F7682`, `bg/surface` `#FFFFFF` and `border/default` `#E6E3DC`
 
 ## theme.css
 
@@ -46,8 +49,8 @@ Each line becomes one test with the same words. Tests: `packages/tokens/src/*.te
       answers that pair with its names, ratio and bar; a non-text pair passes at 3:1
 - [ ] Given the pairs in `contrast-pairs.ts` (shape.md "Contrast pairs"), when the test runs in
       `pnpm test`, then every pair meets its bar, and every name in the list is a semantic token
-- [ ] Given `text/tertiary` on `bg/page` (4.23:1), when looked up in the pair list, then it is
-      not there (allowed on `bg/surface` only)
+- [ ] Given `text/quaternary` on `bg/page` (4.23:1) or `bg/selected` (3.98:1), when looked up in
+      the pair list, then it is not there (allowed on `bg/surface` only)
 
 ## Old names, screens unchanged
 
@@ -70,4 +73,4 @@ Each line becomes one test with the same words. Tests: `packages/tokens/src/*.te
 - Inter font files and Android family names (B339), icons (B340), lint fence (B341)
 - Shadows, dark mode, phone body 17 line height: values not in the repo (shape.md "Missing")
 - Pushing variables to Figma; deleting the v3 legacy tokens (B355)
-- Changing `text/tertiary` or input edge colors (questions for Edan in shape.md)
+- Changing `text/quaternary` or input edge colors (questions for Edan in shape.md)
