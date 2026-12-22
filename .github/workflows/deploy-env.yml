@@ -1,4 +1,5 @@
 # Reusable: deploy one environment with an image that is already built. Never builds.
+# The new version gets traffic only after it passed its test (B382, B383).
 # The job runs in GitHub environment "<env>" (protection rules such as the prod reviewer).
 name: Deploy environment
 
@@ -12,6 +13,10 @@ on:
         description: Image by digest, <repo>@sha256:...
         type: string
         required: true
+      rollback:
+        description: An older version, tested without the login part
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     # One deploy per environment at a time. A newer pending deploy replaces an older pending
-    # one (GitHub keeps one): the older shows as cancelled, and the newest code wins.
+    # one (GitHub keeps one): the older shows as cancelled. Order is when their builds finish.
     concurrency:
       group: deploy-${{ inputs.environment }}
       cancel-in-progress: false
@@ -47,26 +52,52 @@ jobs:
             *@sha256:*) ;;
             *) echo "::error::Expected an image by digest (@sha256:), got '$IMAGE'."; exit 1 ;;
           esac
+      # Before the cloud login: checkout would delete its credentials file.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment)] }}
       # Changes only the image. Every other setting is Terraform's (modules/api-service).
-      - name: Deploy
+      # No traffic yet: the new version is reached only on its own "next" url.
+      - name: Deploy without traffic
+        id: next
         run: |
-          gcloud run deploy jovi-api --image="$IMAGE" --project="$PROJECT" --region="$REGION" --quiet
-          echo "### $ENV_NAME: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: Smoke test /health
+          gcloud run deploy jovi-api --image="$IMAGE" --project="$PROJECT" --region="$REGION" \
+            --no-traffic --tag=next --quiet
+          url=$(gcloud run services describe jovi-api --project="$PROJECT" --region="$REGION" --format=json |
+            jq -r '.status.traffic[] | select(.tag == "next") | .url')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      # A failure stops here, so the old version keeps serving. Nothing to roll back.
+      - name: Test the new version
+        env:
+          BASE_URL: ${{ steps.next.outputs.url }}
+          ROLLBACK: ${{ inputs.rollback }}
+          SMOKE_EMAIL: ${{ vars.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
         run: |
+          node scripts/deploy-smoke.mjs || {
+            # Close its public url too.
+            gcloud run services update-traffic jovi-api --project="$PROJECT" --region="$REGION" --remove-tags=next --quiet || true
+            echo "::error::The new version failed its test on $ENV_NAME. The old version is still serving, and config changes wait for the next good deploy."
+            exit 1
+          }
+      # To latest, not to a named revision: Terraform config changes must keep going live by themselves.
+      # The test url is not needed any more, so it closes.
+      - name: Switch traffic to the new version
+        run: |
+          gcloud run services update-traffic jovi-api --project="$PROJECT" --region="$REGION" --to-latest --remove-tags=next --quiet
           url=$(gcloud run services describe jovi-api --project="$PROJECT" --region="$REGION" --format='value(status.url)')
-          ok=""
-          for i in $(seq 1 10); do curl -fsS "$url/health" && ok=1 && break; sleep 3; done
-          if [ -z "$ok" ]; then
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "$url/health" || {
             echo "::error::$url/health did not answer. Roll back: run Deploy by hand with the previous commit."
             exit 1
-          fi
-          # The owner web (B107): the page answers and /config.json names this environment.
-          curl -fsS "$url/" | grep -q '<div id="root">' || { echo "::error::$url/ is not the web page."; exit 1; }
-          curl -fsS "$url/config.json" | jq -e --arg env "$ENV_NAME" '.EXPO_PUBLIC_APP_ENV == $env' > /dev/null ||
-            { echo "::error::$url/config.json does not name $ENV_NAME."; exit 1; }
-          echo "### Web: $url" >> "$GITHUB_STEP_SUMMARY"
+          }
+          {
+            echo "### $ENV_NAME: \`$IMAGE\`"
+            echo "### Web: $url"
+          } >> "$GITHUB_STEP_SUMMARY"

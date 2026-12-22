@@ -27,6 +27,9 @@
 - `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
   delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
   `DeviceNotRegistered`, and by a trigger when the account is deleted
+- `messaging.push_tickets` (B360, kept Expo tickets: ids and a time, no token text) is
+  signal-like: no audit trigger, no soft delete, excluded by name in `audit_log.sql`. A ticket
+  lives at most 24 hours; its token's delete takes it (`on delete cascade`)
 - Logins go to `audit.login_events` (B229), not `audit.log`: a login has no business. One row
   per minted session (user id, method, time; no values), written by the API through
   `audit.record_login` after the mint; no row written means no session handed back
