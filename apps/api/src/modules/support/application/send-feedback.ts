@@ -38,7 +38,8 @@ export const sendFeedback =
       case "new":
         break;
     }
-    // Both or neither: a refused send spends no count.
+    // Both or neither: a refused send spends no count. A taken count is spent before `send`, so a
+    // race (membership removed meanwhile) or a DB error after this still spends it. Accepted for pilot.
     const full = await rateLimits.take([
       {
         name: "feedback_per_user",

@@ -61,8 +61,11 @@ New schema `support` (one schema per module).
 - Table `support.feedback`: `id uuid pk` (uuidv7), `business_id` (fk `identity.businesses`, RLS),
   `user_id` (the sender), `text`, `screen`, `app_version`, `device`, `created_at`
   (`timestamptz`, UTC). Checks repeat the contract lengths. Index `(business_id, created_at)`.
-  Insert-only, like `messaging.receipt_sends`: no `updated_at` or `deleted_at`, nothing updates
-  or soft deletes a feedback row
+  Insert-only, like `messaging.receipt_sends`: no `updated_at` or `deleted_at`, no role may
+  update or delete it. One exception: the erase (`identity.erase_member_data`, run by owner erase
+  B232 and Delete my account B323) sets the person's `text` and `device` to `Removed` in that
+  business and keeps the row (default while needs-edan #624 is open). Migration
+  `<ts>_feedback_erase.sql`, after B323's `20261222130000`
 - RLS on. Select: only the sender's own rows in a business they are in now. No insert, update or
   delete policy: writes only through the definer function. No table grant to `jovi_api` (it
   runs functions only, ADR 0014)

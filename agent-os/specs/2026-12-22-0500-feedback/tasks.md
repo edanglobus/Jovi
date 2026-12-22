@@ -18,4 +18,6 @@ that would need a new product choice are in "Out of scope" and the needs-edan is
 - [x] 5. Module `apps/api/src/modules/support`: send use case, rate limits, route, repo,
       `FeedbackSent` listener, wired in `app.ts`
 - [x] 6. Docs: `architecture.md` row (done in the spec commit), permission matrix row
+- [x] 6b. Review fix: migration `<ts>_feedback_erase.sql` redefines `identity.erase_member_data`
+      to set the person's feedback `text` and `device` to `Removed` (pgTAP in `feedback.sql`)
 - [ ] 7. `pnpm verify` green, reviews, retro, PR ready

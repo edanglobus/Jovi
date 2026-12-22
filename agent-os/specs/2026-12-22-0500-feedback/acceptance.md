@@ -52,6 +52,13 @@ the fake email sender and `SUPPORT_EMAIL=support@jovi.test` unless a line says o
 - [ ] Given the database (RLS), when a tech of A selects `support.feedback`, then they see only their own rows of A; the owner of A sees no one else's rows, and a member of B sees no rows of A
 - [ ] Given the database, when any signed-in user or `jovi_api` tries to insert, update or delete `support.feedback` directly, then it is refused; only `support.send_feedback` writes it
 
+## Erase
+
+Default chosen while needs-edan #624 is open: the row stays, text and device become `Removed`.
+
+- [ ] Given a person who sent feedback to A, when the owner erases them (B232), then their feedback rows of A keep sender, screen and app version, text and device become `Removed`, and other senders' rows do not change
+- [ ] Given a person who sent feedback, when they delete their account (B323), then it answers deleted (the sender reference does not block it) and their feedback rows keep the sender with text and device `Removed`
+
 ## Out of scope
 
 - Help screens, FAQ text, "Contact us" and the app sending its version and device: B328
@@ -59,8 +66,6 @@ the fake email sender and `SUPPORT_EMAIL=support@jovi.test` unless a line says o
   their address (needs-edan). Until then support finds the person by ids
 - The real `SUPPORT_EMAIL` address per environment: set with B129 when Resend goes live
   (needs-edan: which address)
-- How long feedback rows are kept, and erasing them with "Delete my account" (B323): needs-edan
-  #624 (data kept, Terms and Privacy B325). Member erase does not clear feedback yet; a
-  follow-up row after B323 merges (`identity.erase_member` is rewritten in #618)
+- How long feedback rows are kept: needs-edan #624 (data kept, Terms and Privacy B325)
 - Screenshots or files with feedback, a support inbox or reply flow in the app, a list or read
   route

@@ -7,7 +7,7 @@
 -- not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000003270' || s)::uuid
@@ -312,6 +312,47 @@ select is(
   (select answer from missing_email),
   '{"outcome": "not_found"}'::jsonb,
   'Given a feedback id that does not exist, when support.feedback_email runs, then it answers not_found'
+);
+
+-- Erase (B232 owner erase and B323 Delete my account): text and device blanked, row kept.
+
+create function pg_temp.kept(feedback text) returns jsonb language sql as $$
+  select pg_temp.row_of(feedback) - 'id' - 'created_at' - 'business_id'
+$$;
+
+-- Olive erases Rae (removed above) from Lock Pros. Then Dani deletes her own account.
+select pg_temp.as_api(pg_temp.id('a0'));
+create temp table rae_erase on commit drop as
+  select pg_temp.answer(format('select identity.erase_member(%L, %L)', pg_temp.id('0a'),
+                               pg_temp.id('a2'))) ->> 'outcome' as outcome;
+reset role;
+select is(
+  jsonb_build_object('outcome', (select outcome from rae_erase),
+                     'rae', pg_temp.kept((select answer ->> 'id' from rae_sent)),
+                     'dani', pg_temp.kept((select answer ->> 'id' from dani_sent)) ->> 'text'),
+  jsonb_build_object('outcome', 'erased',
+                     'rae', jsonb_build_object('user_id', pg_temp.id('a2'), 'text', 'Removed',
+                                               'screen', 'me/help', 'app_version', '1.4.0+52',
+                                               'device', 'Removed'),
+                     'dani', 'The close button is hard to find'),
+  'Given a person who sent feedback to A, when the owner erases them (B232), then their feedback rows of A keep sender, screen and app version, text and device become Removed, and other senders'' rows do not change'
+);
+
+select pg_temp.as_api(pg_temp.id('a1'));
+create temp table dani_delete on commit drop as
+  select pg_temp.answer('select identity.delete_my_account()') ->> 'outcome' as outcome;
+reset role;
+select is(
+  jsonb_build_object('outcome', (select outcome from dani_delete),
+                     'dani', pg_temp.kept((select answer ->> 'id' from dani_sent)),
+                     'olive', pg_temp.answer(format('select to_jsonb(f.text) from support.feedback f where f.user_id = %L',
+                                                    pg_temp.id('a0')))),
+  jsonb_build_object('outcome', 'deleted',
+                     'dani', jsonb_build_object('user_id', pg_temp.id('a1'), 'text', 'Removed',
+                                                'screen', 'me/help', 'app_version', '1.4.0+52',
+                                                'device', 'Removed'),
+                     'olive', 'The close button is hard to find'),
+  'Given a person who sent feedback, when they delete their account (B323), then it answers deleted (the sender reference does not block it) and their feedback rows keep the sender with text and device Removed'
 );
 
 select * from finish();
