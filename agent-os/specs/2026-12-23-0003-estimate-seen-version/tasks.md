@@ -15,4 +15,6 @@ Spec approved by: Edan (V0 acceptance and B385, derived by autopilot) on 2026-12
 - [x] 4. Green: jobs module: `updatedAt` in `HandDecision`, `estimate_changed` in
       `DecideByHandRefusal`, the repo's sixth argument (null when left out), the refusal message
 - [x] 5. Docs: `supabase/AGENTS.md` if it names the arguments
-- [x] 6. `pnpm verify` green, retro done, PR ready
+- [x] 6. Web, after #734 merged: send `updatedAt`, handle `estimate_changed`; tests first in the
+      estimate page tests and its fake API
+- [x] 7. `pnpm verify` green, retro done, PR ready

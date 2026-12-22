@@ -7,8 +7,15 @@ There the owner sends `totalCents`, so a changed price is refused. A change that
 (a line's text, two lines swapped for others with the same sum, the note, the valid days) is not.
 An approval can't be undone, so the owner may only decide the estimate they had on the screen.
 
-API, contract and database only. No app calls this route yet (searched `apps/mobile` and
-`apps/web`): the button is B334, and it must send `updatedAt` from the estimate it shows.
+API, contract, database and the web's call. The web estimate page (B334, #734) is the only app
+that calls this route.
+
+## Web (`apps/web/src/features/estimates`)
+
+- Confirm sends the `totalCents` and `updatedAt` of the estimate the check showed, never of a
+  later read
+- 409 `estimate_changed` is handled as `total_changed`: the check closes, the page reads again and
+  a banner says "This estimate changed. Check it, then try again." Nothing is decided by itself
 
 ## Contract (`packages/shared/src/contract/estimates.ts`)
 

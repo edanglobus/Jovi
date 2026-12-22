@@ -39,9 +39,14 @@ and `2026-12-22-2100-estimate-by-hand` (B385). All B385 lines still hold.
 - [x] Given roles authenticated, anon and service_role, when they call the new jobs.decide_estimate_by_hand, then they are refused; only jovi_api may call it, and only one version of the function exists
 - [x] Given the API version from before this change, when it calls jobs.decide_estimate_by_hand with five arguments, then the decision is saved as before
 
+## Web estimate page
+
+- [x] Given the check is confirmed, when it is sent, then decideEstimateByHand holds the decision, the way picked, the totalCents and the updatedAt of the estimate that the check showed, and one Idempotency-Key
+- [x] Given the estimate changed with the same total while the check was open, when the decision is confirmed, then it answers 409 estimate_changed, the check closes, the estimate is read again and a banner says it changed; nothing is decided by itself
+
 ## Out of scope
 
-- The button, the "are you sure" step and what it shows after `estimate_changed` (B334)
+- The button and the "are you sure" step themselves (B334)
 - The customer's email link (B333): a sent copy is frozen
 - The same check on `editEstimate`, `sendEstimate` and `reviseEstimate`
 - A version counter column, or answers with microseconds
