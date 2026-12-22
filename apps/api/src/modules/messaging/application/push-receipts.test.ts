@@ -283,14 +283,30 @@ describe("read push receipts handler", () => {
   });
 
   it("Given no due ticket, when the item runs, then no request goes to Expo", async () => {
-    const { runItem, calls, settles, dbCalls } = setup({ due: [] });
+    const { runItem, calls, dbCalls } = setup({ due: [] });
 
     await runItem();
 
     expect(dbCalls("messaging.due_push_tickets(")).toHaveLength(1);
     expect(calls).toEqual([]);
-    expect(settles()).toEqual([]);
     expect(marked(dbCalls, "queue_done")).toEqual([QUEUE_ITEM]);
+  });
+
+  it("Given a business whose only tickets were sent 24 hours ago or more, when the read item runs, then they are gone and counted as expired, no request goes to Expo, and the next plan adds no item", async () => {
+    // due_push_tickets leaves out tickets past 24 hours; only settle deletes them (the plan side:
+    // supabase/tests/push_receipts.sql).
+    const { runItem, calls, settledLists, lines } = setup({
+      due: [],
+      settled: { forgotten: 0, expired: 2 },
+    });
+
+    await runItem();
+
+    expect(calls).toEqual([]);
+    expect(settledLists()).toEqual([{ business: BUSINESS, done: [], gone: [] }]);
+    expect(lines()).toContainEqual(
+      expect.objectContaining({ level: "info", fields: expect.objectContaining({ expired: 2 }) }),
+    );
   });
 
   it("Given getReceipts answers 401 or 403, 429 or 5xx, an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays", async () => {

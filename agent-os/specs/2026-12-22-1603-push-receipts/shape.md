@@ -38,8 +38,9 @@ Migration `supabase/migrations/20261222160300_push_receipts.sql`.
   most 24 hours). Add it to `audit-and-delete.md`
 - `messaging.keep_push_tickets(notification uuid, tickets jsonb)` (no caller, `asSystem`,
   granted to `jovi_api`): `tickets` is `[{ id, token }]`; inserts one row per ticket with the
-  notification's `business_id` and the token's row id. A token no longer saved is skipped; a
-  ticket id already kept changes nothing (`on conflict do nothing`)
+  notification's `business_id` and the token's row id. A token no longer saved, or saved for
+  another person than the notification's, is skipped; a ticket id already kept changes nothing
+  (`on conflict do nothing`)
 - `messaging.plan_push_receipt_reads()` (owner only, run by pg_cron, not definer, like
   `plan_evening_summaries`): one waiting `messaging.read_push_receipts` queue item (payload `{}`,
   no requester, no `platform.queue_kinds` row) per business that has a ticket sent 15 minutes
@@ -59,14 +60,15 @@ Migration `supabase/migrations/20261222160300_push_receipts.sql`.
 
 - `PushDevices` gains `keepTickets(notificationId, tickets: { ticketId, token }[])`. The Expo
   sender calls it after a send with the ok tickets (ticket `id` present) and before it forgets
-  gone tokens or fails on other errors. No ok ticket: no call. A ticket id that is not a string
+  gone tokens or fails on other errors. If it throws, the sender logs (no token) and carries on:
+  Expo took the push, a retry would send it twice. No ok ticket: no call. A ticket id that is not a string
   of 1 to 100 characters is not kept
 - New port `PushReceipts { read(ticketIds: string[]): Promise<Map<string, PushReceipt>> }`,
   `PushReceipt = { ok: true } | { ok: false; error: string }` (`error` is Expo's
   `details.error`, or `unknown` when missing or not a short word). Never Expo's `message`
 - `integrations/push/expo-receipts.ts`: no ids, no call. Else calls in chunks of 1000, header
-  Bearer access token, 10 s timeout. Errors like the sender: 400/413/422 `rejected`, 401/403
-  `not_allowed`, network, timeout, 429, 5xx, a bad answer or an `errors` list `unavailable`
+  Bearer access token, 10 s timeout. Errors: 401/403 `not_allowed`; any other status (400,
+  413, 422, 429, 5xx), network, timeout, a bad answer or an `errors` list `unavailable`
   (`PushSendFailed`, no id, token or message in it)
 - Fake: `createFakePushReceipts()` answers what the test set, else nothing. `createPushReceipts(config, { fetch? })`
   in `index.ts` picks it by `PUSH_PROVIDER` (the fake sender keeps no tickets)
@@ -74,8 +76,9 @@ Migration `supabase/migrations/20261222160300_push_receipts.sql`.
 ## Messaging: queue kind `messaging.read_push_receipts`
 
 - Kind in `application/queue-kinds.ts`, payload `{}` (strict)
-- Handler `application/push-receipts.ts`: asks `due_push_tickets(business, 1000)`; none: logs
-  and ends. Else `receipts.read(ids)`, then one `settle_push_tickets` call: `ok` and every other
+- Handler `application/push-receipts.ts`: asks `due_push_tickets(business, 1000)`; none: no
+  Expo call, settles with empty lists (deletes tickets past 24 hours, which the plan picked) and
+  ends. Else `receipts.read(ids)`, then one `settle_push_tickets` call: `ok` and every other
   error go to `done`, `DeviceNotRegistered` to `gone`, ids with no receipt stay (read again next
   time, until 24 hours)
 - Logs one info line: counts `ok`, `gone`, `failed`, `waiting`, `expired`, `forgotten`. Other

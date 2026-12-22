@@ -3,6 +3,7 @@ import { inspect } from "node:util";
 import { notificationCategories, pushChannelOf, pushChannels } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../platform/config";
+import { createLogger } from "../../platform/logger";
 import { createPushSender, type PushMessage, PushSendFailed } from "./index";
 
 const ACCESS_TOKEN = "expo-access-token-0123456789";
@@ -40,9 +41,11 @@ const okTickets = (count: number) =>
 function setup({
   tokens = [PHONE, TABLET],
   answer,
+  keepFails = false,
 }: {
   tokens?: string[];
   answer?: () => Response | Promise<Response>;
+  keepFails?: boolean;
 } = {}) {
   const calls: Call[] = [];
   const asked: string[] = [];
@@ -60,6 +63,7 @@ function setup({
     },
     keepTickets: async (notificationId: string, tickets: { ticketId: string; token: string }[]) => {
       steps.push("keep");
+      if (keepFails) throw new Error(`insert failed for ${tickets.map((t) => t.token).join(",")}`);
       kept.push({ notificationId, tickets });
     },
   };
@@ -67,9 +71,11 @@ function setup({
     calls.push({ url: String(url), init: init ?? {} });
     return answer ? answer() : okTickets(tokens.length);
   }) as typeof globalThis.fetch;
-  const sender = createPushSender(config(), { devices, fetch });
+  const lines: string[] = [];
+  const logger = createLogger("info", {}, (line) => lines.push(line));
+  const sender = createPushSender(config(), { devices, logger, fetch });
   const sentMessages = (call = 0) => JSON.parse(String(calls[call]?.init.body)) as Sent[];
-  return { sender, calls, asked, forgotten, kept, steps, sentMessages };
+  return { sender, calls, asked, forgotten, kept, steps, sentMessages, lines };
 }
 
 describe("Expo push sender", () => {
@@ -330,6 +336,23 @@ describe("Expo push sender keeps tickets", () => {
     expect(steps).toEqual(["keep"]);
     expect(error).toBeInstanceOf(PushSendFailed);
     expect(error).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("Given keeping the tickets fails after Expo took the push, when the send ends, then it succeeds (no second push from a retry) and one error line has the notification id and count, never a token", async () => {
+    const { sender, calls, lines } = setup({ keepFails: true });
+
+    await expect(sender.send(message())).resolves.toBeUndefined();
+
+    expect(calls).toHaveLength(1);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(String(lines[0]))).toMatchObject({
+      severity: "ERROR",
+      message: "push tickets not kept",
+      notificationId: NOTIFICATION,
+      tickets: 2,
+    });
+    expect(lines[0]).not.toContain(PHONE);
+    expect(lines[0]).not.toContain(TABLET);
   });
 
   it.each([

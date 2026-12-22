@@ -11,6 +11,8 @@ F17, ADR 0018, Expo receipts docs (see `shape.md`). Each line becomes one test.
 - [ ] Given Expo answers no ok ticket, or an ok ticket with no id or a bad id, when the send ends, then nothing is kept for it
 - [ ] Given a ticket for a token removed in between, when tickets are kept, then that ticket is skipped and the others are kept
 - [ ] Given the same ticket id kept twice, when the second keep runs, then there is still one row
+- [ ] Given a ticket whose token now belongs to another person than the notification's, when tickets are kept, then that ticket is skipped (a gone receipt can never forget another person's token)
+- [ ] Given keeping the tickets fails after Expo took the push, when the send ends, then it succeeds (no second push from a retry) and one error line has the notification id and count, never a token
 
 ## Plan the reads
 
@@ -31,7 +33,8 @@ F17, ADR 0018, Expo receipts docs (see `shape.md`). Each line becomes one test.
 - [ ] Given a due ticket with no receipt yet, when the item ends, then the ticket stays and is read again next time
 - [ ] Given a ticket sent 24 hours ago or more, when the item ends, then it is gone and counted as expired
 - [ ] Given no due ticket, when the item runs, then no request goes to Expo
-- [ ] Given getReceipts answers 401 or 403, 429 or 5xx, an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays
+- [ ] Given a business whose only tickets were sent 24 hours ago or more, when the read item runs, then they are gone and counted as expired, no request goes to Expo, and the next plan adds no item
+- [ ] Given getReceipts answers 401 or 403, any other status (400, 413, 422, 429, 5xx), an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays
 - [ ] Given a receipt, when the item logs, then the line holds counts, the queue item id and the business id only: never a token, ticket id, Expo message or person id
 - [ ] Given `PUSH_PROVIDER=fake`, when the receipts reader is made, then it is the fake and calls nothing
 

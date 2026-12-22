@@ -83,6 +83,7 @@ function setup({ saveFails = false, pushFails = false, claims = 1, quiet = [] as
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     db,
+    pushReceipts: { read: async () => new Map() },
     email: { send: async () => ({}) },
     emailLinks: {
       secret: "test-email-link-secret-0123456789abcdef",
@@ -219,6 +220,7 @@ function savedSetup({ pushFails = false } = {}) {
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     db,
+    pushReceipts: { read: async () => new Map() },
     email: { send: async () => ({}) },
     emailLinks: {
       secret: "test-email-link-secret-0123456789abcdef",

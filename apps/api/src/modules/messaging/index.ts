@@ -89,11 +89,8 @@ export interface EmailLinks {
 export function createMessagingModule(deps: {
   db: Db;
   push: PushSender;
-  /**
-   * B360: Expo receipts (integrations/push PushReceipts), wrapped by outsideTransaction. Not set
-   * (tests of other use cases), no receipt comes back: tickets wait and expire after 24 hours.
-   */
-  pushReceipts?: PushReceiptsPort;
+  /** B360: Expo receipts (integrations/push PushReceipts), wrapped by outsideTransaction. */
+  pushReceipts: PushReceiptsPort;
   /** The email port (integrations/email EmailSender), wrapped by outsideTransaction. */
   email: EmailPort;
   logger: Logger;
@@ -147,11 +144,7 @@ export function createMessagingModule(deps: {
     }),
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
     eveningSummary: eveningSummary({ summaries, ...deps }),
-    readPushReceipts: readPushReceipts({
-      pushTickets,
-      ...deps,
-      pushReceipts: deps.pushReceipts ?? { read: async () => new Map() },
-    }),
+    readPushReceipts: readPushReceipts({ pushTickets, ...deps }),
     receiptPage: receiptPage({
       receipts,
       readToken: (token) => readReceiptToken(secret, token),

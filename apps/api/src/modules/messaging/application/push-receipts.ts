@@ -5,7 +5,7 @@
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
-import type { PushReceiptsPort, PushTicketsRepo } from "./ports";
+import type { PushReceipt, PushReceiptsPort, PushTicketsRepo } from "./ports";
 
 interface Deps {
   pushTickets: PushTicketsRepo;
@@ -32,7 +32,7 @@ class PushKeysRefused extends Error {
 }
 
 /** ok and other errors are done, DeviceNotRegistered is gone, no receipt yet waits. */
-function sortReceipts(due: string[], receipts: Awaited<ReturnType<PushReceiptsPort["read"]>>) {
+function sortReceipts(due: string[], receipts: Map<string, PushReceipt>) {
   const done: string[] = [];
   const gone: string[] = [];
   const errors: Record<string, number> = {};
@@ -65,7 +65,9 @@ export const readPushReceipts =
     const log = logger.child({ queueItemId: item.id, businessId: item.businessId });
     const due = await pushTickets.due(item.businessId, maxIds);
     if (due.length === 0) {
-      log.info("no push receipts due");
+      // Still settle: the plan picked this business for tickets past 24 hours, which only go here.
+      const { expired } = await pushTickets.settle(item.businessId, [], []);
+      log.info("no push receipts due", { expired });
       return;
     }
 

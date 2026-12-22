@@ -1,5 +1,6 @@
 // Public API of the push integration. Pick the adapter from config, nowhere else.
 import type { Config } from "../../platform/config";
+import type { Logger } from "../../platform/logger";
 import { createExpoPushSender } from "./expo";
 import { createExpoPushReceipts } from "./expo-receipts";
 import { createFakePushReceipts, createFakePushSender } from "./fake";
@@ -19,7 +20,7 @@ export { createFakePushReceipts, createFakePushSender };
 
 export function createPushSender(
   config: Config,
-  deps: { devices?: PushDevices; fetch?: typeof globalThis.fetch } = {},
+  deps: { devices?: PushDevices; logger?: Logger; fetch?: typeof globalThis.fetch } = {},
 ): PushSender {
   switch (config.PUSH_PROVIDER) {
     case "fake":
@@ -30,9 +31,11 @@ export function createPushSender(
         throw new Error("EXPO_ACCESS_TOKEN is required with PUSH_PROVIDER=expo");
       }
       if (!deps.devices) throw new Error("The Expo push sender needs the push devices");
+      if (!deps.logger) throw new Error("The Expo push sender needs a logger");
       return createExpoPushSender({
         accessToken: config.EXPO_ACCESS_TOKEN,
         devices: deps.devices,
+        logger: deps.logger,
         fetch: deps.fetch ?? globalThis.fetch,
       });
   }

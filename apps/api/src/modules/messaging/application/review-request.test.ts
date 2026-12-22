@@ -157,6 +157,7 @@ function setup({
     logger,
     errorReporter: reporter,
     emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
+    pushReceipts: { read: async () => new Map() },
     email,
     logoUrl,
   } as Parameters<typeof createMessagingModule>[0]);
@@ -426,6 +427,7 @@ describe("review request listeners", () => {
       logger: recordingLogger([]),
       errorReporter: createFakeErrorReporter(),
       emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
+      pushReceipts: { read: async () => new Map() },
       email: outsideTransaction("email", { send: async () => ({ providerMessageId: "x" }) }),
     } as Parameters<typeof createMessagingModule>[0]);
 

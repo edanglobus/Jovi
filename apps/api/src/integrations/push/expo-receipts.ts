@@ -1,7 +1,6 @@
 // Expo push receipts adapter (B360). Tests pass a fake fetch; nothing here may log a token,
 // ticket id or Expo message.
-import { reasonFor } from "./expo";
-import { type PushReceipt, type PushReceipts, PushSendFailed } from "./port";
+import { type PushFailReason, type PushReceipt, type PushReceipts, PushSendFailed } from "./port";
 
 const url = "https://exp.host/--/api/v2/push/getReceipts";
 const timeoutMs = 10_000;
@@ -23,6 +22,10 @@ function receiptOf(receipt: Receipt): PushReceipt | undefined {
   const word = typeof error === "string" && /^[A-Za-z]{1,50}$/.test(error);
   return { ok: false, error: word ? error : "unknown" };
 }
+
+/** Receipts have no rejected: a bad ids call is ours to retry, so anything but 401/403 waits. */
+const reasonFor = (status: number): PushFailReason =>
+  status === 401 || status === 403 ? "not_allowed" : "unavailable";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

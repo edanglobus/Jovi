@@ -89,6 +89,9 @@ describe("Expo push receipts reader", () => {
   it.each([
     ["401", status(401), "not_allowed"],
     ["403", status(403), "not_allowed"],
+    ["400", status(400), "unavailable"],
+    ["413", status(413), "unavailable"],
+    ["422", status(422), "unavailable"],
     ["429", status(429), "unavailable"],
     ["500", status(500), "unavailable"],
     ["503", status(503), "unavailable"],
@@ -105,7 +108,7 @@ describe("Expo push receipts reader", () => {
     ["a network failure", down("NetworkError"), "unavailable"],
     ["a timeout", down("TimeoutError"), "unavailable"],
   ] as const)(
-    "Given getReceipts answers 401 or 403, 429 or 5xx, an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays: %s",
+    "Given getReceipts answers 401 or 403, any other status (400, 413, 422, 429, 5xx), an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays: %s",
     async (_, answer, reason) => {
       const { reader } = setup(answer);
 

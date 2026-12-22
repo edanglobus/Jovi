@@ -6,7 +6,7 @@
 -- statement that touches a new object goes through a guarded helper, so each line fails alone.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 grant usage on schema extensions to jovi_api, authenticated, anon, service_role;
 
@@ -189,6 +189,17 @@ select is(
   'Given the same ticket id kept twice, when the second keep runs, then there is still one row'
 );
 
+select is(
+  jsonb_build_array(
+    pg_temp.state_as('jovi_api', null, format(
+      'select messaging.keep_push_tickets(%L, %L::jsonb)',
+      pg_temp.id('e01'),
+      jsonb_build_array(jsonb_build_object('id', 'b360-cross', 'token', pg_temp.token('ben-phone'))))),
+    pg_temp.yes($$select not exists (select 1 from messaging.push_tickets where id = 'b360-cross')$$)),
+  '["ok", true]'::jsonb,
+  'Given a ticket whose token now belongs to another person than the notification''s, when tickets are kept, then that ticket is skipped (a gone receipt can never forget another person''s token)'
+);
+
 -- Plan the reads -------------------------------------------------------------------------------
 
 -- A: one ticket 20 minutes old (and the two just kept). C: only a 14 minute old ticket. D: none.
@@ -313,6 +324,35 @@ select is(
     'token', (select count(*) from messaging.push_tokens where id = pg_temp.id('c14'))),
   '{"expired": 1, "gone": true, "token": 1}'::jsonb,
   'Given a ticket sent 24 hours ago or more, when the item ends, then it is gone and counted as expired'
+);
+
+-- G (b07, Gus): only a ticket past 24 hours. The plan picks G; the item settles with nothing due.
+insert into auth.users (id) values (pg_temp.id('a08'));
+insert into identity.users (id, name) values (pg_temp.id('a08'), 'Gus');
+insert into identity.businesses (id, name, time_zone)
+  values (pg_temp.id('b07'), 'G Keys', 'America/New_York');
+insert into messaging.push_tokens (id, user_id, token)
+  values (pg_temp.id('c81'), pg_temp.id('a08'), pg_temp.token('gus-phone'));
+select pg_temp.ticket('b360-g-old', '07', 'c81', interval '25 hours');
+insert into plan_runs values ('third', pg_temp.plan());
+create temp table settled_g as
+  select pg_temp.system(format('select to_jsonb(messaging.due_push_tickets(%L, 1000))',
+                               pg_temp.id('b07'))) as due,
+         pg_temp.system(format(
+           'select messaging.settle_push_tickets(%L, ''{}''::text[], ''{}''::text[])',
+           pg_temp.id('b07'))) as answer;
+update platform.queue set state = 'done', done_at = now()
+ where business_id = pg_temp.id('b07') and kind = 'messaging.read_push_receipts';
+insert into plan_runs values ('fourth', pg_temp.plan());
+
+select is(
+  jsonb_build_object(
+    'due', (select due from settled_g),
+    'expired', (select answer -> 'expired' from settled_g),
+    'tickets', pg_temp.tickets('07'),
+    'items', pg_temp.read_items('07')),
+  '{"due": [], "expired": 1, "tickets": [], "items": [["done", {}, null]]}'::jsonb,
+  'Given a business whose only tickets were sent 24 hours ago or more, when the read item runs, then they are gone and counted as expired, no request goes to Expo, and the next plan adds no item'
 );
 
 -- Permissions ------------------------------------------------------------------------------------

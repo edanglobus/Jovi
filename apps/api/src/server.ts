@@ -54,7 +54,7 @@ const db = config.DATABASE_URL
   : unavailableDb;
 
 // Expo reads and forgets phones through messaging (B73); the fake needs none.
-const push = createPushSender(config, { devices: createPushDevices(db) });
+const push = createPushSender(config, { devices: createPushDevices(db), logger });
 const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
 if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
   logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: code login and sign up answer 503");

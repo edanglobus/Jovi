@@ -21,8 +21,9 @@ create index push_tickets_token on messaging.push_tickets (token_id);
 alter table messaging.push_tickets enable row level security;
 revoke all on messaging.push_tickets from public, anon, authenticated, service_role, jovi_api;
 
--- No caller (asSystem only): keeps the ok tickets of one push. tickets is [{ id, token }]. A
--- token no longer saved is skipped; a ticket id already kept changes nothing.
+-- No caller (asSystem only): keeps the ok tickets of one push. tickets is [{ id, token }]. A token
+-- not saved, or now saved for another person than the notification's, is skipped (a gone receipt
+-- must never forget someone else's phone); a ticket id already kept changes nothing.
 create function messaging.keep_push_tickets(notification uuid, tickets jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -33,7 +34,7 @@ begin
   select t.id, n.business_id, p.id
     from jsonb_to_recordset(coalesce(keep_push_tickets.tickets, '[]')) as t(id text, token text)
     join messaging.notifications n on n.id = keep_push_tickets.notification
-    join messaging.push_tokens p on p.token = t.token
+    join messaging.push_tokens p on p.token = t.token and p.user_id = n.user_id
    where length(t.id) between 1 and 100
   on conflict (id) do nothing;
 end

@@ -111,7 +111,11 @@ function setup() {
       to.push(...sent.map((m) => m.to));
       return new Response(JSON.stringify({ data: sent.map(() => ({ status: "ok", id: "t" })) }));
     }) as typeof globalThis.fetch;
-    const sender = createPushSender(expoConfig(), { devices: createPushDevices(db), fetch });
+    const sender = createPushSender(expoConfig(), {
+      devices: createPushDevices(db),
+      logger: createLogger("fatal"),
+      fetch,
+    });
     await sender.send({
       userId,
       notificationId: NOTIFICATION,
@@ -272,7 +276,12 @@ describe("a failed push during an offer", () => {
     const reporter = createFakeErrorReporter();
     const messaging = createMessagingModule({
       db,
-      push: createPushSender(expoConfig(), { devices: createPushDevices(db), fetch }),
+      push: createPushSender(expoConfig(), {
+        devices: createPushDevices(db),
+        logger: createLogger("fatal"),
+        fetch,
+      }),
+      pushReceipts: { read: async () => new Map() },
       email: createFakeEmailSender(),
       logger: createLogger("fatal"),
       errorReporter: reporter,

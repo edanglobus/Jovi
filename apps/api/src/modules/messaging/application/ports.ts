@@ -92,12 +92,15 @@ export interface PushPort {
   }): Promise<void>;
 }
 
+/** Whether Apple or Google took a push (B360). error is Expo's short code, never its message. */
+export type PushReceipt = { ok: true } | { ok: false; error: string };
+
 /**
  * Reads Expo receipts of kept tickets (B360). Same shape as the push integration's PushReceipts.
- * Ids with no receipt yet are left out; error is Expo's short code, never its message.
+ * Ids with no receipt yet are left out.
  */
 export interface PushReceiptsPort {
-  read(ticketIds: string[]): Promise<Map<string, { ok: true } | { ok: false; error: string }>>;
+  read(ticketIds: string[]): Promise<Map<string, PushReceipt>>;
 }
 
 /** A business postal address as identity keeps it (B113). unit may be missing. */
