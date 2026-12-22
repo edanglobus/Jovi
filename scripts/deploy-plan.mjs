@@ -9,9 +9,19 @@ const BRANCH_OF = { dev: "develop", staging: "main", prod: "main" };
 const PUSH_TARGETS = { "refs/heads/develop": ["dev"], "refs/heads/main": ["staging", "prod"] };
 const SHA = /^[0-9a-f]{7,40}$/;
 
+// Dev only: no other hosted database exists yet. A rollback skips it, because an older commit
+// does not have the newer migrations and `db push` refuses that.
+const migratesDev = (environments, version) => environments.includes("dev") && !version;
+
 export function planDeploy({ event, ref, environment, version }) {
   if (event !== "workflow_dispatch") {
-    return { environments: PUSH_TARGETS[ref] ?? [], mayBuild: true, version: undefined };
+    const environments = PUSH_TARGETS[ref] ?? [];
+    return {
+      environments,
+      mayBuild: true,
+      migrateDev: migratesDev(environments),
+      version: undefined,
+    };
   }
 
   const branch = BRANCH_OF[environment];
@@ -23,7 +33,12 @@ export function planDeploy({ event, ref, environment, version }) {
     throw new Error(`Version "${version}" must be a commit sha (7-40 hex characters).`);
   }
   // An older version is a rollback: reuse its image, never build.
-  return { environments: [environment], mayBuild: !version, version: version || undefined };
+  return {
+    environments: [environment],
+    mayBuild: !version,
+    migrateDev: migratesDev([environment], version),
+    version: version || undefined,
+  };
 }
 
 // The tree hash is the code itself, so a merge commit with the same code finds the same image.
@@ -69,6 +84,7 @@ if (isMain) {
       staging: plan.environments.includes("staging"),
       prod: plan.environments.includes("prod"),
       may_build: plan.mayBuild,
+      migrate_dev: plan.migrateDev,
       sha,
       code_tag: tags.code,
       commit_tag: tags.commit,
