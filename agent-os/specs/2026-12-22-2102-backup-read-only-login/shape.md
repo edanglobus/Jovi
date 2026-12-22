@@ -11,14 +11,14 @@ everything. After this, the most it can do is read.
 Read in Supabase's own source (`github.com/supabase/postgres`, commit `fa87b86`) and tried on a local
 Postgres 16 with a `postgres`-like owner (no superuser, same rights as below):
 
-| Question                                      | Answer                                                                                     | Sure?                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------- |
-| May `postgres` make a role with `bypassrls`?  | Yes: it has `createrole` and `bypassrls` itself (`10000000000000_demote-postgres.sql`)     | Source, local             |
-| May it grant `pg_read_all_data`?              | Yes: it holds it `with admin option` (`20250605172253_...`); not in `reserved_memberships` | Source, local             |
-| Does that read `auth` and `storage`?          | Yes: Postgres gives `select` on every table and `usage` on every schema, whoever owns them | Postgres docs, local      |
-| Does Supabase use the same recipe?            | Yes: its own `supabase_read_only_user` is `login bypassrls` + `pg_read_all_data`           | Source                    |
-| Does the pooler take our own login?           | Yes: `<role>.<ref>`, like `jovi_api_login` on 6543                                         | In use; 5432 not tried    |
-| `vault`?                                      | Only the encrypted values. We don't use it and don't back it up                            | Not tried                 |
+| Question                                      | Answer                                                                                     | Sure?                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| May `postgres` make a role with `bypassrls`?  | Yes: it has `createrole` and `bypassrls` itself (`10000000000000_demote-postgres.sql`)     | Source, local              |
+| May it grant `pg_read_all_data`?              | Yes: it holds it `with admin option` (`20250605172253_...`); not in `reserved_memberships` | Source, local              |
+| Does that read `auth` and `storage`?          | Yes: Postgres gives `select` on every table and `usage` on every schema, whoever owns them | Postgres docs, local       |
+| Does Supabase use the same recipe?            | Yes: its own `supabase_read_only_user` is `login bypassrls` + `pg_read_all_data`           | Source                     |
+| Does the pooler take our own login?           | Yes: `<role>.<ref>`, like `jovi_api_login` on 6543                                         | In use; 5432 not tried     |
+| `vault`?                                      | Only the encrypted values. We don't use it and don't back it up                            | Not tried                  |
 | Does **our hosted project** behave like this? | Not known: an older project may lack a grant                                               | **Only a run on dev says** |
 
 Local trial: the new role ran the whole `dump.sh`; every write, `create table` and `set role` was
