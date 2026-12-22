@@ -30,6 +30,8 @@ const callers: Record<string, Caller> = {
     userId: "0193b6a0-7c00-7000-8000-0000000000a5",
     businesses: { [BUSINESS]: ["job.view_all"] },
   },
+  // Removed from the only business, and the token was made after that (B361).
+  nobody: { userId: "0193b6a0-7c00-7000-8000-0000000000a7", businesses: {} },
 };
 
 const jobAnswer = (status: string, techId: string | null) => ({
@@ -126,7 +128,7 @@ function answerRow(text: string, params: Params) {
 
 const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e9";
 
-function setup({ deliveryFails = false } = {}) {
+function setup({ deliveryFails = false, lines = [] as string[] } = {}) {
   // The outbox (B76): add_event keeps the row, claim_events hands it out once, or fails.
   const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
@@ -151,7 +153,7 @@ function setup({ deliveryFails = false } = {}) {
   });
   // The fake can't see the session's caller, so the tests pass it as an extra param.
   const app = createApp({
-    logger: createLogger("fatal"),
+    logger: createLogger("warn", {}, (line) => lines.push(line)),
     errorReporter: createFakeErrorReporter(),
     verifyToken: async (token) => {
       const found = callers[token];
@@ -382,6 +384,35 @@ describe("answers from the offer push", () => {
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it.each(["accept", "decline"])(
+    "Given a removed tech whose new token has no business, when they %s, then the route gate answers 403 no_business and the database is not asked",
+    async (answer) => {
+      const { call, db } = setup();
+
+      const response = await call("POST", `/v1/jobs/${JOB}/${answer}`, "nobody", inBusiness);
+
+      // The phone shows it as an offer that is no longer open (tech-job/offer-press.test.ts).
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("no_business");
+      expect(db.calls).toEqual([]);
+    },
+  );
+
+  it("Given the database refuses an answer, when the API turns it into a 404, then the log line names the database's no, so a broken grant does not look like a gone offer", async () => {
+    const lines: string[] = [];
+    const { call } = setup({ lines });
+
+    await call("POST", `/v1/jobs/${REFUSED_JOB}/accept`, "ann", inBusiness);
+    await call("POST", `/v1/jobs/${NO_OFFER_JOB}/accept`, "ann", inBusiness);
+
+    const [refused, gone] = lines
+      .map((line) => JSON.parse(line))
+      .filter((line) => line.message === "expected error");
+    expect(refused).toMatchObject({ code: "not_found", causeCode: "42501" });
+    expect(gone).toMatchObject({ code: "not_found" });
+    expect(gone).not.toHaveProperty("causeCode");
   });
 });
 

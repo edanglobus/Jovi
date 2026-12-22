@@ -68,13 +68,16 @@ function toHttpError(error: DispatchError): Error {
   }
 }
 
-/** The database's live check said no (removed since the token): same as no offer. */
+/**
+ * The database's live check said no (removed since the token): same as no offer. The cause puts
+ * its code in the log, so a broken grant (42501 too) does not look like a gone offer.
+ */
 async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof AppError && error.code === "permission_denied") {
-      throw notFound("not_found", "Not found");
+      throw notFound("not_found", "Not found", error.cause ?? error);
     }
     throw error;
   }
