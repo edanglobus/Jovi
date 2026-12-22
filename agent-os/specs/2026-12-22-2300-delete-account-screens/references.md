@@ -6,5 +6,6 @@
   phone `apps/mobile/src/features/auth/sign-out.ts`
 - Unsent work: `apps/mobile/src/features/shell/sign-out-warning.ts`,
   `apps/mobile/src/features/tech-job/close-outbox.ts`, spec `../2026-12-18-2000-sign-out-warning/`
+- Sweep at start and session end to copy: `apps/mobile/src/features/my-schedule/hooks/phone-reads.ts`
 - Export: `apps/mobile/src/features/history/hooks/use-export.ts`, `apps/web/src/features/insights/hooks/use-export.ts`
 - Edan's answers: issue #623

@@ -19,25 +19,32 @@ Routes used: `getMyLogin`, `getAccountDeletion`, `requestAccountDeletionCode`, `
 
 ## The flow, same on both
 
-1. **Check** (`getAccountDeletion`, read fresh at each open). Says what is erased, which business closes,
-   and that money lines stay as "Removed person". Something open: the open balances come first, then
-   started jobs, and there is no DELETE field or button
+1. **Check** (`getAccountDeletion`, read fresh at each open). Says what is erased, and that money lines
+   stay as "Removed person". A business that closes: its techs lose access, and its jobs, customers and
+   money records are kept, not erased, and no one can open them. Nothing open: "$0.00 open in Bright
+   Home", one line per business. Something open: the open balances come first, then started jobs, and
+   there is no DELETE field or button
 2. **Type DELETE**, press "Delete my account": this emails the code. A line under the field says so
-3. **Code**: "Sent to {email}", 6 digits, resend after 30 s, "Delete my account" again
-4. **200**: the phone wipes the person's saved actions; then the app logs out. Welcome or log in shows
+3. **Code**: "Sent to {email}", 6 digits, resend after 30 s, "Delete my account" again. The press reads
+   step 1 again first: a new `closes` or a new block goes back to step 1 and sends nothing
+4. **200**: the phone wipes the person's saved work; then the app logs out. Welcome or log in shows
 
-| Answer                                    | Screen                                                      |
-| ----------------------------------------- | ----------------------------------------------------------- |
-| send: 429 `resend_too_soon`               | Code step: a code went out under 30 s ago                   |
-| send: 429 `rate_limited`                  | Stays, "Too many codes. Try again later."                   |
-| send: 503, 409 `no_login_email`           | Stays, says that no code could be sent                      |
-| delete: 422 `code_invalid`                | Digits emptied, "That code didn't work. Ask for a new one." |
-| delete: 429 `rate_limited`                | "Too many tries. Wait a few minutes, then try again."       |
-| delete: 409 `open_balance`, `started_job` | Back to step 1, read again, what blocks shows               |
-| offline, 5xx, no answer                   | Digits kept, Try again sends the same code                  |
+| Answer                                    | Screen                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| send: 429 `resend_too_soon`               | Code step: a code went out under 30 s ago                           |
+| send: 429 `rate_limited`                  | Stays, "Too many codes. Try again later."                           |
+| send: 5xx, offline                        | Stays, says that no code could be sent                              |
+| send or delete: 409 `no_login_email`      | "This account has no login email. If you just deleted it, log out." |
+| delete: 422 `code_invalid`                | Digits emptied, "That code didn't work. Ask for a new one."         |
+| delete: 429 `rate_limited`                | "Too many tries. Wait a few minutes, then try again."               |
+| delete: 409 `open_balance`, `started_job` | Back to step 1, read again, what blocks shows                       |
+| delete: sent, no answer or 5xx            | "We don't know yet if your account was deleted", Try again is main  |
+| any: 401, `session_ended`                 | The flow stops; the session's own end shows log in                  |
 
 The API gives one `code_invalid` for wrong, expired, replaced and out of tries, so the words fit all.
-A repeat after a lost answer is safe: the API answers the first delete again.
+A repeat after a lost answer is safe: the API answers the first delete again. While we don't know, resend
+is off (a new code would kill the one that Try again sends). The digits are gone after a reopen; then the
+code request tells: a deleted account has no login email.
 
 ## Log out after the delete (web)
 
@@ -53,8 +60,37 @@ A repeat after a lost answer is safe: the API answers the first delete again.
 ## Unsent work (phone)
 
 Saved moves, closes and photos can't be sent once the account is gone, and a close is money. While
-some wait, step 1 names them with "Keep my account" and "Delete and drop them". They are dropped only
-after the 200, so a refusal loses nothing. After the 200 the refused rows and kept photos go too.
+some wait, step 1 names them with "Keep my account" and "Delete and drop them". Refused ones are named
+too, as "not accepted": they go as well. They are dropped only after the 200, so a refusal loses nothing.
+A list that can't be read now (locked keychain, no source) stops with Try again. A broken list reads as
+empty today (`parseList`): here it is named and can be dropped, or its owner could never delete.
+
+## Whose answer is it (phone)
+
+The phone's `api` has no run guard like the web's. So the flow keeps the user id and the unsent source of
+who opened it. Before each send, after each answer, and between wipe and log out it stops if `sessionStore`
+holds someone else or no one. A late 200 may still write that person's own mark, nothing else.
+`wipe(userId)` always takes the id, never "who is signed in".
+
+## The mark (phone)
+
+One device storage key, `jovi.accountDelete`: a list of `{ userId, state, sentAt, leftAt }`, no email or
+code. It says that a wipe may be owed after a lost answer, a crash or a failed wipe.
+
+- **"sent"**, saved before the call. We don't know if the delete ran
+- **"deleted"**, after a 200, or a code request answering `no_login_email` while "sent". The wipe is owed
+  now and at each app start until it worked. Then the mark goes
+- 409 and 422 say that the account is alive: the mark goes. A code request answering 202 too: it also
+  replaces the code of the lost send
+- 401, 429 and other 4xx come before the delete looks at the account, so they prove nothing: the mark goes
+  back to what it was before that send
+- **The session ends while "sent"**: no wipe yet. The person did pick "Delete and drop them", but a delete
+  that never landed must not cost them a close. The list is kept per person, so no one else sees or sends
+  it. If the same person logs in again, the account is alive: the mark goes and the closes are sent. If
+  not, the first app start 7 days after the session ended wipes it
+- The wipe removes both saved lists (`QUEUE_KEY_PREFIX`, `OUTBOX_KEY_PREFIX`), the person's whole kept photo
+  folder and their export folder in the cache. It goes through the live queue if there is one, or a round
+  still running would write the list back. Over 5 s it no longer holds the log out; the mark stays
 
 ## Decisions (autopilot)
 
@@ -64,9 +100,14 @@ after the 200, so a refusal loses nothing. After the 200 the refused rows and ke
 - **Name and Password rows**: `getMyLogin` has no name, so no Name row. The web has no change password
   screen, so no Password row there. The phone keeps Username
 - **Export is offered, never required** (#623). It is the jobs Excel with their money, all businesses,
-  so the row says "jobs and their money", not "customers and history"
+  so the row says "jobs, with customers and money"
 - **Over 2,000 jobs**: queued per business where the person has `export.run`, and the screen says to wait
-  for the notice first, as the file can't be opened after the delete. Without `export.run`: History, by month
+  for the notice first, as the file can't be opened after the delete. A business without `export.run` is
+  named as not included; with none: History, by month. Each queued export keeps its id for Try again
+- **`permission_denied`** refuses the whole file and names no business: the screen names those where the
+  person sees all jobs but has no `export.run` (from the token, display only)
+- **A lost answer and the session's end**: saved closes are kept 7 days, not wiped at once (The mark)
+- **"$0.00 open"** shows only when nothing blocks: the read hides the balance of a business the person left
 - **DELETE** counts in any case, spaces around it ignored
 - **Nothing is saved or logged**: digits and email stay in memory, never in a URL or log
 - **A person with no business** sees what is erased and no business lines
@@ -85,12 +126,17 @@ after the 200, so a refusal loses nothing. After the 200 the refused rows and ke
   `routes/settings-account.tsx`. `downloadFile` moves from `features/insights` to `features/ui`
 - Phone `features/me`: `screens/DeleteAccountScreen.tsx`, `components/YourDataCard.tsx`,
   `hooks/use-delete-account.ts`, `hooks/use-my-data.ts`, `delete-account.ts`; `app/delete-account.tsx`,
-  one line in `app/_layout.tsx`. `features/shell` exports the unsent source and its words, which gains
-  `wipe()`; `features/tech-job` fills it
+  one line in `app/_layout.tsx`. `features/shell` exports the unsent source and its words; the
+  source also names refused and broken lists. New `features/shell/account-wipe.ts`: the mark, the sweep at
+  app start and session end, and `onAccountWipe(step)`. `features/tech-job` adds its `wipe(userId)` at
+  module load, as `phone-reads.ts` does. `features/photos` gains "remove this person's kept folder".
+  `shell/share-device.ts` writes "Download my data" to a cache folder per person and can remove it
 
 ## Touches
 
 `apps/web/src/features/settings`, `apps/web/src/features/ui`, `apps/web/src/features/insights` (one file
 moved, one import), `apps/web/src/routes`, `apps/web/src/router.ts`, `apps/mobile/src/features/me`,
-`apps/mobile/src/features/shell`, `apps/mobile/src/features/tech-job` (saved actions),
+`apps/mobile/src/features/shell` (the mark, app start sweep, share file),
+`apps/mobile/src/features/tech-job` (saved actions storage), `apps/mobile/src/features/photos` (kept folder),
 `apps/mobile/src/app`, `packages/shared/src/auth`, `i18n/en.ts` of both apps. No tables.
+Phone storage: new key `jovi.accountDelete`; the saved actions keys are removed, their shape stays.
