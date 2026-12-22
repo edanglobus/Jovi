@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, endWebSession, exportJobs, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, previewInvite, readNotification, refreshWebSession, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, previewInvite, readNotification, refreshWebSession, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -157,10 +157,13 @@ describe("the routes of the API", () => {
       // Sign up and forgot password (B132): before login, the emailed code and limits guard them.
       "confirmPasswordReset",
       "createBusiness",
+      // Delete my account (B323): the caller's own account across their businesses.
+      "deleteMyAccount",
       // Web stay logged in (B118): the HttpOnly cookie proves the person, no business involved.
       "endWebSession",
       // Reads through searchJobs (B27), with the same checks.
       "exportJobs",
+      "getAccountDeletion",
       // The tech's own jobs across businesses (B138): jobs.my_schedule keeps only theirs.
       "getMyLogin",
       "getMySchedule",
