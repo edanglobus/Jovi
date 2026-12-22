@@ -13,5 +13,8 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules, frame ids and struc
 | `jobs-table-job-open.png`     | 327:3255 | A job open beside the list                                                                    |
 | `jobs-table-small-screen.png` | 327:3868 | The same list under 900 px                                                                    |
 
+`ux-review/` has the approved Today, Job, Close, New job and Money screens. They win over the same
+screens in `screens-ledger.png`.
+
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
 runs, older folders here still show the v3 look; B355 re-exports everything with `design-sync`.
