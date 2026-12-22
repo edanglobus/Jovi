@@ -40,6 +40,6 @@ api = {
 
 backup = {
   # The tag is the hash of the image's source files: node scripts/backup/image.mjs --write
-  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-46024f51620f07d6"
+  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-b810fb561fc4ef37"
   code_repository = "https://github.com/edanglobus/Jovi.git"
 }

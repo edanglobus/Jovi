@@ -47,6 +47,14 @@ insert into support.feedback (business_id, user_id, text, device, screen, app_ve
   values ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a2', 'Ray says hi', 'Ray phone', 'help', '1');`;
 const personalColumns =
   "select table_name || '|' || column_name from audit.columns where personal and table_name <> 'identity.businesses' and column_name not like 'business\\_%'";
+// Check rules of tables with personal columns that do not read one of those columns.
+const keptChecks = `
+  select conrelid::regclass || '.' || conname from pg_constraint r
+   where contype = 'c' and conrelid in (select table_name::regclass from audit.columns where personal)
+     and not exists (select from audit.columns c join pg_attribute a
+                         on a.attrelid = c.table_name::regclass and a.attname = c.column_name
+                      where c.personal and a.attrelid = r.conrelid and a.attnum = any (r.conkey))
+   order by 1`;
 
 let gcs;
 /** Runs db.mjs like the job does. Async: the fake Google server lives in this process. */
@@ -229,6 +237,8 @@ describe("database backup end to end", () => {
       );
     assert.ok(counts.length > 30);
     assert.equal(psql(copy, counts.join(" union all ")), "");
+    // Only checks on an emptied column may go; amount and status checks stay.
+    assert.equal(psql(copy, keptChecks), psql(source, keptChecks));
     assert.deepEqual(manifestOf(monthly).ledger, manifestOf(daily).ledger);
     assert.equal(manifestOf(monthly).tables["jobs.jobs"], manifestOf(daily).tables["jobs.jobs"]);
   });

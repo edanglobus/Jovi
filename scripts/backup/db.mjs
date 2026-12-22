@@ -40,7 +40,7 @@ const BUSINESS_DATA = `(c.table_name = 'identity.businesses'
 // Two steps, on the throwaway copy only. First the erase the app itself uses. It leaves things an
 // erase in the app may keep (people who left, unused invites, append-only reasons), so then every
 // column marked personal in audit.columns is emptied: a new one is covered the day it is marked.
-// Checks and "not null" on those tables go, or an empty value would be refused.
+// Checks and "not null" on those columns go, or an empty value would be refused.
 const ERASE_EVERYONE = `
 begin;
 insert into platform.erased_customers (business_id, customer_id, erased_at)
@@ -57,8 +57,10 @@ declare
   rule record;
 begin
   for rule in select distinct conrelid::regclass as tab, conname
-             from pg_constraint join audit.columns c on conrelid = c.table_name::regclass
-            where contype = 'c' and c.personal and not ${BUSINESS_DATA} loop
+             from pg_constraint
+             join audit.columns c on conrelid = c.table_name::regclass
+             join pg_attribute a on a.attrelid = conrelid and a.attname = c.column_name
+            where contype = 'c' and a.attnum = any (conkey) and c.personal and not ${BUSINESS_DATA} loop
     execute format('alter table %s drop constraint %I', rule.tab, rule.conname);
   end loop;
   for personal in select * from audit.columns c where c.personal and not ${BUSINESS_DATA} loop
