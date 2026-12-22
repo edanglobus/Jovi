@@ -88,9 +88,10 @@ jobs:
             exit 1
           }
       # To latest, not to a named revision: Terraform config changes must keep going live by themselves.
+      # The test url is not needed any more, so it closes.
       - name: Switch traffic to the new version
         run: |
-          gcloud run services update-traffic jovi-api --project="$PROJECT" --region="$REGION" --to-latest --quiet
+          gcloud run services update-traffic jovi-api --project="$PROJECT" --region="$REGION" --to-latest --remove-tags=next --quiet
           url=$(gcloud run services describe jovi-api --project="$PROJECT" --region="$REGION" --format='value(status.url)')
           curl -fsS --retry 5 --retry-all-errors --max-time 30 "$url/health" || {
             echo "::error::$url/health did not answer. Roll back: run Deploy by hand with the previous commit."
