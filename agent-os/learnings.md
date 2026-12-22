@@ -887,3 +887,15 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [ui] Table cells are content-box without preflight: `w-12 ps-4` is 64 px wide -> size the checkbox column by its content (`w-6`)
 - 2026-12-22 [ui] Locally 4 phone stories fail visual on a clean branch (anti-aliasing) while desktop `web-*` pass -> judge only the stories you changed
 - 2026-12-22 [ci] `supabase/tests/erase_member.sql` test 22 (audit rows hold no personal value) failed once on a docs-only PR (#621) and passed on re-run; `apps/web` `job-types.dom.test.tsx` (setup step 1 Continue) hit its 5 s timeout three times in one run -> both are flaky: find the random value or the slow step, don't just re-run
+- 2026-12-22 [docs] Biome formats markdown task lists differently from prettier (continuation indent) -> format spec .md files with `pnpm biome check --write`, not prettier
+- 2026-12-22 [api] `platform.claim_idempotency_key` raises 42501 for a caller removed after their token was issued, so idempotent routes answered 403 not 404 -> estimates repo maps a 42501 raised before the claim succeeds to not_found; other idempotent routes (close) still answer 403 there
+- 2026-12-22 [db] a row-returning plpgsql helper (`returns jobs.jobs`, `return null` when refused) keeps definer checks in one place; read the composite with `(f(...)).id is null`
+- 2026-12-22 [docs] a wider cell in a markdown table makes Biome re-pad the whole table (pre-push fails) -> put new facts in a line under the table
+- 2026-12-22 [db] a versioned document whose approval writes the parent (v1 approved while a v2 draft exists) can be approved twice -> under the parent's lock, refuse send, edit, revise and decide once any version is approved
+- 2026-12-22 [db] erase lists every personal column, child free text too (estimate line text), not only the parent's note -> when a table marks a column personal in audit.columns, the erase must clear it, with a pgTAP line
+- 2026-12-22 [db] SQL that casts jsonb input (`(l ->> 'quantity')::bigint`) answers 22P02/22003 as a 500 -> check jsonb_typeof and ranges in a CASE first and raise 22023
+- 2026-12-22 [db] no SQL helper exists for the tech 24 h customer-detail window (TECH_CONTACT_HOURS); it is inlined per function -> `jobs.estimate_note_shown` is one; a shared helper is a candidate refactor
+- 2026-12-22 [api] a new `noBusinessCheck` route fails `record-checks.test.ts` (named allow-list), not the route tests -> add the route id with a reason there in the same commit as the route
+- 2026-12-22 [db] in a plpgsql function whose parameter has a column's name (`token`), `on conflict (token)` risks an ambiguous name -> use `on conflict on constraint <name>`
+- 2026-12-22 [api] Expo answers 200 even when a ticket fails; reading only `DeviceNotRegistered` swallowed other ticket errors -> check every ticket (and the ticket count), forget gone tokens first, then throw without the ticket message
+- 2026-12-22 [db] a no-caller definer function granted to `jovi_api` is reachable from `asCaller` too -> refuse when `auth.uid()` is not null and test it as `jovi_api` with claims (now in `rls.md`)
