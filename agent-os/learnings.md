@@ -953,3 +953,32 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [database] (#679) calling `ledger.balances` from the home read cost 500 ms at 100k jobs -> a read on every home load gets one grouped query, and an EXPLAIN at 100k jobs before the review
 - 2026-12-22 [specs] (#665) a spec said "approved by Edan" where the source said "the coordinator's go ahead" -> copy the approval line from the source's `tasks.md`, never from the brief
 - 2026-12-22 [web] (#694) the shell was only checked at desktop widths, and Edan found it squeezed on an iPhone; one 420 px drawer also ran off the screen because the page behind it was wider -> open a new page at 390 px and check `document.documentElement.scrollWidth` equals the window's width
+- 2026-12-22 [ui] (#681) a border on a sticky header in a `border-collapse` table can scroll away with the rows, and a white header then has no line -> draw the line as an inset shadow on the header cells
+- 2026-12-22 [ui] (#681) React sends clicks inside a portal (a row's menu) to the row's `onClick` too -> check `currentTarget.contains(target)` before a row click does anything
+- 2026-12-22 [ui] (#681) a web `Button` with `disabled` has `pointer-events-none`, so a click on it lands on the clickable row behind it -> a clickable parent gives disabled controls their pointer events back, checked in a real browser
+- 2026-12-22 [ui] (#681) a scroll box with a sticky header hides the focused row on Shift+Tab -> `scroll-pt-*` as high as the header
+- 2026-12-22 [web] (#682) a Playwright route `**/auth/web-session**` also caught Vite's own `web-session.ts`, so the page stayed blank -> match API routes with the origin and path from the root
+- 2026-12-22 [web] (#682) the installed Chromium is older than the repo's Playwright wants -> pass `executablePath: "/opt/pw-browsers/chromium_headless_shell"` in a cloud session
+- 2026-12-22 [web] (#683) a 200 character value in a label and value row squeezed its label to a sliver -> `overflowWrap: "anywhere"` on the value, `flexShrink: 0` and a `maxWidth` on the label
+- 2026-12-22 [ui] (#684) the v4 theme has no breakpoints (`sm:`, `md:` make no CSS) and the open side menu takes 264 px, so a card can be narrow in a wide window -> fold with `@container` and `@min-[…px]:`, and look at 900 px too
+- 2026-12-22 [web] (#684) a page that opens something from the URL acted on TanStack's held data (`isPending` is false while an old answer is read again) -> wait for `fetchStatus === "idle"` and `isFetchedAfterMount` (`!isFetching` is not enough: it is also true while a read is paused, offline or with the tab hidden before a retry); test with a seeded cache, a held answer, offline then online, and a hidden tab
+- 2026-12-22 [web] (#684) the calendar answers `''` for an erased person, the board `null` -> use `personName`, which takes both; fakes must copy the real empty name
+- 2026-12-22 [web-tests] (#685) a timed-out DOM test runs on, and its open React `act` overlapping the next test's stops every later page from drawing -> let afterEach wait for the running step and start no new one after the test's `signal` aborts (`step()` in `job-type-tech-share.dom.test.tsx`)
+- 2026-12-22 [web-tests] (#685) React's `act` returns a bare thenable without `.catch` -> wrap it in `Promise.resolve()` before chaining
+- 2026-12-22 [web] (#686) the table's sticky labels (`z-10`) showed over the job drawer, which has no z-index -> `isolate` a box whose children use a z-index, and look at the page with the drawer open
+- 2026-12-22 [ui] (#686) `truncate` in a table cell cuts nothing: the long text widens its column -> give the cell a `max-width` (`width` or `minWidth` of the column)
+- 2026-12-22 [web] (#686) a page that moves to another route also breaks whole-app tests with their own fake API (`session-end.dom.test.tsx`) -> search `apps/web/src` for the old path in the red step
+- 2026-12-22 [web] (#686) rendering the same React element again does nothing, so a test's "render again" helper never showed the new business -> `cloneElement` it
+- 2026-12-22 [ui] (#686) `test:visual` reuses whatever answers on port 6007, so with several builders it tested another clone's Storybook -> run it on your own port
+- 2026-12-22 [web] (#686) a mutation's callback saw the job of the render that sent it, so A's late answer acted on job B's list -> compare what was sent with a ref of what is open now
+- 2026-12-22 [web] (#686) `searchJobsTable` lists the days ahead before earlier days -> to page back in time, keep `to`
+- 2026-12-22 [web] (#687) supabase-js turns a 403 `session_not_found` into `AuthSessionMissingError` with status 400 -> count it as "already ended", or a log out retry fails forever
+- 2026-12-22 [web] (#687) supabase-js `setSession` waits for its start up, so a hung refresh of the last person holds the next log in -> put a time limit on its refresh and log out calls
+- 2026-12-22 [testing] (#687) a fake `window` with no `location` made supabase-js start up fail early, so a "waits for start up" test passed without the code -> give the fake a location, and take the fix out once to see the test fail
+- 2026-12-22 [ui] (#688, #698) a test that loads the whole `@jovi/ui` door after `vi.resetModules()` passed alone and hit the 5 s limit under `pnpm verify` -> import the door at the top of the file, not in the test
+- 2026-12-22 [lint] (#688) in a Biome grit rule, `$value <: contains JsObjectExpression()` also flags `style={[styles.x, { color }]}` (28 hits, not 6) -> match `style={$value}` with `$value <: JsObjectExpression()` for a direct object only
+- 2026-12-22 [deps] (#688) `packages/ui` and `apps/mobile` install two copies of `expo` on disk (react-dom 19.3.0 and 19.3.1), though the bundle holds one -> count copies in the export's source map, not in `node_modules`
+- 2026-12-22 [ui] (#698) Storybook loads both stylesheets, and a phone `px-4` that came later beat the web's `@min-[400px]:px-6` -> load the phone's sheet first, and run every web story when phone classes are added
+- 2026-12-22 [mobile] (#698) the same commit exports a bundle about 1 MB bigger on another machine -> for a size limit, export the old commit on the same machine too
+- 2026-12-22 [ci] the `visual` job hung 20 minutes on "Install Chromium" (#686) -> look at the job's steps, cancel that run and re-run its failed jobs, don't wait
+- 2026-12-22 [agents] a security review of the design before any code found 12 faults in the session order spec (#687) -> for auth, session and money items run `security-reviewer` on the spec, not only on the code
