@@ -127,8 +127,9 @@ variable "api" {
 variable "backup" {
   description = "Off-site backup settings."
   type = object({
-    lock_retention = optional(bool, false)
-    image          = optional(string, "")
+    lock_retention  = optional(bool, false)
+    image           = optional(string, "") # tag from `node scripts/backup/image.mjs --write`
+    code_repository = optional(string, "") # one env only: there is one repository
   })
   default = {}
 }
