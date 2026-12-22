@@ -63,13 +63,6 @@ own backlog row, B393 (owner Log out button on the web).
   cookie is not ended. The first refresh of a page open follows the same rule: log in already shows
   while it is out, so someone can log in before it answers. Any accepted log in, box on or off,
   replaces what the cookie gave
-- `cookie-calls.ts`: dropping a late answer in the page is not enough, the browser still takes its
-  `Set-Cookie`. So every call that changes the cookie (start, refresh, log out) is counted until it
-  lands, also after a new run began. A remembered log in shows the person at once, but hands them to
-  the cookie only when the older calls have landed. With none on the way there is no wait. The limit
-  is 3 s; then the log in stays in this tab only, as when the hand over fails. A log out during the
-  hand over drops it, and ends the cookie if it was already made. Aborting the old call was not
-  chosen: nothing shows that the browser then ignores its cookie
 - `features/new-job/draft-store.ts`: the draft holds a customer's name, phone and address. Key
   becomes `jovi.newJob.<userId>.<businessId>`, and `clearDrafts(storage)` removes every
   `jovi.newJob.` key on end (wired in `session-end.tsx`). Both are needed: a session that dies while
@@ -100,10 +93,26 @@ and the server's log out checks whose cookie it ends.
   `session_ended` though it may have been saved
 - **Log out in a stale tab**: it ends the session of whoever's cookie the browser holds, so A's old
   tab can log B out
-- **A late cookie answer this page can't see**: one asked by another tab, or by this tab before a
-  reload, can still land after B's and replace or clear B's cookie. Only the server can close that
-- **After the 3 s limit**: B is safe in this tab, but the late answer still leaves A's cookie in the
-  browser if A never logged out, as after any log in with the box off
+
+The order of cookie calls in one tab is backlog row B396. The fault is older than B390.
+
+- **The fault**: with "stay logged in" on, a refresh or log out answer of A that lands after B's
+  `start` replaces or clears B's cookie. The page drops the answer, but the browser still takes its
+  `Set-Cookie`. So the tab can turn into A, or lose B's session, at the next refresh or reload
+- **Tried here and taken out**: commit 41e41a5d (PR #659) let `start` wait up to 3 s for older cookie
+  calls, then kept the log in tab-only. It brought a new fault: a late tab-only log out called
+  `moveToTab` and released the next person's hold
+
+What B396 has to know:
+
+- Aborting the old call is unproven: nothing shows that the browser then ignores its cookie
+- Waiting before `start` with a 3 s limit is not enough alone: after the limit, a late cookie
+  survives a log out
+- A log out must end the cookie also when the tab is tab-only
+- A log out answer may only touch the session it was asked for. That goes for `signOut` in
+  `packages/shared/src/auth/session.ts` too: it runs `set(null)` even if someone else has logged in
+  since
+- Test with a last-write-wins cookie jar, then a refresh and a reload
 
 The owner Log out button on the web is backlog row B393.
 

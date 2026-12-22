@@ -30,11 +30,6 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 - [ ] Given owner A's refresh after a 401 is on its way, when A logs out and in again before it answers ended, then A's new session stays [B390]
 - [ ] Given a page open whose first refresh is on its way with owner A's cookie, when owner B logs in before it answers, then B stays signed in (box on or off) [B390]
 - [ ] Given owner A's first refresh answers while owner B's log in is on its way, when B's log in with the box off is accepted, then the tab is B's [B390]
-- [ ] Given owner A's refresh is on its way, when A logs out, B logs in remembered and A's answer (a new token, or ended) lands late, then the cookie is B's, also after a refresh and a reload [B390]
-- [ ] Given owner A's session is ending on the server (Log out, or a 401 whose refresh answered ended), when B logs in remembered before it answers, then B stays signed in and keeps the cookie [B390]
-- [ ] Given owner A's Log out is on its way, when B logs in with the box off before it answers, then B stays signed in [B390]
-- [ ] Given owner A's refresh never answers, when B logs in remembered, then the log in ends within 3 s, tab-only, and A's answer after it changes nothing for B [B390]
-- [ ] Given B's remembered log in waits for A's refresh or is on its way to the cookie, when B logs out first, then B is not signed back in and no cookie of B is left [B390]
 
 ## New job draft
 
@@ -56,7 +51,7 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
   - The cost of those events now that they end A's run: A's New job draft is wiped, the open form
     closes, and a write on its way answers `session_ended` though it may have been saved
   - A log out in a stale tab ends the session of whoever's cookie the browser holds, not only A's
-  - A cookie answer asked by another tab, or by this tab before a reload, can still replace or clear
-    B's cookie when it lands late
+- The order of cookie calls in one tab: B396. Until then, with "stay logged in" on, a refresh or log
+  out answer that lands after the next person's log in can replace or clear their cookie
 - The server side of log out, and log out on every device (B44)
 - The phone app, and one shared helper for both apps

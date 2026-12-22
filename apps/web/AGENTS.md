@@ -22,8 +22,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
   code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
-  B118; a new log in waits up to 3 s for older calls that set the cookie, `cookie-calls.ts`, B390;
-  the Vite dev server forwards that path to the API), the device id sent with each log in
+  B118; the Vite dev server forwards that path to the API), the device id sent with each log in
   (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
