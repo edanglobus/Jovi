@@ -78,6 +78,14 @@ describe("come back rate", () => {
     expect([jobTypesTitle(rows), techsTitle(rows)]).toEqual([null, null]);
   });
 
+  it("given first jobs closed with no tech only, then the tech title is null when nobody came back and `not_enough_jobs` when someone did", () => {
+    const noTech = { id: null, name: null, firstJobs: 5 };
+
+    const titles = [0, 2].map((cameBack) => techsTitle(comeBackRows([{ ...noTech, cameBack }])));
+
+    expect(titles).toEqual([null, { kind: "not_enough_jobs" }]);
+  });
+
   it("given one tech with first jobs, then the title says `one_tech`", () => {
     const title = techsTitle(comeBackRows([row("dani", 1, 5)]));
 

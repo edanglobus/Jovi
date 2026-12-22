@@ -50,12 +50,12 @@ insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes)
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, deleted_at, replaced_by) values
   (pg_temp.id('rold'), pg_temp.id('r'), 'rekey', 'Old rekey', 'key', 30, now(), pg_temp.id('rrekey'));
 
--- A customer of a business, made on first use.
+-- A customer of a business, made on first use. The same name has the same phone in every business.
 create function pg_temp.cust(b text, who text) returns uuid language plpgsql as $$
 begin
   insert into customers.customers (id, business_id, phone, name, last_address)
   values (pg_temp.id(b || who), pg_temp.id(b),
-          '+1556' || lpad((abs(hashtext(b || who)) % 10000000)::text, 7, '0'), who, '1 Main St')
+          '+1556' || lpad((abs(hashtext(who)) % 10000000)::text, 7, '0'), who, '1 Main St')
   on conflict do nothing;
   return pg_temp.id(b || who);
 end
@@ -117,7 +117,7 @@ select pg_temp.done('a', 'late', '2026-12-01 04:00Z');
 select pg_temp.open('a', 'pat', '2026-12-28 15:00Z', 20000);
 select pg_temp.open('a', 'cora', '2026-12-29 15:00Z');
 select pg_temp.open('a', 'fresh', '2026-12-30 15:00Z', 9000);
--- The same person had a job in business r before.
+-- The same person, by phone, had a job in business r before.
 select pg_temp.done('r', 'cal', '2026-05-01 16:00Z');
 
 -- Business r, first jobs of July to September.
@@ -315,17 +315,19 @@ select ok(coalesce(pg_temp.runs('jovi_api', 'analytics.returning_customers(uuid,
                  from unnest(array['jovi_api', 'authenticated', 'anon', 'service_role']) r,
                       unnest(array['analytics.returning_customers_on(uuid,text,boolean,date)',
                                    'analytics.call_again_on(uuid,date)',
+                                   'analytics.customers_to_call(uuid,date)',
                                    'jobs.done_by_customer(uuid,timestamptz)',
                                    'jobs.booked_in(uuid,timestamptz,timestamptz)',
                                    'jobs.customers_with_open_job(uuid)',
                                    'customers.contacts_of(uuid,uuid[])']) f),
   'given the database, then only `jovi_api` can run `analytics.returning_customers` and `analytics.call_again`, and no role can run the inner functions');
-select ok(count(*) = 4
+select ok(count(*) = 5
           and bool_and(p.prosrc !~* '\m(from|join)\s+(jobs|identity|customers|ledger|dispatch|files|messaging)\.\w+\M(?!\s*\()'),
   'given another module''s schema, then analytics functions call its definer functions and read none of its tables')
   from pg_proc p
  where p.pronamespace = 'analytics'::regnamespace
-   and p.proname in ('returning_customers', 'returning_customers_on', 'call_again', 'call_again_on');
+   and p.proname in ('returning_customers', 'returning_customers_on', 'call_again', 'call_again_on',
+                     'customers_to_call');
 
 create function pg_temp.as_caller(person text) returns void language plpgsql as $$
 begin

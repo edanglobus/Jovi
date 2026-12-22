@@ -82,10 +82,10 @@ const callAgain = {
   ],
 };
 
-function setup(answer: unknown = december, refuse = false) {
+function setup(answer: unknown = december, refuse = false, calls: unknown = callAgain) {
   const db = createFakeDb((sql: string) => {
     if (refuse) throw dbRefused("not allowed");
-    return [{ answer: sql.includes("call_again(") ? callAgain : answer }];
+    return [{ answer: sql.includes("call_again(") ? calls : answer }];
   });
   const app = createApp({
     logger: createLogger("fatal"),
@@ -244,10 +244,13 @@ describe("GET /v1/insights: customers, permissions and privacy", () => {
   });
 
   it("given a person who is not in the business, or was removed after the token, then both answer 404 `not_found`", async () => {
-    const response = await setup({ outcome: "not_found" }).page();
+    const gone = { outcome: "not_found" };
+    const api = setup(gone, false, gone);
 
-    const { error } = (await response.json()) as ApiError;
-    expect([response.status, error.code, error.message]).toEqual([404, "not_found", "Not found"]);
+    for (const response of [await api.page(), await api.list()]) {
+      const { error } = (await response.json()) as ApiError;
+      expect([response.status, error.code, error.message]).toEqual([404, "not_found", "Not found"]);
+    }
   });
 
   it("given `getReturningCustomers`, then it has no phone, email or address; the call again list has the phone and no email or address", async () => {

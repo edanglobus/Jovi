@@ -86,7 +86,7 @@ export function techsTitle(rows: readonly Rated<FirstJobs>[]): Title<Rate["techs
   if (rows.length === 0) return NO_JOBS;
   const techs = rows.flatMap((row) => (row.id === null ? [] : [{ ...row, id: row.id }]));
   const [only] = techs;
-  if (!only) return NOT_ENOUGH_JOBS;
+  if (!only) return bestOf(rows) === null ? null : NOT_ENOUGH_JOBS;
   const best = bestOf(techs);
   if (best === null) return null;
   if (techs.length === 1) return { kind: "one_tech", techId: only.id };

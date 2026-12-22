@@ -131,6 +131,33 @@ describe("customers who come back on a real database", () => {
     expect(newAndReturning.months.at(-1)).toMatchObject({ cameBack: 0, new: 1 });
   });
 
+  it("given a first job in the rate's months and a booked job, then its job type and tech have a row and the booked job is in expected", async () => {
+    const olive = await shop("+15125580105");
+    // 105 days ago is in the rate's 3 months on any day of the month.
+    const jobId = await doneJob(olive, 105);
+    await db.admin`
+      insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, tech_id,
+                             status, scheduled_at, quoted_price_cents)
+      select ${randomUUID()}, business_id, customer_id, job_type_id, address, created_by, tech_id,
+             'accepted', now(), 20000
+        from jobs.jobs where id = ${jobId}`;
+    const [type] = await db.admin`
+      select t.id, t.name from jobs.job_types t
+        join jobs.jobs j on j.job_type_id = t.id where j.id = ${jobId}`;
+
+    const response = await olive.get("/v1/insights/returning-customers");
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { comeBackRate, expected } = (await response.json()) as ReturningCustomers;
+    const once = { firstJobs: 1, cameBack: 0, rateBasisPoints: 0 };
+    expect(comeBackRate.jobTypes.rows).toEqual([
+      { jobTypeId: type?.id, name: type?.name, ...once },
+    ]);
+    expect(comeBackRate.techs.rows).toMatchObject([{ techId: olive.ownerId, ...once }]);
+    // $200 less the 35% a new business pays its techs.
+    expect(expected).toEqual({ keptCents: 13000, jobsAdded: 1, jobsWithoutPrice: 0 });
+  });
+
   it("given a customer with 2 finished jobs and none for 3 months, then they are to call again", async () => {
     const olive = await shop("+15125580104");
     const jobId = await doneJob(olive, 200);

@@ -1,6 +1,6 @@
 # Tasks: customers who come back (B464)
 
-Status: in progress
+Status: done
 Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2030-insights-v4`, slice derived by autopilot)
 
 - [x] 1. Spec; contract `getReturningCustomers` and `listCallAgain` defined and exported, not in `analyticsRoutes` yet
@@ -10,4 +10,4 @@ Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2030-insights-v4`,
 - [x] 5. `domain/came-back.ts`; `overTime` shared with `get-owner-insights.ts`
 - [x] 6. Ports, use cases, repo, routes, wired in `index.ts` and `app.ts`
 - [x] 7. The new doors in `agent-os/product/architecture.md`
-- [ ] 8. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
+- [x] 8. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
