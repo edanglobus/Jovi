@@ -50,7 +50,8 @@ describe("PageHeader", () => {
     expect(page).toMatch(/<h1\b[^>]*>Jobs<\/h1>/);
     expect(page).toContain("All jobs this week");
     expect(page.indexOf("Export")).toBeGreaterThan(page.indexOf("Jobs"));
-    expect(page).toMatch(/justify-content:space-between|margin-inline-start:auto/);
+    // B344: the door's PageHeader puts the actions at the end with a class, not an inline style.
+    expect(page).toMatch(/\bjustify-between\b|\bms-auto\b/);
     expect(page).not.toMatch(/\b(left|right)\b/);
   });
 });

@@ -348,6 +348,26 @@ begin
   end if;
 end
 $$;
+-- messaging.push_tickets (B360): one kept Expo ticket per owner's phone; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.push_tickets') is not null then
+    execute $q$with t as (
+                 insert into messaging.push_tokens (user_id, token)
+                 select m.user_id, 'ExponentPushToken[iso-' || m.business_id || ']'
+                   from identity.memberships m
+                  where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')
+                    and m.user_id in ('00000000-0000-0000-0000-0000000000a1',
+                                      '00000000-0000-0000-0000-0000000000b1')
+                 returning id, token)
+               insert into messaging.push_tickets (id, business_id, token_id)
+               select 'iso-' || substr(t.token, 23, 36), substr(t.token, 23, 36)::uuid, t.id
+                 from t$q$;
+  end if;
+end
+$$;
 -- support.feedback (B327): one feedback per member, the owner's too, so each sees their own row.
 -- Dynamic so a missing table fails its named check below.
 do $$
@@ -722,8 +742,10 @@ select is(
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
+        'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)', 'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
+        'messaging.keep_push_tickets(uuid,jsonb)',
         'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
@@ -737,6 +759,7 @@ select is(
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
+        'messaging.settle_push_tickets(uuid,text[],text[])',
         'messaging.unsubscribe_email(uuid,text)', 'messaging.unsubscribe_target(uuid)',
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',

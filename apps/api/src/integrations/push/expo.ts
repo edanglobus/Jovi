@@ -1,11 +1,13 @@
 // Expo push adapter (B73). Tests pass a fake fetch; nothing here may log a token, title or body.
 import { pushChannelOf } from "@jovi/shared";
+import type { Logger } from "../../platform/logger";
 import {
   type PushDevices,
   type PushFailReason,
   type PushMessage,
   type PushSender,
   PushSendFailed,
+  type PushTicket,
 } from "./port";
 import { categoryWords } from "./words";
 
@@ -16,8 +18,10 @@ interface ExpoOptions {
   accessToken: string;
   devices: PushDevices;
   fetch: typeof globalThis.fetch;
+  logger: Logger;
 }
 
+/** Why a send call failed, from Expo's HTTP status. */
 function reasonFor(status: number): PushFailReason {
   if (status === 400 || status === 413 || status === 422) return "rejected";
   if (status === 401 || status === 403) return "not_allowed";
@@ -43,7 +47,11 @@ function messagesFor(message: PushMessage, tokens: string[]) {
   }));
 }
 
-type Ticket = { status?: unknown; details?: { error?: unknown } } | undefined;
+type Ticket = { status?: unknown; id?: unknown; details?: { error?: unknown } } | undefined;
+
+/** Expo's ticket ids are short; anything else is not kept (the column takes 1 to 100). */
+const goodId = (id: unknown): id is string =>
+  typeof id === "string" && id.length >= 1 && id.length <= 100;
 
 /**
  * Tickets come back in the order sent. DeviceNotRegistered means the phone is gone; any other
@@ -52,17 +60,40 @@ type Ticket = { status?: unknown; details?: { error?: unknown } } | undefined;
 function readTickets(tickets: unknown, tokens: string[]) {
   if (!Array.isArray(tickets)) return undefined;
   const gone: string[] = [];
+  const ok: PushTicket[] = [];
   let failed = false;
   tokens.forEach((token, i) => {
     const ticket = tickets[i] as Ticket;
-    if (ticket?.status === "ok") return;
+    if (ticket?.status === "ok") {
+      if (goodId(ticket.id)) ok.push({ ticketId: ticket.id, token });
+      return;
+    }
     if (ticket?.details?.error === "DeviceNotRegistered") gone.push(token);
     else failed = true;
   });
-  return { gone, failed };
+  return { ok, gone, failed };
 }
 
-export function createExpoPushSender({ accessToken, devices, fetch }: ExpoOptions): PushSender {
+export function createExpoPushSender({
+  accessToken,
+  devices,
+  fetch,
+  logger,
+}: ExpoOptions): PushSender {
+  /** Expo took the push: a throw here would make the queue send it again, so it only logs. */
+  async function keep(notificationId: string, ok: PushTicket[]) {
+    try {
+      await devices.keepTickets(notificationId, ok);
+    } catch (error) {
+      // Only the error's name: its message may hold the tokens.
+      logger.error("push tickets not kept", {
+        notificationId,
+        tickets: ok.length,
+        error: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
+
   return {
     async send(message) {
       const tokens = await devices.tokensOf(message.userId);
@@ -89,7 +120,9 @@ export function createExpoPushSender({ accessToken, devices, fetch }: ExpoOption
       const json = (await answer.json().catch(() => undefined)) as { data?: unknown } | undefined;
       const tickets = readTickets(json?.data, tokens);
       if (!tickets) throw new PushSendFailed("unavailable", answer.status);
-      // Forget first: a gone phone is gone even when another ticket failed.
+      // Keep first: the receipts of what Expo took are read later, whatever else failed.
+      if (tickets.ok.length > 0) await keep(message.notificationId, tickets.ok);
+      // Then forget: a gone phone is gone even when another ticket failed.
       if (tickets.gone.length > 0) await devices.forget(tickets.gone);
       // Not the ticket's message: Expo may echo the token in it.
       if (tickets.failed) throw new PushSendFailed("unavailable");

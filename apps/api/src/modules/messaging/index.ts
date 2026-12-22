@@ -16,6 +16,7 @@ import {
 import { createEmailRepo } from "./adapters/db/email.repo";
 import { createEveningSummaryRepo } from "./adapters/db/evening-summary.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
+import { createPushTicketsRepo } from "./adapters/db/push-receipts.repo";
 import { createPushDevices, createPushTokensRepo } from "./adapters/db/push-tokens.repo";
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
@@ -35,10 +36,12 @@ import {
 import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email";
 import { eveningSummary } from "./application/evening-summary";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
-import type { EmailPort } from "./application/ports";
+import type { EmailPort, PushReceiptsPort } from "./application/ports";
+import { readPushReceipts } from "./application/push-receipts";
 import { registerPushToken, removePushToken } from "./application/push-tokens";
 import {
   eveningSummaryKind,
+  readPushReceiptsKind,
   reviewRequestKind,
   stuckJobAlertKind,
 } from "./application/queue-kinds";
@@ -86,6 +89,8 @@ export interface EmailLinks {
 export function createMessagingModule(deps: {
   db: Db;
   push: PushSender;
+  /** B360: Expo receipts (integrations/push PushReceipts), wrapped by outsideTransaction. */
+  pushReceipts: PushReceiptsPort;
   /** The email port (integrations/email EmailSender), wrapped by outsideTransaction. */
   email: EmailPort;
   logger: Logger;
@@ -104,6 +109,7 @@ export function createMessagingModule(deps: {
   const stuckJobs = createStuckJobRepo(deps.db);
   const summaries = createEveningSummaryRepo(deps.db);
   const pushTokens = createPushTokensRepo(deps.db);
+  const pushTickets = createPushTicketsRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
@@ -138,6 +144,7 @@ export function createMessagingModule(deps: {
     }),
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
     eveningSummary: eveningSummary({ summaries, ...deps }),
+    readPushReceipts: readPushReceipts({ pushTickets, ...deps }),
     receiptPage: receiptPage({
       receipts,
       readToken: (token) => readReceiptToken(secret, token),
@@ -174,5 +181,7 @@ export function messagingQueueHandlers(
     queueHandler(stuckJobAlertKind, messaging.alertStuckJob),
     // Planned hourly by pg_cron (messaging.plan_evening_summaries) for 19:00 business time.
     queueHandler(eveningSummaryKind, messaging.eveningSummary),
+    // Planned every 15 minutes by pg_cron (messaging.plan_push_receipt_reads, B360).
+    queueHandler(readPushReceiptsKind, messaging.readPushReceipts),
   ];
 }

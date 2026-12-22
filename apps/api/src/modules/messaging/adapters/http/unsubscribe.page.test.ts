@@ -307,6 +307,7 @@ describe("prepared email and the fake sender", () => {
     const messaging = createMessagingModule({
       db,
       push: createFakePushSender(),
+      pushReceipts: { read: async () => new Map() },
       email: { send: async () => ({}) },
       logger: recordingLogger().logger,
       errorReporter: createFakeErrorReporter(),

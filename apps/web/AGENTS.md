@@ -50,7 +50,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
-- `src/features/shell/`: `AppShell` (sidebar, toolbar with the bell, content), `NAV_SECTIONS` (one line per section),
+- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom; toolbar with New job and the bell; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
   the drawer: name and main phone (editable), address (read only, one line), the Google review
@@ -158,7 +158,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `moneyKey` and `["jobs"]` again. Logic in `accept.ts`, state in `hooks/use-accept.ts`. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
 - `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
-  `212:10536`), opened by the sidebar's New job button (`AppShell` mounts it only while open) in
+  `212:10536`), opened by the toolbar's New job button (`AppShell` mounts it only while open) in
   the first business with `job.create`. Cards: Customer (Name + Phone with lookup under
   `customer.view`, Email, Address with suggestions from 3 characters and `placeId`), Job (Job type
   `<select>` + Price with the type's range as placeholder, custom fields, When read in the business

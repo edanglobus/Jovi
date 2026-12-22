@@ -21,6 +21,22 @@ export interface PushDevices {
   tokensOf(userId: string): Promise<string[]>;
   /** Expo said these phones are gone (DeviceNotRegistered). */
   forget(tokens: string[]): Promise<void>;
+  /** Expo took these messages (ok tickets); their receipts are read later (B360). */
+  keepTickets(notificationId: string, tickets: PushTicket[]): Promise<void>;
+}
+
+/** An ok Expo ticket and the token it was sent to. Never logged. */
+export interface PushTicket {
+  ticketId: string;
+  token: string;
+}
+
+/** Whether Apple or Google took a push. error is Expo's short code, or "unknown". */
+export type PushReceipt = { ok: true } | { ok: false; error: string };
+
+/** Reads Expo receipts of kept tickets. Ids with no receipt yet are left out. */
+export interface PushReceipts {
+  read(ticketIds: string[]): Promise<Map<string, PushReceipt>>;
 }
 
 export type PushFailReason = "rejected" | "not_allowed" | "unavailable";
