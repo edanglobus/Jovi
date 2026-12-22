@@ -1,0 +1,1175 @@
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api. Route tests on a real database: the money,
+// numbers and frozen copy live in SQL, so a fake repo would only test itself.
+import { randomUUID } from "node:crypto";
+import {
+  type ApiError,
+  type Estimate,
+  type Invoice,
+  MAX_QUOTED_PRICE_CENTS,
+  TECH_CONTACT_HOURS,
+} from "@jovi/shared";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startTestDb, type TestDb } from "../../../../platform/testing";
+
+let db: TestDb;
+// One pool for everyone: a pool per person runs Postgres out of connections in a file this long.
+let pool: ReturnType<TestDb["openDb"]>;
+
+beforeAll(async () => {
+  db = await startTestDb();
+  pool = db.openDb(4);
+}, 60_000);
+
+afterAll(async () => {
+  await db?.stop();
+});
+
+type App = ReturnType<TestDb["app"]>;
+
+interface Person {
+  userId: string;
+  bearer: string;
+  app: App;
+}
+
+let phoneCount = 0;
+const nextPhone = () => `+1512558${String(1000 + phoneCount++).padStart(4, "0")}`;
+
+const call = (who: Person, method: string, path: string, body?: unknown, key?: string) =>
+  who.app.request(path, {
+    method,
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${who.bearer}`,
+      ...(key ? { "idempotency-key": key } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+async function person(): Promise<Person> {
+  const userId = await db.signUp(nextPhone());
+  const { bearer } = await db.tokenFor(userId);
+  return { userId, bearer, app: db.app({ db: pool }) };
+}
+
+async function expectStatus(response: Response, status: number) {
+  expect(response.status, await response.clone().text()).toBe(status);
+  return response;
+}
+
+const shopDetails = {
+  name: "Lone Star Locks",
+  phone: "+15125550100",
+  address: {
+    street: "100 Congress Ave",
+    unit: "Suite 5",
+    city: "Austin",
+    region: "TX",
+    postalCode: "78701",
+    country: "US",
+  },
+};
+
+/** An owner and one tech (Ann) who joined by invite. The business has a phone and an address. */
+async function shop() {
+  const signedUp = await person();
+  const businessId = randomUUID();
+  await expectStatus(
+    await call(signedUp, "POST", "/v1/businesses", {
+      id: businessId,
+      name: shopDetails.name,
+      timeZone: "America/Chicago",
+      tradePack: "locksmith",
+    }),
+    201,
+  );
+  const { address } = shopDetails;
+  await db.admin`
+    update identity.businesses
+       set phone = ${shopDetails.phone}, address_street = ${address.street},
+           address_unit = ${address.unit}, address_city = ${address.city},
+           address_region = ${address.region}, address_postal_code = ${address.postalCode},
+           address_country = ${address.country}
+     where id = ${businessId}`;
+  const owner = { ...signedUp, bearer: (await db.tokenFor(signedUp.userId)).bearer };
+
+  const tech = await person();
+  const [user] = await db.admin`select phone from auth.users where id = ${tech.userId}`;
+  const invite = await expectStatus(
+    await call(owner, "POST", "/v1/invites", { businessId, phone: `+${user?.phone}`, name: "Ann" }),
+    201,
+  );
+  const { token } = (await invite.json()) as { token: string };
+  await expectStatus(await call(tech, "POST", "/v1/invites/join", { token }), 200);
+  const ann = { ...tech, bearer: (await db.tokenFor(tech.userId)).bearer };
+  return { businessId, owner, ann };
+}
+
+type Shop = Awaited<ReturnType<typeof shop>>;
+
+async function newJob(s: Shop, options: { email?: string | null; quotedPriceCents?: number } = {}) {
+  const [type] = await db.admin`
+    select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
+  const customFields = Object.fromEntries(
+    ((type?.fields ?? []) as { key: string; type: string; required: boolean }[])
+      .filter((field) => field.required)
+      .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
+  );
+  const jobId = randomUUID();
+  await expectStatus(
+    await call(s.owner, "POST", "/v1/jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerName: "Carla Customer",
+      address: "1 Main St, Austin",
+      jobTypeId: type?.id,
+      urgent: true,
+      customFields,
+      ...(options.quotedPriceCents ? { quotedPriceCents: options.quotedPriceCents } : {}),
+    }),
+    201,
+  );
+  const email = options.email === undefined ? "carla@example.com" : options.email;
+  await db.admin`
+    update customers.customers set email = ${email}
+     where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  return jobId;
+}
+
+async function assign(s: Shop, jobId: string) {
+  await expectStatus(
+    await call(s.owner, "POST", `/v1/jobs/${jobId}/assign`, {
+      businessId: s.businessId,
+      techId: s.ann.userId,
+      allowOverlap: true,
+    }),
+    200,
+  );
+}
+
+/** Ends the job: Ann closes it done for 20000 in cash, or it is canceled or deleted. */
+async function endJob(s: Shop, jobId: string, end: "done" | "canceled" | "deleted") {
+  if (end === "deleted") {
+    await db.admin`update jobs.jobs set deleted_at = now() where id = ${jobId}`;
+    return;
+  }
+  if (end === "canceled") {
+    const body = { businessId: s.businessId, reason: "Changed mind" };
+    await expectStatus(await call(s.owner, "POST", `/v1/jobs/${jobId}/cancel`, body), 200);
+    return;
+  }
+  await assign(s, jobId);
+  for (const status of ["on_the_way", "arrived"]) {
+    await expectStatus(
+      await call(s.ann, "POST", `/v1/jobs/${jobId}/status`, { businessId: s.businessId, status }),
+      200,
+    );
+  }
+  const body = {
+    businessId: s.businessId,
+    result: "done",
+    amountCents: 20_000,
+    parts: [],
+    paymentMethod: "cash",
+  };
+  await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
+}
+
+const exampleLines = [
+  { text: "Rekey cylinder", quantity: 2, unitCents: 4500 },
+  { text: "Smart lock", quantity: 1, unitCents: 24900 },
+  { text: "Install labor", quantity: 1, unitCents: 9500 },
+];
+const oneLine = (text: string, unitCents: number) => [
+  { text, quantity: 1, unitCents, totalCents: unitCents },
+];
+
+const create = (s: Shop, who: Person, jobId: string, body: object = {}) =>
+  call(
+    who,
+    "POST",
+    `/v1/jobs/${jobId}/invoices`,
+    { businessId: s.businessId, ...body },
+    randomUUID(),
+  );
+const edit = (s: Shop, who: Person, id: string, body: object) =>
+  call(who, "PATCH", `/v1/invoices/${id}`, { businessId: s.businessId, ...body });
+const send = (
+  s: Shop,
+  who: Person,
+  id: string,
+  body: { paymentMethod?: string } = {},
+  key: string = randomUUID(),
+) => call(who, "POST", `/v1/invoices/${id}/send`, { businessId: s.businessId, ...body }, key);
+const revise = (s: Shop, who: Person, id: string) =>
+  call(who, "POST", `/v1/invoices/${id}/revise`, { businessId: s.businessId }, randomUUID());
+const pay = (s: Shop, who: Person, id: string, paymentMethod = "cash") =>
+  call(
+    who,
+    "POST",
+    `/v1/invoices/${id}/pay`,
+    { businessId: s.businessId, paymentMethod },
+    randomUUID(),
+  );
+const read = (s: Shop, who: Person, id: string) =>
+  call(who, "GET", `/v1/invoices/${id}?businessId=${s.businessId}`);
+const readForJob = (s: Shop, who: Person, jobId: string) =>
+  call(who, "GET", `/v1/jobs/${jobId}/invoice?businessId=${s.businessId}`);
+
+async function answer(response: Response, status = 200): Promise<Invoice> {
+  await expectStatus(response, status);
+  return ((await response.json()) as { invoice: Invoice }).invoice;
+}
+
+async function refused(response: Response, status: number, code: string) {
+  await expectStatus(response, status);
+  expect(((await response.json()) as ApiError).error.code).toBe(code);
+}
+
+/** A job with a draft that has the example lines and tax 825. */
+async function draft(s: Shop, body: object = {}) {
+  const jobId = await newJob(s);
+  const invoice = await answer(
+    await create(s, s.owner, jobId, { lines: exampleLines, taxBasisPoints: 825, ...body }),
+    201,
+  );
+  return { jobId, invoice };
+}
+
+async function sent(s: Shop, body: object = {}) {
+  const made = await draft(s, body);
+  return { jobId: made.jobId, invoice: await answer(await send(s, s.owner, made.invoice.id)) };
+}
+
+/** Version 1 sent and a version 2 draft that fixes it. */
+async function revised(s: Shop) {
+  const { jobId, invoice: first } = await sent(s);
+  const second = await answer(await revise(s, s.owner, first.id), 201);
+  return { jobId, first, second };
+}
+
+async function estimateAnswer(response: Response, status = 200): Promise<Estimate> {
+  await expectStatus(response, status);
+  return ((await response.json()) as { estimate: Estimate }).estimate;
+}
+
+const estimateCall = (s: Shop, method: string, path: string, body: object = {}) =>
+  call(s.owner, method, path, { businessId: s.businessId, ...body }, randomUUID());
+
+/** The job's estimate, sent with the example lines and tax 825. Not approved yet. */
+async function sentEstimate(s: Shop, jobId: string) {
+  const made = await estimateAnswer(
+    await estimateCall(s, "POST", `/v1/jobs/${jobId}/estimates`, {
+      lines: exampleLines,
+      taxBasisPoints: 825,
+    }),
+    201,
+  );
+  return estimateAnswer(await estimateCall(s, "POST", `/v1/estimates/${made.id}/send`));
+}
+
+/** An estimate on a spare job moved to this number, so the next one in the business is one up. */
+async function spareEstimateNumbered(s: Shop, number: number) {
+  const made = await estimateAnswer(
+    await estimateCall(s, "POST", `/v1/jobs/${await newJob(s)}/estimates`),
+    201,
+  );
+  await db.admin`update jobs.estimates set number = ${number} where id = ${made.id}`;
+  return number;
+}
+
+const approve = (s: Shop, estimateId: string) =>
+  db.admin`select jobs.decide_estimate(${s.businessId}, ${estimateId}, 'approved')`;
+
+async function approvedEstimate(s: Shop, jobId: string) {
+  const estimate = await sentEstimate(s, jobId);
+  await approve(s, estimate.id);
+  return estimate;
+}
+
+const countFor = async (s: Shop) => {
+  const [row] = await db.admin<{ n: number }[]>`
+    select count(*)::int as n from documents.invoices where business_id = ${s.businessId}`;
+  return row?.n;
+};
+
+const sentEvents = async (s: Shop) => [
+  ...(await db.admin`
+    select business_id, payload from platform.outbox
+     where name = 'InvoiceSent' and business_id = ${s.businessId}`),
+];
+
+const jobTypeName = async (jobId: string) => {
+  const [row] = await db.admin<{ name: string }[]>`
+    select t.name from jobs.job_types t join jobs.jobs j on j.job_type_id = t.id
+     where j.id = ${jobId}`;
+  return row?.name ?? "";
+};
+
+/** The business, the customer and the job get new details after the invoice was made. */
+async function changeDetails(s: Shop, jobId: string) {
+  await db.admin`
+    update identity.businesses
+       set name = 'New Name Locks', phone = '+15125550199', address_street = '9 Oak St',
+           address_unit = null
+     where id = ${s.businessId}`;
+  await db.admin`
+    update customers.customers set name = 'Carla Married', email = 'new@example.com'
+     where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  await db.admin`update jobs.jobs set address = '2 Pine St, Austin' where id = ${jobId}`;
+}
+
+const expectNow = (time: string | null) =>
+  expect(Math.abs(Date.parse(time ?? "") - Date.now())).toBeLessThan(10_000);
+
+describe("invoices: create and read", () => {
+  it('Given an owner and a job, when they create an invoice with lines "Rekey cylinder" 2 x 4500, "Smart lock" 1 x 24900, "Install labor" 1 x 9500 and tax 825, then it answers 201 with status draft, version 1, subtotalCents 43400, taxCents 3581, totalCents 46981, and sentAt, paidAt, paymentMethod and sentTo null', async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+
+    const response = await create(s, s.owner, jobId, { lines: exampleLines, taxBasisPoints: 825 });
+
+    expect(await answer(response, 201)).toMatchObject({
+      businessId: s.businessId,
+      jobId,
+      status: "draft",
+      version: 1,
+      previousVersionId: null,
+      lines: [
+        { text: "Rekey cylinder", quantity: 2, unitCents: 4500, totalCents: 9000 },
+        { text: "Smart lock", quantity: 1, unitCents: 24_900, totalCents: 24_900 },
+        { text: "Install labor", quantity: 1, unitCents: 9500, totalCents: 9500 },
+      ],
+      subtotalCents: 43_400,
+      taxBasisPoints: 825,
+      taxCents: 3581,
+      totalCents: 46_981,
+      sentAt: null,
+      paidAt: null,
+      paymentMethod: null,
+      sentTo: null,
+    });
+  });
+
+  it("Given a business with no invoices, when its first invoice is created, then its number is 1001; the next in that business (another job) is 1002, and another business's first is 1001 too", async () => {
+    const s = await shop();
+    const other = await shop();
+
+    const first = await draft(s);
+    const second = await draft(s);
+    const elsewhere = await draft(other);
+
+    expect([first, second, elsewhere].map((made) => made.invoice.number)).toEqual([
+      1001, 1002, 1001,
+    ]);
+  });
+
+  it("Given two invoices created at once in one business, when both save, then they get two different numbers", async () => {
+    const s = await shop();
+    const jobs = [await newJob(s), await newJob(s)] as const;
+    const again = { ...s.owner, app: db.app({ db: db.openDb(2) }) };
+
+    const answers = await Promise.all([create(s, s.owner, jobs[0]), create(s, again, jobs[1])]);
+
+    const numbers = await Promise.all(answers.map(async (r) => (await answer(r, 201)).number));
+    expect(numbers.sort()).toEqual([1001, 1002]);
+  });
+
+  it("Given a job with an approved estimate E-1007, when an invoice is created with no lines, then it has the estimate's lines and tax and estimateNumber 1007", async () => {
+    const s = await shop();
+    const spare = await spareEstimateNumbered(s, 1006);
+    const jobId = await newJob(s);
+    const estimate = await approvedEstimate(s, jobId);
+
+    const response = await create(s, s.owner, jobId);
+
+    expect([spare, estimate.number]).toEqual([1006, 1007]);
+    expect(await answer(response, 201)).toMatchObject({
+      number: 1001,
+      estimateNumber: 1007,
+      lines: estimate.lines,
+      taxBasisPoints: 825,
+      totalCents: 46_981,
+    });
+  });
+
+  it("Given a job with an approved version 1 and a draft version 2 of its estimate, when an invoice is created with no lines, then it copies version 1", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const first = await sentEstimate(s, jobId);
+    const second = await estimateAnswer(
+      await estimateCall(s, "POST", `/v1/estimates/${first.id}/revise`),
+      201,
+    );
+    await estimateAnswer(
+      await estimateCall(s, "PATCH", `/v1/estimates/${second.id}`, {
+        lines: [{ text: "Cheaper", quantity: 1, unitCents: 100 }],
+        taxBasisPoints: 0,
+      }),
+    );
+    await approve(s, first.id);
+
+    const response = await create(s, s.owner, jobId);
+
+    expect(await answer(response, 201)).toMatchObject({
+      estimateNumber: first.number,
+      lines: first.lines,
+      taxBasisPoints: 825,
+      totalCents: 46_981,
+    });
+  });
+
+  it("Given a job with an approved estimate, when an invoice is created with lines, then it has only those lines, tax 0 and estimateNumber null; with only a tax given, it copies the lines and uses the given tax", async () => {
+    const s = await shop();
+    const withLines = await newJob(s);
+    const withTax = await newJob(s);
+    await approvedEstimate(s, withLines);
+    const copied = await approvedEstimate(s, withTax);
+
+    const own = await create(s, s.owner, withLines, {
+      lines: [{ text: "Deadbolt", quantity: 1, unitCents: 5000 }],
+    });
+    const taxed = await create(s, s.owner, withTax, { taxBasisPoints: 1000 });
+
+    expect(await answer(own, 201)).toMatchObject({
+      lines: oneLine("Deadbolt", 5000),
+      taxBasisPoints: 0,
+      totalCents: 5000,
+      estimateNumber: null,
+    });
+    expect(await answer(taxed, 201)).toMatchObject({
+      lines: copied.lines,
+      taxBasisPoints: 1000,
+      taxCents: 4340,
+      totalCents: 47_740,
+      estimateNumber: copied.number,
+    });
+  });
+
+  it("Given a done job with no approved estimate, when an invoice is created with no lines, then it has one line: the job type's name, quantity 1, the job's amount", async () => {
+    const s = await shop();
+    const jobId = await newJob(s, { quotedPriceCents: 15_000 });
+    await endJob(s, jobId, "done");
+
+    const response = await create(s, s.owner, jobId);
+
+    expect(await answer(response, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(jobId), 20_000),
+      taxBasisPoints: 0,
+      totalCents: 20_000,
+      estimateNumber: null,
+    });
+  });
+
+  it("Given an open job with a quoted price and no approved estimate, when an invoice is created with no lines, then its one line has the quoted price; with no quoted price, lines is empty and totals are 0", async () => {
+    const s = await shop();
+    const quoted = await newJob(s, { quotedPriceCents: 15_000 });
+    // An estimate that is only sent is no agreed price: it is not copied.
+    await sentEstimate(s, quoted);
+    const bare = await newJob(s);
+
+    const priced = await create(s, s.owner, quoted);
+    const empty = await create(s, s.owner, bare);
+
+    expect(await answer(priced, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(quoted), 15_000),
+      totalCents: 15_000,
+      estimateNumber: null,
+    });
+    expect(await answer(empty, 201)).toMatchObject({
+      lines: [],
+      subtotalCents: 0,
+      taxCents: 0,
+      totalCents: 0,
+    });
+  });
+
+  it("Given a job with an approved estimate, when an invoice is created with an empty list of lines, then it is an empty draft: nothing is copied, tax 0 and estimateNumber null", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await approvedEstimate(s, jobId);
+
+    const response = await create(s, s.owner, jobId, { lines: [] });
+
+    expect(await answer(response, 201)).toMatchObject({
+      status: "draft",
+      lines: [],
+      taxBasisPoints: 0,
+      totalCents: 0,
+      estimateNumber: null,
+    });
+  });
+
+  it("Given a job that has an invoice, when another invoice is created for it, then it answers 409 invoice_exists", async () => {
+    const s = await shop();
+    const { jobId } = await draft(s);
+
+    const response = await create(s, s.owner, jobId);
+
+    await refused(response, 409, "invoice_exists");
+    expect(await countFor(s)).toBe(1);
+  });
+
+  it("Given a canceled job, when an invoice is created, edited, sent or revised on it, then it answers 409 job_canceled; a deleted job answers 404", async () => {
+    const s = await shop();
+    const cases = [
+      { end: "canceled", status: 409, code: "job_canceled" },
+      { end: "deleted", status: 404, code: "not_found" },
+    ] as const;
+
+    for (const { end, status, code } of cases) {
+      const drafted = await draft(s);
+      const mailed = await sent(s);
+      const bare = await newJob(s);
+      for (const jobId of [drafted.jobId, mailed.jobId, bare]) await endJob(s, jobId, end);
+
+      const answers = [
+        await create(s, s.owner, bare),
+        await edit(s, s.owner, drafted.invoice.id, { note: "Late" }),
+        await send(s, s.owner, drafted.invoice.id),
+        await revise(s, s.owner, mailed.invoice.id),
+      ];
+
+      for (const response of answers) await refused(response, status, code);
+    }
+  });
+
+  it("Given an invoice, when getJobInvoice is called, then it answers its newest version; a job with no invoice answers 404", async () => {
+    const s = await shop();
+    const { jobId, second } = await revised(s);
+    const bare = await newJob(s);
+
+    const newest = await readForJob(s, s.owner, jobId);
+    const none = await readForJob(s, s.owner, bare);
+
+    expect(await answer(newest)).toEqual(second);
+    await refused(none, 404, "not_found");
+  });
+
+  it("Given version 1 is paid and a version 2 draft exists, when getJobInvoice is called, then it answers version 1", async () => {
+    const s = await shop();
+    const { jobId, first } = await revised(s);
+    const paid = await answer(await pay(s, s.owner, first.id));
+
+    const response = await readForJob(s, s.owner, jobId);
+
+    expect(await answer(response)).toEqual(paid);
+    expect(paid).toMatchObject({ id: first.id, status: "paid" });
+  });
+
+  it("Given a version 2, when getInvoice is called with version 1's id, then it answers version 1 as it was, and version 2's previousVersionId is version 1's id", async () => {
+    const s = await shop();
+    const { first, second } = await revised(s);
+    await answer(await edit(s, s.owner, second.id, { taxBasisPoints: 0, note: "Cheaper" }));
+
+    const response = await read(s, s.owner, first.id);
+
+    expect(await answer(response)).toEqual(first);
+    expect(second.previousVersionId).toBe(first.id);
+  });
+
+  it("Given a draft, when it is read, then from has the business's name, phone and address and billTo the customer's name and job address, as they are now", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+
+    const before = await answer(await read(s, s.owner, invoice.id));
+    await changeDetails(s, jobId);
+    const after = await answer(await read(s, s.owner, invoice.id));
+
+    expect(before.from).toEqual(shopDetails);
+    expect(before.billTo).toEqual({ name: "Carla Customer", address: "1 Main St, Austin" });
+    expect(after.from).toEqual({
+      name: "New Name Locks",
+      phone: "+15125550199",
+      address: { ...shopDetails.address, street: "9 Oak St", unit: null },
+    });
+    expect(after.billTo).toEqual({ name: "Carla Married", address: "2 Pine St, Austin" });
+  });
+});
+
+describe("invoices: money", () => {
+  it("Given a subtotal of 1000 and tax 825, when totals are worked out, then taxCents is 83 (82.5 rounds up); tax 0 gives taxCents 0", async () => {
+    const s = await shop();
+    const lines = [{ text: "Work", quantity: 1, unitCents: 1000 }];
+
+    const taxed = (await draft(s, { lines, taxBasisPoints: 825 })).invoice;
+    const untaxed = (await draft(s, { lines, taxBasisPoints: 0 })).invoice;
+
+    expect([taxed.taxCents, taxed.totalCents]).toEqual([83, 1083]);
+    expect([untaxed.taxCents, untaxed.totalCents]).toEqual([0, 1000]);
+  });
+
+  it("Given a line of 0 cents, when the invoice saves, then it saves and that line totals 0", async () => {
+    const s = await shop();
+
+    const { invoice } = await draft(s, {
+      lines: [{ text: "Free check", quantity: 5, unitCents: 0 }],
+    });
+
+    expect(invoice.lines).toEqual([
+      { text: "Free check", quantity: 5, unitCents: 0, totalCents: 0 },
+    ]);
+    expect(invoice.totalCents).toBe(0);
+  });
+
+  it("Given a total with tax above MAX_QUOTED_PRICE_CENTS, when it is created or edited, then it answers 422 total_too_large and nothing is saved", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const atCap = [{ text: "Safe", quantity: 1, unitCents: MAX_QUOTED_PRICE_CENTS }];
+    const made = await draft(s);
+
+    const created = await create(s, s.owner, jobId, { lines: atCap, taxBasisPoints: 1 });
+    const edited = await edit(s, s.owner, made.invoice.id, { lines: atCap });
+
+    await refused(created, 422, "total_too_large");
+    await refused(edited, 422, "total_too_large");
+    expect(await countFor(s)).toBe(1);
+    expect(await answer(await read(s, s.owner, made.invoice.id))).toEqual(made.invoice);
+  });
+
+  it("Given 51 lines, a quantity of 0 or 1000, a negative price, a fraction of a cent, tax above 10000, a line text empty or over 200 chars, or a note over 1000 chars, when it is sent, then it answers 400 validation_failed", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const { invoice } = await draft(s);
+    const line = { text: "Rekey", quantity: 1, unitCents: 100 };
+    const bad: object[] = [
+      { lines: Array.from({ length: 51 }, () => line) },
+      { lines: [{ ...line, quantity: 0 }] },
+      { lines: [{ ...line, quantity: 1000 }] },
+      { lines: [{ ...line, unitCents: -1 }] },
+      { lines: [{ ...line, unitCents: 1.5 }] },
+      { taxBasisPoints: 10_001 },
+      { lines: [{ ...line, text: "  " }] },
+      { lines: [{ ...line, text: "a".repeat(201) }] },
+      { note: "n".repeat(1001) },
+    ];
+
+    const answers = [];
+    for (const body of bad) {
+      answers.push(await create(s, s.owner, jobId, body));
+      answers.push(await edit(s, s.owner, invoice.id, body));
+    }
+
+    for (const response of answers) await refused(response, 400, "validation_failed");
+    expect(await countFor(s)).toBe(1);
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(invoice);
+  });
+});
+
+describe("invoices: edit a draft", () => {
+  it("Given a draft, when it is edited with new lines, then every old line is replaced and the totals are worked out again", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+
+    const response = await edit(s, s.owner, invoice.id, {
+      lines: [{ text: "Deadbolt", quantity: 2, unitCents: 1000 }],
+    });
+
+    const after = await answer(response);
+    expect(after.lines).toEqual([
+      { text: "Deadbolt", quantity: 2, unitCents: 1000, totalCents: 2000 },
+    ]);
+    expect([after.subtotalCents, after.taxCents, after.totalCents]).toEqual([2000, 165, 2165]);
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(after);
+  });
+
+  it("Given a draft, when only the note or tax is edited, then the lines stay; an empty note clears it", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+
+    const noted = await answer(await edit(s, s.owner, invoice.id, { note: "Thank you" }));
+    const taxed = await answer(await edit(s, s.owner, invoice.id, { taxBasisPoints: 0 }));
+    const cleared = await answer(await edit(s, s.owner, invoice.id, { note: "" }));
+
+    for (const after of [noted, taxed, cleared]) expect(after.lines).toEqual(invoice.lines);
+    expect(noted).toMatchObject({ note: "Thank you", totalCents: 46_981 });
+    expect(taxed).toMatchObject({ note: "Thank you", taxCents: 0, totalCents: 43_400 });
+    expect(cleared.note).toBeNull();
+  });
+
+  it("Given a sent, paid or replaced invoice, when it is edited, then it answers 409 invoice_frozen and nothing changes", async () => {
+    const s = await shop();
+    const stillSent = (await sent(s)).invoice;
+    const paid = (await sent(s)).invoice;
+    await answer(await pay(s, s.owner, paid.id));
+    const { first: replaced, second } = await revised(s);
+    await answer(await send(s, s.owner, second.id));
+
+    for (const { id } of [stillSent, paid, replaced]) {
+      const before = await answer(await read(s, s.owner, id));
+
+      const response = await edit(s, s.owner, id, { note: "Changed", lines: [] });
+
+      await refused(response, 409, "invoice_frozen");
+      expect(await answer(await read(s, s.owner, id))).toEqual(before);
+    }
+  });
+});
+
+describe("invoices: send (frozen)", () => {
+  it("Given a draft with lines and a customer with an email, when it is sent, then it answers 200 with status sent, sentAt now, paidAt null and, for the owner, sentTo the customer's email", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+
+    const response = await send(s, s.owner, invoice.id);
+
+    const after = await answer(response);
+    expect(after).toMatchObject({
+      status: "sent",
+      paidAt: null,
+      paymentMethod: null,
+      sentTo: "carla@example.com",
+      from: shopDetails,
+      billTo: { name: "Carla Customer", address: "1 Main St, Austin" },
+    });
+    expectNow(after.sentAt);
+  });
+
+  it("Given a draft, when it is sent with paymentMethod cash, then it is paid with paidAt equal to sentAt and paymentMethod cash", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+
+    const response = await send(s, s.owner, invoice.id, { paymentMethod: "cash" });
+
+    const after = await answer(response);
+    expect(after).toMatchObject({ status: "paid", paymentMethod: "cash" });
+    expectNow(after.sentAt);
+    expect(after.paidAt).toBe(after.sentAt);
+  });
+
+  it("Given a send, when it commits, then one InvoiceSent outbox row with the business and payload {invoiceId} is written in the same transaction", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+    // The event cannot be written: the send must not stand on its own.
+    await db.admin.unsafe(`
+      create function platform.refuse_invoice_sent() returns trigger language plpgsql as
+        $$ begin raise exception 'no event'; end $$;
+      create trigger refuse_invoice_sent before insert on platform.outbox for each row
+        when (new.name = 'InvoiceSent') execute function platform.refuse_invoice_sent();`);
+    const failed = await send(s, s.owner, invoice.id);
+    await db.admin.unsafe(`
+      drop trigger refuse_invoice_sent on platform.outbox;
+      drop function platform.refuse_invoice_sent();`);
+    const stayed = await answer(await read(s, s.owner, invoice.id));
+
+    const response = await send(s, s.owner, invoice.id);
+
+    expect(failed.status).toBe(500);
+    expect(stayed.status).toBe("draft");
+    await expectStatus(response, 200);
+    expect(await sentEvents(s)).toEqual([
+      { business_id: s.businessId, payload: { invoiceId: invoice.id } },
+    ]);
+  });
+
+  it("Given a draft with no lines, when it is sent, then it answers 422 no_lines; no customer email answers 422 no_customer_email; no business address answers 422 no_business_address; each time it stays a draft", async () => {
+    const s = await shop();
+    const noLines = await answer(await create(s, s.owner, await newJob(s)), 201);
+    const noEmail = await answer(
+      await create(s, s.owner, await newJob(s, { email: null }), { lines: exampleLines }),
+      201,
+    );
+    const bare = await shop();
+    await db.admin`
+      update identity.businesses
+         set address_street = null, address_unit = null, address_city = null,
+             address_region = null, address_postal_code = null, address_country = null
+       where id = ${bare.businessId}`;
+    const noAddress = (await draft(bare)).invoice;
+    const cases = [
+      { at: s, invoice: noLines, code: "no_lines" },
+      { at: s, invoice: noEmail, code: "no_customer_email" },
+      { at: bare, invoice: noAddress, code: "no_business_address" },
+    ];
+
+    for (const { at, invoice, code } of cases) {
+      const response = await send(at, at.owner, invoice.id);
+
+      await refused(response, 422, code);
+      expect((await answer(await read(at, at.owner, invoice.id))).status).toBe("draft");
+      expect(await sentEvents(at)).toEqual([]);
+    }
+  });
+
+  it("Given a sent invoice, when it is sent again with a new key, then it answers 409 invoice_frozen; with the same Idempotency-Key it answers the first answer and writes no second event", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+    const key = randomUUID();
+    const first = await answer(await send(s, s.owner, invoice.id, {}, key));
+
+    const newKey = await send(s, s.owner, invoice.id);
+    const sameKey = await send(s, s.owner, invoice.id, {}, key);
+
+    await refused(newKey, 409, "invoice_frozen");
+    expect(await answer(sameKey)).toEqual(first);
+    expect(await sentEvents(s)).toHaveLength(1);
+  });
+
+  it("Given a sent invoice, when the business's name or address or the customer's name, email or job address changes, then from, billTo and sentTo stay as they were at the send", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s);
+    await changeDetails(s, jobId);
+
+    const response = await read(s, s.owner, invoice.id);
+
+    expect(await answer(response)).toEqual(invoice);
+    expect(invoice).toMatchObject({
+      from: shopDetails,
+      billTo: { name: "Carla Customer", address: "1 Main St, Austin" },
+      sentTo: "carla@example.com",
+    });
+  });
+});
+
+describe("invoices: revise (new version)", () => {
+  it("Given a sent invoice, when it is revised, then it answers 201 with a draft of the same number, version 2, previousVersionId the sent one and a copy of its lines, tax, note and estimateNumber; the sent one stays sent", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const estimate = await approvedEstimate(s, jobId);
+    const made = await answer(await create(s, s.owner, jobId, { note: "Thank you" }), 201);
+    const invoice = await answer(await send(s, s.owner, made.id));
+
+    const response = await revise(s, s.owner, invoice.id);
+
+    const next = await answer(response, 201);
+    expect(next.id).not.toBe(invoice.id);
+    expect(next).toMatchObject({
+      status: "draft",
+      number: invoice.number,
+      version: 2,
+      previousVersionId: invoice.id,
+      lines: estimate.lines,
+      taxBasisPoints: 825,
+      note: "Thank you",
+      estimateNumber: estimate.number,
+      totalCents: 46_981,
+      sentAt: null,
+      sentTo: null,
+    });
+    expect((await answer(await read(s, s.owner, invoice.id))).status).toBe("sent");
+  });
+
+  it("Given a version 2 draft, when it is sent, then version 1 becomes replaced and version 2 is sent", async () => {
+    const s = await shop();
+    const { first, second } = await revised(s);
+
+    const response = await send(s, s.owner, second.id);
+
+    expect((await answer(response)).status).toBe("sent");
+    expect((await answer(await read(s, s.owner, first.id))).status).toBe("replaced");
+  });
+
+  it("Given a draft, when it is revised, then it answers 409 invoice_draft", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+
+    const response = await revise(s, s.owner, invoice.id);
+
+    await refused(response, 409, "invoice_draft");
+  });
+
+  it("Given version 1 when version 2 exists, when version 1 is revised, then it answers 409 not_newest", async () => {
+    const s = await shop();
+    const { first } = await revised(s);
+
+    const response = await revise(s, s.owner, first.id);
+
+    await refused(response, 409, "not_newest");
+    expect(await countFor(s)).toBe(2);
+  });
+});
+
+describe("invoices: paid by hand", () => {
+  it("Given a sent invoice, when it is marked paid with check, then it answers 200 with status paid, paidAt now and paymentMethod check, and its lines and totals do not change", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+
+    const response = await pay(s, s.owner, invoice.id, "check");
+
+    const after = await answer(response);
+    expect(after).toEqual({
+      ...invoice,
+      status: "paid",
+      paymentMethod: "check",
+      paidAt: expect.any(String),
+      updatedAt: expect.any(String),
+    });
+    expectNow(after.paidAt);
+  });
+
+  it("Given a done job with a sent invoice, when the invoice is marked paid, then no ledger row is added and the job's amount, payment method, shares and the tech's balance stay the same", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done");
+    const made = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    await answer(await send(s, s.owner, made.id));
+    const money = async () => {
+      const [job] = await db.admin`select to_jsonb(j) as row from jobs.jobs j where id = ${jobId}`;
+      const entries = await db.admin`
+        select to_jsonb(e) as row from ledger.entries e
+         where business_id = ${s.businessId} order by id`;
+      const balances = await expectStatus(
+        await call(s.owner, "GET", `/v1/balances?businessId=${s.businessId}`),
+        200,
+      );
+      return { job: job?.row, entries: [...entries], balances: await balances.json() };
+    };
+    const before = await money();
+
+    const response = await pay(s, s.owner, made.id, "check");
+
+    expect((await answer(response)).status).toBe("paid");
+    expect(before.entries).not.toHaveLength(0);
+    expect(before.job).toMatchObject({ amount_cents: 20_000, payment_method: "cash" });
+    expect(await money()).toEqual(before);
+  });
+
+  it("Given a draft, when it is marked paid, then it answers 409 invoice_draft; a replaced version answers 409 invoice_replaced; a paid one answers 409 invoice_paid", async () => {
+    const s = await shop();
+    const drafted = (await draft(s)).invoice;
+    const { first: replaced, second } = await revised(s);
+    await answer(await send(s, s.owner, second.id));
+    const paid = (await sent(s)).invoice;
+    await answer(await pay(s, s.owner, paid.id, "check"));
+
+    const answers = {
+      invoice_draft: await pay(s, s.owner, drafted.id),
+      invoice_replaced: await pay(s, s.owner, replaced.id),
+      invoice_paid: await pay(s, s.owner, paid.id),
+    };
+
+    for (const [code, response] of Object.entries(answers)) await refused(response, 409, code);
+    expect((await answer(await read(s, s.owner, paid.id))).paymentMethod).toBe("check");
+  });
+
+  it("Given version 1 paid while a version 2 draft exists, when version 2 is edited, sent or revised, then it answers 409 invoice_paid", async () => {
+    const s = await shop();
+    const { first, second } = await revised(s);
+    await answer(await pay(s, s.owner, first.id));
+
+    const answers = [
+      await edit(s, s.owner, second.id, { lines: [] }),
+      await send(s, s.owner, second.id),
+      await revise(s, s.owner, second.id),
+    ];
+
+    for (const response of answers) await refused(response, 409, "invoice_paid");
+    expect(await answer(await read(s, s.owner, second.id))).toEqual(second);
+    expect((await answer(await read(s, s.owner, first.id))).status).toBe("paid");
+  });
+
+  it("Given version 1 paid while a version 2 draft exists, when version 2 is marked paid, then it answers 409 invoice_paid and stays a draft", async () => {
+    const s = await shop();
+    const { first, second } = await revised(s);
+    await answer(await pay(s, s.owner, first.id));
+
+    const response = await pay(s, s.owner, second.id);
+
+    await refused(response, 409, "invoice_paid");
+    expect(await answer(await read(s, s.owner, second.id))).toEqual(second);
+  });
+
+  it("Given a paid invoice, when it is revised, then it answers 409 invoice_paid", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+
+    const response = await revise(s, s.owner, invoice.id);
+
+    await refused(response, 409, "invoice_paid");
+    expect(await countFor(s)).toBe(1);
+  });
+
+  it("Given an invoice marked paid and a version 2 of it sent at the same time, when both finish, then exactly one succeeds", async () => {
+    const s = await shop();
+    const again = { ...s.owner, app: db.app({ db: db.openDb(2) }) };
+
+    for (let round = 0; round < 3; round++) {
+      const { first, second } = await revised(s);
+
+      const [paid, mailed] = await Promise.all([
+        pay(s, s.owner, first.id),
+        send(s, again, second.id),
+      ]);
+
+      const after = [
+        (await answer(await read(s, s.owner, first.id))).status,
+        (await answer(await read(s, s.owner, second.id))).status,
+      ];
+      if (paid.status === 200) {
+        await refused(mailed, 409, "invoice_paid");
+        expect(after).toEqual(["paid", "draft"]);
+      } else {
+        await refused(paid, 409, "invoice_replaced");
+        await expectStatus(mailed, 200);
+        expect(after).toEqual(["replaced", "sent"]);
+      }
+    }
+  });
+
+  it("Given a job canceled after its invoice was sent, when the invoice is marked paid, then it works", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s);
+    await endJob(s, jobId, "canceled");
+
+    const response = await pay(s, s.owner, invoice.id);
+
+    expect((await answer(response)).status).toBe("paid");
+  });
+});
+
+describe("invoices: erase", () => {
+  it("Given a customer is erased, when their jobs' invoices are read, then billTo, sentTo and note are null, the line text is erased, and number, amounts and dates stay, for drafts and sent copies", async () => {
+    const s = await shop();
+    const made = [await draft(s, { note: "For Carla" }), await sent(s, { note: "For Carla" })];
+    for (const { jobId } of made) {
+      await endJob(s, jobId, "canceled");
+      const [job] = await db.admin`select customer_id from jobs.jobs where id = ${jobId}`;
+      const body = { businessId: s.businessId };
+      await expectStatus(
+        await call(s.owner, "POST", `/v1/customers/${job?.customer_id}/erase`, body),
+        200,
+      );
+    }
+
+    for (const { jobId, invoice } of made) {
+      const byId = await answer(await read(s, s.owner, invoice.id));
+      const byJob = await answer(await readForJob(s, s.owner, jobId));
+
+      expect(byId).toEqual({
+        ...invoice,
+        billTo: null,
+        sentTo: null,
+        note: null,
+        lines: invoice.lines.map((line) => ({ ...line, text: "erased" })),
+        updatedAt: expect.any(String),
+      });
+      expect(byJob).toEqual(byId);
+    }
+  });
+});
+
+/** All seven invoice routes, on one job and one of its invoices. */
+const everyRoute = async (s: Shop, who: Person, jobId: string, invoiceId: string) => [
+  await create(s, who, jobId),
+  await readForJob(s, who, jobId),
+  await read(s, who, invoiceId),
+  await edit(s, who, invoiceId, { note: "x" }),
+  await send(s, who, invoiceId),
+  await revise(s, who, invoiceId),
+  await pay(s, who, invoiceId),
+];
+
+describe("invoices: permissions", () => {
+  it("Given a tech assigned to the job, when they create, read, edit, send, revise and pay its invoice, then it works and sentTo is null", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+
+    const made = await answer(await create(s, s.ann, jobId, { lines: exampleLines }), 201);
+    const edited = await answer(await edit(s, s.ann, made.id, { note: "Tomorrow" }));
+    const mailed = await answer(await send(s, s.ann, made.id));
+    const byId = await answer(await read(s, s.ann, made.id));
+    const byJob = await answer(await readForJob(s, s.ann, jobId));
+    const next = await answer(await revise(s, s.ann, made.id), 201);
+    const paid = await answer(await pay(s, s.ann, made.id));
+
+    expect(edited.note).toBe("Tomorrow");
+    expect(next.version).toBe(2);
+    expect([mailed, byId, byJob, paid].map((one) => one.status)).toEqual([
+      "sent",
+      "sent",
+      "sent",
+      "paid",
+    ]);
+    for (const one of [made, edited, mailed, byId, byJob, next, paid]) {
+      expect(one.sentTo).toBeNull();
+      expect(one.billTo?.name).toBe("Carla Customer");
+    }
+    expect((await answer(await read(s, s.owner, made.id))).sentTo).toBe("carla@example.com");
+  });
+
+  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech reads its invoice, then billTo and note are null; for the owner they show", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s, { note: "Gate code 1234" });
+    await endJob(s, jobId, "done");
+
+    const inside = await answer(await read(s, s.ann, invoice.id));
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
+         where id = ${jobId}`;
+    });
+    const late = await answer(await read(s, s.ann, invoice.id));
+    const lateByJob = await answer(await readForJob(s, s.ann, jobId));
+    const owner = await answer(await read(s, s.owner, invoice.id));
+    // A write answers the invoice too, so it hides the same details.
+    const latePaid = await answer(await pay(s, s.ann, invoice.id));
+
+    const shown = {
+      billTo: { name: "Carla Customer", address: "1 Main St, Austin" },
+      note: "Gate code 1234",
+    };
+    for (const one of [inside, owner]) expect(one).toMatchObject(shown);
+    for (const one of [late, lateByJob, latePaid]) {
+      expect(one).toMatchObject({ billTo: null, note: null, sentTo: null });
+    }
+    expect(late.lines).toEqual(owner.lines);
+  });
+
+  it("Given a tech not assigned to the job, when they call any invoice route for it, then they get 404", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+    const bare = await newJob(s);
+
+    const answers = [
+      await create(s, s.ann, bare),
+      ...(await everyRoute(s, s.ann, jobId, invoice.id)),
+    ];
+
+    for (const response of answers) await refused(response, 404, "not_found");
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(invoice);
+  });
+
+  it("Given a person whose role lacks job.close, when they call any invoice route, then they get 403 permission_denied", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+    await assign(s, jobId);
+    await db.admin`
+      delete from identity.role_permissions p using identity.memberships m
+       where m.user_id = ${s.ann.userId} and m.business_id = ${s.businessId}
+         and p.role_id = m.role_id and p.permission_key = 'job.close'`;
+    const ann = { ...s.ann, bearer: (await db.tokenFor(s.ann.userId)).bearer };
+
+    const answers = await everyRoute(s, ann, jobId, invoice.id);
+
+    for (const response of answers) await refused(response, 403, "permission_denied");
+  });
+
+  it("Given an owner of business A, when they call an invoice route with business B's invoice or job, then they get 404", async () => {
+    const a = await shop();
+    const b = await shop();
+    const { jobId, invoice } = await draft(b);
+
+    const answers = await everyRoute(a, a.owner, jobId, invoice.id);
+
+    for (const response of answers) await refused(response, 404, "not_found");
+    expect(await answer(await read(b, b.owner, invoice.id))).toEqual(invoice);
+  });
+
+  it("Given a tech removed from the business after their token was issued, when they call an invoice route, then they get 404", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+    await assign(s, jobId);
+    await answer(await read(s, s.ann, invoice.id));
+    await db.admin`
+      update identity.memberships set active = false
+       where user_id = ${s.ann.userId} and business_id = ${s.businessId}`;
+
+    const answers = await everyRoute(s, s.ann, jobId, invoice.id);
+
+    for (const response of answers) await refused(response, 404, "not_found");
+  });
+});

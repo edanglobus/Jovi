@@ -120,7 +120,7 @@ export const getJobInvoice = defineRoute({
   method: "get",
   path: "/v1/jobs/{jobId}/invoice",
   tag: "documents",
-  summary: "The job's invoice: its newest version",
+  summary: "The job's invoice: its paid version when there is one, else its newest",
   access: "job.close",
   params: jobParams,
   query: inBusiness,

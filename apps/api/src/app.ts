@@ -42,6 +42,7 @@ import {
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
+import { createDocumentsModule, mountInvoiceRoutes } from "./modules/documents";
 import {
   createFilesModule,
   createStorageCleanup,
@@ -338,6 +339,7 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
+  mountInvoiceRoutes(app, createDocumentsModule({ db, outbox }));
   // Last, so every API route above matches first (ADR 0021).
   deps.web?.mount(app);
 

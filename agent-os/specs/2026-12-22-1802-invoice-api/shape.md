@@ -15,6 +15,10 @@ is well above the 1,500 limit for one reviewable PR.
 - **Slice 2 (follow-up PR, designed below)**: PDF in Storage, invoice email, resend, download, and
   the receipt rule. B336 needs both slices
 
+**Until slice 2 a send emails nothing**: `sendInvoice` freezes the invoice, writes `InvoiceSent` and
+answers `sent`, but the customer gets no email. So no screen in `apps/web` or `apps/mobile` may offer
+it yet (none does); B336 waits for slice 2.
+
 ## Where it lives
 
 New module `apps/api/src/modules/documents` and schema `documents`, as `architecture.md` planned.
@@ -71,7 +75,10 @@ spreads it into `apiRoutes` and runs `pnpm contract`. All POSTs are idempotent.
   `MAX_QUOTED_PRICE_CENTS`). Payment methods are the shared `paymentMethods`; the design's "other" is
   Zelle or Venmo there, so one list serves job and invoice
 - Check order: not_found, job_canceled, invoice_frozen, invoice_paid, then 422s in the table's order.
-  `editInvoice` and `sendInvoice` on a paid version itself answer `invoice_frozen`
+  `editInvoice` and `sendInvoice` on a paid version itself answer `invoice_frozen`. `payInvoice` and
+  `reviseInvoice` check `invoice_paid` first: paying a version 2 draft when version 1 is paid answers
+  `invoice_paid`, not `invoice_draft`
+- `createInvoice` with `lines: []` is a choice, not "left out": an empty draft, nothing is copied
 - A tech never sees `sentTo` (null without `job.view_all`, B124). `billTo` and `note` are null for a
   tech once their job closed more than `TECH_CONTACT_HOURS` ago
 
@@ -99,7 +106,8 @@ spreads it into `apiRoutes` and runs `pnpm contract`. All POSTs are idempotent.
 - Event `InvoiceSent {invoiceId}` in the outbox, in the send's transaction. No listener in slice 1:
   nothing is emailed, and slice 2 does not send late ones. No `InvoicePaid` event: nobody listens
 - RLS on, no policy, no table grant to any role (as estimates). Audit triggers on both; personal in
-  `audit.columns`: note, line text, customer_name, job_address, sent_to
+  `audit.columns` (ADR 0011): note, line text, customer_name, job_address, sent_to, and
+  business_name, business_phone, business_address (a sole owner's are a person's)
 - Erase: `documents.erase_customer_details(business, customer)`, called by `customers.erase` and
   `customers.re_erase` (both replaced, so a restore erases again): customer_name, job_address, sent_to
   and note become null and line text `erased`. Number, amounts and dates stay: business records
