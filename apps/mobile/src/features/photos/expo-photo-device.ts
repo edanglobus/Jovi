@@ -74,3 +74,13 @@ export function expoPhotoDevice(userId: string): PhotoDevice | null {
   if (requireOptionalNativeModule("ExpoImageManipulator") === null) return null;
   return adapter(userId);
 }
+
+/** Removes the whole kept folder of one person (B324), also photos no list names any more. */
+export async function removeKeptFolder(userId: string): Promise<void> {
+  const part = folderPart(userId);
+  // Without it the folder would be everyone's.
+  if (part === "") throw new Error("No folder for this person");
+  const { Directory, Paths } = require("expo-file-system") as typeof ExpoFileSystem;
+  const folder = new Directory(Paths.document, "photos", part);
+  if (folder.exists) folder.delete();
+}

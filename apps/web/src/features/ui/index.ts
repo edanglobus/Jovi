@@ -35,6 +35,8 @@ export {
 // Calendar assign (B147): the Tech busy check.
 export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
+// My account downloads a file too (B324): moved down from insights.
+export { downloadFile } from "./download";
 export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";

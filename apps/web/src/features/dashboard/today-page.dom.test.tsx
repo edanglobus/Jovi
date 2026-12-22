@@ -700,6 +700,19 @@ describe("today needs you", () => {
     expect(drawer()).toBeNull();
   });
 
+  // Spec: agent-os/specs/2026-12-22-2306-removed-person-assign (B466)
+  it('Given a no tech job on Today and a free tech whose name the API answers as "", when Assign is pressed and they are picked, then the row reads "Removed person" and the button "Assign to Removed person"', async () => {
+    kevinWaits();
+    world.free = [freeTech(GONE, "")];
+    await open();
+    await pressAssign();
+
+    await press(techRow(GONE));
+
+    expect(words(techRow(GONE))).toContain("Removed person");
+    expect(control(drawer(), "Assign to Removed person")).toBeDefined();
+  });
+
   it("Given the job can't be read, then the drawer's place says the job couldn't open, with Try again", async () => {
     const day = "2026-12-26";
     kevinWaits({ scheduledAt: "2026-12-26T21:00:00Z" }, day);
