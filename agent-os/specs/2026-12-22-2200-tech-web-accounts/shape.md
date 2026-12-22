@@ -19,13 +19,13 @@ contractor (or employee).
 
 ## What a tech sees on the web
 
-| Page     | Path              | Shows                                                                   | API (exists)                                     |
-| -------- | ----------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
-| My work  | `/work`           | Offers with Pass and Accept, next job, later today, this week           | `listMyOffers`, `getMySchedule`, `acceptOffer`   |
-| My jobs  | `/work/jobs`      | Every job they hold or did, search and filters, job drawer with buttons | `searchJobs` (`techIds` = me), `getJobWork`      |
-| My pay   | `/work/pay`       | One balance per business, its lines, settle-ups, ask for a fix          | `listBalances`, `listLedgerEntries`, settle-ups  |
-| My month | `/work/month`     | Earnings, jobs, average, best days, one business at a time              | `getMonthInsights` (scope `own`)                 |
-| Me       | `/work/me`        | Notices, available or not per business, log in details, leave, delete   | as the phone's Me tab                            |
+| Page     | Path          | Shows                                                                   | API (exists)                                    |
+| -------- | ------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| My work  | `/work`       | Offers with Pass and Accept, next job, later today, this week           | `listMyOffers`, `getMySchedule`, `acceptOffer`  |
+| My jobs  | `/work/jobs`  | Every job they hold or did, search and filters, job drawer with buttons | `searchJobs` (`techIds` = me), `getJobWork`     |
+| My pay   | `/work/pay`   | One balance per business, its lines, settle-ups, ask for a fix          | `listBalances`, `listLedgerEntries`, settle-ups |
+| My month | `/work/month` | Earnings, jobs, average, best days, one business at a time              | `getMonthInsights` (scope `own`)                |
+| Me       | `/work/me`    | Notices, available or not per business, log in details, leave, delete   | as the phone's Me tab                           |
 
 - Same shell and v4 pieces as the owner. The sidebar card names the business with "You're a
   contractor" under it; with several, "You work with 2 businesses"
@@ -39,11 +39,11 @@ contractor (or employee).
 
 ## What stays private
 
-| Who            | Sees                                                                                           | Never sees                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| The business   | This tech's jobs, balance and availability in this business                                    | That the tech owns a business or works for others (#231), not even as "busy" |
-| The tech       | Their own jobs; customer address and phone only from accept to close (#206); their own balance | Other techs, all customers, business revenue                                |
-| Own business   | Its jobs, customers and money, as any owner                                                    | Customers of the businesses they work for: nothing copies over              |
+| Who          | Sees                                                                                           | Never sees                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| The business | This tech's jobs, balance and availability in this business                                    | That the tech owns a business or works for others (#231), not even as "busy" |
+| The tech     | Their own jobs; customer address and phone only from accept to close (#206); their own balance | Other techs, all customers, business revenue                                 |
+| Own business | Its jobs, customers and money, as any owner                                                    | Customers of the businesses they work for: nothing copies over               |
 
 Money is never added across businesses (ADR 0010). Every rule is already the API's; the web adds none.
 
