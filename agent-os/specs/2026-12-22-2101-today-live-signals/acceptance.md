@@ -7,32 +7,32 @@ business's, is back.
 
 ## Questions
 
-- [ ] Given a done job, when its tech asks for a fix, then their business signals
-- [ ] Given an open ask, when the tech asks again, then nothing signals
-- [ ] Given an open ask, when it is marked answered, then its business signals
-- [ ] Given an open ask, when it is soft deleted, then its business signals
-- [ ] Given an ask, when it is hard deleted, then its business signals
-- [ ] Given an ask with a note, when only the note is cleared (erase), then nothing signals
+- [x] Given a done job, when its tech asks for a fix, then their business signals
+- [x] Given an open ask, when the tech asks again, then nothing signals
+- [x] Given an open ask, when it is marked answered, then its business signals
+- [x] Given an open ask, when it is soft deleted, then its business signals
+- [x] Given an ask, when it is hard deleted, then its business signals
+- [x] Given an ask with a note, when only the note is cleared (erase), then nothing signals
 
 ## Settle-ups
 
-- [ ] Given a tech with entries not settled, when the owner settles up, then the business signals
-- [ ] Given a tech with nothing to settle, when the owner settles up, then nothing signals
-- [ ] Given a done job, when the owner corrects its amount, then the business signals (true before this item, through the job)
+- [x] Given a tech with entries not settled, when the owner settles up, then the business signals
+- [x] Given a tech with nothing to settle, when the owner settles up, then nothing signals
+- [x] Given a done job, when the owner corrects its amount, then the business signals (true before this item, through the job)
 
 ## Availability
 
-- [ ] Given a tech with no saved choice, when they turn offers off, then their business signals
-- [ ] Given a tech who is off, when they turn offers on, then their business signals
-- [ ] Given a tech who is off, when they save off again, then nothing signals
-- [ ] Given a tech who is off, when their row is deleted, then their business signals
+- [x] Given a tech with no saved choice, when they turn offers off, then their business signals
+- [x] Given a tech who is off, when they turn offers on, then their business signals
+- [x] Given a tech who is off, when they save off again, then nothing signals
+- [x] Given a tech who is off, when their row is deleted, then their business signals
 
 ## Permissions
 
-- [ ] Given a question, a settle-up and an availability change in business A, when the owner of A reads `jobs.board_changes`, then they see A's row, and the owner of B sees none of it
-- [ ] Given the same, when the tech who asked, was settled or changed availability reads it, then they see no row
-- [ ] Given the same, when the row is read, then it has `business_id` and `changed_at` only
-- [ ] Given the `supabase_realtime` publication, when it is read, then `jobs.board_changes` is still its only table
+- [x] Given a question, a settle-up and an availability change in business A, when the owner of A reads `jobs.board_changes`, then they see A's row, and the owner of B sees none of it
+- [x] Given the same, when the tech who asked, was settled or changed availability reads it, then they see no row
+- [x] Given the same, when the row is read, then it has `business_id` and `changed_at` only
+- [x] Given the `supabase_realtime` publication, when it is read, then `jobs.board_changes` is still its only table
 
 ## Contract text
 
