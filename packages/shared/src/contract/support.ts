@@ -81,6 +81,4 @@ export const sendFeedback = defineRoute({
   ],
 });
 
-// Not in apiRoutes yet: the red step adds it with the API route (the drift test refuses a
-// contract route the app does not serve).
 export const supportRoutes = [sendFeedback] as const;

@@ -79,6 +79,7 @@ const app = createApp({
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
   reservedNamesHmacSecret: config.RESERVED_NAMES_HMAC_SECRET,
   emailLinks: emailLinks(config),
+  supportEmail: config.SUPPORT_EMAIL,
   // Shared by every instance whenever there is a database (B178); else the memory store.
   ...(config.DATABASE_URL
     ? { rateLimits: createPostgresRateLimits({ db, hmacSecret: config.LIMITS_HMAC_SECRET }) }

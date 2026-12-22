@@ -9,6 +9,7 @@ import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
 import { messagingPages, messagingRoutes } from "./messaging";
 import { defineRoute } from "./route";
+import { supportRoutes } from "./support";
 
 export const getHealth = defineRoute({
   id: "getHealth",
@@ -30,6 +31,7 @@ export const apiRoutes = [
   ...messagingRoutes,
   ...analyticsRoutes,
   ...fileRoutes,
+  ...supportRoutes,
 ] as const;
 
 // Pages answer HTML, so they are not in apiRoutes or openapi.yaml (contract/page.ts, B125).

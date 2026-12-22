@@ -60,6 +60,7 @@ import {
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
+import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
 import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
@@ -139,6 +140,8 @@ export interface AppDeps {
   reservedNamesHmacSecret?: string;
   /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
   emailLinks?: EmailLinks;
+  /** SUPPORT_EMAIL, where help-screen feedback goes (B327). Not set: saved, not emailed. */
+  supportEmail?: string | undefined;
   /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
   rateLimits?: RateLimits;
   /** RATE_LIMIT_USER_PER_MINUTE. Not set: 300. */
@@ -314,6 +317,17 @@ export function createApp(deps: AppDeps) {
   // The logo link in customer emails and the receipt page (B148), no login.
   mountLogoPage(app, files);
   subscribeMessaging(events, messaging);
+  // Help-screen feedback (B327): the same email sender, to SUPPORT_EMAIL after the commit.
+  const support = createSupportModule({
+    db,
+    rateLimits,
+    email,
+    supportEmail: deps.supportEmail,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
+  mountSupportRoutes(app, support);
+  subscribeSupport(events, support);
   // Last, so every API route above matches first (ADR 0021).
   deps.web?.mount(app);
 
