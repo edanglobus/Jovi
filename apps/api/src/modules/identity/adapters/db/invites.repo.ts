@@ -1,22 +1,29 @@
-// Postgres side of InvitesRepo: identity.create_invite and identity.join_invite
-// (migration 20261213200500, no phone match since B38); preview_invite (B38); pending_invites, resend_invite, cancel_invite (20261215074000). Hashes go as hex text and decode in SQL, so no driver bytea mapping.
-import type { Invite, InvitePreview, PendingInvite } from "@jovi/shared";
+// Postgres side of InvitesRepo: identity.create_invite, resend_invite, pending_invites and
+// preview_invite (20261223090000, B477), join_invite (B356) and cancel_invite. Hashes go as hex text and decode in SQL, so no driver bytea mapping.
+import { INVITE_CHANNELS, type Invite, type InvitePreview, type PendingInvite } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
   CancelInviteOutcome,
   CreateInviteOutcome,
+  InviteContact,
   InvitesRepo,
   JoinInviteOutcome,
   ResendInviteOutcome,
 } from "../../application/ports";
 import { businessRow } from "./businesses.repo";
 
+const contact = {
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  channel: z.enum(INVITE_CHANNELS).nullable(),
+};
+
 const inviteRow = z
   .object({
     id: z.string(),
     business_id: z.string(),
-    phone: z.string(),
+    ...contact,
     name: z.string(),
     tech_percent: z.int(),
     expires_at: z.string(),
@@ -26,6 +33,8 @@ const inviteRow = z
       id: i.id,
       businessId: i.business_id,
       phone: i.phone,
+      email: i.email,
+      channel: i.channel,
       name: i.name,
       techPercent: i.tech_percent,
       // Postgres writes "+00:00" and microseconds; the contract speaks ISO UTC with "Z".
@@ -33,8 +42,13 @@ const inviteRow = z
     }),
   );
 
+/** The new invite and, for the email, its business's name. */
+const made = { invite: inviteRow, business_name: z.string() };
+
 const createAnswer: z.ZodType<CreateInviteOutcome> = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("created"), invite: inviteRow }),
+  z
+    .object({ outcome: z.literal("created"), ...made })
+    .transform((a) => ({ outcome: a.outcome, invite: a.invite, businessName: a.business_name })),
   z.object({ outcome: z.literal("already_member") }),
 ]);
 
@@ -43,17 +57,23 @@ const joinAnswer: z.ZodType<JoinInviteOutcome> = z.discriminatedUnion("outcome",
   z.object({ outcome: z.enum(["expired", "not_found"]) }),
 ]);
 
-// Only the two names leave this file, whatever else the row holds (#539).
+// Only the two names and the end leave this file, whatever else the row holds (#539).
 const previewAnswer = z
-  .object({ business_name: z.string(), invited_name: z.string() })
-  .transform((p): InvitePreview => ({ businessName: p.business_name, invitedName: p.invited_name }))
+  .object({ business_name: z.string(), invited_name: z.string(), expires_at: z.string() })
+  .transform(
+    (p): InvitePreview => ({
+      businessName: p.business_name,
+      invitedName: p.invited_name,
+      expiresAt: new Date(p.expires_at).toISOString(),
+    }),
+  )
   .nullable();
 
 const pendingRow = z
   .object({
     id: z.string(),
     name: z.string(),
-    phone: z.string(),
+    ...contact,
     tech_percent: z.int(),
     sent_at: z.string(),
     expires_at: z.string(),
@@ -64,6 +84,8 @@ const pendingRow = z
       id: i.id,
       name: i.name,
       phone: i.phone,
+      email: i.email,
+      channel: i.channel,
       techPercent: i.tech_percent,
       sentAt: new Date(i.sent_at).toISOString(),
       expiresAt: new Date(i.expires_at).toISOString(),
@@ -74,7 +96,9 @@ const pendingRow = z
 const pendingAnswer = z.array(pendingRow);
 
 const resendAnswer: z.ZodType<ResendInviteOutcome> = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("resent"), invite: inviteRow }),
+  z
+    .object({ outcome: z.literal("resent"), ...made })
+    .transform((a) => ({ outcome: a.outcome, invite: a.invite, businessName: a.business_name })),
   z.object({ outcome: z.enum(["used", "already_member", "not_found"]) }),
 ]);
 
@@ -82,13 +106,25 @@ const cancelAnswer: z.ZodType<CancelInviteOutcome> = z.object({
   outcome: z.enum(["canceled", "used", "not_found"]),
 });
 
+const contactParams = (to: InviteContact) => [
+  to.channel ?? null,
+  to.phone ?? null,
+  to.email ?? null,
+];
+
 export function createInvitesRepo(db: Db): InvitesRepo {
   return {
     create: (userId, invite, tokenHash) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select identity.create_invite($1, $2, $3, $4::smallint, decode($5, 'hex')) as answer",
-          [invite.businessId, invite.phone, invite.name, invite.techPercent ?? null, tokenHash],
+          "select identity.create_invite($1, $2, $3, $4, $5, $6::smallint, decode($7, 'hex')) as answer",
+          [
+            invite.businessId,
+            ...contactParams(invite),
+            invite.name,
+            invite.techPercent ?? null,
+            tokenHash,
+          ],
         );
         return createAnswer.parse(row?.answer);
       }),
@@ -117,11 +153,11 @@ export function createInvitesRepo(db: Db): InvitesRepo {
         );
         return pendingAnswer.parse(row?.answer);
       }),
-    resend: (userId, businessId, inviteId, tokenHash) =>
+    resend: (userId, businessId, inviteId, contact, tokenHash) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select identity.resend_invite($1, $2, decode($3, 'hex')) as answer",
-          [businessId, inviteId, tokenHash],
+          "select identity.resend_invite($1, $2, $3, $4, $5, decode($6, 'hex')) as answer",
+          [businessId, inviteId, ...contactParams(contact), tokenHash],
         );
         return resendAnswer.parse(row?.answer);
       }),

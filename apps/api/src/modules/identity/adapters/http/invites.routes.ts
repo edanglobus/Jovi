@@ -7,7 +7,7 @@ import {
   previewInvite as previewInviteRoute,
   resendInvite as resendInviteRoute,
 } from "@jovi/shared";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { conflict, notFound, rateLimited } from "../../../../platform/errors";
 import {
   type AppEnv,
@@ -16,7 +16,11 @@ import {
   mountRoute,
   UNKNOWN_IP,
 } from "../../../../platform/http";
-import type { RateLimitCheck, RateLimits } from "../../../../platform/rate-limit";
+import {
+  type RateLimitCheck,
+  type RateLimits,
+  retryAfterSeconds,
+} from "../../../../platform/rate-limit";
 import type {
   cancelInvite,
   createInvite,
@@ -25,6 +29,7 @@ import type {
   previewInvite,
   resendInvite,
 } from "../../application/invites";
+import type { InviteContact } from "../../application/ports";
 
 export interface InviteRouteDeps {
   createInvite: ReturnType<typeof createInvite>;
@@ -48,16 +53,50 @@ const JOIN_TRIES_PER_IP = 30;
 const PREVIEW_WINDOW_MS = 15 * 60 * 1000;
 const PREVIEW_TRIES_PER_IP = 30;
 
+// Invite emails go out in our name to an address the owner types, so a business can't use us to
+// spam (B477). Per address over all businesses.
+const EMAIL_WINDOW_MS = 24 * 60 * 60 * 1000;
+const EMAILS_PER_BUSINESS = 20;
+const EMAILS_PER_ADDRESS = 3;
+
 const usedMessage = "This invite was already used. The tech is on your team";
 const noInviteMessage = "This invite is not pending any more";
 const deadLinkMessage = "This invite link no longer works. Ask the owner for a new one";
 
+const alreadyMember = (body: InviteContact) =>
+  conflict(
+    "already_member",
+    `This ${body.email === undefined ? "phone" : "email"} is already in your team`,
+  );
+
 export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
-  mountRoute(app, createInviteRoute, async ({ caller, body }) => {
+  /** Counts one invite email, before anything is saved. Throws 429 when a day's emails are used. */
+  async function countEmail(
+    c: Context<AppEnv>,
+    body: { businessId: string; channel?: string | undefined; email?: string | undefined },
+  ) {
+    if (body.channel !== "email" || body.email === undefined) return;
+    const windowMs = EMAIL_WINDOW_MS;
+    const full = await deps.rateLimits.take([
+      {
+        name: "invite_email_per_business",
+        key: body.businessId,
+        limit: EMAILS_PER_BUSINESS,
+        windowMs,
+      },
+      { name: "invite_email_per_address", key: body.email, limit: EMAILS_PER_ADDRESS, windowMs },
+    ]);
+    if (!full) return;
+    c.get("logger").warn("invite email refused: too many today", { limit: full.name });
+    throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
+  }
+
+  mountRoute(app, createInviteRoute, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "team.manage");
+    await countEmail(c, body);
     const result = await deps.createInvite(caller.userId, body);
     if (result.ok) return result.value;
-    throw conflict("already_member", "This phone is already in your team");
+    throw alreadyMember(body);
   });
 
   mountRoute(app, listInvitesRoute, async ({ caller, query }) => {
@@ -65,14 +104,14 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
     return deps.listInvites(caller.userId, query.businessId);
   });
 
-  mountRoute(app, resendInviteRoute, async ({ caller, params, body }) => {
-    assertCan(caller, body.businessId, "team.manage");
-    const result = await deps.resendInvite(caller.userId, body.businessId, params.inviteId);
+  mountRoute(app, resendInviteRoute, async ({ caller, params, body, c }) => {
+    const { businessId, ...contact } = body;
+    assertCan(caller, businessId, "team.manage");
+    await countEmail(c, body);
+    const result = await deps.resendInvite(caller.userId, businessId, params.inviteId, contact);
     if (result.ok) return result.value;
     if (result.error === "invite_used") throw conflict("invite_used", usedMessage);
-    if (result.error === "already_member") {
-      throw conflict("already_member", "This phone is already in your team");
-    }
+    if (result.error === "already_member") throw alreadyMember(contact);
     throw notFound("not_found", noInviteMessage);
   });
 

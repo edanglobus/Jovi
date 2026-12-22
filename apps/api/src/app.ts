@@ -269,6 +269,7 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     rateLimits,
   });
+  const links = deps.emailLinks ?? emailLinks({});
   const identity = createIdentityModule({
     db,
     jobTypes: jobs.jobTypes,
@@ -276,6 +277,7 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
     sms,
     email,
+    webAddress: links.publicApiUrl,
     sessions,
     smsCodes: deps.smsCodes,
     emailCodes: deps.emailCodes,
@@ -315,7 +317,6 @@ export function createApp(deps: AppDeps) {
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
   mountGetStartedRoutes(app, analytics);
-  const links = deps.emailLinks ?? emailLinks({});
   const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
   const messaging = createMessagingModule({
     db,

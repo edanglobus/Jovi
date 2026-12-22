@@ -705,6 +705,7 @@ select is(
         'identity.check_business_manage(uuid)',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)',
+        'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
@@ -729,6 +730,7 @@ select is(
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.preview_invite(bytea)',
         'identity.remember_web_session(uuid,uuid)', 'identity.resend_invite(uuid,uuid,bytea)',
+        'identity.resend_invite(uuid,uuid,text,text,text,bytea)', -- B477
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',
         'identity.set_business_split(uuid,smallint)',
         'identity.set_member_percent(uuid,uuid,smallint,boolean)',

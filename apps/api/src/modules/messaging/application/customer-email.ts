@@ -4,7 +4,7 @@
 // With a logo, the html part starts with it next to the business name (B148).
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe (B125), 2026-12-19-0026-on-the-way-email,
 // 2026-12-21-0730-business-logo
-import { escapeHtml } from "./html";
+import { escapeHtml } from "../../../platform/html";
 import type { CustomerEmailMessage, EmailRepo, PostalAddress } from "./ports";
 
 export interface CustomerEmail {

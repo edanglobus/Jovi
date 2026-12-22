@@ -40,16 +40,18 @@ function setup(
   const db = createFakeDb((text, params) => {
     if (text.includes("create_invite")) {
       if (member) return [{ answer: { outcome: "already_member" } }];
-      const [business_id, phone, name, percent] = params;
+      const [business_id, channel, phone, email, name, percent] = params;
       const invite = {
         id: "0193b6a0-7c00-7000-8000-0000000000f1",
         business_id,
         phone,
+        email,
+        channel,
         name,
         tech_percent: percent ?? 35,
         expires_at: new Date(NOW + DAYS).toISOString().replace("Z", "+00:00"),
       };
-      return [{ answer: { outcome: "created", invite } }];
+      return [{ answer: { outcome: "created", invite, business_name: "Key Pro" } }];
     }
     if (join === "joined") return [{ answer: { outcome: "joined", business: keyPro } }];
     return [{ answer: { outcome: join } }];
@@ -139,6 +141,98 @@ describe("POST /v1/invites", () => {
     const response = await post("/v1/invites", invite, "olive");
     expect(response.status).toBe(409);
     expect((await errorOf(response)).code).toBe("already_member");
+  });
+});
+
+// B477. Spec: agent-os/specs/2026-12-22-2345-invite-channels (API)
+describe("POST /v1/invites by text, WhatsApp or email", () => {
+  const links = { secret: "s".repeat(32), publicApiUrl: "https://app.example.com" };
+  const byEmail = (email = "Tia@Example.com") => ({
+    businessId: BUSINESS,
+    name: "Tia",
+    channel: "email",
+    email,
+  });
+
+  it("Given an owner, when they invite with channel `email`, then one email goes to the lower case address with the https link from config, and `emailSent` is true", async () => {
+    const email = createFakeEmailSender();
+    const { post } = setup("joined", false, { email, emailLinks: links });
+
+    const response = await post("/v1/invites", byEmail(), "olive");
+    const answer = (await response.json()) as { token: string; link: string; emailSent: boolean };
+
+    expect(response.status).toBe(201);
+    expect(answer.link).toBe(`https://app.example.com/join#t=${answer.token}`);
+    expect(answer.emailSent).toBe(true);
+    expect(email.sent).toHaveLength(1);
+    expect(email.sent[0]).toMatchObject({ to: "tia@example.com", senderName: "Key Pro" });
+    expect(email.sent[0]?.text).toContain(answer.link);
+  });
+
+  it("Given channel `text` or `whatsapp` with a phone, when the invite is made, then no email or SMS is sent and the answer has the https link", async () => {
+    const sms = createFakeSmsProvider();
+    const email = createFakeEmailSender();
+    const { post } = setup("joined", false, { sms, email, emailLinks: links });
+
+    for (const channel of ["text", "whatsapp"]) {
+      const response = await post("/v1/invites", { ...invite, channel }, "olive");
+      const answer = (await response.json()) as { link: string; invite: { channel: string } };
+      expect(response.status).toBe(201);
+      expect(answer.link).toMatch(/^https:\/\/app\.example\.com\/join#t=/);
+      expect(answer.invite.channel).toBe(channel);
+      expect(answer).not.toHaveProperty("emailSent");
+    }
+    expect([...sms.sent, ...email.sent]).toEqual([]);
+  });
+
+  it("Given a channel without its contact, both contacts, or a wrong email, when it is posted, then the answer is 400 and nothing is saved or sent", async () => {
+    const email = createFakeEmailSender();
+    const { post, db } = setup("joined", false, { email });
+    const { phone, ...noPhone } = invite;
+    const bodies = [
+      noPhone,
+      { ...noPhone, email: "tia@example.com" },
+      { ...noPhone, channel: "text" },
+      { ...noPhone, channel: "whatsapp", email: "tia@example.com" },
+      { ...noPhone, channel: "email" },
+      { ...noPhone, channel: "email", phone },
+      { ...byEmail(), phone },
+      byEmail("not an email"),
+      { ...invite, channel: "fax" },
+    ];
+
+    for (const body of bodies) expect((await post("/v1/invites", body, "olive")).status).toBe(400);
+    expect(db.calls).toEqual([]);
+    expect(email.sent).toEqual([]);
+  });
+
+  it("Given 3 invite emails to one address in a day, when one more is asked, then the answer is 429, nothing is saved or sent, and another address still works", async () => {
+    const email = createFakeEmailSender();
+    const { post, db, warns } = setup("joined", false, { email });
+    for (let n = 0; n < 3; n++)
+      expect((await post("/v1/invites", byEmail(), "olive")).status).toBe(201);
+
+    const fourth = await post("/v1/invites", byEmail("tia@example.com"), "olive");
+    const saved = db.calls.length;
+
+    expect(fourth.status).toBe(429);
+    expect((await errorOf(fourth)).code).toBe("rate_limited");
+    expect(Number(fourth.headers.get("retry-after"))).toBeGreaterThan(60 * 60);
+    expect(saved).toBe(3);
+    expect(email.sent).toHaveLength(3);
+    expect(JSON.stringify(warns)).not.toMatch(/tia/i);
+    expect((await post("/v1/invites", byEmail("ted@example.com"), "olive")).status).toBe(201);
+  });
+
+  it("Given 20 invite emails from a business in a day, when one more is asked, then the answer is 429, and a text invite still works", async () => {
+    const email = createFakeEmailSender();
+    const { post } = setup("joined", false, { email });
+    for (let n = 0; n < 20; n++)
+      expect((await post("/v1/invites", byEmail(`t${n}@example.com`), "olive")).status).toBe(201);
+
+    expect((await post("/v1/invites", byEmail("last@example.com"), "olive")).status).toBe(429);
+    expect(email.sent).toHaveLength(20);
+    expect((await post("/v1/invites", invite, "olive")).status).toBe(201);
   });
 });
 
@@ -316,7 +410,11 @@ type ResendOutcome = "resent" | "used" | "already_member" | "not_found";
 type CancelOutcome = "canceled" | "used" | "not_found";
 
 /** A database that answers like identity.pending_invites, resend_invite and cancel_invite. */
-function setupTeamInvites(resend: ResendOutcome = "resent", cancel: CancelOutcome = "canceled") {
+function setupTeamInvites(
+  resend: ResendOutcome = "resent",
+  cancel: CancelOutcome = "canceled",
+  deps: Partial<AppDeps> = {},
+) {
   const db = createFakeDb((text, params) => {
     if (text.includes("pending_invites")) {
       return [
@@ -326,6 +424,8 @@ function setupTeamInvites(resend: ResendOutcome = "resent", cancel: CancelOutcom
               id: INVITE,
               name: "Tia",
               phone: "+15551234567",
+              email: null,
+              channel: null,
               tech_percent: 45,
               sent_at: SENT,
               expires_at: "2026-12-21T20:00:00+00:00",
@@ -334,7 +434,9 @@ function setupTeamInvites(resend: ResendOutcome = "resent", cancel: CancelOutcom
             {
               id: NEW_INVITE,
               name: "Ted",
-              phone: "+15551234568",
+              phone: null,
+              email: "ted@example.com",
+              channel: "email",
               tech_percent: 35,
               sent_at: "2026-12-01T20:00:00+00:00",
               expires_at: "2026-12-08T20:00:00+00:00",
@@ -349,12 +451,14 @@ function setupTeamInvites(resend: ResendOutcome = "resent", cancel: CancelOutcom
       const invite = {
         id: NEW_INVITE,
         business_id: params[0],
-        phone: "+15551234567",
+        phone: params[2] === "email" ? null : "+15551234567",
+        email: params[4],
+        channel: params[2],
         name: "Tia",
         tech_percent: 45,
         expires_at: new Date(NOW + DAYS).toISOString().replace("Z", "+00:00"),
       };
-      return [{ answer: { outcome: "resent", invite } }];
+      return [{ answer: { outcome: "resent", invite, business_name: "Key Pro" } }];
     }
     return [{ answer: { outcome: cancel } }];
   });
@@ -368,6 +472,7 @@ function setupTeamInvites(resend: ResendOutcome = "resent", cancel: CancelOutcom
     errorReporter: createFakeErrorReporter(),
     verifyToken,
     db,
+    ...deps,
   });
   const auth = (token: string) => ({ authorization: `Bearer ${token}` });
   const list = (query: string, token: string) =>
@@ -393,6 +498,8 @@ describe("GET /v1/invites", () => {
           id: INVITE,
           name: "Tia",
           phone: "+15551234567",
+          email: null,
+          channel: null,
           techPercent: 45,
           sentAt: "2026-12-14T20:00:00.000Z",
           expiresAt: "2026-12-21T20:00:00.000Z",
@@ -401,7 +508,9 @@ describe("GET /v1/invites", () => {
         {
           id: NEW_INVITE,
           name: "Ted",
-          phone: "+15551234568",
+          phone: null,
+          email: "ted@example.com",
+          channel: "email",
           techPercent: 35,
           sentAt: "2026-12-01T20:00:00.000Z",
           expiresAt: "2026-12-08T20:00:00.000Z",
@@ -428,7 +537,14 @@ describe("POST /v1/invites/{inviteId}/resend", () => {
     expect(Date.parse(answer.invite.expiresAt) - NOW).toBe(DAYS);
     expect(answer.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(db.calls[0]?.userId).toBe(OLIVE);
-    expect(db.calls[0]?.params).toEqual([BUSINESS, INVITE, hashInviteToken(answer.token)]);
+    expect(db.calls[0]?.params).toEqual([
+      BUSINESS,
+      INVITE,
+      null,
+      null,
+      null,
+      hashInviteToken(answer.token),
+    ]);
   });
 
   it("given an owner, when they resend a used invite, then they get 409 invite_used", async () => {
@@ -454,6 +570,55 @@ describe("POST /v1/invites/{inviteId}/resend", () => {
     expect(cancel.status).toBe(404);
     expect((await errorOf(cancel)).code).toBe("not_found");
     expect(db.calls).toHaveLength(2);
+  });
+});
+
+// B477. Spec: agent-os/specs/2026-12-22-2345-invite-channels (API)
+describe("POST /v1/invites/{inviteId}/resend by another way", () => {
+  const byEmail = { businessId: BUSINESS, channel: "email", email: "tia@example.com" };
+
+  it("Given a resend with channel `email` and an address, when it is sent, then the database gets them, the email goes out and the answer says so", async () => {
+    const email = createFakeEmailSender();
+    const { act, db } = setupTeamInvites("resent", "canceled", { email });
+
+    const response = await act("resend", INVITE, byEmail, "olive");
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      invite: { phone: null, email: "tia@example.com", channel: "email" },
+      emailSent: true,
+    });
+    expect(db.calls[0]?.params.slice(0, 5)).toEqual([
+      BUSINESS,
+      INVITE,
+      "email",
+      null,
+      "tia@example.com",
+    ]);
+    expect(email.sent).toHaveLength(1);
+  });
+
+  it("Given a resend with a channel and no contact, or a contact and no channel, when it is sent, then the answer is 400", async () => {
+    const { act, db } = setupTeamInvites();
+    const bodies = [{ channel: "email" }, { channel: "text" }, { email: "tia@example.com" }];
+
+    for (const body of bodies) {
+      const answer = await act("resend", INVITE, { businessId: BUSINESS, ...body }, "olive");
+      expect(answer.status).toBe(400);
+    }
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given 3 emails to one address in a day, when a resend asks one more, then the answer is 429 and the old invite stays", async () => {
+    const email = createFakeEmailSender();
+    const { act, db } = setupTeamInvites("resent", "canceled", { email });
+    for (let n = 0; n < 3; n++) await act("resend", INVITE, byEmail, "olive");
+
+    const fourth = await act("resend", INVITE, byEmail, "olive");
+
+    expect(fourth.status).toBe(429);
+    expect(db.calls).toHaveLength(3);
+    expect(email.sent).toHaveLength(3);
   });
 });
 
@@ -546,8 +711,8 @@ describe("team invite routes: who may call them", () => {
 const PREVIEW_TOKEN = "k".repeat(43);
 
 /**
- * A database that answers like identity.preview_invite: `{ business_name, invited_name }` for a
- * live invite, else null. This fake answers more than the screen may show, so the test proves the
+ * A database that answers like identity.preview_invite: `{ business_name, invited_name,
+ * expires_at }` for a live invite, else null. This fake answers more than the screen may show, so the test proves the
  * route drops phone, percent, inviter and id.
  */
 function setupPreview(live = true) {
@@ -563,6 +728,7 @@ function setupPreview(live = true) {
           invited_name: "Tia",
           phone: "+15551234567",
           tech_percent: 40,
+          expires_at: "2026-12-20T20:00:00+00:00",
           inviter_name: "Olive",
         },
       },
@@ -598,7 +764,13 @@ describe("POST /auth/invites/preview", () => {
     const text = await response.text();
 
     expect(response.status).toBe(200);
-    expect(JSON.parse(text)).toEqual({ invite: { businessName: "Key Pro", invitedName: "Tia" } });
+    expect(JSON.parse(text)).toEqual({
+      invite: {
+        businessName: "Key Pro",
+        invitedName: "Tia",
+        expiresAt: "2026-12-20T20:00:00.000Z",
+      },
+    });
     expect(text).not.toMatch(/5551234567|40|Olive|0000000000f1|00000000000a/);
     expect(db.calls).toHaveLength(1);
     expect(db.calls[0]?.params).toEqual([hashInviteToken(PREVIEW_TOKEN)]);

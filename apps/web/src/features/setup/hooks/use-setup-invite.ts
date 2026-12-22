@@ -56,7 +56,7 @@ export function useSetupInvite() {
           id: businessId,
           invite: checked.invite,
         });
-        setSent({ link: inviteLink(token), name: invite.name, phone: invite.phone });
+        setSent({ link: inviteLink(token), name: invite.name, phone: checked.invite.phone });
       } catch (error) {
         setFailed(inviteErrorText(codeOf(error) ?? "internal_error"));
       }

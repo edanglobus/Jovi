@@ -1141,6 +1141,58 @@ describe("POST /v1/invites sends nothing on the real database", () => {
   });
 });
 
+// B477. Spec: agent-os/specs/2026-12-22-2345-invite-channels (API)
+describe("invites by email on the real database", () => {
+  it("Given an email invite sent again as WhatsApp, when the tech opens each link and joins, then only the new link works, the list showed the way it went, and their own phone stays", async () => {
+    const email = createFakeEmailSender();
+    const s = await shop();
+    const app = db.app({ email });
+    const address = `${randomUUID()}@example.com`;
+    const list = async () => {
+      const answer = await send(app, s.owner, "GET", `/v1/invites?businessId=${s.businessId}`);
+      return ((await answer.json()) as { invites: Record<string, unknown>[] }).invites;
+    };
+
+    const made = await send(app, s.owner, "POST", "/v1/invites", {
+      businessId: s.businessId,
+      name: "Ann",
+      channel: "email",
+      email: address.toUpperCase(),
+      techPercent: 45,
+    });
+    expect(made.status, await made.clone().text()).toBe(201);
+    const first = (await made.json()) as { token: string; link: string; invite: { id: string } };
+    const byEmail = await list();
+    const invitePhone = nextPhone();
+    const again = await send(app, s.owner, "POST", `/v1/invites/${first.invite.id}/resend`, {
+      businessId: s.businessId,
+      channel: "whatsapp",
+      phone: invitePhone,
+    });
+    expect(again.status, await again.clone().text()).toBe(201);
+    const second = (await again.json()) as { token: string };
+    const byWhatsApp = await list();
+
+    const preview = async (token: string) =>
+      (await send(app, s.owner, "POST", "/auth/invites/preview", { token })).status;
+    const previews = [await preview(first.token), await preview(second.token)];
+    const ownPhone = nextPhone();
+    const techId = await db.signUp(ownPhone);
+    await db.admin`update identity.users set phone = ${ownPhone} where id = ${techId}`;
+    const bearer = (await db.tokenFor(techId)).bearer;
+    const joined = await send(app, bearer, "POST", "/v1/invites/join", { token: second.token });
+
+    expect(email.sent.map((message) => message.to)).toEqual([address]);
+    expect(email.sent[0]?.text).toContain(first.link);
+    expect(byEmail).toMatchObject([{ email: address, phone: null, channel: "email" }]);
+    expect(byWhatsApp).toMatchObject([{ email: null, phone: invitePhone, channel: "whatsapp" }]);
+    expect(previews).toEqual([404, 200]);
+    expect(joined.status, await joined.clone().text()).toBe(200);
+    const [person] = await db.admin`select phone from identity.users where id = ${techId}`;
+    expect(person?.phone).toBe(ownPhone);
+  });
+});
+
 describe("a tech owns their own business on the real database", () => {
   it("Given a tech of business B who joined by invite, when they create business A by `POST /v1/businesses`, then their next token holds every owner action in A and only the tech actions in B, and `GET /v1/me/businesses` lists A as owned and B as not owned", async () => {
     const { b, aId, created, userId } = await techOfBOwnsA();

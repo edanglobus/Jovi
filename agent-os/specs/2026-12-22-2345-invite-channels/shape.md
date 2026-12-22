@@ -11,7 +11,7 @@ Edan the same day. Pictures: `design/v4/invite-tech/`, Figma page 08, section 39
   Email), one field that follows the choice (mobile phone or email), Tech share, one button
 - **Email** is sent by the API in the business's name. **Text and WhatsApp** open the owner's own
   app with the message ready (`sms:`, `https://wa.me/<digits>?text=`); the owner presses send. No
-  provider, no 10DLC (ADR 0020 point 7 stands). Automatic sending is V1 (B119)
+  provider, no 10DLC (ADR 0020 point 7, which now names the email too). Automatic sending is V1 (B119)
 - **https link**: `<web address>/join#t=<token>`, not `jovi://`. Chat and mail apps may not make a
   custom scheme tappable. The page names the business and opens the app with `jovi://join#t=`
 - **Phone Team screen** under Me: waiting invites, then techs. It takes the place of the
@@ -26,8 +26,12 @@ Edan the same day. Pictures: `design/v4/invite-tech/`, Figma page 08, section 39
   invite's phone clears its email too
 - `POST /v1/invites` takes `channel` and `phone` or `email`. The answer adds `link` and, for email,
   `emailSent`. Without `channel` it works as today, so installed apps keep working
-- `POST /v1/invites/{inviteId}/resend` may take `channel` with a new `phone` or `email`. Every
-  resend makes a new token, and the old link stops
+- `POST /v1/invites/{inviteId}/resend` may take `channel` with its `phone` or `email`. Every
+  resend makes a new token, and the old link stops. Without `channel` (an installed app) the
+  contact stays and nothing is sent, so an email goes out only when the call says so
+- An invite has one contact: a phone or an email, never both. A resend by the other way leaves the
+  old contact behind (it may be the typo)
+- `POST /auth/invites/preview` adds `expiresAt`, for the join page
 - `GET /v1/invites` adds `email` and `channel`
 - The link's address is config (the public web address), never hardcoded. The API builds it, so
   web and phone can't differ. `inviteTokenFrom` reads both link forms
