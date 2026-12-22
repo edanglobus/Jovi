@@ -1,8 +1,9 @@
 // The release gate, the image tag and the jobs' rights.
-// Spec: agent-os/specs/2026-12-22-1935-off-site-backups
+// Spec: agent-os/specs/2026-12-22-1935-off-site-backups,
+// agent-os/specs/2026-12-22-2102-backup-read-only-login
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -186,5 +187,137 @@ describe("release gate", () => {
       /database_schedule\s+= "7 \*\/6 \* \* \*"/,
     );
     assert.match(stack, /database_schedule\s+= var\.backup\.database_schedule/);
+  });
+});
+
+/** Terraform text without comments, each run of spaces and line breaks as one space. */
+const terraform = (path) =>
+  read(`infra/terraform/${path}`)
+    .replace(/^\s*#.*$| # .*$/gm, "")
+    .replace(/\s+/g, " ");
+
+/** One block of that text, from `start` to its closing brace. */
+function block(text, start) {
+  const from = text.indexOf(start);
+  assert.notEqual(from, -1, `not in the Terraform: ${start}`);
+  let depth = 0;
+  for (let at = text.indexOf("{", from); at < text.length; at++) {
+    if (text[at] === "{") depth++;
+    if (text[at] === "}" && --depth === 0) return text.slice(from, at + 1);
+  }
+  return assert.fail(`no end: ${start}`);
+}
+
+describe("read-only backup login in Terraform", () => {
+  const databaseJobs = ["daily", "release", "files", "frequent"];
+  /** The whole backup module: a block may sit in any of its files. */
+  const backupModule = () =>
+    readdirSync(join(root, "infra/terraform/modules/backup"))
+      .filter((name) => name.endsWith(".tf"))
+      .map((name) => terraform(`modules/backup/${name}`))
+      .join(" ");
+
+  it("Given no `read_only_login`, when the Terraform is read, then it is `false` and the jobs keep the owner's login", () => {
+    const jobs = backupModule();
+
+    assert.match(
+      terraform("stack/variables.tf"),
+      /read_only_login = optional\(bool, false\)/,
+      "stack: backup.read_only_login",
+    );
+    assert.match(terraform("stack/main.tf"), /read_only_login = var\.backup\.read_only_login/);
+    const variable = block(jobs, 'variable "read_only_login"');
+    assert.match(variable, /type = bool default = false/);
+    assert.match(
+      block(jobs, "database_env ="),
+      /PGUSER = var\.read_only_login \? \S+ : var\.database\.user /,
+    );
+    assert.match(
+      block(jobs, "database_secrets ="),
+      /PGPASSWORD = var\.read_only_login \? \S+ : var\.database\.password_secret /,
+    );
+  });
+
+  it("Given `read_only_login = true`, when the Terraform is read, then the four database jobs use `jovi_backup` and its secret, and only the identity of `backup-login` may read the owner's password", () => {
+    const jobs = backupModule();
+
+    assert.match(
+      block(jobs, "database_env ="),
+      /PGUSER = var\.read_only_login \? var\.database\.read_only_user : /,
+    );
+    assert.match(
+      terraform("stack/main.tf"),
+      /read_only_user = "jovi_backup\.\$\{module\.supabase\.project_ref\}"/,
+    );
+    assert.match(
+      block(jobs, "database_secrets ="),
+      /PGPASSWORD = var\.read_only_login \? google_secret_manager_secret\.login_password\.secret_id : /,
+    );
+    assert.match(
+      jobs,
+      /resource "google_secret_manager_secret" "login_password" \{[^}]*secret_id = "backup-db-password"/,
+    );
+    for (const name of databaseJobs) {
+      const job = block(jobs, ` ${name} = { schedule`);
+      assert.match(job, /local\.database_env\b/, name);
+      assert.match(job, /local\.database_secrets\b/, name);
+      assert.doesNotMatch(job, /var\.database\./, name);
+    }
+    // The two identities follow the switch; the owner's password is left to `login` alone.
+    const rest = jobs.slice(jobs.indexOf("secret_access = merge("));
+    const rights = rest.slice(0, rest.indexOf('resource "'));
+    assert.match(
+      rights,
+      /for name in \["db", "files"\] : "\$\{name\}-password" => \{ identity = name, secret = local\.database_secrets\.PGPASSWORD \}/,
+    );
+    const ofOwner = rights.match(/identity = \S+ secret = var\.database\.password_secret/g);
+    assert.deepEqual(ofOwner, ['identity = "login", secret = var.database.password_secret']);
+  });
+
+  it("Given a switch of the login, when the Terraform is read, then the new secret right is made before the old one goes", () => {
+    const jobs = backupModule();
+
+    const right = block(jobs, 'resource "google_secret_manager_secret_iam_member" "job"');
+
+    assert.match(right, /lifecycle \{ create_before_destroy = true \}/);
+    // Same key before and after, so Terraform replaces the right: only then the order above counts.
+    assert.match(jobs, /for name in \["db", "files"\] : "\$\{name\}-password" =>/);
+    assert.match(
+      block(jobs, 'resource "google_cloud_run_v2_job" "this"'),
+      /depends_on = \[[^\]]*google_secret_manager_secret_iam_member\.job\b/,
+    );
+  });
+
+  it("Given the job `backup-login`, when the Terraform is read, then it has no schedule, no right on the bucket, and the release workflow can't start it", () => {
+    const jobs = backupModule();
+
+    const job = block(jobs, " login = { schedule");
+    const bucket = block(jobs, 'data "google_iam_policy" "bucket"');
+    const deployer = block(jobs, 'resource "google_cloud_run_v2_job_iam_member" "deployer"');
+
+    assert.match(job, /schedule = null, identity = "login"/);
+    // Every member of the bucket's policy by name: `values(...job)` would take in the new identity.
+    assert.doesNotMatch(bucket, /values\(google_service_account\.job\)/);
+    assert.doesNotMatch(bucket, /job\["login"\]/);
+    for (const [loop] of bucket.matchAll(/for [^:\]]*in google_service_account\.job\b[^\]]*\]/g)) {
+      assert.match(loop, /if \w+ != "login"/);
+    }
+    assert.doesNotMatch(block(jobs, "writes_to ="), /login/);
+    assert.match(deployer, /for name, job in local\.jobs : name => job if name == "release"/);
+    assert.equal(jobs.match(/var\.deployer_email/g).length, 2);
+    assert.match(read("scripts/backup/entrypoint.sh"), /\blogin\b/);
+  });
+
+  it("Given the new password, when the Terraform is read, then it is made with write-only arguments and is in no output", () => {
+    const all = backupModule();
+
+    assert.match(all, /ephemeral "random_password" "login" \{/);
+    const version = block(all, 'resource "google_secret_manager_secret_version" "login_password"');
+    assert.match(version, /secret_data_wo = ephemeral\.random_password\.login\.result/);
+    assert.match(version, /secret_data_wo_version = var\.\w+/);
+    assert.doesNotMatch(all, /resource "random_password"|secret_data =/);
+    for (const path of ["modules/backup/outputs.tf", "stack/outputs.tf"]) {
+      assert.doesNotMatch(terraform(path), /password|ephemeral/, path);
+    }
   });
 });

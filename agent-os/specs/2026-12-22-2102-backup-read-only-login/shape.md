@@ -61,6 +61,9 @@ refused; it can write to none of our tables and call none of our `security defin
 - **`pg_read_all_data`, not a list of grants**: a new table or schema is covered at once, and `postgres`
   may not be able to grant on `auth`. The price: the login also reads password hashes and sessions,
   as the owner does today
+- **The rights check looks at our schemas, `public`, `auth` and `storage` only.** On Supabase, extensions like
+  `pg_net` may let every login write to their own queue tables, and we can't take that away
+- **Few and slow login tries** (5, 30 seconds apart): the pooler may block a user after many wrong ones
 - No migration: `20261223020000` stays free
 
 ## What can't be finished here

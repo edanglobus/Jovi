@@ -132,6 +132,10 @@ variable "backup" {
     code_repository = optional(string, "") # one env only: there is one repository
     # Cron, UTC, on top of the daily backup. Empty: only the daily one.
     database_schedule = optional(string, "")
+    # Log in as jovi_backup, which can only read. Only after the job backup-login passed (infra/README.md).
+    read_only_login = optional(bool, false)
+    # Raise to make a new password for jovi_backup, then run backup-login at once.
+    login_password_version = optional(number, 1)
   })
   default = {}
 }

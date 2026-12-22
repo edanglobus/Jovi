@@ -14,14 +14,14 @@ infra/terraform/
 
 ## What each environment gets
 
-| Piece                   | Resource                                                                   |
-| ----------------------- | -------------------------------------------------------------------------- |
-| API                     | Cloud Run `jovi-api` (us-east1, scale to zero, max instances capped)       |
-| Images                  | One shared registry `jovi-api` in the prod project (see Deploy below)      |
-| Secrets                 | Secret Manager containers; values added by a person, never in code         |
-| Database, auth, storage | Supabase project `jovi-<env>` (us-east-1), phone login settings            |
-| Backups                 | GCS bucket in us-central1 with a 30-day delete stop, five create-only jobs |
-| CI access               | Workload Identity Federation (no JSON keys), bound to env + branch         |
+| Piece                   | Resource                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| API                     | Cloud Run `jovi-api` (us-east1, scale to zero, max instances capped)         |
+| Images                  | One shared registry `jovi-api` in the prod project (see Deploy below)        |
+| Secrets                 | Secret Manager containers; values added by a person, never in code           |
+| Database, auth, storage | Supabase project `jovi-<env>` (us-east-1), phone login settings              |
+| Backups                 | GCS bucket in us-central1 with a 30-day delete stop, create-only backup jobs |
+| CI access               | Workload Identity Federation (no JSON keys), bound to env + branch           |
 
 ## Flow
 
@@ -102,7 +102,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```
 
    Set `budget_currency` to your billing account's currency (`gcloud billing accounts describe
-   <id>` shows it). Budgets in another currency fail with "invalid argument".
+<id>` shows it). Budgets in another currency fail with "invalid argument".
    On Windows, quote `-target=...` in PowerShell. If Terraform can't download the provider
    ("connection forcibly closed", an IPv6 problem), download the zip with `curl -4` into a
    folder and run `terraform init -plugin-dir=<folder>`.
@@ -149,6 +149,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
      Backups are the biggest user of that quota. Either way the daily backup logs a warning from 50 GB in
      30 days, and the alert on it (B403) must work before the pilot. The cap never covers compute or
      point-in-time recovery
+
 4. **Secret values** after the first apply, for example:
 
    ```bash
@@ -229,6 +230,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 | `backup-files`    | 04:37              | `files/`: photos, receipts, logos, until 75 days after the mark    |
 | `backup-marks`    | 07:07              | marks the copies on the list in `marks/` (30 days)                 |
 | `backup-code`     | Sunday 05:52       | `code/` 180 days, dev's bucket only                                |
+| `backup-login`    | by hand            | stores nothing: makes the read-only login (below)                  |
 
 - `daily` and `release` are restored and checked inside the job before they are stored
 - **Cost** grows with what is downloaded from Supabase: each database backup is the whole database.
@@ -255,6 +257,25 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
   token
 - Run one by hand: `gcloud run jobs execute backup-daily --region=us-east1 --project=<project> --wait`
 
+### The backups' own login (B405)
+
+`jovi_backup` can read the whole database and write nothing. Its password is made by Terraform (secret
+`backup-db-password`); nobody needs to see it. Until the switch below, the jobs log in as the owner.
+Once per environment, dev first, after the Infra apply made the job:
+
+1. Make and check the login:
+   `gcloud run jobs execute backup-login --region=us-east1 --project=<project> --wait`
+2. It fails: nothing changed for the backups. Send the line that starts with `::error::backup login`:
+   `gcloud logging read 'resource.labels.job_name="backup-login"' --project=<project> --limit=20 --format='value(textPayload)'`
+3. It passes: a PR sets `read_only_login = true` in `envs/<env>.tfvars`. After its apply run `backup-daily`
+   and `backup-files` once by hand (command above)
+
+- **Undo**: set `read_only_login = false` and apply. The jobs are the owner again
+- **New password**: raise `backup.login_password_version`, apply, then run `backup-login` at once. With the
+  switch on, every backup (and so every release) fails in between
+- **Restored into a new project**: a backup holds no database logins. Run `backup-login` there before
+  the next backup
+
 ## Restore test (`restore-test.yml`)
 
 Monthly (1st, 06:17 UTC) the `start` job dispatches the workflow on `develop`; the `restore` job
@@ -279,7 +300,7 @@ sole owner's account (B386) after it was taken; the lists inside the backup
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
    `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv` and `closed_businesses.csv`
-   (read-only session, PG* env or `DATABASE_URL`)
+   (read-only session, PG\* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one. A bucket backup: download it with
    your own login (`gcloud storage cp gs://<project>-backups/daily/<file> .`) and unpack it:
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
@@ -297,8 +318,8 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    and in the copy and `closed_businesses.csv` before apply. As the database owner (the list is
    append-only):
    `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
-   delete from identity.closed_businesses where business_id = '<id>';
-   alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
+delete from identity.closed_businesses where business_id = '<id>';
+alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
    to `manifest.json` (without a member or account in it, a table with fewer rows than the

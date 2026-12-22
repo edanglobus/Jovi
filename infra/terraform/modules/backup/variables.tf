@@ -54,12 +54,25 @@ variable "database_schedule" {
 }
 
 variable "database" {
-  description = "The database to dump: session pooler host and user (IPv4; Supabase's direct host is IPv6 only) and the secret id of its password."
+  description = "The database to dump: session pooler host and user (IPv4; Supabase's direct host is IPv6 only), the secret id of its password, and the user of the read-only login."
   type = object({
     host            = string
     user            = string
     password_secret = string
+    read_only_user  = string
   })
+}
+
+variable "read_only_login" {
+  description = "The database jobs log in as the read-only user, not the owner. Only after backup-login passed here: before that every backup would fail."
+  type        = bool
+  default     = false
+}
+
+variable "login_password_version" {
+  description = "Raise to make a new password for the read-only login. Then run backup-login at once: backups fail in between."
+  type        = number
+  default     = 1
 }
 
 variable "supabase_url" {

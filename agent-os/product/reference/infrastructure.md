@@ -68,7 +68,8 @@ B406), nor years of history.
 5. Off-site copy (built, B182; `infra/README.md` Backups): a dump every 6 hours (prod) and daily, one
    before every
    release, nightly files and weekly code to a GCS bucket in `us-central1` where nothing can be
-   deleted for 30 days; the jobs can create, never delete. Keep the 6-hourly ones 30 days, daily and
+   deleted for 30 days; the jobs can create, never delete, and get a database login that only reads
+   (B405, switched on per environment). Keep the 6-hourly ones 30 days, daily and
    release 80 days, monthly 7 years, one cold copy of a photo until 75 days after it is
    deleted. Customer personal data stays at most 90 days in backups (Edan,
    issue #189, B231), so everyone is erased in the monthly copy; erased customers are erased again
