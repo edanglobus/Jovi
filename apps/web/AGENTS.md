@@ -1,7 +1,9 @@
 # Owner web (apps/web)
 
 React + Vite single page app for owners (ADR 0016). Techs use the phone app. Never import from
-`apps/mobile` or `@jovi/ui` (React Native); share through `@jovi/shared`.
+`apps/mobile` or `@jovi/ui` (React Native); share through `@jovi/shared`. UI from the web door
+`@jovi/ui/web` (ADR 0022, B341): `main.tsx` imports its `styles.css` (Tailwind v4, the
+`@tailwindcss/vite` plugin in `vite.config.ts`); vendor UI packages are fenced out by lint.
 
 ## Layout
 

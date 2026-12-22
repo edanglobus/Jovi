@@ -72,12 +72,25 @@ module.exports = {
       name: "web-no-react-native",
       severity: "error",
       comment:
-        "The owner web is plain React (ADR 0016): no React Native, Expo or @jovi/ui. Share through @jovi/shared.",
+        "The owner web is plain React (ADR 0016): no React Native or Expo, and of @jovi/ui only the web door @jovi/ui/web (ADR 0022).",
       from: { path: "^apps/web/" },
       to: {
         path: [
           "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
-          "^packages/ui/",
+          "^packages/ui/(?!src/web/)",
+        ],
+      },
+    },
+    {
+      name: "ui-web-door-no-native",
+      severity: "error",
+      comment:
+        "@jovi/ui/web (packages/ui/src/web) is for the browser: no React Native, Expo or the phone components.",
+      from: { path: "^packages/ui/src/web/" },
+      to: {
+        path: [
+          "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
+          "^packages/ui/src/(?!web/)",
         ],
       },
     },

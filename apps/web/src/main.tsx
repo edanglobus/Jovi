@@ -6,6 +6,8 @@ import { createRoot } from "react-dom/client";
 import { loadConfig } from "./config";
 import { StartErrorPage } from "./features/start";
 import { router } from "./router";
+// v4 theme first; the old tokens.css (unlayered) still wins, so screens look the same (B341).
+import "@jovi/ui/web/styles.css";
 import "./styles/tokens.css";
 import { start } from "./start";
 

@@ -1,0 +1,11 @@
+// No raw hex color in apps (B341, ADR 0022): a color is a token. On for apps/*/src (biome.json).
+language js
+
+or {
+  JsStringLiteralExpression() as $text,
+  JsxString() as $text,
+  JsTemplateChunkElement() as $text
+} where {
+  $text <: r"(?s).*#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?:[^0-9a-zA-Z_].*)?",
+  register_diagnostic(span=$text, message="Raw hex color: use a token (a Tailwind class from @jovi/ui/web, or a tokens.css variable until B355).")
+}

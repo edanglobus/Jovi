@@ -1,0 +1,12 @@
+/* The one stylesheet of @jovi/ui/web (B341). Tailwind v4 with the v4 tokens, no preflight:
+   the reset would change every screen until they move to classes (B343-B348). The web's
+   unlayered tokens.css still wins any name it shares with the theme layer (only --radius-full). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "@jovi/tokens/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Only the door's own files make classes: no scan of the app (its words would make junk
+   classes), and Vite skips node_modules, where the workspace link lives. */
+@source "./";
+@source not "./**/*.test.ts";
