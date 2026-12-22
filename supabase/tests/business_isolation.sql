@@ -781,7 +781,7 @@ select is(
         'jobs.stored_job_number(uuid,uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
-        'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid)',
+        'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid,bigint)',
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.fix_requests_page(uuid,text,timestamp with time zone,uuid,integer)',
         'ledger.job_line(uuid,uuid)',

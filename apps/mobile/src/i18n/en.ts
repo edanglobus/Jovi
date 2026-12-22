@@ -615,6 +615,8 @@ export const en = {
   "money.question.back": "Back",
   "money.settle.failed": "Couldn't complete settlement",
   "money.settle.already": "Already settled",
+  "money.settle.changed":
+    "The balance changed, so this didn't go through. Check the amount and try again.",
   // Get started card on Today (B330)
   "getStarted.title": "Get started",
   "getStarted.line": "{done} of {total} done",
