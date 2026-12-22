@@ -17,6 +17,8 @@ import {
   SUPABASE_URL,
   stubBrowser,
 } from "../test/auth.fake";
+import { createSessionServers, type SessionServers } from "../test/session-servers.fake";
+import { t } from "./i18n";
 // First load is slow: here, not in the first test's time (B362).
 import "./router";
 
@@ -51,9 +53,10 @@ vi.mock("react-dom/client", async (importOriginal) => {
 // The whole page starts in each test, slower than a unit test on a busy machine.
 vi.setConfig({ testTimeout: 20_000 });
 
-/** Where supabase-js keeps the session, and its channel between tabs. */
+/** Where supabase-js keeps the session, and the name of its own channel between tabs. */
 const SESSION_KEY = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
-const PHONE = "+15552140198" as PhoneE164;
+/** Where a tab says who logged out (B394). */
+const LOG_OUT_CHANNEL = "jovi.log-out";
 const BUSINESS_1 = "0193b6a0-7c00-7000-8000-00000000000a";
 const BUSINESS_2 = "0193b6a0-7c00-7000-8000-00000000000b";
 const ACTIONS = [
@@ -64,6 +67,7 @@ const ACTIONS = [
 ] as const satisfies Person["businesses"][string];
 
 interface Owner extends Person {
+  phone: PhoneE164;
   login: string;
   businessId: string;
   businessName: string;
@@ -73,6 +77,7 @@ interface Owner extends Person {
 }
 const ownerA: Owner = {
   userId: "user-a",
+  phone: "+15552140101" as PhoneE164,
   businesses: { [BUSINESS_1]: ACTIONS },
   login: "alice.owner",
   businessId: BUSINESS_1,
@@ -83,6 +88,7 @@ const ownerA: Owner = {
 };
 const ownerB: Owner = {
   userId: "user-b",
+  phone: "+15552140102" as PhoneE164,
   businesses: { [BUSINESS_2]: ACTIONS },
   login: "bob.owner",
   businessId: BUSINESS_2,
@@ -178,6 +184,10 @@ type Tab = ReturnType<typeof memoryStorage>;
 interface OpenOptions {
   tab?: Tab;
   stayLoggedIn?: boolean;
+  /** The box at log in. Default: ticked where it is offered. */
+  remember?: boolean;
+  /** A cookie jar, sessions that die and answers that wait (B394). */
+  servers?: SessionServers;
   logOutFails?: boolean;
   /** Supabase refuses the refresh token: the session is dead. */
   refreshDies?: boolean;
@@ -192,6 +202,7 @@ async function openPage(options: OpenOptions = {}) {
   const browser = stubBrowser({
     person: () => person,
     ...(options.tab ? { tab: options.tab } : {}),
+    ...(options.servers ? { servers: options.servers } : {}),
     webSession: { start: 200, refresh: 200, logOut: options.logOutFails ? 503 : 204 },
     ...(options.refreshDies ? { supabaseRefresh: 400 } : {}),
   });
@@ -235,7 +246,7 @@ async function openPage(options: OpenOptions = {}) {
     /** Logs in on this tab as someone, also over a person still signed in. */
     async logInAs(owner: Owner, remember = false) {
       person = owner;
-      await authClient.verifyCode(PHONE, CODE, { remember });
+      await authClient.verifyCode(owner.phone, CODE, { remember });
       await vi.waitFor(() =>
         expect(sessionStore.state()).toMatchObject({ session: { userId: owner.userId } }),
       );
@@ -333,7 +344,7 @@ function type(input: HTMLInputElement | null, value: string) {
 /** Owner A signed in with their name, business and customers read. */
 async function ownerAWithReads(options: OpenOptions = {}) {
   const tab = await openPage(options);
-  await tab.logInAs(ownerA, options.stayLoggedIn);
+  await tab.logInAs(ownerA, options.remember ?? options.stayLoggedIn);
   await shows(ownerA.login);
   await tab.goTo("/customers");
   await shows(ownerA.customer);
@@ -341,18 +352,7 @@ async function ownerAWithReads(options: OpenOptions = {}) {
   return tab;
 }
 
-/** supabase-js talks to other tabs here; a closed page must not talk to the next test's page. */
-const channels: BroadcastChannel[] = [];
-const RealChannel = globalThis.BroadcastChannel;
-class KeptChannel extends RealChannel {
-  constructor(name: string) {
-    super(name);
-    channels.push(this);
-  }
-}
-
 function closePage() {
-  for (const channel of channels.splice(0)) channel.close();
   for (const root of made.roots.splice(0) as Root[]) root.unmount();
   for (const client of made.clients.splice(0) as QueryClient[]) client.clear();
   document.body.replaceChildren();
@@ -366,7 +366,6 @@ function newDocument() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("BroadcastChannel", KeptChannel);
   newDocument();
 });
 
@@ -399,10 +398,10 @@ describe("When the saved reads go", () => {
 
   it("Given a signed-in owner with saved reads, when the auth client reports no session (log out in another tab), then no saved read is left", async () => {
     await ownerAWithReads();
-    // What supabase-js in another tab sends to every tab.
-    const otherTab = new BroadcastChannel(SESSION_KEY);
+    // What another tab sends when the person presses Log out there (B394).
+    const otherTab = new BroadcastChannel(LOG_OUT_CHANNEL);
 
-    otherTab.postMessage({ event: "SIGNED_OUT", session: null });
+    otherTab.postMessage({ userId: ownerA.userId, pressedAt: Date.now() });
     await atLogIn();
 
     expect(savedReads()).toBe("");
@@ -594,8 +593,8 @@ describe("New job draft", () => {
     );
 
   /** Owner A with a customer's phone typed in New job. */
-  async function typedDraft() {
-    const page = await ownerAWithReads();
+  async function typedDraft(options: OpenOptions = {}) {
+    const page = await ownerAWithReads(options);
     await press("New job");
     await vi.waitFor(() => expect(field("phone")).not.toBeNull());
     type(field("phone"), "7185550142");
@@ -628,6 +627,50 @@ describe("New job draft", () => {
 
     expect(field("phone")?.value).toContain("7185550142");
   });
+
+  // Spec: agent-os/specs/2026-12-22-2004-web-session-order (Two tabs, row 21)
+  it.each(["logs in", "refreshes", "logs out"])(
+    "Given owner A in a box-off tab with a New job draft and an open form, when B %s in another tab, then this tab still shows A with the draft and the form, also after a reload",
+    async (event) => {
+      const servers = createSessionServers([ownerA, ownerB], CODE);
+      const options = { servers, stayLoggedIn: true, remember: false };
+      const { sessionStore, tab } = await typedDraft(options);
+      const before = page();
+      const form = field("phone");
+      const ofB = servers.logIn(ownerB);
+
+      // All that B's tab sends: supabase-js's own message, and the log out one.
+      const session = {
+        access_token: ofB.accessToken,
+        refresh_token: ofB.refreshToken,
+        expires_at: Date.parse(ofB.expiresAt) / 1000,
+        user: { id: ownerB.userId },
+      };
+      const sent = {
+        "logs in": { event: "SIGNED_IN", session },
+        refreshes: { event: "TOKEN_REFRESHED", session },
+        "logs out": { event: "SIGNED_OUT", session: null },
+      }[event];
+      new BroadcastChannel(SESSION_KEY).postMessage(sent);
+      if (event === "logs out") {
+        const message = { userId: ownerB.userId, pressedAt: Date.now() };
+        new BroadcastChannel(LOG_OUT_CHANNEL).postMessage(message);
+      }
+      await pause(100);
+
+      expect(sessionStore.state()).toMatchObject({ session: { userId: ownerA.userId } });
+      expect(page()).toBe(before);
+      expect(form?.isConnected).toBe(true);
+      expect(form?.value).toContain("7185550142");
+      expect(draftKeys(tab)).toHaveLength(1);
+      closePage();
+      newDocument();
+      await openPage({ ...options, tab });
+      await shows(ownerA.login);
+      await press("New job");
+      await vi.waitFor(() => expect(field("phone")?.value).toContain("7185550142"));
+    },
+  );
 });
 
 describe("Permissions", () => {
@@ -685,5 +728,90 @@ describe("Log out from the shell (B393)", () => {
 
     // The email starts with the login name, so this covers both.
     expect(seen()).not.toContain(ownerA.login);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2004-web-session-order. What the person sees; every order of
+// events is in features/auth/session-owner.test.ts.
+describe("Late answers touch only their session (B394, B396)", () => {
+  /** The page as it is now and after a reload is B's, with nothing of A's. */
+  async function expectB(options: OpenOptions) {
+    const check = async () => {
+      await shows(ownerB.login);
+      await shows(ownerB.businessName);
+      expect(location.pathname).not.toBe("/log-in");
+      expect(shownText()).not.toContain(ownerA.login);
+    };
+    await pause(100);
+    await check();
+    closePage();
+    newDocument();
+    await openPage(options);
+    await check();
+  }
+
+  it("Given owner A signed in with the box off, when A logs out and owner B logs in before Supabase's log out answers, then the page is B's, also after a reload [R682 a]", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const options = { servers, stayLoggedIn: true, remember: false };
+    const { logInAs, tab } = await ownerAWithReads(options);
+    const release = servers.hold("supabase log out");
+    await logOutFromShell();
+    await atLogIn();
+    await logInAs(ownerB);
+
+    release();
+
+    await expectB({ ...options, tab });
+  });
+
+  it("Given owner A remembered, when A presses Log out twice and B logs in after the first answer, then log out was called once and the page is B's, also after a reload [R682 b]", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const options = { servers, stayLoggedIn: true };
+    const { logInAs, tab } = await ownerAWithReads(options);
+    const releases = [servers.hold("log-out"), servers.hold("log-out")];
+    await logOutFromShell();
+    await logOutFromShell();
+    releases[0]?.();
+    await atLogIn();
+    await logInAs(ownerB, true);
+
+    releases[1]?.();
+
+    await pause(100);
+    expect(servers.calls("log-out")).toHaveLength(1);
+    await expectB({ ...options, tab });
+  });
+
+  it("Given owner A's log out is on its way, when a 401 ends A's session, B logs in and then the log out answers, then the page is B's, also after a reload [R682 c]", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const options = { servers, stayLoggedIn: true };
+    const { goTo, logInAs, refuseToken, tab } = await ownerAWithReads(options);
+    const release = servers.hold("log-out");
+    await logOutFromShell();
+    servers.kill(ownerA);
+    refuseToken(ownerA);
+    await goTo("/jobs");
+    await atLogIn();
+    await logInAs(ownerB, true);
+
+    release();
+
+    await pause(100);
+    expect(servers.calls("log-out")).toHaveLength(1);
+    await expectB({ ...options, tab });
+  });
+
+  it("Given a tab-only session with the left-over flag, when log out can't reach the API, then the person stays signed in and the retry line shows", async () => {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    // The cookie was set but the answer was lost: the browser may still remember A.
+    servers.fail("start", "lost");
+    const { sessionStore } = await ownerAWithReads({ servers, stayLoggedIn: true });
+    servers.fail("log-out", "network");
+
+    await logOutFromShell();
+
+    await shows(t("logOut.failed"));
+    expect(sessionStore.state()).toMatchObject({ session: { userId: ownerA.userId } });
+    expect(shownText()).toContain(ownerA.customer);
   });
 });

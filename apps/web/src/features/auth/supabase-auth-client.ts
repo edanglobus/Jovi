@@ -3,18 +3,32 @@
 // Realtime on the same client (B122), so the channel carries the tab's session token. The only
 // web file that imports supabase-js. Same calls as the phone adapter; the session lives in the tab
 // only, or with "Stay logged in" (B118) in the API's HttpOnly cookie and an access token in memory.
+// `session-owner.ts` alone says who is signed in (B396); this file is its way to supabase-js.
 // One owner of the refresh token (B277): with the box ticked supabase-js auto refresh is stopped
 // before it takes the session, so only the API's cookie refreshes; it starts again on tab-only
 // and on any later box-off log in.
 // The publishable key is public by design; RLS and the API protect data.
-import { type AuthClient, type AuthSession, err, ok, type WebAccess } from "@jovi/shared";
-import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { type AuthClient, type AuthSession, err, ok } from "@jovi/shared";
+import {
+  type AuthError,
+  createClient,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 import type { LiveJobs } from "./live-jobs";
-import { tabStorage } from "./tab-storage";
-import { createWebSessionApi, type WebRefresh } from "./web-session";
+import { createSessionOwner, type OwnerClient, type SessionOwner } from "./session-owner";
+import { createTabSession, type TabTokens } from "./tab-session";
+import { createWebSessionApi, withinLimit } from "./web-session";
 
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
+
+const toNewSession = (session: Session | null) =>
+  session && {
+    accessToken: session.access_token,
+    refreshToken: session.refresh_token,
+    userId: session.user.id,
+  };
 
 /** Tokens the API's password routes answer (B134). */
 export interface SessionTokens {
@@ -41,84 +55,57 @@ export interface SessionRefresher {
 /** No Supabase in config: nothing to refresh, the setup fails closed. */
 export const noSessionRefresher: SessionRefresher = { refreshSession: async () => false };
 
-/** The remembered session (B118), for the API client's one refresh after a 401. */
+/** What a 401 does to the tab's session, for the API client (B118, B394). */
 export interface RememberedSession {
   isOn(): boolean;
-  /**
-   * One refresh: true means retry with the new token. False answers the first 401: after "ended"
-   * the session ends and log in shows; after "failed" (503, 429, network) it is kept.
-   */
   renewAfter401(): Promise<boolean>;
+  /** Box off: ends the session of this token, if it is still the tab's. */
+  endAfter401(sentToken: string | null): void;
 }
 
 export const noRememberedSession: RememberedSession = {
   isOn: () => false,
   renewAfter401: async () => false,
+  endAfter401: () => undefined,
 };
 
-/** Ask for a new access token this long before the old one expires. */
-const REFRESH_EARLY_MS = 60 * 1000;
-/** After a refresh that failed for a reason other than a dead session. */
-const REFRESH_RETRY_MS = 30 * 1000;
+/** A clear no (4xx), not "try again" (network, 5xx, 429). */
+const isRefused = (error: AuthError | null) => {
+  const status = error?.status ?? 0;
+  return status >= 400 && status < 500 && status !== 429;
+};
 
-/** The `sub` claim (display only: the API checks every call). */
-function userIdOf(accessToken: string): string {
-  try {
-    const part = (accessToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
-    const sub: unknown = JSON.parse(atob(part)).sub;
-    return typeof sub === "string" ? sub : "";
-  } catch {
-    return "";
-  }
-}
+/** A hung refresh or log out would hold the next log in and the Log out button. */
+const fetchWithLimit: typeof fetch = (input, init) => {
+  // Read fetch at call time, so tests and polyfills can swap it.
+  const answer = fetch(input, init);
+  return /\/auth\/v1\/(token|logout)\?/.test(String(input)) ? withinLimit(answer) : answer;
+};
 
-/**
- * supabase-js storage that can hold a new log in in memory: with the box ticked the session is
- * never written to the tab, and is either forgotten (handed to the API) or moved to the tab.
- */
-function holdableTabStorage(authOf: () => SupabaseClient["auth"]) {
-  let held: Map<string, string> | null = null;
-  /** Auto refresh was stopped by a ticked log in and not started again yet. */
-  let stopped = false;
-  /** Tab-only: supabase-js owns the refresh token again (B97). */
-  const resume = async () => {
-    if (!stopped) return;
-    stopped = false;
-    await authOf().startAutoRefresh();
+/** Logs out at Supabase with these tokens only. False: the session may live on there. */
+async function endAtSupabase(url: string, publishableKey: string, tokens: TabTokens) {
+  // In memory: it never sees the tab, which may be the next person's by now.
+  const { auth } = createClient(url, publishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: `jovi-log-out-${crypto.randomUUID()}`,
+    },
+    global: { fetch: fetchWithLimit },
+  });
+  /** supabase-js turns "session not found" into its own error with status 400: ended. */
+  const logOut = async (accessToken: string) => {
+    const { error } = await auth.admin.signOut(accessToken, "local");
+    if (!error || error.name === "AuthSessionMissingError") return "ended";
+    return error.status === 401 || error.status === 403 ? "token_refused" : "failed";
   };
-  return {
-    storage: {
-      getItem: (key: string) => (held ? (held.get(key) ?? null) : tabStorage.getItem(key)),
-      setItem: (key: string, value: string) =>
-        held ? void held.set(key, value) : tabStorage.setItem(key, value),
-      removeItem: (key: string) => (held ? void held.delete(key) : tabStorage.removeItem(key)),
-    },
-    async hold() {
-      held = new Map();
-      try {
-        // B277: the cookie, not supabase-js, will own this refresh token (rotation reuse ends it).
-        // Wait for start up first: it adds the visible-again refresh that stop must remove.
-        await authOf().initialize();
-        stopped = true;
-        await authOf().stopAutoRefresh();
-      } catch (error) {
-        held = null;
-        throw error;
-      }
-    },
-    /** Forgets the held session without signing out (that would end it on the server). */
-    forget() {
-      held = null;
-    },
-    /** A box-off log in: refresh runs even after an earlier remembered log in on this tab. */
-    resume,
-    async moveToTab() {
-      const items = held ?? new Map<string, string>();
-      held = null;
-      for (const [key, value] of items) tabStorage.setItem(key, value);
-      await resume();
-    },
-  };
+  const isPast = tokens.expiresAt * 1000 <= Date.now();
+  const first = isPast ? "token_refused" : await logOut(tokens.accessToken);
+  if (first !== "token_refused") return first === "ended";
+  const { data, error } = await auth.refreshSession({ refresh_token: tokens.refreshToken });
+  if (!data.session) return isRefused(error);
+  return (await logOut(data.session.access_token)) === "ended";
 }
 
 /** One Supabase client for the tab: sign in and the live jobs watch. */
@@ -133,181 +120,81 @@ export function createSupabaseWeb(
   liveJobs: LiveJobs;
   remembered: RememberedSession;
 } {
-  // The storage is made before the client it serves: it reaches the client when used.
-  const holdable = holdableTabStorage(() => supabase.auth);
+  const pageKey = `jovi-page-${crypto.randomUUID()}`;
+  // supabase-js's own default name, so sessions saved before B394 still open.
+  const tab = createTabSession(`sb-${new URL(url).hostname.split(".")[0]}-auth-token`, pageKey);
   const supabase = createClient(url, publishableKey, {
     auth: {
-      storage: holdable.storage,
+      storage: tab.storage,
+      storageKey: pageKey,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
     },
-    // Read fetch at call time, so tests and polyfills can swap it.
-    global: { fetch: (input, init) => fetch(input, init) },
+    global: { fetch: fetchWithLimit },
+  });
+  const owner = createSessionOwner({
+    client: {
+      ...ownerClientOn(supabase),
+      endAtSupabase: (tokens) => endAtSupabase(url, publishableKey, tokens),
+    },
+    api: createWebSessionApi(),
+    tab,
+    stayLoggedIn: options.stayLoggedIn === true,
+  });
+  supabase.auth.onAuthStateChange((event, session) => {
+    // No session in another event only means that a read failed.
+    if (session || event === "SIGNED_OUT") owner.tabChanged(toSession(session));
   });
 
-  const remembered = rememberedOn(supabase, options.stayLoggedIn === true);
-  const keepSession = sessionKeeper(holdable, remembered);
   return {
-    authClient: authClientOn(supabase, holdable, remembered, keepSession),
+    authClient: authClientOn(supabase, owner),
     adopter: {
       async adoptSession(tokens, adoptOptions) {
-        if (adoptOptions?.remember) await holdable.hold();
-        else await holdable.resume();
-        const { data, error } = await supabase.auth.setSession({
-          access_token: tokens.accessToken,
-          refresh_token: tokens.refreshToken,
+        const kept = await owner.logIn(adoptOptions?.remember === true, async () => {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: tokens.accessToken,
+            refresh_token: tokens.refreshToken,
+          });
+          return error ? null : toNewSession(data.session);
         });
-        if (error || !data.session) {
-          await holdable.moveToTab();
-          return false;
-        }
-        await keepSession(data.session, adoptOptions?.remember === true);
-        return true;
+        return kept !== null;
       },
     },
     refresher: {
       // Remembered: the API's cookie owns the refresh token (B277); else supabase-js does.
       async refreshSession() {
-        if (remembered.isOn()) return remembered.renew();
+        if (owner.isRemembered()) return owner.renewCookie();
         const { data, error } = await supabase.auth.refreshSession();
         return !error && data.session !== null;
       },
     },
     liveJobs: liveJobsOn(supabase),
-    remembered,
+    remembered: {
+      isOn: owner.isRemembered,
+      renewAfter401: owner.renewAfter401,
+      endAfter401: owner.endAfter401,
+    },
   };
 }
 
-/** The remembered session: the access token in memory, refreshed through the API's cookie. */
-function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
-  const api = createWebSessionApi();
-  const listeners = new Set<(session: AuthSession | null) => void>();
-  let memory: { session: AuthSession; expiresAt: number } | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let inFlight: Promise<WebRefresh> | null = null;
-  /** One up at each log in and end, so an answer asked before it is known as late (B390). */
-  let run = 0;
-  let opening: Promise<void> | null = null;
-  /** After a failed refresh on open, reads answer "no session" without a call until then (B163). */
-  let openAgainAt = 0;
-
-  const emit = (session: AuthSession | null) => {
-    for (const listener of listeners) listener(session);
-  };
-  const refreshOnce = () => {
-    if (inFlight) return inFlight;
-    const asked = api.refresh().finally(() => {
-      if (inFlight === asked) inFlight = null;
-    });
-    inFlight = asked;
-    return asked;
-  };
-  /**
-   * "late": a log in or an end came before it answered (B390). Callers drop it: keeping it would
-   * sign the last person back in. An answer in time may be for someone else: they logged in in
-   * another tab, so the shared cookie is theirs. Callers keep that one, and this tab becomes theirs.
-   */
-  const refreshNow = async (): Promise<WebRefresh | "late"> => {
-    const asked = run;
-    const answer = await refreshOnce();
-    return asked === run ? answer : "late";
-  };
-  /** The next person never joins a refresh asked for the last one. */
-  const nextRun = () => {
-    run += 1;
-    inFlight = null;
-  };
-  const schedule = (waitMs: number) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => void timed(), Math.max(0, waitMs));
-  };
-  const keep = (access: WebAccess): AuthSession => {
-    const session = { accessToken: access.accessToken, userId: userIdOf(access.accessToken) };
-    memory = { session, expiresAt: Date.parse(access.expiresAt) };
-    void supabase.realtime.setAuth(access.accessToken);
-    schedule(memory.expiresAt - REFRESH_EARLY_MS - Date.now());
-    emit(session);
-    return session;
-  };
-  const forget = () => {
-    nextRun();
-    memory = null;
-    clearTimeout(timer);
-    // Back to the client's own token (none): the channel stops carrying the old one.
-    void supabase.realtime.setAuth();
-    emit(null);
-  };
-  const isAccess = (answer: WebRefresh | "late"): answer is WebAccess => typeof answer === "object";
-  async function timed() {
-    const answer = await refreshNow();
-    if (isAccess(answer)) keep(answer);
-    // Ended: no more timed tries. The next 401 tries once more, then ends it and log in shows.
-    else if (answer === "failed") schedule(REFRESH_RETRY_MS);
-  }
-
+function ownerClientOn(supabase: SupabaseClient): Omit<OwnerClient, "endAtSupabase"> {
+  let isStopped = false;
   return {
-    listeners,
-    current: () => memory?.session ?? null,
-    /** A new log in was accepted: it replaces what the cookie gave, or is still to give (B390). */
-    replaceWith(session: AuthSession) {
-      nextRun();
-      if (!memory) return;
-      memory = null;
-      clearTimeout(timer);
-      void supabase.realtime.setAuth();
-      emit(session);
+    // An error here (bad saved session) means nobody is signed in: log in shows, fail closed.
+    readTab: async () => toSession((await supabase.auth.getSession()).data.session),
+    async stopAutoRefresh() {
+      // Wait for start up first: it adds the visible-again refresh that stop must remove.
+      await supabase.auth.initialize();
+      isStopped = true;
+      await supabase.auth.stopAutoRefresh();
     },
-    /** Keeps a new log in. */
-    begin(access: WebAccess): AuthSession {
-      nextRun();
-      return keep(access);
+    async resumeAutoRefresh() {
+      if (!isStopped) return;
+      isStopped = false;
+      await supabase.auth.startAutoRefresh();
     },
-    start: (accessToken: string, refreshToken: string) => api.start(accessToken, refreshToken),
-    /**
-     * Once per page open, with no tab session: the cookie may hold a remembered one. A failed
-     * answer (503, 429, network) shows log in but is not kept: the first read 30 s later asks again.
-     * Log in shows while it is out, so a late answer never replaces who logged in meanwhile (B390).
-     */
-    async open(): Promise<AuthSession | null> {
-      if (!stayLoggedIn || Date.now() < openAgainAt) return null;
-      opening ??= refreshNow().then((answer) => {
-        if (isAccess(answer)) keep(answer);
-        else if (answer === "failed") {
-          openAgainAt = Date.now() + REFRESH_RETRY_MS;
-          opening = null;
-        }
-      });
-      await opening;
-      return memory?.session ?? null;
-    },
-    /** Ends it on the server first; a failure throws, so the person stays signed in. */
-    async end() {
-      if (!(await api.end())) throw new Error("Log out failed. Try again");
-      forget();
-    },
-    isOn: () => memory !== null,
-    /** One refresh now (B275 setup): true when a new token is kept. */
-    async renew() {
-      const answer = await refreshNow();
-      if (!isAccess(answer)) return false;
-      keep(answer);
-      return true;
-    },
-    async renewAfter401() {
-      const answer = await refreshNow();
-      if (isAccess(answer)) {
-        keep(answer);
-        return true;
-      }
-      // Not ended (API or network down): keep the session, the person can try again.
-      if (answer === "failed" || answer === "late") return false;
-      const ended = run;
-      await api.end();
-      // Someone may have logged in while it was ending: theirs stays.
-      if (ended === run) forget();
-      return false;
-    },
+    setRealtimeToken: (accessToken) => void supabase.realtime.setAuth(accessToken),
   };
 }
 
@@ -343,79 +230,25 @@ function liveJobsOn(supabase: SupabaseClient): LiveJobs {
   };
 }
 
-/**
- * After supabase-js took a new session (held in memory when `remember`): unticked it stays in
- * the tab; ticked it goes to the API's cookie, or to the tab if that fails (never more
- * persistence than asked).
- */
-function sessionKeeper(
-  holdable: ReturnType<typeof holdableTabStorage>,
-  remembered: ReturnType<typeof rememberedOn>,
-) {
-  return async (session: Session, remember: boolean): Promise<AuthSession> => {
-    const tabSession = { accessToken: session.access_token, userId: session.user.id };
-    remembered.replaceWith(tabSession);
-    if (!remember) return tabSession;
-    const started = await remembered.start(session.access_token, session.refresh_token);
-    if (!started) {
-      await holdable.moveToTab();
-      return tabSession;
-    }
-    holdable.forget();
-    return remembered.begin(started);
-  };
-}
-
-function authClientOn(
-  supabase: SupabaseClient,
-  holdable: ReturnType<typeof holdableTabStorage>,
-  remembered: ReturnType<typeof rememberedOn>,
-  keepSession: ReturnType<typeof sessionKeeper>,
-): AuthClient {
-  // An error here (bad saved session) means nobody is signed in: log in shows, fail closed.
-  const tabSession = async () => toSession((await supabase.auth.getSession()).data.session);
+function authClientOn(supabase: SupabaseClient, owner: SessionOwner): AuthClient {
   return {
     async sendCode(phone) {
       const { error } = await supabase.auth.signInWithOtp({ phone });
       return error ? err("send_failed") : ok(null);
     },
     async verifyCode(phone, code, options) {
-      if (options?.remember) await holdable.hold();
-      else await holdable.resume();
-      const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
-      const session = toSession(data.session);
-      if (!session || error || !data.session) {
-        await holdable.moveToTab();
-        // 4xx is a wrong or expired code; anything else (network, 5xx, 429) is "try again".
-        const status = error?.status ?? 0;
-        return status >= 400 && status < 500 && status !== 429
-          ? err("wrong_code")
-          : err("verify_failed");
-      }
-      return ok(await keepSession(data.session, options?.remember === true));
-    },
-    async getSession() {
-      const kept = remembered.current();
-      if (kept) return kept;
-      // The tab is read again: someone may have logged in with the box off while it opened (B390).
-      return (await tabSession()) ?? (await remembered.open()) ?? tabSession();
-    },
-    onSessionChange(listener) {
-      // supabase-js holds no session while remembered, so its events count only otherwise.
-      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (!remembered.isOn()) listener(toSession(session));
+      let isWrong = false;
+      const session = await owner.logIn(options?.remember === true, async () => {
+        const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+        isWrong = isRefused(error);
+        return error ? null : toNewSession(data.session);
       });
-      remembered.listeners.add(listener);
-      return () => {
-        data.subscription.unsubscribe();
-        remembered.listeners.delete(listener);
-      };
+      if (session) return ok(session);
+      return isWrong ? err("wrong_code") : err("verify_failed");
     },
-    async signOut() {
-      if (remembered.isOn()) return remembered.end();
-      // "local": this tab only, so the saved session goes even when the server call fails.
-      // Signing out everywhere is Login & security (B44).
-      await supabase.auth.signOut({ scope: "local" });
-    },
+    getSession: owner.read,
+    onSessionChange: owner.onChange,
+    /** The Log out button. A 401 never comes here: `RememberedSession`. */
+    signOut: owner.logOut,
   };
 }

@@ -226,6 +226,17 @@ describe("web session contracts (B118)", () => {
     expect(startWebSession.body.safeParse({ refreshToken: "r".repeat(40) }).success).toBe(true);
   });
 
+  // B394: spec agent-os/specs/2026-12-22-2004-web-session-order (log out names its person).
+  it("given a log out body with no userId, an empty one or one over 64 characters, when it is parsed, then it fails", () => {
+    const parses = (body: unknown) => endWebSession.body.safeParse(body).success;
+
+    expect(parses(undefined)).toBe(false);
+    expect(parses({})).toBe(false);
+    expect(parses({ userId: "" })).toBe(false);
+    expect(parses({ userId: "u".repeat(65) })).toBe(false);
+    expect(parses({ userId: "u".repeat(64) })).toBe(true);
+  });
+
   it("given the contract, when the web session errors are read, then start and refresh list 422 session_invalid, 403 web_header_missing, 429, 503 auth_unavailable and 503 database_busy, and log out lists no 422", () => {
     const expected = [
       "422 session_invalid",

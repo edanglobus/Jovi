@@ -241,7 +241,7 @@ describe("vendor ports outside transactions (B175)", () => {
             headers: {
               "x-forwarded-for": `10.0.0.${++tries}`,
               "x-jovi-web": "1",
-              cookie: "__Host-jovi_web_session=old-refresh-token",
+              cookie: `__Host-jovi_web_session.${JOB}=${Date.now() + 86_400_000}.${OLIVE}.old-refresh-token`,
             },
           }),
         made: () => sessions.calls.length,

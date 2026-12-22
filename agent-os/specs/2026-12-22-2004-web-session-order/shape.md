@@ -60,7 +60,8 @@ A planted cookie must not win or cost much (SR 3, 5, 11):
 - After the rotation in `refreshWebSession`, "ends at" later than `web_session_ends_at` is a lie: end
   that session, 422, and clear all as for an ended newest one (no fallback)
 - One request handles at most 5 cookies: the first by the route's rule, then the 4 newest of the
-  others it would end, those in parallel. The rest of those are cleared with no call
+  others it would end, those in parallel. The rest of those are cleared with no call. For
+  `startWebSession` the first is its own new session, so at most 4 older ones
 - Only names that end in a valid lower case uuid are read or written; any other name is ignored.
   Hono reads names that `setCookie` refuses, and then every call would be a 500
 
@@ -103,7 +104,9 @@ supabase-js importer. The store hears only the owner.
   `startWebSession` is out. The Log in button stays busy for that moment
 - **At most 10 s** (SR 4). Then `startWebSession` counts as "answer lost": the session is kept in the
   tab with the flag below. Its late cookie is safe by rule 1. `endWebSession` has the same limit and
-  then counts as failed, or a hung one would hold the Log out button for good
+  then counts as failed, or a hung one would hold the Log out button for good. A refresh or log out
+  call to Supabase has it too: `setSession` waits for supabase-js to start, so B's log in would
+  hang on A's refresh (rows 18, 19). supabase-js retries for up to 30 s, so that is the longest wait
 - **While a log in runs** supabase-js may not remove anything from the store it holds: a dead
   refresh of the last person would else remove the new one. One log in at a time; a second waits
 
@@ -118,7 +121,8 @@ same run gets the first one's promise, so there is one call.
   `supabase.auth.signOut()`: that reads the store again later. Token past its end: a throwaway
   client in memory (`persistSession: false`) refreshes it first, so the server session still ends.
   A 401 or 403 (a slow device clock hid the end): the same refresh, then log out once more. A
-  refused refresh means it is already ended (SR 10)
+  refused refresh means it is already ended (SR 10). So does "session not found": supabase-js turns
+  that 403 into an `AuthSessionMissingError` with status 400, and a retry would else fail forever
 - `web-auth.ts` `logOut()` is only this call. The second `sessionStore.signOut()` goes
 
 **Log out ends the cookie also from a box-off tab** (SR 1). With stay logged in on in the config, the
@@ -134,7 +138,8 @@ since this one opened. With it off no cookie route is called (B118). The flag
   clear refusal of start (an HTTP error status) sets no cookie, so it raises no flag
 
 **A 401** ends only this tab's session, by run, and **never calls `endWebSession`** (SR 2): that could
-end a newer log in of the same person from another tab. Box off: at once. Remembered: one refresh
+end a newer log in of the same person from another tab. Box off: at once, but after the call has
+its answer, so the caller still sees the 401 (`api.ts`), and also at Supabase, as today. Remembered: one refresh
 first, as today; its 422 already cleared the dead cookie.
 
 **Other tabs, box off.** supabase-js tells every tab, and its "signed out" names no one.
@@ -164,42 +169,43 @@ since it was asked. A "no one" event while still loading does not count, or it w
 A and B are two people. A′ is A again. "On" is the "Stay logged in" box. "Reload" is a reload of the
 tab after everything landed. B's log in is always the later one.
 
-| #   | Tabs | A, B box | What happens, in the order it lands                                                                        | Tab shows                                        | Reload opens            | Browser's cookie        |
-| --- | ---- | -------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------- | ----------------------- |
-| 1   | one  | off, off | A presses Log out, B logs in, A's Supabase log out answers (R682 a)                                        | B                                                | B                       | none                    |
-| 2   | one  | off, on  | As 1                                                                                                       | B                                                | B                       | B                       |
-| 3   | one  | on, off  | A presses Log out twice, one answer, B logs in, any other answer (R682 b)                                  | B, no log out sent for B                         | B                       | none                    |
-| 4   | one  | on, on   | As 3                                                                                                       | B                                                | B                       | B                       |
-| 5   | one  | on, on   | A presses Log out, a 401 ends A, B logs in, A's log out answers OK (R682 c)                                | B                                                | B                       | B                       |
-| 6   | one  | on, off  | As 5                                                                                                       | B                                                | B                       | none                    |
-| 7   | one  | on, on   | As 5, but A's log out answers 503 with A's new token                                                       | B                                                | B                       | B; A's never used       |
-| 8   | one  | on, on   | A's refresh is out, A logs out, B logs in, the refresh answers 200                                         | B                                                | B                       | B; A's never used       |
-| 9   | one  | on, on   | As 8, but the refresh answers 422 (clears A's)                                                             | B                                                | B                       | B                       |
-| 10  | one  | on, -    | A's refresh is out, A logs out, the refresh answers 200 last                                               | log in                                           | log in                  | A's, dead: cleared      |
-| 11  | one  | on, off  | As 8                                                                                                       | B                                                | B                       | A's, dead: not used     |
-| 12  | one  | on, on   | As 8, then B logs out                                                                                      | log in                                           | log in                  | none                    |
-| 13  | one  | on, on   | A's log out or refresh is out, A′ logs in, the old answer lands                                            | A′                                               | A′                      | A′                      |
-| 14  | one  | on, on   | Page opens with A's cookie, B logs in, the open's refresh answers 200                                      | B                                                | B                       | B; A's never used       |
-| 15  | one  | on, off  | As 14                                                                                                      | B                                                | B                       | A's (never logged out)  |
-| 16  | one  | on, off  | As 15 with A′ for B, or the open failed (503); then A′ logs out                                            | log in                                           | log in                  | none                    |
-| 17  | one  | on, off  | As 15, then B logs out                                                                                     | log in                                           | A, as today             | A's (never logged out)  |
-| 18  | one  | off, on  | A's tab session is still opening (token past its end), B logs in, A's Supabase refresh answers, OK or dead | B                                                | B                       | B                       |
-| 19  | one  | off, off | As 18                                                                                                      | B                                                | B                       | none                    |
-| 20  | one  | -, on    | B's start sets the cookie but its answer is lost (network); later B logs out                               | B in the tab; then log in                        | log in                  | B's; then none          |
-| 21  | two  | off, off | Tab 2: B logs in, refreshes or logs out                                                                    | tab 1: A, draft and form stay                    | A                       | none                    |
-| 22  | two  | off, off | Tab 2: A logs out (own log in or a copied tab)                                                             | tab 1: log in                                    | log in                  | none                    |
-| 23  | two  | on, on   | Tab 2: B logs in. Tab 1 (A, stale) presses Log out                                                         | tab 1: log in; tab 2: B                          | both B                  | B                       |
-| 24  | two  | off, on  | Tab 2: B logs in. Tab 1 (A) presses Log out                                                                | tab 1: log in; tab 2: B                          | both B                  | B                       |
-| 25  | two  | on, on   | Tab 2: B logs in. Tab 1 (A) refreshes or gets a 401                                                        | both B, no log in between                        | both B                  | B                       |
-| 26  | two  | on, on   | Tab 1: A's refresh is out. Tab 2: B logs in. A's refresh answers 200                                       | tab 1: A until its next refresh, then B          | both B                  | B; A's never used       |
-| 27  | two  | on, on   | A logs in first, but A's start answers after B's                                                           | tab 1: A until its next refresh, then B          | both B                  | B; A's never used       |
-| 28  | two  | on, on   | As 27, then B logs out in tab 2                                                                            | tab 2: log in; tab 1: log in at its next refresh | log in                  | none                    |
-| 29  | two  | off, -   | Tab 1 opens (422, no flag). Tab 2: A logs in, box on. Tab 1: A logs in, box off, and logs out (SR 1)       | tab 1: log in; tab 2: log in at its next refresh | log in                  | none                    |
-| 30  | two  | on, -    | Tab 1: a 401, its refresh is out. Tab 2: A′ logs in, box on. The refresh answers 422 (SR 2)                | tab 1: log in; tab 2: A′                         | both A′                 | A′                      |
-| 31  | one  | -, on    | B's start hangs 10 s, B logs out, then the start answers 200 (SR 4)                                        | B in the tab; then log in                        | log in                  | B's, dead: cleared      |
-| 32  | one  | on, on   | A's older cookie is live. B's refresh answers 503 after the rotation, and an hour passes (SR 6)            | B; log in when B's ends                          | B, then log in, never A | B's, an hour; then none |
-| 33  | two  | off, off | Both tabs are A. Offline, A logs out in tab 1 (SR 8)                                                       | both log in                                      | log in                  | none                    |
+| #   | Tabs | A, B box | What happens, in the order it lands                                                                        | Tab shows                                    | Reload opens            | Browser's cookie        |
+| --- | ---- | -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------- | ----------------------- |
+| 1   | one  | off, off | A presses Log out, B logs in, A's Supabase log out answers (R682 a)                                        | B                                            | B                       | none                    |
+| 2   | one  | off, on  | As 1                                                                                                       | B                                            | B                       | B                       |
+| 3   | one  | on, off  | A presses Log out twice, one answer, B logs in, any other answer (R682 b)                                  | B, no log out sent for B                     | B                       | none                    |
+| 4   | one  | on, on   | As 3                                                                                                       | B                                            | B                       | B                       |
+| 5   | one  | on, on   | A presses Log out, a 401 ends A, B logs in, A's log out answers OK (R682 c)                                | B                                            | B                       | B                       |
+| 6   | one  | on, off  | As 5                                                                                                       | B                                            | B                       | none                    |
+| 7   | one  | on, on   | As 5, but A's log out answers 503 with A's new token                                                       | B                                            | B                       | B; A's never used       |
+| 8   | one  | on, on   | A's refresh is out, A logs out, B logs in, the refresh answers 200                                         | B                                            | B                       | B; A's never used       |
+| 9   | one  | on, on   | As 8, but the refresh answers 422 (clears A's)                                                             | B                                            | B                       | B                       |
+| 10  | one  | on, -    | A's refresh is out, A logs out, the refresh answers 200 last                                               | log in                                       | log in                  | A's, dead: cleared      |
+| 11  | one  | on, off  | As 8                                                                                                       | B                                            | B                       | A's, dead: not used     |
+| 12  | one  | on, on   | As 8, then B logs out                                                                                      | log in                                       | log in                  | none                    |
+| 13  | one  | on, on   | A's log out or refresh is out, A′ logs in, the old answer lands                                            | A′                                           | A′                      | A′                      |
+| 14  | one  | on, on   | Page opens with A's cookie, B logs in, the open's refresh answers 200                                      | B                                            | B                       | B; A's never used       |
+| 15  | one  | on, off  | As 14                                                                                                      | B                                            | B                       | A's (never logged out)  |
+| 16  | one  | on, off  | As 15 with A′ for B, or the open failed (503); then A′ logs out                                            | log in                                       | log in                  | none                    |
+| 17  | one  | on, off  | As 15, then B logs out                                                                                     | log in                                       | A, as today             | A's (never logged out)  |
+| 18  | one  | off, on  | A's tab session is still opening (token past its end), B logs in, A's Supabase refresh answers, OK or dead | B                                            | B                       | B                       |
+| 19  | one  | off, off | As 18                                                                                                      | B                                            | B                       | none                    |
+| 20  | one  | -, on    | B's start sets the cookie but its answer is lost (network); later B logs out                               | B in the tab; then log in                    | log in                  | B's; then none          |
+| 21  | two  | off, off | Tab 2: B logs in, refreshes or logs out                                                                    | tab 1: A, draft and form stay                | A                       | none                    |
+| 22  | two  | off, off | Tab 2: A logs out (own log in or a copied tab)                                                             | tab 1: log in                                | log in                  | none                    |
+| 23  | two  | on, on   | Tab 2: B logs in. Tab 1 (A, stale) presses Log out                                                         | tab 1: log in; tab 2: B                      | both B                  | B                       |
+| 24  | two  | off, on  | Tab 2: B logs in. Tab 1 (A) presses Log out                                                                | tab 1: log in; tab 2: B                      | both B                  | B                       |
+| 25  | two  | on, on   | Tab 2: B logs in. Tab 1 (A) refreshes or gets a 401                                                        | both B, no log in between                    | both B                  | B                       |
+| 26  | two  | on, on   | Tab 1: A's refresh is out. Tab 2: B logs in. A's refresh answers 200                                       | tab 1: A until its next refresh, then B      | both B                  | B; A's never used       |
+| 27  | two  | on, on   | A logs in first, but A's start answers after B's                                                           | tab 1: A until its next refresh, then B      | both B                  | B; A's never used       |
+| 28  | two  | on, on   | As 27, then B logs out in tab 2                                                                            | tab 2: log in; tab 1: log in at its next 401 | log in                  | none                    |
+| 29  | two  | off, -   | Tab 1 opens (422, no flag). Tab 2: A logs in, box on. Tab 1: A logs in, box off, and logs out (SR 1)       | tab 1: log in; tab 2: log in at its next 401 | log in                  | none                    |
+| 30  | two  | on, -    | Tab 1: a 401, its refresh is out. Tab 2: A′ logs in, box on. The refresh answers 422 (SR 2)                | tab 1: log in; tab 2: A′                     | both A′                 | A′                      |
+| 31  | one  | -, on    | B's start hangs 10 s, B logs out, then the start answers 200 (SR 4)                                        | B in the tab; then log in                    | log in                  | B's, dead: cleared      |
+| 32  | one  | on, on   | A's older cookie is live. B's refresh answers 503 after the rotation, and an hour passes (SR 6)            | B; log in when B's ends                      | B, then log in, never A | B's, an hour; then none |
+| 33  | two  | off, off | Both tabs are A. Offline, A logs out in tab 1 (SR 8)                                                       | both log in                                  | log in                  | none                    |
 
+Rows 28 and 29: a timed refresh that answers 422 keeps the page on screen until the next 401 (B118).
 Row 15 and 17: A chose 30 days and never logged out. A box-off log in does not end that, as today.
 
 ## What people can notice
