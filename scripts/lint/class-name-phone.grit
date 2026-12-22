@@ -1,0 +1,8 @@
+// No classes in the phone app (B349): Tailwind reads only packages/ui, so a class here would
+// type-check and do nothing. On for apps/mobile/src (biome.json).
+language js
+
+JsxAttribute(name=$name) as $attr where {
+  $name <: r"^(?:className|\w+ClassName)$",
+  register_diagnostic(span=$attr, message="Classes work only in packages/ui: build the look there and use the component from @jovi/ui.")
+}

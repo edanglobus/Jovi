@@ -1,3 +1,4 @@
+import "@jovi/ui/styles.css";
 import { colors, space } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";

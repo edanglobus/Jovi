@@ -1,4 +1,5 @@
 // Public API of @jovi/ui. Components get added here as they are built from Figma.
+/// <reference path="./uniwind-types.d.ts" />
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
@@ -19,4 +20,5 @@ export {
 } from "./components/ShareChoices";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { TextField, type TextFieldProps } from "./components/TextField";
+export { type HapticKind, haptic } from "./haptic";
 export { colors, radius, space, textStyles, typography } from "./tokens";

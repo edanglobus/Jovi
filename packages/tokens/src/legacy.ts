@@ -1,6 +1,6 @@
 // v3 design tokens (legacy), synced from Figma on 2026-12-12: variables "Jovi v3/Color" (comments
 // give the Figma name), "Jovi / Space & Radius" and text styles "Jovi/…". Screens still use them
-// through @jovi/shared until B341 (web) and B349 (phone) move to `tokens`; B355 deletes this file.
+// through @jovi/shared until the screens move to `tokens`; B355 deletes this file.
 // Moved here from @jovi/shared unchanged (B338): no new value goes here.
 
 export const colors = {
