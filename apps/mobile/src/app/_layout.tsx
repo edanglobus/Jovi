@@ -48,6 +48,7 @@ export default function RootLayout() {
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
           <Stack.Screen name="login-security" />
+          <Stack.Screen name="help" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/invite/[businessId]" options={{ presentation: "modal" }} />
           <Stack.Screen name="change-password" />

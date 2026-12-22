@@ -115,3 +115,25 @@ describe("parseAppConfig", () => {
     );
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2308-help-screens (B328).
+describe("EXPO_PUBLIC_SUPPORT_EMAIL", () => {
+  const read = (value: string) =>
+    parseAppConfig({ EXPO_PUBLIC_SUPPORT_EMAIL: value }) as Record<string, unknown>;
+
+  it("Given `EXPO_PUBLIC_SUPPORT_EMAIL` is an email, when the config is read, then it holds it; empty counts as not set", () => {
+    const set = read("support@example.com");
+    const empty = read("");
+
+    expect(set.EXPO_PUBLIC_SUPPORT_EMAIL).toBe("support@example.com");
+    expect(empty.EXPO_PUBLIC_SUPPORT_EMAIL).toBeUndefined();
+    expect(appConfigKeys).toContain("EXPO_PUBLIC_SUPPORT_EMAIL");
+  });
+
+  it("Given `EXPO_PUBLIC_SUPPORT_EMAIL` is not an email, when the config is read, then it fails with the name and never the value", () => {
+    const run = () => read("not-an-email-xyz");
+
+    expect(run).toThrow(/EXPO_PUBLIC_SUPPORT_EMAIL/);
+    expect(run).not.toThrow(/not-an-email-xyz/);
+  });
+});

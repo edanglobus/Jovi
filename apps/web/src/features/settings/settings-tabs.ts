@@ -2,9 +2,10 @@
 // its route in src/routes.
 import type { TextKey } from "../../i18n";
 
-export type SettingsTabKey = "business" | "account";
+export type SettingsTabKey = "business" | "account" | "help";
 
 export const SETTINGS_TABS = [
   { key: "business", path: "/settings", labelKey: "settings.tab.business" },
   { key: "account", path: "/settings/account", labelKey: "settings.tab.account" },
+  { key: "help", path: "/settings/help", labelKey: "settings.tab.help" },
 ] as const satisfies readonly { key: SettingsTabKey; path: string; labelKey: TextKey }[];

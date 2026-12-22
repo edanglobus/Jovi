@@ -39,6 +39,9 @@ layout only, no `className` (`src/native-props.ts`).
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330) |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`        |
 
+`DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
+`Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
+
 Form pages (B450, `design/v4/login/phone-*.png`):
 
 | Name            | Props                                                                                              |
@@ -48,7 +51,7 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                               |
 | `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
 | `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
-| `FormNote`      | `tone?` error, `children` (a string)                                                               |
+| `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
 | `Logo`          | `label`, `mark` (picture)                                                                          |
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
