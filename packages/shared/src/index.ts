@@ -226,6 +226,24 @@ export {
   takeBackJob,
 } from "./contract/dispatch";
 export {
+  createEstimate,
+  ESTIMATE_NUMBER_PREFIX,
+  type Estimate,
+  type EstimateLineInput,
+  type EstimateStatus,
+  editEstimate,
+  estimateLimits,
+  estimateLineInputSchema,
+  estimateLineSchema,
+  estimateRoutes,
+  estimateSchema,
+  estimateStatuses,
+  getEstimate,
+  getJobEstimate,
+  reviseEstimate,
+  sendEstimate,
+} from "./contract/estimates";
+export {
   ATTACHMENT_LINK_SECONDS,
   type Attachment,
   type AttachmentKind,

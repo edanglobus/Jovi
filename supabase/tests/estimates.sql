@@ -1,0 +1,425 @@
+-- B332 acceptance: estimates in the database. Spec: agent-os/specs/2026-12-22-1400-estimates
+-- The route lines are in apps/api/.../estimates.routes.db.test.ts.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(19);
+
+-- Fixtures, written as the database owner. Ann owns business A, Bob owns business B.
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000332a1', '+15550033201', now()),
+  ('00000000-0000-0000-0000-0000000332b1', '+15550033202', now());
+insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000332a1', '+15550033201', 'Ann'),
+  ('00000000-0000-0000-0000-0000000332b1', '+15550033202', 'Bob');
+insert into identity.businesses (id, name, time_zone) values
+  ('00000000-0000-0000-0000-00000033200a', 'Key Pro', 'America/New_York'),
+  ('00000000-0000-0000-0000-00000033200b', 'Bob Locks', 'America/Chicago');
+insert into identity.roles (id, business_id, key, name) values
+  ('00000000-0000-0000-0000-0000000332ad', '00000000-0000-0000-0000-00000033200a', 'owner', 'Owner'),
+  ('00000000-0000-0000-0000-0000000332bd', '00000000-0000-0000-0000-00000033200b', 'owner', 'Owner');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select '00000000-0000-0000-0000-00000033200a'::uuid, '00000000-0000-0000-0000-0000000332ad'::uuid, key
+    from identity.permissions
+  union all
+  select '00000000-0000-0000-0000-00000033200b', '00000000-0000-0000-0000-0000000332bd', key
+    from identity.permissions;
+insert into identity.memberships (business_id, user_id, role_id) values
+  ('00000000-0000-0000-0000-00000033200a', '00000000-0000-0000-0000-0000000332a1', '00000000-0000-0000-0000-0000000332ad'),
+  ('00000000-0000-0000-0000-00000033200b', '00000000-0000-0000-0000-0000000332b1', '00000000-0000-0000-0000-0000000332bd');
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
+  ('00000000-0000-0000-0000-0000000332e1', '00000000-0000-0000-0000-00000033200a', 'rekey', 'Rekey', 'key', 60),
+  ('00000000-0000-0000-0000-0000000332e2', '00000000-0000-0000-0000-00000033200b', 'rekey', 'Rekey', 'key', 60);
+insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
+  ('00000000-0000-0000-0000-0000000332f1', '00000000-0000-0000-0000-00000033200a', '+15551112222', 'Carla', '1 Main St', 1),
+  ('00000000-0000-0000-0000-0000000332f2', '00000000-0000-0000-0000-00000033200a', '+15551113333', 'Erin', '2 Main St', 1),
+  ('00000000-0000-0000-0000-0000000332f3', '00000000-0000-0000-0000-00000033200b', '+15551114444', 'Dee', '3 Main St', 1);
+
+create function pg_temp.a() returns uuid language sql as $$ select '00000000-0000-0000-0000-00000033200a'::uuid $$;
+create function pg_temp.b() returns uuid language sql as $$ select '00000000-0000-0000-0000-00000033200b'::uuid $$;
+-- Job n and estimate n (version 1) share the number n.
+create function pg_temp.job(n int) returns uuid language sql as $$
+  select ('00000000-0000-4000-8000-0000003321' || lpad(n::text, 2, '0'))::uuid $$;
+create function pg_temp.est(n int) returns uuid language sql as $$
+  select ('00000000-0000-4000-8000-0000003322' || lpad(n::text, 2, '0'))::uuid $$;
+
+-- Jobs 1-19 of business A (15 is the erased customer's), 30 of business B. Quoted price 30000.
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, quoted_price_cents)
+  select pg_temp.job(n), pg_temp.a(),
+         case when n = 15 then '00000000-0000-0000-0000-0000000332f2' else '00000000-0000-0000-0000-0000000332f1' end::uuid,
+         '00000000-0000-0000-0000-0000000332e1', '1 Main St', '00000000-0000-0000-0000-0000000332a1', 30000
+    from generate_series(1, 19) n;
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, quoted_price_cents)
+  values (pg_temp.job(30), pg_temp.b(), '00000000-0000-0000-0000-0000000332f3', '00000000-0000-0000-0000-0000000332e2',
+          '3 Main St', '00000000-0000-0000-0000-0000000332b1', 30000);
+
+-- One value as text, or the SQLSTATE when the statement fails, so each line fails on its own.
+create function pg_temp.q(stmt text) returns text language plpgsql as $$
+declare
+  result text;
+begin
+  execute stmt into result;
+  return result;
+exception when others then
+  return sqlstate;
+end
+$$;
+
+-- 'ok' when the statement runs, else its SQLSTATE.
+create function pg_temp.try(stmt text) returns text language plpgsql as $$
+begin
+  execute stmt;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end
+$$;
+
+-- A draft with one line (2 x 4500, tax 825), written as the owner of the database.
+create function pg_temp.seed(n int, business uuid default pg_temp.a()) returns void language plpgsql as $$
+begin
+  insert into jobs.estimates (id, business_id, job_id, number, version, status, tax_basis_points,
+                              valid_days, note, subtotal_cents, tax_cents, total_cents, created_by)
+  values (pg_temp.est(n), business, pg_temp.job(n), 1000 + n, 1, 'draft', 825, 30, 'Side door',
+          9000, 743, 9743, '00000000-0000-0000-0000-0000000332a1');
+  insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity, unit_cents, total_cents)
+  values (business, pg_temp.est(n), 1, 'Rekey cylinder', 2, 4500, 9000);
+end
+$$;
+
+create function pg_temp.mark_sent(n int, ago interval default '0') returns void language plpgsql as $$
+begin
+  update jobs.estimates
+     set status = 'sent', sent_at = now() - ago, valid_until = now() - ago + interval '30 days'
+   where id = pg_temp.est(n);
+end
+$$;
+
+-- Estimates 1-14 (decide lines), 15 (erase), 30 (business B). 1-2 and 7-15 and 30 are sent.
+do $$
+declare
+  n int;
+begin
+  if to_regclass('jobs.estimates') is null then return; end if;
+  foreach n in array array[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15] loop perform pg_temp.seed(n); end loop;
+  perform pg_temp.seed(30, pg_temp.b());
+  foreach n in array array[1, 2, 3, 5, 6, 7, 8, 9, 15, 30] loop perform pg_temp.mark_sent(n); end loop;
+  perform pg_temp.mark_sent(4, interval '40 days');
+  update jobs.estimates set status = 'replaced' where id = pg_temp.est(5);
+end
+$$;
+-- Jobs 7 done, 8 canceled, 9 deleted.
+update jobs.jobs set status = 'canceled' where id = pg_temp.job(8);
+update jobs.jobs set deleted_at = now() where id = pg_temp.job(9);
+update jobs.jobs set tech_id = '00000000-0000-0000-0000-0000000332a1' where id = pg_temp.job(7);
+update jobs.jobs set status = 'accepted' where id = pg_temp.job(7);
+update jobs.jobs set status = 'on_the_way' where id = pg_temp.job(7);
+update jobs.jobs set status = 'arrived' where id = pg_temp.job(7);
+update jobs.jobs set status = 'done', amount_cents = 100, payment_method = 'cash', paid_to = 'business',
+       tech_percent = 0, tech_share_cents = 0, business_share_cents = 100, closed_at = now(),
+       closed_by = '00000000-0000-0000-0000-0000000332a1' where id = pg_temp.job(7);
+
+grant usage on schema extensions to jovi_api;
+
+-- The decide call the approve page (B333) makes: the API role with no caller. Answers the jsonb
+-- answer as text, or the SQLSTATE.
+create function pg_temp.decide(n int, decision text, business uuid default pg_temp.a()) returns text
+language plpgsql as $$
+declare
+  result text;
+begin
+  perform set_config('request.jwt.claims', '', true);
+  set local role jovi_api;
+  execute 'select jobs.decide_estimate($1, $2, $3)::text' into result
+    using business, pg_temp.est(n), decision;
+  reset role;
+  return result;
+exception when others then
+  reset role;
+  return sqlstate;
+end
+$$;
+create function pg_temp.outcome(answer text) returns text language plpgsql as $$
+begin
+  return answer::jsonb ->> 'outcome';
+exception when others then
+  return answer;
+end
+$$;
+
+-- status, decided, job's quoted price.
+create function pg_temp.state(n int) returns text language sql as $$
+  select pg_temp.q(format(
+    'select concat_ws('' '', e.status, (e.decided_at is not null)::text, j.quoted_price_cents)
+       from jobs.estimates e join jobs.jobs j on j.id = e.job_id where e.id = %L', pg_temp.est(n)))
+$$;
+create function pg_temp.events(n int) returns text language sql as $$
+  select coalesce(string_agg(payload::text, ';'), '') from platform.outbox
+   where name = 'EstimateDecided' and payload ->> 'estimateId' = pg_temp.est(n)::text
+$$;
+
+-- Money
+
+-- A new draft on its own job each time, so no other rule can refuse it.
+create function pg_temp.raw(n int, status text, subtotal int, tax int, total int) returns text
+language sql as $$
+  select pg_temp.try(format(
+    'insert into jobs.estimates (business_id, job_id, number, version, status, tax_basis_points,
+       valid_days, subtotal_cents, tax_cents, total_cents, created_by)
+     values (pg_temp.a(), pg_temp.job(%s), %s, 1, %L, 0, 30, %s, %s, %s,
+       ''00000000-0000-0000-0000-0000000332a1'')', n, 2000 + n, status, subtotal, tax, total))
+$$;
+create function pg_temp.raw_line(pos int, unit int, total int) returns text language sql as $$
+  select pg_temp.try(format(
+    'insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity, unit_cents, total_cents)
+     values (pg_temp.a(), pg_temp.est(10), %s, ''x'', 2, %s, %s)', pos, unit, total))
+$$;
+select is(
+  array[pg_temp.raw(11, 'draft', 100, 0, 100), pg_temp.raw(12, 'draft', 100, 0, 99),
+        pg_temp.raw(13, 'draft', -100, 0, -100), pg_temp.raw(14, 'paid', 100, 0, 100),
+        pg_temp.raw_line(2, 100, 200), pg_temp.raw_line(3, 100, 199), pg_temp.raw_line(4, -1, -2)],
+  array['ok', '23514', '23514', '23514', 'ok', '23514', '23514'],
+  'Given a direct table write that skips the API with a wrong total, negative cents or a bad status, when it runs, then the database refuses it'
+);
+
+-- Send (frozen)
+
+select is(
+  array(select pg_temp.try(stmt) from unnest(array[
+    format('update jobs.estimate_lines set text = ''y'' where estimate_id = %L', pg_temp.est(1)),
+    format('delete from jobs.estimate_lines where estimate_id = %L', pg_temp.est(1)),
+    format('insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity, unit_cents, total_cents)
+            values (pg_temp.a(), %L, 2, ''z'', 1, 1, 1)', pg_temp.est(1)),
+    format('update jobs.estimates set tax_basis_points = 0 where id = %L', pg_temp.est(1)),
+    format('update jobs.estimates set note = ''y'' where id = %L', pg_temp.est(1)),
+    format('update jobs.estimates set valid_days = 1 where id = %L', pg_temp.est(1)),
+    format('update jobs.estimates set subtotal_cents = 1, tax_cents = 0, total_cents = 1 where id = %L', pg_temp.est(1))
+  ]) stmt),
+  array_fill('23514'::text, array[7]),
+  'Given a sent estimate, when a direct database write changes its lines, rate, note, valid days or totals, then the trigger refuses it'
+);
+
+-- Decide
+
+select pg_temp.decide(1, 'approved') as answer \gset first_
+select is(
+  array[pg_temp.state(1),
+        pg_temp.q(format('select (decided_at = now())::text from jobs.estimates where id = %L', pg_temp.est(1)))],
+  array['approved true 9743', 'true'],
+  'Given a sent estimate on a job with quoted price 30000, when jobs.decide_estimate approves it, then the estimate is approved with decidedAt now and the job''s quoted_price_cents is its total, in one transaction'
+);
+select pg_temp.decide(2, 'declined') as answer \gset
+select is(pg_temp.state(2), 'declined true 30000',
+  'Given a sent estimate, when it is declined, then it is declined with decidedAt and the job''s quoted price does not change');
+select is(
+  array[pg_temp.events(1), pg_temp.events(2),
+        (select count(*)::text from platform.outbox where name = 'EstimateDecided' and business_id = pg_temp.a())],
+  array[jsonb_build_object('estimateId', pg_temp.est(1), 'decision', 'approved')::text,
+        jsonb_build_object('estimateId', pg_temp.est(2), 'decision', 'declined')::text, '2'],
+  'Given an approve or a decline, when it commits, then one EstimateDecided outbox row with payload {estimateId, decision} is written'
+);
+select pg_temp.decide(1, 'approved') as answer \gset again_
+select is(
+  array[(:'again_answer' = :'first_answer')::text, pg_temp.outcome(pg_temp.decide(1, 'declined')), pg_temp.state(1),
+        pg_temp.events(1)],
+  array['true', 'already_decided', 'approved true 9743',
+        jsonb_build_object('estimateId', pg_temp.est(1), 'decision', 'approved')::text],
+  'Given an approved estimate, when the same approve comes again, then it answers the same and writes no second event; a decline after it answers already_decided and nothing changes'
+);
+select is(
+  array[pg_temp.outcome(pg_temp.decide(4, 'approved')), pg_temp.outcome(pg_temp.decide(5, 'approved')),
+        pg_temp.outcome(pg_temp.decide(10, 'approved')),
+        pg_temp.state(4), pg_temp.state(5), pg_temp.state(10),
+        pg_temp.events(4) || pg_temp.events(5) || pg_temp.events(10)],
+  array['expired', 'replaced', 'not_sent', 'sent false 30000', 'replaced false 30000', 'draft false 30000', ''],
+  'Given an expired, replaced or draft estimate, when it is approved, then it answers expired, replaced or not_sent and nothing changes'
+);
+select is(
+  array[pg_temp.outcome(pg_temp.decide(7, 'approved')), pg_temp.outcome(pg_temp.decide(8, 'approved')),
+        pg_temp.outcome(pg_temp.decide(9, 'approved')),
+        pg_temp.state(7), pg_temp.state(8), pg_temp.state(9),
+        pg_temp.events(7) || pg_temp.events(8) || pg_temp.events(9)],
+  array['job_closed', 'job_closed', 'job_closed', 'sent false 30000', 'sent false 30000', 'sent false 30000', ''],
+  'Given the job is done, canceled or deleted, when its estimate is approved, then it answers job_closed and nothing changes'
+);
+select is(
+  array[pg_temp.outcome(pg_temp.decide(30, 'approved', pg_temp.a())), pg_temp.state(30), pg_temp.events(30)],
+  array['not_found', 'sent false 30000', ''],
+  'Given an estimate of business B, when decide is called with business A, then it answers not_found'
+);
+
+-- One approved version per job
+
+-- Runs stmt as Ann through the API role; the answer's outcome, or the SQLSTATE.
+create function pg_temp.as_ann(stmt text) returns text language plpgsql as $$
+declare
+  result text;
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', '00000000-0000-0000-0000-0000000332a1', 'role', 'authenticated')::text, true);
+  set local role jovi_api;
+  execute stmt into result;
+  reset role;
+  return result::jsonb ->> 'outcome';
+exception when others then
+  reset role;
+  return sqlstate;
+end
+$$;
+
+-- Job 16: version 1 approved, version 2 a draft (made before the approve). Job 17: version 1
+-- approved, version 2 sent around the API. Versions 2 are estimates 46 and 47.
+do $$
+declare
+  n int;
+begin
+  if to_regclass('jobs.estimates') is null then return; end if;
+  foreach n in array array[16, 17] loop
+    perform pg_temp.seed(n);
+    perform pg_temp.mark_sent(n);
+    insert into jobs.estimates (id, business_id, job_id, number, version, previous_version_id, status,
+                                tax_basis_points, valid_days, subtotal_cents, tax_cents, total_cents, created_by)
+    values (pg_temp.est(n + 30), pg_temp.a(), pg_temp.job(n), 1000 + n, 2, pg_temp.est(n), 'draft',
+            0, 30, 100, 0, 100, '00000000-0000-0000-0000-0000000332a1');
+    insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity, unit_cents, total_cents)
+    values (pg_temp.a(), pg_temp.est(n + 30), 1, 'Cheaper', 1, 100, 100);
+  end loop;
+end
+$$;
+select pg_temp.decide(16, 'approved') as answer \gset
+select pg_temp.decide(17, 'approved') as answer \gset
+select pg_temp.mark_sent(47);
+select is(
+  array[pg_temp.as_ann(format('select jobs.send_estimate(%L, %L)::text', pg_temp.a(), pg_temp.est(46))),
+        pg_temp.as_ann(format('select jobs.edit_estimate(%L, %L, ''{"note": "x"}'')::text', pg_temp.a(), pg_temp.est(46))),
+        pg_temp.as_ann(format('select jobs.revise_estimate(%L, %L)::text', pg_temp.a(), pg_temp.est(46))),
+        pg_temp.q(format('select status from jobs.estimates where id = %L', pg_temp.est(46))),
+        pg_temp.state(16)],
+  array['estimate_approved', 'estimate_approved', 'estimate_approved', 'draft', 'approved true 9743'],
+  'Given version 1 approved and a version 2 draft, when version 2 is sent, edited or revised, then it answers estimate_approved and nothing changes'
+);
+select is(
+  array[pg_temp.outcome(pg_temp.decide(47, 'approved')), pg_temp.outcome(pg_temp.decide(47, 'declined')),
+        pg_temp.q(format('select status from jobs.estimates where id = %L', pg_temp.est(47))),
+        pg_temp.state(17), pg_temp.events(47)],
+  array['already_decided', 'already_decided', 'sent', 'approved true 9743', ''],
+  'Given version 1 approved and a version 2 sent around the API, when version 2 is decided, then it answers already_decided and the quoted price stays version 1''s total'
+);
+
+-- Bad lines
+
+create function pg_temp.create_with(lines text) returns text language sql as $$
+  select pg_temp.as_ann(format('select jobs.create_estimate(%L, %L, %L)::text', pg_temp.a(), pg_temp.job(18),
+                               jsonb_build_object('lines', lines::jsonb)))
+$$;
+select is(
+  array[pg_temp.create_with('{"text": "x"}'),
+        pg_temp.create_with('[{"text": "x", "quantity": "two", "unit_cents": 1}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1.5, "unit_cents": 1}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1, "unit_cents": 99999999999999999999999}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1000, "unit_cents": 1}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1, "unit_cents": -1}]'),
+        pg_temp.create_with('[{"quantity": 1, "unit_cents": 1}]'),
+        pg_temp.create_with('["x"]'),
+        pg_temp.create_with((select jsonb_agg(jsonb_build_object('text', 'x', 'quantity', 1, 'unit_cents', 1))::text
+                               from generate_series(1, 51))),
+        (select count(*)::text from jobs.estimates where job_id = pg_temp.job(18))],
+  array['22023', '22023', '22023', '22023', '22023', '22023', '22023', '22023', '22023', '0'],
+  'Given lines that are not a list, hold a bad or out of range quantity or price, lack text or are more than 50, when an estimate is saved, then the database refuses it with 22023 before any sum and saves nothing'
+);
+
+-- Erase
+
+select pg_temp.try(format('select jobs.erase_customer_details(%L, %L)', pg_temp.a(),
+                          '00000000-0000-0000-0000-0000000332f2')) as answer \gset
+select is(
+  pg_temp.q(format(
+    'select concat_ws('' | '', coalesce(e.note, ''null''), e.total_cents, l.text, l.total_cents)
+       from jobs.estimates e join jobs.estimate_lines l on l.estimate_id = e.id where e.id = %L', pg_temp.est(15))),
+  'null | 9743 | erased | 9000',
+  'Given a customer is erased, when their jobs'' estimates are read, then the note is null, the line text is erased and the amounts stay'
+);
+select is(
+  pg_temp.q(format('select note from jobs.estimates where id = %L', pg_temp.est(3))), 'Side door',
+  'Given a customer is erased, when another customer''s estimate is read, then its note stays'
+);
+
+select is(
+  array[pg_temp.q(format('select text from jobs.estimate_lines where estimate_id = %L', pg_temp.est(3))),
+        pg_temp.try(format('update jobs.estimate_lines set text = ''erased'' where estimate_id = %L', pg_temp.est(1)))],
+  array['Rekey cylinder', '23514'],
+  'Given a customer is erased, when another customer''s estimate lines are read, then their text stays; outside the erase a sent line''s text still cannot change'
+);
+
+-- Permissions
+
+create function pg_temp.writes_as(r text) returns text[] language plpgsql as $$
+declare
+  result text[] := '{}';
+  stmt text;
+begin
+  foreach stmt in array array[
+    'update jobs.estimates set note = ''x''', 'delete from jobs.estimates',
+    'insert into jobs.estimates (business_id) values (pg_temp.a())',
+    'update jobs.estimate_lines set text = ''x''', 'delete from jobs.estimate_lines',
+    'insert into jobs.estimate_lines (business_id) values (pg_temp.a())',
+    'select jobs.decide_estimate(pg_temp.a(), pg_temp.est(3), ''approved'')']
+  loop
+    begin
+      execute format('set local role %I', r);
+      execute stmt;
+      reset role;
+      result := result || 'ok'::text;
+    exception when others then
+      reset role;
+      result := result || sqlstate;
+    end;
+  end loop;
+  return result;
+end
+$$;
+select is(
+  pg_temp.writes_as('authenticated') || pg_temp.writes_as('anon') || pg_temp.writes_as('service_role'),
+  array_fill('42501'::text, array[21]),
+  'Given roles authenticated, anon and service_role, when they write jobs.estimates or jobs.estimate_lines directly or call jobs.decide_estimate, then they are refused'
+);
+select is(
+  (select array_agg(concat_ws(' ', p.proname,
+                              has_function_privilege('jovi_api', p.oid, 'execute'),
+                              has_function_privilege('authenticated', p.oid, 'execute'),
+                              has_function_privilege('anon', p.oid, 'execute'),
+                              has_function_privilege('service_role', p.oid, 'execute')) order by p.proname)
+     from pg_proc p
+    where p.pronamespace = 'jobs'::regnamespace
+      and p.proname in ('create_estimate', 'job_estimate', 'estimate', 'edit_estimate', 'send_estimate',
+                        'revise_estimate', 'decide_estimate')),
+  array['create_estimate t f f f', 'decide_estimate t f f f', 'edit_estimate t f f f', 'estimate t f f f',
+        'job_estimate t f f f', 'revise_estimate t f f f', 'send_estimate t f f f'],
+  'Given the estimate functions, when their grants are checked, then only jovi_api may call them'
+);
+
+-- Audit
+
+select pg_temp.try(format('update jobs.estimates set note = ''Back door'' where id = %L', pg_temp.est(10))) as answer \gset
+select pg_temp.try(format('update jobs.estimate_lines set text = ''Deadbolt'' where estimate_id = %L and position = 1', pg_temp.est(10))) as answer \gset
+select is(
+  array[
+    (select string_agg(distinct after ->> 'note', ',') from audit.log
+      where table_name like '%estimates' and row_id in (select pg_temp.est(10))),
+    (select string_agg(distinct after ->> 'text', ',') from audit.log
+      where table_name like '%estimate_lines' and business_id = pg_temp.a() and action like '%.update')],
+  array['changed', 'changed'],
+  'Given an estimate change, when it is saved, then audit.log has the row with the note and line text logged as "changed"'
+);
+
+-- Columns
+
+select is(
+  (select array_agg(column_name::text order by column_name) from information_schema.columns
+    where table_schema = 'jobs' and table_name = 'estimate_lines'
+      and column_name in ('created_at', 'updated_at', 'deleted_at')),
+  array['created_at', 'updated_at'],
+  'Given jobs.estimate_lines, when its columns are read, then it has created_at and updated_at and no deleted_at (draft lines are replaced whole, sent lines are frozen)'
+);
+
+select * from finish();
+rollback;

@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(29);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -419,6 +419,27 @@ insert into files.business_logos (id, business_id, file_name, mime_type, size_by
   (gen_random_uuid(), '00000000-0000-0000-0000-00000000000b', 'b.png', 'image/png', 4000, 'ready',
    '00000000-0000-0000-0000-0000000000b0', now());
 
+-- jobs.estimates and jobs.estimate_lines (B332): one draft with a line per job; no role reads
+-- them, only definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('jobs.estimates') is not null then
+    execute $q$insert into jobs.estimates (business_id, job_id, number, version, status,
+                 tax_basis_points, valid_days, subtotal_cents, tax_cents, total_cents, created_by)
+               select j.business_id, j.id, 1000 + row_number() over (partition by j.business_id order by j.id),
+                      1, 'draft', 0, 30, 100, 0, 100, j.created_by
+                 from jobs.jobs j
+                where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity,
+                 unit_cents, total_cents)
+               select e.business_id, e.id, 1, 'Rekey', 1, 100, 100 from jobs.estimates e
+                where e.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
+
 -- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
 -- him no jobs, offers or ledger lines of his own.
 insert into auth.users (id, phone, phone_confirmed_at)
@@ -657,9 +678,12 @@ select is(
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.correction_peek(uuid,uuid)',
+        'jobs.create_estimate(uuid,uuid,jsonb)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
+        'jobs.decide_estimate(uuid,uuid,text)', 'jobs.edit_estimate(uuid,uuid,jsonb)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
-        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
+        'jobs.estimate(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
@@ -668,9 +692,11 @@ select is(
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
-        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.save_customer_email(uuid,uuid,text)',
+        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.revise_estimate(uuid,uuid)',
+        'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone)',
+        'jobs.send_estimate(uuid,uuid)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
         'jobs.stored_job_number(uuid,uuid)',
         'jobs.work_view(uuid,uuid)',
@@ -778,6 +804,17 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.get_started'),
   array[true],
   'Given `analytics.get_started` rows of business A and B, when an owner of A reads `analytics.get_started`, then they see none'
+);
+-- B332: estimates are checked by name too (one null row each: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.estimates'),
+  array[true],
+  'Given `jobs.estimates` rows of business A and B, when an owner of A reads `jobs.estimates`, then they see none'
+);
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.estimate_lines'),
+  array[true],
+  'Given `jobs.estimate_lines` rows of business A and B, when an owner of A reads `jobs.estimate_lines`, then they see none'
 );
 reset role;
 

@@ -5,7 +5,9 @@
 - One Postgres schema per module (`jobs`, `ledger`...). Tables only in their module's schema
 - Every business table: `id uuid primary key default platform.uuid_v7()` (B184, never
   `gen_random_uuid()`), `business_id uuid not null`, `created_at`, `updated_at`,
-  `deleted_at` (soft delete), RLS enabled
+  `deleted_at` (soft delete), RLS enabled. Exception: child lines replaced whole while their
+  parent is a draft and frozen after (`jobs.job_parts`, `jobs.estimate_lines`) skip `deleted_at`;
+  the spec's shape says why
 - No `DROP` or destructive change without an explicit note in the PR. Expand, migrate, then contract
 - Real databases get migrations only through CI, never from a laptop
 - Indexes on existing tables go in their own migration, `create index if not exists`, never next
