@@ -92,6 +92,27 @@ gives the tech an honest way to send that customer back to the owner. Defaults, 
   also sees the customer's email they typed (#310)
 - An owner setting "approve jobs my techs add" can come later. Not in this plan
 
+### The wrong business picked
+
+Edan, 2026-12-22: "But if the tech is go confused in the owner assignment to the job?" (B435, B439)
+
+1. **Hard to get wrong.** Nothing is picked for them, job types show only after the pick, and the
+   business's logo and name stay on the form, the button, the job page and the close screen
+2. **Undo** for 10 seconds after saving. The owner's notice waits until it ends, so an undone job
+   never reaches them. The notice names the job type and time, never the customer
+3. **"Wrong business?"** on the job until it closes. The tech picks the right business and its job type
+   (types differ per business). In the database this is a new job there and a delete here, in one
+   transaction: the number and the business of a saved job never change
+4. **What the wrong business keeps**: a notice "Dani removed a job added by mistake", never where it
+   went (#231). The address, notes and fields are wiped from the removed job. A customer this job
+   created goes too, unless another job uses them; a customer they already had stays, as it was before
+5. **Only jobs this tech added and still holds.** Never a job the owner sent, or one with an estimate or
+   invoice sent, or that the owner gave to someone else: those are the owner's to cancel
+6. **After close** only the owner fixes it: they correct the amount to $0 with a reason (the ledger
+   keeps both lines), and the tech adds the job again for the right business
+7. **What can't be taken back**: an "On the way" email already sent in the wrong business's name, and
+   what the owner saw before the move. The tech is told about the email when moving
+
 What clashes with the build today, and the answer:
 
 | Today                                                                                   | Change                                                                                  |
@@ -127,7 +148,7 @@ What clashes with the build today, and the answer:
 
 ## Small choices made here (reversible)
 
-1. V0, but after the v4 owner pages; it does not hold the pilot, where techs use the phone
+1. After the v4 owner pages, without holding the pilot. Which rows are V0 waits for Edan (tasks, 9)
 2. Own business is opt-in, not made for every tech: empty businesses would confuse and count as users
 3. The phone changes only by the label and a link to start a business (setup is on the web)
 4. Work pages live under `/work`, so a link means the same for an owner, a tech and a person who is both

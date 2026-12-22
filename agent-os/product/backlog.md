@@ -439,6 +439,7 @@ conflict). New rows go at the bottom of this table.
 | B436 | Phone: a tech adds a job for a business they work for ("+" on Today): who is it for, phone, name, address, type, when; does not wait for the tech web (spec 2026-12-22-2200-tech-web-accounts)                  | F1, Mobile   | B435, B379         | blocked | Edan approves the screens (B422)                                                   |
 | B437 | Web: Add a job on My work, same form and order as the phone (spec 2026-12-22-2200-tech-web-accounts)                                                                                                            | F1, Web      | B435, B423         | blocked | Edan approves the screens (B422)                                                   |
 | B438 | Owner sees "Added by Dani Reyes" on the job (web panel and phone job) and opens it from the notice; edit, change tech and cancel as on any job (spec 2026-12-22-2200-tech-web-accounts)                         | F1           | B435               | blocked | Edan approves the screens (B422)                                                   |
+| B439 | "Wrong business?": a tech moves a job they added to the right business until it closes; the wrong business loses the job and any customer it made (spec 2026-12-22-2200-tech-web-accounts)                      | F1, Security | B435, B436         | blocked | Edan approves the screens (B422)                                                   |
 
 Rules for editing this file:
 

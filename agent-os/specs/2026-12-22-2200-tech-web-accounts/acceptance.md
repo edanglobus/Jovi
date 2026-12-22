@@ -1,6 +1,6 @@
 # Acceptance: Techs log in to the web too
 
-Each line becomes one test with the same words. Rows B422 (screens) to B438.
+Each line becomes one test with the same words. Rows B422 (screens) to B439.
 
 ## Getting in (B423)
 
@@ -77,8 +77,23 @@ Each line becomes one test with the same words. Rows B422 (screens) to B438.
 - [ ] Given a tech, when they try to give the new job to someone else, or edit or cancel it, then 403
 - [ ] Given a tech B turned off, or a person not in B, when they add a job for B, then it is refused and
       nothing is saved
+- [ ] Given no business is picked, then there are no job types and the button says "Pick a business first"
+- [ ] Given a business is picked, then its name is on the form, the button, the job and the close screen
+- [ ] Given Undo within 10 seconds, then the job is gone and B's owner never gets a notice
 - [ ] Given "Add it for B" on the reminder, then the form opens for B with what was typed, and nothing is
       saved in A
+
+## Wrong business (B439)
+
+- [ ] Given a tech added a job for B by mistake, when they move it to C, then C has the job, held by the
+      tech, with C's own number and job type, and B has neither the job nor its address and notes
+- [ ] Given that job made the customer in B, then the customer is gone from B; given B had them before or
+      another job uses them, then they stay with B's own saved details
+- [ ] Given a move, then B's owner is told a job was removed and nothing names C
+- [ ] Given a closed job, a job the owner sent, one another tech holds, or one with an estimate or invoice
+      sent, then there is no "Wrong business?" and the API answers 409 or 404
+- [ ] Given the move fails halfway, then the job is still in B and only there
+- [ ] Given the "On the way" email was sent, then the tech is told so before the move
 
 ## Permissions
 
