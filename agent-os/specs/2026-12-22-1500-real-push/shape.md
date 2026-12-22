@@ -93,7 +93,7 @@ newest on `pre-develop` is `20261222133000`; check again before the build commit
 ## Decisions (autopilot, small and reversible)
 
 - Channels: 3 (`job_offers` max, `jobs` high, `updates` default); mapping in `pushChannelOf`.
-  Edan asked to confirm names and grouping (needs-edan)
+  Names and grouping: defaults kept (#634)
 - 10 tokens per person; a token moves to whoever registered it last
 - Expo receipts (the second, delayed check) are not read yet: only the send ticket's
   `DeviceNotRegistered`. A row for receipts

@@ -64,7 +64,7 @@ New schema `support` (one schema per module).
   Insert-only, like `messaging.receipt_sends`: no `updated_at` or `deleted_at`, no role may
   update or delete it. One exception: the erase (`identity.erase_member_data`, run by owner erase
   B232 and Delete my account B323) sets the person's `text` and `device` to `Removed` in that
-  business and keeps the row (default while needs-edan #624 is open). Migration
+  business and keeps the row (default kept, #624). Migration
   `<ts>_feedback_erase.sql`, after B323's `20261222130000`
 - RLS on. Select: only the sender's own rows in a business they are in now. No insert, update or
   delete policy: writes only through the definer function. No table grant to `jovi_api` (it
