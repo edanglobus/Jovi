@@ -31,6 +31,8 @@ describe("@jovi/ui/web PasswordInput", () => {
     );
     expect(input().type).toBe("password");
     expect(toggle().textContent).toBe("Show");
+    const about = document.getElementById(toggle().getAttribute("aria-describedby") ?? "");
+    expect(about?.textContent).toBe("Password");
 
     act(() => toggle().click());
     expect(input().type).toBe("text");

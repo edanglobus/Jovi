@@ -2,12 +2,17 @@
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press } from "../../testing/phone";
-import { LegacyButton } from "../index";
+import { colors, LegacyButton } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
 const variants = ["primary", "accent", "tinted", "ghost", "destructive", "outline"] as const;
 const sizes = ["large", "medium", "small"] as const;
+
+const rgb = (hex: string) => {
+  const part = (start: number) => Number.parseInt(hex.slice(start, start + 2), 16);
+  return `rgba(${part(1)}, ${part(3)}, ${part(5)}, 1.00)`;
+};
 
 // Its look is held by the baseline components-button--variants, its types by door-types.test.tsx.
 describe("@jovi/ui LegacyButton", () => {
@@ -33,5 +38,22 @@ describe("@jovi/ui LegacyButton", () => {
     expect(busy.one("button").getAttribute("aria-label")).toBe("Save the job");
     expect(busy.one("progressbar")).toBeTruthy();
     busy.done();
+  });
+
+  it("Given the phone's LegacyButton accent, when it renders, then it has the soft blue fill and its deep blue text, and tinted is white, so the two never look alike", () => {
+    const looks = (["accent", "tinted"] as const).map((variant) => {
+      const view = mount(<LegacyButton label="Save" variant={variant} onPress={vi.fn()} />);
+      const button = view.one("button");
+      const label = button.firstElementChild as Element;
+      const look = {
+        fill: getComputedStyle(button).backgroundColor,
+        ink: getComputedStyle(label).color,
+      };
+      view.done();
+      return look;
+    });
+
+    expect(looks[0]).toEqual({ fill: rgb(colors.accentFill), ink: rgb(colors.accentFillInk) });
+    expect(looks[1]).toEqual({ fill: rgb(colors.surface), ink: rgb(colors.accent) });
   });
 });

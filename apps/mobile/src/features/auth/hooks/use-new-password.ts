@@ -3,7 +3,7 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import { api, deviceId, sessionAdopter } from "../app-auth";
 import { emailLoginDraft } from "../email-login-draft";
-import { askErrorKey, finishErrorKey } from "../email-login-text";
+import { askErrorKey, finishErrorKey, finishErrorPlace } from "../email-login-text";
 import { useCodeTimer } from "./use-code-timer";
 
 /** New password (B132): the code and the new password on one screen, then signed in. */
@@ -12,6 +12,7 @@ export function useNewPassword(name: string, firstSentAt: Date) {
   const code = useCodeTimer(sentAt);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [place, setPlace] = useState<ReturnType<typeof finishErrorPlace>>("form");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
@@ -28,6 +29,7 @@ export function useNewPassword(name: string, firstSentAt: Date) {
     const failed = finishErrorKey(result);
     if (!failed) return emailLoginDraft.clear();
     if (result.kind === "wrong_code") code.setDigits("");
+    setPlace(finishErrorPlace(result));
     setError(t(failed));
   }
 
@@ -42,6 +44,7 @@ export function useNewPassword(name: string, firstSentAt: Date) {
       return setError(null);
     }
     const failed = askErrorKey(result);
+    setPlace("form");
     setError(failed ? t(failed) : null);
   }
 
@@ -54,5 +57,18 @@ export function useNewPassword(name: string, firstSentAt: Date) {
     setPassword(value);
   };
 
-  return { ...code, change, password, changePassword, error, busy, submit, resend };
+  const errorAt = (at: typeof place) => (place === at ? error : null);
+
+  return {
+    ...code,
+    change,
+    password,
+    changePassword,
+    codeError: errorAt("code"),
+    passwordError: errorAt("password"),
+    error: errorAt("form"),
+    busy,
+    submit,
+    resend,
+  };
 }
