@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-22-2345-invite-channels
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(39);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech and
 -- logs in with ann@example.com, Bob owns Bob Locks. Tia has an account with her own phone.
@@ -171,6 +171,12 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000477a0');
 select identity.disable_member('00000000-0000-0000-0000-00000004770a', '00000000-0000-0000-0000-0000000477c1');
 reset role;
 select ok(not pg_temp.is_open('tia-2'), 'turning a tech off closes an open invite to their email');
+insert into identity.invites (business_id, email, channel, name, tech_percent, token_hash, expires_at, invited_by)
+values ('00000000-0000-0000-0000-00000004770a', 'tia@example.com', 'email', 'Tia', 40, pg_temp.hash('tia-3'),
+        now() + interval '1 day', '00000000-0000-0000-0000-0000000477a0');
+select identity.erase_member_data('00000000-0000-0000-0000-00000004770a',
+  '00000000-0000-0000-0000-0000000477c1', now());
+select ok(not pg_temp.is_open('tia-3'), 'and so does the owner erasing them');
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000477c2');
 select identity.leave_business('00000000-0000-0000-0000-00000004770a');
 reset role;

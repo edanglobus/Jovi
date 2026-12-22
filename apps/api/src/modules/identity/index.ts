@@ -174,7 +174,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     dummyHash: emailCodes.hasher.hash(randomBytes(32).toString("hex")),
   };
   const invites = {
-    invites: createInvitesRepo(deps.db),
+    invites: createInvitesRepo(deps.db, deps.rateLimits),
     newToken: newInviteToken,
     hashToken: hashInviteToken,
     webAddress: deps.webAddress,

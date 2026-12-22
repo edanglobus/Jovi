@@ -206,19 +206,17 @@ describe("POST /v1/invites by text, WhatsApp or email", () => {
     expect(email.sent).toEqual([]);
   });
 
-  it("Given 3 invite emails to one address in a day, when one more is asked, then the answer is 429, nothing is saved or sent, and another address still works", async () => {
+  it("Given 3 invite emails to one address in a day, when one more is asked, then the answer is 429, nothing is sent, and another address still works", async () => {
     const email = createFakeEmailSender();
-    const { post, db, warns } = setup("joined", false, { email });
+    const { post, warns } = setup("joined", false, { email });
     for (let n = 0; n < 3; n++)
       expect((await post("/v1/invites", byEmail(), "olive")).status).toBe(201);
 
     const fourth = await post("/v1/invites", byEmail("tia@example.com"), "olive");
-    const saved = db.calls.length;
 
     expect(fourth.status).toBe(429);
     expect((await errorOf(fourth)).code).toBe("rate_limited");
     expect(Number(fourth.headers.get("retry-after"))).toBeGreaterThan(60 * 60);
-    expect(saved).toBe(3);
     expect(email.sent).toHaveLength(3);
     expect(JSON.stringify(warns)).not.toMatch(/tia/i);
     expect((await post("/v1/invites", byEmail("ted@example.com"), "olive")).status).toBe(201);
@@ -609,16 +607,28 @@ describe("POST /v1/invites/{inviteId}/resend by another way", () => {
     expect(db.calls).toEqual([]);
   });
 
-  it("Given 3 emails to one address in a day, when a resend asks one more, then the answer is 429 and the old invite stays", async () => {
+  it("Given 3 emails to one address in a day, when a resend asks one more, then the answer is 429 and nothing is sent", async () => {
     const email = createFakeEmailSender();
-    const { act, db } = setupTeamInvites("resent", "canceled", { email });
+    const { act } = setupTeamInvites("resent", "canceled", { email });
     for (let n = 0; n < 3; n++) await act("resend", INVITE, byEmail, "olive");
 
     const fourth = await act("resend", INVITE, byEmail, "olive");
 
     expect(fourth.status).toBe(429);
-    expect(db.calls).toHaveLength(3);
     expect(email.sent).toHaveLength(3);
+  });
+
+  it("Given resends that are refused (unknown, used, already a member), when a real one follows, then they spent none of the address's emails", async () => {
+    const rateLimits = createMemoryRateLimits();
+    const email = createFakeEmailSender();
+    for (const outcome of ["not_found", "used", "already_member"] as const) {
+      const { act } = setupTeamInvites(outcome, "canceled", { email, rateLimits });
+      expect((await act("resend", INVITE, byEmail, "olive")).status).toBeGreaterThan(403);
+    }
+    const { act } = setupTeamInvites("resent", "canceled", { email, rateLimits });
+
+    for (let n = 0; n < 3; n++)
+      expect((await act("resend", INVITE, byEmail, "olive")).status).toBe(201);
   });
 });
 

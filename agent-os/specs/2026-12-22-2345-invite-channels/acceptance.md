@@ -14,7 +14,7 @@
 - [x] Given 20 invite emails from a business or 3 to one address in a day, when one more is asked, then the answer is 429 and nothing is sent
 - [x] Given an invite with no phone, when a tech joins with it, then they become a tech with its share and their own phone is unchanged
 - [x] Given a tech, or an owner of another business, when they create, list, resend or cancel, then they are refused
-- [x] Given a person is erased, when invites are read, then their invited email is gone, like the phone
+- [x] Given a person deletes their account, when invites are read, then their invited email is gone, like the phone; an owner's erase closes an open invite to it
 
 ## Join page
 

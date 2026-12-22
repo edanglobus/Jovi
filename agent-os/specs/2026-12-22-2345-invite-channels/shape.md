@@ -43,7 +43,8 @@ Edan the same day. Pictures: `design/v4/invite-tech/`, Figma page 08, section 39
 - The email goes out in the request, because the raw token is never stored (no outbox row, no
   log). If sending fails the invite stays, `emailSent` is false, and the app offers another way
 - Limits, so a business can't use us to spam: 20 invite emails per business per day and 3 per
-  address per day; they count in the total cap of B467. Fixed words only; names are escaped
+  address per day, over all businesses; only invites that are saved count, and the total cap is
+  B467. Fixed words only; names are escaped and can't turn into a link
 - "Already a member" on email shows only that business's own members
 - No inviter name and no percent in the message, email or page (#539)
 - The join page sends the token in a request body only, has `Referrer-Policy: no-referrer`,

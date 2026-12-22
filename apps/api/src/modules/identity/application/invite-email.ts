@@ -9,6 +9,12 @@ interface Facts {
   link: string;
 }
 
+/**
+ * The names are free text in an email from our own domain, so nothing in them may turn into a
+ * link: "locks.com/pay" is written "locks com pay".
+ */
+const noLinks = (name: string) => name.replace(/[.:/\\@]+(?=\S)/g, " ").trim();
+
 const wordsOf = (name: string) => name.trim().split(/\s+/);
 
 /** "Bright Home Services" is "BH". */
@@ -19,7 +25,10 @@ const initialsOf = (name: string) =>
     .join("")
     .toUpperCase();
 
-export function inviteEmail({ businessName, invitedName, link }: Facts) {
+export function inviteEmail(facts: Facts) {
+  const { link } = facts;
+  const businessName = noLinks(facts.businessName);
+  const invitedName = noLinks(facts.invitedName);
   const hello = `Hi ${wordsOf(invitedName)[0] ?? ""},`;
   const ask = `You're invited as a tech at ${businessName}. Join to get your jobs, addresses and pay in one app.`;
   const limits = `The link works once, for ${INVITE_DAYS} days. Not expecting this? You can ignore it.`;

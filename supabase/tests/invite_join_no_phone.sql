@@ -261,7 +261,7 @@ reset role;
 select results_eq(
   $$select answer ->> 'business_name', answer ->> 'invited_name',
            (select array_agg(k order by k) from jsonb_object_keys(answer) k),
-           position('15550380050' in answer::text) = 0 and position('25' in answer::text) = 0
+           position('15550380050' in answer::text) = 0 and position('25' in (answer - 'expires_at')::text) = 0
              and position('Olive' in answer::text) = 0
              and position((select id::text from identity.invites
                             where token_hash = pg_temp.hash('tok-live')) in answer::text) = 0

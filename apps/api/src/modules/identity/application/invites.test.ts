@@ -169,13 +169,27 @@ describe("invite by email", () => {
     const { create, sent } = setup({
       outcome: "created",
       invite: nasty,
-      businessName: "<b>Key</b> & Pro",
+      businessName: "<b>Key & Pro",
     });
 
     await create(OLIVE, emailRow);
 
     expect(sent[0]?.html).not.toMatch(/<img|<b>Key/);
-    expect(sent[0]?.html).toContain("&lt;b&gt;Key&lt;/b&gt; &amp; Pro");
+    expect(sent[0]?.html).toContain("&lt;b&gt;Key &amp; Pro");
+  });
+
+  it("Given names that look like a link, when the email is made, then no mail app can turn them into one", async () => {
+    const { create, sent } = setup({
+      outcome: "created",
+      invite: { ...emailInvite, name: "https://evil.example/pay now" },
+      businessName: "Verify at www.evil.example/x",
+    });
+
+    await create(OLIVE, emailRow);
+
+    const words = [sent[0]?.subject, sent[0]?.text, sent[0]?.html, sent[0]?.senderName].join(" ");
+    expect(words).not.toMatch(/evil\.example|www\.|https:\/\/evil/);
+    expect(sent[0]?.subject).toBe("Join Verify at www evil example x on Servlex");
   });
 
   it("Given an invite with a percent, when the email is made, then it holds no percent and no inviter", async () => {

@@ -2,7 +2,9 @@
 // preview_invite (20261223090000, B477), join_invite (B356) and cancel_invite. Hashes go as hex text and decode in SQL, so no driver bytea mapping.
 import { INVITE_CHANNELS, type Invite, type InvitePreview, type PendingInvite } from "@jovi/shared";
 import { z } from "zod";
-import type { Db } from "../../../../platform/db";
+import type { Db, Query } from "../../../../platform/db";
+import { rateLimited } from "../../../../platform/errors";
+import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
 import type {
   CancelInviteOutcome,
   CreateInviteOutcome,
@@ -112,7 +114,35 @@ const contactParams = (to: InviteContact) => [
   to.email ?? null,
 ];
 
-export function createInvitesRepo(db: Db): InvitesRepo {
+// Invite emails go out in our name to an address the owner types, so a business can't use us to
+// spam (B477). Per address over all businesses.
+const EMAIL_WINDOW_MS = 24 * 60 * 60 * 1000;
+const EMAILS_PER_BUSINESS = 20;
+const EMAILS_PER_ADDRESS = 3;
+
+export function createInvitesRepo(db: Db, rateLimits: RateLimits): InvitesRepo {
+  /**
+   * Counts the email of an invite just saved. In its transaction and last, so a refused call
+   * counts nothing, and a 429 undoes the invite and leaves the old one.
+   */
+  const countEmail = async (query: Query, businessId: string, to: InviteContact) => {
+    if (to.channel !== "email" || to.email === undefined) return;
+    const windowMs = EMAIL_WINDOW_MS;
+    const full = await rateLimits.take(
+      [
+        {
+          name: "invite_email_per_business",
+          key: businessId,
+          limit: EMAILS_PER_BUSINESS,
+          windowMs,
+        },
+        { name: "invite_email_per_address", key: to.email, limit: EMAILS_PER_ADDRESS, windowMs },
+      ],
+      query,
+    );
+    if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
+  };
+
   return {
     create: (userId, invite, tokenHash) =>
       db.asCaller(userId, async (query) => {
@@ -126,7 +156,9 @@ export function createInvitesRepo(db: Db): InvitesRepo {
             tokenHash,
           ],
         );
-        return createAnswer.parse(row?.answer);
+        const saved = createAnswer.parse(row?.answer);
+        if (saved.outcome === "created") await countEmail(query, invite.businessId, invite);
+        return saved;
       }),
     join: (userId, tokenHash) =>
       db.asCaller(userId, async (query) => {
@@ -159,7 +191,9 @@ export function createInvitesRepo(db: Db): InvitesRepo {
           "select identity.resend_invite($1, $2, $3, $4, $5, decode($6, 'hex')) as answer",
           [businessId, inviteId, ...contactParams(contact), tokenHash],
         );
-        return resendAnswer.parse(row?.answer);
+        const saved = resendAnswer.parse(row?.answer);
+        if (saved.outcome === "resent") await countEmail(query, businessId, contact);
+        return saved;
       }),
     cancel: (userId, businessId, inviteId) =>
       db.asCaller(userId, async (query) => {

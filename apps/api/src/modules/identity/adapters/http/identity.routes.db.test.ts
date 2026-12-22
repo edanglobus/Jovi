@@ -1190,6 +1190,37 @@ describe("invites by email on the real database", () => {
     expect(joined.status, await joined.clone().text()).toBe(200);
     const [person] = await db.admin`select phone from identity.users where id = ${techId}`;
     expect(person?.phone).toBe(ownPhone);
+    const [member] = await db.admin`
+      select r.key, m.tech_percent::int as percent from identity.memberships m
+        join identity.roles r on r.id = m.role_id
+       where m.user_id = ${techId} and m.business_id = ${s.businessId}`;
+    expect(member).toEqual({ key: "technician", percent: 45 });
+  });
+
+  it("Given 3 emails to one address today, when a resend asks a fourth, then the answer is 429 and the third invite and its link stay", async () => {
+    const email = createFakeEmailSender();
+    const s = await shop();
+    const app = db.app({ email });
+    const contact = { channel: "email", email: `${randomUUID()}@example.com` };
+    const { businessId } = s;
+    const ask = (path: string, extra = {}) =>
+      send(app, s.owner, "POST", path, { businessId, ...contact, ...extra });
+    const last = { id: "", token: "" };
+    for (let n = 0; n < 3; n++) {
+      const made = await ask("/v1/invites", { name: "Ann" });
+      expect(made.status, await made.clone().text()).toBe(201);
+      const answer = (await made.json()) as { token: string; invite: { id: string } };
+      Object.assign(last, { id: answer.invite.id, token: answer.token });
+    }
+
+    const fourth = await ask(`/v1/invites/${last.id}/resend`);
+    const preview = await send(app, s.owner, "POST", "/auth/invites/preview", {
+      token: last.token,
+    });
+
+    expect(fourth.status).toBe(429);
+    expect(email.sent).toHaveLength(3);
+    expect(preview.status).toBe(200);
   });
 });
 

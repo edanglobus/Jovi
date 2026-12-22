@@ -1,7 +1,8 @@
 -- Invite a tech by text, WhatsApp or email (B477).
 -- Spec: agent-os/specs/2026-12-22-2345-invite-channels
 -- Expand only, so the version already running keeps working: the five and three argument
--- create_invite and resend_invite stay and answer as before.
+-- create_invite and resend_invite stay and answer as before. One limit: a rollback after email
+-- invites were made can't list or resend those (their phone is null) until it rolls forward.
 
 -- An invite has one contact. The channel is how the owner sends it; null on older invites and
 -- when an older app makes one.
@@ -183,7 +184,7 @@ begin
 end
 $$;
 
--- For the version already running (B477): it sends no email, so an email invite only gets a link.
+-- For the version already running (B477). No email invite exists until the new one runs.
 create or replace function identity.resend_invite(business uuid, invite uuid, token_hash bytea)
 returns jsonb
 language sql security definer set search_path = '' as $$
