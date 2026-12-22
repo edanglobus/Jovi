@@ -14,8 +14,10 @@ glass v4.3, which are kept in Figma marked superseded).
 | Foundations                  | 288:230    | `design/v4/foundations.png`    |
 | Components                   | 287:36     | `design/v4/components.png`     |
 | Ledger v4.4 screens + motion | 303:1707   | `design/v4/screens-ledger.png` |
+| Jobs table (final)           | 327:2678   | `design/v4/jobs-table*.png`    |
 
-Frames to build from: web Jobs 303:1709, web Today 303:1937, phone Today 303:2072, phone Job
+Frames to build from: web Jobs 327:2679 (job panel open 327:3255, small
+screen 327:3868; replaces 303:1709), web Today 303:1937, phone Today 303:2072, phone Job
 303:2145, phone Close the job 303:2203, Motion and feel card in the same section. The older v4
 sections (290:200, 291:434) use the same variables but not every Ledger detail: follow 303:*.
 Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`) and
@@ -43,11 +45,25 @@ Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`)
   calendar, Edit and info actions. Destructive (red) unchanged. Phone round New job button: white, 1 px ink border.
   All pill shaped (`radius/full`). Web sm 36 / md 40, label 14/600. Phone xl 48, label 16/600.
   One Primary per view. Figma: Button set 287:448, states card 312:2473
-- **Tables (web)**: white card, radius 12, header row 44 on `gray/50` with 12/500 labels, rows 64
-  with two lines (title + gray detail), checkbox column, avatar initials, right-aligned money,
-  hairline row lines, hover `gray/50`, selected `gray/100`. Active filters show as a
-  row of Filter chips (component 321:2513: white pill, 1 px line, label + x) under the toolbar,
-  led by "Showing N of M jobs" and ended by a blue "Clear all", footer "Page 1 of N" + Previous/Next
+- **Tables (web and lists on small screens)**, final version picked by Edan on 2026-12-22. White
+  card, radius 12, hairline row lines, two-line rows, money right-aligned
+  - **Titles never look like data** (every table). Column labels: 11 px Medium capitals, 5%
+    letter spacing, `text/tertiary`, on white. Group headings: 16 px Semi Bold `text/primary` on
+    a `gray/100` band, group totals 13 px Medium `text/secondary`. Data: 14 px on white, names
+    and amounts Medium, never Semi Bold. Second lines: 12 to 13 px Regular `text/tertiary`
+  - Built once in the shared table and list components. Screens do not style titles themselves
+  - Color in rows only for late (red), unpaid (amber) and the selected row (`brand/25`)
+  - Active filters show as a row of Filter chips (321:2513: white pill, 1 px line, label + x)
+    under the toolbar, led by "Showing N of M jobs" and ended by a blue "Clear all"
+- **Jobs table**: a "Needs you" group first (no tech, running late, unpaid), then the rest of
+  today, then day by day. A job shows in one group only, so the totals on top add up. Rows that
+  need the owner have one always visible button (Assign tech, Call, Mark paid); nothing hides
+  behind hover. A click opens the job beside the list, and the list stays usable. "Show older
+  jobs" replaces page numbers. No checkboxes. Under 900 px each group is its own card
+  - The API decides what is late and what needs the owner (B371). Unpaid and Mark paid come with
+    invoices (B373); until then a done job counts as paid
+  - The job panel's content and width get their own design first (B374). Until Edan approves it,
+    a click opens today's job drawer
 - **Phone**: large title, inset grouped lists (radius 16), one hero card for the next job,
   floating white tab bar (active tab sits on a soft blue `brand/50` pill, blue icon and label) (Today, Jobs, Money, Me) plus a round New job button, sticky white action
   bar for the main action, sheets with a grabber and Cancel on the left
