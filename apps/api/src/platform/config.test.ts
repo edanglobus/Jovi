@@ -8,6 +8,7 @@ import {
   docsEnabled,
   emailLinks,
   loadConfig,
+  realAddress,
   warnPooler,
 } from "./config";
 import type { LogFields, Logger } from "./logger";
@@ -434,6 +435,14 @@ describe("email link config (B125)", () => {
     const secret = "link-secret-0123456789abcdef-0123456789";
 
     expect(emailLinks(loadConfig({ ...required, EMAIL_LINK_SECRET: secret })).secret).toBe(secret);
+  });
+
+  // B478: an invite link leaves the owner's own phone, so the placeholder must never be in it.
+  it("Given no PUBLIC_API_URL, when the real address is read, then it is null, never the fake's placeholder", () => {
+    const url = "https://api.example.com";
+
+    expect(realAddress(emailLinks(loadConfig(required)))).toBeNull();
+    expect(realAddress(emailLinks(loadConfig({ ...required, PUBLIC_API_URL: url })))).toBe(url);
   });
 
   it("Given a PUBLIC_API_URL that is not https, when config loads, then it fails naming PUBLIC_API_URL", () => {

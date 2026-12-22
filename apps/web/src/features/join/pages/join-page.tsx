@@ -25,10 +25,14 @@ export function JoinPage() {
           <NoticeCard title={t("join.gone.title")} body={t("join.gone.body")} />
         </NoticePage>
       );
+    case "limited":
     case "failed":
       return (
         <NoticePage>
-          <NoticeCard title={t("join.failed.title")} body={t("join.failed.body")}>
+          <NoticeCard
+            title={t(`join.${invitation.state}.title`)}
+            body={t(`join.${invitation.state}.body`)}
+          >
             <Button size="xl" onClick={retry}>
               {t("join.retry")}
             </Button>

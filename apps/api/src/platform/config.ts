@@ -141,6 +141,10 @@ export const emailLinks = (
   publicApiUrl: config.PUBLIC_API_URL ?? FAKE_PUBLIC_API_URL,
 });
 
+/** The web address people can open, or null when only the fake's placeholder is there (B478). */
+export const realAddress = (links: { publicApiUrl: string }): string | null =>
+  links.publicApiUrl === FAKE_PUBLIC_API_URL ? null : links.publicApiUrl;
+
 /**
  * The owner web's public settings, served as /config.json (B107, ADR 0021). Same names as the
  * app's EXPO_PUBLIC_* values; only public values, and a value not set is left out. This origin

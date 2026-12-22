@@ -10,8 +10,7 @@ import {
 export type Invitation =
   | { state: "loading" }
   | { state: "live"; invite: InvitePreview; appLink: string }
-  | { state: "gone" }
-  | { state: "failed" };
+  | { state: "gone" | "limited" | "failed" };
 
 /** Every dead link answers one of these; a cut-off token fails the length check. */
 const GONE = new Set(["invite_not_found", "validation_failed"]);
@@ -23,5 +22,6 @@ export async function readInvitation(call: ApiClient["call"], hash: string): Pro
   if (token === null) return { state: "gone" };
   const answer = await call(previewInvite, { body: { token } });
   if (answer.ok) return { state: "live", invite: answer.value.invite, appLink: inviteLink(token) };
-  return { state: GONE.has(answer.error.code) ? "gone" : "failed" };
+  if (GONE.has(answer.error.code)) return { state: "gone" };
+  return { state: answer.error.code === "rate_limited" ? "limited" : "failed" };
 }

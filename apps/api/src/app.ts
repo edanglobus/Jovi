@@ -74,7 +74,7 @@ import {
   subscribeMessaging,
 } from "./modules/messaging";
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
-import { emailLinks } from "./platform/config";
+import { emailLinks, realAddress } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -278,7 +278,7 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
     sms,
     email,
-    webAddress: links.publicApiUrl,
+    webAddress: realAddress(links),
     sessions,
     smsCodes: deps.smsCodes,
     emailCodes: deps.emailCodes,

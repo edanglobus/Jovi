@@ -1178,7 +1178,6 @@ export const en = {
   "newJob.offers.failed": "The job was created, but it wasn't sent. {message}",
   "newJob.done": "Done",
 
-  // Team (B103, designs Team & roles and Invite person). Words fit any service business.
   // The page an invite link opens (B478).
   "join.loading": "Opening your invite…",
   "join.title": "Join {business}",
@@ -1197,7 +1196,10 @@ export const en = {
   "join.gone.body": "Ask the owner for a new one.",
   "join.failed.title": "The invite didn’t open",
   "join.failed.body": "Check your connection and try again.",
+  "join.limited.title": "Too many tries",
+  "join.limited.body": "Wait a few minutes, then try again.",
   "join.retry": "Try again",
+  // Team (B103, designs Team & roles and Invite person). Words fit any service business.
   "team.title": "Team",
   "team.people": { one: "{count} person", other: "{count} people" },
   "team.invites": { one: "{count} invite pending", other: "{count} invites pending" },

@@ -133,6 +133,19 @@ describe("join page", () => {
     expect(text()).toContain("Join Bright Home Services");
   });
 
+  it("Given a cut-off token, or too many tries, when the page opens, then each gets its own words", async () => {
+    const answer = (status: number, code: string) => () =>
+      json(status, { error: { code, message: "No" } });
+    await open(answer(400, "validation_failed"), { hash: "#t=k7" });
+    const cutOff = text();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open(answer(429, "rate_limited"));
+
+    expect(cutOff).toContain("This invite link no longer works");
+    expect(text()).toContain("Wait a few minutes, then try again.");
+  });
+
   it("Given a dead link's page, when a new link opens in the same tab, then that invite is read", async () => {
     await open(() => json(200, LIVE), { hash: "" });
 
