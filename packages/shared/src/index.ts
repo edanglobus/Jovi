@@ -653,9 +653,25 @@ export {
   parseApiError,
   type Result,
 } from "./errors";
+// Send feedback on both help screens (B328).
+export {
+  createFeedbackSteps,
+  type FeedbackDeps,
+  type FeedbackState,
+  type FeedbackSteps,
+} from "./feedback-steps";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
+// Help screens (B328).
+export {
+  cleanDevice,
+  type HelpQuestion,
+  helpQuestions,
+  LEGAL_PAGES,
+  versionText,
+  versionToSend,
+} from "./help";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,

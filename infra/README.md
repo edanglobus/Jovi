@@ -423,7 +423,8 @@ then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_P
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
 For `development` and `preview` these are the dev values: `EXPO_PUBLIC_APP_ENV=dev`,
 `EXPO_PUBLIC_API_URL=https://dev.servlex.app`, the dev `SUPABASE_URL` and
-`supabase_publishable_key` from `envs/dev.tfvars`. `eas env:list --environment preview` shows them.
+`supabase_publishable_key` from `envs/dev.tfvars`. `EXPO_PUBLIC_SUPPORT_EMAIL` (B328) is the same address
+as the API's `support_email` there: without it the phone's Help has no Email us. `eas env:list --environment preview` shows them.
 
 What each kind of build needs:
 

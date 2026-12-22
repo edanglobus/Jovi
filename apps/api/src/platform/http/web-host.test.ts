@@ -261,3 +261,20 @@ describe("permissions", () => {
     expect((await app.request("/v1/jobs")).status).toBe(401);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2308-help-screens (B328).
+describe("Support address in /config.json", () => {
+  const configJson = async (env: Record<string, string>) =>
+    (await (await appWith(env).request("/config.json")).json()) as Record<string, string>;
+
+  it("Given the API has `SUPPORT_EMAIL`, when `/config.json` is read, then `EXPO_PUBLIC_SUPPORT_EMAIL` holds it; not set, then the key is left out", async () => {
+    const set = await configJson({ ...devEnv, SUPPORT_EMAIL: "support@example.com" });
+    const unset = await configJson(devEnv);
+
+    expect(set.EXPO_PUBLIC_SUPPORT_EMAIL).toBe("support@example.com");
+    expect(unset).not.toHaveProperty("EXPO_PUBLIC_SUPPORT_EMAIL");
+    // The web refuses keys it does not know: what the API serves must load there.
+    expect(() => parseAppConfig(set)).not.toThrow();
+    expect(parseAppConfig(set)).toHaveProperty("EXPO_PUBLIC_SUPPORT_EMAIL", "support@example.com");
+  });
+});
