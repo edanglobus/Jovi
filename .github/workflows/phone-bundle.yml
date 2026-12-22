@@ -1,0 +1,82 @@
+# Builds the phone app's JS bundle for iOS and Android on a PR that can change it, and fails when
+# it does not build or is more than 10% bigger than the PR's base (B445). Meant to be bigger? Add a
+# line `Bundle-size: <reason>` to the PR body and re-run the job.
+# Not a required check: GitHub never reports a path-filtered workflow it skipped.
+# Spec: agent-os/specs/2026-12-22-2304-phone-bundle-check.
+name: Phone bundle
+
+on:
+  pull_request:
+    branches: [pre-develop]
+    paths:
+      - "apps/mobile/**"
+      - "packages/**"
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .nvmrc
+      - scripts/phone-bundle.mjs
+      - .github/workflows/phone-bundle.yml
+      # Never in the phone bundle
+      - "!packages/ui/src/web/**"
+      - "!packages/ui/visual/**"
+      - "!packages/ui/.storybook/**"
+      - "!**/*.stories.tsx"
+      - "!**/*.test.ts"
+      - "!**/*.test.tsx"
+      - "!**/*.md"
+
+concurrency:
+  group: phone-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  phone-bundle:
+    name: phone-bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # No Expo account and no calls to Expo's servers.
+      EXPO_OFFLINE: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      # The PR merged into its base: its first parent is the exact base to compare with.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # --clear: Metro's cache misses class changes, so the base could get the PR's styles.
+      - name: Export the PR
+        run: >-
+          pnpm --filter @jovi/mobile exec
+          expo export --clear --platform ios --platform android --output-dir "$RUNNER_TEMP/head"
+      # The same commit exports up to 1 MB bigger on another machine, so no size is kept between runs.
+      # A base that does not build must not hide the PR's result: the compare step reports it.
+      - name: Export the base, on the same machine
+        continue-on-error: true
+        run: |
+          git checkout --quiet --force HEAD^1
+          pnpm install --frozen-lockfile
+          pnpm --filter @jovi/mobile exec \
+            expo export --clear --platform ios --platform android --output-dir "$RUNNER_TEMP/base"
+      - name: Back to the PR
+        run: git checkout --quiet --force "$GITHUB_SHA"
+      # The body is read now, not from the event: a re-run gets the event of the first run.
+      - name: Compare the sizes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')"
+          export PR_BODY
+          node scripts/phone-bundle.mjs "$RUNNER_TEMP/base" "$RUNNER_TEMP/head"
