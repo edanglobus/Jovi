@@ -253,6 +253,9 @@
       },
       "link": {
         "$value": "{primitive.brand.600}"
+      },
+      "placeholder": {
+        "$value": "{primitive.gray.400}"
       }
     },
     "bg": {
@@ -272,6 +275,12 @@
     "border": {
       "default": {
         "$value": "{primitive.gray.200}"
+      },
+      "strong": {
+        "$value": "{primitive.gray.300}"
+      },
+      "brand": {
+        "$value": "{primitive.brand.300}"
       }
     },
     "action": {
@@ -328,6 +337,17 @@
       },
       "danger-bg": {
         "$value": "{primitive.error.50}"
+      },
+      "info-bg": {
+        "$value": "{primitive.brand.50}"
+      }
+    },
+    "fg": {
+      "brand": {
+        "$value": "{primitive.brand.600}"
+      },
+      "icon": {
+        "$value": "{primitive.gray.500}"
       }
     }
   }

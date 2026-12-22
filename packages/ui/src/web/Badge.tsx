@@ -1,0 +1,33 @@
+// Web Badge (Figma 287:36): a colored dot and plain text, no fill (Ledger: status only).
+import type { HTMLAttributes } from "react";
+import { cn } from "./cn";
+
+export type BadgeTone = "success" | "warning" | "error" | "info" | "neutral";
+
+export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
+  /** The status color of the dot; the label stays gray. */
+  tone?: BadgeTone;
+};
+
+const DOTS: Record<BadgeTone, string> = {
+  success: "bg-status-success",
+  warning: "bg-status-warning",
+  error: "bg-status-danger",
+  info: "bg-status-info",
+  neutral: "bg-status-neutral",
+};
+
+export function Badge({ tone = "neutral", className, children, ...props }: BadgeProps) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap font-sans text-caption text-text-secondary",
+        className,
+      )}
+      {...props}
+    >
+      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOTS[tone])} />
+      {children}
+    </span>
+  );
+}

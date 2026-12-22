@@ -40,4 +40,11 @@ describe("@jovi/ui/web door", () => {
       }
     }
   });
+  it("Given @jovi/ui/web, then it exports Button, Badge, Input, Checkbox, Avatar, Segmented and Card, and each has a Web/<Name> story file next to it", () => {
+    for (const name of ["Button", "Badge", "Input", "Checkbox", "Avatar", "Segmented", "Card"]) {
+      expect(typeof (door as Record<string, unknown>)[name], name).toBe("function");
+      const story = readFileSync(join(here, `${name}.stories.tsx`), "utf8");
+      expect(story, name).toContain(`title: "Web/${name}"`);
+    }
+  });
 });

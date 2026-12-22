@@ -1,0 +1,261 @@
+// B329 acceptance, API side: GET /v1/get-started and POST /v1/get-started/hide through the app,
+// with a fake database. Which step is done, the Hide row, its audit row and the live
+// business.manage check are decided by the database (supabase/tests/get_started.sql); here a
+// small fake database plays them.
+// Spec: agent-os/specs/2026-12-22-1329-get-started
+//
+// Doors the builder must match:
+// - read: one statement holding `analytics.get_started($1)`, hide: one holding
+//   `analytics.hide_get_started($1)`, $1 = businessId, each answering [{ answer }] with answer
+//   { outcome: "not_found" } (not a member, live: 404) or { outcome: "ok", steps: [{ key, done }]
+//   x5, done_count, all_done, hidden, show }. The database raises 42501 when the caller lost
+//   business.manage since the token: 403 permission_denied (not 404).
+import { type ApiError, type GetStarted, getStartedStepKeys } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000003a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000003a1";
+const DORA = "0193b6a0-7c00-7000-8000-0000000003a2";
+const BOB = "0193b6a0-7c00-7000-8000-0000000003b0";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000032a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000032b";
+
+const callers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["business.manage", "team.manage"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  dora: { userId: DORA, businesses: { [BUSINESS]: ["job.create", "job.assign", "job.view_all"] } },
+  bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["business.manage", "team.manage"] } },
+};
+
+const KEYS = getStartedStepKeys;
+
+/** The database's ok answer with these steps done. */
+function answerOf(done: boolean[], hidden = false) {
+  const doneCount = done.filter(Boolean).length;
+  const allDone = doneCount === KEYS.length;
+  return {
+    outcome: "ok",
+    steps: KEYS.map((key, i) => ({ key, done: done[i] ?? false })),
+    done_count: doneCount,
+    all_done: allDone,
+    hidden,
+    show: !hidden && !allDone,
+  };
+}
+
+const NONE = [false, false, false, false, false];
+const TWO = [false, true, true, false, false];
+const ALL = [true, true, true, true, true];
+
+type Options = { done?: boolean[]; hidden?: boolean; notFound?: boolean; refuse?: boolean };
+
+function setup(options: Options = {}) {
+  const state = { hidden: options.hidden ?? false };
+  const db = createFakeDb((text) => {
+    const isHide = text.includes("analytics.hide_get_started(");
+    const isRead = text.includes("analytics.get_started(");
+    if (!isHide && !isRead) return [{}];
+    if (options.refuse) throw dbRefused("only someone who manages the business reads get started");
+    if (options.notFound) return [{ answer: { outcome: "not_found" } }];
+    if (isHide) state.hidden = true;
+    return [{ answer: answerOf(options.done ?? NONE, state.hidden) }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const auth = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
+  const read = (query: string, token = "olive") =>
+    app.request(`/v1/get-started?${query}`, { headers: auth(token) });
+  const hide = (body: Record<string, unknown>, token = "olive") =>
+    app.request("/v1/get-started/hide", {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const hideCalls = () => db.calls.filter((c) => c.text.includes("analytics.hide_get_started"));
+  const readCalls = () => db.calls.filter((c) => c.text.includes("analytics.get_started("));
+  return { db, state, read, hide, hideCalls, readCalls };
+}
+
+const errorOf = async (response: Response) => ((await response.clone().json()) as ApiError).error;
+
+describe("GET /v1/get-started", () => {
+  it("Given a business just created by signup, when the owner reads get started, then all 5 steps are in order and not done, doneCount 0, allDone false, hidden false, show true", async () => {
+    const { read, readCalls } = setup();
+
+    const response = await read(`businessId=${BUSINESS}`);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      steps: KEYS.map((key) => ({ key, done: false })),
+      doneCount: 0,
+      allDone: false,
+      hidden: false,
+      show: true,
+    } satisfies GetStarted);
+    expect(readCalls()).toHaveLength(1);
+    expect(readCalls()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
+    expect(readCalls()[0]?.text).toContain("analytics.get_started($1)");
+  });
+
+  it("Given 2 steps are done, when the owner reads get started, then doneCount is 2 and show is true", async () => {
+    const { read } = setup({ done: TWO });
+
+    const response = await read(`businessId=${BUSINESS}`);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as GetStarted;
+    expect(body.steps).toEqual(KEYS.map((key, i) => ({ key, done: TWO[i] })));
+    expect(body).toMatchObject({ doneCount: 2, allDone: false, hidden: false, show: true });
+  });
+
+  it("Given all 5 steps are done, when the owner reads get started, then doneCount is 5, allDone true and show false", async () => {
+    const { read } = setup({ done: ALL });
+
+    const response = await read(`businessId=${BUSINESS}`);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ doneCount: 5, allDone: true, show: false });
+  });
+
+  it("Given the owner hid it, when anyone with business.manage reads get started later, then hidden is true (kept for the business)", async () => {
+    const { read } = setup({ done: TWO, hidden: true });
+
+    const response = await read(`businessId=${BUSINESS}`);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ hidden: true, show: false, doneCount: 2 });
+  });
+});
+
+describe("POST /v1/get-started/hide", () => {
+  it("Given the card shows, when the owner hides it, then the answer is 200 with hidden true and show false, and the steps unchanged", async () => {
+    const { read, hide, hideCalls } = setup({ done: TWO });
+    const before = (await (await read(`businessId=${BUSINESS}`)).json()) as GetStarted;
+
+    const response = await hide({ businessId: BUSINESS });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as GetStarted;
+    expect(body).toMatchObject({ hidden: true, show: false });
+    expect(body.steps).toEqual(before.steps);
+    expect(hideCalls()).toHaveLength(1);
+    expect(hideCalls()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
+    expect(hideCalls()[0]?.text).toContain("analytics.hide_get_started($1)");
+  });
+
+  it("Given it is hidden, when the owner hides it again, then the answer is the same 200", async () => {
+    const { hide } = setup({ done: TWO });
+    const first = await hide({ businessId: BUSINESS });
+
+    const again = await hide({ businessId: BUSINESS });
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.json()).toEqual(await first.json());
+  });
+});
+
+describe("get started errors", () => {
+  it.each([
+    ["missing", ""],
+    ["not a UUID", "businessId=not-a-uuid"],
+  ])(
+    "Given businessId is %s, when the owner reads, then the answer is 400 validation_failed and nothing is saved",
+    async (_, query) => {
+      const { read, db } = setup();
+
+      const response = await read(query);
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+      expect(db.calls).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ["missing", {}],
+    ["not a UUID", { businessId: "not-a-uuid" }],
+  ])(
+    "Given businessId is %s, when the owner hides, then the answer is 400 validation_failed and nothing is saved",
+    async (_, body) => {
+      const { hide, db } = setup();
+
+      const response = await hide(body);
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+      expect(db.calls).toHaveLength(0);
+    },
+  );
+});
+
+describe("get started permissions", () => {
+  it.each([
+    ["tech", "ann"],
+    ["dispatcher", "dora"],
+  ])(
+    "Given a %s of business A (no business.manage), when they read or hide A's get started, then they get 403 permission_denied and nothing is saved",
+    async (_, token) => {
+      const { read, hide, db } = setup();
+
+      const readResponse = await read(`businessId=${BUSINESS}`, token);
+      const hideResponse = await hide({ businessId: BUSINESS }, token);
+
+      expect([readResponse.status, hideResponse.status]).toEqual([403, 403]);
+      expect((await errorOf(readResponse)).code).toBe("permission_denied");
+      expect((await errorOf(hideResponse)).code).toBe("permission_denied");
+      expect(db.calls).toHaveLength(0);
+    },
+  );
+
+  it("Given the owner lost business.manage after the token was issued, when they read or hide, then they get 403 (checked live)", async () => {
+    const { read, hide, readCalls, hideCalls } = setup({ refuse: true });
+
+    const readResponse = await read(`businessId=${BUSINESS}`);
+    const hideResponse = await hide({ businessId: BUSINESS });
+
+    expect([readResponse.status, hideResponse.status]).toEqual([403, 403]);
+    expect((await errorOf(readResponse)).code).toBe("permission_denied");
+    expect((await errorOf(hideResponse)).code).toBe("permission_denied");
+    // The live check is the database's: both routes asked it.
+    expect([readCalls().length, hideCalls().length]).toEqual([1, 1]);
+  });
+
+  it("Given the owner of business B, when they read or hide business A's get started, then they get 404 not_found and A is not hidden", async () => {
+    const { read, hide, db } = setup();
+
+    const readResponse = await read(`businessId=${BUSINESS}`, "bob");
+    const hideResponse = await hide({ businessId: BUSINESS }, "bob");
+
+    expect([readResponse.status, hideResponse.status]).toEqual([404, 404]);
+    expect((await errorOf(readResponse)).code).toBe("not_found");
+    expect((await errorOf(hideResponse)).code).toBe("not_found");
+    // The routes themselves answer, not the app's "No such route".
+    expect((await errorOf(readResponse)).message).not.toBe("No such route");
+    expect((await errorOf(hideResponse)).message).not.toBe("No such route");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("Given the database answers not_found (membership ended since the token), when the owner reads or hides, then they get 404 not_found", async () => {
+    const { read, hide } = setup({ notFound: true });
+
+    const readResponse = await read(`businessId=${BUSINESS}`);
+    const hideResponse = await hide({ businessId: BUSINESS });
+
+    expect([readResponse.status, hideResponse.status]).toEqual([404, 404]);
+    expect((await errorOf(readResponse)).message).not.toBe("No such route");
+    expect((await errorOf(hideResponse)).message).not.toBe("No such route");
+  });
+});

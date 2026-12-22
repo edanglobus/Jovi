@@ -96,4 +96,16 @@ describe("DTCG source", () => {
       "border/default": "#E6E3DC",
     });
   });
+  it("Given the Figma variables of node 287:36, when the semantic colors are resolved, then border/strong #D6D2C9, border/brand #84ADFF, fg/brand #155EEF, fg/icon #6F7682, text/placeholder #9A9FA8 and status/info-bg #EFF4FF", () => {
+    const { semantic } = resolveColors(Object.values(files));
+
+    expect(semantic).toMatchObject({
+      "border/strong": "#D6D2C9",
+      "border/brand": "#84ADFF",
+      "fg/brand": "#155EEF",
+      "fg/icon": "#6F7682",
+      "text/placeholder": "#9A9FA8",
+      "status/info-bg": "#EFF4FF",
+    });
+  });
 });

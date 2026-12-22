@@ -26,4 +26,20 @@ describe("contrast pairs (AA, CI)", () => {
       expect(checkContrast([pair], semantic), background).toHaveLength(1);
     }
   });
+  it("Given the contrast pairs (B342), then they hold the avatar tints, the checked box and the input error line, and every pair meets WCAG AA", () => {
+    const has = (foreground: string, background: string, kind: "text" | "non-text") =>
+      contrastPairs.some(
+        (pair) =>
+          pair.foreground === foreground && pair.background === background && pair.kind === kind,
+      );
+
+    for (const tone of ["success", "warning", "info"]) {
+      expect(has(`status/${tone}`, `status/${tone}-bg`, "text"), tone).toBe(true);
+    }
+    expect(has("text/secondary", "bg/selected", "text")).toBe(true);
+    expect(has("fg/brand", "bg/surface", "non-text")).toBe(true);
+    expect(has("text/on-action", "fg/brand", "non-text")).toBe(true);
+    expect(has("status/danger", "bg/surface", "text")).toBe(true);
+    expect(checkContrast(contrastPairs, semantic)).toEqual([]);
+  });
 });

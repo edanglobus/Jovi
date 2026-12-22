@@ -23,6 +23,7 @@ import {
   mountExportCompareRoutes,
   mountExportQueueRoutes,
   mountExportRoutes,
+  mountGetStartedRoutes,
   mountInsightsRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
@@ -297,6 +298,7 @@ export function createApp(deps: AppDeps) {
   mountTechPayRoutes(app, analytics);
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
+  mountGetStartedRoutes(app, analytics);
   const links = deps.emailLinks ?? emailLinks({});
   const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
   const messaging = createMessagingModule({
