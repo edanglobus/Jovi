@@ -155,8 +155,12 @@ describe("release gate", () => {
     assert.equal(edit?.length, 1);
     assert.match(edit[0], /members = \[google_service_account\.job\["marks"\]\.member\]/);
     assert.match(jobs, /identity = "marks", memory = "1Gi"\n\s+env\s+= \{\}, secrets = \{\}/);
-    assert.match(jobs, /account\.member if name != "marks"/);
-    assert.match(edit[0], /resource\.name\.startsWith\(.*\/objects\/files\/.*\)/);
+    const writes = jobs.match(/writes_to = \{\n([\s\S]+?)\n {2}\}/)[1].replace(/\s+/g, " ");
+    assert.equal(
+      writes.trim(),
+      'db = ["frequent", "daily", "release", "monthly"] files = ["files", "marks"] code = ["code"]',
+    );
+    assert.match(edit[0], /resource\.name\.startsWith\(.*local\.objects}\/files\/.*\)/);
     // These could delete or replace a backup.
     assert.doesNotMatch(jobs, /roles\/storage\.(objectAdmin|objectUser|admin|legacyBucketWriter)/);
     const keep = read("infra/terraform/modules/backup/variables.tf").match(

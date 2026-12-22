@@ -88,19 +88,21 @@ describe("nightly file copy", () => {
     assert.deepEqual(toMark(), [name]);
   });
 
-  it("Given 100 or more files gone in one night, at least half of all, when the nightly copy runs, then it leaves no list and fails, unless a person allowed it", async () => {
-    const have = Array.from({ length: 200 }, (_, i) => `files/job-media/biz/${i}@1`);
+  it("Given 20 or more files gone in one night and at least half of all, or simply all, when the nightly copy runs, then it leaves no list and fails, unless a person allowed it", async () => {
+    const have = Array.from({ length: 40 }, (_, i) => `files/job-media/biz/${i}@1`);
     const left = (count) => Array.from({ length: count }, (_, i) => file(`biz/${i}`));
-    const half = setup({ files: left(100), have });
-    const fewer = setup({ files: left(101), have });
+    const half = setup({ files: left(20), have });
+    const fewer = setup({ files: left(21), have });
     const allowed = setup({ files: [], have, manyGone: true });
 
-    assert.match((await half.run()).message, /^100 of 200 files are gone, none marked$/);
+    assert.match((await half.run()).message, /^20 of 40 files are gone, none marked$/);
     assert.equal(half.toMark(), undefined);
+    const all = setup({ files: [], have: have.slice(39) });
+    assert.match((await all.run()).message, /^1 of 1 files are gone, none marked$/);
     assert.equal(await fewer.run(), undefined);
-    assert.equal(fewer.toMark().length, 99);
+    assert.equal(fewer.toMark().length, 19);
     assert.equal(await allowed.run(), undefined);
-    assert.equal(allowed.toMark().length, 200);
+    assert.equal(allowed.toMark().length, 40);
   });
 
   it("Given `exports` and `imports`, when files are listed, then they are left out (made to expire)", () => {

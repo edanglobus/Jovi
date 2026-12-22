@@ -3,7 +3,8 @@ export async function forEach(items, work, atOnce = 4) {
   const failed = [];
   const queue = [...items];
   const worker = async () => {
-    for (let item = queue.shift(); item; item = queue.shift()) {
+    while (queue.length) {
+      const item = queue.shift();
       await work(item).catch(() => failed.push(item));
     }
   };

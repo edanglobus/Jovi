@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { downloadNote } from "./download.mjs";
 import { createBucket } from "./gcs.mjs";
 import { databaseName, FULL_KINDS, monthlyName } from "./names.mjs";
 
@@ -145,6 +146,14 @@ async function storeMonthly({ bucket, work, database, name, source }) {
   await store(bucket, name, archive, "everyone erased, restored and checked");
 }
 
+async function logDownload(bucket) {
+  const query = "select pg_database_size(current_database())";
+  const { status, stdout } = spawnSync("psql", ["-qAtX", "-c", query], { encoding: "utf8" });
+  if (status !== 0) throw new Error("could not read the database size");
+  const names = (await Promise.all(FULL_KINDS.map((kind) => bucket.list(`${kind}/`)))).flat();
+  log(downloadNote(Number(stdout), names, new Date()));
+}
+
 export async function backup(kind, { bucket = createBucket(), now = new Date() } = {}) {
   const work = mkdtempSync(join(tmpdir(), "jovi-backup-"));
   const database = `jovi_backup_${process.pid}`;
@@ -166,6 +175,7 @@ export async function backup(kind, { bucket = createBucket(), now = new Date() }
       archive,
       checked ? "restored and checked" : "read back",
     );
+    if (kind === "daily") await logDownload(bucket);
     const monthly = monthlyName(now);
     if (kind === "daily" && !(await bucket.list(monthly)).length) {
       await storeMonthly({ bucket, work, database, name: monthly, source: opened });

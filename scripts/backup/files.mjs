@@ -9,8 +9,9 @@ import { forEach } from "./each.mjs";
 import { createBucket } from "./gcs.mjs";
 import { marksName } from "./names.mjs";
 
-// This many gone in one night, and at least half of all: more likely a fault than a clean-up.
-const MANY = 100;
+// This many gone in one night and at least half of all, or simply all: more likely a fault than a
+// clean-up.
+const MANY = 20;
 // Made to expire within days, so no copy.
 const LIST = `
 select coalesce(json_agg(json_build_object('bucket', bucket_id, 'path', name,
@@ -74,7 +75,8 @@ export async function copyFiles({ list, read, bucket, manyGone = false, now = ne
   // A mark can't be taken off, so a file that is there again gets a later one each night.
   const back = copies.filter(({ name, customTime }) => names.has(name) && customTime);
   const unmarked = copies.filter(({ customTime }) => !customTime).length;
-  const suspicious = gone.length >= MANY && gone.length * 2 >= unmarked && !manyGone;
+  const many = gone.length >= MANY && gone.length * 2 >= unmarked;
+  const suspicious = !manyGone && gone.length > 0 && (many || !files.length);
   // Always a list, also an empty one: the marks job must never use yesterday's.
   if (!suspicious) {
     const toMark = [...gone, ...back].map(({ name }) => name);

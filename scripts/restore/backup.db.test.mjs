@@ -152,6 +152,7 @@ describe("database backup end to end", () => {
     const { code, out } = await backup("daily");
 
     assert.equal(code, 0, out);
+    assert.match(out, /backup download: about 0\.\d GB in 30 days \(1 backups\)/);
     assert.ok(out.indexOf("ok ledger sums") < out.indexOf("backup: stored daily/"), out);
     const [name] = stored("daily");
     const dir = open(name);

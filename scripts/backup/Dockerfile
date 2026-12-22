@@ -10,7 +10,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
-COPY scripts/backup/code.mjs scripts/backup/db.mjs scripts/backup/each.mjs \
+COPY scripts/backup/code.mjs scripts/backup/db.mjs scripts/backup/download.mjs \
+  scripts/backup/each.mjs \
   scripts/backup/entrypoint.sh scripts/backup/files.mjs scripts/backup/gcs.mjs \
   scripts/backup/marks.mjs scripts/backup/names.mjs scripts/backup/
 COPY scripts/db-smoke.mjs scripts/restore-check.mjs scripts/

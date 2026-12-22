@@ -139,10 +139,16 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    - Secret `SUPABASE_ACCESS_TOKEN` in **each environment** (not the repo), and the repo secret
      `SUPABASE_ACCESS_TOKEN_DEV` for PR plans. A Supabase token reaches every project in its
      account, so keep dev in a separate Supabase account or org and use its token there
-   - Supabase spend cap (organization > Billing > Cost Control), before the first customer: on, so
-     a fault can't run up a bill. It has no email alert, and over the quota (250 GB of egress on
-     Pro) more is **blocked** until the next month, not billed. So look at Usage monthly, and turn the
-     cap off only when real use needs more. It does not cover compute or point-in-time recovery
+   - Supabase spend cap (organization > Billing > Cost Control), **Edan chooses before going live**:
+
+     | Cap | Over the quota (Pro: 250 GB of egress a month)                 | Risk                             |
+     | --- | -------------------------------------------------------------- | -------------------------------- |
+     | On  | Supabase **blocks** more until the next month, for the app too | Outage for every business        |
+     | Off | Billed, $0.09 a GB of egress                                   | A surprise bill, e.g. from a bug |
+
+     Backups are the biggest user of that quota. Either way the daily backup logs a warning from 50 GB in
+     30 days, and the alert on it (B403) must work before the pilot. The cap never covers compute or
+     point-in-time recovery
 4. **Secret values** after the first apply, for example:
 
    ```bash
@@ -226,15 +232,17 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 
 - `daily` and `release` are restored and checked inside the job before they are stored
 - **Cost** grows with what is downloaded from Supabase: each database backup is the whole database.
-  Supabase Pro includes 250 GB a month. Look at the organization's Usage page (egress, "Shared
-  Pooler") monthly. At 100 GB a month or 20 businesses, whichever comes first, move to point-in-time recovery
+  Supabase Pro includes 250 GB a month. Each daily backup logs what the last 30 days downloaded, as a
+  warning from 50 GB. The real number: the organization's Usage page (egress, "Shared Pooler"). At
+  100 GB a month or 20 businesses, whichever comes first, move to point-in-time recovery
   (B406). How often: `backup.database_schedule` in `envs/<env>.tfvars`
 - Photos have one copy per version, in cold storage. `backup-files` lists the copies whose file is
   gone, `backup-marks` marks them, and the bucket deletes a copy 75 days after its mark
 - `backup-files` fails with "files are gone, none marked": very many files left Storage in one night.
   Look there first. If it is right, run it once by hand with `--update-env-vars=MANY_GONE_OK=yes`, then
   run `backup-marks`
-- The jobs can add objects and list names; `backup-marks` can't add, only read its list and mark photos.
+- A job can add objects to its own folders and list names. `backup-marks` can't add: it reads its list
+  and photo copies, and marks them.
   Only project owners and dev's restore test
   can read a backup (`google_storage_bucket_iam_policy`; don't add rights by hand, the next apply
   removes them). Nothing can be deleted for 30 days; until

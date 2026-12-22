@@ -48,6 +48,15 @@ describe("marks on photo copies", () => {
     assert.equal(gcs.about.size, 0);
   });
 
+  it("Given a list with a time in the future, when the marks job runs, then it does not count", async () => {
+    list("20261222T043700Z", [one]);
+    list("20270101T000000Z", []);
+
+    await run();
+
+    assert.equal(gcs.about.get(one).customTime, now.toISOString());
+  });
+
   it("Given a mark that fails, when the marks job runs, then the others are marked, it fails, and the log has counts only", async () => {
     list("20261222T043700Z", [`${one}-missing`, two]);
 

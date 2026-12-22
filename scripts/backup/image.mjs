@@ -13,6 +13,7 @@ export const SOURCES = [
   "scripts/backup/Dockerfile",
   "scripts/backup/code.mjs",
   "scripts/backup/db.mjs",
+  "scripts/backup/download.mjs",
   "scripts/backup/each.mjs",
   "scripts/backup/entrypoint.sh",
   "scripts/backup/files.mjs",

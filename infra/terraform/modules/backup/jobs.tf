@@ -50,6 +50,15 @@ locals {
 
   scheduled = { for name, job in local.jobs : name => job if job.schedule != null }
 
+  objects = "projects/_/buckets/${google_storage_bucket.backups.name}/objects"
+
+  # Which identity may add to which folders. The marks job adds nothing.
+  writes_to = {
+    db    = ["frequent", "daily", "release", "monthly"]
+    files = ["files", "marks"]
+    code  = ["code"]
+  }
+
   # Which identity may read which secret.
   secret_access = merge(
     { for name in ["db", "files"] : "${name}-password" => { identity = name, secret = var.database.password_secret } },
@@ -74,11 +83,20 @@ resource "google_service_account" "job" {
 # project viewer read objects, and the plan identity of pull requests is one.
 # Jobs create and list names. No read, no overwrite, no delete: a stolen job identity can't take or
 # destroy a backup. The marks job is apart: it may date photo copies, and a date in the past would
-# get them deleted early. So it has no secret and reads only its list.
+# get them deleted early. So it has no secret, and can read only its list and photo copies.
 data "google_iam_policy" "bucket" {
-  binding {
-    role    = "roles/storage.objectCreator"
-    members = [for name, account in google_service_account.job : account.member if name != "marks"]
+  dynamic "binding" {
+    for_each = local.writes_to
+    content {
+      role    = "roles/storage.objectCreator"
+      members = [google_service_account.job[binding.key].member]
+      condition {
+        title = "own-folders-only"
+        expression = join(" || ", [
+          for folder in binding.value : "resource.name.startsWith(\"${local.objects}/${folder}/\")"
+        ])
+      }
+    }
   }
 
   # Names only. Viewers keep it so a Terraform plan can read the bucket's settings.
@@ -98,7 +116,7 @@ data "google_iam_policy" "bucket" {
     members = [google_service_account.job["marks"].member]
     condition {
       title      = "files-only"
-      expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.backups.name}/objects/files/\")"
+      expression = "resource.name.startsWith(\"${local.objects}/files/\")"
     }
   }
 
@@ -107,7 +125,7 @@ data "google_iam_policy" "bucket" {
     members = [google_service_account.job["marks"].member]
     condition {
       title      = "marks-only"
-      expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.backups.name}/objects/marks/\")"
+      expression = "resource.name.startsWith(\"${local.objects}/marks/\")"
     }
   }
 

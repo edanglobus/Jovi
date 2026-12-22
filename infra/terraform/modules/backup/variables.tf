@@ -37,6 +37,7 @@ variable "keep_days" {
     monthly = 2555 # 7 years; everyone in it is erased
     code    = 180
     marks   = 30
+    hourly  = 30 # old name of frequent, on dev for a day; remove once that folder is empty
   }
 }
 
