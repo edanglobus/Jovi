@@ -21987,6 +21987,2430 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/invoices:
+    post:
+      operationId: createInvoice
+      summary:
+        Start the job's invoice as a draft with its number. With no lines it copies the approved
+        estimate (for a done job only when its total is the amount charged), else one line with the
+        job's type and price. A job has one invoice; fix a sent one with reviseInvoice
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                lines:
+                  description: Leave out to copy the approved estimate or the job's price or charged amount
+                  maxItems: 50
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      text:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                        description: What the line is, e.g. Rekey cylinder
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 999
+                      unitCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 10000000
+                        description: Price of one, in cents
+                    required:
+                      - text
+                      - quantity
+                      - unitCents
+                taxBasisPoints:
+                  description: "Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else 0"
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                note:
+                  type: string
+                  maxLength: 1000
+                  description: Note to the customer; empty clears it
+              required:
+                - businessId
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_canceled: The job is canceled: there is nothing to bill
+
+
+            invoice_exists: The job already has an invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: "total_too_large: The total with tax is above the highest job price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/invoice:
+    get:
+      operationId: getJobInvoice
+      summary: "The job's invoice: its paid version when there is one, else its newest"
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: Not in the business, no such job they can price, or no invoice yet"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/invoices/{invoiceId}:
+    get:
+      operationId: getInvoice
+      summary: One version of an invoice, older ones too (previousVersionId walks back)
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such invoice or job they can price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: editInvoice
+      summary: Change a draft. Sent things are frozen. lines, when given, replace all lines
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                lines:
+                  maxItems: 50
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      text:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                        description: What the line is, e.g. Rekey cylinder
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 999
+                      unitCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 10000000
+                        description: Price of one, in cents
+                    required:
+                      - text
+                      - quantity
+                      - unitCents
+                taxBasisPoints:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  description: "Tax rate in basis points: 825 is 8.25%"
+                note:
+                  type: string
+                  maxLength: 1000
+                  description: Note to the customer; empty clears it
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |-
+            job_canceled: The job is canceled: there is nothing to bill
+
+            invoice_frozen: The invoice is not a draft
+
+            invoice_paid: A version of this invoice is paid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: "total_too_large: The total with tax is above the highest job price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/invoices/{invoiceId}/send:
+    post:
+      operationId: sendInvoice
+      summary:
+        "Freeze a draft and send it: keeps the business and customer details as they are now, the
+        version it fixes becomes replaced, and an InvoiceSent event is saved. Nothing is emailed
+        yet"
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                paymentMethod:
+                  description: "The customer paid already: it goes out marked paid. Leave out for unpaid"
+                  type: string
+                  enum:
+                    - cash
+                    - card
+                    - check
+                    - zelle
+                    - venmo
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_canceled: The job is canceled: there is nothing to bill
+
+
+            invoice_frozen: The invoice is not a draft
+
+
+            invoice_paid: A version of this invoice is paid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            no_lines: The invoice has no lines
+
+
+            no_customer_email: The job's customer has no email to send the invoice to
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/invoices/{invoiceId}/revise:
+    post:
+      operationId: reviseInvoice
+      summary:
+        "Fix a sent, unpaid invoice: a new draft version with the same number and a copy of its
+        lines. The sent copy stays as it was until the new one is sent"
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_canceled: The job is canceled: there is nothing to bill
+
+
+            invoice_draft: The invoice is a draft: edit it instead
+
+
+            invoice_paid: A version of this invoice is paid
+
+
+            not_newest: A newer version exists: revise that one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/invoices/{invoiceId}/pay:
+    post:
+      operationId: payInvoice
+      summary:
+        Mark a sent invoice paid by hand, with how the customer paid. Charges nothing, and changes
+        no split, balance or job amount
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                paymentMethod:
+                  type: string
+                  enum:
+                    - cash
+                    - card
+                    - check
+                    - zelle
+                    - venmo
+              required:
+                - businessId
+                - paymentMethod
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such invoice or job they can price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            invoice_draft: The invoice is a draft: send it first
+
+
+            invoice_replaced: A newer version was sent: mark that one
+
+
+            invoice_paid: A version of this invoice is paid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     ApiError:

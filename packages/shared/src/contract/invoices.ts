@@ -1,0 +1,260 @@
+// Invoices (light F16, B335): the bill for a job, with priced lines and a number per business. A
+// sent copy is frozen; a fix is a new version with the same number. Paid is marked by hand: no
+// card is charged and the ledger never changes here. Nothing is emailed yet.
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+import { z } from "zod";
+import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
+import { businessAddressSchema } from "./identity";
+import { paymentMethods } from "./jobs";
+import { defineRoute } from "./route";
+
+/** What the invoice is now. `sent` is shown as Unpaid; `replaced`: its next version was sent. */
+export const invoiceStatuses = ["draft", "sent", "paid", "replaced"] as const;
+export type InvoiceStatus = (typeof invoiceStatuses)[number];
+
+export const invoiceSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  jobId: z.uuid(),
+  number: z.int().describe("Per business from 1001; the same on every version"),
+  version: z.int().min(1),
+  previousVersionId: z.uuid().nullable(),
+  status: z.enum(invoiceStatuses),
+  estimateNumber: z
+    .int()
+    .nullable()
+    .describe("The approved estimate its lines were copied from (E-<number>), or null"),
+  from: z
+    .object({
+      name: z.string(),
+      phone: z.string().nullable(),
+      address: businessAddressSchema.nullable(),
+    })
+    .describe("The business: live on a draft, as it was at the send after"),
+  billTo: z
+    .object({ name: z.string().nullable(), address: z.string().nullable() })
+    .nullable()
+    .describe(
+      "The customer: live on a draft, as it was at the send after. Null for a tech whose job closed more than TECH_CONTACT_HOURS ago, and after an erase",
+    ),
+  sentTo: z
+    .string()
+    .nullable()
+    .describe("The email address it was sent to; only for people who see every job"),
+  lines: z.array(estimateLineSchema),
+  subtotalCents: z.int(),
+  taxBasisPoints: z.int(),
+  taxCents: z.int().describe("subtotal x rate, rounded half up to a cent"),
+  totalCents: z.int(),
+  note: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  sentAt: z.iso.datetime().nullable(),
+  paidAt: z.iso.datetime().nullable().describe("When a person marked it paid"),
+  paymentMethod: z.enum(paymentMethods).nullable(),
+});
+export type Invoice = z.infer<typeof invoiceSchema>;
+
+const invoiceAnswer = z.object({ invoice: invoiceSchema });
+const jobParams = z.object({ jobId: z.uuid() });
+const invoiceParams = z.object({ invoiceId: z.uuid() });
+const inBusiness = z.object({ businessId: z.uuid() });
+
+const notFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or no such invoice or job they can price",
+} as const;
+/** For writes that may save text about the customer. */
+const notFoundOrErased = {
+  ...notFound,
+  when: `${notFound.when}, or the job's customer was erased`,
+} as const;
+const jobCanceled = {
+  status: 409,
+  code: "job_canceled",
+  when: "The job is canceled: there is nothing to bill",
+} as const;
+const frozen = {
+  status: 409,
+  code: "invoice_frozen",
+  when: "The invoice is not a draft",
+} as const;
+const alreadyPaid = {
+  status: 409,
+  code: "invoice_paid",
+  when: "A version of this invoice is paid",
+} as const;
+const totalTooLarge = {
+  status: 422,
+  code: "total_too_large",
+  when: "The total with tax is above the highest job price",
+} as const;
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const createInvoice = defineRoute({
+  id: "createInvoice",
+  method: "post",
+  path: "/v1/jobs/{jobId}/invoices",
+  tag: "documents",
+  summary:
+    "Start the job's invoice as a draft with its number. With no lines it copies the approved estimate (for a done job only when its total is the amount charged), else one line with the job's type and price. A job has one invoice; fix a sent one with reviseInvoice",
+  // Who may close (price) the job may bill it: the owner any job, a tech their own.
+  access: "job.close",
+  idempotent: true,
+  params: jobParams,
+  body: inBusiness.extend({
+    lines: linesInput
+      .optional()
+      .describe("Leave out to copy the approved estimate or the job's price or charged amount"),
+    taxBasisPoints: taxBasisPoints
+      .optional()
+      .describe("Tax rate in basis points: 825 is 8.25%. Default: the copied estimate's, else 0"),
+    note: customerNote.optional(),
+  }),
+  response: { status: 201, schema: invoiceAnswer },
+  errors: [
+    notFoundOrErased,
+    jobCanceled,
+    { status: 409, code: "invoice_exists", when: "The job already has an invoice" },
+    totalTooLarge,
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const getJobInvoice = defineRoute({
+  id: "getJobInvoice",
+  method: "get",
+  path: "/v1/jobs/{jobId}/invoice",
+  tag: "documents",
+  summary: "The job's invoice: its paid version when there is one, else its newest",
+  access: "job.close",
+  params: jobParams,
+  query: inBusiness,
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [
+    { ...notFound, when: "Not in the business, no such job they can price, or no invoice yet" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const getInvoice = defineRoute({
+  id: "getInvoice",
+  method: "get",
+  path: "/v1/invoices/{invoiceId}",
+  tag: "documents",
+  summary: "One version of an invoice, older ones too (previousVersionId walks back)",
+  access: "job.close",
+  params: invoiceParams,
+  query: inBusiness,
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [notFound],
+});
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const editInvoice = defineRoute({
+  id: "editInvoice",
+  method: "patch",
+  path: "/v1/invoices/{invoiceId}",
+  tag: "documents",
+  summary: "Change a draft. Sent things are frozen. lines, when given, replace all lines",
+  access: "job.close",
+  params: invoiceParams,
+  body: inBusiness.extend({
+    lines: linesInput.optional(),
+    taxBasisPoints: taxBasisPoints.optional(),
+    note: customerNote.optional(),
+  }),
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [notFoundOrErased, jobCanceled, frozen, alreadyPaid, totalTooLarge],
+});
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const sendInvoice = defineRoute({
+  id: "sendInvoice",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/send",
+  tag: "documents",
+  summary:
+    "Freeze a draft and send it: keeps the business and customer details as they are now, the version it fixes becomes replaced, and an InvoiceSent event is saved. Nothing is emailed yet",
+  access: "job.close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness.extend({
+    paymentMethod: z
+      .enum(paymentMethods)
+      .optional()
+      .describe("The customer paid already: it goes out marked paid. Leave out for unpaid"),
+  }),
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [
+    notFoundOrErased,
+    jobCanceled,
+    frozen,
+    alreadyPaid,
+    { status: 422, code: "no_lines", when: "The invoice has no lines" },
+    {
+      status: 422,
+      code: "no_customer_email",
+      when: "The job's customer has no email to send the invoice to",
+    },
+    {
+      status: 422,
+      code: "no_business_address",
+      when: "The business has no postal address, which every customer email must show",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const reviseInvoice = defineRoute({
+  id: "reviseInvoice",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/revise",
+  tag: "documents",
+  summary:
+    "Fix a sent, unpaid invoice: a new draft version with the same number and a copy of its lines. The sent copy stays as it was until the new one is sent",
+  access: "job.close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness,
+  response: { status: 201, schema: invoiceAnswer },
+  errors: [
+    notFoundOrErased,
+    jobCanceled,
+    { status: 409, code: "invoice_draft", when: "The invoice is a draft: edit it instead" },
+    alreadyPaid,
+    { status: 409, code: "not_newest", when: "A newer version exists: revise that one" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+export const payInvoice = defineRoute({
+  id: "payInvoice",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/pay",
+  tag: "documents",
+  summary:
+    "Mark a sent invoice paid by hand, with how the customer paid. Charges nothing, and changes no split, balance or job amount",
+  access: "job.close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness.extend({ paymentMethod: z.enum(paymentMethods) }),
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [
+    notFound,
+    { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
+    { status: 409, code: "invoice_replaced", when: "A newer version was sent: mark that one" },
+    alreadyPaid,
+  ],
+});
+
+export const invoiceRoutes = [
+  createInvoice,
+  getJobInvoice,
+  getInvoice,
+  editInvoice,
+  sendInvoice,
+  reviseInvoice,
+  payInvoice,
+] as const;

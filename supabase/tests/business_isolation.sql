@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(32);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -460,6 +460,27 @@ begin
 end
 $$;
 
+-- documents.invoices and documents.invoice_lines (B335): one draft with a line per job; no role
+-- reads them, only definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('documents.invoices') is not null then
+    execute $q$insert into documents.invoices (business_id, job_id, number, version, status,
+                 tax_basis_points, subtotal_cents, tax_cents, total_cents, created_by)
+               select j.business_id, j.id, 1000 + row_number() over (partition by j.business_id order by j.id),
+                      1, 'draft', 0, 100, 0, 100, j.created_by
+                 from jobs.jobs j
+                where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into documents.invoice_lines (business_id, invoice_id, position, text, quantity,
+                 unit_cents, total_cents)
+               select i.business_id, i.id, 1, 'Rekey', 1, 100, 100 from documents.invoices i
+                where i.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
+
 -- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
 -- him no jobs, offers or ledger lines of his own.
 insert into auth.users (id, phone, phone_confirmed_at)
@@ -648,6 +669,10 @@ select is(
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
+        'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
+        'documents.invoice(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
+        'documents.pay_invoice(uuid,uuid,text)', 'documents.revise_invoice(uuid,uuid)',
+        'documents.send_invoice(uuid,uuid,text)',
         'files.close_photo(uuid,uuid)',
         'files.finish_logo(uuid,uuid)',
         'files.finish_upload(uuid,uuid)',
@@ -856,6 +881,17 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.estimate_lines'),
   array[true],
   'Given `jobs.estimate_lines` rows of business A and B, when an owner of A reads `jobs.estimate_lines`, then they see none'
+);
+-- B335: invoices are checked by name too (one null row each: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'documents.invoices'),
+  array[true],
+  'Given `documents.invoices` rows of business A and B, when an owner of A reads `documents.invoices`, then they see none'
+);
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'documents.invoice_lines'),
+  array[true],
+  'Given `documents.invoice_lines` rows of business A and B, when an owner of A reads `documents.invoice_lines`, then they see none'
 );
 reset role;
 
