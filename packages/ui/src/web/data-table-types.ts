@@ -83,7 +83,7 @@ type CommonProps<Row extends object> = {
   card?: (row: Row) => DataTableCard;
   /** Above the table, inside the card (title, count, menu). */
   header?: ReactNode;
-  /** Shown instead of the table when there are no rows. */
+  /** Shown instead of the table when there are no rows; "load older" and the note stay under it. */
   empty?: ReactNode;
   className?: string;
 };

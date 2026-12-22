@@ -5,7 +5,7 @@ import { cn } from "./cn";
 import { DataTableCards } from "./DataTableCards";
 import { DataTableGrid } from "./DataTableGrid";
 import { OlderFooter, PagesFooter, TotalsStrip } from "./DataTableParts";
-import type { DataTableProps } from "./data-table-types";
+import type { DataTableProps, DataTableTotals } from "./data-table-types";
 import { useDataTable } from "./use-data-table";
 
 // The window, not the card: with a job open beside it the table is narrow but still a table.
@@ -25,55 +25,48 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   const wide = useSyncExternalStore(onWideChange, isWide);
   const view = useDataTable(props);
 
-  if (view.isEmpty && empty !== undefined) {
-    return (
-      <Frame className={className} header={header}>
-        {empty}
-      </Frame>
-    );
-  }
+  const showEmpty = view.isEmpty && empty !== undefined;
+  // `empty` keeps "load older" in the same place: older rows can exist, and the focus stays on it.
+  const footer = showEmpty && props.pageLabel ? null : footerOf(props, view.pages);
 
-  const footer = footerOf(props, view.pages);
+  const shownTotals = showEmpty ? undefined : totals;
 
   if (card && !selection && !wide) {
     return (
-      <div className={cn("m-0 flex flex-col gap-3 overflow-y-auto font-sans", className)}>
-        {header}
-        {totals ? (
-          <p className="m-0 text-[13px] leading-5 text-text-tertiary tabular-nums">
-            {totals.short}
-          </p>
-        ) : null}
-        <DataTableCards
-          label={label}
-          sections={view.sections}
-          card={card}
-          rowOpen={rowOpen}
-          rowAction={rowAction}
-        />
-        {footer ? (
-          <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 ps-3.5">
-            {footer}
-          </div>
-        ) : null}
-      </div>
+      <SmallLayout className={className} header={header} totals={shownTotals} footer={footer}>
+        {showEmpty ? (
+          <Frame className="shrink-0">{empty}</Frame>
+        ) : (
+          <DataTableCards
+            label={label}
+            sections={view.sections}
+            card={card}
+            rowOpen={rowOpen}
+            rowAction={rowAction}
+          />
+        )}
+      </SmallLayout>
     );
   }
 
   return (
     <Frame className={className} header={header}>
-      {totals ? <TotalsStrip items={totals.items} /> : null}
-      <DataTableGrid
-        label={label}
-        columns={columns}
-        sections={view.sections}
-        selection={selection}
-        allPicked={view.allPicked}
-        somePicked={view.somePicked}
-        onPickAll={view.pickAll}
-        rowOpen={rowOpen}
-        rowAction={rowAction}
-      />
+      {shownTotals ? <TotalsStrip items={shownTotals.items} /> : null}
+      {showEmpty ? (
+        empty
+      ) : (
+        <DataTableGrid
+          label={label}
+          columns={columns}
+          sections={view.sections}
+          selection={selection}
+          allPicked={view.allPicked}
+          somePicked={view.somePicked}
+          onPickAll={view.pickAll}
+          rowOpen={rowOpen}
+          rowAction={rowAction}
+        />
+      )}
       {footer ? (
         <div
           className={cn(
@@ -85,6 +78,36 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
         </div>
       ) : null}
     </Frame>
+  );
+}
+
+/** Under 900 px: no card around it all, each group (or `empty`) has its own. */
+function SmallLayout({
+  className,
+  header,
+  totals,
+  footer,
+  children,
+}: {
+  className?: string | undefined;
+  header?: ReactNode;
+  totals?: DataTableTotals | undefined;
+  footer: ReactElement | null;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("m-0 flex flex-col gap-3 overflow-y-auto font-sans", className)}>
+      {header}
+      {totals ? (
+        <p className="m-0 text-[13px] leading-5 text-text-tertiary tabular-nums">{totals.short}</p>
+      ) : null}
+      {children}
+      {footer ? (
+        <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 ps-3.5">
+          {footer}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -189,3 +189,53 @@ test("web-datatable keys: given Tab to a row's open button, then the row shows t
   await page.keyboard.press("Enter");
   await expect(button).toHaveAttribute("aria-current", "true");
 });
+
+test("web-datatable keys: given Shift+Tab in a table that scrolls down, then the focused row is never under the sticky labels", async ({
+  page,
+}) => {
+  await open(page, "web-datatable--groups");
+  const table = page.getByRole("table", { name: "All jobs" });
+  await table.evaluate((node) => {
+    if (node.parentElement) node.parentElement.style.maxHeight = "240px";
+  });
+  const labels = table.locator("thead");
+  const last = page.getByRole("button", { name: "Open job for Ana Lopez", exact: true });
+  const first = page.getByRole("button", { name: "Open job for Kevin Brooks", exact: true });
+  await last.focus();
+
+  for (let i = 0; i < 12; i += 1) {
+    await page.keyboard.press("Shift+Tab");
+    const hidden = await labels.evaluate(
+      (node) =>
+        node.getBoundingClientRect().bottom -
+        (document.activeElement?.getBoundingClientRect().top ?? 0),
+    );
+    expect(hidden, `stop ${i + 1}`).toBeLessThanOrEqual(1);
+    if (await first.evaluate((node) => node === document.activeElement)) break;
+  }
+
+  await expect(first).toBeFocused();
+});
+
+for (const story of ["web-datatable--groups", "web-datatable--groups-small-screen"]) {
+  test(`${story} mouse: given a click on a disabled Button inside a row, then the row does not open`, async ({
+    page,
+  }) => {
+    if (story.endsWith("small-screen")) await page.setViewportSize({ width: 390, height: 720 });
+    await open(page, story);
+    const openButton = page.getByRole("button", { name: "Open job for Kevin Brooks", exact: true });
+    const button = page.getByRole("button", { name: "Assign tech, Kevin Brooks" });
+    await button.evaluate((node: HTMLButtonElement) => {
+      node.disabled = true;
+    });
+
+    const box = await button.boundingBox();
+    if (!box) throw new Error("The button is not on the screen");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(openButton).not.toHaveAttribute("aria-current", "true");
+
+    // The rest of the row still opens it.
+    await page.getByText("Kevin Brooks", { exact: true }).click();
+    await expect(openButton).toHaveAttribute("aria-current", "true");
+  });
+}

@@ -1,7 +1,7 @@
 // The <table> of the web DataTable (design/v4/jobs-table.png): labels, group bands, rows.
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
-import { ActionButton, BandText, OpenButton, openOnClick } from "./DataTableParts";
+import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
 import type {
   DataTableColumn,
   DataTableRowAction,
@@ -47,7 +47,8 @@ export function DataTableGrid<Row extends object>({
   const columnCount = columns.length + (selection ? 1 : 0) + (rowAction ? 1 : 0);
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
+    // scroll-pt-10: Shift+Tab stops below the 40 px sticky labels, not under them.
+    <div className="min-h-0 flex-1 scroll-pt-10 overflow-auto">
       <table aria-label={label} className="m-0 w-full border-collapse font-sans">
         <thead className="sticky top-0 z-10">
           <tr className="h-10 bg-bg-surface">
@@ -126,7 +127,7 @@ function GridRow<Row extends object>({
         "h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
         "text-body-small text-text-primary",
         picked || isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
-        rowOpen && "relative cursor-pointer",
+        rowOpen && `relative ${OPENS}`,
       )}
     >
       {selection ? (

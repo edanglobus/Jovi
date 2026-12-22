@@ -13,6 +13,9 @@ const BUSY = "aria-disabled:cursor-default aria-disabled:opacity-45";
 
 const CONTROLS = "a, button, input, select, textarea, label, [role=button], [role=checkbox]";
 
+/** A row that opens. A disabled Button lets the mouse through, so its click would open the row. */
+export const OPENS = "cursor-pointer [&_:disabled]:pointer-events-auto!";
+
 /** Opens the row on a click, unless the click was on a control or in a menu opened from the row. */
 export function openOnClick<Row extends object>(
   rowOpen: DataTableRowOpen<Row> | undefined,

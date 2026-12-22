@@ -806,6 +806,39 @@ describe("@jovi/ui/web DataTable groups", () => {
       view.done();
     });
 
+    it("Given no rows, empty, and loadMore or footerNote, then the footer stays under empty and works, at any width, and the button keeps focus when the older rows arrive", () => {
+      for (const width of [1024, 899]) {
+        setWindowWidth(width);
+        const onLoad = vi.fn();
+        const withRows = (rows: Job[]) => (
+          <DataTable
+            {...shared}
+            rows={rows}
+            card={card}
+            empty={<p>No jobs in the last 7 days</p>}
+            footerNote="0 jobs from the last 7 days"
+            loadMore={{ label: "Show older jobs", onLoad }}
+          />
+        );
+        const view = mount(withRows([]));
+        const empty = leaf(view.host, "No jobs in the last 7 days");
+        const button = buttonNamed(view.host, "Show older jobs");
+
+        expect(isBefore(empty, button)).toBe(true);
+        expect(isBefore(empty, leaf(view.host, "0 jobs from the last 7 days"))).toBe(true);
+        act(() => button.focus());
+        click(button);
+        expect(onLoad).toHaveBeenCalledTimes(1);
+
+        view.rerender(withRows(jobs.slice(0, 2)));
+
+        expect(view.host.textContent).not.toContain("No jobs in the last 7 days");
+        expect(view.host.textContent).toContain("#1001");
+        expect(document.activeElement).toBe(button);
+        view.done();
+      }
+    });
+
     it("Given rows without page props, then every row shows, with no Previous or Next", () => {
       const view = mount(<DataTable {...shared} rows={jobs} />);
 
@@ -968,6 +1001,16 @@ describe("@jovi/ui/web DataTable groups", () => {
 
       expect(grouped.host.textContent).toBe("No jobs yet");
       grouped.done();
+    });
+
+    it("Given no rows and no empty, then no card is drawn under 900 px", () => {
+      setWindowWidth(899);
+      const view = mount(<DataTable {...shared} rows={[]} card={card} />);
+
+      expect(view.host.querySelector("table")).toBeNull();
+      expect(lists(view.host)).toHaveLength(0);
+      expect(view.host.getElementsByClassName("border")).toHaveLength(0);
+      view.done();
     });
 
     it("Given no card, or selection, then the table stays under 900 px in its sideways scroll box", () => {

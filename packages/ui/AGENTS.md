@@ -71,7 +71,7 @@ string, `packages/ui` never calls `t()`.
 - `DataTable` shows rows one of three ways, kept apart by types (B372): `rows` + page props
   (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
   `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
-  pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`
+  pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`
 - `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?}` opens on a click anywhere but a
   control, and gives each row one real button (seen only as a focus ring). `rowAction`
   `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}` or `null`

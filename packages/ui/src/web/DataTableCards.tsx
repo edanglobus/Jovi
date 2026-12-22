@@ -1,6 +1,6 @@
 // The web DataTable under 900 px (design/v4/jobs-table-small-screen.png): one white card per group.
 import { cn } from "./cn";
-import { ActionButton, BandText, OpenButton, openOnClick } from "./DataTableParts";
+import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
 import type {
   DataTableCard,
   DataTableRowAction,
@@ -28,6 +28,8 @@ export function DataTableCards<Row extends object>({
   rowAction,
 }: DataTableCardsProps<Row>) {
   return sections.map((section) => {
+    // A plain list with no rows would be an empty box.
+    if (section.rows.length === 0) return null;
     const list = (
       <ul
         aria-label={section.title === undefined ? label : undefined}
@@ -88,7 +90,7 @@ function CardRow<Row extends object>({
         "relative flex flex-col gap-1.5 border-b border-border-default px-3.5 py-3 last:border-b-0",
         "text-body-small text-text-primary",
         isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
-        rowOpen && "cursor-pointer",
+        rowOpen && OPENS,
       )}
     >
       {rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null}

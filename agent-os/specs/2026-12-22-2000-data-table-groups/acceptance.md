@@ -59,6 +59,10 @@ color in the B343 selection line]
 - [x] Given no `rowOpen`, then rows have no open button and a click does nothing [B343 callers]
 - [x] Given Tab to a row's open button, then the row shows the focus ring, and Enter opens it (real
       browser) [Gate]
+- [x] Given Shift+Tab in a table that scrolls down, then the focused row is never under the sticky
+      labels (real browser) [Gate]
+- [x] Given a click on a disabled Button inside a row, then the row does not open, in the table and
+      in the cards (real browser) [Rule, one job per control]
 
 ## Row button
 
@@ -79,6 +83,9 @@ color in the B343 selection line]
       a click does not call `onLoad` [Shape, no double load]
 - [x] Given `footerNote` and no `loadMore`, then the note shows and no button; given neither, then
       no footer [Table]
+- [x] Given no rows, `empty`, and `loadMore` or `footerNote`, then the footer stays under `empty` and
+      works, at any width, and the button keeps focus when the older rows arrive [Shape, the last
+days can be empty while older jobs exist]
 - [x] Given `rows` without page props, then every row shows, with no Previous or Next [Shape, B347]
 - [x] Given `rows` with page props, then the B343 page tests still pass as written [Shape]
 
@@ -97,6 +104,7 @@ color in the B343 selection line]
 - [x] Given `rows` and `card`, then the rows are in one card, a list named by `label`, with no band
       [Shape, B347]
 - [x] Given no rows and `empty`, then `empty` shows under 900 px too [Shape]
+- [x] Given no rows and no `empty`, then no card is drawn under 900 px [Shape]
 - [x] Given no `card`, or `selection`, then the table stays under 900 px in its sideways scroll box
       [B343 callers]
 - [x] Given the window crosses 900 px, then the view changes without a reload [Rule]
