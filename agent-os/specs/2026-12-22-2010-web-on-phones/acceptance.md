@@ -1,0 +1,37 @@
+# Acceptance: The owner web on a phone (B415, B416)
+
+Each line becomes one test with the same words, but the "Real browser" lines, checked by hand at
+390 px. Phone = a window under 600 px.
+
+## Menu (B415)
+
+- [ ] Given a phone, when the shell opens, then no sidebar shows and the toolbar has "Open menu", New job and the bell
+- [ ] Given a phone, when "Open menu" is pressed, then the whole menu with labels shows in a dialog over the page
+- [ ] Given the open menu on a phone, when "Close menu" is pressed, then it closes
+- [ ] Given the open menu on a phone, when Escape is pressed, then it closes
+- [ ] Given the open menu on a phone, when an item is picked, then the page changes and the menu closes
+- [ ] Given the open menu on a phone, when "Log out" is picked in the account menu, then the log out runs once
+- [ ] Given the open menu on a phone, when the window grows to 600 px or more, then the dialog is gone and the icon strip shows
+- [ ] Given a window of 600 to 899 px, then the icon strip shows and there is no "Open menu"
+- [ ] Given `NavSheet` open, then a modal dialog named by its label sits at the inline start
+
+## Pages (B416)
+
+- [ ] Given a table, then each cell carries its column's header for the phone look
+- [ ] Given a drawer with a footer, then its buttons may wrap
+- [ ] Given the notifications panel, then it is never wider than the window
+- [ ] Given a page header with actions, then under 600 px they go below the title
+
+## Real browser, 390 px
+
+- [ ] No owner page scrolls sideways, with the menu closed or open
+- [ ] The job drawer's and New job drawer's buttons are all on the screen
+- [ ] Every value of the Customers and Team tables can be read
+
+## Permissions
+
+- [ ] Given a person whose business gives only `job.view_all`, when the menu opens on a phone, then Settings is not in it
+
+## Out of scope
+
+- See `shape.md`
