@@ -33,12 +33,12 @@ exception, so old rows are never filled in.
 Export writes the saved value. For a null it reads the source's user row, as an erase that wipes
 the login sets `identity.users.deleted_at` to its own time:
 
-| User row in the source                                                      | `login_wiped` |
-| --------------------------------------------------------------------------- | ------------- |
-| not deleted, or deleted after this erase                                    | false         |
-| deleted at exactly this erase's time                                        | true          |
-| deleted before this erase, and no name, phone, username or login left       | true          |
-| anything else (deleted before, something left; no user row)                 | empty         |
+| User row in the source                                                | `login_wiped` |
+| --------------------------------------------------------------------- | ------------- |
+| not deleted, or deleted after this erase                              | false         |
+| deleted at exactly this erase's time                                  | true          |
+| deleted before this erase, and no name, phone, username or login left | true          |
+| anything else (deleted before, something left; no user row)           | empty         |
 
 The export reads the column in a way that also works on a source without it (`to_jsonb`), so a
 source from before B412 needs no migration to be exported.
