@@ -1,14 +1,21 @@
-// Tech invites (F18, 8.6): an owner invites a phone, and only that phone joins, within 7 days.
+// Tech invites (F18, 8.6): an owner invites a phone or an email, and whoever holds the link joins,
+// once, within 7 days. Channel email is sent here (B477); a text or WhatsApp message goes out
+// from the owner's own phone.
 import {
   type Business,
   err,
   type Invite,
   type InvitePreview,
+  inviteWebLink,
   ok,
   type PendingInvite,
   type Result,
 } from "@jovi/shared";
-import type { InvitesRepo, NewInviteRow } from "./ports";
+import type { Logger } from "../../../platform/logger";
+import type { ErrorReporter } from "../../../platform/monitoring";
+import { VendorCallInTransaction } from "../../../platform/outside-transaction";
+import { inviteEmail } from "./invite-email";
+import type { CodeEmailSender, InviteContact, InvitesRepo, NewInviteRow } from "./ports";
 
 export interface InviteDeps {
   invites: InvitesRepo;
@@ -16,6 +23,19 @@ export interface InviteDeps {
   newToken: () => string;
   /** What the database keeps instead of the token. */
   hashToken: (token: string) => string;
+  /** The public web address (config): the join page is on it. */
+  webAddress: string;
+  email: CodeEmailSender;
+  logger: Logger;
+  errorReporter: ErrorReporter;
+}
+
+/** The token and link leave once, here. `emailSent` only for channel email. */
+export interface MadeInvite {
+  invite: Invite;
+  token: string;
+  link: string;
+  emailSent?: boolean;
 }
 
 export type CreateInviteError = "already_member";
@@ -23,20 +43,50 @@ export type JoinInviteError = "invite_expired" | "invite_not_found";
 export type ResendInviteError = "invite_used" | "already_member" | "not_found";
 export type CancelInviteError = "invite_used" | "not_found";
 
+/**
+ * The answer for a saved invite, with its email sent when the call asked for channel email. The
+ * send is in the request, never queued: the raw token is not stored anywhere. A failed send keeps
+ * the invite, and the owner can send the link another way.
+ */
+async function madeInvite(
+  deps: InviteDeps,
+  saved: { invite: Invite; businessName: string },
+  token: string,
+  asked: InviteContact,
+): Promise<MadeInvite> {
+  const link = inviteWebLink(deps.webAddress, token);
+  const made = { invite: saved.invite, token, link };
+  if (asked.channel !== "email" || saved.invite.email === null) return made;
+  try {
+    await deps.email.send({
+      to: saved.invite.email,
+      ...inviteEmail({ businessName: saved.businessName, invitedName: saved.invite.name, link }),
+    });
+    return { ...made, emailSent: true };
+  } catch (error) {
+    if (error instanceof VendorCallInTransaction) throw error;
+    // The vendor error may hold the address: log and report a constant, never the error.
+    const where = { businessId: saved.invite.businessId, inviteId: saved.invite.id };
+    deps.logger.error("invite_email_send_failed", where);
+    deps.errorReporter.capture(new Error("invite_email_send_failed"), {
+      alert: "invite_email_send_failed",
+      ...where,
+    });
+    return { ...made, emailSent: false };
+  }
+}
+
 export const createInvite =
-  ({ invites, newToken, hashToken }: InviteDeps) =>
-  async (
-    userId: string,
-    row: NewInviteRow,
-  ): Promise<Result<{ invite: Invite; token: string }, CreateInviteError>> => {
-    const token = newToken();
-    const saved = await invites.create(userId, row, hashToken(token));
+  (deps: InviteDeps) =>
+  async (userId: string, row: NewInviteRow): Promise<Result<MadeInvite, CreateInviteError>> => {
+    const token = deps.newToken();
+    const saved = await deps.invites.create(userId, row, deps.hashToken(token));
     if (saved.outcome === "already_member") return err("already_member");
-    return ok({ invite: saved.invite, token });
+    return ok(await madeInvite(deps, saved, token, row));
   };
 
 export const joinInvite =
-  ({ invites, hashToken }: InviteDeps) =>
+  ({ invites, hashToken }: Pick<InviteDeps, "invites" | "hashToken">) =>
   async (
     userId: string,
     token: string,
@@ -63,15 +113,17 @@ export const listInvites =
   });
 
 export const resendInvite =
-  ({ invites, newToken, hashToken }: InviteDeps) =>
+  (deps: InviteDeps) =>
   async (
     userId: string,
     businessId: string,
     inviteId: string,
-  ): Promise<Result<{ invite: Invite; token: string }, ResendInviteError>> => {
-    const token = newToken();
-    const saved = await invites.resend(userId, businessId, inviteId, hashToken(token));
-    if (saved.outcome === "resent") return ok({ invite: saved.invite, token });
+    contact: InviteContact,
+  ): Promise<Result<MadeInvite, ResendInviteError>> => {
+    const token = deps.newToken();
+    const hash = deps.hashToken(token);
+    const saved = await deps.invites.resend(userId, businessId, inviteId, contact, hash);
+    if (saved.outcome === "resent") return ok(await madeInvite(deps, saved, token, contact));
     return err(saved.outcome === "used" ? "invite_used" : saved.outcome);
   };
 

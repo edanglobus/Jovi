@@ -213,6 +213,9 @@
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both
+- Invites by email (B477): an invite has one contact, `phone` or `email`. The five argument
+  `create_invite` and three argument `resend_invite` only call the newer ones, for older versions:
+  drop them once none runs. What closes or clears an invite by phone does it by login email too
 - Past members (B305): `identity.past_members` (`jovi_api`, `team.erase` live) lists people whose
   newest membership ended by leaving: an erase of a live membership ends it at its own
   `erased_at`, so that equality marks it erased-not-left. Jobs through the door

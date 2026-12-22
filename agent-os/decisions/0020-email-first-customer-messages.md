@@ -39,7 +39,9 @@ is the slowest outside step on the path. Email needs only a provider account and
    sheet, so the owner sends it from their own phone (text or WhatsApp, person to person, no
    10DLC). The one-time token with 7-day expiry stays. How a join is proven without a verified
    phone (today it matches the verified phone, ADR 0010, B36) is settled in the login rework spec
-   (B130) before it is built, and is shown to Edan there because it is a security choice
+   (B130) before it is built, and is shown to Edan there because it is a security choice.
+   Since 2026-12-22 (Edan, B477) the owner can also pick email, and then the API sends the link;
+   text and WhatsApp still go out from the owner's own phone
 8. **Moved to V1**: customer SMS (B30) and phone code login on hosted Supabase (B31). Web login
    (B97, built with a phone code) switches to email or username + password (B134). The invite
    SMS row (B119) waits for V1. B42 (SMS code limits, open PR 127) still merges in
