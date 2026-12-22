@@ -4,13 +4,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApi } from "../../../api";
 import { moneyKey } from "../api";
-import { settleFlow } from "../settle";
+import { type SettleOutcome, settleFlow } from "../settle";
 
 type Step = {
+  businessId: string;
   techId: string;
   flow: ReturnType<typeof settleFlow>;
   /** The failure words; the step and its key stay for Try again. */
   failed: string | null;
+};
+
+type State = {
+  /** Whose money this is: an answer for another business changes nothing. */
+  businessId: string | null;
+  step: Step | null;
+  note: SettleView["note"];
+  /** The tech whose Confirm failed after the step was closed; the page's banner says so. */
+  missed: string | null;
 };
 
 /** What the tech drawer shows of Close week. */
@@ -27,21 +37,42 @@ export type SettleView = {
   reset: () => void;
 };
 
-export function useSettle(businessId: string | null): SettleView {
-  const queryClient = useQueryClient();
-  const [step, setStep] = useState<Step | null>(null);
-  const [sending, setSending] = useState(false);
-  const [note, setNote] = useState<SettleView["note"]>(null);
+/** The open steps after an answer to `sent`. Another tech's open step is never touched. */
+function afterAnswer(now: State, sent: Step, outcome: SettleOutcome): State {
+  if (now.businessId !== sent.businessId) return now;
+  const isOpen = now.step?.techId === sent.techId;
+  if (outcome.kind === "failed") {
+    // `sent`, not a step opened again since: Try again must send the same key.
+    return isOpen
+      ? { ...now, step: { ...sent, failed: outcome.text } }
+      : { ...now, missed: sent.techId };
+  }
+  if (!isOpen) return now;
+  const note =
+    outcome.kind === "already_settled" ? { techId: sent.techId, text: outcome.text } : null;
+  return { ...now, step: null, note };
+}
 
-  const reset = () => {
-    setStep(null);
-    setNote(null);
-  };
+export function useSettle(
+  businessId: string | null,
+): SettleView & { /** Tech id of a failure no open step can show. */ missed: string | null } {
+  const queryClient = useQueryClient();
+  const [state, setState] = useState<State>({ businessId, step: null, note: null, missed: null });
+  const [sending, setSending] = useState(false);
+  const { step, note, missed } = state;
+
+  const reset = () =>
+    setState((now) => ({
+      businessId,
+      step: null,
+      note: null,
+      missed: now.businessId === businessId ? now.missed : null,
+    }));
 
   const open = (techId: string) => {
     if (businessId === null) return;
-    setNote(null);
-    setStep({
+    const opened: Step = {
+      businessId,
       techId,
       failed: null,
       flow: settleFlow({
@@ -52,7 +83,13 @@ export function useSettle(businessId: string | null): SettleView {
         // Balances, that tech's lines and the history all sit under the business's money key.
         reload: () => queryClient.invalidateQueries({ queryKey: moneyKey(businessId) }),
       }),
-    });
+    };
+    setState((now) => ({
+      businessId,
+      step: opened,
+      note: null,
+      missed: now.missed === techId ? null : now.missed,
+    }));
   };
 
   const confirm = async () => {
@@ -60,12 +97,7 @@ export function useSettle(businessId: string | null): SettleView {
     setSending(true);
     try {
       const outcome = await step.flow.confirm();
-      if (outcome.kind === "failed") {
-        setStep({ ...step, failed: outcome.text });
-        return;
-      }
-      setStep(null);
-      if (outcome.kind === "already_settled") setNote({ techId: step.techId, text: outcome.text });
+      setState((now) => afterAnswer(now, step, outcome));
     } finally {
       // A throw (e.g. in the reload) must not leave Confirm stuck on sending.
       setSending(false);
@@ -77,8 +109,9 @@ export function useSettle(businessId: string | null): SettleView {
     failed: step?.failed ?? null,
     sending,
     note,
+    missed,
     open,
-    cancel: () => setStep(null),
+    cancel: () => setState((now) => ({ ...now, step: null })),
     confirm: () => {
       void confirm();
     },

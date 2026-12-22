@@ -57,7 +57,23 @@ export function SettlementHistory({
 }) {
   const title = t("money.history.title");
   const rows = historyRows(history.settlements, balances, timeZone);
-  if (rows.length === 0 && history.state !== "error") {
+  const failed =
+    history.state === "error" ? (
+      <Banner
+        type="warning"
+        title={t("money.history.error")}
+        body={t("money.history.errorBody")}
+        action={{ label: t("ui.error.retry"), onPress: history.onRetry }}
+      />
+    ) : null;
+  if (rows.length === 0) {
+    if (failed) {
+      return (
+        <GroupCard title={title}>
+          <li style={{ padding: "var(--space-lg) var(--space-lg) 0" }}>{failed}</li>
+        </GroupCard>
+      );
+    }
     return (
       <GroupCard
         title={title}
@@ -67,28 +83,19 @@ export function SettlementHistory({
   }
   return (
     <div>
-      {history.state === "error" ? (
-        <Banner
-          type="warning"
-          title={t("money.history.error")}
-          body={t("money.history.errorBody")}
-          action={{ label: t("ui.error.retry"), onPress: history.onRetry }}
-        />
-      ) : null}
-      {rows.length > 0 ? (
-        <DataTable
-          label={title}
-          columns={columns}
-          groups={[{ id: "history", title, rows }]}
-          rowId={(row) => row.id}
-          rowOpen={{
-            label: (row) => t("money.history.open", { name: row.name, date: row.date }),
-            onOpen: (row) => onSelect(row.id),
-            openId: selectedId ?? undefined,
-          }}
-          card={cardOf}
-        />
-      ) : null}
+      {failed}
+      <DataTable
+        label={title}
+        columns={columns}
+        groups={[{ id: "history", title, rows }]}
+        rowId={(row) => row.id}
+        rowOpen={{
+          label: (row) => t("money.history.open", { name: row.name, date: row.date }),
+          onOpen: (row) => onSelect(row.id),
+          openId: selectedId ?? undefined,
+        }}
+        card={cardOf}
+      />
     </div>
   );
 }

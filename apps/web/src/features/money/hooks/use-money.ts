@@ -163,7 +163,7 @@ export function useMoney(url?: MoneyUrl) {
     setSelected(null);
     settle.reset();
     accept.reset();
-    dropUrl();
+    urlDrawer.onClosed();
   };
   const settleUp = (id: string) => {
     setSelected({ kind: "tech", techId: id });
@@ -175,12 +175,13 @@ export function useMoney(url?: MoneyUrl) {
     accept.reset();
   };
   const openQuestions = () => {
+    urlDrawer.onOpened();
     showQuestions();
     questions.onRefresh();
   };
   // Display only: the API decides who may close a week.
   const canSettle = maySettle(businesses, businessId);
-  const dropUrl = useUrlDrawer(url, {
+  const urlDrawer = useUrlDrawer(url, {
     businessId,
     // With a date zone and after this visit's own read: held data may be of before a settle-up.
     ready:
@@ -212,11 +213,16 @@ export function useMoney(url?: MoneyUrl) {
     // the live balance, which may differ from the held one shown.
     canSend: online && state !== "offline" && state !== "stale",
     onSelectTech: (id: string) => {
+      urlDrawer.onOpened();
       settle.reset();
       setSelected({ kind: "tech", techId: id });
     },
-    onSettleUp: settleUp,
+    onSettleUp: (id: string) => {
+      urlDrawer.onOpened();
+      settleUp(id);
+    },
     onSelectSettlement: (id: string) => {
+      urlDrawer.onOpened();
       settle.reset();
       setSelected({ kind: "settlement", settlementId: id });
     },

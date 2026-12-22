@@ -568,6 +568,100 @@ describe("money page look back", () => {
   });
 });
 
+/** Dani's Confirm is sent and his drawer closed before the API answers; returns the answer's door. */
+async function leaveDaniSending() {
+  let answer: (value: Answer) => void = () => undefined;
+  api.close = () =>
+    new Promise((resolve) => {
+      answer = resolve;
+    });
+  await press(settleButton("Dani"));
+  await press(confirmButton());
+  await press(inDialog("Close"));
+  return async (value: Answer) => {
+    await act(async () => answer(value));
+    await settle();
+  };
+}
+
+describe("money page settle up answers late", () => {
+  const settled = ok({ settlement: settlementOf(S1, DANI, -41650, 14) });
+
+  it.each([
+    ["settled", settled],
+    ["already settled", failed("nothing_to_settle", 409)],
+    ["failed", failed("internal")],
+  ])(
+    "Given Dani's Confirm still sends and Mike's step is open, when Dani's answer is %s, then Mike's step stays as it was",
+    async (_case, value) => {
+      await open();
+      const answerDani = await leaveDaniSending();
+      await press(settleButton("Mike"));
+
+      await answerDani(value);
+
+      const mike = words(dialog() ?? document.createElement("div"));
+      expect(mike).toContain("Mark $180.00 as received?");
+      expect(mike).not.toContain("Couldn't complete settlement");
+      expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(false);
+      await press(confirmButton());
+      expect(callsTo(closeSettlement).map((one) => one.input.body)).toEqual([
+        { businessId: A, techId: DANI },
+        { businessId: A, techId: MIKE },
+      ]);
+    },
+  );
+
+  it("Given Dani's step was closed while it sent, when it fails, then a banner on the page says so, names Dani, and its Settle up opens his step again", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    const before = banner("Couldn't complete settlement");
+
+    await answerDani(failed("internal"));
+
+    const said = banner("Couldn't complete settlement");
+    expect(before).toBeUndefined();
+    expect(dialog()).toBeNull();
+    expect(words(said ?? document.createElement("div"))).toContain("Dani owes you");
+    await press(button("Settle up", said ?? document.createElement("div")));
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Mark $416.50 as received?");
+    expect(banner("Couldn't complete settlement")).toBeUndefined();
+  });
+
+  it("Given Dani's step was opened again while the first still sends, when that one settles, then no step for $0.00 is left", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    await press(settleButton("Dani"));
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
+
+    await answerDani(settled);
+
+    expect(words(dialog() ?? document.createElement("div"))).toContain("All settled with Dani");
+    expect(confirmButton()).toBeUndefined();
+  });
+
+  it.each([
+    ["settled", settled],
+    ["failed", failed("internal")],
+  ])(
+    "Given the business changed while Dani's Confirm sent, when it is %s, then nothing of it shows and the new business's step stays",
+    async (_case, value) => {
+      await open();
+      const answerDani = await leaveDaniSending();
+      auth.businesses = { [B]: OWNER };
+      await open();
+      await press(settleButton("Dani"));
+
+      await answerDani(value);
+
+      expect(words(dialog() ?? document.createElement("div"))).toContain(
+        "Mark $416.50 as received?",
+      );
+      expect(shown()).not.toContain("Couldn't complete settlement");
+    },
+  );
+});
+
 describe("money page tech drawer", () => {
   it('Given the owner opens Dani\'s row, when the drawer opens, then it asks `listLedgerEntries` with that business, Dani\'s id and 20 a page, and shows "Dani owes you" and "$416.50"', async () => {
     await open();
@@ -847,6 +941,18 @@ describe("money page settlement history", () => {
     const shownBanner = banner("Couldn't load settle-ups");
     expect(button("Try again", shownBanner ?? document.createElement("div"))).toBeDefined();
     expect(settlementRows().map((one) => read(one.querySelector("td")))).toEqual(["Carlos"]);
+  });
+
+  it("Given every tech's history failed, then the banner with Try again shows under the title Settlement history", async () => {
+    api.settlements = () => failed("internal");
+
+    await open();
+
+    const card = sectionTitled("Settlement history");
+    const shownBanner = banner("Couldn't load settle-ups");
+    expect(card?.contains(shownBanner ?? null)).toBe(true);
+    expect(button("Try again", card)).toBeDefined();
+    expect(shown()).not.toContain("No settle-ups yet");
   });
 
   it("Given the owner opens a settlement, when the drawer opens, then it asks `getSettlement` with its id and business and shows its lines", async () => {

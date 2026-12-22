@@ -12,6 +12,7 @@ import { SettlementHistory } from "../components/SettlementHistory";
 import { SettleUpTable } from "../components/SettleUpTable";
 import { TechDrawer } from "../components/TechDrawer";
 import { type MoneyView, useMoney } from "../hooks/use-money";
+import { techLabel } from "../money";
 import { moneySearch } from "../url";
 
 /** The offline or "Couldn't refresh" banner above held balances; nothing otherwise. */
@@ -24,6 +25,24 @@ function StateBanner({ view }: { view: MoneyView }) {
       title={t("money.stale")}
       body={t("money.staleBody")}
       action={{ label: t("ui.error.retry"), onPress: view.onRetry }}
+    />
+  );
+}
+
+/** A Confirm that failed after its step was closed. Gone once that tech owes nothing. */
+function MissedSettleUp({ view }: { view: MoneyView }) {
+  const tech = view.balances?.find((one) => one.techId === view.settle.missed);
+  if (!tech || tech.balanceCents === 0) return null;
+  return (
+    <Banner
+      type="error"
+      title={t("money.settle.failed")}
+      body={techLabel(tech.balanceCents, personName(tech.techName))}
+      action={
+        view.canSettle && view.canSend
+          ? { label: t("money.settleUp"), onPress: () => view.onSettleUp(tech.techId) }
+          : undefined
+      }
     />
   );
 }
@@ -43,6 +62,7 @@ function Body({ view }: { view: MoneyView }) {
   return (
     <>
       <StateBanner view={view} />
+      <MissedSettleUp view={view} />
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
         <OwesStrip balances={balances} />
         <SettleUpTable

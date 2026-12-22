@@ -22,6 +22,10 @@ $63.00, Sara is even.
 - [x] Given Dani's Settle up is pressed, then his drawer opens on "Mark $416.50 as received?" and nothing is sent; given Carlos's, then on "Mark $63.00 as paid?"
 - [x] Given Mark as received is pressed, then `closeSettlement` is sent once with that business and tech, and the row then shows the API's new balance with no button
 - [x] Given offline, or a failed reload with "Couldn't refresh", when Settle up is pressed, then nothing opens and nothing is sent
+- [x] Given Dani's Confirm still sends and Mike's step is open, when Dani's answer comes (settled, already settled or failed), then Mike's step stays as it was
+- [x] Given Dani's step was closed while it sent, when it fails, then a banner on the page says so, names Dani, and its Settle up opens his step again
+- [x] Given Dani's step was opened again while the first still sends, when that one settles, then no step for $0.00 is left
+- [x] Given the business changed while Dani's Confirm sent, when it answers, then nothing of it shows and the new business's step stays
 - [x] Given a click on a row, or Enter on its open button, then the tech drawer opens with the open lines and the row is marked
 - [x] Given the drawer opened from a row, when it closes, then the focus is back on that row's open button
 - [x] Given a tech with an open question, then the name reads "Naomi (disputed)"
@@ -39,10 +43,12 @@ $63.00, Sara is even.
 - [x] Given a click on a row, or Enter on its open button, then that settlement opens read only
 - [x] Given no settlement, or they are loading, then the card says "No settle-ups yet" or "Loading settle-ups…" under its title
 - [x] Given one tech's history failed, then the banner with Try again shows, and the rows that were read stay
+- [x] Given every tech's history failed, then the banner with Try again shows under the title Settlement history
 
 ## Money opens by URL (B346)
 
 - [x] Given `/money?settle=<techId>&business=<id>`, then that tech's confirm step opens on the new page, nothing is sent, and closing it leaves `/money`
+- [x] Given held balances and the fresh read still out, when the person opens a drawer first, then the URL's drawer never takes its place
 - [x] Given `/money?questions=open&business=<id>`, then the questions drawer opens; given another business's id, then neither link opens anything
 - [x] Given the tests of `money-url.dom.test.tsx`, then they pass unchanged
 

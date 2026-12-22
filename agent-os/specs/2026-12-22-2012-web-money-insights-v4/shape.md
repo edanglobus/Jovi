@@ -52,14 +52,20 @@ amount, "Closed Dec 5, 2026 · 14 lines".
 - **Look back** shows only with `analytics.view_all`, and only when Insights shows the same business
   (first by id), as Today does for Money's links. It gives History the way in it lacked (issue 262)
 - **Settlement history stays on the page**: the web has room, and nothing else on web lists settle-ups
-- With no settle-up, or while they load, the history is a `GroupCard` with one calm line, so its title stays
+- With no settle-up, or while they load, the history is a `GroupCard` with one calm line, so its title stays.
+  When every read failed, the card holds the banner with Try again
+- **A Confirm that answers late** (its drawer was closed while it sent) changes only its own tech's step,
+  never another's. If it failed, a banner on the page says "Couldn't complete settlement" with that tech and
+  Settle up. After a business change nothing is said: the balance is still there when the owner comes back
+- **The person wins over the URL**: once they open any drawer, a link's drawer still waiting for its read
+  doesn't open
 - **Drawers keep their look**: tech, old settlement, questions, Accept and pay. B374 redesigns every web drawer
 - Loading, error, empty, offline and stale parts stay from `features/ui`, as on Today (B346)
 
 ### Must keep working
 
 `/money?settle=<techId>&business=<id>` and `/money?questions=open&business=<id>` (Today's buttons, B346):
-`url.ts`, `use-url-drawer.ts` and their tests don't change. Also unchanged: the reads and query keys, one
+`url.ts` and the URL tests of B346 don't change (`use-url-drawer.ts` only learns that the person opened a drawer). Also unchanged: the reads and query keys, one
 Idempotency-Key per confirm step, the clean start on a business change, the questions and Accept and pay flow.
 
 ## Part 2: Insights
