@@ -6,6 +6,7 @@ import {
   err,
   type Invite,
   type InvitePreview,
+  inviteLink,
   inviteWebLink,
   ok,
   type PendingInvite,
@@ -23,8 +24,8 @@ export interface InviteDeps {
   newToken: () => string;
   /** What the database keeps instead of the token. */
   hashToken: (token: string) => string;
-  /** The public web address (config): the join page is on it. */
-  webAddress: string;
+  /** The public web address (config): the join page is on it. Null (local): links open the app. */
+  webAddress: string | null;
   email: CodeEmailSender;
   logger: Logger;
   errorReporter: ErrorReporter;
@@ -54,7 +55,7 @@ async function madeInvite(
   token: string,
   asked: InviteContact,
 ): Promise<MadeInvite> {
-  const link = inviteWebLink(deps.webAddress, token);
+  const link = deps.webAddress === null ? inviteLink(token) : inviteWebLink(deps.webAddress, token);
   const made = { invite: saved.invite, token, link };
   if (asked.channel !== "email" || saved.invite.email === null) return made;
   try {

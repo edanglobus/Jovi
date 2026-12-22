@@ -1,6 +1,6 @@
 // The invite dialog: its fields, the send (one at a time), the join link shown once after a 201,
 // and Copy link. A sent invite reads the team again. The checks and send live in features/ui (invite.ts).
-import { codeOf, inviteLink } from "@jovi/shared";
+import { codeOf } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
@@ -48,8 +48,8 @@ export function useInvite(businessId: string | null, onLost: () => void): Invite
     // The 201 holds the join token: it leaves the cache when the dialog closes (reset, gcTime 0).
     gcTime: 0,
     mutationFn: (invite: InviteBody) => sendInvite(businessId as string, invite),
-    onSuccess: ({ invite, token }, { phone }) => {
-      setSent({ link: inviteLink(token), name: invite.name, phone });
+    onSuccess: ({ invite, link }, { phone }) => {
+      setSent({ link, name: invite.name, phone });
       void queryClient.invalidateQueries({ queryKey: teamKey(businessId) });
     },
     onError: (error) => {

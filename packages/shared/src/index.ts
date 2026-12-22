@@ -89,6 +89,7 @@ export {
   parseAppConfig,
   parseEnv,
   passwordLogin,
+  storeUrlSchema,
   webStayLoggedIn,
 } from "./config/app-config";
 export {
@@ -716,7 +717,7 @@ export {
 // New record ids (B184).
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
-export { inviteLink, inviteTokenFrom, inviteWebLink } from "./invite-link";
+export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export {
   type BusinessActions,

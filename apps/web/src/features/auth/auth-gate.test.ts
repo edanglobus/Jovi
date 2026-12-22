@@ -19,6 +19,13 @@ describe("gateFor", () => {
     expect(gateFor("use_phone_app", LOG_IN_PATH)).toBe("use_phone_app");
   });
 
+  // B478, spec agent-os/specs/2026-12-22-2345-invite-channels (Join page)
+  it("Given anyone, signed in or not, when they open an invite's join page, then it shows", () => {
+    const pages = ["loading", "log_in", "owner", "set_up", "use_phone_app"] as const;
+
+    expect(pages.map((page) => gateFor(page, "/join"))).toEqual(pages.map(() => "show"));
+  });
+
   it("Given the tab's session is still being read, when a page opens, then nothing shows yet", () => {
     expect(gateFor("loading", "/")).toBe("wait");
   });

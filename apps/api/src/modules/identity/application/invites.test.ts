@@ -59,6 +59,7 @@ function setup(
   joined: JoinInviteOutcome = { outcome: "not_found" },
   resent: ResendInviteOutcome = { outcome: "not_found" },
   send: () => Promise<unknown> = async () => undefined,
+  webAddress: string | null = "https://app.example.com",
 ) {
   const calls: unknown[][] = [];
   const sent: Sent[] = [];
@@ -87,7 +88,7 @@ function setup(
     invites,
     newToken: () => TOKEN,
     hashToken: hashInviteToken,
-    webAddress: "https://app.example.com",
+    webAddress,
     email: {
       send: async (message: Sent) => {
         sent.push(message);
@@ -114,6 +115,15 @@ describe("createInvite", () => {
     const result = await create(OLIVE, row);
     expect(result).toEqual({ ok: true, value: { invite, token: TOKEN, link: LINK } });
     expect(calls).toEqual([[OLIVE, row, hashInviteToken(TOKEN)]]);
+  });
+
+  it("Given no public web address (local), when an invite is made, then its link opens the app", async () => {
+    const saved = { outcome: "created", invite, ...keyPro } as const;
+    const { create } = setup(saved, undefined, undefined, undefined, null);
+
+    const result = await create(OLIVE, row);
+
+    expect(result).toMatchObject({ ok: true, value: { link: `jovi://join#t=${TOKEN}` } });
   });
 
   it("given a phone that is already an active member, when it is invited, then the error is already_member", async () => {

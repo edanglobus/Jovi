@@ -119,6 +119,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `TextLink`      | `href` (a link) or `onClick` (a button), `align?`                                                   |
 | `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
 
+- `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
+  `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `Input`'s `labelEnd` comes after the field in the page, so Tab goes from the name to the password
 
 ## Web composites (B343, design v4 Jobs 303:1709)
