@@ -82,4 +82,20 @@ describe("@jovi/ui/web door", () => {
       expect(story, name).toContain(`title: "Web/${name}"`);
     }
   });
+
+  // Spec: agent-os/specs/2026-12-22-2330-log-in-v4.
+  it("Given @jovi/ui/web, then it exports FormPage, PhonePreview, PasswordInput, CodeInput, TextLink and FormNote, and each has a Web/<Name> story file next to it", () => {
+    for (const name of [
+      "FormPage",
+      "PhonePreview",
+      "PasswordInput",
+      "CodeInput",
+      "TextLink",
+      "FormNote",
+    ]) {
+      expect(typeof (door as Record<string, unknown>)[name], name).toBe("function");
+      const story = readFileSync(join(here, `${name}.stories.tsx`), "utf8");
+      expect(story, name).toContain(`title: "Web/${name}"`);
+    }
+  });
 });

@@ -1,14 +1,15 @@
 // The bare auth pages (no sidebar): log in by email or username and password with forgot
 // password (B134), its "Create an account" link (B275), and "use the phone app" for techs.
+// Look: design/v4/login (B449).
+import { Button, Checkbox, FormNote, Input, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { CREATE_ACCOUNT_PATH } from "../auth-gate";
-import { AuthCard } from "../components/AuthCard";
-import { AuthField, ErrorLine } from "../components/AuthField";
-import { CodeBoxes } from "../components/CodeBoxes";
-import { authStyles } from "../components/styles";
+import { AuthPage } from "../components/AuthPage";
+import { EmailCode, FormError, lineText, PasswordField } from "../components/form-parts";
 import { useLogIn, useNow } from "../hooks/use-log-in";
 import { useLogOut } from "../hooks/use-log-out";
 import {
+  linePlace,
   type PasswordStep,
   type ResetCodeStep,
   type ResetStep,
@@ -16,88 +17,84 @@ import {
 } from "../password-steps";
 import { offersStayLoggedIn } from "../web-auth";
 
-/**
- * Design: design/web/new-team-actions-job-money-insights-and-log-in-web/auth-log-in-no-phone-code.png.
- * Reset steps: the web card with the fields and words of the phone's L.5 and L.6.
- */
 export function LogInPage() {
   const logIn = useLogIn();
   const { step } = logIn;
+  // A key per step: a password shown on one step starts hidden on the next.
   if (step.step === "reset") {
     return (
-      <AuthCard title={t("logIn.reset.title")}>
-        <p style={authStyles.subtitle}>{t("logIn.reset.body")}</p>
+      <AuthPage key="reset" title={t("logIn.reset.title")} subtitle={t("logIn.reset.body")}>
         <ResetForm step={step} logIn={logIn} />
-      </AuthCard>
+      </AuthPage>
     );
   }
   if (step.step === "reset_code") {
     return (
-      <AuthCard title={t("logIn.reset.title")}>
-        <p style={authStyles.subtitle}>{t("logIn.reset.codeBody")}</p>
+      <AuthPage key="code" title={t("logIn.reset.codeTitle")} subtitle={t("logIn.reset.codeBody")}>
         <ResetCodeForm step={step} logIn={logIn} />
-      </AuthCard>
+      </AuthPage>
     );
   }
   return (
-    <AuthCard title={t("logIn.title")}>
-      <p style={authStyles.subtitle}>{t("logIn.subtitle")}</p>
+    <AuthPage key="log-in" title={t("logIn.title")} subtitle={t("logIn.subtitle")}>
       {step.step === "password" ? <PasswordForm step={step} logIn={logIn} /> : null}
-      <p style={authStyles.switchLine}>
+      <FormNote align="center">
         {t("logIn.newHere")}{" "}
-        <a href={CREATE_ACCOUNT_PATH} style={authStyles.switchLink}>
-          {t("logIn.createAccount")}
-        </a>
-      </p>
-    </AuthCard>
+        <TextLink href={CREATE_ACCOUNT_PATH}>{t("logIn.createAccount")}</TextLink>
+      </FormNote>
+    </AuthPage>
   );
 }
 
 type LogIn = ReturnType<typeof useLogIn>;
 
+/** The line, if it belongs to this place. */
+const lineAt = (place: ReturnType<typeof linePlace>, { error }: Pick<PasswordStep, "error">) =>
+  linePlace(error) === place ? error : null;
+
+function NameField({ step, logIn }: { step: PasswordStep | ResetStep; logIn: LogIn }) {
+  return (
+    <Input
+      label={t("logIn.password.name")}
+      size="lg"
+      value={logIn.name}
+      onChange={(event) => logIn.setName(event.target.value)}
+      autoComplete="username"
+      autoCapitalize="none"
+      spellCheck={false}
+      error={lineText(lineAt("name", step))}
+    />
+  );
+}
+
 function PasswordForm({ step, logIn }: { step: PasswordStep; logIn: LogIn }) {
   return (
     <form
-      style={authStyles.form}
       onSubmit={(event) => {
         event.preventDefault();
         void logIn.submitLogIn();
       }}
     >
-      <AuthField
-        id="log-in-name"
-        label={t("logIn.password.name")}
-        value={logIn.name}
-        onChange={logIn.setName}
-        type="text"
-        autoComplete="username"
-      />
-      <AuthField
-        id="log-in-password"
+      <NameField step={step} logIn={logIn} />
+      <PasswordField
         label={t("logIn.password.label")}
         value={logIn.password}
-        onChange={logIn.setPassword}
-        type="password"
+        onChange={(event) => logIn.setPassword(event.target.value)}
         autoComplete="current-password"
+        error={lineText(lineAt("password", step))}
+        labelEnd={<TextLink onClick={logIn.forgot}>{t("logIn.password.forgot")}</TextLink>}
       />
       {offersStayLoggedIn() ? (
-        <label style={authStyles.check}>
-          <input
-            type="checkbox"
-            checked={logIn.remember}
-            onChange={(event) => logIn.setRemember(event.target.checked)}
-            style={authStyles.checkBox}
-          />
-          {t("logIn.stayLoggedIn")}
-        </label>
+        <Checkbox
+          label={t("logIn.stayLoggedIn")}
+          checked={logIn.remember}
+          onCheckedChange={logIn.setRemember}
+        />
       ) : null}
-      <ErrorLine error={step.error} />
-      <button type="button" onClick={logIn.forgot} style={authStyles.link}>
-        {t("logIn.password.forgot")}
-      </button>
-      <button type="submit" disabled={logIn.busy} style={authStyles.button}>
+      <FormError error={lineAt("form", step)} />
+      <Button type="submit" size="xl" disabled={logIn.busy}>
         {t("logIn.password.submit")}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -105,72 +102,58 @@ function PasswordForm({ step, logIn }: { step: PasswordStep; logIn: LogIn }) {
 function ResetForm({ step, logIn }: { step: ResetStep; logIn: LogIn }) {
   return (
     <form
-      style={authStyles.form}
       onSubmit={(event) => {
         event.preventDefault();
         void logIn.askCode();
       }}
     >
-      <AuthField
-        id="reset-name"
-        label={t("logIn.password.name")}
-        value={logIn.name}
-        onChange={logIn.setName}
-        type="text"
-        autoComplete="username"
-      />
-      <ErrorLine error={step.error} />
-      <button type="submit" disabled={logIn.busy} style={authStyles.button}>
+      <NameField step={step} logIn={logIn} />
+      <FormError error={lineAt("form", step)} />
+      <Button type="submit" size="xl" disabled={logIn.busy}>
         {t("logIn.reset.send")}
-      </button>
-      <button type="button" onClick={logIn.back} style={authStyles.link}>
-        {t("logIn.reset.back")}
-      </button>
+      </Button>
+      <BackToLogIn logIn={logIn} />
     </form>
   );
 }
 
 function ResetCodeForm({ step, logIn }: { step: ResetCodeStep; logIn: LogIn }) {
-  const wait = resendWait(step, useNow());
   return (
     <form
-      style={authStyles.form}
       onSubmit={(event) => {
         event.preventDefault();
         void logIn.save(step);
       }}
     >
-      <CodeBoxes
-        digits={step.digits}
+      <EmailCode
+        step={step}
+        busy={logIn.busy}
+        wait={resendWait(step, useNow())}
         onChange={(typed) => logIn.changeCode(step, typed)}
-        hasError={step.codeError}
-        disabled={logIn.busy}
-        label={t("logIn.reset.codeLabel")}
+        onResend={() => void logIn.resend(step)}
       />
-      {wait ? (
-        <p style={authStyles.note}>{t("logIn.reset.resendIn", { time: wait })}</p>
-      ) : (
-        <button type="button" onClick={() => void logIn.resend(step)} style={authStyles.link}>
-          {t("logIn.reset.resend")}
-        </button>
-      )}
-      <AuthField
-        id="reset-new-password"
+      <PasswordField
         label={t("logIn.newPassword.label")}
         value={logIn.newPassword}
-        onChange={logIn.setNewPassword}
-        type="password"
+        onChange={(event) => logIn.setNewPassword(event.target.value)}
         autoComplete="new-password"
+        hint={t("logIn.newPassword.helper")}
+        error={lineText(lineAt("password", step))}
       />
-      <p style={authStyles.note}>{t("logIn.newPassword.helper")}</p>
-      <ErrorLine error={step.error} />
-      <button type="submit" disabled={logIn.busy} style={authStyles.button}>
+      <FormError error={lineAt("form", step)} />
+      <Button type="submit" size="xl" disabled={logIn.busy}>
         {t("logIn.newPassword.save")}
-      </button>
-      <button type="button" onClick={logIn.back} style={authStyles.link}>
-        {t("logIn.reset.back")}
-      </button>
+      </Button>
+      <BackToLogIn logIn={logIn} />
     </form>
+  );
+}
+
+function BackToLogIn({ logIn }: { logIn: LogIn }) {
+  return (
+    <TextLink onClick={logIn.back} align="center">
+      {t("logIn.reset.back")}
+    </TextLink>
   );
 }
 
@@ -178,16 +161,11 @@ function ResetCodeForm({ step, logIn }: { step: ResetCodeStep; logIn: LogIn }) {
 export function UsePhoneAppPage() {
   const { failed, logOut } = useLogOut();
   return (
-    <AuthCard title={t("usePhoneApp.title")}>
-      <p style={authStyles.subtitle}>{t("usePhoneApp.body")}</p>
-      {failed ? (
-        <p role="alert" style={authStyles.error}>
-          {t("logOut.failed")}
-        </p>
-      ) : null}
-      <button type="button" onClick={() => void logOut()} style={authStyles.button}>
+    <AuthPage title={t("usePhoneApp.title")} subtitle={t("usePhoneApp.body")}>
+      <FormError error={failed ? "logOut.failed" : null} />
+      <Button size="xl" onClick={() => void logOut()}>
         {t("usePhoneApp.logOut")}
-      </button>
-    </AuthCard>
+      </Button>
+    </AuthPage>
   );
 }

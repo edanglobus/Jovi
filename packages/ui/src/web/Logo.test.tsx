@@ -14,4 +14,14 @@ describe("@jovi/ui/web Logo", () => {
     // Read once: the word or one aria-label, never both.
     expect((out.match(/jovi/g) ?? []).length).toBe(1);
   });
+
+  // B449, spec 2026-12-22-2330-log-in-v4.
+  it("Given Logo with mark, then the picture takes the square's place and the word is still read once", () => {
+    const out = renderToStaticMarkup(<Logo label="jovi" mark="/mark.svg" />);
+
+    expect(out).toMatch(/<img[^>]*src="\/mark.svg"/);
+    expect(out).toMatch(/<img[^>]*alt=""/);
+    expect(out).not.toContain("bg-fg-brand");
+    expect((out.match(/jovi/g) ?? []).length).toBe(1);
+  });
 });

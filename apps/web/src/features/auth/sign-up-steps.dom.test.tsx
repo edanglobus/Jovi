@@ -522,3 +522,28 @@ describe("text and styles (B275)", () => {
     expect(colors).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2330-log-in-v4
+describe("the new look (B449)", () => {
+  it("Given create account and its code step, then each shows on the same page look with its phone panel", async () => {
+    await openCreateAccount();
+    const headline = "See what needs you, then get on with the day.";
+    const onForm = text();
+
+    await toCodeStep();
+
+    expect(onForm).toContain(headline);
+    expect(text()).toContain(headline);
+  });
+
+  it("Given a line for a field (create account), then it shows under that field", async () => {
+    await openCreateAccount();
+    await fillForm({ email: "not-an-email" });
+
+    await press("Email me a code");
+
+    const id = field("Email")?.getAttribute("aria-describedby") ?? "";
+    expect(host.querySelector(`#${CSS.escape(id)}`)?.textContent).toMatch(/full email/i);
+    expect(field("Your name")?.getAttribute("aria-invalid")).not.toBe("true");
+  });
+});

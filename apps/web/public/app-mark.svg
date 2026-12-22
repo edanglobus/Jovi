@@ -1,0 +1,11 @@
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="36" height="36" rx="9" fill="url(#a)"/>
+<rect width="36" height="36" rx="9" fill="url(#b)"/>
+<path d="M21.656 14.063V22.5a5.977 5.977 0 0 1-5.976 5.977h-1.407" stroke-width="3.938" stroke-linecap="round" stroke-linejoin="round" stroke="url(#c)"/>
+<circle cx="21.656" cy="8.297" r="2.25" fill="#fff" stroke="#fff" stroke-opacity=".28" stroke-width="1.406"/>
+<defs>
+<linearGradient id="a" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#4A74FF"/><stop offset=".55" stop-color="#2F5BEA"/><stop offset="1" stop-color="#1A36B8"/></linearGradient>
+<radialGradient id="b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(25.2 0 0 25.2 10.8 4.32)"><stop stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="c" x1="14.273" y1="14.063" x2="14.273" y2="28.477" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#E4EAFF"/></linearGradient>
+</defs>
+</svg>

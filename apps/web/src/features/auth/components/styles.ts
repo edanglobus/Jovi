@@ -1,4 +1,4 @@
-// Styles of the bare auth pages (no sidebar). Colors and sizes only from tokens.css variables.
+// Styles of the bare setup card and its fields (B348 moves them to v4). Colors and sizes only from tokens.css variables.
 import type { CSSProperties } from "react";
 
 const text = (size: string, weight: string): CSSProperties => ({
@@ -68,44 +68,5 @@ export const authStyles = {
     cursor: "pointer",
   },
   note: { ...text("footnote", "footnote"), margin: 0, color: "var(--color-ink-faint)" },
-  check: {
-    ...text("subhead", "subhead"),
-    display: "flex",
-    alignItems: "center",
-    gap: "var(--space-sm)",
-    color: "var(--color-ink)",
-    cursor: "pointer",
-  },
-  checkBox: { margin: 0, accentColor: "var(--color-accent)" },
   error: { ...text("footnote", "footnote"), margin: 0, color: "var(--color-danger)" },
-  codeRow: { position: "relative", display: "flex", gap: "var(--space-sm)" },
-  codeBox: {
-    ...text("title2", "title2"),
-    flex: 1,
-    height: 52,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "var(--radius-sm)",
-    border: "1px solid var(--color-separator)",
-    background: "var(--color-surface)",
-  },
-  codeBoxError: { border: "1px solid var(--color-danger)", background: "var(--color-danger-soft)" },
-  codeInput: { position: "absolute", inset: 0, opacity: 0 },
-  /** "New here? Create an account" and "Have an account? Log in" (B275). */
-  switchLine: {
-    ...text("subhead", "subhead"),
-    margin: 0,
-    textAlign: "center",
-    color: "var(--color-ink-muted)",
-  },
-  switchLink: { color: "var(--color-accent)", textDecoration: "none" },
-  sentTo: {
-    ...text("callout", "callout"),
-    margin: 0,
-    display: "flex",
-    gap: "var(--space-xs)",
-    alignItems: "baseline",
-    color: "var(--color-ink-muted)",
-  },
 } satisfies Record<string, CSSProperties>;

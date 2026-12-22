@@ -1,45 +1,45 @@
 // Create account by email, then the emailed code (B275). Thin: the steps are `sign-up-steps.ts`,
-// the state `use-create-account.ts`.
+// the state `use-create-account.ts`. Look: design/v4/login (B449).
+import { Button, FormNote, Input, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { LOG_IN_PATH } from "../auth-gate";
-import { AuthCard } from "../components/AuthCard";
-import { AuthField, ErrorLine } from "../components/AuthField";
-import { CodeBoxes } from "../components/CodeBoxes";
-import { authStyles } from "../components/styles";
+import { AuthPage } from "../components/AuthPage";
+import { EmailCode, FormError, lineText, PasswordField } from "../components/form-parts";
 import { useCreateAccount } from "../hooks/use-create-account";
 import { useNow } from "../hooks/use-log-in";
 import { type SignUpCodeStep, type SignUpFormStep, signUpResendWait } from "../sign-up-steps";
 
 type CreateAccount = ReturnType<typeof useCreateAccount>;
 
-/**
- * Design: design/web/new-team-actions-job-money-insights-and-log-in-web/auth-create-account-default.png.
- * Code step: the web card with the words of the phone's L.4 Email code.
- */
 export function CreateAccountPage() {
   const signUp = useCreateAccount();
   const { step } = signUp;
   if (step.step === "code") {
     return (
-      <AuthCard title={t("signUp.code.title")}>
+      <AuthPage
+        key="code"
+        title={t("signUp.code.title")}
+        subtitle={
+          <>
+            {t("signUp.code.sentTo", { email: step.form.email.trim().toLowerCase() })}{" "}
+            <TextLink onClick={signUp.edit}>{t("signUp.code.edit")}</TextLink>
+          </>
+        }
+      >
         <CodeForm step={step} signUp={signUp} />
-      </AuthCard>
+      </AuthPage>
     );
   }
   // Signed in: the gate moves on to setup; the form stays until it does.
   const formStep: SignUpFormStep =
     step.step === "form" ? step : { step: "form", lines: {}, error: null };
   return (
-    <AuthCard title={t("signUp.title")}>
-      <p style={authStyles.subtitle}>{t("signUp.subtitle")}</p>
+    <AuthPage key="form" title={t("signUp.title")} subtitle={t("signUp.subtitle")}>
       <SignUpFormFields step={formStep} signUp={signUp} />
-      <p style={authStyles.switchLine}>
-        {t("signUp.haveAccount")}{" "}
-        <a href={LOG_IN_PATH} style={authStyles.switchLink}>
-          {t("signUp.logIn")}
-        </a>
-      </p>
-    </AuthCard>
+      <FormNote align="center">
+        {t("signUp.haveAccount")} <TextLink href={LOG_IN_PATH}>{t("signUp.logIn")}</TextLink>
+      </FormNote>
+    </AuthPage>
   );
 }
 
@@ -47,93 +47,74 @@ function SignUpFormFields({ step, signUp }: { step: SignUpFormStep; signUp: Crea
   const { form } = signUp;
   return (
     <form
-      style={authStyles.form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void signUp.sendCode();
       }}
     >
-      <AuthField
-        id="sign-up-name"
+      <Input
         label={t("signUp.name")}
+        size="lg"
         value={form.name}
-        onChange={signUp.setName}
-        type="text"
+        onChange={(event) => signUp.setName(event.target.value)}
         autoComplete="name"
-        error={step.lines.name}
+        error={lineText(step.lines.name)}
       />
-      <AuthField
-        id="sign-up-email"
+      <Input
         label={t("signUp.email")}
+        size="lg"
         value={form.email}
-        onChange={signUp.setEmail}
+        onChange={(event) => signUp.setEmail(event.target.value)}
         type="email"
         autoComplete="email"
-        error={step.lines.email}
+        error={lineText(step.lines.email)}
       />
-      <AuthField
-        id="sign-up-phone"
+      <Input
         label={t("signUp.phone")}
+        size="lg"
         value={form.phone}
-        onChange={signUp.setPhone}
+        onChange={(event) => signUp.setPhone(event.target.value)}
         type="tel"
         autoComplete="tel"
-        helper={t("signUp.phoneHelper")}
-        error={step.lines.phone}
+        hint={t("signUp.phoneHelper")}
+        error={lineText(step.lines.phone)}
       />
-      <AuthField
-        id="sign-up-password"
+      <PasswordField
         label={t("signUp.password")}
         value={form.password}
-        onChange={signUp.setPassword}
-        type="password"
+        onChange={(event) => signUp.setPassword(event.target.value)}
         autoComplete="new-password"
-        helper={t("signUp.passwordHelper")}
-        error={step.lines.password}
+        hint={t("signUp.passwordHelper")}
+        error={lineText(step.lines.password)}
       />
-      <ErrorLine error={step.error} />
-      <button type="submit" disabled={signUp.busy} style={authStyles.button}>
+      <FormError error={step.error} />
+      <Button type="submit" size="xl" disabled={signUp.busy}>
         {t("signUp.send")}
-      </button>
+      </Button>
     </form>
   );
 }
 
 function CodeForm({ step, signUp }: { step: SignUpCodeStep; signUp: CreateAccount }) {
-  const wait = signUpResendWait(step, useNow());
   return (
     <form
-      style={authStyles.form}
       onSubmit={(event) => {
         event.preventDefault();
         void signUp.finish(step);
       }}
     >
-      <p style={authStyles.sentTo}>
-        {t("signUp.code.sentTo", { email: step.form.email.trim().toLowerCase() })}
-        <button type="button" onClick={signUp.edit} style={authStyles.link}>
-          {t("signUp.code.edit")}
-        </button>
-      </p>
-      <CodeBoxes
-        digits={step.digits}
+      <EmailCode
+        step={step}
+        busy={signUp.busy}
+        wait={signUpResendWait(step, useNow())}
         onChange={(typed) => signUp.changeCode(step, typed)}
-        hasError={step.codeError}
-        disabled={signUp.busy}
-        label={t("logIn.reset.codeLabel")}
+        onResend={() => void signUp.resend(step)}
       />
-      {wait ? (
-        <p style={authStyles.note}>{t("logIn.reset.resendIn", { time: wait })}</p>
-      ) : (
-        <button type="button" onClick={() => void signUp.resend(step)} style={authStyles.link}>
-          {t("logIn.reset.resend")}
-        </button>
-      )}
-      <ErrorLine error={step.error} />
-      <button type="submit" disabled={signUp.busy} style={authStyles.button}>
+      <FormError error={step.error} />
+      <Button type="submit" size="xl" disabled={signUp.busy}>
         {t("signUp.code.submit")}
-      </button>
+      </Button>
     </form>
   );
 }

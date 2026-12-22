@@ -605,3 +605,91 @@ describe("text and styles (B134)", () => {
     expect(leftovers).toEqual([]);
   });
 });
+
+/** The text of the line a field points to with aria-describedby. */
+const lineUnder = (labelText: string) => {
+  const id = field(labelText)?.getAttribute("aria-describedby");
+  return id ? host.querySelector(`#${CSS.escape(id)}`)?.textContent : undefined;
+};
+const invalid = (labelText: string) => field(labelText)?.getAttribute("aria-invalid") === "true";
+
+// Spec: agent-os/specs/2026-12-22-2330-log-in-v4
+describe("where a line shows (B449)", () => {
+  it("Given a wrong password, then its line shows under the password field, that field is invalid, and the name field is not", async () => {
+    await openLogIn();
+
+    await logInWith(EMAIL, "wrong-password-9");
+
+    await vi.waitFor(() => expect(lineUnder("Password")).toBe(en["logIn.password.wrong"]));
+    expect(invalid("Password")).toBe(true);
+    expect(invalid("Email or username")).toBe(false);
+  });
+
+  it("Given no name typed, when Log in is pressed, then the line shows under the name field", async () => {
+    await openLogIn();
+
+    await logInWith("", PASSWORD);
+
+    expect(lineUnder("Email or username")).toBe(en["logIn.password.nameMissing"]);
+    expect(invalid("Password")).toBe(false);
+  });
+
+  it("Given a limit or a lost connection, then the line shows above the button and no field is invalid", async () => {
+    await openLogIn({ auth: { logIn: { status: 429, code: "rate_limited" } } });
+
+    await logInWith(EMAIL, PASSWORD);
+
+    await vi.waitFor(() => expect(alertText()).toMatch(FEW_MINUTES));
+    expect(invalid("Password")).toBe(false);
+    expect(invalid("Email or username")).toBe(false);
+  });
+
+  it("Given a new password that is too short, then the line shows under the new password", async () => {
+    await openLogIn();
+    await toCodeStep(EMAIL);
+
+    await saveNewPassword(CODE, "short-9ch");
+
+    expect(lineUnder("New password")).toBe(en["logIn.newPassword.tooShort"]);
+    expect(codeInput()?.getAttribute("aria-invalid")).not.toBe("true");
+  });
+});
+
+describe("the new look (B449)", () => {
+  it("Given the password is shown, when Log in is pressed, then what was typed is sent, as before", async () => {
+    const { passwordCalls, page } = await openLogIn();
+    await fill("Email or username", EMAIL);
+    await fill("Password", PASSWORD);
+
+    await press("Show");
+    const shown = field("Password")?.type;
+    await press("Log in");
+
+    expect(shown).toBe("text");
+    await vi.waitFor(() => expect(page()).toBe("owner"));
+    expect(passwordCalls(LOG_IN)).toEqual([
+      { name: EMAIL, password: PASSWORD, deviceId: DEVICE_ID },
+    ]);
+  });
+
+  it('Given the reset code step, then the title is "Check your email"', async () => {
+    await openLogIn();
+
+    await toCodeStep(EMAIL);
+
+    expect(host.querySelector("h1")?.textContent).toBe("Check your email");
+  });
+
+  it("Given reset and reset code, then each shows on the same page look with its phone panel", async () => {
+    await openLogIn();
+    const headline = en["auth.preview.title"];
+    await press("Forgot password?");
+    const onReset = host.textContent;
+    await press("Back to log in");
+
+    await toCodeStep(EMAIL);
+
+    expect(onReset).toContain(headline);
+    expect(host.textContent).toContain(headline);
+  });
+});
