@@ -13,8 +13,8 @@ export default meta;
 export const Kinds: StoryObj = {
   render: () => (
     <div className="flex w-60 items-center gap-6 bg-bg-surface p-6 font-sans">
-      <Logo label="jovi" />
-      <Logo label="jovi" collapsed />
+      <Logo label="Servlex" />
+      <Logo label="Servlex" collapsed />
     </div>
   ),
 };

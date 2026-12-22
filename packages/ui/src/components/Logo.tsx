@@ -2,7 +2,7 @@
 import { Image, type ImageSourcePropType, Text, View } from "react-native";
 
 export type LogoProps = {
-  /** The word, "jovi". */
+  /** The word, "Servlex". */
   label: string;
   /** The app icon's picture. */
   mark: ImageSourcePropType;

@@ -6,6 +6,7 @@ import {
   ok,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  PRODUCT_NAME,
   type Result,
   usernameSchema,
 } from "@jovi/shared";
@@ -45,7 +46,7 @@ export const EMAIL_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 export const EMAIL_CODE_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 
 const HOUR_MS = 60 * 60 * 1000;
-const SENDER_NAME = "Jovi";
+const SENDER_NAME = PRODUCT_NAME;
 
 export type EmailLimit = "email_per_ip" | "email_per_address" | "email_daily" | "email_resend";
 export type RequestEmailCodeError = EmailLimit | "email_unavailable";
@@ -126,24 +127,24 @@ const minutes = EMAIL_CODE_TTL_SECONDS / 60;
 /** The emails. The subject never holds the code. */
 const emails = {
   sign_up: (code: string) => ({
-    subject: "Your Jovi code",
-    text: `Your Jovi code is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
+    subject: `Your ${PRODUCT_NAME} code`,
+    text: `Your ${PRODUCT_NAME} code is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
   }),
   email_change: (code: string) => ({
-    subject: "Your Jovi code",
-    text: `Your Jovi code to make this your login email is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
+    subject: `Your ${PRODUCT_NAME} code`,
+    text: `Your ${PRODUCT_NAME} code to make this your login email is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
   }),
   password_reset: (code: string) => ({
-    subject: "Your Jovi code",
-    text: `Your Jovi code to reset your password is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email: your password stays the same.`,
+    subject: `Your ${PRODUCT_NAME} code`,
+    text: `Your ${PRODUCT_NAME} code to reset your password is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email: your password stays the same.`,
   }),
   account_delete: (code: string) => ({
-    subject: "Your Jovi code",
-    text: `Your Jovi code to delete your account is ${code}. It expires in ${minutes} minutes. Never share this code.\n\nA business where you are the only owner closes too.\n\nIf you did not ask for it, someone may be logged in as you: change your password.`,
+    subject: `Your ${PRODUCT_NAME} code`,
+    text: `Your ${PRODUCT_NAME} code to delete your account is ${code}. It expires in ${minutes} minutes. Never share this code.\n\nA business where you are the only owner closes too.\n\nIf you did not ask for it, someone may be logged in as you: change your password.`,
   }),
   alreadyAnAccount: () => ({
-    subject: "Your Jovi account",
-    text: "Someone asked to make a Jovi account with this email. You already have an account: log in, or reset your password if you forgot it.\n\nIf it was not you, you can ignore this email.",
+    subject: `Your ${PRODUCT_NAME} account`,
+    text: `Someone asked to make a ${PRODUCT_NAME} account with this email. You already have an account: log in, or reset your password if you forgot it.\n\nIf it was not you, you can ignore this email.`,
   }),
 };
 

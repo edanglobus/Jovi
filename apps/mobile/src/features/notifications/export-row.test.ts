@@ -1,7 +1,7 @@
 // B302 acceptance, phone side: `export_ready` rows in the notification center, their words, and
 // opening the saved file from a tap. Spec: agent-os/specs/2026-12-21-0104-phone-big-export-queue
 import type { ExportWithLink, ListedNotification, SavedExport } from "@jovi/shared";
-import { ApiFailure, XLSX_MIME_TYPE } from "@jovi/shared";
+import { ApiFailure, PRODUCT_NAME, XLSX_MIME_TYPE } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   type ExportRead,
@@ -101,7 +101,7 @@ describe("export ready in Notifications", () => {
     expect(exportTapAction(noExport, undefined)).toEqual({ markRead: true, openExport: null });
   });
 
-  it('PQ14. Given a ready row, when the owner taps it, then it is marked read, getExport is asked again, the file at link.url is downloaded to the cache as "Jovi · Dec 21, 2026 · 2,480 jobs.xlsx" and the share sheet opens with the Excel mime type', async () => {
+  it(`PQ14. Given a ready row, when the owner taps it, then it is marked read, getExport is asked again, the file at link.url is downloaded to the cache as "${PRODUCT_NAME} · Dec 21, 2026 · 2,480 jobs.xlsx" and the share sheet opens with the Excel mime type`, async () => {
     const dev = device();
     const read = vi.fn(async () => withLink());
     const tap = exportTapAction(note(), found());
@@ -110,7 +110,10 @@ describe("export ready in Notifications", () => {
 
     expect(tap).toEqual({ markRead: true, openExport: note() });
     expect(read).toHaveBeenCalledOnce();
-    expect(dev.downloadFile).toHaveBeenCalledWith(URL, "Jovi · Dec 21, 2026 · 2,480 jobs.xlsx");
+    expect(dev.downloadFile).toHaveBeenCalledWith(
+      URL,
+      `${PRODUCT_NAME} · Dec 21, 2026 · 2,480 jobs.xlsx`,
+    );
     expect(dev.share).toHaveBeenCalledWith("file:///cache/Jovi.xlsx", XLSX_MIME_TYPE);
     expect(result).toBe("opened");
   });

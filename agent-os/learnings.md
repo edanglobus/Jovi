@@ -137,7 +137,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
   commit on `main` has a new sha but the same tree as the `develop` commit it promotes
 - 2026-12-13 [design] Login screens now come from Figma (`design/mobile/onboarding-and-login`);
-  the HTML login mockups are gone. Brand (`design/brand`) is still HTML (`brand-sheet.html`)
+  the HTML login mockups are gone
 - 2026-12-13 [design] Figma `get_metadata` of a whole page is ~1 MB: the tool saves it to a file
   (JSON array; the canvas XML is in one `.text` item, another item lists the selection). Take it
   out with `jq`. Metadata fetched before a Figma edit gives wrong crops: the script now stops on a

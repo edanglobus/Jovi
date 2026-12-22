@@ -2,7 +2,7 @@
 import { cn } from "./cn";
 
 export type LogoProps = {
-  /** The word, "jovi". Read once. */
+  /** The word, "Servlex". Read once. */
   label: string;
   /** The square only; the word stays for screen readers. */
   collapsed?: boolean;

@@ -17,7 +17,7 @@ export default meta;
 export const Page: StoryObj = {
   render: () => (
     <FormPage
-      logo={<Logo label="jovi" />}
+      logo={<Logo label="Servlex" />}
       title="Reset your password"
       subtitle="We email a code to the address on your account."
       aside={<div className="w-full rounded-[28px] bg-bg-selected" />}

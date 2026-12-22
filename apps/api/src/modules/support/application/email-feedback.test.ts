@@ -1,6 +1,7 @@
 // B327 review fix: the business name goes in the email subject, a header. A CR or LF in it would
 // start a new header line, so the subject is one line whatever the name holds.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
@@ -43,12 +44,12 @@ async function subjectFor(businessName: string) {
 describe("FeedbackSent listener: email subject", () => {
   it("given a business name with CR, LF or other control characters, when the email is sent, then the subject is one line with each run of them as one space", async () => {
     expect(await subjectFor("Lock\r\nBcc: someone@x.test")).toBe(
-      "Jovi feedback: Lock Bcc: someone@x.test",
+      `${PRODUCT_NAME} feedback: Lock Bcc: someone@x.test`,
     );
-    expect(await subjectFor("Lock\u0085Pros\u0000\t")).toBe("Jovi feedback: Lock Pros");
+    expect(await subjectFor("Lock\u0085Pros\u0000\t")).toBe(`${PRODUCT_NAME} feedback: Lock Pros`);
   });
 
-  it("given a plain business name, when the email is sent, then the subject is Jovi feedback: <name>", async () => {
-    expect(await subjectFor("Lock Pros")).toBe("Jovi feedback: Lock Pros");
+  it(`given a plain business name, when the email is sent, then the subject is ${PRODUCT_NAME} feedback: <name>`, async () => {
+    expect(await subjectFor("Lock Pros")).toBe(`${PRODUCT_NAME} feedback: Lock Pros`);
   });
 });

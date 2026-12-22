@@ -27,7 +27,7 @@ function Page(props: PageProps) {
     <View style={{ height: 640 }}>
       <FormPage
         {...props}
-        logo={<Logo label="jovi" mark={mark} />}
+        logo={<Logo label="Servlex" mark={mark} />}
         onBack={() => undefined}
         backLabel="Back"
       />

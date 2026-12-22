@@ -1,7 +1,7 @@
 // B42 acceptance: SMS code login with limits and real client IP.
 // Spec: agent-os/specs/2026-12-14-2030-sms-code-limits
 import { createHmac } from "node:crypto";
-import { type ApiError, MAX_BODY_BYTES } from "@jovi/shared";
+import { type ApiError, MAX_BODY_BYTES, PRODUCT_NAME } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
@@ -20,7 +20,7 @@ const OTHER_IP = "5.6.7.8";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const TEXT = /^Your Jovi code is (\d{6})\. It expires in 10 minutes\.$/;
+const TEXT = new RegExp(`^Your ${PRODUCT_NAME} code is (\\d{6})\\. It expires in 10 minutes\\.$`);
 
 /** One more phone per number, all valid US numbers. */
 const phoneNo = (n: number) => `+1555300${String(n).padStart(4, "0")}`;

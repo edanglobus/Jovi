@@ -1,9 +1,10 @@
 import type { TextEntry } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
-  "app.name": "Jovi",
+  "app.name": PRODUCT_NAME,
 
   // A row with the person's id but no name: erased in the business (B232, B283).
   "person.removed": "Removed person",
@@ -123,8 +124,8 @@ export const en = {
     "Tech share is optional. Empty means each tech's own share, or the business default. Clear empties it. A single job can still get its own share.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
-  "usePhoneApp.title": "Use the Jovi phone app",
-  "usePhoneApp.body": "Technicians use the Jovi phone app",
+  "usePhoneApp.title": `Use the ${PRODUCT_NAME} phone app`,
+  "usePhoneApp.body": `Technicians use the ${PRODUCT_NAME} phone app`,
   "usePhoneApp.logOut": "Log out",
 
   // Owner web layout (B99): sidebar sections, shell and page states.
@@ -143,9 +144,9 @@ export const en = {
   "nav.openMenu": "Open menu",
   "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
-  "shell.logo": "jovi",
   // The logo's square shows the word's first letter (Logo takes it from the word).
-  "shell.logo.mark": "j",
+  "shell.logo": PRODUCT_NAME,
+  "shell.logo.mark": PRODUCT_NAME.charAt(0),
   "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",
@@ -691,8 +692,8 @@ export const en = {
   "insights.export": "Export to Excel",
   "insights.exporting": "Exporting…",
   "insights.fileName": {
-    one: "Jovi · {month} · {jobs} job.xlsx",
-    other: "Jovi · {month} · {jobs} jobs.xlsx",
+    one: `${PRODUCT_NAME} · {month} · {jobs} job.xlsx`,
+    other: `${PRODUCT_NAME} · {month} · {jobs} jobs.xlsx`,
   },
   "insights.exported": {
     one: "Downloaded {jobs} job · {total}",
@@ -843,7 +844,7 @@ export const en = {
   "insights.techPayEmpty": "No tech pay this month",
   "insights.techPayError": "Tech pay couldn't load",
   "insights.techPayExport": "Export payroll",
-  "insights.techPayFileName": "Jovi · Tech pay · {month}.xlsx",
+  "insights.techPayFileName": `${PRODUCT_NAME} · Tech pay · {month}.xlsx`,
   "insights.techPayExported": {
     one: "Downloaded tech pay · {techs} tech · {total}",
     other: "Downloaded tech pay · {techs} techs · {total}",
@@ -1214,7 +1215,7 @@ export const en = {
   "settings.network": "Check your connection and try again.",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
-  "start.error.title": "Jovi can't start",
+  "start.error.title": `${PRODUCT_NAME} can't start`,
   "start.error.body": "Something is wrong with this site's setup. Try again later.",
 } satisfies Record<string, TextEntry>;
 

@@ -175,7 +175,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346) |
 | `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                              |
 | `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                        |
-| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                     |
+| `Logo`        | `label` ("Servlex", read once), `collapsed?` (square only, the word stays for screen readers)                                                  |
 | `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                           |
 
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:

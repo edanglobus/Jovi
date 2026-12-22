@@ -37,7 +37,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
-  `shell.logo`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
+  `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
   clear). `linePlace` says under which field a line shows. `AuthCard`, `AuthField` and `authStyles`
   are only setup's now (B348)
 - `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then

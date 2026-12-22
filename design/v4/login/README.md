@@ -22,4 +22,5 @@ other screens were drawn after his pick in the same look. Figma page "08 New loo
 The code keeps two things the pictures miss: the hints under a field stay (the pictures put
 "at least 10 characters" in the label), and Privacy, Terms and Help come with their pages (B325, B328).
 
-The names and jobs on the phone are made up.
+The names and jobs on the phone are made up. Exported again on 2026-12-22 with the name Servlex and
+its icon; the other `design/` pictures still show "jovi" and are not redrawn for the name.
