@@ -145,9 +145,9 @@ export const en = {
   "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
   // The logo's square shows the word's first letter (Logo takes it from the word).
-  "shell.tabTitle": "{page} · {app}",
   "shell.logo": PRODUCT_NAME,
   "shell.logo.mark": PRODUCT_NAME.charAt(0),
+  "shell.tabTitle": "{page} · {app}",
   "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",
