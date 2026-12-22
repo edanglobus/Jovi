@@ -89,7 +89,7 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 ## The mark on the phone (after a crash, a lost answer or a failed wipe)
 
 - [ ] [P] Given delete is pressed, then a mark "sent" with the user id is saved before the call; if it can't be saved, nothing is sent and Try again shows
-- [ ] [P] Given a 409 or 422, then the mark goes and nothing is wiped
+- [ ] [P] Given a 409 or 422 to the delete, `no_login_email` too, then the mark goes and nothing is wiped, also on Log out
 - [ ] [P] Given a 401, 429 or another 4xx, then the mark is as it was before that send: gone after a first send, kept after one with no answer
 - [ ] [P] Given a 200, then the mark is "deleted" before the wipe starts, and goes only when the wipe worked
 - [ ] [P] Given a mark "deleted", when the app starts, then that person's saved actions, photos and export file are wiped and no one else's
@@ -98,6 +98,8 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 - [ ] [P] Given a mark "sent" and the session ended, when the same person logs in again, then the mark goes and their saved closes are sent
 - [ ] [P] Given a mark "sent" and the session ended 7 days ago or more, when the app starts, then they are wiped as for "deleted"; 1 minute under 7 days, they stay
 - [ ] [P] Given a mark "sent", when the app starts with that person still signed in, then nothing is wiped
+- [ ] [P] Given a mark "sent", when that person's token was made 5 minutes or more after the send (a refresh, also one seen at app start), then the mark goes and nothing is wiped; a token from before the send, or made under 5 minutes after it, changes nothing
+- [ ] [P] Given a mark "sent" with no end of session on it (the app was killed), when the app starts and that person is not signed in, then the 7 days start now
 
 ## Permissions
 

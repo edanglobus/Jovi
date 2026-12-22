@@ -84,10 +84,18 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
   replaces the code of the lost send
 - 401, 429 and other 4xx come before the delete looks at the account, so they prove nothing: the mark goes
   back to what it was before that send
+- The delete ends every session, so a **token refresh that works after it** proves that the account is alive:
+  the mark goes. A plain 200 proves nothing: an old token lives up to an hour. The phone reads the time in
+  the token (`iat`), so a refresh done while the app was closed counts too. It must be 5 minutes newer than
+  `sentAt`: a refresh just before the delete lands (the call itself may do it) proves nothing
+- **`no_login_email`** means two things. The code request says it for a deleted account, so "sent" becomes
+  "deleted". The delete says it only for a live account that has no email (a deleted one answers 200 again,
+  `delete-account.ts` and `identity.delete_my_account(boolean)`), so there it is a 409 like the others
 - **The session ends while "sent"**: no wipe yet. The person did pick "Delete and drop them", but a delete
   that never landed must not cost them a close. The list is kept per person, so no one else sees or sends
   it. If the same person logs in again, the account is alive: the mark goes and the closes are sent. If
-  not, the first app start 7 days after the session ended wipes it
+  not, the first app start 7 days after the session ended wipes it. An app killed before it saw the end
+  has no `leftAt`: the next start with that person not signed in sets it to now
 - The wipe removes both saved lists (`QUEUE_KEY_PREFIX`, `OUTBOX_KEY_PREFIX`), the person's whole kept photo
   folder and their export folder in the cache. It goes through the live queue if there is one, or a round
   still running would write the list back. Over 5 s it no longer holds the log out; the mark stays
@@ -120,7 +128,8 @@ code. It says that a wipe may be owed after a lost answer, a crash or a failed w
 ## Code
 
 - `packages/shared/src/auth/delete-account-steps.ts` (new, exported): the steps, what blocks as data,
-  one call at a time. Both apps use it; words stay in each app's `t()`
+  one call at a time. `my-data-steps.ts` beside it: the download, the queue and Try again. Both apps use
+  them; words stay in each app's `t()`
 - Web `features/settings`: `settings-tabs.ts`, `pages/account-page.tsx`, `components/DeleteAccountDialog.tsx`,
   `components/YourDataCard.tsx`, `hooks/use-delete-account.ts`, `hooks/use-my-data.ts`, `account.ts`;
   `routes/settings-account.tsx`. `downloadFile` moves from `features/insights` to `features/ui`

@@ -27,6 +27,12 @@ function readClaims(accessToken: string): Record<string, unknown> | null {
   }
 }
 
+/** When the token was made (`iat`, the server's clock) in ms; null when it can't be read. */
+export function tokenMadeAt(accessToken: string): number | null {
+  const iat = readClaims(accessToken)?.iat;
+  return typeof iat === "number" && Number.isFinite(iat) ? iat * 1000 : null;
+}
+
 /** The person's businesses and actions; empty when the token can't be read. */
 export function businessesFromToken(accessToken: string): BusinessActions {
   const claims = readClaims(accessToken);

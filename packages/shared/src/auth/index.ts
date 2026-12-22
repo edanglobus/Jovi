@@ -10,7 +10,16 @@ export {
   businessesTruncatedFromToken,
   canUseOwnerWeb,
   isReadableToken,
+  tokenMadeAt,
 } from "./claims";
+export {
+  createDeleteAccountSteps,
+  DELETE_WORD,
+  type DeleteAccountMessage,
+  type DeleteAccountState,
+  type DeleteAccountSteps,
+  mayHaveWorked,
+} from "./delete-account-steps";
 export {
   type AskCodeResult,
   askPasswordReset,
@@ -45,6 +54,7 @@ export {
   type WelcomeWay,
   welcomeWays,
 } from "./login";
+export { createMyDataSteps, type MyDataState, type MyDataSteps } from "./my-data-steps";
 export {
   createSessionStore,
   onPersonLeaves,

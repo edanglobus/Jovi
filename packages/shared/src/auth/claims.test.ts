@@ -1,7 +1,12 @@
 // Spec: agent-os/specs/2026-12-14-1150-create-job-screen ("Which business" decision)
 // Spec: agent-os/specs/2026-12-19-0215-businesses-left-out (reading the claim)
 import { describe, expect, it } from "vitest";
-import { businessesFromToken, businessesTruncatedFromToken, isReadableToken } from "./claims";
+import {
+  businessesFromToken,
+  businessesTruncatedFromToken,
+  isReadableToken,
+  tokenMadeAt,
+} from "./claims";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 // UTF-8 bytes to base64url, like a real token (btoa alone takes only Latin-1).
@@ -98,5 +103,14 @@ describe("businessesTruncatedFromToken", () => {
     const read = tokens.map(isReadableToken);
 
     expect(read).toEqual([true, false, false, false]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (The mark: a token refresh)
+describe("tokenMadeAt", () => {
+  it("Given a token, when its time is read, then it is `iat` in ms, and null for a token that does not say", () => {
+    expect(tokenMadeAt(tokenWith({ iat: 1_798_000_000 }))).toBe(1_798_000_000_000);
+    expect(tokenMadeAt(tokenWith({ iat: "soon" }))).toBeNull();
+    expect(tokenMadeAt("not-a-token")).toBeNull();
   });
 });
