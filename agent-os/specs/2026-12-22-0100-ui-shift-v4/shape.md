@@ -62,6 +62,8 @@ Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`)
   jobs" replaces page numbers. No checkboxes. Under 900 px each group is its own card
   - The API decides what is late and what needs the owner (B371). Unpaid and Mark paid come with
     invoices (B373); until then a done job counts as paid
+  - The job panel's content and width get their own design first (B374). Until Edan approves it,
+    a click opens today's job drawer
 - **Phone**: large title, inset grouped lists (radius 16), one hero card for the next job,
   floating white tab bar (active tab sits on a soft blue `brand/50` pill, blue icon and label) (Today, Jobs, Money, Me) plus a round New job button, sticky white action
   bar for the main action, sheets with a grabber and Cancel on the left
