@@ -552,8 +552,12 @@ export type OnceEstimateOutcome<Refusal extends string> =
   | { outcome: "idempotency_key_reused" };
 
 export type CreateEstimateRefusal = "estimate_exists" | "total_too_large";
-export type EditEstimateRefusal = "estimate_frozen" | "total_too_large";
-export type SendEstimateRefusal = "estimate_frozen" | "no_lines" | "no_customer_email";
+export type EditEstimateRefusal = "estimate_frozen" | "estimate_approved" | "total_too_large";
+export type SendEstimateRefusal =
+  | "estimate_frozen"
+  | "estimate_approved"
+  | "no_lines"
+  | "no_customer_email";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
 export type EstimateDecision = "approved" | "declined";

@@ -30,6 +30,7 @@ their own jobs); standards `api/http-contract.md`, `api/events.md`, `database/mo
 - [ ] Given a total with tax above MAX_QUOTED_PRICE_CENTS, when it is created or edited, then it answers 422 total_too_large and nothing is saved
 - [ ] Given 51 lines, a quantity of 0 or 1000, a unitCents below 0 or above MAX_CLOSE_CENTS, a fraction of a cent, tax above 10000, validDays 0 or 366, a line text empty or over 200 chars or with a control character, or a note over 1000 chars, when it is sent, then it answers 400 validation_failed
 - [ ] Given a direct table write that skips the API with a wrong total, negative cents or a bad status, when it runs, then the database refuses it
+- [ ] Given lines that are not a list, hold a bad or out of range quantity or price, lack text or are more than 50, when an estimate is saved, then the database refuses it with 22023 before any sum and saves nothing
 
 ## Edit a draft
 
@@ -56,6 +57,7 @@ their own jobs); standards `api/http-contract.md`, `api/events.md`, `database/mo
 - [ ] Given a draft, when it is revised, then it answers 409 estimate_draft
 - [ ] Given an approved estimate, when it is revised, then it answers 409 estimate_approved
 - [ ] Given version 1 when version 2 exists, when version 1 is revised, then it answers 409 not_newest
+- [ ] Given version 1 approved while a version 2 draft exists, when version 2 is sent, edited or revised, then it answers 409 estimate_approved and the job's quoted price stays version 1's total
 
 ## Decide (used by the B333 page)
 
@@ -66,15 +68,17 @@ their own jobs); standards `api/http-contract.md`, `api/events.md`, `database/mo
 - [ ] Given an expired, replaced or draft estimate, when it is approved, then it answers expired, replaced or not_sent and nothing changes
 - [ ] Given the job is done, canceled or deleted, when its estimate is approved, then it answers job_closed and nothing changes
 - [ ] Given an estimate of business B, when decide is called with business A, then it answers not_found
+- [ ] Given version 1 approved and a version 2 sent around the API, when version 2 is decided, then it answers already_decided and the quoted price stays version 1's total
 
 ## Jobs it may price
 
 - [ ] Given a done, canceled or deleted job, when an estimate is created, edited, sent or revised on it, then it answers 409 job_closed (deleted: 404 not_found)
-- [ ] Given a customer is erased, when their jobs' estimates are read, then the note is null and the lines and amounts stay
+- [ ] Given a customer is erased, when their jobs' estimates are read, then the note is null, the line text is erased and the amounts stay; outside the erase a sent line's text still cannot change
 
 ## Permissions
 
 - [ ] Given a tech assigned to the job, when they create, read, edit, send and revise its estimate, then it works
+- [ ] Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech reads its estimate, then the note is null; inside the window and for the owner it shows
 - [ ] Given a tech not assigned to the job, when they create or read its estimate or any version of it, then they get 404
 - [ ] Given a person whose role lacks job.close, when they call any estimate route, then they get 403 permission_denied
 - [ ] Given an owner of business A, when they call an estimate route with business B's estimate or job, then they get 404
@@ -86,7 +90,8 @@ their own jobs); standards `api/http-contract.md`, `api/events.md`, `database/mo
 
 - The estimate email, the approve page `/e/{token}`, its link token, and the owner and tech
   notices on a decision (B333). Until B333, sending writes `EstimateSent` and nothing is emailed
-- The estimate screens on phone and web (B334); "pick from parts used on this job" (design)
+- The estimate screens on phone and web (B334); "pick from parts used on this job" (design);
+  lines pre-filled "from job type" (the B334 builder may pre-fill them)
 - Invoices, PDF, paid marked by hand (B335)
 - Owner marking an estimate approved or declined by hand (customer said yes on the phone):
   product question for Edan

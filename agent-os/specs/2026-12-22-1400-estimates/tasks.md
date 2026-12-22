@@ -14,4 +14,6 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
       for B333
 - [x] 5. Refactor; `supabase/AGENTS.md` definer list, `architecture.md` events line
       (`EstimateSent`, `EstimateDecided`)
-- [ ] 6. `pnpm verify` green, retro done, PR ready
+- [x] 6. `pnpm verify` green, retro done, PR ready
+- [x] 7. Review fixes: one approved version per job, erase line text, late tech note hidden,
+      lines checked before summing, line timestamps

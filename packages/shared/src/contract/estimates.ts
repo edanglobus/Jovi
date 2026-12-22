@@ -203,6 +203,11 @@ export const editEstimate = defineRoute({
     notFound,
     jobClosed,
     { status: 409, code: "estimate_frozen", when: "The estimate is not a draft" },
+    {
+      status: 409,
+      code: "estimate_approved",
+      when: "Another version is approved: its total is the job's price",
+    },
     totalTooLarge,
   ],
 });
@@ -224,6 +229,11 @@ export const sendEstimate = defineRoute({
     notFound,
     jobClosed,
     { status: 409, code: "estimate_frozen", when: "The estimate is not a draft" },
+    {
+      status: 409,
+      code: "estimate_approved",
+      when: "Another version is approved: its total is the job's price",
+    },
     { status: 422, code: "no_lines", when: "The estimate has no lines" },
     {
       status: 422,

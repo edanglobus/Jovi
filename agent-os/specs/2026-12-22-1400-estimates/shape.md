@@ -29,6 +29,9 @@ API and database only. Screens are B334; the approve page, its link token and th
 - `revise` (from the newest version when it is sent, declined or expired) makes a new draft,
   `version + 1`, `previous_version_id` set, lines copied. Sending it turns the version before it
   from `sent` into `replaced` (so the old link can no longer be approved). Approved: no revise
+- One approved version per job: once any version is approved (its total is the job's quoted
+  price), under the job's lock send, edit and revise of any version answer `estimate_approved`
+  and decide of another version answers `already_decided` (v1 approved while a v2 draft exists)
 - Money: `line total = quantity x unit_cents`; `subtotal = sum(lines)`;
   `tax = round_half_up(subtotal x bp / 10000)` (8.25% of $434.00 = $35.805 -> $35.81, as the
   design); `total = subtotal + tax`. All `bigint` cents in the DB, computed in the database
@@ -49,14 +52,14 @@ only a job assigned to them, checked live in the definer function; else 404). Wr
 something are idempotent. `estimateRoutes` is exported from `@jovi/shared`; `test-writer` spreads
 it into `apiRoutes` with the red tests and runs `pnpm contract`.
 
-| id               | method, path                             | answer           | route errors                                                                   |
-| ---------------- | ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------ |
-| `createEstimate` | POST `/v1/jobs/{jobId}/estimates`        | 201 `{estimate}` | 404 not_found, 409 job_closed, 409 estimate_exists, 422 total_too_large        |
-| `getJobEstimate` | GET `/v1/jobs/{jobId}/estimate`          | 200 `{estimate}` | 404 not_found (also: no estimate yet)                                          |
-| `getEstimate`    | GET `/v1/estimates/{estimateId}`         | 200 `{estimate}` | 404 not_found                                                                  |
-| `editEstimate`   | PATCH `/v1/estimates/{estimateId}`       | 200 `{estimate}` | 404, 409 job_closed, 409 estimate_frozen, 422 total_too_large                  |
-| `sendEstimate`   | POST `/v1/estimates/{estimateId}/send`   | 200 `{estimate}` | 404, 409 job_closed, 409 estimate_frozen, 422 no_lines, 422 no_customer_email  |
-| `reviseEstimate` | POST `/v1/estimates/{estimateId}/revise` | 201 `{estimate}` | 404, 409 job_closed, 409 estimate_draft, 409 estimate_approved, 409 not_newest |
+| id               | method, path                             | answer           | route errors                                                                                         |
+| ---------------- | ---------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `createEstimate` | POST `/v1/jobs/{jobId}/estimates`        | 201 `{estimate}` | 404 not_found, 409 job_closed, 409 estimate_exists, 422 total_too_large                              |
+| `getJobEstimate` | GET `/v1/jobs/{jobId}/estimate`          | 200 `{estimate}` | 404 not_found (also: no estimate yet)                                                                |
+| `getEstimate`    | GET `/v1/estimates/{estimateId}`         | 200 `{estimate}` | 404 not_found                                                                                        |
+| `editEstimate`   | PATCH `/v1/estimates/{estimateId}`       | 200 `{estimate}` | 404, 409 job_closed, 409 estimate_frozen, 409 estimate_approved, 422 total_too_large                 |
+| `sendEstimate`   | POST `/v1/estimates/{estimateId}/send`   | 200 `{estimate}` | 404, 409 job_closed, 409 estimate_frozen, 409 estimate_approved, 422 no_lines, 422 no_customer_email |
+| `reviseEstimate` | POST `/v1/estimates/{estimateId}/revise` | 201 `{estimate}` | 404, 409 job_closed, 409 estimate_draft, 409 estimate_approved, 409 not_newest                       |
 
 - Input: `businessId` in body (writes) or query (reads). Lines: at most 50, text 1-200 chars
   trimmed with no control characters, quantity 1-999, unitCents 0-`MAX_CLOSE_CENTS`. Tax
@@ -66,7 +69,9 @@ it into `apiRoutes` with the red tests and runs `pnpm contract`.
 - Answer `estimateSchema`: id, businessId, jobId, number, version, previousVersionId, status,
   lines (text, quantity, unitCents, totalCents) in their order, subtotalCents, taxBasisPoints,
   taxCents, totalCents, validDays, note, createdAt, updatedAt, sentAt, validUntil, decidedAt.
-  No customer email or phone in it (a tech must not see the contact, B124)
+  No customer email or phone in it (a tech must not see the contact, B124). The note may name
+  the customer: a tech without `job.view_all` reads it as null once their job closed more than
+  `TECH_CONTACT_HOURS` ago (the searchJobs customer-detail rule, `jobs.estimate_note_shown`)
 - Jobs it may price: not done, not canceled, not deleted (`job_closed`)
 
 ## Database (`supabase/migrations/20261222140000_estimates.sql`)
@@ -78,7 +83,13 @@ it into `apiRoutes` with the red tests and runs `pnpm contract`.
   one number (checked in the function). Checks: status list, bp 0-10000, valid days 1-365, note
   length, sent fields set exactly when not draft
 - `jobs.estimate_lines`: id, business_id, estimate_id, position, text, quantity, unit_cents,
-  total_cents; unique `(estimate_id, position)`; index on `(business_id, estimate_id)`
+  total_cents, created_at, updated_at; unique `(estimate_id, position)`; index on
+  `(business_id, estimate_id)`. No `deleted_at` (exception to `database/migrations.md`, like
+  `jobs.job_parts`): a draft's lines are replaced whole on edit (hard delete, the audit log keeps
+  the old rows) and a sent version's lines never change
+- The DB functions check the lines jsonb before summing (a list of at most 50 objects, text a
+  string, whole quantity 1-999 and unit_cents 0-10000000): a bad list answers 22023, not a cast
+  error
 - Frozen: a trigger refuses any line insert, update or delete on a non-draft estimate, and any
   change to a non-draft estimate other than the status moves above (and `updated_at`,
   `decided_at`, `deleted_at`)
@@ -91,7 +102,8 @@ it into `apiRoutes` with the red tests and runs `pnpm contract`.
 - Audit trigger on both tables; every column in `audit.columns` (`note` and line `text`
   personal: free text)
 - `jobs.erase_customer_details` also clears the note of the estimates on the erased customer's
-  jobs (lines and amounts stay: business records)
+  jobs and sets their line text to `erased` (free text that may name the customer), in the
+  `jobs.erasing` window (`jobs.estimate_erasing`); quantities and amounts stay: business records
 - pgTAP: `supabase/tests/estimates.sql`
 
 ## Decisions (autopilot, small and reversible)
@@ -103,7 +115,9 @@ it into `apiRoutes` with the red tests and runs `pnpm contract`.
 - No new permission key: `job.close` (pricing the job) covers build, edit, send and revise
 - Sending the email is B333, not B332: B333 owns the email design and the approve page the link
   opens, and an email whose link has no page would be broken. B332's send freezes the copy and
-  writes `EstimateSent`; B333 adds the listener. Until B333 merges, "sent" sends nothing
+  writes `EstimateSent`; B333 adds the listener. Until B333 merges, "sent" sends nothing:
+  `EstimateSent` has no listener, so estimates sent before B333 merges are never emailed (B333
+  decides whether to send those late)
 - Send needs the customer's email (approval is by email link); the check answers only yes or no,
   so a tech still never sees the address
 - `replaced` is a sixth status: without it an old sent copy could still be approved after its
@@ -111,5 +125,7 @@ it into `apiRoutes` with the red tests and runs `pnpm contract`.
 - Integer quantity (the designs show whole numbers)
 
 ## Out of scope
+
+- Lines pre-filled "from job type": not here; the B334 builder may pre-fill them
 
 - See `acceptance.md`

@@ -47,7 +47,8 @@ create table jobs.estimates (
 create index estimates_previous_version on jobs.estimates (business_id, previous_version_id);
 create index estimates_created_by on jobs.estimates (created_by);
 
--- The lines of one version, in `position` order.
+-- The lines of one version, in `position` order. No deleted_at: a draft's lines are replaced
+-- whole on edit (the audit log keeps the old ones) and a sent version's lines never change.
 create table jobs.estimate_lines (
   id uuid primary key default platform.uuid_v7(),
   business_id uuid not null references identity.businesses (id),
@@ -57,6 +58,8 @@ create table jobs.estimate_lines (
   quantity integer not null check (quantity between 1 and 999),
   unit_cents bigint not null check (unit_cents between 0 and 10000000),
   total_cents bigint not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   foreign key (business_id, estimate_id) references jobs.estimates (business_id, id),
   constraint estimate_lines_position unique (estimate_id, position),
   check (total_cents = quantity * unit_cents)
@@ -64,6 +67,8 @@ create table jobs.estimate_lines (
 create index estimate_lines_business_estimate on jobs.estimate_lines (business_id, estimate_id);
 
 create trigger set_updated_at before update on jobs.estimates
+  for each row execute function platform.set_updated_at();
+create trigger set_updated_at before update on jobs.estimate_lines
   for each row execute function platform.set_updated_at();
 
 create trigger audit after insert or update or delete on jobs.estimates
@@ -99,7 +104,9 @@ insert into audit.columns (table_name, column_name, personal) values
   ('jobs.estimate_lines', 'text', true),
   ('jobs.estimate_lines', 'quantity', false),
   ('jobs.estimate_lines', 'unit_cents', false),
-  ('jobs.estimate_lines', 'total_cents', false);
+  ('jobs.estimate_lines', 'total_cents', false),
+  ('jobs.estimate_lines', 'created_at', false),
+  ('jobs.estimate_lines', 'updated_at', false);
 
 -- Only the definer functions below read and write them: RLS on, no policy, no grant.
 alter table jobs.estimates enable row level security;
@@ -109,9 +116,18 @@ revoke all on jobs.estimates, jobs.estimate_lines
 
 -- Frozen copy -------------------------------------------------------------------------------------
 
+-- True inside the customer erase only: jobs.erasing on and running as the owner of
+-- jobs.erase_customer_details (its definer), so no one else can set the flag and edit.
+create function jobs.estimate_erasing() returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(current_setting('jobs.erasing', true), '') = 'on'
+     and current_user = (select r.rolname from pg_catalog.pg_proc p
+                           join pg_catalog.pg_roles r on r.oid = p.proowner
+                          where p.oid = 'jobs.erase_customer_details(uuid,uuid)'::pg_catalog.regprocedure)
+$$;
+
 -- A sent copy never changes: only the status moves sent -> approved | declined | replaced (with
--- decided_at), and deleted_at. The customer erase (jobs.erase_customer_details, as its owner,
--- with jobs.erasing on) may clear the note. A draft may only stay a draft or be sent.
+-- decided_at), and deleted_at. The customer erase (jobs.estimate_erasing) may clear the note. A draft may only stay a draft or be sent.
 create function jobs.keep_estimate_frozen() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -135,11 +151,7 @@ begin
       old.tax_basis_points, old.valid_days, old.subtotal_cents, old.tax_cents, old.total_cents,
       old.created_by, old.created_at, old.sent_at, old.valid_until)
      or (new.note is distinct from old.note
-         and (new.note is not null
-              or coalesce(current_setting('jobs.erasing', true), '') <> 'on'
-              or current_user <> (select r.rolname from pg_catalog.pg_proc p
-                                    join pg_catalog.pg_roles r on r.oid = p.proowner
-                                   where p.oid = 'jobs.erase_customer_details(uuid,uuid)'::pg_catalog.regprocedure)))
+         and (new.note is not null or not jobs.estimate_erasing()))
      or (new.status is distinct from old.status
          and not (old.status = 'sent' and new.status in ('approved', 'declined', 'replaced'))) then
     raise exception 'a sent estimate is frozen: make a new version' using errcode = 'check_violation';
@@ -150,10 +162,15 @@ $$;
 create trigger keep_estimate_frozen before update or delete on jobs.estimates
   for each row execute function jobs.keep_estimate_frozen();
 
--- Lines change only while their estimate is a draft.
+-- Lines change only while their estimate is a draft. The customer erase may set a line's text
+-- to 'erased' and change nothing else.
 create function jobs.keep_estimate_lines_frozen() returns trigger
 language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'UPDATE' and new.text = 'erased' and jobs.estimate_erasing()
+     and (to_jsonb(new) - 'text' - 'updated_at') = (to_jsonb(old) - 'text' - 'updated_at') then
+    return new;
+  end if;
   if exists (select 1 from jobs.estimates e
               where e.status <> 'draft'
                 and ((tg_op <> 'INSERT' and e.id = old.estimate_id)
@@ -169,14 +186,15 @@ $$;
 create trigger keep_estimate_lines_frozen before insert or update or delete on jobs.estimate_lines
   for each row execute function jobs.keep_estimate_lines_frozen();
 
-revoke execute on function jobs.keep_estimate_frozen(), jobs.keep_estimate_lines_frozen()
+revoke execute on function jobs.keep_estimate_frozen(), jobs.keep_estimate_lines_frozen(),
+  jobs.estimate_erasing()
   from public, anon, authenticated, service_role, jovi_api;
 
 -- Helpers, granted to no one ---------------------------------------------------------------------
 
 -- The answer (contract estimateSchema, snake case). Status is read live: sent and past
--- valid_until is expired.
-create function jobs.estimate_answer(saved jobs.estimates) returns jsonb
+-- valid_until is expired. show_note false answers the note as null (jobs.estimate_note_shown).
+create function jobs.estimate_answer(saved jobs.estimates, show_note boolean default true) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'id', saved.id, 'business_id', saved.business_id, 'job_id', saved.job_id,
@@ -192,7 +210,8 @@ language sql stable set search_path = '' as $$
                         where l.business_id = saved.business_id and l.estimate_id = saved.id), '[]'),
     'subtotal_cents', saved.subtotal_cents, 'tax_basis_points', saved.tax_basis_points,
     'tax_cents', saved.tax_cents, 'total_cents', saved.total_cents,
-    'valid_days', saved.valid_days, 'note', saved.note,
+    'valid_days', saved.valid_days,
+    'note', case when estimate_answer.show_note then saved.note end,
     'created_at', saved.created_at, 'updated_at', saved.updated_at,
     'sent_at', saved.sent_at, 'valid_until', saved.valid_until, 'decided_at', saved.decided_at)
 $$;
@@ -229,20 +248,50 @@ begin
 end
 $$;
 
--- Subtotal of lines given as jsonb [{text, quantity, unit_cents}].
-create function jobs.estimate_lines_subtotal(lines jsonb) returns bigint
-language sql immutable set search_path = '' as $$
-  select coalesce(sum((l ->> 'quantity')::bigint * (l ->> 'unit_cents')::bigint), 0)::bigint
-    from pg_catalog.jsonb_array_elements(coalesce(estimate_lines_subtotal.lines, '[]')) l
+-- The note may name the customer: a tech without job.view_all reads it like the customer's
+-- details, only until their job closed 24 hours ago (TECH_CONTACT_HOURS in @jovi/shared, the
+-- searchJobs rule). jobs.estimate_job lets no one else without job.view_all reach the job.
+create function jobs.estimate_note_shown(job jobs.jobs) returns boolean
+language sql stable set search_path = '' as $$
+  select platform.can(job.business_id, 'job.view_all')
+      or job.closed_at is null or job.closed_at > now() - interval '24 hours'
 $$;
 
--- Saves lines given as jsonb in their order. The table checks refuse bad values (23514).
+-- Subtotal of lines given as jsonb [{text, quantity, unit_cents}]. Checks the shape first, so a
+-- bad list is refused (22023) instead of failing a cast: a list of at most 50 objects, text a
+-- string, quantity a whole number 1-999, unit_cents a whole number 0-10000000.
+create function jobs.estimate_lines_subtotal(lines jsonb) returns bigint
+language plpgsql immutable set search_path = '' as $$
+declare
+  given jsonb := coalesce(estimate_lines_subtotal.lines, '[]');
+begin
+  if pg_catalog.jsonb_typeof(given) <> 'array' or pg_catalog.jsonb_array_length(given) > 50 then
+    raise exception 'lines are a list of at most 50' using errcode = 'invalid_parameter_value';
+  end if;
+  if exists (select 1 from pg_catalog.jsonb_array_elements(given) l
+              where not case
+                when pg_catalog.jsonb_typeof(l) = 'object'
+                     and pg_catalog.jsonb_typeof(l -> 'text') = 'string'
+                     and pg_catalog.jsonb_typeof(l -> 'quantity') = 'number'
+                     and pg_catalog.jsonb_typeof(l -> 'unit_cents') = 'number'
+                then (l ->> 'quantity')::numeric between 1 and 999
+                     and (l ->> 'quantity')::numeric = trunc((l ->> 'quantity')::numeric)
+                     and (l ->> 'unit_cents')::numeric between 0 and 10000000
+                     and (l ->> 'unit_cents')::numeric = trunc((l ->> 'unit_cents')::numeric)
+                else false end) then
+    raise exception 'a line has text, a quantity 1-999 and unit_cents 0-10000000'
+      using errcode = 'invalid_parameter_value';
+  end if;
+  return (select coalesce(sum((l ->> 'quantity')::bigint * (l ->> 'unit_cents')::bigint), 0)::bigint
+            from pg_catalog.jsonb_array_elements(given) l);
+end
+$$;
+
+-- Saves lines given as jsonb in their order. Callers check them first with
+-- jobs.estimate_lines_subtotal; the table checks refuse bad text (23514).
 create function jobs.put_estimate_lines(business uuid, estimate uuid, lines jsonb) returns void
 language plpgsql set search_path = '' as $$
 begin
-  if pg_catalog.jsonb_array_length(coalesce(put_estimate_lines.lines, '[]')) > 50 then
-    raise exception 'an estimate has at most 50 lines' using errcode = 'invalid_parameter_value';
-  end if;
   insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity, unit_cents,
                                    total_cents)
   select put_estimate_lines.business, put_estimate_lines.estimate, e.position,
@@ -254,7 +303,8 @@ begin
 end
 $$;
 
-revoke execute on function jobs.estimate_answer(jobs.estimates), jobs.estimate_job(uuid, uuid, boolean),
+revoke execute on function jobs.estimate_answer(jobs.estimates, boolean),
+  jobs.estimate_note_shown(jobs.jobs), jobs.estimate_job(uuid, uuid, boolean),
   jobs.estimate_lines_subtotal(jsonb), jobs.put_estimate_lines(uuid, uuid, jsonb)
   from public, anon, authenticated, service_role, jovi_api;
 
@@ -322,9 +372,21 @@ begin
   if not found then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  return jsonb_build_object('outcome', 'found', 'estimate', jobs.estimate_answer(saved));
+  return jsonb_build_object('outcome', 'found',
+                            'estimate', jobs.estimate_answer(saved, jobs.estimate_note_shown(current)));
 end
 $$;
+
+-- True when a version of the job's estimate is approved: its total is the job's quoted price, so
+-- no other version may be sent, changed, revised or decided. Callers hold the job's lock.
+create function jobs.estimate_approved(business uuid, job uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from jobs.estimates e
+                  where e.business_id = estimate_approved.business and e.job_id = estimate_approved.job
+                    and e.status = 'approved')
+$$;
+revoke execute on function jobs.estimate_approved(uuid, uuid)
+  from public, anon, authenticated, service_role, jovi_api;
 
 -- A live estimate of the business by id, rights not checked (null when none). Callers check
 -- the rights on its job with jobs.estimate_job.
@@ -355,18 +417,19 @@ create function jobs.estimate(business uuid, estimate_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   current jobs.estimates := jobs.find_estimate(estimate.business, estimate.estimate_id, false);
+  job_row jobs.jobs := jobs.estimate_job(estimate.business, current.job_id, false);
 begin
-  if current.id is null
-     or (jobs.estimate_job(estimate.business, current.job_id, false)).id is null then
+  if current.id is null or job_row.id is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  return jsonb_build_object('outcome', 'found', 'estimate', jobs.estimate_answer(current));
+  return jsonb_build_object('outcome', 'found',
+                            'estimate', jobs.estimate_answer(current, jobs.estimate_note_shown(job_row)));
 end
 $$;
 
 -- Changes a draft. changes: {lines?, tax_basis_points?, valid_days?, note?}; a key left out keeps
 -- the saved value, lines replace every line, an empty note clears it. Answers edited | not_found
--- | job_closed | estimate_frozen | total_too_large.
+-- | job_closed | estimate_frozen | estimate_approved | total_too_large.
 create function jobs.edit_estimate(business uuid, estimate_id uuid, changes jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -387,6 +450,9 @@ begin
   end if;
   if current.status <> 'draft' then
     return jsonb_build_object('outcome', 'estimate_frozen');
+  end if;
+  if jobs.estimate_approved(edit_estimate.business, current.job_id) then
+    return jsonb_build_object('outcome', 'estimate_approved');
   end if;
   rate := coalesce((edit_estimate.changes ->> 'tax_basis_points')::integer, current.tax_basis_points);
   subtotal := case when edit_estimate.changes ? 'lines'
@@ -417,7 +483,7 @@ $$;
 -- Freezes a draft and sends it: sent_at now, valid_until sent_at + valid_days (in hours, so a
 -- DST change moves nothing), the sent version before it becomes replaced, and EstimateSent
 -- {estimateId} goes to the outbox in the same transaction (the email is B333). Answers sent |
--- not_found | job_closed | estimate_frozen | no_lines | no_customer_email.
+-- not_found | job_closed | estimate_frozen | estimate_approved | no_lines | no_customer_email.
 create function jobs.send_estimate(business uuid, estimate_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -435,6 +501,9 @@ begin
   end if;
   if current.status <> 'draft' then
     return jsonb_build_object('outcome', 'estimate_frozen');
+  end if;
+  if jobs.estimate_approved(send_estimate.business, current.job_id) then
+    return jsonb_build_object('outcome', 'estimate_approved');
   end if;
   if not exists (select 1 from jobs.estimate_lines l
                   where l.business_id = send_estimate.business and l.estimate_id = current.id) then
@@ -459,8 +528,9 @@ end
 $$;
 
 -- A new draft version from the newest one when it is sent, declined or expired: same number,
--- version + 1, a copy of its lines, rate, note and valid days. Answers revised | not_found |
--- job_closed | estimate_draft | estimate_approved | not_newest.
+-- version + 1, a copy of its lines, rate, note and valid days. No version of the job may be
+-- approved. Answers revised | not_found | job_closed | estimate_approved | estimate_draft |
+-- not_newest.
 create function jobs.revise_estimate(business uuid, estimate_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -476,11 +546,11 @@ begin
   if job_row.status in ('done', 'canceled') then
     return jsonb_build_object('outcome', 'job_closed');
   end if;
+  if jobs.estimate_approved(revise_estimate.business, current.job_id) then
+    return jsonb_build_object('outcome', 'estimate_approved');
+  end if;
   if current.status = 'draft' then
     return jsonb_build_object('outcome', 'estimate_draft');
-  end if;
-  if current.status = 'approved' then
-    return jsonb_build_object('outcome', 'estimate_approved');
   end if;
   if exists (select 1 from jobs.estimates e
               where e.business_id = revise_estimate.business and e.job_id = current.job_id
@@ -507,7 +577,7 @@ $$;
 -- approved | declined. Approve sets the job's quoted price to the total in the same
 -- transaction. Writes EstimateDecided {estimateId, decision}. Answers decided {estimate_id,
 -- decision, decided_at} (the same decision again answers the same, no second event) |
--- already_decided | not_sent | replaced | expired | job_closed | not_found.
+-- already_decided (also: another version of the job is approved) | not_sent | replaced | expired | job_closed | not_found.
 create function jobs.decide_estimate(business uuid, estimate_id uuid, decision text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -535,6 +605,10 @@ begin
       return jsonb_build_object('outcome', 'decided', 'estimate_id', current.id,
                                 'decision', current.status, 'decided_at', current.decided_at);
     end if;
+    return jsonb_build_object('outcome', 'already_decided');
+  end if;
+  -- Another version approved: its total is the job's price already.
+  if jobs.estimate_approved(current.business_id, current.job_id) then
     return jsonb_build_object('outcome', 'already_decided');
   end if;
   if job_row.deleted_at is not null or job_row.status in ('done', 'canceled') then
@@ -577,8 +651,9 @@ grant execute on function jobs.create_estimate(uuid, uuid, jsonb), jobs.job_esti
 -- Customer erase ---------------------------------------------------------------------------------
 
 -- Same function as 20261215114000_offer_area.sql, plus: the note of the estimates on the erased
--- customer's jobs is cleared, inside the jobs.erasing window (the frozen trigger lets only this
--- function's owner do it). Lines and amounts stay: business records.
+-- customer's jobs is cleared and their line text becomes 'erased' (free text that may name the
+-- customer), inside the jobs.erasing window (the frozen triggers let only this function's owner
+-- do it). Quantities and amounts stay: business records.
 create or replace function jobs.erase_customer_details(business uuid, customer uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -599,6 +674,15 @@ begin
      and e.business_id = j.business_id
      and e.job_id = j.id
      and e.note is not null;
+  update jobs.estimate_lines l
+     set text = 'erased'
+    from jobs.estimates e
+    join jobs.jobs j on j.business_id = e.business_id and j.id = e.job_id
+   where j.business_id = erase_customer_details.business
+     and j.customer_id = erase_customer_details.customer
+     and l.business_id = e.business_id
+     and l.estimate_id = e.id
+     and l.text <> 'erased';
   perform pg_catalog.set_config('jobs.erasing', '', true);
 
   update jobs.job_events e

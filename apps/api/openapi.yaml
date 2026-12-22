@@ -12188,6 +12188,8 @@ paths:
             job_closed: The job is done or canceled: its price is settled
 
             estimate_frozen: The estimate is not a draft
+
+            estimate_approved: Another version is approved: its total is the job's price
           content:
             application/json:
               schema:
@@ -12455,6 +12457,9 @@ paths:
 
 
             estimate_frozen: The estimate is not a draft
+
+
+            estimate_approved: Another version is approved: its total is the job's price
           content:
             application/json:
               schema:
