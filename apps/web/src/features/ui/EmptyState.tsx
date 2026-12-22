@@ -1,5 +1,5 @@
+import { Icon, type IconName } from "@jovi/ui/web";
 import { type Action, Button } from "./Button";
-import { Icon, type IconName } from "./Icon";
 import { iconTile, text } from "./styles";
 
 /** Nothing to show yet (section 14): optional round icon, title, body, optional action. */

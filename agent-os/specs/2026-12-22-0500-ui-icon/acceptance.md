@@ -1,7 +1,7 @@
 # Acceptance: one `Icon` on web and phone (B340)
 
-Each line becomes one test with the same words. Tests: `packages/ui/src/icons/icons.test.ts`,
-`packages/ui/src/web/Icon.test.tsx`, `apps/web/src/features/ui/components.test.tsx`.
+Each line becomes one test with the same words. Tests: `packages/ui/src/icons/names.test.ts`,
+`packages/ui/src/web/Icon.test.tsx`, `apps/web/src/features/ui/index.test.ts`.
 
 ## One name map
 

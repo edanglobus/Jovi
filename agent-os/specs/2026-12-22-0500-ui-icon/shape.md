@@ -47,7 +47,7 @@ stroke, shown at 20 px. One family on web and phone"). Needs B338 (tokens) and B
 - `apps/web/src/features/ui` re-exports `Icon`, `IconName` from `@jovi/ui/web`; its own
   `Icon.tsx` and the `[data-flip]` rule in `ui.css` go. Callers keep `size`
 - Look changes: Lucide glyphs, 2 px stroke instead of 1.75 on the web, drawn glyphs on the
-  phone. Visual baselines for Icon, IconButton, Notice, Dialog stories are refreshed
+  phone. Visual baselines for the Icon, IconButton and Notice stories are refreshed
 
 ## Out of scope
 

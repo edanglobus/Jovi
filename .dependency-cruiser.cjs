@@ -85,12 +85,25 @@ module.exports = {
       name: "ui-web-door-no-native",
       severity: "error",
       comment:
-        "@jovi/ui/web (packages/ui/src/web) is for the browser: no React Native, Expo or the phone components.",
+        "@jovi/ui/web (packages/ui/src/web) is for the browser: no React Native, Expo or the phone components. It may use the shared icon name map (src/icons, plain TypeScript).",
       from: { path: "^packages/ui/src/web/" },
       to: {
         path: [
           "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
-          "^packages/ui/src/(?!web/)",
+          "^packages/ui/src/(?!web/|icons/)",
+        ],
+      },
+    },
+    {
+      name: "ui-icon-names-plain",
+      severity: "error",
+      comment:
+        "packages/ui/src/icons is the icon name map both UI doors share: plain TypeScript, no React Native, Lucide or other ui folders.",
+      from: { path: "^packages/ui/src/icons/", pathNot: "\\.test\\.ts$" },
+      to: {
+        path: [
+          "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+|lucide-[^/]+)/",
+          "^packages/ui/src/(?!icons/)",
         ],
       },
     },
