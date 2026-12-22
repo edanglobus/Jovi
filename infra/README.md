@@ -176,7 +176,7 @@ The API image also holds the web build (`/app/web`, `WEB_DIR`), so the web lives
 own URL (dev: https://dev.servlex.app). Same origin: `/v1` and the "Stay logged
 in" cookie (`/auth/web-session`, B118) need no CORS and no proxy, and `TRUSTED_PROXY_COUNT` stays
 at one. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_URL`,
-`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`), so each environment needs
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`, `APP_STORE_URL`, `PLAY_STORE_URL`), so each environment needs
 `public_api_url` and `supabase_publishable_key` in its `envs/<env>.tfvars`. Set
 `api.web_stay_logged_in = "on"` only after the GoTrue hand check
 (`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`) passed on that environment's

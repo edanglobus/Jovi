@@ -2,25 +2,27 @@
 
 ## API
 
-- [ ] Given an owner, when they invite with channel `email` and an address, then one email goes out in the business's name with a Join button to the https link, and `emailSent` is true
-- [ ] Given channel `text` or `whatsapp` with a phone, when the invite is made, then no email or SMS is sent and the answer has the https link
-- [ ] Given a call with a phone and no channel (an installed app), when the invite is made, then it works as before
-- [ ] Given channel `email` with no email, or `text` or `whatsapp` with no phone, when sent, then the answer is 400
-- [ ] Given the email provider fails, when an email invite is made, then the invite stays, `emailSent` is false and no log holds the address or token
-- [ ] Given an open invite for the same email in the business, when a new one is made, then the old link stops
-- [ ] Given a phone or email of an active member, when invited, then the answer is 409 `already_member`
-- [ ] Given a resend with another channel and address, when it is sent, then the new link works, the old one stops, and the list shows the new channel
-- [ ] Given 20 invite emails from a business or 3 to one address in a day, when one more is asked, then the answer is 429 and nothing is sent
-- [ ] Given an invite with no phone, when a tech joins with it, then they become a tech with its share and their own phone is unchanged
-- [ ] Given a tech, or an owner of another business, when they create, list, resend or cancel, then they are refused
-- [ ] Given a person is erased, when invites are read, then their invited email is gone, like the phone
+- [x] Given an owner, when they invite with channel `email` and an address, then one email goes out in the business's name with a Join button to the https link, and `emailSent` is true
+- [x] Given channel `text` or `whatsapp` with a phone, when the invite is made, then no email or SMS is sent and the answer has the https link
+- [x] Given the public web address in config, when an invite is made, then its link is `<that address>/join#t=<token>`
+- [x] Given a call with a phone and no channel (an installed app), when the invite is made, then it works as before
+- [x] Given channel `email` with no email, or `text` or `whatsapp` with no phone, when sent, then the answer is 400
+- [x] Given the email provider fails, when an email invite is made, then the invite stays, `emailSent` is false and no log holds the address or token
+- [x] Given an open invite for the same email in the business, when a new one is made, then the old link stops
+- [x] Given a phone or email of an active member, when invited, then the answer is 409 `already_member`
+- [x] Given a resend with another channel and address, when it is sent, then the new link works, the old one stops, and the list shows the new channel
+- [x] Given a resend with no channel (an installed app, or Copy link), when it is sent, then it makes a new link and sends nothing, also for an email invite
+- [x] Given 20 invite emails from a business or 3 to one address in a day, when one more is asked, then the answer is 429 and nothing is sent
+- [x] Given an invite with no phone, when a tech joins with it, then they become a tech with its share and their own phone is unchanged
+- [x] Given a tech, or an owner of another business, when they create, list, resend or cancel, then they are refused
+- [x] Given a person deletes their account, when invites are read, then their invited email is gone, like the phone; an owner's erase closes an open invite to it
 
 ## Join page
 
-- [ ] Given a live link, when it opens in a browser, then it names the business and the invited person, and Open the app opens `jovi://join` with the same token
-- [ ] Given a used, expired, replaced or canceled link, when it opens, then it says the link no longer works and to ask the owner for a new one
-- [ ] Given the page loads, when requests are made, then the token is in no path, query or referrer
-- [ ] Given no store addresses in config, when the page shows, then there are no store buttons
+- [x] Given a live link, when it opens in a browser, then it names the business and the invited person, and Open the app opens `jovi://join` with the same token
+- [x] Given a used, expired, replaced or canceled link, when it opens, then it says the link no longer works and to ask the owner for a new one
+- [x] Given the page loads, when requests are made, then the token is in no path, query or referrer
+- [x] Given no store addresses in config, when the page shows, then there are no store buttons
 
 ## Web and phone form
 

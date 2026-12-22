@@ -115,8 +115,13 @@ export interface IdentityModuleDeps {
   logger: Logger;
   errorReporter: ErrorReporter;
   sms: SmsSender;
-  /** Sign up and reset codes (B132). */
+  /** Sign up and reset codes (B132), and invites (B477). */
   email: CodeEmailSender;
+  /**
+   * The public web address: invite links open its join page (B477). It is the API's own (ADR 0021).
+   * Null when none is set: links open the app.
+   */
+  webAddress: string | null;
   sessions: LoginSessions;
   /** Not set: the Postgres stores on `db`. */
   emailCodes?: EmailCodeStore | undefined;
@@ -172,9 +177,13 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     dummyHash: emailCodes.hasher.hash(randomBytes(32).toString("hex")),
   };
   const invites = {
-    invites: createInvitesRepo(deps.db),
+    invites: createInvitesRepo(deps.db, deps.rateLimits),
     newToken: newInviteToken,
     hashToken: hashInviteToken,
+    webAddress: deps.webAddress,
+    email: deps.email,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
   };
   const details = { businesses: createBusinessDetailsRepo(deps.db) };
   const account = { account: createAccountRepo(deps.db) };

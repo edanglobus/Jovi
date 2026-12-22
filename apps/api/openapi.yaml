@@ -940,8 +940,10 @@ paths:
     post:
       operationId: createInvite
       summary:
-        Invite a tech by phone into a business. The link works for 7 days and only for that phone.
-        An open invite for the same phone stops working. The token comes back once, here
+        Invite a tech into a business by text, WhatsApp or email. With channel email the API sends
+        the link; else the owner sends it from their own phone. The link works once, for 7 days. An
+        open invite for the same phone or email stops working. The token and link come back once,
+        here
       tags:
         - identity
       security:
@@ -958,8 +960,18 @@ paths:
                   type: string
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                channel:
+                  description: "email: the API sends it. text, whatsapp or not set: the API sends nothing"
+                  type: string
+                  enum:
+                    - text
+                    - whatsapp
+                    - email
                 phone:
                   description: Typed any way; saved as E.164
+                  type: string
+                email:
+                  description: For channel email; saved lower case
                   type: string
                 name:
                   type: string
@@ -972,7 +984,6 @@ paths:
                   maximum: 100
               required:
                 - businessId
-                - phone
                 - name
       responses:
         "201":
@@ -994,8 +1005,24 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                       phone:
-                        type: string
-                        description: E.164
+                        description: E.164; null when invited by email
+                        type:
+                          - string
+                          - "null"
+                      email:
+                        description: Lower case; null when invited by phone
+                        type:
+                          - string
+                          - "null"
+                      channel:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - text
+                              - whatsapp
+                              - email
+                          - type: "null"
+                        description: Null when the app did not say
                       name:
                         type: string
                       techPercent:
@@ -1010,15 +1037,24 @@ paths:
                       - id
                       - businessId
                       - phone
+                      - email
+                      - channel
                       - name
                       - techPercent
                       - expiresAt
                     additionalProperties: false
                   token:
                     type: string
+                  link:
+                    type: string
+                    description: "The https join link to send: the web address, with the token after #"
+                  emailSent:
+                    description: "Only for channel email. False: the invite is there but the email did not go out"
+                    type: boolean
                 required:
                   - invite
                   - token
+                  - link
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
@@ -1051,7 +1087,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "already_member: The phone is already an active member"
+          description: "already_member: The phone or login email is an active member of this business"
           content:
             application/json:
               schema:
@@ -1063,7 +1099,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          description:
+            "rate_limited: Channel email: 20 invite emails a day for the business, or 3 to this
+            address. Nothing is saved or sent"
           content:
             application/json:
               schema:
@@ -1121,8 +1159,24 @@ paths:
                         name:
                           type: string
                         phone:
-                          type: string
-                          description: E.164
+                          description: E.164; null when invited by email
+                          type:
+                            - string
+                            - "null"
+                        email:
+                          description: Lower case; null when invited by phone
+                          type:
+                            - string
+                            - "null"
+                        channel:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - text
+                                - whatsapp
+                                - email
+                            - type: "null"
+                          description: Null when the app did not say
                         techPercent:
                           type: integer
                           minimum: 0
@@ -1143,6 +1197,8 @@ paths:
                         - id
                         - name
                         - phone
+                        - email
+                        - channel
                         - techPercent
                         - sentAt
                         - expiresAt
@@ -1358,9 +1414,14 @@ paths:
                       invitedName:
                         type: string
                         description: The name the owner typed on the invite
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                     required:
                       - businessName
                       - invitedName
+                      - expiresAt
                     additionalProperties: false
                 required:
                   - invite
@@ -2179,9 +2240,10 @@ paths:
     post:
       operationId: resendInvite
       summary:
-        "Make a new link for a pending invite, expired or not: same phone, name and percent, 7 days
-        from now. It replaces the old invite, whose link stops working. The app shares the new link
-        from the owner's phone; the API sends nothing. The token comes back once, here"
+        "Make a new link for a pending invite, expired or not: same name and percent, 7 days from
+        now. It replaces the old invite, whose link stops working. With a channel it goes to the
+        phone or email in the body, and channel email is sent by the API; without one the contact
+        stays and the API sends nothing. The token and link come back once, here"
       tags:
         - identity
       security:
@@ -2206,6 +2268,19 @@ paths:
                   type: string
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                channel:
+                  description: "email: the API sends it. text, whatsapp or not set: the API sends nothing"
+                  type: string
+                  enum:
+                    - text
+                    - whatsapp
+                    - email
+                phone:
+                  description: Typed any way; saved as E.164
+                  type: string
+                email:
+                  description: For channel email; saved lower case
+                  type: string
               required:
                 - businessId
       responses:
@@ -2228,8 +2303,24 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                       phone:
-                        type: string
-                        description: E.164
+                        description: E.164; null when invited by email
+                        type:
+                          - string
+                          - "null"
+                      email:
+                        description: Lower case; null when invited by phone
+                        type:
+                          - string
+                          - "null"
+                      channel:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - text
+                              - whatsapp
+                              - email
+                          - type: "null"
+                        description: Null when the app did not say
                       name:
                         type: string
                       techPercent:
@@ -2244,15 +2335,24 @@ paths:
                       - id
                       - businessId
                       - phone
+                      - email
+                      - channel
                       - name
                       - techPercent
                       - expiresAt
                     additionalProperties: false
                   token:
                     type: string
+                  link:
+                    type: string
+                    description: "The https join link to send: the web address, with the token after #"
+                  emailSent:
+                    description: "Only for channel email. False: the invite is there but the email did not go out"
+                    type: boolean
                 required:
                   - invite
                   - token
+                  - link
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
@@ -2290,7 +2390,7 @@ paths:
           description: |-
             invite_used: The tech already joined with this invite
 
-            already_member: The phone is already an active member
+            already_member: The phone or login email is an active member of this business
           content:
             application/json:
               schema:
@@ -2302,7 +2402,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          description:
+            "rate_limited: Channel email: 20 invite emails a day for the business, or 3 to this
+            address. Nothing is saved or sent"
           content:
             application/json:
               schema:

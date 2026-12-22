@@ -3,10 +3,10 @@
 // writes JobMovedOnTheWay to the outbox and this listener sends after the commit.
 // Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
 import { z } from "zod";
+import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
-import { escapeHtml } from "./html";
 import type { EmailPort, EmailRepo } from "./ports";
 
 /** Written by the jobs trigger queue_on_the_way (migration 20261219091000): ids only. */

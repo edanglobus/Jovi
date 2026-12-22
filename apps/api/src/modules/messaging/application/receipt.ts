@@ -5,10 +5,10 @@
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
+import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
-import { escapeHtml } from "./html";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
 /** Written by the jobs trigger queue_receipt (migration 20261219095000): ids only. */

@@ -99,6 +99,9 @@ variable "api" {
     rate_limit_ip_per_minute   = optional(number, 1200)
     # Web "Stay logged in" box, on or off (WEB_STAY_LOGGED_IN). On only after the GoTrue hand check.
     web_stay_logged_in = optional(string, "off")
+    # The app's https page in each store (APP_STORE_URL, PLAY_STORE_URL). Empty until it is there.
+    app_store_url  = optional(string, "")
+    play_store_url = optional(string, "")
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})
   })

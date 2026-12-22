@@ -74,7 +74,7 @@ import {
   subscribeMessaging,
 } from "./modules/messaging";
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
-import { emailLinks } from "./platform/config";
+import { emailLinks, realAddress } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -270,6 +270,7 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     rateLimits,
   });
+  const links = deps.emailLinks ?? emailLinks({});
   const identity = createIdentityModule({
     db,
     jobTypes: jobs.jobTypes,
@@ -277,6 +278,7 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
     sms,
     email,
+    webAddress: realAddress(links),
     sessions,
     smsCodes: deps.smsCodes,
     emailCodes: deps.emailCodes,
@@ -317,7 +319,6 @@ export function createApp(deps: AppDeps) {
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
   mountGetStartedRoutes(app, analytics);
-  const links = deps.emailLinks ?? emailLinks({});
   const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
   const messaging = createMessagingModule({
     db,

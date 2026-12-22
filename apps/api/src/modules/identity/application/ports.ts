@@ -8,6 +8,7 @@ import type {
   ErasedMember,
   GooglePlace,
   Invite,
+  InviteChannel,
   InvitePreview,
   JobType,
   Member,
@@ -122,16 +123,22 @@ export interface JobTypesLoader {
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
 }
 
-export interface NewInviteRow {
+/** Where an invite goes: the email for channel `email`, else the phone (the contract checks). */
+export interface InviteContact {
+  channel?: InviteChannel | undefined;
+  phone?: string | undefined;
+  email?: string | undefined;
+}
+
+export interface NewInviteRow extends InviteContact {
   businessId: string;
-  phone: string;
   name: string;
   /** Not set: the business's default percent. */
   techPercent?: number | undefined;
 }
 
 export type CreateInviteOutcome =
-  | { outcome: "created"; invite: Invite }
+  | { outcome: "created"; invite: Invite; businessName: string }
   | { outcome: "already_member" };
 
 export type JoinInviteOutcome =
@@ -143,22 +150,23 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
-  /** Business name and invited name of a live invite, before sign in; null for any other. */
+  /** Business name, invited name and end of a live invite, before sign in; null for any other. */
   preview(tokenHash: string): Promise<InvitePreview | null>;
   /** Open invites of the business, newest first; expired ones too. */
   listPending(userId: string, businessId: string): Promise<PendingInvite[]>;
-  /** Replaces an open invite with a new one for the same phone, with this token hash (hex). */
+  /** Replaces an open invite with a new one, with this token hash (hex). No contact: the same. */
   resend(
     userId: string,
     businessId: string,
     inviteId: string,
+    contact: InviteContact,
     tokenHash: string,
   ): Promise<ResendInviteOutcome>;
   cancel(userId: string, businessId: string, inviteId: string): Promise<CancelInviteOutcome>;
 }
 
 export type ResendInviteOutcome =
-  | { outcome: "resent"; invite: Invite }
+  | { outcome: "resent"; invite: Invite; businessName: string }
   | { outcome: "used" | "already_member" | "not_found" };
 
 export type CancelInviteOutcome = { outcome: "canceled" | "used" | "not_found" };
@@ -528,6 +536,7 @@ export interface CodeEmailSender {
     to: string;
     subject: string;
     text: string;
+    html?: string;
     senderName?: string;
   }): Promise<unknown>;
 }

@@ -270,7 +270,7 @@ describe("router web shell v4 (B344)", () => {
       "/settings",
       "/setup/job-types",
     ];
-    const barePaths = ["/log-in", "/create-account", "/setup/invite"];
+    const barePaths = ["/log-in", "/create-account", "/join", "/setup/invite"];
     const memory = createRouter({
       routeTree,
       history: createMemoryHistory({ initialEntries: ["/no/such/page"] }),

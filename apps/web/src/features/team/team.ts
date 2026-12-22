@@ -65,7 +65,7 @@ function inviteRow(invite: PendingInvite): TeamRow {
     key: invite.id,
     kind: "invite",
     name: invite.name,
-    phone: phoneText(invite.phone),
+    phone: invite.email ?? phoneText(invite.phone),
     // Invites make technicians only in V0 (no other role can be invited).
     role: t("team.role.technician"),
     takesJobs: t("team.yes"),

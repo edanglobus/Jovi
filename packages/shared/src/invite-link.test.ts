@@ -2,7 +2,7 @@
 // join link and one reads it, so the web invite dialog and the phone join sheet share the format.
 // The token sits after `#`, so it is never in a path or query that servers log (B130).
 import { describe, expect, it } from "vitest";
-import { inviteLink, inviteTokenFrom } from "./index";
+import { inviteLink, inviteTokenFrom, inviteWebLink } from "./index";
 
 const TOKEN = "k7Qx9_abc-123k7Qx9_abc-123k7Qx9_abc-123abcd";
 
@@ -19,6 +19,32 @@ describe("inviteLink", () => {
     expect(url.search).toBe("");
     expect(url.pathname).not.toContain("a%2Bb");
     expect(url.hash).toBe("#t=a%2Bb%2Fc%3Dd%26e%20f");
+  });
+});
+
+// B477, spec agent-os/specs/2026-12-22-2345-invite-channels: chat and mail apps may not make a
+// custom scheme tappable, so what an owner sends is an https page.
+describe("inviteWebLink", () => {
+  it("Given the web address and a token, when the link is built, then it is `<web address>/join#t=<token>`, with the token only after `#`", () => {
+    const built = inviteWebLink("https://app.example.com", TOKEN);
+    const slash = inviteWebLink("https://app.example.com/", "a+b&c");
+
+    expect(built).toBe(`https://app.example.com/join#t=${TOKEN}`);
+    expect(slash).toBe("https://app.example.com/join#t=a%2Bb%26c");
+  });
+
+  it("Given an https join link, when `inviteTokenFrom` reads it, then it gives the token; given another page, http or two values, it gives null", () => {
+    const read = inviteTokenFrom(inviteWebLink("https://app.example.com", "a+b&c"));
+    const others = [
+      `http://app.example.com/join#t=${TOKEN}`,
+      `https://app.example.com/jobs#t=${TOKEN}`,
+      `https://app.example.com/join/x#t=${TOKEN}`,
+      `https://app.example.com/join?t=${TOKEN}`,
+      `https://app.example.com/join#t=${TOKEN}&x=1`,
+    ].map((url) => inviteTokenFrom(url));
+
+    expect(read).toBe("a+b&c");
+    expect(others).toEqual([null, null, null, null, null]);
   });
 });
 
