@@ -537,6 +537,15 @@ export {
 } from "./contract/route";
 export { apiRoutes, getHealth, pageRoutes } from "./contract/routes";
 export {
+  type FeedbackInput,
+  feedbackInputSchema,
+  feedbackLimits,
+  type SentFeedback,
+  sendFeedback,
+  sentFeedbackSchema,
+  supportRoutes,
+} from "./contract/support";
+export {
   type ApiError,
   apiErrorSchema,
   type CommonErrorCode,
