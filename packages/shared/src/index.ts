@@ -118,7 +118,11 @@ export { PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
+  BUSY_BLOCK_HOURS,
+  BUSY_MONTHS,
+  type CancelKind,
   type CompareExport,
+  cancelKinds,
   DAY_HOURS,
   EXPORT_GIVE_UP_MINUTES,
   EXPORT_INSTANT_MAX_JOBS,
@@ -138,6 +142,7 @@ export {
   getMonthBreakdowns,
   getMonthByArea,
   getMonthInsights,
+  getOwnerInsights,
   getSettleUp,
   getStartedSchema,
   getStartedStepKeys,
@@ -150,10 +155,14 @@ export {
   highlightKinds,
   highlightSchema,
   historyMonthSchema,
+  type InsightNumbers,
+  insightNumbersSchema,
   type JobsExport,
   listHistoryMonths,
   listSettleUps,
   MAX_HIGHLIGHTS,
+  MIN_JOBS_FOR_CHARTS,
+  MIN_JOBS_TO_NAME,
   type MonthBreakdowns,
   type MonthByArea,
   type MonthInsights,
@@ -164,6 +173,8 @@ export {
   monthScopes,
   monthSettlementStates,
   myMonthSchema,
+  type OwnerInsights,
+  ownerInsightsSchema,
   type QueueJobsExportBody,
   queueJobsExport,
   type SavedExport,
@@ -180,6 +191,7 @@ export {
   type TechPayExport,
   type TechPayLine,
   type TechPayNumbers,
+  techBestColumns,
   techPayLineSchema,
   techPayNumbersSchema,
   WEEKDAYS,
@@ -672,9 +684,25 @@ export {
   isJobOpen,
   taxPercentText,
 } from "./estimate-form";
+// Send feedback on both help screens (B328).
+export {
+  createFeedbackSteps,
+  type FeedbackDeps,
+  type FeedbackState,
+  type FeedbackSteps,
+} from "./feedback-steps";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
+// Help screens (B328).
+export {
+  cleanDevice,
+  type HelpQuestion,
+  helpQuestions,
+  LEGAL_PAGES,
+  versionText,
+  versionToSend,
+} from "./help";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,

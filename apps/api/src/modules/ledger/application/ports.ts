@@ -50,13 +50,20 @@ export type SettlementsPageOutcome =
 
 export type CloseSettlementOutcome =
   | { outcome: "closed" | "repeat"; settlement: Settlement }
-  | { outcome: "nothing_to_settle" | "reused" };
+  | { outcome: "nothing_to_settle" | "balance_changed" | "reused" };
 
 export interface SettlementsRepo {
   /** ledger.close_settlement with the Idempotency-Key in the same transaction. */
   close(
     userId: string,
-    request: { businessId: string; techId: string; key: string; requestHash: string },
+    request: {
+      businessId: string;
+      techId: string;
+      /** The balance the person confirmed; missing from older apps, then nothing is compared. */
+      seenBalanceCents?: number | undefined;
+      key: string;
+      requestHash: string;
+    },
   ): Promise<CloseSettlementOutcome>;
   /** ledger.settlements_page: newest first; another tech's need balance.view_all. */
   page(userId: string, request: SettlementsPageRequest): Promise<SettlementsPageOutcome>;

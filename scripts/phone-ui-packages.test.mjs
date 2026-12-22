@@ -30,6 +30,7 @@ const APP_NATIVE = [
   "@react-native-community/datetimepicker",
   "@react-native/metro-config",
   "expo",
+  "expo-application",
   "expo-constants",
   "expo-crypto",
   "expo-dev-client",
