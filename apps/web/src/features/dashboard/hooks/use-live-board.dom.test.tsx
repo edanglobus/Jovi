@@ -1,14 +1,14 @@
 // Spec: agent-os/specs/2026-12-14-2359-web-live-board (Subscribe, Live changes, Poll fallback).
-// The dashboard hook with a fake LiveJobs (from getWebAuth) and fake board calls; fake timers
-// stand in for time. "Asked" counts calls to /v1/board (readBoard) and /v1/balances.
-import { ApiFailure, type BusinessActions } from "@jovi/shared";
+// 2026-12-22-2001-web-today-v4: the schedule (/v1/calendar) is asked with the board, not /v1/balances.
+// The dashboard hook with a fake LiveJobs (from getWebAuth) and a fake API; fake timers
+// stand in for time. "Asked" counts calls to /v1/board and /v1/calendar.
+import type { Board, BusinessActions } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { balance, busyBoard } from "../../../../test/board.fake";
+import { busyBoard } from "../../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../../test/live-jobs.fake";
-import { readBalances, readBoard } from "../api";
 import { useDashboard } from "./use-dashboard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,14 +43,37 @@ vi.mock("../../auth", async () => {
   };
 });
 
-vi.mock("../api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../api")>()),
-  readBoard: vi.fn(),
-  readBalances: vi.fn(),
+const api = vi.hoisted(() => ({
+  calls: [] as { route: string; businessId: string | undefined }[],
+  answer: (_route: string): unknown => undefined,
+}));
+vi.mock("../../../api", () => ({
+  getApi: () => ({
+    call: async (route: { id: string }, input: { query?: { businessId?: string } }) => {
+      api.calls.push({ route: route.id, businessId: input.query?.businessId });
+      return api.answer(route.id);
+    },
+  }),
 }));
 
-const boardAsked = () => vi.mocked(readBoard).mock.calls.length;
-const balancesAsked = () => vi.mocked(readBalances).mock.calls.length;
+/** The board answers this; the schedule is always an empty day. */
+const answerBoard = (value: Board) => {
+  api.answer = (route) => {
+    if (route === "getBoard") return { ok: true, value };
+    if (route !== "getCalendar") return { ok: false, error: { code: "not_found", message: "" } };
+    const day = { timeZone: value.timeZone, from: value.day, days: 1, techs: [], jobs: [] };
+    return { ok: true, value: day };
+  };
+};
+const failBoard = (code: string) => {
+  api.answer = () => ({ ok: false, error: { code, message: code } });
+};
+const forgetAsks = () => {
+  api.calls.length = 0;
+};
+const boardCalls = () => api.calls.filter((one) => one.route === "getBoard");
+const boardAsked = () => boardCalls().length;
+const scheduleAsked = () => api.calls.filter((one) => one.route === "getCalendar").length;
 
 let visibility: DocumentVisibilityState = "visible";
 let host: HTMLElement;
@@ -90,8 +113,7 @@ async function mountLive(businesses: BusinessActions = OWNER_A) {
   const live = await mount(businesses, "connecting");
   act(() => live.setStatus("live"));
   await wait(0);
-  vi.mocked(readBoard).mockClear();
-  vi.mocked(readBalances).mockClear();
+  forgetAsks();
   return live;
 }
 
@@ -110,10 +132,8 @@ beforeEach(() => {
     configurable: true,
     get: () => visibility,
   });
-  vi.mocked(readBoard).mockReset();
-  vi.mocked(readBoard).mockResolvedValue(busyBoard());
-  vi.mocked(readBalances).mockReset();
-  vi.mocked(readBalances).mockResolvedValue([balance(4200)]);
+  forgetAsks();
+  answerBoard(busyBoard());
   latest = undefined;
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -167,7 +187,7 @@ describe("live dashboard subscribe", () => {
 
   it("Given no Supabase in config, when the dashboard shows, then the watch stays down and the board is asked every 4 s", async () => {
     await mount(OWNER_A, "down");
-    vi.mocked(readBoard).mockClear();
+    forgetAsks();
 
     await wait(4000);
     const afterFour = boardAsked();
@@ -186,22 +206,23 @@ describe("live dashboard changes (F3: within 5 seconds)", () => {
     await wait(0);
 
     expect(boardAsked()).toBe(1);
-    expect(vi.mocked(readBoard).mock.calls[0]?.[0]).toBe(A);
+    expect(boardCalls()[0]?.businessId).toBe(A);
   });
 
-  it("Given the watch is live and balances are shown, when a job changes, then balances are asked again with the board", async () => {
+  it("Given the watch is live, when a job changes, then the schedule is asked again with the board, and `/v1/balances` never", async () => {
     const live = await mountLive({ [A]: ["job.view_all", "balance.view_all"] });
 
     act(() => live.change());
     await wait(0);
 
     expect(boardAsked()).toBe(1);
-    expect(balancesAsked()).toBe(1);
+    expect(scheduleAsked()).toBe(1);
+    expect(api.calls.some((one) => one.route === "listBalances")).toBe(false);
   });
 
   it("Given an event with a row payload, when it arrives, then nothing from the payload is used (only the ask again)", async () => {
     const answer = busyBoard();
-    vi.mocked(readBoard).mockResolvedValue(answer);
+    answerBoard(answer);
     const live = await mountLive();
     const payload = {
       eventType: "UPDATE",
@@ -212,7 +233,7 @@ describe("live dashboard changes (F3: within 5 seconds)", () => {
     act(() => live.change(payload));
     await wait(0);
 
-    expect(vi.mocked(readBoard).mock.calls).toEqual([[A]]);
+    expect(boardCalls().map((one) => one.businessId)).toEqual([A]);
     expect(latest?.board).toEqual(answer);
     expect(JSON.stringify(latest)).not.toContain("9 Secret St");
   });
@@ -274,7 +295,7 @@ describe("live dashboard changes (F3: within 5 seconds)", () => {
 
   it("Given the board answered 403 or 404, when a job changes, then the board is not asked", async () => {
     for (const code of ["permission_denied", "not_found"]) {
-      vi.mocked(readBoard).mockRejectedValue(new ApiFailure(code));
+      failBoard(code);
       const live = await mountLive();
 
       act(() => live.change());
@@ -292,7 +313,7 @@ describe("live dashboard poll fallback", () => {
   it("Given the watch is connecting or down and the tab visible, when time passes, then the board is asked every 4 s", async () => {
     for (const status of ["connecting", "down"] as const) {
       await mount(OWNER_A, status);
-      vi.mocked(readBoard).mockClear();
+      forgetAsks();
 
       await wait(4000);
       const afterFour = boardAsked();
@@ -320,7 +341,7 @@ describe("live dashboard poll fallback", () => {
   it("Given the watch was connecting or down, when it becomes live, then the board is asked once at once", async () => {
     for (const status of ["connecting", "down"] as const) {
       const live = await mount(OWNER_A, status);
-      vi.mocked(readBoard).mockClear();
+      forgetAsks();
 
       act(() => live.setStatus("live"));
       await wait(0);
@@ -352,7 +373,7 @@ describe("live dashboard poll fallback", () => {
       const live = await mount(OWNER_A, "connecting");
       if (status !== "connecting") act(() => live.setStatus(status));
       await setVisible(false);
-      vi.mocked(readBoard).mockClear();
+      forgetAsks();
 
       await wait(120_000);
 

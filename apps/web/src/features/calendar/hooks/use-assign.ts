@@ -3,6 +3,7 @@
 import { type Calendar, type CalendarJob, codeOf, type FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { personName } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { viewAllBusiness } from "../../ui";
 import { assignTech, moveTech, readFreeTechs } from "../api";
@@ -39,13 +40,28 @@ type Send = {
   allowOverlap: boolean;
 };
 
-export function useAssign(calendar: Calendar | undefined, now: Date): AssignView {
+/** Assign outside the calendar page (B346): the job whose drawer is open from the start. */
+export interface AssignStart {
+  job: CalendarJob;
+  onClose: () => void;
+  /** An assign or move went through, or failed because something changed. */
+  onChanged: () => void;
+}
+
+export function useAssign(
+  calendar: Calendar | undefined,
+  now: Date,
+  start?: AssignStart,
+): AssignView {
   const businesses = useBusinesses();
   const businessId = viewAllBusiness(businesses);
   // Display only: the API checks `job.assign` on every call.
   const canAssign = businessId !== null && (businesses[businessId] ?? []).includes("job.assign");
   const client = useQueryClient();
-  const [held, setOpened] = useState<Opened | null>(null);
+  const [held, setOpened] = useState<Opened | null>(() => {
+    const kind = start ? drawerKind(start.job.status) : null;
+    return start && kind && businessId ? { job: start.job, kind, businessId } : null;
+  });
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
@@ -78,6 +94,7 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
   const close = () => {
     setOpened(null);
     reset();
+    start?.onClose();
   };
 
   // Set at once, before React shows the call as pending: two quick presses send one call.
@@ -100,6 +117,7 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
         queryKey: ["calendar", send.businessId],
         predicate: (query) => query.queryKey[2] !== FREE,
       });
+      start?.onChanged();
     },
     onError: (error, send) => {
       const code = codeOf(error);
@@ -115,6 +133,7 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
       }
       // Something changed: ask the tech list and the calendar again.
       void client.invalidateQueries({ queryKey: ["calendar", send.businessId] });
+      start?.onChanged();
     },
   });
 
@@ -205,6 +224,7 @@ function openView(input: {
   const jobs = calendar?.jobs ?? [];
   const techs = free.isSuccess && free.data ? free.data.techs : [];
   const pickedTech = techs.find((tech) => tech.id === input.picked);
+  const holder = calendar?.techs.find((tech) => tech.id === job.techId);
   const onDay = calendar?.days === 1 && calendar.jobs.some((one) => one.id === job.id);
   return {
     preview: pickedTech && calendar && onDay ? previewBlock(job, pickedTech, calendar) : null,
@@ -214,7 +234,7 @@ function openView(input: {
       timeZone,
       now: input.now,
       jobs,
-      holder: calendar?.techs.find((tech) => tech.id === job.techId)?.name ?? null,
+      holder: holder ? personName(holder.name) : null,
       header: free.isSuccess && free.data ? free.data.job : null,
       list: techList(free),
       picked: input.picked,

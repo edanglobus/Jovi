@@ -510,6 +510,12 @@ describe("calendar page week filter", () => {
     expect(words).toEqual(expect.arrayContaining(["Rekey", "Car lockout", "Safe opening"]));
   });
 
+  it('Given a removed tech, when the filter shows, then their option says "Removed person"', () => {
+    const html = weekPage({ calendar: { ...week([]), techs: [{ id: DANI, name: "" }] } });
+
+    expect(html).toMatch(/<option[^>]*>Removed person<\/option>/);
+  });
+
   it("Given the owner picks Dani in the filter, when the grid shows, then only Dani's jobs show", () => {
     const onTech = vi.fn();
     const select = allOf(weekTree({ calendar: week(jobs()), onTech })).find(

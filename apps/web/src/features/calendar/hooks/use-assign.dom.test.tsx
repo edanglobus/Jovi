@@ -1028,6 +1028,22 @@ describe("calendar assign drawer header", () => {
     expect(eyebrow()).toBe("#11852 · Offered · offered to 2");
   });
 
+  // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (a removed tech has an empty name).
+  it('Given a job held by a removed tech, when its move drawer shows, then the line and the note say "Removed person"', async () => {
+    api.answer = (route, input) => {
+      const result = answer(route, input) as { ok: true; value: Calendar };
+      if (route !== "getCalendar") return result;
+      const techs = result.value.techs.map((one) => (one.id === DANI ? { ...one, name: "" } : one));
+      return { ok: true, value: { ...result.value, techs } };
+    };
+    await open();
+
+    await openJob(LOCK);
+
+    expect(eyebrow()).toBe("#11838 · Accepted · Removed person");
+    expect(clean(drawer())).toContain("Removed person gets a push.");
+  });
+
   it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"', async () => {
     await open();
 
