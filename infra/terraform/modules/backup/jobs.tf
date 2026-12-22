@@ -5,11 +5,13 @@ locals {
   database_env = {
     PGHOST     = var.database.host
     PGPORT     = "5432" # session pooler: pg_dump needs one session for its snapshot
-    PGUSER     = var.database.user
+    PGUSER     = var.read_only_login ? var.database.read_only_user : var.database.user
     PGDATABASE = "postgres"
     PGSSLMODE  = "require"
   }
-  database_secrets = { PGPASSWORD = var.database.password_secret }
+  database_secrets = {
+    PGPASSWORD = var.read_only_login ? google_secret_manager_secret.login_password.secret_id : var.database.password_secret
+  }
 
   # /tmp is memory in Cloud Run: it holds the dump and, for daily and release, the restored copy.
   jobs = var.backup_image == "" ? {} : merge(
@@ -32,6 +34,15 @@ locals {
       marks = {
         schedule = "7 7 * * *", identity = "marks", memory = "1Gi"
         env      = {}, secrets = {}
+      }
+      # Makes and checks the read-only login (login.tf). Started by a person, never by a clock.
+      login = {
+        schedule = null, identity = "login", memory = "1Gi"
+        env      = merge(local.database_env, { PGUSER = var.database.user, BACKUP_PGUSER = var.database.read_only_user })
+        secrets = {
+          PGPASSWORD        = var.database.password_secret
+          BACKUP_PGPASSWORD = google_secret_manager_secret.login_password.secret_id
+        }
       }
     },
     var.database_schedule == "" ? {} : {
@@ -59,10 +70,14 @@ locals {
     code  = ["code"]
   }
 
-  # Which identity may read which secret.
+  # Which identity may read which secret. With read_only_login on, only `login` reads the owner's password.
   secret_access = merge(
-    { for name in ["db", "files"] : "${name}-password" => { identity = name, secret = var.database.password_secret } },
+    { for name in ["db", "files"] : "${name}-password" => { identity = name, secret = local.database_secrets.PGPASSWORD } },
     { files-storage-key = { identity = "files", secret = var.supabase_secret_key_secret } },
+    {
+      login-owner-password = { identity = "login", secret = var.database.password_secret }
+      login-new-password   = { identity = "login", secret = google_secret_manager_secret.login_password.secret_id }
+    },
   )
 }
 
@@ -72,6 +87,7 @@ resource "google_service_account" "job" {
     files = "Backup: files (create only)"
     code  = "Backup: code (create only)"
     marks = "Backup: marks copies of deleted files"
+    login = "Backup: makes the read-only login"
   }
 
   project      = var.project_id
@@ -104,7 +120,7 @@ data "google_iam_policy" "bucket" {
   # Names only. Viewers keep it so a Terraform plan can read the bucket's settings.
   binding {
     role    = "roles/storage.legacyBucketReader"
-    members = concat(values(google_service_account.job)[*].member, ["projectViewer:${var.project_id}"])
+    members = concat([for name, account in google_service_account.job : account.member if name != "login"], ["projectViewer:${var.project_id}"])
   }
 
   binding {
@@ -150,6 +166,11 @@ resource "google_secret_manager_secret_iam_member" "job" {
   secret_id = each.value.secret
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.job[each.value.identity].member
+
+  # On a switch of the login the job gets its new secret before the right on the old one goes.
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "google_cloud_run_v2_job" "this" {
@@ -166,8 +187,9 @@ resource "google_cloud_run_v2_job" "this" {
 
     template {
       service_account = google_service_account.job[each.value.identity].email
-      max_retries     = 1
-      timeout         = "3600s"
+      # login: a second try sends wrong passwords again, and the pooler may then block the user.
+      max_retries = each.key == "login" ? 0 : 1
+      timeout     = "3600s"
 
       containers {
         image = var.backup_image
@@ -204,7 +226,12 @@ resource "google_cloud_run_v2_job" "this" {
     }
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.job, google_storage_bucket_iam_policy.backups]
+  # The version too: Cloud Run refuses a job whose secret is empty.
+  depends_on = [
+    google_secret_manager_secret_iam_member.job,
+    google_secret_manager_secret_version.login_password,
+    google_storage_bucket_iam_policy.backups,
+  ]
 }
 
 resource "google_service_account" "scheduler" {

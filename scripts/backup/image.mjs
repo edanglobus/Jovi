@@ -18,6 +18,7 @@ export const SOURCES = [
   "scripts/backup/entrypoint.sh",
   "scripts/backup/files.mjs",
   "scripts/backup/gcs.mjs",
+  "scripts/backup/login.mjs",
   "scripts/backup/marks.mjs",
   "scripts/backup/names.mjs",
   "scripts/db-smoke.mjs",
