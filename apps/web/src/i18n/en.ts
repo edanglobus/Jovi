@@ -1032,6 +1032,8 @@ export const en = {
   "money.settle.cancel": "Cancel",
   "money.settle.failed": "Couldn't complete settlement",
   "money.settle.already": "Already settled",
+  "money.settle.changed":
+    "The balance changed, so this didn't go through. Check the amount and try again.",
   "money.history.title": "Settlement history",
   "money.history.open": "Open settle-up with {name}, {date}",
   "money.history.closed": {

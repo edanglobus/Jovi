@@ -16928,6 +16928,13 @@ paths:
                   type: string
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                seenBalanceCents:
+                  description:
+                    The balance the person saw and confirmed, signed as in listBalances. Always send it;
+                    without it (older apps) the live balance is settled unchecked
+                  type: integer
+                  minimum: -9007199254740991
+                  maximum: 9007199254740991
               required:
                 - businessId
                 - techId
@@ -17024,6 +17031,10 @@ paths:
           description: >-
             idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
             a new key per action
+
+
+            balance_changed: The live balance is not seenBalanceCents. Nothing was settled: read it
+            again
 
 
             nothing_to_settle: The tech has no entries left to settle

@@ -192,9 +192,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.
   Both are `DataTable`s with one band, cards under 900 px. A row opens the tech drawer with open
   lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one Idempotency-Key
-  per confirm step, `settle.ts`); its Settle up button opens the same drawer on the confirm step,
+  per confirm step, `settle.ts`; the step keeps the amount it opened with and sends it as
+  `seenBalanceCents`, a 409 `balance_changed` closes it with a note, B441); its Settle up button opens the same drawer on the confirm step,
   sends nothing, and does nothing while offline or stale (`canSend`). A late answer changes only its
-  own tech's step in its own business (`use-settle.ts`); a failure with no open step is the page's
+  own tech's step in its own business (`use-settle.ts`); a failure or that refusal with no open step is the page's
   banner. Every query sits under
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only

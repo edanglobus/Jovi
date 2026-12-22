@@ -6,6 +6,8 @@ import { settleDialog, settleFlow } from "./settle";
 const dani = "0193b6a0-7c00-7000-8000-0000000000a1";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
 
+const daniRow = { techId: dani, techName: "Dani", balanceCents: -41650 };
+
 type Answer = ApiResult<{ settlement: Settlement }>;
 
 const settled: Answer = {
@@ -30,13 +32,13 @@ const failure = (code: string, status: number): Answer => ({
 });
 
 /** Stands in for api.call and the reload: answers in turn and keeps what was sent. */
-function setup(answers: Answer[]) {
+function setup(answers: Answer[], tech = daniRow) {
   const sent: { routeId: string; input: unknown }[] = [];
   let reloads = 0;
   let keys = 0;
   const flow = settleFlow({
     businessId: shopA,
-    techId: dani,
+    ...tech,
     call: async (route, input) => {
       sent.push({ routeId: route.id, input });
       return answers.shift() ?? settled;
@@ -99,7 +101,10 @@ describe("settleFlow", () => {
     expect(sent).toEqual([
       {
         routeId: closeSettlement.id,
-        input: { body: { businessId: shopA, techId: dani }, idempotencyKey: "key-1" },
+        input: {
+          body: { businessId: shopA, techId: dani, seenBalanceCents: -41650 },
+          idempotencyKey: "key-1",
+        },
       },
     ]);
     expect(reloads()).toBe(1);
@@ -124,7 +129,7 @@ describe("settleFlow", () => {
     let calls = 0;
     const flow = settleFlow({
       businessId: shopA,
-      techId: dani,
+      ...daniRow,
       call: async (_route, input) => {
         sent.push(input.idempotencyKey);
         calls += 1;
@@ -163,5 +168,95 @@ describe("settle dialog uses the shared side (B102)", () => {
     expect([settleSide(-41650), settleSide(6300)]).toEqual(["received", "paid"]);
     expect(owes.title).toBe("Mark $416.50 as received?");
     expect(owed.title).toBe("Mark $63.00 as paid?");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0001-settle-up-seen-amount (B441)
+describe("settleFlow sends the amount seen", () => {
+  const changedText =
+    "The balance changed, so this didn't go through. Check the amount and try again.";
+  type Input = { body: { seenBalanceCents?: number }; idempotencyKey: string };
+
+  /** Opens dialogs one after another, each on the balances as they are then, like the screen. */
+  function screen(answers: Answer[]) {
+    const sent: Input[] = [];
+    const money = { row: daniRow, reloads: 0, keys: 0 };
+    const open = () =>
+      settleFlow({
+        businessId: shopA,
+        ...money.row,
+        call: async (_route, input) => {
+          sent.push(input);
+          return answers.shift() ?? settled;
+        },
+        newKey: () => {
+          money.keys += 1;
+          return `key-${money.keys}`;
+        },
+        reload: async () => {
+          money.reloads += 1;
+        },
+      });
+    return { money, open, sent };
+  }
+
+  it("Given Dani owes $416.50, when the owner confirms, then `closeSettlement` is sent with `seenBalanceCents` -41650", async () => {
+    const { open, sent } = screen([settled]);
+
+    await open().confirm();
+
+    expect(sent.map((one) => one.body)).toEqual([
+      { businessId: shopA, techId: dani, seenBalanceCents: -41650 },
+    ]);
+  });
+
+  it("Given the open dialog, when the balance is read again with another amount, then the dialog keeps the amount it opened with and Confirm sends that one", async () => {
+    const { money, open, sent } = screen([settled]);
+    const flow = open();
+
+    money.row = { ...daniRow, balanceCents: -47000 };
+    await flow.confirm();
+
+    expect(flow.words).toEqual(settleDialog(daniRow));
+    expect(sent.map((one) => one.body.seenBalanceCents)).toEqual([-41650]);
+  });
+
+  it("Given a confirm that failed, when the owner taps Try again, then the same Idempotency-Key and the same amount are sent", async () => {
+    const { money, open, sent } = screen([failure("internal_error", 500), settled]);
+    const flow = open();
+    await flow.confirm();
+
+    money.row = { ...daniRow, balanceCents: -47000 };
+    await flow.confirm();
+
+    expect(sent.map((one) => [one.idempotencyKey, one.body.seenBalanceCents])).toEqual([
+      ["key-1", -41650],
+      ["key-1", -41650],
+    ]);
+  });
+
+  // The dialog closes on every outcome that is not "failed" (use-settle.ts).
+  it('Given 409 `balance_changed`, when the owner confirms, then the dialog closes, balances and lines are read again, and it reads "The balance changed, so this didn\'t go through. Check the amount and try again."', async () => {
+    const { money, open } = screen([failure("balance_changed", 409)]);
+
+    const outcome = await open().confirm();
+
+    expect(outcome).toEqual({ kind: "balance_changed", text: changedText });
+    expect(money.reloads).toBe(1);
+  });
+
+  it("Given a refused settlement, when the owner opens Close week again, then the dialog has the new amount and Confirm sends it with a new Idempotency-Key", async () => {
+    const { money, open, sent } = screen([failure("balance_changed", 409), settled]);
+    await open().confirm();
+    money.row = { ...daniRow, balanceCents: -47000 };
+
+    const again = open();
+    await again.confirm();
+
+    expect(again.words.title).toBe("Mark $470.00 as received?");
+    expect(sent.map((one) => [one.idempotencyKey, one.body.seenBalanceCents])).toEqual([
+      ["key-1", -41650],
+      ["key-2", -47000],
+    ]);
   });
 });
