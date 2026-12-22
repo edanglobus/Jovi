@@ -148,6 +148,16 @@
       "plugins": ["./scripts/lint/rtl-start-end.grit"]
     },
     {
+      "includes": ["packages/ui/src/web/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/**", "!apps/*/vite.config.ts"],
       "linter": {
         "rules": {

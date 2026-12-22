@@ -41,11 +41,14 @@
   --color-text-disabled: #9A9FA8;
   --color-text-on-action: #FFFFFF;
   --color-text-link: #155EEF;
+  --color-text-placeholder: #9A9FA8;
   --color-bg-page: #F7F6F3;
   --color-bg-surface: #FFFFFF;
   --color-bg-hover: #F7F6F3;
   --color-bg-selected: #F1EFEA;
   --color-border-default: #E6E3DC;
+  --color-border-strong: #D6D2C9;
+  --color-border-brand: #84ADFF;
   --color-action-primary: #0E1B2B;
   --color-action-primary-hover: #1B2B40;
   --color-action-destructive: #D92D20;
@@ -60,6 +63,9 @@
   --color-status-success-bg: #ECFDF3;
   --color-status-warning-bg: #FFFAEB;
   --color-status-danger-bg: #FEF3F2;
+  --color-status-info-bg: #EFF4FF;
+  --color-fg-brand: #155EEF;
+  --color-fg-icon: #6F7682;
   --radius-badge: 6px;
   --radius-control: 8px;
   --radius-card: 12px;
