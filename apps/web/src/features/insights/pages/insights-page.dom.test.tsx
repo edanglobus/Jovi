@@ -5,7 +5,7 @@
 // Assumed markup: the title is the page's <h1>; the month chip is a button with
 // aria-haspopup="menu" whose menu is role="menu" with one role="menuitemradio" (or "menuitem")
 // per month; Export to Excel is a button reading "Export to Excel" ("Exporting…" while it runs)
-// with `disabled` when off; each tile is a <section> whose first child is its label and second its
+// with `disabled` when off; each number is a <section> whose first child is its label and second its
 // value; while loading each skeleton tile has data-skeleton="tile"; banners are the shared Banner.
 import {
   DAY_HOURS,
@@ -284,9 +284,8 @@ const menuItems = () => [
 ];
 const menuItem = (name: string) => menuItems().find((one) => words(one) === name);
 const tileValue = (label: string) =>
-  [...document.querySelectorAll("section")].find(
-    (one) => one.firstElementChild && words(one.firstElementChild) === label,
-  )?.children[1] as HTMLElement | undefined;
+  ([...document.querySelectorAll("dt")].find((one) => words(one) === label)?.nextElementSibling ??
+    undefined) as HTMLElement | undefined;
 const banners = () => [
   ...document.querySelectorAll<HTMLElement>('[role="alert"], [role="status"]'),
 ];
@@ -588,9 +587,8 @@ describe("insights page states", () => {
 
     const value = tileValue("Revenue");
     expect(value).toBeDefined();
-    expect(value?.style.whiteSpace).toBe("nowrap");
-    expect(value?.style.overflow).toBe("hidden");
-    expect(value?.style.textOverflow).toBe("ellipsis");
+    // `truncate`: one line, hidden overflow, "…".
+    expect(value?.classList.contains("truncate")).toBe(true);
   });
 });
 

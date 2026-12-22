@@ -767,12 +767,21 @@ export const en = {
   "insights.historyEmptyBody": "Revenue and pay are calculated from collected jobs.",
   "insights.allTime": "All time",
   "insights.profit": "Profit",
+  "insights.year": "Year",
+  "insights.openMonth": "Open {month}",
+  // A month's card under 900 px.
+  "insights.historyCardRevenue": "Revenue {revenue}",
+  "insights.historyCard":
+    "Profit {profit} · Jobs {jobs} · Avg. ticket {average} · vs prev. {vsPrev}",
   "insights.settlement": "Settlement",
   "insights.vsPrev": "vs prev.",
   "insights.settlementOpen": "Open",
   "insights.settlementClosed": "Closed",
   // Breakdowns (B191, design reports-and-payroll This month).
   "insights.highlights": "Highlights",
+  "insights.seeJobs": "See jobs",
+  "insights.seeJobsOf": "See jobs: {name}, {month}",
+  "insights.seeJobsOfMonth": "See jobs: {month}",
   "insights.topJobType": "{name} was {percent}% of profit",
   "insights.topTech": "{name} brought in {percent}% of revenue",
   "insights.topPaymentMethod": "{method} was {percent}% of payments",
@@ -832,7 +841,11 @@ export const en = {
   "insights.techPayRevenue": "Revenue",
   "insights.techPayParts": "Parts paid back",
   "insights.techPayShare": "Tech share",
-  "insights.techPayTotal": "Total",
+  // Under 900 px: the total in one line, then a tech's card.
+  "insights.techPayTotal":
+    "Total: Jobs {jobs} · Revenue {revenue} · Parts paid back {parts} · Tech share {share}",
+  "insights.techPayCardShare": "Tech share {share}",
+  "insights.techPayCard": "Jobs {jobs} · Revenue {revenue} · Parts paid back {parts}",
   "insights.techPayEmpty": "No tech pay this month",
   "insights.techPayError": "Tech pay couldn't load",
   "insights.techPayExport": "Export payroll",

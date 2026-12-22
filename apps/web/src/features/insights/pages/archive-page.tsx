@@ -1,87 +1,91 @@
 // `/insights/history`: Monthly archive (design web reports-and-payroll, states from 07). Read only.
-import type { CSSProperties } from "react";
-import { t } from "../../../i18n";
 import {
-  AppLink,
-  Banner,
-  buttonStyle,
-  type Column,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  OfflineBanner,
-  oneLine,
-  PageHeader,
-  Pill,
-  Table,
-  tableCard,
-} from "../../ui";
+  Badge,
+  DataTable,
+  type DataTableCard,
+  type DataTableColumn,
+  DataTableText,
+  Segmented,
+} from "@jovi/ui/web";
+import { t } from "../../../i18n";
+import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import type { ArchiveRow, ArchiveYear, YearChip } from "../archive";
 import { ExportButton } from "../components/ExportButton";
 import { ExportResult } from "../components/ExportResult";
 import { useArchive } from "../hooks/use-archive";
 import type { ExportBanner, InsightsState } from "../insights";
 
-const bold: CSSProperties = { ...oneLine, fontWeight: "var(--text-headline-font-weight)" };
+const number = (
+  id: "revenue" | "profit" | "jobs" | "average" | "vsPrev",
+  header: string,
+  width: number,
+): DataTableColumn<ArchiveRow> => ({
+  id,
+  header,
+  align: "end",
+  width,
+  cell: (row) => <DataTableText top={row[id]} />,
+});
 
-const value = (words: string, style: CSSProperties = oneLine) => (
-  <span title={words} style={style}>
-    {words}
-  </span>
-);
+const Settlement = ({ row }: { row: ArchiveRow }) =>
+  row.settlement === "open" ? (
+    <Badge tone="info">{t("insights.settlementOpen")}</Badge>
+  ) : (
+    <Badge tone="success">{t("insights.settlementClosed")}</Badge>
+  );
 
-const columns = (): Column<ArchiveRow>[] => [
+const columns: DataTableColumn<ArchiveRow>[] = [
   {
-    key: "month",
+    id: "month",
     header: t("insights.month"),
-    cell: (row) => (
-      <AppLink
-        href={row.href}
-        title={row.name}
-        style={{ ...oneLine, color: "var(--color-accent)" }}
-      >
-        {row.name}
-      </AppLink>
-    ),
+    width: 200,
+    minWidth: 124,
+    cell: (row) => <DataTableText top={row.name} />,
   },
-  { key: "revenue", header: t("insights.revenue"), cell: (row) => value(row.revenue, bold) },
-  { key: "profit", header: t("insights.profit"), cell: (row) => value(row.profit) },
-  { key: "jobs", header: t("insights.jobs"), cell: (row) => value(row.jobs) },
+  number("revenue", t("insights.revenue"), 112),
+  number("profit", t("insights.profit"), 112),
+  number("jobs", t("insights.jobs"), 64),
   {
-    key: "settlement",
+    id: "settlement",
     header: t("insights.settlement"),
-    cell: (row) =>
-      row.settlement === "open" ? (
-        <Pill label={t("insights.settlementOpen")} tone="accent" />
-      ) : (
-        <Pill label={t("insights.settlementClosed")} tone="success" />
-      ),
+    width: 96,
+    cell: (row) => <Settlement row={row} />,
   },
-  { key: "average", header: t("insights.avgTicket"), cell: (row) => value(row.average) },
-  { key: "vsPrev", header: t("insights.vsPrev"), cell: (row) => value(row.vsPrev) },
+  number("average", t("insights.avgTicket"), 96),
+  number("vsPrev", t("insights.vsPrev"), 96),
 ];
 
-/** One chip per year, then All time; the pressed one is the URL's year. */
-function YearChips({ chips, onYear }: { chips: YearChip[]; onYear: (year: ArchiveYear) => void }) {
+const cardOf = (row: ArchiveRow): DataTableCard => ({
+  start: <DataTableText top={row.name} />,
+  end: <DataTableText top={t("insights.historyCardRevenue", { revenue: row.revenue })} />,
+  note: t("insights.historyCard", {
+    profit: row.profit,
+    jobs: row.jobs,
+    average: row.average,
+    vsPrev: row.vsPrev,
+  }),
+  status: (
+    <>
+      <DataTableText top={t("insights.settlement")} muted />
+      <Settlement row={row} />
+    </>
+  ),
+});
+
+/** One year each, then All time; the picked one is the URL's year. */
+function YearPick({ chips, onYear }: { chips: YearChip[]; onYear: (year: ArchiveYear) => void }) {
+  const picked = chips.find((chip) => chip.pressed);
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-sm)" }}>
-      {chips.map((chip) => (
-        <button
-          key={chip.label}
-          type="button"
-          aria-pressed={chip.pressed}
-          onClick={() => onYear(chip.year)}
-          style={{
-            ...buttonStyle("ghost"),
-            ...(chip.pressed && {
-              background: "var(--color-accent-soft)",
-              color: "var(--color-accent)",
-            }),
-          }}
-        >
-          {chip.label}
-        </button>
-      ))}
+    <div>
+      <Segmented
+        label={t("insights.year")}
+        options={chips.map((chip) => ({ value: String(chip.year), label: chip.label }))}
+        value={picked ? String(picked.year) : null}
+        onValueChange={(value) => {
+          const chip = chips.find((one) => String(one.year) === value);
+          if (chip) onYear(chip.year);
+        }}
+      />
     </div>
   );
 }
@@ -98,12 +102,13 @@ export function ArchivePanel({
   canExport,
   banner,
   onYear,
+  onOpenMonth,
   onExport,
   onRetryExport,
   onRetry,
 }: {
   state: InsightsState;
-  /** The answer held has no month with a job (`archiveEmpty`): design 07 Empty, no chips or table. */
+  /** The answer held has no month with a job (`archiveEmpty`): design 07 Empty, no years or table. */
   empty: boolean;
   chips: YearChip[];
   rows: ArchiveRow[];
@@ -115,6 +120,7 @@ export function ArchivePanel({
   canExport: boolean;
   banner: ExportBanner | null;
   onYear: (year: ArchiveYear) => void;
+  onOpenMonth: (href: string) => void;
   onExport: () => void;
   onRetryExport: () => void;
   onRetry: () => void;
@@ -179,10 +185,20 @@ export function ArchivePanel({
           body={t("insights.historyEmptyBody")}
         />
       ) : null}
-      {!empty && chips.length > 0 ? <YearChips chips={chips} onYear={onYear} /> : null}
       {!empty && chips.length > 0 ? (
-        <div style={{ ...tableCard, overflowX: "auto" }}>
-          <Table columns={columns()} rows={rows} />
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
+          <YearPick chips={chips} onYear={onYear} />
+          <DataTable
+            label={t("insights.historyTitle")}
+            columns={columns}
+            rows={rows}
+            rowId={(row) => row.id}
+            rowOpen={{
+              label: (row) => t("insights.openMonth", { month: row.name }),
+              onOpen: (row) => onOpenMonth(row.href),
+            }}
+            card={cardOf}
+          />
         </div>
       ) : null}
     </>

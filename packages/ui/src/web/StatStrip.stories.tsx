@@ -17,10 +17,17 @@ const meta: Meta = {
 };
 export default meta;
 
+const news = [
+  { label: "Revenue", value: "$18,420", line: "↑ 12% vs Oct", lineTone: "good" as const },
+  { label: "Jobs", value: "142", line: "↓ 8", lineTone: "bad" as const },
+  { label: "Business profit", value: "$9,870", line: "Same as Oct" },
+];
+
 export const WideAndNarrow: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
       <StatStrip items={items} />
+      <StatStrip items={news} />
       <div className="w-[342px]">
         <StatStrip items={items} />
       </div>

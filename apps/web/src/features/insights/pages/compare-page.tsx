@@ -1,24 +1,20 @@
 // `/insights/compare`: Compare periods (design web reports-and-payroll, states from 07). Read only.
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import {
-  AppLink,
-  Banner,
-  buttonStyle,
-  EmptyState,
-  ErrorState,
-  OfflineBanner,
-  PageHeader,
-  text,
-} from "../../ui";
+import { Banner, EmptyState, ErrorState, OfflineBanner, PageHeader, text } from "../../ui";
 import { type CompareCards, type CompareMonths, fullYearHref, sameMonthLastYear } from "../compare";
-import { CompareCard, CompareCardLoading } from "../components/CompareCard";
+import { CardsLoading, CardsRow } from "../components/CardsRow";
+import { CompareCard } from "../components/CompareCard";
 import { ExportButton } from "../components/ExportButton";
 import { ExportResult } from "../components/ExportResult";
 import { MonthMenu } from "../components/MonthMenu";
+import { CalculatingLine } from "../components/MonthNumbers";
+import { PageLink } from "../components/PageLink";
 import { type CompareMenu, useCompare } from "../hooks/use-compare";
 import type { ExportBanner, InsightsState } from "../insights";
 
-const row = { display: "flex", flexWrap: "wrap", gap: "var(--space-lg)" } as const;
+/** Under this a label and its number don't fit side by side. */
+const CARD_MIN_WIDTH = 300;
 
 type ChipProps = {
   months: CompareMonths;
@@ -30,7 +26,7 @@ type ChipProps = {
 };
 
 /**
- * Month A chip, "vs", month B chip, Same month last year (pressed while B is that), then Full year:
+ * Month A menu, "vs", month B menu, Same month last year (pressed while B is that), then Full year:
  * a link to the archive's year view of month A's year, never pressed (B239).
  */
 function CompareChips({ months, choices, menu, onMenu, onPick, onShow }: ChipProps) {
@@ -38,7 +34,7 @@ function CompareChips({ months, choices, menu, onMenu, onPick, onShow }: ChipPro
   const pressed = months.with === lastYear;
   return (
     <div
-      style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "var(--space-md)" }}
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-sm)" }}
     >
       <MonthMenu
         shown={months.month}
@@ -57,20 +53,14 @@ function CompareChips({ months, choices, menu, onMenu, onPick, onShow }: ChipPro
         onOpen={(open) => onMenu(open ? "b" : null)}
         onPick={(month) => onPick("b", month)}
       />
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         aria-pressed={pressed}
         onClick={() => onShow({ ...months, with: lastYear })}
-        style={{
-          ...buttonStyle("ghost"),
-          ...(pressed && { background: "var(--color-accent-soft)", color: "var(--color-accent)" }),
-        }}
       >
         {t("insights.sameMonthLastYear")}
-      </button>
-      <AppLink href={fullYearHref(months.month)} style={buttonStyle("ghost")}>
-        {t("insights.fullYear")}
-      </AppLink>
+      </Button>
+      <PageLink href={fullYearHref(months.month)}>{t("insights.fullYear")}</PageLink>
     </div>
   );
 }
@@ -141,29 +131,22 @@ export function ComparePanel({
           action={{ label: t("ui.error.retry"), onPress: onRetry }}
         />
       ) : null}
-      {months ? <CompareChips months={months} {...chips} /> : null}
-      {state === "loading" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-          <p
-            role="status"
-            style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}
-          >
-            {t("insights.loading")}
-          </p>
-          <div style={row}>
-            <CompareCardLoading />
-            <CompareCardLoading />
-            <CompareCardLoading />
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
+        {months ? <CompareChips months={months} {...chips} /> : null}
+        {state === "loading" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
+            <CalculatingLine />
+            <CardsLoading kind="card" count={3} blockSize={320} minWidth={CARD_MIN_WIDTH} />
           </div>
-        </div>
-      ) : null}
-      {state !== "loading" && cards ? (
-        <div style={row}>
-          <CompareCard card={cards.a} />
-          <CompareCard card={cards.b} />
-          <CompareCard card={cards.difference} />
-        </div>
-      ) : null}
+        ) : null}
+        {state !== "loading" && cards ? (
+          <CardsRow minWidth={CARD_MIN_WIDTH}>
+            <CompareCard card={cards.a} />
+            <CompareCard card={cards.b} />
+            <CompareCard card={cards.difference} />
+          </CardsRow>
+        ) : null}
+      </div>
     </>
   );
 }

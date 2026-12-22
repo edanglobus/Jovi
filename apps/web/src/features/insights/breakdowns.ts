@@ -109,7 +109,14 @@ export function trendCard(breakdowns: MonthBreakdowns): {
 }
 
 /** `key`: the job type id, or "other" for the folded row (names can repeat). */
-export type BarRow = { key: string; name: string; amount: string; size: number };
+export type BarRow = {
+  key: string;
+  name: string;
+  /** "58 jobs", on a tech's row only. */
+  jobs?: string;
+  amount: string;
+  size: number;
+};
 
 /** Profit by job type: at most 5 rows; more types fold into "Other" (cents of one business). */
 export function jobTypeRows(lines: NonNullable<MonthBreakdowns["profitByJobType"]>): BarRow[] {
@@ -135,19 +142,18 @@ export function jobTypeRows(lines: NonNullable<MonthBreakdowns["profitByJobType"
   }));
 }
 
-export type TechRow = { initial: string; name: string; jobs: string; amount: string };
-
 /** By technician: one row per line; no tech is "Unassigned", a gone name "Removed person". */
-export const techRows = (lines: MonthBreakdowns["byTech"]): TechRow[] =>
-  lines.map((line) => {
-    const name = line.techId === null ? t("insights.unassigned") : personName(line.name);
-    return {
-      initial: name.charAt(0).toUpperCase(),
-      name,
-      jobs: t("insights.jobsCount", { count: line.jobsDone }),
-      amount: money(line.revenueCents),
-    };
-  });
+export function techRows(lines: MonthBreakdowns["byTech"]): BarRow[] {
+  const highest = Math.max(0, ...lines.map((line) => line.revenueCents));
+  return lines.map((line) => ({
+    // At most one line has no tech.
+    key: line.techId ?? "none",
+    name: line.techId === null ? t("insights.unassigned") : personName(line.name),
+    jobs: t("insights.jobsCount", { count: line.jobsDone }),
+    amount: money(line.revenueCents),
+    size: size(line.revenueCents, highest),
+  }));
+}
 
 /** Index of the highest value above 0, the first on a tie; -1 when none is above 0. */
 const topIndex = (values: number[]) => {
@@ -207,7 +213,7 @@ export function leadSourceCard(lines: MonthBreakdowns["byLeadSource"]): ListCard
   };
 }
 
-/** One column of the weekday or hour card; `top` is drawn in accent. */
+/** One column of the weekday or hour card; `top` is drawn in ink. */
 export type Column = { key: string; label: string; size: number; top: boolean; title: string };
 export type ColumnCard = { subtitle: string | null; columns: Column[] };
 
@@ -223,7 +229,7 @@ const columnTitle = (label: string, slot: Slot) =>
 // Design order Mon to Sun; the API's weekday 0 is Sunday.
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
-/** By weekday: Mon to Sun, bars by revenue, the top day in accent. */
+/** By weekday: Mon to Sun, bars by revenue, the top day in ink. */
 export function weekdayCard(lines: MonthBreakdowns["byWeekday"]): ColumnCard {
   const days = WEEK_ORDER.map((weekday) => ({
     weekday,
@@ -282,7 +288,7 @@ function busyHours(jobs: number[]): string | null {
       });
 }
 
-/** By hour: 8a to 7p widened to every hour with a job, bars by jobs, the busiest in accent. */
+/** By hour: 8a to 7p widened to every hour with a job, bars by jobs, the busiest in ink. */
 export function hourCard(lines: MonthBreakdowns["byHour"]): ColumnCard {
   const slots = Array.from(
     { length: DAY_HOURS },

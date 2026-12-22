@@ -33,6 +33,11 @@ export const Kinds: StoryObj = {
         }
         note="No jobs today"
       />
+      <GroupCard title="Difference" line="November 2026 vs 2025">
+        <ListRow title="Revenue" amount="+12%" amountTone="good" />
+        <ListRow title="Jobs" amount="−8" amountTone="bad" />
+        <ListRow title="Business profit" amount="Same" />
+      </GroupCard>
     </div>
   ),
 };

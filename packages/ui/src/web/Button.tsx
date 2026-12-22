@@ -20,7 +20,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 // Press sets its fill too (`active:`): a touch screen has no hover.
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: `border-text-primary bg-bg-surface font-[600] text-text-primary hover:bg-bg-selected active:bg-bg-selected ${RAISED_SHADOW}`,
-  secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected ${LINE_SHADOW}`,
+  secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected aria-pressed:bg-bg-selected aria-pressed:text-text-primary ${LINE_SHADOW}`,
   tertiary:
     "bg-transparent font-[600] text-text-link hover:bg-bg-brand-subtle active:bg-bg-brand-subtle",
   destructive:

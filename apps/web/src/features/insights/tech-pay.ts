@@ -20,33 +20,26 @@ const money = (cents: number) =>
     ? t("insights.minus", { amount: formatMoney(-cents as Cents, LOCALE) })
     : formatMoney(cents as Cents, LOCALE);
 
-export type TechPayRow = {
-  id: string;
-  name: string;
-  jobs: string;
-  revenue: string;
-  parts: string;
-  share: string;
-  total: boolean;
-};
+export type TechPayNumbersRow = { jobs: string; revenue: string; parts: string; share: string };
+export type TechPayRow = TechPayNumbersRow & { id: string; name: string };
 
-const numbersRow = (n: TechPayNumbers) => ({
+const numbersRow = (n: TechPayNumbers): TechPayNumbersRow => ({
   jobs: jobCount(n.jobsDone).jobs,
   revenue: money(n.revenueCents),
   parts: money(n.partsPaidBackCents),
   share: money(n.shareCents),
 });
 
-/** One row per tech in the API's order, then the Total row as answered. */
-export const techPayRows = (pay: TechPay): TechPayRow[] => [
-  ...pay.techs.map((line) => ({
+/** One row per tech in the API's order. */
+export const techPayRows = (pay: TechPay): TechPayRow[] =>
+  pay.techs.map((line) => ({
     id: line.techId,
     name: personName(line.name),
     ...numbersRow(line),
-    total: false,
-  })),
-  { id: "total", name: t("insights.techPayTotal"), ...numbersRow(pay.total), total: true },
-];
+  }));
+
+/** The total as answered, never added up here. */
+export const techPayTotal = (pay: TechPay) => numbersRow(pay.total);
 
 /** "December 2026 · Each tech's share from the percent split, after parts are paid back". */
 export const techPaySubtitle = (month: string) =>

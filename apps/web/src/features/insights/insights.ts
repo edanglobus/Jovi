@@ -16,10 +16,17 @@ import {
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { pageState, type QueryView, type StatChange } from "../ui";
+import { pageState, type QueryView } from "../ui";
 
 // One locale for money and months until the web picks one per user.
 const LOCALE = "en-US";
+
+/** Against last month: good news is green, bad news red, no news gray. */
+export type StatChange = { text: string; news: "good" | "bad" | "none" };
+
+/** The color of the news in `@jovi/ui/web`; none for no news. */
+export const newsTone = (news: StatChange["news"] | undefined) =>
+  news === "good" || news === "bad" ? news : undefined;
 
 export interface InsightTile {
   key: keyof MonthNumbers;

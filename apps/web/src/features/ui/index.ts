@@ -80,13 +80,11 @@ export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";
-// Insights on web (B106): StatCard moved down from the dashboard.
-export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
-export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
+export { CELL_MAX_WIDTH, cardStyle, muted, oneLine, tableCard, text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";

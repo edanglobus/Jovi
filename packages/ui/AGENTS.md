@@ -96,15 +96,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                               |
-| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                               |
-| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                             |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                               |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                            |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                 |
+| Name            | Props                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`          |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                        |
+| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                        |
+| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                      |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default) |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                     |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                          |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
@@ -139,19 +139,24 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                      |
-| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                         |
-| `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                  |
-| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                          |
-| `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                       |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346) |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                              |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                        |
-| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                     |
-| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                           |
+| Name          | Props                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                 |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                    |
+| `StatStrip`   | `items` `{label, value, line?, lineTone?}[]`: numbers in one card, `lineTone` good \| bad (B346)                                                                          |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                     |
+| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                              |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad (B346) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                         |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                   |
+| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                                                |
+| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                                                      |
 
+- Charts (B440): `ChartCard` `title`, `line?`, `action?`, `children` (its `ChartCardHead` is also a
+  `DataTable`'s `header`); `BarList` `rows` `{id, label, line?, avatar?, value, size, href?, name?}[]`;
+  `ColumnChart` `columns` `{id, label, title, size, top, href?, name?}[]`. `size` is 0 to 1. Both take
+  `render` for the router's link. One bar is ink (the highest, or `top`), the rest `border/strong`, never
+  blue. `name` hides the words in a link, so `ChartLink` reads the value too (`aria-describedby`)
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
   the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off

@@ -97,6 +97,23 @@ for the router's link.
 - **Green only for good news, red only for bad**, on the change line and Difference, as today
 - The payroll total moves to the totals strip because a total must not look like a data row
 
+### Decisions while building part 2 (autopilot, small and reversible)
+
+- `Menu` gets optional `open`, `onOpenChange` ("Change date range" opens the month menu) and `align`; a
+  menu longer than the window scrolls (Compare has 24 months)
+- `GroupCard` gets an optional `line` under its title, for Compare's "This year" and "Last year"
+- `BarList`: only the highest bar is ink, the first on a tie, others the soft tone of `ColumnChart`
+- By technician's bar is the tech's revenue as a share of the highest tech's
+- "See jobs" is named "See jobs: Cash, November 2026", so the name holds the seen words (WCAG 2.5.3). The
+  bars keep "Open Cash jobs, November 2026"
+- `ChartCard`'s head is its own export, `ChartCardHead`, used as the payroll table's `header`
+- A linked bar's value is its link's description, as the link's name hides the words inside
+- More than 7 columns on a narrow card show every second label, the top one's always
+- A picked secondary `Button` (`aria-pressed`) is filled with `bg/selected` (Same month last year)
+- `DataTableText` and `StatStrip` values have their whole text as `title`, since they can be cut
+- Under 900 px the payroll total is one line: "Total: Jobs 1,300 · Revenue $79,280.00 · …"
+- `StatCard` had no user left, so it is removed with its test
+
 ## Permissions
 
 `balance.view_all` and `analytics.view_all` as today; the API decides. The page hides Settle up without

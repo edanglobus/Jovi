@@ -3,9 +3,8 @@
 // InsightsPanel (the page without hooks) with renderToString.
 // Assumed props on InsightsPanel: `breakdowns: MonthBreakdowns | undefined`,
 // `breakdownsView: "none" | "loading" | "error" | "ready"` and `onRetryBreakdowns`.
-// Assumed markup: the Highlights row has aria-label="Highlights"; a loading card has
-// data-skeleton="card"; a bar's title attribute is its amount; one-line texts are cut with CSS
-// (`white-space: nowrap`, `text-overflow: ellipsis`).
+// Assumed markup: the Highlights card's <h2> is its title; a loading card has
+// data-skeleton="card"; a bar's title attribute is its amount; one-line texts have `truncate`.
 import {
   DAY_HOURS,
   type MonthBreakdowns,
@@ -113,14 +112,24 @@ const props = (overrides: Partial<PanelProps> = {}): PanelProps => ({
   ...overrides,
 });
 
-/** The page's words in order, tags dropped. */
+/** The page's words in order, tags dropped, without the words only a screen reader gets. */
 const words = (html: string) =>
   html
+    .replace(/<(\w+)\b[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, " ")
     .replace(/<[^>]+>/g, " ")
     .replaceAll("&#x27;", "'")
     .replaceAll("&amp;", "&")
     .replace(/\s+/g, " ")
     .trim();
+
+const literal = (one: string) => one.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The card's <h2>, in any markup. */
+const hasHighlights = (html: string) => /<h2\b[^>]*>Highlights<\/h2>/.test(html);
+
+/** The classes of the element that holds exactly this text. */
+const classOf = (html: string, content: string) =>
+  new RegExp(`<[^>]*class="([^"]*)"[^>]*>${literal(content)}<`).exec(html)?.[1];
 
 const page = (overrides: Partial<PanelProps> = {}) =>
   renderToString(<InsightsPanel {...props(overrides)} />);
@@ -131,7 +140,7 @@ describe("this month highlights", () => {
 
     const text = words(html);
 
-    expect(html).toContain('aria-label="Highlights"');
+    expect(hasHighlights(html)).toBe(true);
     const lines = [
       "AC service call was 38% of profit",
       "$4,210 from 54 jobs",
@@ -152,7 +161,7 @@ describe("this month highlights", () => {
 
     const text = words(html);
 
-    expect(html).not.toContain('aria-label="Highlights"');
+    expect(hasHighlights(html)).toBe(false);
     expect(text).not.toContain("of profit");
     // The cards still show without highlights.
     expect(text).toContain("6-month revenue");
@@ -206,11 +215,7 @@ describe("this month cards", () => {
       }),
     });
 
-    const element = new RegExp(`<[^>]*style="([^"]*)"[^>]*>${long}<`).exec(html);
-
-    expect(element?.[1]).toMatch(/white-space:\s*nowrap/);
-    expect(element?.[1]).toMatch(/text-overflow:\s*ellipsis/);
-    expect(element?.[1]).toMatch(/overflow:\s*hidden/);
+    expect(classOf(html, long)).toMatch(/\btruncate\b/);
   });
 });
 
@@ -244,7 +249,7 @@ describe("this month breakdowns states", () => {
 
     // The same breakdowns show on a month with jobs.
     expect(words(page())).toContain("6-month revenue");
-    expect(html).not.toContain('aria-label="Highlights"');
+    expect(hasHighlights(html)).toBe(false);
     expect(text).not.toContain("6-month revenue");
     expect(text).not.toContain("Profit by job type");
     expect(text).not.toContain("By technician");
@@ -253,7 +258,7 @@ describe("this month breakdowns states", () => {
 
 // B247 (spec agent-os/specs/2026-12-18-2040-web-breakdown-cards): the four new cards after the
 // three B191 cards. Assumed: card titles "By payment method", "By lead source", "By weekday",
-// "By hour"; a row's name and amount each in their own element with the `oneLine` style.
+// "By hour"; a row's name and amount each in their own element with `truncate`.
 const DAY = (weekday: number, revenueCents: number, jobsDone: number) => ({
   weekday,
   jobsDone,
@@ -281,8 +286,6 @@ const fullMonth = (parts: Partial<MonthBreakdowns> = {}) =>
   });
 
 const NEW_CARDS = ["By payment method", "By lead source", "By weekday", "By hour"];
-
-const literal = (one: string) => one.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 describe("this month breakdown cards (B247)", () => {
   it('Given ready breakdowns, when This month shows, then after the three B191 cards come "By payment method", "By lead source", "By weekday" and "By hour" in that order', () => {
@@ -329,14 +332,8 @@ describe("this month breakdown cards (B247)", () => {
       }),
     });
 
-    const styleOf = (content: string) =>
-      new RegExp(`<[^>]*style="([^"]*)"[^>]*>${literal(content)}<`).exec(html)?.[1];
-
     for (const content of ["Cash · 100%", "$987,654,321", "Referral", "$123,456,789"]) {
-      const style = styleOf(content);
-      expect(style, content).toMatch(/white-space:\s*nowrap/);
-      expect(style, content).toMatch(/text-overflow:\s*ellipsis/);
-      expect(style, content).toMatch(/overflow:\s*hidden/);
+      expect(classOf(html, content), content).toMatch(/\btruncate\b/);
     }
   });
 

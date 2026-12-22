@@ -82,4 +82,13 @@ describe("@jovi/ui/web door", () => {
       expect(story, name).toContain(`title: "Web/${name}"`);
     }
   });
+
+  // Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (shape.md, Part 2).
+  it("Given @jovi/ui/web, then it exports ChartCard, BarList and ColumnChart, and each has a Web/<Name> story file next to it", () => {
+    for (const name of ["ChartCard", "BarList", "ColumnChart"]) {
+      expect(typeof (door as Record<string, unknown>)[name], name).toBe("function");
+      const story = readFileSync(join(here, `${name}.stories.tsx`), "utf8");
+      expect(story, name).toContain(`title: "Web/${name}"`);
+    }
+  });
 });

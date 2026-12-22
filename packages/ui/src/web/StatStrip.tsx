@@ -3,12 +3,15 @@
 
 import { cn } from "./cn";
 import { LINE_SHADOW } from "./layer";
+import { NEWS_TONES, type NewsTone } from "./news";
 
 export type StatStripItem = {
   label: string;
   value: string;
   /** A short line under the value. */
   line?: string;
+  /** Colors the line: good news green, bad news red. The words must say it too. */
+  lineTone?: NewsTone;
 };
 
 export type StatStripProps = { items: readonly StatStripItem[] };
@@ -26,11 +29,21 @@ export function StatStrip({ items }: StatStripProps) {
         {items.map((item) => (
           <div key={item.label} className="min-w-0">
             <dt className="m-0 text-body-small text-text-tertiary">{item.label}</dt>
-            <dd className="m-0 mt-0.5 text-heading-2 text-text-primary tabular-nums">
+            <dd
+              title={item.value}
+              className="m-0 mt-0.5 truncate text-heading-2 text-text-primary tabular-nums"
+            >
               {item.value}
             </dd>
             {item.line ? (
-              <dd className="m-0 text-body-small text-text-tertiary">{item.line}</dd>
+              <dd
+                className={cn(
+                  "m-0 text-body-small",
+                  item.lineTone ? NEWS_TONES[item.lineTone] : "text-text-tertiary",
+                )}
+              >
+                {item.line}
+              </dd>
             ) : null}
           </div>
         ))}
