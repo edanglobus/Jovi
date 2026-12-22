@@ -935,3 +935,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [agents] (#659) a third fix for the same auth race brought a new fault -> when a fix round finds an older fault, give it its own row and design it whole
 - 2026-12-22 [infra] a new GCS bucket lets every project viewer read its objects, so the plan identity of PRs could read backups -> for private data set the whole bucket policy (`google_storage_bucket_iam_policy`), not single members
 - 2026-12-22 [db] `platform.re_erase` keeps unused invites, texts of members who left and append-only reasons -> to empty a copy of all personal data also walk `audit.columns` where personal
+- 2026-12-22 [web] (#671) moving New job into the toolbar (#640) hid it behind the open side menu at 390 px, and no test or picture showed it -> look at a moved button at a narrow width too
+- 2026-12-22 [web] (#671) without Docker the web app still runs in a real browser -> run Vite, and use Playwright routes for `/config.json` and `/v1/*` plus a made-up Supabase session in `sessionStorage` (`sb-localhost-auth-token`)

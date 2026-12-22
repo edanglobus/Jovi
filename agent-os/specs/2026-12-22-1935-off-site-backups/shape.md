@@ -62,5 +62,5 @@ when it is older than 26 hours.
 
 ## Not here
 
-Alerts (B397, needs a new cloud right), a timed full restore into a new Supabase project (B398),
-a read-only database login for the jobs (B399), locking the retention (cannot be undone: Edan, on prod), a separate project for backups.
+Alerts (B403, needs a new cloud right), a timed full restore into a new Supabase project (B404),
+a read-only database login for the jobs (B405), locking the retention (cannot be undone: Edan, on prod), a separate project for backups.

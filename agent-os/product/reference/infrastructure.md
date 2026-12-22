@@ -71,7 +71,7 @@ Goal: a business never loses more than an hour of work, nor years of history.
    issue #189, B231), so everyone is erased in the monthly copy; erased customers are erased again
    after any restore (B230)
 6. Every daily and release backup is restored and checked before it is stored; monthly restore test of
-   dev's newest one in GitHub Actions; quarterly manual full restore with timing (B398)
+   dev's newest one in GitHub Actions; quarterly manual full restore with timing (B404)
 
 Prevention: migrations only via CI and PR, a check blocks DROP without explicit approval, no prod
 DB password on laptops, 2FA and two owners on Supabase, GCP and GitHub.

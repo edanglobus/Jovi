@@ -260,7 +260,7 @@ inside the backup (`platform.erased_customers`, `identity.erased_members`,
    your own login (`gcloud storage cp gs://<project>-backups/daily/<file> .`) and unpack it:
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
    Postgres copy to look at or to take lost rows from. The steps for a whole new Supabase project are
-   not practiced yet (B398). Files: `files/<yyyy-mm>/<bucket>/<path>@<changed at>`, put back
+   not practiced yet (B404). Files: `files/<yyyy-mm>/<bucket>/<path>@<changed at>`, put back
    without the `@...`
 3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
    database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
@@ -350,7 +350,7 @@ After a provider upgrade run, in both folders,
 
 ## Not yet in code (next steps)
 
-- Alert when a backup is missed (B397: the apply identity may not manage alerts yet)
+- Alert when a backup is missed (B403: the apply identity may not manage alerts yet)
 - Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC)
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it

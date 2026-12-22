@@ -54,4 +54,4 @@ Each line becomes one test with the same words.
 
 ## Out of scope
 
-- Alerts on a missed backup (B397); timed full restore into a new Supabase project (B398)
+- Alerts on a missed backup (B403); timed full restore into a new Supabase project (B404)
