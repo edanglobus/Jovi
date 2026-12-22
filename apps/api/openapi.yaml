@@ -2959,7 +2959,8 @@ paths:
       summary:
         Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a
         'you already have an account' email instead. The same answer either way. A new code replaces
-        the address's earlier ones
+        the address's earlier ones. With a password, its rules come first, so a refused one sends no
+        code
       tags:
         - identity
       security: []
@@ -2973,6 +2974,13 @@ paths:
                 email:
                   description: Trimmed and saved lower case
                   type: string
+                password:
+                  description:
+                    The password the account will get, only checked here, never kept. Older apps leave it
+                    out
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
               required:
                 - email
       responses:
@@ -3007,6 +3015,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "password_rejected: The password is under 10 or over 128 characters, or on the leaked
+            list. No code is sent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
             resend_too_soon: A code of this kind was asked for this address or name less than 30
@@ -3014,7 +3030,7 @@ paths:
 
 
             rate_limited: 5 sign up codes to this address or 20 from this IP in the last hour, or
-            the daily cap for everyone
+            the daily cap for everyone; or 20 leaked-password checks from this IP in 15 minutes
           content:
             application/json:
               schema:
@@ -3029,6 +3045,9 @@ paths:
           description: >-
             email_unavailable: The email could not be sent. The code still counts against the
             limits; ask again after 30 seconds
+
+
+            auth_unavailable: The leaked-password check could not be reached. No code is sent; retry
 
 
             database_busy: The database took too long. Nothing was saved; retry
