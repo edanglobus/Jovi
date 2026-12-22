@@ -22,6 +22,7 @@ export function SearchBox({
         gap: "var(--space-sm)",
         inlineSize: SEARCH_WIDTH,
         maxInlineSize: "100%",
+        boxSizing: "border-box",
         padding: "var(--space-sm) var(--space-md)",
         borderRadius: "var(--radius-md)",
         background: "var(--color-soft)",

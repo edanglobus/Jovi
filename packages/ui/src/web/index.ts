@@ -31,6 +31,7 @@ export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
+export { NavSheet, type NavSheetProps } from "./NavSheet";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Sidebar, type SidebarProps } from "./Sidebar";

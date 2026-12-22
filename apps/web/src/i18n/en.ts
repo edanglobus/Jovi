@@ -134,6 +134,9 @@ export const en = {
   "nav.settings": "Settings",
   "nav.collapse": "Collapse sidebar",
   "nav.expand": "Expand sidebar",
+  "nav.menu": "Menu",
+  "nav.openMenu": "Open menu",
+  "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
   "shell.logo": "jovi",
   // The logo's square shows the word's first letter (Logo takes it from the word).

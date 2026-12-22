@@ -18,7 +18,8 @@ export function NotificationsPanel({ id }: { id: string }) {
         insetBlockStart: "calc(100% + var(--space-sm))",
         insetInlineEnd: 0,
         zIndex: 10,
-        inlineSize: 380,
+        // 380, or a phone's width less the page's padding (B416).
+        inlineSize: "min(380px, calc(100vw - var(--space-lg) * 2))",
         maxBlockSize: "70vh",
         overflowY: "auto",
         borderRadius: "var(--radius-lg)",

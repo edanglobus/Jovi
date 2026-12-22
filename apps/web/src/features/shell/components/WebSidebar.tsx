@@ -22,6 +22,7 @@ export function WebSidebar({
   businesses,
   collapsed,
   onToggle,
+  inSheet = false,
   onItemPicked,
   onLogOut,
   sections = NAV_SECTIONS,
@@ -30,6 +31,8 @@ export function WebSidebar({
   businesses: BusinessActions;
   collapsed: boolean;
   onToggle: () => void;
+  /** In the phone's sheet (B415): the button closes the menu, it does not collapse it. */
+  inSheet?: boolean;
   onItemPicked?: () => void;
   /** Without it the account menu is left out. */
   onLogOut?: () => void;
@@ -55,7 +58,7 @@ export function WebSidebar({
       collapsed={collapsed}
       top={
         <>
-          <ShellTop collapsed={collapsed} onToggle={onToggle} />
+          <ShellTop collapsed={collapsed} onToggle={onToggle} inSheet={inSheet} />
           {business ? (
             <SidebarCard
               name={business.name}
@@ -111,8 +114,24 @@ function UserFooter({ collapsed, onLogOut }: { collapsed: boolean; onLogOut?: ()
 }
 
 /** The logo and the collapse button by it (icon only); collapsed, the button sits under it. */
-function ShellTop({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const toggle = (
+function ShellTop({
+  collapsed,
+  onToggle,
+  inSheet,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  inSheet: boolean;
+}) {
+  const toggle = inSheet ? (
+    <Button
+      variant="tertiary"
+      size="sm"
+      icon="x"
+      aria-label={t("nav.closeMenu")}
+      onClick={onToggle}
+    />
+  ) : (
     <Button
       variant="tertiary"
       size="sm"

@@ -24,7 +24,7 @@ No route, table, permission or auth change.
 - `PageHeader`: actions go under the title, not over it
 - `Drawer` footer and calendar toolbar wrap. The notifications panel is never wider than the screen
 - Form fields are 16 px: iPhone Safari zooms into the page on focus when they are smaller
-- The page's side padding is `space-lg`
+- The page's side padding is `space-lg`, and the browser's own 8 px frame around the page is gone
 
 ## Small choices (reversible, project instruction 8)
 
