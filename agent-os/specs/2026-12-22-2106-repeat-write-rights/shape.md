@@ -13,23 +13,23 @@ Rule: `agent-os/standards/api/http-contract.md` ("Money and once-only actions"),
 "Re-checks" is about a repeat. On every route the token gate runs first and
 `platform.claim_idempotency_key` checks live that the caller is a member.
 
-| Route                  | Stores                         | Re-checks the record or action live | In scope |
-| ---------------------- | ------------------------------ | ----------------------------------- | -------- |
-| `createEstimate`       | whole estimate, note           | no                                  | yes      |
-| `sendEstimate`         | whole estimate, note           | no                                  | yes      |
-| `reviseEstimate`       | whole estimate, note           | no                                  | yes      |
-| `decideEstimateByHand` | whole estimate, note (B385)    | no                                  | yes      |
-| `closeJob`             | job (address, notes) and money | no                                  | yes      |
-| `correctJobAmount`     | job, money, `correctionCents`  | no                                  | yes      |
-| `createInvoice`        | whole invoice, billTo, note    | yes, reads it again                 | code moves, same behavior |
-| `sendInvoice`          | same                           | yes                                 | same     |
-| `reviseInvoice`        | same                           | yes                                 | same     |
-| `payInvoice`           | same                           | yes                                 | same     |
-| `addJobType`           | the job type                   | no                                  | no: every member reads the catalog |
-| `closeSettlement`      | ids, cents, count, times       | no                                  | no: no customer details, the caller made it |
+| Route                  | Stores                         | Re-checks the record or action live | In scope                                        |
+| ---------------------- | ------------------------------ | ----------------------------------- | ----------------------------------------------- |
+| `createEstimate`       | whole estimate, note           | no                                  | yes                                             |
+| `sendEstimate`         | whole estimate, note           | no                                  | yes                                             |
+| `reviseEstimate`       | whole estimate, note           | no                                  | yes                                             |
+| `decideEstimateByHand` | whole estimate, note (B385)    | no                                  | yes                                             |
+| `closeJob`             | job (address, notes) and money | no                                  | yes                                             |
+| `correctJobAmount`     | job, money, `correctionCents`  | no                                  | yes                                             |
+| `createInvoice`        | whole invoice, billTo, note    | yes, reads it again                 | code moves, same behavior                       |
+| `sendInvoice`          | same                           | yes                                 | same                                            |
+| `reviseInvoice`        | same                           | yes                                 | same                                            |
+| `payInvoice`           | same                           | yes                                 | same                                            |
+| `addJobType`           | the job type                   | no                                  | no: every member reads the catalog              |
+| `closeSettlement`      | ids, cents, count, times       | no                                  | no: no customer details, the caller made it     |
 | `createFixRequest`     | job number, type, own note     | no                                  | no: the caller's own words, no customer details |
-| `handBackJob`          | `{}`                           | nothing to show (204)               | no       |
-| `sendFeedback`         | id and time                    | membership, live                    | no       |
+| `handBackJob`          | `{}`                           | nothing to show (204)               | no                                              |
+| `sendFeedback`         | id and time                    | membership, live                    | no                                              |
 
 `createJob` has no key: it is once-only by the job id.
 
