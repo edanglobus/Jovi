@@ -24737,8 +24737,8 @@ paths:
       operationId: sendInvoice
       summary:
         "Freeze a draft and send it: keeps the business and customer details as they are now, the
-        version it fixes becomes replaced, and an InvoiceSent event is saved. Nothing is emailed
-        yet"
+        version it fixes becomes replaced, and an InvoiceSent event is saved. The PDF is then made
+        and emailed to the customer in the background"
       tags:
         - documents
       security:
@@ -25797,6 +25797,462 @@ paths:
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/invoices/{invoiceId}/resend:
+    post:
+      operationId: resendInvoice
+      summary:
+        Email a sent or paid invoice again, with the same PDF, to the address it was sent to. For
+        another address make a new version
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Per business from 1001; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - paid
+                          - replaced
+                      estimateNumber:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The approved estimate its lines were copied from (E-<number>), or null
+                      from:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type:
+                              - string
+                              - "null"
+                          address:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  street:
+                                    type: string
+                                  unit:
+                                    description: Suite or unit, or null
+                                    type:
+                                      - string
+                                      - "null"
+                                  city:
+                                    type: string
+                                  region:
+                                    type: string
+                                    description: State or region
+                                  postalCode:
+                                    type: string
+                                    description: ZIP or postal code
+                                  country:
+                                    type: string
+                                    description: ISO 3166-1 alpha-2, such as US
+                                required:
+                                  - street
+                                  - unit
+                                  - city
+                                  - region
+                                  - postalCode
+                                  - country
+                                additionalProperties: false
+                              - type: "null"
+                        required:
+                          - name
+                          - phone
+                          - address
+                        additionalProperties: false
+                        description: "The business: live on a draft, as it was at the send after"
+                      billTo:
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description:
+                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
+                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                      sentTo:
+                        description: The email address it was sent to; only for people who see every job
+                        type:
+                          - string
+                          - "null"
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      paidAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When a person marked it paid
+                      paymentMethod:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - cash
+                              - card
+                              - check
+                              - zelle
+                              - venmo
+                          - type: "null"
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - estimateNumber
+                      - from
+                      - billTo
+                      - sentTo
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - paidAt
+                      - paymentMethod
+                    additionalProperties: false
+                required:
+                  - invoice
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price, or the job's customer was erased"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            invoice_draft: The invoice is a draft: send it first
+
+
+            invoice_replaced: A newer version was sent: resend that one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many resends by this caller"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/invoices/{invoiceId}/pdf:
+    get:
+      operationId: getInvoicePdf
+      summary:
+        A short-lived signed link to the PDF of a sent invoice, older versions too. A new link each
+        call
+      tags:
+        - documents
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                    description: Signed read link; never saved or logged
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                required:
+                  - url
+                  - expiresAt
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or no such invoice or job they can
+            price; the job's customer was erased; a tech's job closed more than TECH_CONTACT_HOURS
+            ago; or Storage refused the link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |-
+            invoice_draft: The invoice is a draft: it has no PDF
+
+            pdf_not_ready: The PDF is not saved yet. Try again in a moment, or resend the invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            storage_unavailable: Storage could not be reached, or is not set up here. Nothing was
+            signed; retry
           content:
             application/json:
               schema:

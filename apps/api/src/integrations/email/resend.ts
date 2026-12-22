@@ -40,6 +40,13 @@ export function createResendEmailSender({ apiKey, from, fetch }: ResendOptions):
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
           },
         }),
+        ...(message.attachments?.length && {
+          attachments: message.attachments.map((file) => ({
+            filename: file.fileName,
+            content_type: file.mimeType,
+            content: Buffer.from(file.bytes).toString("base64"),
+          })),
+        }),
       };
       const headers: Record<string, string> = {
         authorization: `Bearer ${apiKey}`,

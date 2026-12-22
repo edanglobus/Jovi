@@ -1,7 +1,8 @@
 // Invoices (light F16, B335): the bill for a job, with priced lines and a number per business. A
 // sent copy is frozen; a fix is a new version with the same number. Paid is marked by hand: no
-// card is charged and the ledger never changes here. Nothing is emailed yet.
-// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+// card is charged and the ledger never changes here. A sent invoice is
+// emailed to the customer as a PDF.
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email
 import { z } from "zod";
 import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
 import { businessAddressSchema } from "./identity";
@@ -176,7 +177,7 @@ export const sendInvoice = defineRoute({
   path: "/v1/invoices/{invoiceId}/send",
   tag: "documents",
   summary:
-    "Freeze a draft and send it: keeps the business and customer details as they are now, the version it fixes becomes replaced, and an InvoiceSent event is saved. Nothing is emailed yet",
+    "Freeze a draft and send it: keeps the business and customer details as they are now, the version it fixes becomes replaced, and an InvoiceSent event is saved. The PDF is then made and emailed to the customer in the background",
   access: "job.close",
   idempotent: true,
   params: invoiceParams,
@@ -252,7 +253,6 @@ export const payInvoice = defineRoute({
 /** How long a link to an invoice's PDF works. Short: the file holds the customer's address. */
 export const INVOICE_PDF_LINK_SECONDS = 60;
 
-// Not in invoiceRoutes yet: the drift test refuses a route the app does not serve (B410, red step).
 // Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 export const resendInvoice = defineRoute({
   id: "resendInvoice",
@@ -319,4 +319,6 @@ export const invoiceRoutes = [
   sendInvoice,
   reviseInvoice,
   payInvoice,
+  resendInvoice,
+  getInvoicePdf,
 ] as const;

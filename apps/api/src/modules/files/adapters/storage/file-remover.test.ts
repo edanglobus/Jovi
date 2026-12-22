@@ -31,24 +31,28 @@ const exportFile: StaleFile = {
   path: `${BUSINESS}/report-1.csv`,
   attachmentId: null,
   logoId: null,
+  invoiceId: null,
 };
 const importFile: StaleFile = {
   bucket: "imports",
   path: `${BUSINESS}/sheet-1.csv`,
   attachmentId: null,
   logoId: null,
+  invoiceId: null,
 };
 const deletedPhoto: StaleFile = {
   bucket: "job-media",
   path: `${BUSINESS}/${JOB}/${PHOTO}`,
   attachmentId: PHOTO,
   logoId: null,
+  invoiceId: null,
 };
 const orphanPhoto: StaleFile = {
   bucket: "job-media",
   path: `${BUSINESS}/${JOB}/0193b6a0-7c00-7000-8000-0000000000f2`,
   attachmentId: null,
   logoId: null,
+  invoiceId: null,
 };
 
 /**
@@ -165,6 +169,7 @@ describe("files.clean_storage item", () => {
       path: `${BUSINESS}/report-${n}.csv`,
       attachmentId: null,
       logoId: null,
+      invoiceId: null,
     }));
     const { run, removes } = setup(files);
 
@@ -218,6 +223,7 @@ describe("files.clean_storage item", () => {
       path: `${BUSINESS}/report-${n}.csv`,
       attachmentId: null,
       logoId: null,
+      invoiceId: null,
     }));
     const controller = new AbortController();
     const { run, removes } = setup(files, () => controller.abort());
@@ -235,18 +241,21 @@ describe("files.clean_storage item", () => {
       path: `${otherBusiness}/${JOB}/${PHOTO}`,
       attachmentId: PHOTO,
       logoId: null,
+      invoiceId: null,
     };
     const receipt: StaleFile = {
       bucket: "receipts",
       path: `${BUSINESS}/${JOB}/receipt-1`,
       attachmentId: null,
       logoId: null,
+      invoiceId: null,
     };
     const unknownBucket: StaleFile = {
       bucket: "avatars",
       path: `${BUSINESS}/me.png`,
       attachmentId: null,
       logoId: null,
+      invoiceId: null,
     };
     const { run, removes, stale, lines } = setup([foreign, receipt, unknownBucket, exportFile]);
 
@@ -266,6 +275,7 @@ describe("files.clean_storage item", () => {
       path: `${BUSINESS}/${JOB}/${receiptId}`,
       attachmentId: receiptId,
       logoId: null,
+      invoiceId: null,
     };
     const { run, removes, stale } = setup([deletedReceipt]);
 
@@ -289,6 +299,7 @@ describe("files.clean_storage item: logos (B318)", () => {
     path,
     attachmentId: null,
     logoId,
+    invoiceId: null,
   });
 
   /** Like fakeStaleFiles, with logo rows: a logo leaves once it is marked. */

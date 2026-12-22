@@ -131,7 +131,8 @@ Access `job.close`, own-job rule live in the definer function. Exported now, not
   erased (`sent_to` null after the send). It reads `storage.objects`, so a removed file is not
   answered again and one saved late is found the next night. The handler removes from `invoices`
   only the exact path `<business>/<invoice_id>.pdf`
-- `platform.queue_kinds`: `documents.email_invoice`, `job.close`
+- `documents.email_invoice` has no `platform.queue_kinds` row: only `send_invoice` and
+  `resend_invoice` add the item, never a caller through `platform.enqueue`
 
 ## Erase, retention, backup
 
@@ -152,6 +153,8 @@ only to queue handlers. Not covered: any other bucket, or reading with the key
 - The receipt is skipped when the invoice email was **asked for**, not delivered: at the close the
   email may still be on its way, and two bills are worse than one late one
 - An invoice sent after the receipt went out is still emailed (a person asked for it)
+- Signing a link and answering its failure was copied in `files` and `analytics`; `documents` would be
+  the third copy, so it moved to `platform/http/storage-link.ts` and `integrations/storage/signed.ts`
 - `?` for a missing character, not a second font: Hebrew and Arabic also need right-to-left layout
 
 ## References

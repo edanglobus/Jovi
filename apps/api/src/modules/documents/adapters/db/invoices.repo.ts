@@ -1,6 +1,8 @@
-// Postgres side of InvoicesRepo: the documents.* invoice functions (migration 20261222190000),
+// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000 and
+// 20261223070000),
 // with the Idempotency-Key claimed in the write's own transaction.
 import {
+  centsSchema,
   err,
   type Invoice,
   invoiceSchema,
@@ -11,11 +13,13 @@ import {
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
+import { INVOICES_BUCKET } from "../../application/invoice-file";
 import {
   type InvoiceChanges,
   type InvoiceRefusal,
   type InvoiceResult,
   type InvoicesRepo,
+  type InvoiceToEmailAnswer,
   invoiceRefusals,
   type OnceRequest,
 } from "../../application/ports";
@@ -100,10 +104,84 @@ const invoiceRow = z
 
 const dbAnswer = z.union([
   z.object({
-    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid"]),
+    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "resent"]),
     invoice: invoiceRow,
   }),
   z.object({ outcome: z.enum(invoiceRefusals) }),
+]);
+
+const pdfAnswer = z.union([
+  z.object({ outcome: z.literal("ready"), path: z.string() }),
+  z.object({ outcome: z.enum(invoiceRefusals) }),
+]);
+
+const toEmailAnswer = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("ready"),
+    invoice: z
+      .object({
+        number: z.int(),
+        replaced: z.boolean(),
+        issued_on: z.iso.date(),
+        sent_at: utcTime,
+        sent_to: z.string(),
+        business: z.object({
+          name: z.string(),
+          phone: z.string().nullable(),
+          address: z.object({
+            street: z.string(),
+            unit: z.string().nullish(),
+            city: z.string(),
+            region: z.string(),
+            postal_code: z.string(),
+            country: z.string(),
+          }),
+        }),
+        logo_id: z.uuid().nullable(),
+        customer_name: z.string().nullable(),
+        job_address: z.string().nullable(),
+        lines: z.array(
+          z
+            .object({
+              text: z.string(),
+              quantity: z.int(),
+              unit_cents: centsSchema,
+              total_cents: centsSchema,
+            })
+            .transform((l) => ({
+              text: l.text,
+              quantity: l.quantity,
+              unitCents: l.unit_cents,
+              totalCents: l.total_cents,
+            })),
+        ),
+        subtotal_cents: centsSchema,
+        tax_basis_points: z.int(),
+        tax_cents: centsSchema,
+        total_cents: centsSchema,
+        note: z.string().nullable(),
+        paid_with: z.enum(paymentMethods).nullable(),
+      })
+      .transform((i) => ({
+        number: i.number,
+        replaced: i.replaced,
+        issuedOn: i.issued_on,
+        sentAt: i.sent_at,
+        sentTo: i.sent_to,
+        business: i.business,
+        logoId: i.logo_id,
+        customerName: i.customer_name,
+        jobAddress: i.job_address,
+        lines: i.lines,
+        subtotalCents: i.subtotal_cents,
+        taxBasisPoints: i.tax_basis_points,
+        taxCents: i.tax_cents,
+        totalCents: i.total_cents,
+        note: i.note,
+        paidWith: i.paid_with,
+      })),
+  }),
+  z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "erased"]) }),
 ]);
 
 /** What a repeat needs of the first answer. */
@@ -188,5 +266,29 @@ export function createInvoicesRepo(db: Db): InvoicesRepo {
         invoiceId,
         paymentMethod,
       ]),
+    resend: (userId, { businessId, invoiceId }, once) =>
+      callOnce(userId, { businessId, ...once }, "documents.resend_invoice($1, $2)", [
+        businessId,
+        invoiceId,
+      ]),
+    pdf: (userId, { businessId, invoiceId }) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select documents.invoice_pdf($1, $2) as answer",
+          [businessId, invoiceId],
+        );
+        const answer = pdfAnswer.parse(row?.answer);
+        return "path" in answer
+          ? ok({ bucket: INVOICES_BUCKET, path: answer.path })
+          : err(answer.outcome);
+      }),
+    toEmail: ({ businessId, invoiceId }) =>
+      db.asSystem(async (query): Promise<InvoiceToEmailAnswer> => {
+        const [row] = await query<{ answer: unknown }>(
+          "select documents.invoice_to_email($1, $2) as answer",
+          [businessId, invoiceId],
+        );
+        return toEmailAnswer.parse(row?.answer);
+      }),
   };
 }

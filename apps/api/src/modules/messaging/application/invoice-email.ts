@@ -1,0 +1,59 @@
+// Invoice email (B410, product spec F16): the customer gets the invoice's PDF in the business's
+// name. Called by the documents queue handler; every value is the invoice's frozen copy.
+// Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+import { type Cents, formatMoney } from "@jovi/shared";
+import { composeCustomerEmail, type LogoUrl } from "./customer-email";
+import { escapeHtml } from "./html";
+import type { EmailPort, PostalAddress } from "./ports";
+
+export interface InvoiceEmail {
+  businessId: string;
+  /** One per send or resend: a retry carries the same key and body, so it sends once. */
+  emailId: string;
+  to: string;
+  business: { name: string; address: PostalAddress; logoId: string | null };
+  number: number;
+  totalCents: Cents;
+  /** As it was when the email was asked for. */
+  paid: boolean;
+  pdf: Uint8Array;
+}
+
+interface Deps {
+  email: EmailPort;
+  unsubscribeUrl: (businessId: string, email: string) => string;
+  logoUrl?: LogoUrl | undefined;
+}
+
+/** Throws the provider's failure; the caller decides whether to try again. */
+export const sendInvoiceEmail =
+  ({ email, unsubscribeUrl, logoUrl }: Deps) =>
+  async (invoice: InvoiceEmail): Promise<void> => {
+    const { business, number } = invoice;
+    const total = formatMoney(invoice.totalCents);
+    const lines = [
+      `Here is invoice ${number} from ${business.name}.`,
+      invoice.paid ? `${total} paid. Thank you.` : `Total ${total}, due on receipt.`,
+      "The PDF is attached.",
+    ];
+    const prepared = composeCustomerEmail(
+      { ...business, suppressed: false },
+      {
+        businessId: invoice.businessId,
+        to: invoice.to,
+        kind: "invoice",
+        subject: `Invoice ${number} from ${business.name}`,
+        text: lines.join("\n\n"),
+        html: lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(""),
+        idempotencyKey: `invoice-${invoice.emailId}`,
+        attachments: [
+          { fileName: `invoice-${number}.pdf`, bytes: invoice.pdf, mimeType: "application/pdf" },
+        ],
+      },
+      unsubscribeUrl,
+      logoUrl,
+    );
+    // Can't happen: a sent invoice always has its address, and an invoice is never suppressed.
+    if (prepared.outcome === "skipped") throw new Error(`invoice email: ${prepared.reason}`);
+    await email.send(prepared.message);
+  };
