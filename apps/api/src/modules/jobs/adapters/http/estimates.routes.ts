@@ -44,12 +44,13 @@ const refusals: Record<string, () => AppError> = {
   estimate_exists: () =>
     conflict("estimate_exists", "This job already has an estimate. Open it instead"),
   estimate_frozen: () =>
-    conflict("estimate_frozen", "Once sent, this estimate can't be changed. Make a new version"),
+    conflict("estimate_frozen", "Only a draft can be changed or sent. This estimate isn't one"),
   estimate_draft: () => conflict("estimate_draft", "This estimate is a draft: edit it instead"),
-  estimate_approved: () => conflict("estimate_approved", "The customer approved it already"),
+  estimate_approved: () =>
+    conflict("estimate_approved", "A version of this estimate is approved already"),
   not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
   already_decided: () =>
-    conflict("already_decided", "This estimate was decided already. Open it to see how"),
+    conflict("already_decided", "This estimate, or another version of it, was decided already"),
   estimate_replaced: () =>
     conflict("estimate_replaced", "A newer version took its place: decide that one"),
   total_changed: () =>

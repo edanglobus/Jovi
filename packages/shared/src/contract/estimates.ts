@@ -114,7 +114,7 @@ export const estimateSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
-  validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null while a draft"),
+  validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null if it was never sent"),
   decidedAt: z.iso.datetime().nullable().describe("When it was approved or declined"),
   decidedHow: z.enum(estimateDecidedHow).nullable().describe("null until it is decided"),
   decidedBy: z
@@ -278,7 +278,7 @@ export const reviseEstimate = defineRoute({
     notFound,
     jobClosed,
     { status: 409, code: "estimate_draft", when: "The estimate is a draft: edit it instead" },
-    { status: 409, code: "estimate_approved", when: "The customer approved it already" },
+    { status: 409, code: "estimate_approved", when: "This or another version is approved already" },
     { status: 409, code: "not_newest", when: "A newer version exists: revise that one" },
   ],
 });

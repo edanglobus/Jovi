@@ -84,7 +84,8 @@ own tap. After the save the API runs `deliverDue`, as `decideEstimate` does.
   their own job, gets 403. No new permission key: no role needs one without the other in V0
 - `how` is a short list, not free text: free text could hold customer details to erase
 - `totalCents` in the body: a tech may edit a draft while the owner is on the phone, and approval
-  can't be undone, so the owner approves only the price they see
+  can't be undone, so the owner approves only the price they see. Only the total is compared: a
+  changed line text with the same sum is not caught (a backlog row will cover it)
 - Expired may be decided by hand; the customer's link still can't
 - First decision wins: link and hand wait on the job's lock. The same decision again keeps the
   first who, when and how
