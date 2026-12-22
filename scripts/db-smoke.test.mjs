@@ -205,8 +205,8 @@ describe("db-migrate workflow", () => {
     "utf8",
   );
 
-  it("Given db-migrate.yml, when it is read, then it runs on push to develop and by hand from develop only, in the GitHub environment, one run per environment at a time", () => {
-    assert.match(workflow, /push:\n\s+branches: \[develop\]/);
+  it("Given db-migrate.yml, when it is read, then it runs in each deploy to dev and by hand, from develop only, in the GitHub environment, one run per environment at a time", () => {
+    assert.match(workflow, /workflow_call:/);
     assert.match(workflow, /workflow_dispatch:/);
     assert.match(workflow, /if: github\.ref == 'refs\/heads\/develop'/);
     assert.match(workflow, /environment: \$\{\{ inputs\.environment \|\| 'dev' \}\}/);
