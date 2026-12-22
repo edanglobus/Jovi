@@ -5,9 +5,10 @@ import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
 import { NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
-import { Banner, CONTENT_MAX_WIDTH, firstBusinessWith, NewJobOpener } from "../../ui";
+import { Banner, CONTENT_MAX_WIDTH, firstBusinessWith, NewJobOpener, PageToolbar } from "../../ui";
 import { usePhoneWindow } from "../hooks/use-narrow-window";
 import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
+import { useTabTitle } from "../hooks/use-tab-title";
 import { PhoneMenu } from "./PhoneMenu";
 import { WebSidebar } from "./WebSidebar";
 
@@ -32,7 +33,25 @@ export function AppShell({
   // Mounted only while open: its draft lives in the tab, not here.
   const [newJobOpen, setNewJobOpen] = useState(false);
   const openNewJob = useCallback(() => setNewJobOpen(true), []);
+  // How many page headers draw the toolbar now: none, and the shell gives it a line of its own.
+  const [headers, setHeaders] = useState(0);
+  const claim = useCallback(() => {
+    setHeaders((count) => count + 1);
+    return () => setHeaders((count) => count - 1);
+  }, []);
   const canCreate = firstBusinessWith(businesses, ["job.create"]) !== null;
+  useTabTitle(pathname);
+  // New job and the bell, on the page's title line (design v4 327:2679).
+  const toolbar = (
+    <>
+      {canCreate ? (
+        <Button size={phone ? "sm" : "md"} icon="plus" onClick={openNewJob}>
+          {t("newJob.open")}
+        </Button>
+      ) : null}
+      <NotificationsBell />
+    </>
+  );
   return (
     <div
       style={{
@@ -67,17 +86,16 @@ export function AppShell({
               <Banner type="error" title={t("logOut.failed")} body={t("logOut.failedBody")} />
             </div>
           ) : null}
-          {/* The toolbar at the content's top end: New job and the bell (design 303:1709). */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-end",
-              gap: "var(--space-sm)",
-              marginBlockEnd: "var(--space-md)",
-            }}
-          >
-            {phone ? (
+          {/* A phone has no room by the title: the toolbar is its own line, after the menu. */}
+          {phone || headers === 0 ? (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-sm)",
+                marginBlockEnd: "var(--space-md)",
+              }}
+            >
               <div
                 style={{
                   display: "flex",
@@ -86,18 +104,23 @@ export function AppShell({
                   marginInlineEnd: "auto",
                 }}
               >
-                <PhoneMenu pathname={pathname} businesses={businesses} onLogOut={account?.logOut} />
-                <AppLogo collapsed />
+                {phone ? (
+                  <>
+                    <PhoneMenu
+                      pathname={pathname}
+                      businesses={businesses}
+                      onLogOut={account?.logOut}
+                    />
+                    <AppLogo collapsed />
+                  </>
+                ) : null}
               </div>
-            ) : null}
-            {canCreate ? (
-              <Button size="sm" icon="plus" onClick={openNewJob}>
-                {t("newJob.open")}
-              </Button>
-            ) : null}
-            <NotificationsBell />
-          </div>
-          <NewJobOpener value={openNewJob}>{children}</NewJobOpener>
+              {toolbar}
+            </div>
+          ) : null}
+          <PageToolbar value={phone ? null : { toolbar, claim }}>
+            <NewJobOpener value={openNewJob}>{children}</NewJobOpener>
+          </PageToolbar>
         </div>
       </main>
       {newJobOpen ? (

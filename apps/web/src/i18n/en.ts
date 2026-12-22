@@ -145,6 +145,7 @@ export const en = {
   "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
   "shell.logo": PRODUCT_NAME,
+  "shell.tabTitle": "{page} · {app}",
   "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",

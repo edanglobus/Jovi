@@ -8,7 +8,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PageHeader } from "../ui";
 import { AppShell } from ".";
+import { NAV_SECTIONS } from "./nav";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -316,5 +318,58 @@ describe("shell permissions", () => {
     expect(words(nav())).not.toContain("Alpha Locks");
     expect(words(nav())).not.toContain("Owner");
     expect(avatars()).not.toContain("Alpha Locks");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0010-web-design-polish
+describe("design polish", () => {
+  const withHeader = async (pathname: string) => {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <AppShell pathname={pathname} businesses={{ [A]: OWNER_ALL } as never}>
+            <PageHeader title="Jobs" />
+          </AppShell>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+  };
+
+  it("Given a wide window, when a page shows, then New job and the bell are in the page's header, once", async () => {
+    await withHeader("/jobs");
+
+    const header = main()?.querySelector("header");
+    expect(buttonNamed(header, "New job")).toBeDefined();
+    expect(buttonNamed(header, "Notifications")).toBeDefined();
+    expect(main()?.querySelectorAll('[aria-label="Notifications"]').length).toBe(1);
+    expect(words(main()).split("New job").length).toBe(2);
+  });
+
+  it("Given a phone's window and a page with a header, then New job and the bell stay on the menu's line, once", async () => {
+    const wide = window.innerWidth;
+    window.innerWidth = 599;
+    await withHeader("/jobs");
+
+    const header = main()?.querySelector("header");
+    expect(buttonNamed(header, "New job")).toBeUndefined();
+    expect(buttonNamed(header, "Notifications")).toBeUndefined();
+    expect(main()?.querySelectorAll('[aria-label="Notifications"]').length).toBe(1);
+    window.innerWidth = wide;
+  });
+
+  it("Given a section or a page under it, then the browser tab says the section and the app; elsewhere the app alone", async () => {
+    await withHeader("/jobs");
+    expect(document.title).toBe("Jobs · Servlex");
+    await withHeader("/insights/history");
+    expect(document.title).toBe("Insights · Servlex");
+    await withHeader("/nope");
+    expect(document.title).toBe("Servlex");
+  });
+
+  it("Given the sidebar, then its logo is the app icon's picture and Jobs has the briefcase", async () => {
+    await withHeader("/");
+    expect(nav()?.querySelector('img[src="/app-mark.svg"]')).not.toBeNull();
+    expect(NAV_SECTIONS.find((one) => one.key === "jobs")?.icon).toBe("briefcase");
   });
 });
