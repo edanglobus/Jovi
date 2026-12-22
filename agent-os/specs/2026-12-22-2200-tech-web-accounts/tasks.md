@@ -7,4 +7,6 @@ Spec approved by: waiting for Edan
 - [ ] 2. Edan approves the plan
 - [ ] 3. B417: screens in Figma, Edan approves, sync to `design/`
 - [ ] 4. Set B418-B427 to `ready`; each row is one PR, tests first
-- [ ] 5. With B418: ADR 0023 accepted, update `apps/web/AGENTS.md`, `web/app.md`, `roadmap.md`, glossary
+- [ ] 5. With B418: ADR 0023 accepted, a "partly superseded by 0023" note on ADR 0016, update
+      `apps/web/AGENTS.md`, `web/app.md`, `roadmap.md`
+- [ ] 6. With B423: glossary row for Contractor or Employee (label only)

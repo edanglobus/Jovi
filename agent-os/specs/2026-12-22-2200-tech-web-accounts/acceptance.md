@@ -11,8 +11,10 @@ Each line becomes one test with the same words. Rows B417 (screens) to B427.
 - [ ] Given a person who owns A and is a tech in B, then the sidebar shows "My business" and "My
       work", and the owner pages show A only
 - [ ] Given a tech of two businesses, then the card says "You work with 2 businesses"
-- [ ] Given the business turns the tech off, when the token is next refreshed, then its jobs and pay
-      are gone and other businesses stay
+- [ ] Given the business turns the tech off, when any page asks the API again with the old token, then
+      that business's jobs and pay are refused or left out at once (membership is read live, ADR 0010)
+      and other businesses stay
+- [ ] Given the next token refresh, then that business is gone from the sidebar card too
 
 ## My work (B419)
 

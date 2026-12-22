@@ -2,6 +2,7 @@
 
 Status: proposed
 Date: 2026-12-22
+Supersedes part of: 0016 (the "owners only" line), once accepted
 
 ## Context
 

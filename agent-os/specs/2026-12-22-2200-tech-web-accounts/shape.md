@@ -53,7 +53,9 @@ Money is never added across businesses (ADR 0010). Every rule is already the API
   techs are), picked on the invite and changed in the member drawer
 - The tech sees the same word for themselves and the business by its name. No "employer" label: it
   is wrong for a contractor
-- It is a label only: no pay, permission or tax effect, and the code role stays `technician`
+- It is a label only: no pay, permission or tax effect, and the code role stays `technician`. The
+  glossary says a tech is never called "employee": that stays the rule for the role and the code, and
+  B423 adds a glossary row for this label as the one exception (Edan asked for such a word)
 
 ## Signing up and invites
 
