@@ -33,6 +33,12 @@ export function askErrorKey(result: AskCodeResult | { kind: "invalid" }): TextKe
   return null;
 }
 
+/** Where a failed reset's line belongs: under its field, else above the button. */
+export function finishErrorPlace(result: FinishResult): "code" | "password" | "form" {
+  if (result.kind === "wrong_code") return "code";
+  return result.kind === "password" ? "password" : "form";
+}
+
 /** A failed sign up or reset; "signed_in" has no line (the session store opens the tabs). */
 export function finishErrorKey(result: FinishResult): TextKey | null {
   switch (result.kind) {

@@ -6,26 +6,28 @@ Use **Jovi v3 / Color** for app screens. **Jovi / Color** is used by the web she
 
 ## Jovi v3 / Color
 
-| Name          | Value     | Use                                     |
-| ------------- | --------- | --------------------------------------- |
-| `bg`          | `#F7F7F9` | App background                          |
-| `surface`     | `#FFFFFF` | Cards, sheets, rows                     |
-| `label`       | `#111114` | Primary text                            |
-| `label2`      | `#5E5E66` | Secondary text, subtitles               |
-| `label3`      | `#62636E` | Hints, placeholders, captions           |
-| `sep`         | `#E3E3E8` | Dividers and borders                    |
-| `accent`      | `#2549CC` | Links, selection, charts. Use sparingly |
-| `accent-soft` | `#E7EDFD` | Selected backgrounds                    |
-| `ok`          | `#176C42` | Done, paid, positive change             |
-| `ok-soft`     | `#E5F4EA` | Success backgrounds                     |
-| `warn`        | `#855014` | Waiting, attention                      |
-| `warn-soft`   | `#FFF1DF` | Warning backgrounds                     |
-| `red`         | `#B12D29` | Destructive, errors, negative change    |
-| `red-soft`    | `#FBE9E7` | Error backgrounds                       |
-| `ink`         | `#111114` | Primary buttons, active chips           |
-| `warm`        | `#F7F6F3` | Ask Jovi screens background             |
-| `soft`        | `#EFEEEA` | Pressed and inactive fills              |
-| `glass`       | `#FFFFFF` | Glass sheets (use at 70-85% with blur)  |
+| Name              | Value     | Use                                     |
+| ----------------- | --------- | --------------------------------------- |
+| `bg`              | `#F7F7F9` | App background                          |
+| `surface`         | `#FFFFFF` | Cards, sheets, rows                     |
+| `label`           | `#111114` | Primary text                            |
+| `label2`          | `#5E5E66` | Secondary text, subtitles               |
+| `label3`          | `#62636E` | Hints, placeholders, captions           |
+| `sep`             | `#E3E3E8` | Dividers and borders                    |
+| `accent`          | `#2549CC` | Links, selection, charts. Use sparingly |
+| `accent-soft`     | `#E7EDFD` | Selected backgrounds                    |
+| `accent-fill`     | `#D1E0FF` | Main button (soft blue)                 |
+| `accent-fill-ink` | `#0040C1` | Text on the main button                 |
+| `ok`              | `#176C42` | Done, paid, positive change             |
+| `ok-soft`         | `#E5F4EA` | Success backgrounds                     |
+| `warn`            | `#855014` | Waiting, attention                      |
+| `warn-soft`       | `#FFF1DF` | Warning backgrounds                     |
+| `red`             | `#B12D29` | Destructive, errors, negative change    |
+| `red-soft`        | `#FBE9E7` | Error backgrounds                       |
+| `ink`             | `#111114` | Primary buttons, active chips           |
+| `warm`            | `#F7F6F3` | Ask Jovi screens background             |
+| `soft`            | `#EFEEEA` | Pressed and inactive fills              |
+| `glass`           | `#FFFFFF` | Glass sheets (use at 70-85% with blur)  |
 
 ## Jovi / Color (web shell, from the restructure)
 

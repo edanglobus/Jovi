@@ -11,7 +11,7 @@ export function SetUpBusinessPage({
 } = {}) {
   const setUp = useSetUp(onDone);
   return (
-    <AuthCard title={t("setUp.title")} logoInCard>
+    <AuthCard title={t("setUp.title")}>
       <p style={authStyles.subtitle}>{t("setUp.subtitle")}</p>
       <form
         style={authStyles.form}

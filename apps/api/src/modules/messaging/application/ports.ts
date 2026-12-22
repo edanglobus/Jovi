@@ -159,7 +159,7 @@ export type ReceiptFacts =
       timeZone: string;
       logoId: string | null;
     }
-  | { outcome: "skipped"; reason: "not_found" | "no_email" };
+  | { outcome: "skipped"; reason: "not_found" | "no_email" | "invoiced" };
 
 /** What the receipt page shows (B126). Names are full; the page shortens them. */
 export type ReceiptPageFacts =
@@ -268,6 +268,7 @@ export interface CustomerEmailMessage {
   replyTo?: string;
   unsubscribeUrl?: string;
   idempotencyKey?: string;
+  attachments?: { fileName: string; bytes: Uint8Array; mimeType: string }[];
 }
 
 /** Sends one email. Same shape as the email integration's EmailSender (boundaries, as above). */

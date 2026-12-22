@@ -4,6 +4,7 @@
 // in depth: only paths under the business's own folder in the cleaned buckets ever reach
 // `remove`, and a `receipts` file only with its deleted row (a deleted receipt's photo, Edan on
 // #406), and a `logos` file only at exactly `<business>/<logo>` of its ended logo row (B318),
+// and an `invoices` file only at exactly `<business>/<invoice>.pdf` of an erased invoice (B410),
 // whatever the database answers; anything else is skipped and counted.
 // Spec: agent-os/specs/2026-12-18-2311-storage-nightly-cleanup
 import type { Logger } from "../../../platform/logger";
@@ -19,6 +20,8 @@ const CLEANED = new Set(["exports", "imports", "job-media"]);
 const ROW_ONLY = new Set(["receipts"]);
 /** Logo files: only at the exact path of their own ended logo row (B318). */
 const LOGOS = "logos";
+/** Invoice PDFs: only at the exact path of their own invoice (B410). */
+const INVOICES = "invoices";
 
 const key = (file: StaleFile) => `${file.bucket}/${file.path}`;
 
@@ -60,11 +63,15 @@ export function cleanStorage(deps: {
     // Paths this run already removed: a batch with nothing new stops the loop, so a file Storage
     // keeps answering never spins the item until its time limit.
     const done = new Set<string>();
-    const own = (file: StaleFile) =>
-      file.bucket === LOGOS
-        ? file.logoId !== null && file.path === `${item.businessId}/${file.logoId}`
-        : (CLEANED.has(file.bucket) || (ROW_ONLY.has(file.bucket) && file.attachmentId !== null)) &&
-          file.path.startsWith(`${item.businessId}/`);
+    const own = (file: StaleFile) => {
+      if (file.bucket === LOGOS)
+        return file.logoId !== null && file.path === `${item.businessId}/${file.logoId}`;
+      if (file.bucket === INVOICES)
+        return file.invoiceId !== null && file.path === `${item.businessId}/${file.invoiceId}.pdf`;
+      const cleaned =
+        CLEANED.has(file.bucket) || (ROW_ONLY.has(file.bucket) && file.attachmentId !== null);
+      return cleaned && file.path.startsWith(`${item.businessId}/`);
+    };
     let skipped = 0;
     for (;;) {
       // Aborted (time limit or shutdown): throw, so the queue retries instead of marking done.

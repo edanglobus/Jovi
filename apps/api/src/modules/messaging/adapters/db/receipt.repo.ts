@@ -21,7 +21,10 @@ const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
     timeZone: z.string(),
     logoId,
   }),
-  z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "no_email"]) }),
+  z.object({
+    outcome: z.literal("skipped"),
+    reason: z.enum(["not_found", "no_email", "invoiced"]),
+  }),
 ]);
 
 const pageBusiness = z.object({ name: z.string(), phone: z.string().nullable() });

@@ -1,9 +1,8 @@
 // Supabase Storage adapter of the storage port (B170). Signs with the caller's own access token
 // and the publishable key, so Storage RLS checks each link live; no secret key here. The remover
-// (nightly cleanup only, B174), the logo reader (`logos` only, B318) and the writer (export
-// queue handler only, `exports` bucket only, B173, approved on #515) are separate adapters with
-// the secret key. Tokens, keys, paths and
-// signed urls never go in a log or error: only the step and status do.
+// (nightly cleanup only, B174), the logo reader (`logos` only, B318) and the writer (queue
+// handlers only, buckets `exports` B173 and `invoices` B410) are separate adapters with the secret
+// key. Tokens, keys, paths and signed urls never go in a log or error: only the step and status do.
 import { z } from "zod";
 import {
   type FileStorage,
@@ -129,18 +128,18 @@ export function createSupabaseStorageRemover(deps: SupabaseSecretKeyDeps): Stora
   };
 }
 
-/** The one bucket the writer may save to (ADR 0015, approved on #515). */
-const WRITER_BUCKET = "exports";
+/** The buckets the writer may save to (ADR 0015, approved on #515 and #667). */
+const WRITER_BUCKETS = new Set(["exports", "invoices"]);
 
 /**
- * Saves built files with the secret key. Given only to the export queue handler (B173, ADR 0015:
- * approved by Edan on #515). Any bucket but `exports` is refused before a call is made.
+ * Saves built files with the secret key. Given only to queue handlers: exports (B173) and invoice
+ * PDFs (B410), ADR 0015. Any other bucket is refused before a call is made.
  */
 export function createSupabaseStorageWriter(deps: SupabaseSecretKeyDeps): StorageWriter {
   const storageUrl = `${deps.url}/storage/v1`;
   return {
     async put({ bucket, path, bytes, mimeType, signal }): Promise<void> {
-      if (bucket !== WRITER_BUCKET) throw new StorageRefused("put");
+      if (!WRITER_BUCKETS.has(bucket)) throw new StorageRefused("put");
       const key = deps.secretKey;
       if (!key?.startsWith("sb_secret_")) throw new StorageUnavailable("put");
       await answerOf("put", () =>

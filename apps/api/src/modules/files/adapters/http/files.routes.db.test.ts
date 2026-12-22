@@ -678,7 +678,7 @@ const readBuckets = () =>
   >`
     select id, public, file_size_limit::bigint::int as file_size_limit, allowed_mime_types
       from storage.buckets
-     where id in ('job-media', 'receipts', 'exports', 'imports', 'logos')
+     where id in ('job-media', 'receipts', 'exports', 'imports', 'logos', 'invoices')
      order by id`;
 
 describe("storage buckets", () => {

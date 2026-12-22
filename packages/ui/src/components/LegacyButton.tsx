@@ -1,8 +1,9 @@
 // The v3 button of today's screens: B351-B354 move them to Button, B355 deletes it.
 // Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary (black) is the one
-// main action per screen, Accent for positive confirms, Tinted for second actions, Ghost for
-// links, Destructive for cancel and delete. Outline (surface, hairline border, ink text) opens a
-// second screen, as Owner job's Edit job (B311, design 252:8929). Large buttons fill the width.
+// main action per screen, Accent (soft blue) for positive confirms, Tinted (white, hairline) for
+// second actions, Ghost for links, Destructive for cancel and delete. Outline (surface, hairline
+// border, ink text) opens a second screen, as Owner job's Edit job (B311, design 252:8929). Large
+// buttons fill the width.
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
 
@@ -29,8 +30,8 @@ export interface LegacyButtonProps {
 
 const fill: Record<LegacyButtonVariant, { background: string; text: string; border?: string }> = {
   primary: { background: colors.ink, text: colors.surface },
-  accent: { background: colors.accent, text: colors.surface },
-  tinted: { background: colors.accentSoft, text: colors.accent },
+  accent: { background: colors.accentFill, text: colors.accentFillInk },
+  tinted: { background: colors.surface, text: colors.accent, border: colors.separator },
   ghost: { background: "transparent", text: colors.accent },
   destructive: { background: colors.dangerSoft, text: colors.danger },
   outline: { background: colors.surface, text: colors.ink, border: colors.separator },

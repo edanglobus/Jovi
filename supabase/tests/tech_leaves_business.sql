@@ -9,6 +9,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(30);
+-- Signals run at commit (B420); this test is one transaction, so they run at once here.
+set constraints all immediate;
 
 -- Ids: everything ends in 000116xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles
 -- 0003xx, customers and job types 0004xx, memberships 0005xx.

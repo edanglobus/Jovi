@@ -29,8 +29,8 @@ export interface StorageRemover {
 }
 
 /**
- * Saves a file the API built with the server's secret key (B173): only the export queue
- * handler gets it, never the routes (ADR 0015). Same path again replaces the file.
+ * Saves a file the API built with the server's secret key: only the queue handlers of exports
+ * (B173) and invoice PDFs (B410) get it, never the routes (ADR 0015). Same path again replaces the file.
  */
 export interface StorageWriter {
   put(input: {

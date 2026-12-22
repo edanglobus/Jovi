@@ -18,6 +18,7 @@ import {
 export type { FakeFileStorage, FakeLogoReader, FakeStorageCall } from "./fake";
 export type { FileStorage, LogoReader, SignedLink, StorageRemover, StorageWriter } from "./port";
 export { StorageRefused, StorageUnavailable } from "./port";
+export { type Signed, signed } from "./signed";
 export {
   createFakeFileStorage,
   createFakeLogoReader,
@@ -70,8 +71,8 @@ export function createStorageRemover(
 }
 
 /**
- * The writer with the secret key, for the export queue handler only (B173, ADR 0015); never
- * give it to request-path code. Same provider choice as createFileStorage.
+ * The writer with the secret key, for the queue handlers that save a built file only (exports
+ * B173, invoice PDFs B410, ADR 0015); never give it to request-path code. Same provider choice as createFileStorage.
  */
 export function createStorageWriter(
   config: Config,

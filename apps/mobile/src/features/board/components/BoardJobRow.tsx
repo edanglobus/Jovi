@@ -61,15 +61,10 @@ export function BoardJobRow({
   }
   const words = detail(job, kind, timeZone, unavailableIds);
   const inside = (
-    <>
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>{job.jobType.name}</Text>
-        <Text style={styles.muted}>{words}</Text>
-      </View>
-      {kind === "inProgress" ? (
-        <Text style={styles.time}>{elapsedText(job.since, now)}</Text>
-      ) : null}
-    </>
+    <View style={styles.rowText}>
+      <Text style={styles.rowTitle}>{job.jobType.name}</Text>
+      <Text style={styles.muted}>{words}</Text>
+    </View>
   );
   if (!onPress) return <View style={styles.row}>{inside}</View>;
   return (
@@ -114,6 +109,5 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, gap: space.xs },
   rowTitle: { ...textStyles.headline, color: colors.ink },
-  time: { ...textStyles.headline, color: colors.ink },
   muted: { ...textStyles.callout, color: colors.inkMuted },
 });

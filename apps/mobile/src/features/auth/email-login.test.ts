@@ -11,7 +11,7 @@ import { t } from "../../i18n";
 import { createDeviceId } from "./device-id";
 import type { DeviceStorage } from "./device-storage";
 import { createEmailLoginDraft } from "./email-login-draft";
-import { askErrorKey, fieldErrorKeys, finishErrorKey } from "./email-login-text";
+import { askErrorKey, fieldErrorKeys, finishErrorKey, finishErrorPlace } from "./email-login-text";
 import { createLogInForm } from "./log-in-form";
 
 const details = {
@@ -39,6 +39,13 @@ describe("Create account and Email code words (B132)", () => {
         password: "Use at least 10 characters.",
       },
     );
+  });
+
+  it("Given a failed reset, when its line shows, then it sits under the field it is about", () => {
+    expect(finishErrorPlace({ kind: "wrong_code" })).toBe("code");
+    expect(finishErrorPlace({ kind: "password", problem: "leaked" })).toBe("password");
+    expect(finishErrorPlace({ kind: "limited" })).toBe("form");
+    expect(finishErrorPlace({ kind: "failed" })).toBe("form");
   });
 
   it("Given each failed step, when the screen shows it, then the line never says whether the email has an account", () => {

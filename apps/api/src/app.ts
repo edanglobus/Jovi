@@ -5,6 +5,7 @@ import { createSessionMinter, type SessionMinter } from "./integrations/auth-ses
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
 import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
 import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
+import { createFakePdfWriter, type PdfWriter } from "./integrations/pdf";
 import {
   createFakePushReceipts,
   createFakePushSender,
@@ -42,7 +43,11 @@ import {
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
-import { createDocumentsModule, mountInvoiceRoutes } from "./modules/documents";
+import {
+  createDocumentsModule,
+  documentsQueueHandlers,
+  mountInvoiceRoutes,
+} from "./modules/documents";
 import {
   createFilesModule,
   createStorageCleanup,
@@ -116,6 +121,8 @@ export interface AppDeps {
   sms?: SmsProvider;
   /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
   spreadsheet?: SpreadsheetWriter;
+  /** Not set: the fake keeps documents in memory (server.ts passes the real writer). */
+  pdf?: PdfWriter;
   /** Not set: the fake signs links (server.ts picks the adapter from config). */
   storage?: FileStorage;
   /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
@@ -125,7 +132,7 @@ export interface AppDeps {
    * passes the secret-key reader (B318); only the files module gets it.
    */
   logoReader?: LogoReader;
-  /** Not set: the fake. The secret-key writer, given only to the export queue handler (B173). */
+  /** Not set: the fake. The secret-key writer, given only to the queue handlers (B173, B410). */
   storageWriter?: StorageWriter;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
   maps?: MapsProvider;
@@ -163,7 +170,8 @@ export interface AppDeps {
 
 /**
  * Vendor ports refuse a call inside a transaction (B175): it would hold a pooled connection
- * while waiting on the network. Not set: the fakes. Spreadsheet writing is local, not wrapped.
+ * while waiting on the network. Not set: the fakes. Spreadsheet and PDF writing are local,
+ * not wrapped.
  */
 function vendorPorts(deps: AppDeps, db: Db) {
   return {
@@ -339,7 +347,8 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
-  mountInvoiceRoutes(app, createDocumentsModule({ db, outbox }));
+  const documents = createDocumentsModule({ db, outbox, rateLimits });
+  mountInvoiceRoutes(app, documents, { storage });
   // Last, so every API route above matches first (ADR 0021).
   deps.web?.mount(app);
 
@@ -349,6 +358,13 @@ export function createApp(deps: AppDeps) {
     handlers: [
       ...messagingQueueHandlers(messaging),
       ...analyticsQueueHandlers(analytics, { writer: storageWriter, logger: deps.logger }),
+      ...documentsQueueHandlers(documents, {
+        pdf: deps.pdf ?? createFakePdfWriter(),
+        writer: storageWriter,
+        sendInvoiceEmail: messaging.sendInvoiceEmail,
+        logger: deps.logger,
+        errorReporter: deps.errorReporter,
+      }),
       createStorageCleanup({ db, remover: storageRemover, logger: deps.logger }),
     ],
     logger: deps.logger,
