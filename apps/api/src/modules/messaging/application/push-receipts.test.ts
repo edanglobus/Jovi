@@ -309,7 +309,7 @@ describe("read push receipts handler", () => {
     );
   });
 
-  it("Given getReceipts answers 401 or 403, 429 or 5xx, an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays", async () => {
+  it("Given getReceipts answers 401 or 403, any other status (400, 413, 422, 429, 5xx), an `errors` list or a bad answer, or the network fails or times out, when the item runs, then it throws (`not_allowed` or `unavailable`) so the queue retries, and every ticket stays", async () => {
     // The reader throws PushSendFailed (not_allowed or unavailable): expo-receipts.test.ts.
     const readError = new Error("Push provider answered 503");
     const { runItem, settles, dbCalls, workerLines } = setup({

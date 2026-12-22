@@ -585,8 +585,10 @@ select results_eq(
 
 select results_eq(
   $$select (select count(*)::int > 0 from dani_audit),
+           -- Clock times go first: a timestamp at 05:38:42.58 matched '42\.5' and failed CI.
            (select count(*)::int from erase_audit l
-             where concat(l.before::text, ' ', l.after::text) ~* any (array[
+             where regexp_replace(concat(l.before::text, ' ', l.after::text),
+                     '[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?', '', 'g') ~* any (array[
                '41\.12', '73\.65', '42\.5', '43\.5', '40\.66', 'fake-232',
                'Dani', 'Sam', 'Tess', 'Lena', 'Vic"', 'Rex',
                '555232', '\.k"', 'b232@example', 'argon2', 'secret note']))$$,
