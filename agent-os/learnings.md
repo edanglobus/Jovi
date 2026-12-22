@@ -995,6 +995,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [web] the browser's 8 px body margin made every `100vh` page scroll 16 px, unseen for weeks -> `styles/base.css` zeroes it; check `scrollHeight` against the window in a real browser, not only `scrollWidth` (B449)
 - 2026-12-22 [design] Figma exports a node clipped by its parent and on the page's gray -> clone it to the page, export, delete the clone, then cut the corners clear (B449)
 - 2026-12-22 [ui] an app class from `className` on a door component makes no CSS unless some `src/web` file holds the same word -> give the component a prop (`align`) (B449)
+- 2026-12-22 [mobile] `aria-live` and `role="alert"` say nothing on an iPhone -> `useAnnounce(line)` in `packages/ui` reads an error out there; `Input` and `FormNote` already call it (B450)
 - 2026-12-22 [api] one cap per address shared by all code purposes let a stranger's resets block a person's delete code -> count a limit that a stranger can fill per purpose, keep only the IP and day caps shared
 - 2026-12-22 [testing] a red test at a module root or named after no source file (`dist.db.test.ts`) fails `check-structure`, and one in `application/` that uses integrations fails `boundaries` -> put it in `adapters/<kind>/` next to its source file
 - 2026-12-22 [git] a merge commit also runs the typecheck hook on the working tree, so red tests block it -> stage the merge, build to green, then commit the merge first

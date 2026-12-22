@@ -14,6 +14,7 @@ build it."). "Decisions" in `shape.md` are Claude's.
 - [x] 5. Look at it in a real browser at the sizes in `acceptance.md`
 - [x] 6. Both `AGENTS.md`, `pnpm verify` green, retro, PR
 
-## Part 2: phone (B450, next PR)
+## Part 2: phone (B450)
 
-- [ ] 7. Acceptance lines, failing tests, build, PR
+- [x] 7. Acceptance lines, failing tests, build, PR
+- [ ] 8. Try it on a real phone (the "By hand" line)

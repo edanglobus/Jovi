@@ -1,9 +1,9 @@
 import { codeDigits, formatUsPhone, type PhoneE164, toUsPhone } from "@jovi/shared";
-import { LegacyButton as Button, CodeBoxes, colors, space, textStyles } from "@jovi/ui";
+import { Button, TextLink } from "@jovi/ui";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
+import { CodeStep } from "../components/form-parts";
 import { useSmsCode } from "../hooks/use-sms-code";
 
 /** Design: onboarding-and-login-sms-code-default.png */
@@ -28,55 +28,30 @@ function SmsCode({
 }) {
   const code = useSmsCode(phone, sentAt);
   return (
-    <AuthScreen>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("auth.code.title")}
-        </Text>
-        <Text style={styles.body}>
-          {t("auth.code.sentTo", { phone: formatUsPhone(phone) })}
-          <Text accessibilityRole="link" style={styles.link} onPress={onEdit}>
-            {t("auth.code.edit")}
-          </Text>
-        </Text>
-      </View>
-      <View style={styles.boxes}>
-        <CodeBoxes
-          digits={code.digits}
-          onChange={(typed) => void code.change(typed)}
-          hasError={code.error !== null}
-          editable={!code.verifying}
-          accessibilityLabel={t("auth.code.label")}
-        />
-        {code.error ? (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>
-            {code.error}
-          </Text>
-        ) : null}
-      </View>
-      {code.wait ? (
-        <Text style={styles.body}>{t("auth.code.resendIn", { time: code.wait })}</Text>
-      ) : (
-        <Text accessibilityRole="button" style={styles.link} onPress={() => void code.resend()}>
-          {t("auth.code.resend")}
-        </Text>
-      )}
+    <AuthScreen
+      title={t("auth.code.title")}
+      subtitle={t("auth.code.sentTo", { phone: formatUsPhone(phone) })}
+      subtitleEnd={
+        <TextLink role="link" onPress={onEdit}>
+          {t("auth.code.edit")}
+        </TextLink>
+      }
+    >
+      <CodeStep
+        digits={code.digits}
+        onChange={(typed) => void code.change(typed)}
+        error={code.error}
+        busy={code.verifying}
+        resendIn={code.wait ? t("auth.code.resendIn", { time: code.wait }) : null}
+        onResend={() => void code.resend()}
+      />
       <Button
-        variant="accent"
-        label={t("auth.code.verify")}
         loading={code.verifying}
         disabled={!codeDigits(code.digits).complete}
         onPress={() => void code.verify()}
-      />
+      >
+        {t("auth.code.verify")}
+      </Button>
     </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  copy: { gap: space.sm },
-  title: { ...textStyles.title1, color: colors.ink },
-  body: { ...textStyles.callout, color: colors.inkMuted },
-  link: { ...textStyles.callout, color: colors.accent },
-  boxes: { gap: space.sm },
-  error: { ...textStyles.footnote, color: colors.danger },
-});

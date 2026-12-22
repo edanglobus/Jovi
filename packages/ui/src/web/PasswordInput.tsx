@@ -21,6 +21,7 @@ export function PasswordInput({ showLabel, hideLabel, id, ...props }: PasswordIn
     form?.addEventListener("submit", hide);
     return () => form?.removeEventListener("submit", hide);
   }, [inputId]);
+  const word = shown ? hideLabel : showLabel;
   return (
     <Input
       autoCapitalize="none"
@@ -29,8 +30,12 @@ export function PasswordInput({ showLabel, hideLabel, id, ...props }: PasswordIn
       id={inputId}
       type={shown ? "text" : "password"}
       end={
-        <TextLink aria-controls={inputId} onClick={() => setShown(!shown)}>
-          {shown ? hideLabel : showLabel}
+        <TextLink
+          aria-controls={inputId}
+          aria-describedby={`${inputId}-label`}
+          onClick={() => setShown(!shown)}
+        >
+          {word}
         </TextLink>
       }
     />

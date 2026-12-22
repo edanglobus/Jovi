@@ -1,5 +1,4 @@
-import { LegacyButton as Button, colors, space, TextField, textStyles } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Button, FormNote, TextField } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { usePhoneNumber } from "../hooks/use-phone-number";
@@ -8,13 +7,7 @@ import { usePhoneNumber } from "../hooks/use-phone-number";
 export function PhoneNumberScreen() {
   const phone = usePhoneNumber();
   return (
-    <AuthScreen>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("auth.phone.title")}
-        </Text>
-        <Text style={styles.body}>{t("auth.phone.body")}</Text>
-      </View>
+    <AuthScreen title={t("auth.phone.title")} subtitle={t("auth.phone.body")}>
       <TextField
         label={t("auth.phone.label")}
         prefix="+1"
@@ -29,20 +22,10 @@ export function PhoneNumberScreen() {
         returnKeyType="send"
         onSubmitEditing={() => void phone.submit()}
       />
-      <Button
-        variant="accent"
-        label={t("auth.phone.send")}
-        loading={phone.sending}
-        onPress={() => void phone.submit()}
-      />
-      <Text style={styles.note}>{t("auth.phone.rates")}</Text>
+      <Button loading={phone.sending} onPress={() => void phone.submit()}>
+        {t("auth.phone.send")}
+      </Button>
+      <FormNote>{t("auth.phone.rates")}</FormNote>
     </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  copy: { gap: space.sm },
-  title: { ...textStyles.title1, color: colors.ink },
-  body: { ...textStyles.body, color: colors.inkMuted },
-  note: { ...textStyles.footnote, color: colors.inkMuted },
-});

@@ -153,7 +153,7 @@ describe("Welcome and the flag (B44)", () => {
 
     const buttons = welcomeButtons(config);
 
-    expect(buttons.map((b) => [b.label, b.variant])).toEqual([["Create account", "accent"]]);
+    expect(buttons.map((b) => [b.label, b.variant])).toEqual([["Create account", "primary"]]);
   });
 
   it('Given `passwordLogin` is on, when Welcome shows, then "Log in" is the main button and "Create account" the second', () => {
@@ -162,8 +162,8 @@ describe("Welcome and the flag (B44)", () => {
     const buttons = welcomeButtons(config);
 
     expect(buttons.map((b) => [b.label, b.variant])).toEqual([
-      ["Log in", "accent"],
-      ["Create account", "tinted"],
+      ["Log in", "primary"],
+      ["Create account", "secondary"],
     ]);
   });
 
@@ -235,7 +235,7 @@ describe("Log in (B44)", () => {
     expect(form.view().message).toBeNull();
   });
 
-  it('Given a wrong password, an unknown name or a locked name, when the answer is `login_failed`, then both fields are marked and the same one message "Those details don\'t match." shows', async () => {
+  it('Given a wrong password, an unknown name or a locked name, when the answer is `login_failed`, then both fields are marked and the same one message "That didn\'t work. Check what you typed and try again." shows', async () => {
     const shown = [];
 
     for (const name of ["dani@example.com", "nobody@example.com", "locked.name"]) {
@@ -248,7 +248,10 @@ describe("Log in (B44)", () => {
     }
 
     expect(shown).toEqual(
-      Array(3).fill({ message: "Those details don't match.", marked: [true, true] }),
+      Array(3).fill({
+        message: "That didn't work. Check what you typed and try again.",
+        marked: [true, true],
+      }),
     );
   });
 
@@ -282,7 +285,7 @@ describe("Log in (B44)", () => {
       await typeAndLogIn(form, "dani@example.com");
 
       expect(form.view().message ?? "").toMatch(/try again/i);
-      expect(form.view().message).not.toBe("Those details don't match.");
+      expect(form.view().message).not.toBe("That didn't work. Check what you typed and try again.");
       expect(form.view().fields.map((f) => f.value)).toEqual(["dani@example.com", PASSWORD]);
     }
   });

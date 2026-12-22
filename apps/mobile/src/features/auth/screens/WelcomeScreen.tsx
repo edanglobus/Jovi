@@ -1,70 +1,29 @@
-import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
+import { Button, Logo, WelcomePage } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
-import { AuthScreen } from "../components/AuthScreen";
-import { authSizes } from "../components/sizes";
+import { appMark, appToday } from "../components/pictures";
 import { welcomeButtons } from "../welcome";
 
-const mark = require("../../../../assets/app-mark.png");
-
-/** Design: new-log-in-without-phone-code/log-in-welcome-no-phone-code.png (B132, B44) */
+/** Design: design/v4/login/phone-welcome.png (B450, B132, B44) */
 export function WelcomeScreen() {
   const router = useRouter();
-  const buttons = welcomeButtons(config);
   return (
-    <AuthScreen back={false}>
-      <View style={styles.brand}>
-        <Image source={mark} style={styles.mark} accessibilityIgnoresInvertColors />
-        <Text style={styles.wordmark}>{t("app.name").toLowerCase()}</Text>
-      </View>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("auth.welcome.title")}
-        </Text>
-        <Text style={styles.body}>{t("auth.welcome.body")}</Text>
-      </View>
-      <View style={styles.actions}>
-        {/* No phone code in V0 (B132). Log in leads when the flag is on (B44). */}
-        {buttons.map((button) => (
-          <Button
-            key={button.href}
-            variant={button.variant}
-            label={button.label}
-            onPress={() => router.push(button.href)}
-          />
-        ))}
-      </View>
-      <View style={styles.footer}>
-        <Text style={styles.terms}>{t("auth.welcome.terms")}</Text>
-      </View>
-    </AuthScreen>
+    <WelcomePage
+      logo={<Logo label={t("app.name").toLowerCase()} mark={appMark} />}
+      picture={appToday}
+      title={t("auth.welcome.title")}
+      subtitle={t("auth.welcome.body")}
+      note={t("auth.welcome.terms")}
+      insets={useSafeAreaInsets()}
+    >
+      {/* No phone code in V0 (B132). Log in leads when the flag is on (B44). */}
+      {welcomeButtons(config).map((button) => (
+        <Button key={button.href} variant={button.variant} onPress={() => router.push(button.href)}>
+          {button.label}
+        </Button>
+      ))}
+    </WelcomePage>
   );
 }
-
-const styles = StyleSheet.create({
-  brand: { flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xxxl },
-  mark: {
-    width: authSizes.welcomeMark,
-    height: authSizes.welcomeMark,
-    borderRadius: authSizes.welcomeMarkRadius,
-  },
-  wordmark: { ...textStyles.title1, color: colors.ink },
-  copy: { gap: space.lg, paddingTop: space.xxxl },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  body: { ...textStyles.body, color: colors.ink },
-  actions: { gap: space.md },
-  footer: {
-    flex: 1,
-    justifyContent: "flex-end",
-    paddingBottom: space.xxl,
-  },
-  terms: {
-    ...textStyles.footnote,
-    color: colors.inkMuted,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
-    paddingTop: space.lg,
-  },
-});

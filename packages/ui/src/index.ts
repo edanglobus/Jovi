@@ -8,6 +8,8 @@ export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
+export { FormNote, type FormNoteProps } from "./components/FormNote";
+export { FormPage, type FormPageProps } from "./components/FormPage";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
 export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
@@ -25,7 +27,9 @@ export {
   type LegacyButtonVariant,
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
+export { Logo, type LogoProps } from "./components/Logo";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
+export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented";
 export {
   type ShareChoice,
@@ -34,5 +38,7 @@ export {
 } from "./components/ShareChoices";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { TextField, type TextFieldProps } from "./components/TextField";
+export { TextLink, type TextLinkProps } from "./components/TextLink";
+export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
 export { type HapticKind, haptic } from "./haptic";
 export { colors, radius, space, textStyles, typography } from "./tokens";
