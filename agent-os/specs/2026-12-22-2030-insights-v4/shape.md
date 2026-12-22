@@ -5,8 +5,8 @@ designed by a person and not "generic AI", with five dashboard pictures as refer
 no time on job, "more advanced analytics", "analytic per tech per employer", "on returned customers", "an
 analytic service that will be encapsulated", "go with the system standards".
 
-**Status: round 2, waits for Edan's yes on the screens.** Figma page "08 New look · v4", section 369:5764.
-After the yes: export to `design/v4/insights/`, mark the section approved, set the rows `ready`.
+**Status: approved by Edan on 2026-12-22** (round 2, "Yes, build these"). Figma page "08 New look · v4",
+section 369:5764. Pictures: `design/v4/insights/`.
 
 | Screen                             | Figma     | Row  |
 | ---------------------------------- | --------- | ---- |

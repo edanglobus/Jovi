@@ -76,8 +76,8 @@ Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`)
   30 ms apart; haptics with meaning on the phone (success on close job and offer taken, light
   tick on pickers, warning on errors); all motion off under reduced motion, nothing loops
 
-- **Insights** (proposal, waits for Edan): owner and tech analytics get their own spec,
-  `../2026-12-22-2030-insights-v4/` (Figma 369:5764)
+- **Insights** (approved 2026-12-22): owner and tech analytics get their own spec,
+  `../2026-12-22-2030-insights-v4/` (Figma 369:5764, `design/v4/insights/`)
 
 ## Structure
 
