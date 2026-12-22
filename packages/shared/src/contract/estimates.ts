@@ -1,0 +1,265 @@
+// Estimates (light F16, B332): priced lines sent to the customer before the work. A sent copy
+// is frozen; a fix is a new version with the same number. The customer approves or declines by
+// the email link (page and email: B333); the approved total becomes the job's quoted price.
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+import { z } from "zod";
+import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { defineRoute } from "./route";
+
+/** Limits the estimate screens check too, so the person sees the rule before saving. */
+export const estimateLimits = {
+  maxLines: 50,
+  lineTextMaxChars: 200,
+  maxQuantity: 999,
+  /** One unit's price and the whole total: same cap as a job's quoted price. */
+  maxCents: MAX_CLOSE_CENTS,
+  /** 10000 basis points = 100%. 8.25% is 825. */
+  maxTaxBasisPoints: 10_000,
+  noteMaxChars: 1000,
+  minValidDays: 1,
+  maxValidDays: 365,
+  defaultValidDays: 30,
+} as const;
+
+/** Shown to people as E-1001. Counts up per business from 1001, like job numbers. */
+export const ESTIMATE_NUMBER_PREFIX = "E-";
+
+/**
+ * What the estimate is now. `expired` is read live (sent and past validUntil, never stored);
+ * `replaced` is a sent copy whose next version was sent.
+ */
+export const estimateStatuses = [
+  "draft",
+  "sent",
+  "approved",
+  "declined",
+  "expired",
+  "replaced",
+] as const;
+export type EstimateStatus = (typeof estimateStatuses)[number];
+
+// Control characters (C0, DEL and C1) would break the email and page lines. The note may hold
+// new lines and tabs; a line's text holds none.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
+const controlExceptLines = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
+const anyControl = /[\u0000-\u001F\u007F-\u009F]/;
+
+export const estimateLineInputSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(estimateLimits.lineTextMaxChars)
+    .refine((value) => !anyControl.test(value), "No control characters")
+    .describe("What the line is, e.g. Rekey cylinder"),
+  quantity: z.int().min(1).max(estimateLimits.maxQuantity),
+  unitCents: z.int().min(0).max(estimateLimits.maxCents).describe("Price of one, in cents"),
+});
+export type EstimateLineInput = z.infer<typeof estimateLineInputSchema>;
+
+const linesInput = z.array(estimateLineInputSchema).max(estimateLimits.maxLines);
+const taxBasisPoints = z
+  .int()
+  .min(0)
+  .max(estimateLimits.maxTaxBasisPoints)
+  .describe("Tax rate in basis points: 825 is 8.25%");
+const validDays = z
+  .int()
+  .min(estimateLimits.minValidDays)
+  .max(estimateLimits.maxValidDays)
+  .describe("Days the price holds once sent");
+const note = z
+  .string()
+  .trim()
+  .max(estimateLimits.noteMaxChars)
+  .refine((value) => !controlExceptLines.test(value), "No control characters")
+  .describe("Note to the customer; empty clears it");
+
+export const estimateLineSchema = z.object({
+  text: z.string(),
+  quantity: z.int(),
+  unitCents: z.int(),
+  totalCents: z.int().describe("quantity x unitCents"),
+});
+
+export const estimateSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  jobId: z.uuid(),
+  number: z.int().describe("Shown as E-<number>; the same on every version"),
+  version: z.int().min(1),
+  previousVersionId: z.uuid().nullable(),
+  status: z.enum(estimateStatuses),
+  lines: z.array(estimateLineSchema),
+  subtotalCents: z.int(),
+  taxBasisPoints: z.int(),
+  taxCents: z.int().describe("subtotal x rate, rounded half up to a cent"),
+  totalCents: z.int(),
+  validDays: z.int(),
+  note: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  sentAt: z.iso.datetime().nullable(),
+  validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null while a draft"),
+  decidedAt: z.iso.datetime().nullable().describe("When the customer approved or declined"),
+});
+export type Estimate = z.infer<typeof estimateSchema>;
+
+const estimateAnswer = z.object({ estimate: estimateSchema });
+
+const notFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or no such estimate or job they can price",
+} as const;
+const jobClosed = {
+  status: 409,
+  code: "job_closed",
+  when: "The job is done or canceled: its price is settled",
+} as const;
+const totalTooLarge = {
+  status: 422,
+  code: "total_too_large",
+  when: "The total with tax is above the highest job price",
+} as const;
+
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+export const createEstimate = defineRoute({
+  id: "createEstimate",
+  method: "post",
+  path: "/v1/jobs/{jobId}/estimates",
+  tag: "jobs",
+  summary:
+    "Start the job's estimate as a draft with its number. A job has one estimate; fix a sent one with reviseEstimate",
+  // Who may close (price) the job may price it first: the owner any job, a tech their own.
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    lines: linesInput.default([]),
+    taxBasisPoints: taxBasisPoints.default(0),
+    validDays: validDays.default(estimateLimits.defaultValidDays),
+    note: note.optional(),
+  }),
+  response: { status: 201, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    { status: 409, code: "estimate_exists", when: "The job already has an estimate" },
+    totalTooLarge,
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+export const getJobEstimate = defineRoute({
+  id: "getJobEstimate",
+  method: "get",
+  path: "/v1/jobs/{jobId}/estimate",
+  tag: "jobs",
+  summary: "The job's estimate: its newest version",
+  access: "job.close",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [
+    { ...notFound, when: "Not in the business, no such job they can price, or no estimate yet" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+export const getEstimate = defineRoute({
+  id: "getEstimate",
+  method: "get",
+  path: "/v1/estimates/{estimateId}",
+  tag: "jobs",
+  summary: "One version of an estimate, older ones too (previousVersionId walks back)",
+  access: "job.close",
+  params: z.object({ estimateId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [notFound],
+});
+
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+export const editEstimate = defineRoute({
+  id: "editEstimate",
+  method: "patch",
+  path: "/v1/estimates/{estimateId}",
+  tag: "jobs",
+  summary: "Change a draft. Sent things are frozen. lines, when given, replace all lines",
+  access: "job.close",
+  params: z.object({ estimateId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    lines: linesInput.optional(),
+    taxBasisPoints: taxBasisPoints.optional(),
+    validDays: validDays.optional(),
+    note: note.optional(),
+  }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    { status: 409, code: "estimate_frozen", when: "The estimate is not a draft" },
+    totalTooLarge,
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+export const sendEstimate = defineRoute({
+  id: "sendEstimate",
+  method: "post",
+  path: "/v1/estimates/{estimateId}/send",
+  tag: "jobs",
+  summary:
+    "Freeze a draft and send it: sets sentAt and validUntil, the version it fixes becomes replaced, and EstimateSent goes out (the email is B333)",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ estimateId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    { status: 409, code: "estimate_frozen", when: "The estimate is not a draft" },
+    { status: 422, code: "no_lines", when: "The estimate has no lines" },
+    {
+      status: 422,
+      code: "no_customer_email",
+      when: "The job's customer has no email to send the estimate to",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+export const reviseEstimate = defineRoute({
+  id: "reviseEstimate",
+  method: "post",
+  path: "/v1/estimates/{estimateId}/revise",
+  tag: "jobs",
+  summary:
+    "Fix a sent, declined or expired estimate: a new draft version with the same number and a copy of its lines. The sent copy stays as it was until the new one is sent",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ estimateId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 201, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    { status: 409, code: "estimate_draft", when: "The estimate is a draft: edit it instead" },
+    { status: 409, code: "estimate_approved", when: "The customer approved it already" },
+    { status: 409, code: "not_newest", when: "A newer version exists: revise that one" },
+  ],
+});
+
+export const estimateRoutes = [
+  createEstimate,
+  getJobEstimate,
+  getEstimate,
+  editEstimate,
+  sendEstimate,
+  reviseEstimate,
+] as const;

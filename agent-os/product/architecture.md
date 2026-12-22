@@ -43,8 +43,11 @@ agent-os/              Product, standards, specs, decisions, learnings
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                       |
 
+Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
+quoted price. Events `EstimateSent`, `EstimateDecided` (outbox; listeners in B333).
+
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
-(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
+(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16 invoices and PDFs, if B335 needs it), `trade-packs`
 (job types and custom fields as data). Data model and storage buckets:
 `reference/product-spec.md` section 8.
 
