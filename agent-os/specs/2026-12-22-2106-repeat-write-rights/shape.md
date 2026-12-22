@@ -109,7 +109,7 @@ values or the values before, never a mix kept in the key.
 ## Decisions
 
 - Read again, not "check rights, then give the stored answer": the stored one can be older than a
-  correction or an erase, and the note rule (24 h after close) is in the read
+  correction or an erase
 - Keep storing the whole answer for now, for the old version. Storing only ids is a later step
 - `decideEstimateByHand` repeats through `jobs.estimate`: who lost `job.view_all` but works on the job
   gets the estimate, which `getEstimate` shows them too

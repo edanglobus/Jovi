@@ -2,6 +2,7 @@
 
 Status: approved
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
+(product spec: "tech sees only own jobs", "idempotency key per action"; backlog B407)
 
 - [x] 1. Save spec documentation
 - [ ] 2. Red (`test-writer`): `platform/idempotency.test.ts`; db route tests in `modules/jobs`; pgTAP

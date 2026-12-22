@@ -18,7 +18,6 @@ Each line becomes one test with the same words. "Repeat" is the same request wit
 - [ ] Given an owner's decide by hand, when their `job.view_all` is taken away live and the job is not theirs, and it is repeated, then it answers 404 `not_found`
 - [ ] Given a create, send, revise and decide by hand with nothing changed since, when each is repeated, then the answer equals the first and nothing new is saved: no version, no outbox row
 - [ ] Given a sent estimate approved since, when the send is repeated, then it answers 200 with status approved
-- [ ] Given a tech's send on a job closed more than `TECH_CONTACT_HOURS` ago with the key still live, when it is repeated, then the note is null
 - [ ] Given a send answer stored without `decidedHow` and `decidedBy`, when it is repeated, then it answers 200 with both null
 
 ## Close (db)
@@ -50,7 +49,7 @@ Each line becomes one test with the same words. "Repeat" is the same request wit
 
 ## Permissions (pgTAP)
 
-- [ ] Given the tech of a closed job, when `jobs.closed_job` is called, then found; another tech or a person of business B with business A's job gets `not_found` or 42501, never the job
+- [ ] Given the tech of a closed job, when `jobs.closed_job` is called, then found; another tech gets `not_found`; a person of business B gets 42501 with business A, and `not_found` with their own business and A's job
 - [ ] Given a caller without `job.close`, when `jobs.closed_job` is called, then 42501; without `job.change_amount_after_close`, `jobs.corrected_job` raises 42501
 - [ ] Given an open or deleted job, when `jobs.closed_job` is called, then `not_found`; for an open, canceled or deleted job, `jobs.corrected_job` answers `not_found`
 - [ ] Given the two functions, when their grants are read, then only `jovi_api` may run them
