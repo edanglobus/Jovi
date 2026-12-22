@@ -34,6 +34,11 @@
       "trailingCommas": "all"
     }
   },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "assist": {
     "actions": {
       "source": {
@@ -141,6 +146,58 @@
     {
       "includes": ["apps/mobile/**", "apps/web/**", "packages/ui/**"],
       "plugins": ["./scripts/lint/rtl-start-end.grit"]
+    },
+    {
+      "includes": ["apps/**", "!apps/*/vite.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "shadcn",
+                      "shadcn/**",
+                      "@base-ui/**",
+                      "@base-ui-components/**",
+                      "radix-ui",
+                      "radix-ui/**",
+                      "@radix-ui/**",
+                      "@rn-primitives/**",
+                      "uniwind",
+                      "uniwind/**",
+                      "nativewind",
+                      "nativewind/**",
+                      "lucide-react",
+                      "lucide-react/**",
+                      "lucide-react-native",
+                      "lucide-react-native/**",
+                      "@tanstack/react-table",
+                      "@tanstack/table-core",
+                      "tailwindcss",
+                      "tailwindcss/**",
+                      "tailwind-merge",
+                      "clsx",
+                      "class-variance-authority"
+                    ],
+                    "message": "Vendor UI stays inside packages/ui (ADR 0022): use @jovi/ui or @jovi/ui/web."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/**", "apps/mobile/src/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "plugins": ["./scripts/lint/no-raw-hex.grit"]
+    },
+    {
+      "includes": ["apps/web/src/**"],
+      "plugins": ["./scripts/lint/inline-style.grit"]
     }
   ]
 }

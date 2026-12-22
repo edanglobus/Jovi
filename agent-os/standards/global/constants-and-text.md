@@ -28,4 +28,5 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
   for a code the app does not know yet
 - **Design values** are tokens in `packages/shared/src/tokens.ts` (colors, space, radius, text
   styles) synced from Figma. The phone reads them through `@jovi/ui`, the web as CSS variables;
-  see `mobile/ui-and-design.md` and `web/app.md`
+  see `mobile/ui-and-design.md` and `web/app.md`. v4 tokens: `@jovi/tokens` (web: Tailwind
+  classes through `@jovi/ui/web`); no raw hex string in `apps/web` or `apps/mobile` (lint, B341)

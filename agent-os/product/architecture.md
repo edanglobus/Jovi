@@ -59,7 +59,8 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 - Business code depends on ports (interfaces), never on a vendor SDK.
 - `platform/` never imports a module. Packages never import apps. Apps never import each other.
 - The web and the phone app share logic, contract and tokens through `@jovi/shared`, never
-  screens. The web never imports React Native, Expo or `@jovi/ui`.
+  screens. The web never imports React Native, Expo or the phone door `@jovi/ui`; it may use
+  the web door `@jovi/ui/web` (`packages/ui/src/web`, Tailwind v4 + shadcn on Base UI, ADR 0022).
 - All business logic lives in the API. The app never writes to the DB directly.
 
 ## Flow of one action
