@@ -47,13 +47,20 @@ function setup({
   const calls: Call[] = [];
   const asked: string[] = [];
   const forgotten: string[] = [];
+  const kept: { notificationId: string; tickets: { ticketId: string; token: string }[] }[] = [];
+  const steps: string[] = [];
   const devices = {
     tokensOf: async (userId: string) => {
       asked.push(userId);
       return tokens.filter((token) => !forgotten.includes(token));
     },
     forget: async (gone: string[]) => {
+      steps.push("forget");
       forgotten.push(...gone);
+    },
+    keepTickets: async (notificationId: string, tickets: { ticketId: string; token: string }[]) => {
+      steps.push("keep");
+      kept.push({ notificationId, tickets });
     },
   };
   const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -62,7 +69,7 @@ function setup({
   }) as typeof globalThis.fetch;
   const sender = createPushSender(config(), { devices, fetch });
   const sentMessages = (call = 0) => JSON.parse(String(calls[call]?.init.body)) as Sent[];
-  return { sender, calls, asked, forgotten, sentMessages };
+  return { sender, calls, asked, forgotten, kept, steps, sentMessages };
 }
 
 describe("Expo push sender", () => {
@@ -253,6 +260,106 @@ describe("Expo push sender", () => {
       for (const secret of [PHONE, TABLET, ACCESS_TOKEN, "New job offer", "Lockout"]) {
         expect(written).not.toContain(secret);
       }
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-22-1603-push-receipts (B360), "Keep tickets on send".
+describe("Expo push sender keeps tickets", () => {
+  const tickets =
+    (...list: unknown[]) =>
+    () =>
+      new Response(JSON.stringify({ data: list }));
+  const failure = async (sending: Promise<void>) =>
+    sending.then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+  it("Given a push to a person with 2 tokens, when Expo answers 2 ok tickets with ids, then both tickets are kept with the notification's business and their token", async () => {
+    const { sender, kept } = setup({
+      answer: tickets(
+        { status: "ok", id: "ticket-phone-1" },
+        { status: "ok", id: "ticket-tablet-2" },
+      ),
+    });
+
+    await sender.send(message());
+
+    expect(kept).toEqual([
+      {
+        notificationId: NOTIFICATION,
+        tickets: [
+          { ticketId: "ticket-phone-1", token: PHONE },
+          { ticketId: "ticket-tablet-2", token: TABLET },
+        ],
+      },
+    ]);
+  });
+
+  it("Given Expo answers one ok ticket and one `DeviceNotRegistered`, when the send ends, then only the ok ticket is kept and the gone token is forgotten", async () => {
+    const { sender, kept, forgotten, steps } = setup({
+      answer: tickets(
+        { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } },
+        { status: "ok", id: "ticket-tablet-2" },
+      ),
+    });
+
+    await sender.send(message());
+
+    expect(kept).toEqual([
+      { notificationId: NOTIFICATION, tickets: [{ ticketId: "ticket-tablet-2", token: TABLET }] },
+    ]);
+    expect(forgotten).toEqual([PHONE]);
+    expect(steps).toEqual(["keep", "forget"]);
+  });
+
+  it("Given Expo answers an ok ticket and another error, when the send ends, then the ok ticket is kept before the push fails `unavailable`", async () => {
+    const { sender, kept, steps } = setup({
+      answer: tickets(
+        { status: "ok", id: "ticket-phone-1" },
+        { status: "error", message: "slow down", details: { error: "MessageRateExceeded" } },
+      ),
+    });
+
+    const error = await failure(sender.send(message()));
+
+    expect(kept).toEqual([
+      { notificationId: NOTIFICATION, tickets: [{ ticketId: "ticket-phone-1", token: PHONE }] },
+    ]);
+    expect(steps).toEqual(["keep"]);
+    expect(error).toBeInstanceOf(PushSendFailed);
+    expect(error).toMatchObject({ reason: "unavailable" });
+  });
+
+  it.each([
+    [
+      "no ok ticket",
+      tickets(
+        { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } },
+        { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } },
+      ),
+      [],
+    ],
+    ["ok tickets with no id", tickets({ status: "ok" }, { status: "ok", id: null }), []],
+    [
+      "ok tickets with a bad id (not a string, empty, over 100 characters)",
+      tickets({ status: "ok", id: 42 }, { status: "ok", id: "" }),
+      [],
+    ],
+    [
+      "one good id and one id over 100 characters",
+      tickets({ status: "ok", id: "ticket-phone-1" }, { status: "ok", id: "x".repeat(101) }),
+      [{ notificationId: NOTIFICATION, tickets: [{ ticketId: "ticket-phone-1", token: PHONE }] }],
+    ],
+  ] as const)(
+    "Given Expo answers no ok ticket, or an ok ticket with no id or a bad id, when the send ends, then nothing is kept for it (%s)",
+    async (_, answer, expected) => {
+      const { sender, kept } = setup({ answer });
+
+      await sender.send(message());
+
+      expect(kept).toEqual(expected);
     },
   );
 });

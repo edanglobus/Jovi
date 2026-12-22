@@ -6,6 +6,7 @@ import {
   type PushMessage,
   type PushSender,
   PushSendFailed,
+  type PushTicket,
 } from "./port";
 import { categoryWords } from "./words";
 
@@ -18,7 +19,7 @@ interface ExpoOptions {
   fetch: typeof globalThis.fetch;
 }
 
-function reasonFor(status: number): PushFailReason {
+export function reasonFor(status: number): PushFailReason {
   if (status === 400 || status === 413 || status === 422) return "rejected";
   if (status === 401 || status === 403) return "not_allowed";
   return "unavailable";
@@ -43,7 +44,11 @@ function messagesFor(message: PushMessage, tokens: string[]) {
   }));
 }
 
-type Ticket = { status?: unknown; details?: { error?: unknown } } | undefined;
+type Ticket = { status?: unknown; id?: unknown; details?: { error?: unknown } } | undefined;
+
+/** Expo's ticket ids are short; anything else is not kept (the column takes 1 to 100). */
+const goodId = (id: unknown): id is string =>
+  typeof id === "string" && id.length >= 1 && id.length <= 100;
 
 /**
  * Tickets come back in the order sent. DeviceNotRegistered means the phone is gone; any other
@@ -52,14 +57,18 @@ type Ticket = { status?: unknown; details?: { error?: unknown } } | undefined;
 function readTickets(tickets: unknown, tokens: string[]) {
   if (!Array.isArray(tickets)) return undefined;
   const gone: string[] = [];
+  const ok: PushTicket[] = [];
   let failed = false;
   tokens.forEach((token, i) => {
     const ticket = tickets[i] as Ticket;
-    if (ticket?.status === "ok") return;
+    if (ticket?.status === "ok") {
+      if (goodId(ticket.id)) ok.push({ ticketId: ticket.id, token });
+      return;
+    }
     if (ticket?.details?.error === "DeviceNotRegistered") gone.push(token);
     else failed = true;
   });
-  return { gone, failed };
+  return { ok, gone, failed };
 }
 
 export function createExpoPushSender({ accessToken, devices, fetch }: ExpoOptions): PushSender {
@@ -89,7 +98,9 @@ export function createExpoPushSender({ accessToken, devices, fetch }: ExpoOption
       const json = (await answer.json().catch(() => undefined)) as { data?: unknown } | undefined;
       const tickets = readTickets(json?.data, tokens);
       if (!tickets) throw new PushSendFailed("unavailable", answer.status);
-      // Forget first: a gone phone is gone even when another ticket failed.
+      // Keep first: the receipts of what Expo took are read later, whatever else failed.
+      if (tickets.ok.length > 0) await devices.keepTickets(message.notificationId, tickets.ok);
+      // Then forget: a gone phone is gone even when another ticket failed.
       if (tickets.gone.length > 0) await devices.forget(tickets.gone);
       // Not the ticket's message: Expo may echo the token in it.
       if (tickets.failed) throw new PushSendFailed("unavailable");

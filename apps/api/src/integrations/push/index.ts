@@ -1,12 +1,21 @@
 // Public API of the push integration. Pick the adapter from config, nowhere else.
 import type { Config } from "../../platform/config";
 import { createExpoPushSender } from "./expo";
-import { createFakePushSender } from "./fake";
-import type { PushDevices, PushSender } from "./port";
+import { createExpoPushReceipts } from "./expo-receipts";
+import { createFakePushReceipts, createFakePushSender } from "./fake";
+import type { PushDevices, PushReceipts, PushSender } from "./port";
 
-export type { PushDevices, PushFailReason, PushMessage, PushSender } from "./port";
+export type {
+  PushDevices,
+  PushFailReason,
+  PushMessage,
+  PushReceipt,
+  PushReceipts,
+  PushSender,
+  PushTicket,
+} from "./port";
 export { PushSendFailed } from "./port";
-export { createFakePushSender };
+export { createFakePushReceipts, createFakePushSender };
 
 export function createPushSender(
   config: Config,
@@ -24,6 +33,25 @@ export function createPushSender(
       return createExpoPushSender({
         accessToken: config.EXPO_ACCESS_TOKEN,
         devices: deps.devices,
+        fetch: deps.fetch ?? globalThis.fetch,
+      });
+  }
+}
+
+/** Reads Expo receipts (B360). The fake sender keeps no tickets, so the fake reads none. */
+export function createPushReceipts(
+  config: Config,
+  deps: { fetch?: typeof globalThis.fetch } = {},
+): PushReceipts {
+  switch (config.PUSH_PROVIDER) {
+    case "fake":
+      return createFakePushReceipts();
+    case "expo":
+      if (!config.EXPO_ACCESS_TOKEN) {
+        throw new Error("EXPO_ACCESS_TOKEN is required with PUSH_PROVIDER=expo");
+      }
+      return createExpoPushReceipts({
+        accessToken: config.EXPO_ACCESS_TOKEN,
         fetch: deps.fetch ?? globalThis.fetch,
       });
   }

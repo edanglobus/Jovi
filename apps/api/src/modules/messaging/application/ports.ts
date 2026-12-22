@@ -92,6 +92,14 @@ export interface PushPort {
   }): Promise<void>;
 }
 
+/**
+ * Reads Expo receipts of kept tickets (B360). Same shape as the push integration's PushReceipts.
+ * Ids with no receipt yet are left out; error is Expo's short code, never its message.
+ */
+export interface PushReceiptsPort {
+  read(ticketIds: string[]): Promise<Map<string, { ok: true } | { ok: false; error: string }>>;
+}
+
 /** A business postal address as identity keeps it (B113). unit may be missing. */
 export interface PostalAddress {
   street: string;
@@ -269,4 +277,16 @@ export interface PushTokensRepo {
   register(userId: string, token: string): Promise<void>;
   /** Deletes the caller's own row only. */
   remove(userId: string, token: string): Promise<void>;
+}
+
+/** The kept push tickets of a business (B360), with no caller. */
+export interface PushTicketsRepo {
+  /** Ticket ids sent 15 minutes ago or more and under 24 hours, oldest first, at most max. */
+  due(businessId: string, max: number): Promise<string[]>;
+  /** done tickets go, gone ones forget their token, past 24 hours go. Counts. */
+  settle(
+    businessId: string,
+    done: string[],
+    gone: string[],
+  ): Promise<{ forgotten: number; expired: number }>;
 }

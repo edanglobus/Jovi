@@ -59,6 +59,7 @@ describe("push sender", () => {
     const devices = {
       tokensOf: async () => ["ExponentPushToken[aaaaaaaaaaaa]"],
       forget: async () => undefined,
+      keepTickets: async () => undefined,
     };
 
     await createPushSender(config, { devices, fetch }).send(message);

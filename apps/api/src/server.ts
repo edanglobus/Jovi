@@ -4,7 +4,7 @@ import { createSessionMinter } from "./integrations/auth-session";
 import { createEmailSender } from "./integrations/email";
 import { createLeakedPasswords } from "./integrations/leaked-passwords";
 import { createMapsProvider } from "./integrations/maps";
-import { createPushSender } from "./integrations/push";
+import { createPushReceipts, createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
 import {
@@ -67,6 +67,7 @@ const app = createApp({
   docs: docsEnabled(config),
   db,
   push,
+  pushReceipts: createPushReceipts(config),
   email: createEmailSender(config),
   sms: createSmsProvider(config),
   spreadsheet: createSpreadsheetWriter(),
