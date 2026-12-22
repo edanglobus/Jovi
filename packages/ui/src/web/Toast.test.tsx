@@ -5,8 +5,11 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { type ToastInput, ToastProvider, useToast } from "./index";
 
+const shows: unknown[] = [];
+
 function Show({ input }: { input: ToastInput }) {
   const toast = useToast();
+  shows.push(toast.show);
   return (
     <button type="button" onClick={() => toast.show(input)}>
       Show
@@ -41,6 +44,15 @@ describe("@jovi/ui/web Toast", () => {
     const region = view.region();
     expect(region?.getAttribute("role")).toBe("region");
     expect(region?.getAttribute("aria-live")).toBe("polite");
+    view.done();
+  });
+
+  it("Given a render after a toast shows, then useToast().show is the same function (safe in effect deps)", () => {
+    shows.length = 0;
+    const view = mount({ title: "Saved" });
+    act(() => view.host.querySelector("button")?.click());
+    expect(shows.length).toBeGreaterThan(1);
+    expect(new Set(shows).size).toBe(1);
     view.done();
   });
 

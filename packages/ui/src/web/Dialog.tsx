@@ -53,7 +53,7 @@ export function Dialog({
           <Parts.Popup
             aria-modal="true"
             className={cn(
-              "m-0 box-border flex w-full max-w-[440px] flex-col gap-4 rounded-sheet bg-bg-surface p-6 font-sans text-text-primary outline-none",
+              "m-0 box-border flex max-h-full w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-sheet bg-bg-surface p-6 font-sans text-text-primary outline-none",
               "transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
               FLOAT_SHADOW,
               className,

@@ -118,11 +118,18 @@ function TwoLines({ top, bottom }: { top: string; bottom: string }) {
   );
 }
 
+// Fixed widths: columns stay put when fonts render a little wider or narrower (CI vs local).
 const COLUMNS: DataTableColumn<Job>[] = [
-  { id: "job", header: "Job", cell: (job) => <TwoLines top={`#${job.id}`} bottom={job.when} /> },
+  {
+    id: "job",
+    header: "Job",
+    width: 210,
+    cell: (job) => <TwoLines top={`#${job.id}`} bottom={job.when} />,
+  },
   {
     id: "customer",
     header: "Customer",
+    width: 226,
     cell: (job) => (
       <div className="flex items-center gap-3">
         <Avatar name={job.customer} />
@@ -133,11 +140,13 @@ const COLUMNS: DataTableColumn<Job>[] = [
   {
     id: "type",
     header: "Job type",
+    width: 180,
     cell: (job) => <span className="text-text-secondary">{job.type}</span>,
   },
   {
     id: "tech",
     header: "Tech",
+    width: 200,
     cell: (job) =>
       job.tech ? (
         <div className="flex items-center gap-2">
@@ -150,11 +159,17 @@ const COLUMNS: DataTableColumn<Job>[] = [
         </Button>
       ),
   },
-  { id: "status", header: "Status", cell: (job) => <Badge tone={job.tone}>{job.status}</Badge> },
+  {
+    id: "status",
+    header: "Status",
+    width: 150,
+    cell: (job) => <Badge tone={job.tone}>{job.status}</Badge>,
+  },
   {
     id: "amount",
     header: "Amount",
     align: "end",
+    width: 100,
     cell: (job) => (
       <span
         className={job.canceled ? "text-text-disabled tabular-nums line-through" : "tabular-nums"}

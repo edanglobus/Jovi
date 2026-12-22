@@ -1,7 +1,7 @@
 // Web Toast (Base UI): short news at the bottom end ("Job closed"). The viewport is a polite live
 // region, F6 jumps into it, each toast closes itself after 5 s or on its X.
 import { Toast as Base } from "@base-ui/react/toast";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback } from "react";
 import { type BadgeTone, TONE_DOTS } from "./Badge";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
@@ -76,9 +76,11 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
 
 /** Shows a toast from any child of `ToastProvider`. */
 export function useToast() {
-  const manager = Base.useToastManager();
-  return {
-    show: ({ title, description, tone }: ToastInput) =>
-      manager.add({ title, description, data: { tone } }),
-  };
+  const { add } = Base.useToastManager();
+  // Same `show` every render, so callers can list it in effect deps.
+  const show = useCallback(
+    ({ title, description, tone }: ToastInput) => add({ title, description, data: { tone } }),
+    [add],
+  );
+  return { show };
 }

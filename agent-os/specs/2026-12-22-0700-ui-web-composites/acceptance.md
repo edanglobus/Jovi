@@ -21,6 +21,9 @@ trap and Escape in a real browser: `packages/ui/visual/keys.spec.ts` (CI job `vi
 - [x] Given the table, then the header row is 44 px, sticky at the top, on `bg-bg-page` with
       12/500 labels, and body rows are 64 px with a hairline, hover `bg-bg-hover`
 - [x] Given a column with `align: "end"`, then its header and cells are end-aligned
+- [x] Given a wide table in a narrow card, then the table sits in its own scroll box (sideways,
+      and down when the card's height is capped) so the sticky header sticks there
+- [x] Given a column `width`, then its header cell has that width in px
 - [x] Given `selection`, then each row has a checkbox named by `rowLabel(row)`, and a click
       calls `onSelectedChange` with that row's id and marks the row `aria-selected` and
       `bg-bg-selected`
@@ -29,6 +32,8 @@ trap and Escape in a real browser: `packages/ui/visual/keys.spec.ts` (CI job `vi
       picked clears them
 - [x] Given more rows than `pageSize`, then only one page shows, the footer says
       `pageLabel(1, count)`, Previous is disabled on the first page, and Next shows page 2
+- [x] Given the table keeps its own pages, when `pageSize` changes later, then the new size
+      applies
 - [x] Given `pageCount` and `page` (pages from the API), then the rows are shown as given and
       Next calls `onPageChange` with the next page
 - [x] Given no rows and `empty`, then the `empty` node shows instead of the body and no footer
@@ -38,6 +43,8 @@ trap and Escape in a real browser: `packages/ui/visual/keys.spec.ts` (CI job `vi
 - [x] Given `open` and `title`, then a `role="dialog"` named by the title and described by
       `description` shows, with `children` and `footer`; given `role="alertdialog"`, then that role
 - [x] Given a `trigger`, when it is clicked, then the dialog opens and `onOpenChange` gets true
+- [x] Given a short or zoomed window, then the card is at most the window's height and
+      scrolls, so the footer buttons stay reachable
 - [x] Given an open dialog, when Escape is pressed, then it closes and focus returns to the
       trigger; Tab stays inside it (real browser)
 
@@ -67,6 +74,8 @@ trap and Escape in a real browser: `packages/ui/visual/keys.spec.ts` (CI job `vi
       polite live region
 - [x] Given `useToast().show({ title, description, tone })`, then the toast shows its title,
       description and the tone's dot, with a close button named `closeLabel` that removes it
+- [x] Given a render after a toast shows, then `useToast().show` is the same function (safe in
+      effect deps)
 
 ## EmptyState
 

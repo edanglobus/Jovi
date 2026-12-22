@@ -48,6 +48,14 @@ describe("@jovi/ui/web Dialog", () => {
     alert.done();
   });
 
+  it("Given a short or zoomed window, then the card is at most the window's height and scrolls, so the footer buttons stay reachable", () => {
+    const view = mount(<Dialog open title="Invite a tech" footer={<Button>Send invite</Button>} />);
+    const card = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(card?.className).toContain("max-h-full");
+    expect(card?.className).toContain("overflow-y-auto");
+    view.done();
+  });
+
   it("Given a trigger, when it is clicked, then the dialog opens and onOpenChange gets true", () => {
     const onOpenChange = vi.fn();
     const view = mount(

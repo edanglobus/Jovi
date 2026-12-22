@@ -78,6 +78,24 @@ describe("@jovi/ui/web DataTable", () => {
     view.done();
   });
 
+  it("Given a wide table in a narrow card, then the table sits in its own scroll box (sideways, and down when the card's height is capped) so the sticky header sticks there", () => {
+    const view = mount(<DataTable {...base} className="max-h-[400px]" />);
+    const box = view.host.querySelector("table")?.parentElement;
+    expect(box?.className).toContain("overflow-auto");
+    expect(box?.className).toContain("min-h-0");
+    expect(box?.querySelector("thead")?.className).toContain("sticky");
+    expect(box?.parentElement?.className).toContain("flex-col");
+    view.done();
+  });
+
+  it("Given a column width, then its header cell has that width in px", () => {
+    const view = mount(
+      <DataTable {...base} columns={[{ ...columns[0], width: 120 } as DataTableColumn<Job>]} />,
+    );
+    expect(view.host.querySelector<HTMLElement>("thead th")?.style.width).toBe("120px");
+    view.done();
+  });
+
   it('Given a column with align: "end", then its header and cells are end-aligned', () => {
     const view = mount(<DataTable {...base} />);
     const [jobHead, amountHead] = [...view.host.querySelectorAll("thead th")];
@@ -153,6 +171,15 @@ describe("@jovi/ui/web DataTable", () => {
     act(() => view.button("Next")?.click());
     expect(view.bodyRows()).toHaveLength(2);
     expect(view.button("Next")?.disabled).toBe(true);
+    view.done();
+  });
+
+  it("Given the table keeps its own pages, when pageSize changes later, then the new size applies", () => {
+    const view = mount(<DataTable {...base} rows={jobs} pageSize={5} />);
+    expect(view.bodyRows()).toHaveLength(5);
+    view.rerender(<DataTable {...base} rows={jobs} pageSize={10} />);
+    expect(view.bodyRows()).toHaveLength(10);
+    expect(view.host.textContent).toContain("Page 1 of 2");
     view.done();
   });
 
