@@ -1,7 +1,8 @@
 # Jovi
 
 Field service app for locksmith businesses: owner and technicians in one phone app, jobs,
-dispatch, automatic money split. Pilot: one US business with 2-3 techs.
+dispatch, automatic money split. Pilot: one US business with 2-3 techs. Customers see the name
+**Servlex** (`PRODUCT_NAME`); "Jovi" is the code name.
 
 ## How we work: spec first, test first
 

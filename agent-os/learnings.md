@@ -137,7 +137,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
   commit on `main` has a new sha but the same tree as the `develop` commit it promotes
 - 2026-12-13 [design] Login screens now come from Figma (`design/mobile/onboarding-and-login`);
-  the HTML login mockups are gone. Brand (`design/brand`) is still HTML (`brand-sheet.html`)
+  the HTML login mockups are gone
 - 2026-12-13 [design] Figma `get_metadata` of a whole page is ~1 MB: the tool saves it to a file
   (JSON array; the canvas XML is in one `.text` item, another item lists the selection). Take it
   out with `jq`. Metadata fetched before a Figma edit gives wrong crops: the script now stops on a
@@ -1013,3 +1013,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [testing] a size limit test that made a real 1 MB PDF took 23 s here and over 120 s in CI -> test a limit at its exact edge with filler bytes, in more than one chunk so the adding up is tested too
 - 2026-12-22 [design] A first drawing of a tech's employers added their pay into one total, which `database/rls.md` forbids (money is per business) -> read the standards for the data before drawing a screen, not only the design rules
 - 2026-12-22 [ci] The spec gate wants a line that says `No-tests: <reason>` when a feat PR changes code and no test file; "No new test" fails it, and it reads the PR body as it was when the commit was pushed -> fix the body first, then push
+- 2026-12-22 [web] A sticky box with several banners let the table's rows show through the gaps -> give the sticky box the page background, and look at it with two banners on a scrolled page
+- 2026-12-22 [web] `useMutation`'s `isPending` and `variables` know only the last call -> for one waiting state per row give it a `mutationKey` and read `useMutationState` with `status: "pending"`
+- 2026-12-22 [testing] With 5 builders on 4 CPUs `pnpm verify` fails on 5 s timeouts, in another test each time -> read the error, run that file alone, then `TURBO_CONCURRENCY=1 pnpm verify`

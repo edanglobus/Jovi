@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Jovi",
+    "name": "Servlex",
     "slug": "jovi-app",
     "owner": "jovi.app",
     "version": "1.0.0",
@@ -16,7 +16,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2F5BEA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -69,8 +69,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Jovi uses your photos when you add a photo of the finished work to a job you close.",
-          "cameraPermission": "Jovi uses the camera when you take a photo of the finished work to add to a job you close.",
+          "photosPermission": "Servlex uses your photos when you add a photo of the finished work to a job you close.",
+          "cameraPermission": "Servlex uses the camera when you take a photo of the finished work to add to a job you close.",
           "microphonePermission": false
         }
       ],
@@ -78,7 +78,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Jovi adds your location to a job when you tap “On the way” or “Arrived”, so your business sees where you were at that step. Never in the background.",
+          "locationWhenInUsePermission": "Servlex adds your location to a job when you tap “On the way” or “Arrived”, so your business sees where you were at that step. Never in the background.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

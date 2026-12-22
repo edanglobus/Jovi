@@ -8,7 +8,7 @@
 // rows with data-skeleton="row"; its failed line and Try again sit inside it. Banners are the
 // shared Banner (role alert or status). A one-line cell is cut with CSS (`white-space: nowrap`,
 // `text-overflow: ellipsis`, `overflow: hidden`) on the element holding the text.
-import { getTechPay, type TechPay, XLSX_MIME_TYPE } from "@jovi/shared";
+import { getTechPay, PRODUCT_NAME, type TechPay, XLSX_MIME_TYPE } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -440,13 +440,13 @@ describe("payroll card", () => {
 });
 
 describe("payroll export", () => {
-  it('Given month 2026-12, when Export payroll is pressed, then exportTechPay gets the business id and month 2026-12, the bytes download as "Jovi · Tech pay · Dec 2026.xlsx", and the banner reads "Downloaded tech pay · 4 techs · $13,549.00"', async () => {
+  it(`Given month 2026-12, when Export payroll is pressed, then exportTechPay gets the business id and month 2026-12, the bytes download as "${PRODUCT_NAME} · Tech pay · Dec 2026.xlsx", and the banner reads "Downloaded tech pay · 4 techs · $13,549.00"`, async () => {
     await open();
 
     await press(payrollButton());
 
     expect(api.exported).toEqual([{ businessId: A, month: "2026-12" }]);
-    expect(download.clicks).toEqual([{ name: "Jovi · Tech pay · Dec 2026.xlsx" }]);
+    expect(download.clicks).toEqual([{ name: `${PRODUCT_NAME} · Tech pay · Dec 2026.xlsx` }]);
     expect(bannerWith("Downloaded tech pay · 4 techs · $13,549.00")).toBeDefined();
   });
 

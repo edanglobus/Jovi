@@ -9,6 +9,7 @@ import ChartColumn from "lucide-react/icons/chart-column";
 import Check from "lucide-react/icons/check";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
+import CircleCheck from "lucide-react/icons/circle-check";
 import Download from "lucide-react/icons/download";
 import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
@@ -46,6 +47,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   info: Info,
   warning: TriangleExclamationPoint,
   check: Check,
+  "circle-check": CircleCheck,
   "wifi-off": WifiOff,
   x: X,
   plus: Plus,

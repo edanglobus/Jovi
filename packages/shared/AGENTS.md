@@ -8,6 +8,8 @@ permissions. No React, no Node-only APIs, no I/O.
 - `src/auth/`: sign-in logic both apps use (ADR 0016): the `AuthClient` port and
   `unconfiguredAuthClient`, phone code steps, `createSessionStore`, `businessesFromToken`,
   `canUseOwnerWeb`. No vendor: each app has its own Supabase adapter. Tests use `auth-client.fake.ts`
+  `delete-account-steps.ts` and `my-data-steps.ts` (B324): Delete my account and Download my data,
+  the same steps on web and phone; a message is a key, the words are each app's
 - `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,
   `nowLine`, `shiftDay`, `statusLook`. Days by the business time zone, never the device's
 - `src/ids.ts`: `uuidv7` and `isUuidV7` (B184), the one maker of new record ids on the phone; `isUuid` (B292) checks any version, any case.

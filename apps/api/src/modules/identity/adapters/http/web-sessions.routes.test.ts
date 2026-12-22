@@ -1367,3 +1367,98 @@ describe("a cookie per session: permissions", () => {
     expect(shown).not.toMatch(/__Host-jovi_web_session[^\s"]*=/);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2303-web-session-follow-ups (API: skipped cookies are counted)
+describe("skipped cookies are counted (B442)", () => {
+  /** This many remembered log ins of USER, the newest first, all from before now. */
+  async function olderLogIns(t: Setup, count: number) {
+    const all: (Held & { sessionId: string })[] = [];
+    for (let i = 1; i <= count; i++) {
+      const session = await t.logIn({ daysAgo: i / 10 });
+      const endsAt = Math.round(NOW - (i / 10) * DAY + 30 * DAY);
+      all.push({
+        ...held({ ...session, endsAt, token: session.refreshToken }),
+        sessionId: session.sessionId,
+      });
+      const row = t.sessions.get(session.sessionId);
+      if (row) row.notAfter = endsAt;
+    }
+    t.lines.length = 0;
+    return all;
+  }
+  const skippedLines = (t: Setup) => t.lines.filter(({ fields }) => fields && "skipped" in fields);
+  /** start brings its own new session; the other two use the newest cookie. */
+  const withFourOlder = (route: (typeof ROUTES)[number]) => (route === "start" ? 4 : 5);
+  const SKIPPED = [
+    { route: "start", skipped: 96 },
+    { route: "refresh", skipped: 95 },
+    { route: "log out", skipped: 95 },
+  ] as const;
+
+  it.each(SKIPPED)(
+    "Given 100 readable cookies of one person, all older than the session in use where the route has one, when $route runs, then one warning says how many were cleared without a log out at Supabase: $skipped",
+    async ({ route, skipped }) => {
+      const t = setup();
+      const all = await olderLogIns(t, 100);
+
+      const response = await callWith(t, route, all);
+
+      expect(response.status).toBe(route === "log out" ? 204 : 200);
+      expect(skippedLines(t).map(({ level, fields }) => [level, fields?.skipped])).toEqual([
+        ["warn", skipped],
+      ]);
+    },
+  );
+
+  it.each(ROUTES)(
+    "Given at most 4 older cookies, when %s runs, then no such warning is logged",
+    async (route) => {
+      const t = setup();
+      const all = await olderLogIns(t, withFourOlder(route));
+
+      const response = await callWith(t, route, all);
+
+      expect(response.status).toBe(route === "log out" ? 204 : 200);
+      expect(new Set(t.refreshed).size).toBe(5);
+      expect(t.lines.filter(({ level }) => level === "warn")).toEqual([]);
+    },
+  );
+
+  it.each(ROUTES)(
+    "Given 4 older cookies and some that can't be read, when %s runs, then all are cleared and no such warning is logged",
+    async (route) => {
+      const t = setup();
+      const all = await olderLogIns(t, withFourOlder(route));
+      const unreadable = [1, 2, 3].map((n) => ({
+        ...held({ sessionId: `0193b6a0-7c00-7000-8000-0000000000e${n}`, token: "unread" }),
+        value: "garbage",
+      }));
+
+      const response = await callWith(t, route, [...unreadable, ...all]);
+
+      const inUse = route === "refresh" ? 1 : 0;
+      expect(clearedNames(response)).toEqual(namesOf(...unreadable, ...all.slice(inUse)));
+      expect(t.lines.filter(({ level }) => level === "warn")).toEqual([]);
+    },
+  );
+
+  it.each(SKIPPED)(
+    "Given that warning from $route, when it is read, then it holds the count and no user id, session id, token or cookie value",
+    async ({ route, skipped }) => {
+      const t = setup();
+      const all = await olderLogIns(t, 100);
+
+      const response = await callWith(t, route, all);
+
+      const [line] = skippedLines(t);
+      const text = JSON.stringify(line);
+      const ids = [USER, ...t.sessions.keys(), ...all.map(({ sessionId }) => sessionId)];
+      const tokens = [...t.refreshCalls, ...t.logOutCalls, ...all.map(({ token }) => token)];
+      const values = [...all.map(({ value }) => value), ...secretsIn(response)];
+      expect(line?.fields?.skipped).toBe(skipped);
+      for (const secret of [...ids, ...tokens, ...values].filter(Boolean)) {
+        expect(text).not.toContain(secret);
+      }
+    },
+  );
+});

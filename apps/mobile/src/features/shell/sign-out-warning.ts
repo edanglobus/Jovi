@@ -2,6 +2,7 @@
 // warn with the count; "Stay signed in" or "Sign out and drop them".
 // Spec: agent-os/specs/2026-12-18-2000-sign-out-warning
 import { t } from "../../i18n";
+import { unsentWords } from "../../i18n/unsent-words";
 
 /** What still waits to be sent, by kind (refused "not sent" rows are not counted). */
 export interface UnsentChanges {
@@ -10,11 +11,22 @@ export interface UnsentChanges {
   photos: number;
 }
 
+/** Everything of the person that is only on this phone (B324): it all goes with the account. */
+export interface AllUnsent {
+  waiting: UnsentChanges;
+  /** The API said no; still listed for the person to see. */
+  refused: UnsentChanges;
+  /** The saved list was read but is not a list we know: nobody can say what it holds. */
+  broken: boolean;
+}
+
 /** Handed over by the feature that owns the queue, so the shell never imports it. */
 export interface UnsentSource {
   read(): Promise<UnsentChanges>;
   /** Removes the waiting changes of the person signed in. */
   drop(): Promise<void>;
+  /** Throws when the list can't be read: "nothing waits" must be true before a delete (B324). */
+  readAll(): Promise<AllUnsent>;
 }
 
 export interface SignOutWarning {
@@ -24,24 +36,13 @@ export interface SignOutWarning {
   drop: string;
 }
 
-/** "2 status moves, 1 closed job and 1 photo": the kinds that wait, in the design's order. */
-function namedChanges({ moves, closes, photos }: UnsentChanges): string {
-  const parts = [
-    moves > 0 ? t("me.signOutUnsent.moves", { count: moves }) : null,
-    closes > 0 ? t("me.signOutUnsent.closes", { count: closes }) : null,
-    photos > 0 ? t("me.signOutUnsent.photos", { count: photos }) : null,
-  ].filter((part): part is string => part !== null);
-  const last = parts.pop() ?? "";
-  return parts.length === 0 ? last : t("me.signOutUnsent.join", { first: parts.join(", "), last });
-}
-
 /** The dialog's words, or null when nothing waits. */
 export function signOutWarning(unsent: UnsentChanges): SignOutWarning | null {
   const count = unsent.moves + unsent.closes + unsent.photos;
   if (count === 0) return null;
   return {
     title: t("me.signOutUnsent.title", { count }),
-    body: t("me.signOutUnsent.body", { count, things: namedChanges(unsent) }),
+    body: t("me.signOutUnsent.body", { count, things: unsentWords(unsent) }),
     stay: t("me.signOutUnsent.stay"),
     drop: t("me.signOutUnsent.drop"),
   };

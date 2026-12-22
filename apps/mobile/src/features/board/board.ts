@@ -44,7 +44,7 @@ export function elapsedText(since: string, now: Date): string {
 /** How often the board asks again while it shows: under 5 s (backlog B20, "live"). */
 export const BOARD_REFRESH_MS = 4000;
 
-const lostAccess = (errorCode: string | null) =>
+export const lostAccess = (errorCode: string | null) =>
   errorCode === "not_found" || errorCode === "permission_denied";
 
 /** Ask again only while Today is on screen, the app is in front and access is not gone. */

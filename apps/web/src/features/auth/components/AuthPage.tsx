@@ -8,7 +8,7 @@ const APP_MARK = "/app-mark.svg";
 
 /**
  * The page look of log in, create account and reset (B449, design/v4/login): the form beside a phone
- * with the Today screen. A new name or icon: `shell.logo`, `public/app-mark.svg` and `assets/app-today.webp`.
+ * with the Today screen. A new name or icon: `design/brand/README.md`, and `assets/app-today.webp`.
  */
 export function AuthPage(props: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (

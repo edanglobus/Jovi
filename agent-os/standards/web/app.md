@@ -39,8 +39,12 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   writes the tab's session. A call that can answer late carries the run it was asked in, and its
   answer is dropped once that run is over. The API keeps one cookie per session (the name holds the
   session id), so a late `Set-Cookie` never touches the next person's
-- **`sessionStorage` flag** `jovi.web-session-left` ("1", no id, no secret): this browser may still
-  remember a session. While it is up a log out that fails keeps the person signed in to try again
+- **`sessionStorage` flag** `jovi.web-session-left` (no id, no secret). "1": this browser may still
+  remember a session, so a log out that fails keeps the person signed in to try again. "2" (B442):
+  as "1", and Log out was pressed here; the tab never looks at the cookie until someone logs in
+- **A session that dies after that press** (a 401, or supabase-js finds it dead) takes the data and
+  the tokens away, not the retry: the page shows only the small `LogOutCard` (B442). With "1" or no
+  flag a 401 ends the tab's session and log in shows
 - **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
@@ -79,7 +83,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   from `features/ui`; `useOnline()` for the browser's connection. Loaded data stays under the
   offline banner
 - **File downloads**: bytes the API answers (base64) become a `Blob`, a hidden `<a download>` is
-  clicked and removed, and the object URL is freed a moment later (`features/insights/download.ts`).
+  clicked and removed, and the object URL is freed a moment later (`downloadFile` in `features/ui/download.ts`).
   A signed link (a queued export, B303) is read on the click, opened the same way and dropped:
   never shown, put in a query cache, logged or put in the app's URL (`features/notifications/download.ts`)
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page

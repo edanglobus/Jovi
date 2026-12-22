@@ -159,7 +159,7 @@ export function exportState(run: {
   return run.errorCode === null ? "idle" : "failed";
 }
 
-/** "Jovi · Nov 2026 · 142 jobs.xlsx"; months are labels, so no time zone shift. */
+/** "Servlex · Nov 2026 · 142 jobs.xlsx"; months are labels, so no time zone shift. */
 export function exportFileName(month: string, jobs: number): string {
   const label = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     month: "short",

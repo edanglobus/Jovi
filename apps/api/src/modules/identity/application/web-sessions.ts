@@ -80,7 +80,7 @@ export function createWebSessions(deps: WebSessionDeps) {
 
   /**
    * Ends sessions older than the one in use and clears their cookies. Best effort: the newest few
-   * reach Supabase Auth, a failure is only logged, every cookie goes.
+   * reach Supabase Auth, the rest are counted, a failure is only logged, every cookie goes.
    */
   const endOlder = async (older: RememberedCookie[]): Promise<CookieChange[]> => {
     const endOne = async ({ token }: RememberedCookie) => {
@@ -91,12 +91,10 @@ export function createWebSessions(deps: WebSessionDeps) {
         logFailure(error, "older_session");
       }
     };
-    await Promise.all(
-      older
-        .toSorted(byNewest)
-        .slice(0, MOST_SESSIONS - 1)
-        .map(endOne),
-    );
+    const reached = older.toSorted(byNewest).slice(0, MOST_SESSIONS - 1);
+    const skipped = older.length - reached.length;
+    if (skipped > 0) deps.logger.warn("older web log ins cleared, not ended", { skipped });
+    await Promise.all(reached.map(endOne));
     return older.map(clear);
   };
 

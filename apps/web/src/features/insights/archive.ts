@@ -103,7 +103,7 @@ export const archiveExportBody = (
   statuses: ["done", "canceled"],
 });
 
-/** "Jovi · 2026 · 1,204 jobs.xlsx", "Jovi · All time · 1 job.xlsx". */
+/** "Servlex · 2026 · 1,204 jobs.xlsx", "Servlex · All time · 1 job.xlsx". */
 export const archiveFileName = (year: ArchiveYear, jobs: number) =>
   t("insights.fileName", {
     month: year === "all" ? t("insights.allTime") : String(year),

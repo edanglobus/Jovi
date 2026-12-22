@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283): personName and the old fallbacks.
-import { commonErrorCodes } from "@jovi/shared";
+import { commonErrorCodes, PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { errorMessage, personName, t } from "./index";
@@ -48,6 +48,19 @@ const sourceFiles = (dir: string): string[] =>
     if (entry.isDirectory()) return sourceFiles(`${path}/`);
     return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
   });
+
+describe("product name", () => {
+  // Spec: agent-os/specs/2026-12-22-2200-servlex-name.
+  it("Given the phone's app.json and its English text, then the app name and every permission question say PRODUCT_NAME and no text says Jovi", () => {
+    const { expo } = JSON.parse(fs.readFileSync(new URL("../app.json", srcRoot), "utf8"));
+    const questions = [...JSON.stringify(expo.plugins).matchAll(/Permission":"([^"]+)"/g)];
+
+    expect(expo.name).toBe(PRODUCT_NAME);
+    expect(questions.length).toBeGreaterThan(0);
+    for (const [, words] of questions) expect(words?.startsWith(`${PRODUCT_NAME} `)).toBe(true);
+    expect(JSON.stringify(en)).not.toMatch(/jovi/i);
+  });
+});
 
 describe("personName", () => {
   it('Given the phone, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"', () => {

@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { personName, t } from "./index";
@@ -27,6 +28,17 @@ const sourceFiles = (dir: string): string[] =>
     if (entry.isDirectory()) return sourceFiles(path);
     return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
   });
+
+describe("product name", () => {
+  // Spec: agent-os/specs/2026-12-22-2200-servlex-name.
+  it("Given the web's page and its English text, then the tab title and the logo are PRODUCT_NAME and no text says Jovi", () => {
+    const page = readFileSync(join(srcRoot, "../index.html"), "utf8");
+
+    expect(page).toContain(`<title>${PRODUCT_NAME}</title>`);
+    expect(t("shell.logo")).toBe(PRODUCT_NAME);
+    expect(JSON.stringify(en)).not.toMatch(/jovi/i);
+  });
+});
 
 describe("personName", () => {
   it('Given the web, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"', () => {

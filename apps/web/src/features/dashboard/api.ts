@@ -1,5 +1,12 @@
 // The dashboard's API calls through the web's typed client. A failure throws its error code.
-import { getBoard, getCalendar, searchJobs, valueOrThrow } from "@jovi/shared";
+import {
+  getBoard,
+  getCalendar,
+  getGetStarted,
+  hideGetStarted,
+  searchJobs,
+  valueOrThrow,
+} from "@jovi/shared";
 import { getApi } from "../../api";
 
 export { codeOf } from "@jovi/shared";
@@ -15,3 +22,11 @@ export const readSchedule = async (businessId: string, day: string) =>
 export const hasAnyJob = async (businessId: string) =>
   valueOrThrow(await getApi().call(searchJobs, { body: { businessId, limit: 1 } })).items.length >
   0;
+
+/** The get started checklist and whether its card shows (B330). */
+export const readGetStarted = async (businessId: string) =>
+  valueOrThrow(await getApi().call(getGetStarted, { query: { businessId } }));
+
+/** Hides the card for the whole business; answers the checklist. */
+export const sendHideGetStarted = async (businessId: string) =>
+  valueOrThrow(await getApi().call(hideGetStarted, { body: { businessId } }));

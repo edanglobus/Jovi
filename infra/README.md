@@ -173,7 +173,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 ## Owner web (B107, ADR 0021)
 
 The API image also holds the web build (`/app/web`, `WEB_DIR`), so the web lives on the API's
-own URL (dev: https://jovi-api-ef5wxkjlcq-ue.a.run.app). Same origin: `/v1` and the "Stay logged
+own URL (dev: https://dev.servlex.app). Same origin: `/v1` and the "Stay logged
 in" cookie (`/auth/web-session`, B118) need no CORS and no proxy, and `TRUSTED_PROXY_COUNT` stays
 at one. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_URL`,
 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`), so each environment needs
@@ -181,8 +181,29 @@ at one. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_
 `api.web_stay_logged_in = "on"` only after the GoTrue hand check
 (`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`) passed on that environment's
 project. Both deploy smoke tests check `/` and `/config.json`. GoTrue's per-IP refresh limit is
-shared by all web users (refresh comes from the API): watch it. A custom domain later points at
-this service.
+shared by all web users (refresh comes from the API): watch it.
+
+### Own domain (B129)
+
+The domain is only a setting (`custom_domain` in `envs/<env>.tfvars`), so a new name means new
+values, not new code. Dev uses `dev.servlex.app`; prod waits until the product name is final. Order:
+
+1. A person verifies the base domain in Google Search Console, then with the same Google account
+   makes the mapping by hand: Cloud Run > Domain mappings > Add mapping, service `jovi-api`. Only a
+   verified owner may, and Search Console refuses `tf-apply` as one ("email not found", a Google bug)
+2. In Cloudflare DNS: `CNAME`, the subdomain, to `ghs.googlehosted.com`, **DNS only** (grey cloud).
+   Behind the orange cloud Google can't make the certificate, and `TRUSTED_PROXY_COUNT` is wrong
+3. Set `custom_domain` and apply: Terraform imports the mapping. The certificate takes about 15 minutes, up to 24 hours
+4. Only when `https://<domain>/health` answers: set `site_url` and `api.public_api_url` to it. From
+   then on the web works only on the new address (one origin); the API still answers on both
+
+Email (dev): Resend sends from `mail.dev.servlex.app` (its MX, SPF and DKIM records are under that name
+in Cloudflare; DMARC is `_dmarc.servlex.app`), so prod's sender keeps its own good name. The key has
+sending access only and lives in Secret Manager `email-api-key`. `support@servlex.app` is forwarded by
+Cloudflare Email Routing. New key: add it as a new version, deploy, ask for a sign-up code to see that it
+works, and only then disable the old version: an instance reads the newest version when it starts.
+
+Google calls these mappings preview and not ready for production, so choose prod's way before launch.
 
 ## Database migrations (`db-migrate.yml`)
 
@@ -401,7 +422,7 @@ then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_P
 (`on` or `off`; the phone app reads it as `on` when not set) and, once the API is
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
 For `development` and `preview` these are the dev values: `EXPO_PUBLIC_APP_ENV=dev`,
-`EXPO_PUBLIC_API_URL=https://jovi-api-ef5wxkjlcq-ue.a.run.app`, the dev `SUPABASE_URL` and
+`EXPO_PUBLIC_API_URL=https://dev.servlex.app`, the dev `SUPABASE_URL` and
 `supabase_publishable_key` from `envs/dev.tfvars`. `eas env:list --environment preview` shows them.
 
 What each kind of build needs:

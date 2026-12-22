@@ -160,7 +160,7 @@ export const exportBody = (businessId: string, month: MonthInsights): JobFilters
 /** A count as people read it: "1,204". `count` picks the plural form, `jobs` is shown. */
 export const jobCount = (jobs: number) => ({ count: jobs, jobs: jobs.toLocaleString(LOCALE) });
 
-/** "Jovi · Nov 2026 · 142 jobs.xlsx", the phone's file name. */
+/** "Servlex · Nov 2026 · 142 jobs.xlsx", the phone's file name. */
 export const exportFileName = (month: string, jobs: number) =>
   t("insights.fileName", { month: monthName(month, "shortYear"), ...jobCount(jobs) });
 

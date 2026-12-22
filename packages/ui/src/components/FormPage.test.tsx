@@ -16,7 +16,7 @@ describe("@jovi/ui FormPage", () => {
     const onBack = vi.fn();
     const view = mount(
       <FormPage
-        logo={<Logo label="jovi" mark={{ uri: "data:," }} />}
+        logo={<Logo label="Servlex" mark={{ uri: "data:," }} />}
         title="Welcome back"
         subtitle="Log in."
         onBack={onBack}

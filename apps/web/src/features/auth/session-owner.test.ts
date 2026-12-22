@@ -55,6 +55,18 @@ async function signedIn(owner: Owner, options: { remember: boolean }) {
   return { ...browser, tab };
 }
 
+/** A second tab of the browser, with this person logged in. */
+async function secondTab(
+  { openTab }: Pick<ReturnType<typeof setup>, "openTab">,
+  owner: Owner,
+  options: { remember: boolean },
+) {
+  const tab = await openTab();
+  await tab.logIn(owner, options);
+  await settle();
+  return tab;
+}
+
 /** The API answers 401 and the session is dead, so the tab's one refresh is refused too. */
 async function endBy401(servers: SessionServers, tab: Tab, owner: Owner) {
   servers.kill(owner);
@@ -474,7 +486,7 @@ describe("Log out always ends the cookie", () => {
     expect(outcome).toBe("failed");
     expect(servers.calls("supabase log out")).toEqual([]);
     expect(servers.alive(B)).toHaveLength(1);
-    expect(tab.storage.getItem(LEFT_OVER_FLAG)).toBe("1");
+    expect(tab.storage.getItem(LEFT_OVER_FLAG)).toBe("2");
     expect(tab.shows()).toBe(B.userId);
   });
 
@@ -616,18 +628,6 @@ describe("Log out always ends the cookie", () => {
 });
 
 describe("Two tabs", () => {
-  /** A second tab of the browser, with this person logged in. */
-  async function secondTab(
-    { openTab }: Pick<ReturnType<typeof setup>, "openTab">,
-    owner: Owner,
-    options: { remember: boolean },
-  ) {
-    const tab = await openTab();
-    await tab.logIn(owner, options);
-    await settle();
-    return tab;
-  }
-
   // The draft and the open form: session-end.dom.test.tsx.
   it.each(["logs in", "refreshes", "logs out"])(
     "Given owner A in a box-off tab, when B %s in another tab, then this tab still shows A, also after a reload [row 21]",
@@ -889,4 +889,407 @@ describe("Two tabs", () => {
     await tab.reload();
     expect(tab.shows()).toBe("log_in");
   });
+});
+
+// Spec: agent-os/specs/2026-12-22-2303-web-session-follow-ups (B442). Row numbers 35 to 55 are its
+// table's. What the page shows, the small card too: session-end.dom.test.tsx.
+describe("A log out reaches a tab that could not open (B442)", () => {
+  /** supabase-js tries a refresh again for 30 s, then gives up. */
+  const giveUp = () => vi.advanceTimersByTimeAsync(45 * SECOND);
+
+  /** A in two box-off tabs. The second reloads past its token's end; its first refresh waits. */
+  async function secondOpening(answer: "OK" | "refused" | 503) {
+    const { tab, ...browser } = await signedIn(A, BOX_OFF);
+    const second = await secondTab(browser, A, BOX_OFF);
+    const loggedInAt = Date.now();
+    sleepPastTheEnd();
+    if (answer === "refused") browser.servers.kill(A);
+    if (answer === 503) browser.servers.fail("supabase refresh", 503);
+    const release = browser.servers.hold("supabase refresh");
+    await second.reload({ wait: false });
+    expect(browser.servers.calls("supabase refresh")).toHaveLength(1);
+    return { ...browser, tab, second, loggedInAt, release };
+  }
+
+  /** The second tab's opening refresh failed: log in shows, A's session is still in its storage. */
+  async function secondNotOpened(failure: 503 | "network" = 503) {
+    const { tab, ...browser } = await signedIn(A, BOX_OFF);
+    const second = await secondTab(browser, A, BOX_OFF);
+    const loggedInAt = Date.now();
+    sleepPastTheEnd();
+    browser.servers.fail("supabase refresh", failure);
+    await second.reload({ wait: false });
+    await giveUp();
+    expect(second.shows()).toBe("log_in");
+    expect(second.stored()).toContain("refresh-token-");
+    return { ...browser, tab, second, loggedInAt };
+  }
+
+  it.each([503, "network"] as const)(
+    "Given owner A in two box-off tabs and the second's opening refresh failed (%s), when Supabase answers again and A logs out in the first, then the second shows log in, also after a reload, and its own session is ended at Supabase [row 35]",
+    async (failure) => {
+      const { servers, tab, second } = await secondNotOpened(failure);
+      servers.fail("supabase refresh", "none");
+
+      await tab.logOut();
+
+      await expectLogIn(second);
+      expect(servers.alive(A)).toEqual([]);
+    },
+  );
+
+  it("Given that second tab and Supabase still down for it, when A logs out in the first, then no token is left in the second and a reload once Supabase answers shows log in [SR 9, row 35]", async () => {
+    const { servers, tab, second } = await secondNotOpened();
+    servers.fail("supabase log out", 503);
+
+    const loggingOut = tab.logOut();
+    await settle();
+    const stored = second.stored();
+    await giveUp();
+    await loggingOut;
+    servers.fail("supabase refresh", "none");
+    servers.fail("supabase log out", "none");
+
+    expect(stored).not.toContain("refresh-token-");
+    await expectLogIn(second);
+  });
+
+  it.each(["refused", 503] as const)(
+    "Given owner A in two box-off tabs and the second's opening refresh on its way, when A logs out in the first and then that refresh is refused, or fails (%s), then the second shows log in, also after a reload that can refresh [SR 11, row 36]",
+    async (answer) => {
+      const { servers, tab, second, release } = await secondOpening(answer);
+      const loggingOut = tab.logOut();
+      await settle();
+
+      release();
+      await giveUp();
+      await loggingOut;
+      servers.fail("supabase refresh", "none");
+
+      await expectLogIn(second);
+    },
+  );
+
+  it.each(["of A from before that log in", "of B"])(
+    "Given a box-off tab of owner A whose opening refresh failed, when a log out message %s arrives, then a reload that can refresh shows A [row 37]",
+    async (message) => {
+      const { send, servers, second, loggedInAt } = await secondNotOpened();
+      const sent =
+        message === "of B"
+          ? { userId: B.userId, pressedAt: Date.now() }
+          : { userId: A.userId, pressedAt: loggedInAt - MINUTE };
+
+      send(LOG_OUT_CHANNEL, sent);
+      await settle();
+      servers.fail("supabase refresh", "none");
+      await second.reload();
+
+      expect(second.shows()).toBe(A.userId);
+    },
+  );
+
+  it.each(BOXES)(
+    "Given a box-off tab of owner A whose opening refresh failed and B's log in (box $box) on its way there, when A logs out in another tab and then B's log in answers, then the tab shows B, also after a refresh and a reload [row 38]",
+    async ({ remember }) => {
+      const { servers, tab, second } = await secondNotOpened();
+      servers.fail("supabase refresh", "none");
+      const release = servers.hold("supabase other");
+      const loggingIn = second.logIn(B, { remember });
+      await settle();
+      await tab.logOut();
+      await settle();
+
+      release();
+
+      expect(await loggingIn).toBe(true);
+      await expectStays(second, B);
+    },
+  );
+
+  it.each(BOXES)(
+    "Given a box-off tab of owner A whose opening refresh failed and A's new log in (box $box) on its way there, when a log out message of A from before it is settled arrives, then the new log in stays, also after a reload [row 39]",
+    async ({ remember }) => {
+      const { send, servers, second } = await secondNotOpened();
+      servers.fail("supabase refresh", "none");
+      const release = servers.hold("supabase other");
+      const loggingIn = second.logIn(A, { remember });
+      await settle();
+      send(LOG_OUT_CHANNEL, { userId: A.userId, pressedAt: Date.now() });
+      await settle();
+
+      release();
+
+      expect(await loggingIn).toBe(true);
+      await expectStays(second, A);
+    },
+  );
+
+  it("Given a box-off tab of owner A whose opening refresh failed and B's log in on its way there, when A logs out in another tab, a refresh of A lands and then B's log in fails, then the tab shows log in and holds no token, also after a reload [SR 11, row 40]", async () => {
+    const { servers, tab, second } = await secondNotOpened();
+    servers.fail("supabase refresh", "none");
+    // supabase-js answers a second refresh from memory for a while after one that failed.
+    vi.setSystemTime(Date.now() + 5 * MINUTE);
+    servers.fail("supabase other", 503);
+    const failLogIn = servers.hold("supabase other");
+    const loggingIn = second.logIn(B, BOX_OFF);
+    await settle();
+    const asked = servers.calls("supabase refresh").length;
+    const landRefresh = servers.hold("supabase refresh");
+    const refreshing = second.refresh();
+    await settle();
+    expect(servers.calls("supabase refresh")).toHaveLength(asked + 1);
+    await tab.logOut();
+    await settle();
+
+    landRefresh();
+    await refreshing;
+    failLogIn();
+
+    expect(await loggingIn).toBe(false);
+    expect(second.stored()).not.toContain("refresh-token-");
+    await expectLogIn(second);
+    expect(second.stored()).not.toContain("refresh-token-");
+  });
+
+  it("Given a box-off tab of owner A that is still opening, when a log out message of A from after that log in arrives and then one from before it, then the tab shows log in, also after a reload [row 42]", async () => {
+    const { send, second, loggedInAt, release } = await secondOpening("OK");
+    for (const pressedAt of [loggedInAt + 5 * MINUTE, loggedInAt - 5 * MINUTE]) {
+      send(LOG_OUT_CHANNEL, { userId: A.userId, pressedAt });
+      await settle();
+    }
+
+    release();
+
+    await expectLogIn(second);
+  });
+});
+
+/**
+ * A on the tab only with the left-over flag up: the browser still remembers an older log in of A
+ * that could not be opened, so a look at the cookie would sign A in.
+ */
+async function signedInWithFlag() {
+  const { tab, ...browser } = await signedIn(A, REMEMBER);
+  const [remembered] = browser.servers.alive(A);
+  browser.servers.fail("refresh", 503);
+  await tab.reload();
+  browser.servers.fail("refresh", "none");
+  await tab.logIn(A, BOX_OFF);
+  await settle();
+  expect(tab.shows()).toBe(A.userId);
+  expect(tab.storage.getItem(LEFT_OVER_FLAG)).not.toBeNull();
+  const inTab = browser.servers.alive(A).find((id) => id !== remembered);
+  return { ...browser, tab, inTab };
+}
+
+/** As above, and Log out was pressed but the API is down: "pressed with the flag". */
+async function pressedWithFlag() {
+  const opened = await signedInWithFlag();
+  opened.servers.fail("log-out", 503);
+  expect(await opened.tab.logOut()).toBe("failed");
+  return opened;
+}
+
+/** A 401 for the tab's token. The sessions still live at Supabase, the browser's too. */
+async function answer401(servers: SessionServers, tab: Tab) {
+  servers.refuseAtApi(A);
+  await tab.callApi();
+  await settle();
+}
+
+/** The next call is answered as of now, but the answer lands when the function runs. */
+function holdNextApiAnswer(): () => void {
+  const answer = globalThis.fetch;
+  let release: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (...call: Parameters<typeof fetch>) => {
+    vi.stubGlobal("fetch", answer);
+    const response = await answer(...call);
+    await wait;
+    return response;
+  });
+  return release;
+}
+
+describe("A dead session takes the data away, not the retry (B442)", () => {
+  it("Given a session pressed with the flag whose log out failed, when a 401 lands, then the tab's session is ended at Supabase [SR 1, row 45]", async () => {
+    const { servers, tab, inTab } = await pressedWithFlag();
+    expect(servers.alive(A)).toContain(inTab);
+
+    await answer401(servers, tab);
+
+    expect(servers.calls("supabase log out").map((call) => call.sessionId)).toEqual([inTab]);
+    expect(servers.alive(A)).not.toContain(inTab);
+  });
+
+  it("Given a session pressed with the flag whose log out is on its way, when a 401 lands and then the log out works, then the log in page shows, also after a reload [row 44]", async () => {
+    const { servers, tab } = await signedInWithFlag();
+    const release = servers.hold("log-out");
+    const loggingOut = tab.logOut();
+    await settle();
+    await answer401(servers, tab);
+
+    release();
+
+    expect(await loggingOut).toBe("done");
+    await expectLogIn(tab);
+    expect(servers.alive(A)).toEqual([]);
+  });
+
+  it.each(["was on its way", "was already sent"])(
+    "Given that small card, when a late token of supabase-js for that person arrives (it %s), then no one is signed in, no token is stored and the card stays [SR 1, row 55]",
+    async (late) => {
+      const { channelNames, send, servers, tab } = await pressedWithFlag();
+      const release = servers.hold("supabase refresh");
+      const refreshing = late === "was on its way" ? tab.refresh() : undefined;
+      await settle();
+      expect(servers.calls("supabase refresh")).toHaveLength(refreshing ? 1 : 0);
+      await answer401(servers, tab);
+      tab.told.length = 0;
+
+      if (refreshing) {
+        release();
+        await refreshing;
+      } else {
+        const { accessToken, refreshToken, expiresAt } = servers.logIn(A);
+        const session = {
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          expires_at: Date.parse(expiresAt) / 1000,
+          user: { id: A.userId },
+        };
+        const ofSupabase = channelNames().filter((name) => name.startsWith("jovi-page-"));
+        expect(ofSupabase).not.toEqual([]);
+        for (const name of ofSupabase) send(name, { event: "TOKEN_REFRESHED", session });
+      }
+      await settle();
+
+      expect(tab.told).not.toContain(A.userId);
+      expect(tab.shows()).not.toBe(A.userId);
+      expect(tab.stored()).not.toContain("refresh-token-");
+      // The card's button still has a log out to try again.
+      expect(await tab.logOut(), "the retry").toBe("failed");
+      expect(servers.calls("log-out")).toHaveLength(2);
+    },
+  );
+
+  it("Given a session pressed with the flag, a call with A's old token and B's log in on their way and A's new token held back, when the call's 401 lands and then B's log in fails, then no token is stored and the card stays [SR 1, row 55]", async () => {
+    const { servers, tab } = await pressedWithFlag();
+    servers.refuseAtApi(A);
+    const land401 = holdNextApiAnswer();
+    const calling = tab.callApi();
+    await settle();
+    servers.fail("supabase other", 503);
+    const failLogIn = servers.hold("supabase other");
+    const loggingIn = tab.logIn(B, BOX_OFF);
+    await settle();
+    await tab.refresh();
+    expect(servers.calls("supabase refresh")).toHaveLength(1);
+    land401();
+    await calling;
+    expect(tab.stored(), "emptied by the 401").not.toContain("refresh-token-");
+
+    failLogIn();
+
+    expect(await loggingIn).toBe(false);
+    await settle();
+    expect(tab.stored()).not.toContain("refresh-token-");
+    expect(tab.shows()).not.toBe(A.userId);
+    expect(await tab.logOut(), "the retry").toBe("failed");
+  });
+});
+
+describe("A reload after a press never opens the person from the cookie (B442)", () => {
+  /** The small card, then a reload while the API is down. The browser still remembers A. */
+  async function cardReloaded() {
+    const opened = await pressedWithFlag();
+    await answer401(opened.servers, opened.tab);
+    opened.servers.fail("refresh", "network");
+    await opened.tab.reload();
+    const whileDown = opened.tab.shows();
+    opened.servers.fail("refresh", "none");
+    opened.servers.fail("log-out", "none");
+    return { ...opened, whileDown };
+  }
+
+  it("Given that small card and the API down, when the page is reloaded, then the log in page shows, and also at each later reload of this tab once the API answers again [SR 2, row 52]", async () => {
+    const { servers, tab, whileDown } = await cardReloaded();
+
+    const later: (string | null)[] = [];
+    for (let reload = 0; reload < 2; reload += 1) {
+      await tab.reload();
+      later.push(tab.shows());
+    }
+
+    expect(servers.alive(A), "the browser still remembers A").toHaveLength(1);
+    expect(whileDown).toBe("log_in");
+    expect(later).toEqual(["log_in", "log_in"]);
+  });
+
+  it.each([
+    { who: "the same one", owner: A },
+    { who: "someone else", owner: B },
+  ])(
+    "Given that log in page, when a person logs in with the box on ($who) and reloads, then the tab shows that person [row 52]",
+    async ({ owner }) => {
+      const { tab, whileDown } = await cardReloaded();
+      expect(whileDown).toBe("log_in");
+
+      await tab.logIn(owner, REMEMBER);
+
+      await expectStays(tab, owner);
+    },
+  );
+
+  it("Given a session pressed with the flag whose log out failed and a second box-off tab of the same person, when they log out in the second and its `endWebSession` fails too, then the first shows log in, also after a reload once the API answers again [SR 3, row 51]", async () => {
+    const { tab, ...browser } = await pressedWithFlag();
+    const second = await secondTab(browser, A, BOX_OFF);
+
+    await second.logOut();
+    await settle();
+    browser.servers.fail("log-out", "none");
+
+    expect(browser.servers.calls("log-out")).toHaveLength(2);
+    await expectLogIn(tab);
+  });
+});
+
+describe("A log out that ended meanwhile is still told (B442)", () => {
+  it("Given owner A remembered in one tab and in a second box-off tab, when A's log out is on its way in the first, a 401 lands whose refresh answers 422, and then the log out fails, then both tabs show log in, also after a reload [SR 4, row 48]", async () => {
+    const { tab, ...browser } = await signedIn(A, REMEMBER);
+    const second = await secondTab(browser, A, BOX_OFF);
+    browser.servers.fail("log-out", 503);
+    const release = browser.servers.hold("log-out");
+    const loggingOut = tab.logOut();
+    await settle();
+    await endBy401(browser.servers, tab, A);
+    expect(second.shows()).toBe(A.userId);
+
+    release();
+    await loggingOut;
+
+    await expectLogIn(tab);
+    await expectLogIn(second);
+  });
+
+  it.each(["fails", "works"])(
+    "Given owner A's remembered log out on its way, when a 401 lands whose refresh answers 200 for B and then the log out %s, then the tab shows B, also after a refresh and a reload [SR 5, row 54]",
+    async (outcome) => {
+      const { tab, ...browser } = await signedIn(A, REMEMBER);
+      if (outcome === "fails") browser.servers.fail("log-out", 503);
+      const release = browser.servers.hold("log-out");
+      const loggingOut = tab.logOut();
+      await settle();
+      await secondTab(browser, B, REMEMBER);
+      await answer401(browser.servers, tab);
+      expect(tab.shows()).toBe(B.userId);
+
+      release();
+      await loggingOut;
+
+      await expectStays(tab, B);
+    },
+  );
 });

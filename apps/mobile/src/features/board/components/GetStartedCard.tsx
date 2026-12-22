@@ -1,0 +1,77 @@
+// The new owner's checklist over a business's board (B330, design/v4/v0-release/phone-get-started.png).
+import {
+  Button,
+  Card,
+  colors,
+  IconButton,
+  ProgressBar,
+  StepRow,
+  space,
+  textStyles,
+} from "@jovi/ui";
+import { type Href, router } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
+import { useGetStarted } from "../hooks/use-get-started";
+
+export function GetStartedCard({ businessId }: { businessId: string }) {
+  const { card, failed, hiding, hide } = useGetStarted(businessId);
+  if (!card) return null;
+  return (
+    <Card>
+      <View style={styles.head}>
+        <View style={styles.words}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {card.title}
+          </Text>
+          <Text style={styles.line}>{card.line}</Text>
+        </View>
+        <View style={styles.hide}>
+          <IconButton
+            icon="x"
+            look="bare"
+            size={44}
+            accessibilityLabel={card.hideLabel}
+            busy={hiding}
+            onPress={hide}
+          />
+        </View>
+      </View>
+      {failed ? (
+        <Text accessibilityRole="alert" style={styles.failed}>
+          {failed}
+        </Text>
+      ) : null}
+      <View style={styles.bar}>
+        <ProgressBar label={card.title} {...card.progress} />
+      </View>
+      {card.steps.map(({ key, start, opens, ...step }) => {
+        const open = opens ? () => router.push(opens as Href) : undefined;
+        return (
+          <StepRow
+            key={key}
+            {...step}
+            onPress={open}
+            end={
+              start ? (
+                <Button size="sm" aria-label={start.label} onPress={open}>
+                  {start.text}
+                </Button>
+              ) : null
+            }
+          />
+        );
+      })}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+  words: { flex: 1, gap: space.xs },
+  title: { ...textStyles.headline, color: colors.ink },
+  line: { ...textStyles.callout, color: colors.inkMuted },
+  // Its icon in line with the title and the rows' ends.
+  hide: { marginTop: -space.sm, marginEnd: -space.md },
+  failed: { ...textStyles.callout, color: colors.danger, marginTop: space.sm },
+  bar: { marginTop: space.md, marginBottom: space.sm },
+});

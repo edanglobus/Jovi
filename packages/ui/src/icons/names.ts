@@ -16,6 +16,7 @@ export const ICONS = {
   info: { lucide: "info" },
   warning: { lucide: "triangle-exclamation-point" },
   check: { lucide: "check" },
+  "circle-check": { lucide: "circle-check" },
   "wifi-off": { lucide: "wifi-off" },
   x: { lucide: "x" },
   plus: { lucide: "plus" },

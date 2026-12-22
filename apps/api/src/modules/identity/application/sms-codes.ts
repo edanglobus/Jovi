@@ -1,6 +1,6 @@
 // SMS code login with limits (spec 2026-12-14-2030-sms-code-limits, ADR 0015). The API owns the
 // code and every counter; a right code becomes a normal Supabase session.
-import { err, ok, type Result } from "@jovi/shared";
+import { err, ok, PRODUCT_NAME, type Result } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -71,7 +71,7 @@ export interface RequestScope {
 }
 
 const smsText = (code: string) =>
-  `Your Jovi code is ${code}. It expires in ${SMS_CODE_TTL_SECONDS / 60} minutes.`;
+  `Your ${PRODUCT_NAME} code is ${code}. It expires in ${SMS_CODE_TTL_SECONDS / 60} minutes.`;
 
 const startOfUtcDay = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));

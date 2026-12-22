@@ -2,6 +2,7 @@
 // database that answers messaging.receipt_page like the real one (supabase/tests/receipt_email.sql).
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email; the logo in place of the initials:
 // agent-os/specs/2026-12-21-0730-business-logo (B148).
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import * as storageIntegration from "../../../../integrations/storage";
@@ -132,7 +133,7 @@ function badTokens() {
 }
 
 describe("receipt page", () => {
-  it('Given a receipt token of a done job paid in cash, when GET /r/{token} is opened, then it answers 200 HTML with the business initials, name and phone, "Paid" and the close time in the business\'s time zone, "Receipt R-<job number>", the job type and amount, "Total paid", "Paid in cash" and "Powered by Jovi"', async () => {
+  it(`Given a receipt token of a done job paid in cash, when GET /r/{token} is opened, then it answers 200 HTML with the business initials, name and phone, "Paid" and the close time in the business's time zone, "Receipt R-<job number>", the job type and amount, "Total paid", "Paid in cash" and "Powered by ${PRODUCT_NAME}"`, async () => {
     const { app } = setup();
 
     const { response, html } = await open(app, goodToken());
@@ -151,7 +152,7 @@ describe("receipt page", () => {
     expect(shown).toContain("$370.00");
     expect(shown).toContain("Total paid");
     expect(shown).toContain("Paid in cash");
-    expect(shown).toContain("Powered by Jovi");
+    expect(shown).toContain(`Powered by ${PRODUCT_NAME}`);
   });
 
   it('Given a customer "Maria Garcia" and a tech "Dani Rosen", when the page is shown, then it says "Maria G." with the job address and "Technician: Dani R."', async () => {

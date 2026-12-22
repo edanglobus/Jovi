@@ -1,9 +1,10 @@
 import type { TextEntry } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
-  "app.name": "Jovi",
+  "app.name": PRODUCT_NAME,
 
   // A row with the person's id but no name: erased in the business (B232, B283).
   "person.removed": "Removed person",
@@ -123,8 +124,8 @@ export const en = {
     "Tech share is optional. Empty means each tech's own share, or the business default. Clear empties it. A single job can still get its own share.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
-  "usePhoneApp.title": "Use the Jovi phone app",
-  "usePhoneApp.body": "Technicians use the Jovi phone app",
+  "usePhoneApp.title": `Use the ${PRODUCT_NAME} phone app`,
+  "usePhoneApp.body": `Technicians use the ${PRODUCT_NAME} phone app`,
   "usePhoneApp.logOut": "Log out",
 
   // Owner web layout (B99): sidebar sections, shell and page states.
@@ -143,9 +144,9 @@ export const en = {
   "nav.openMenu": "Open menu",
   "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
-  "shell.logo": "jovi",
   // The logo's square shows the word's first letter (Logo takes it from the word).
-  "shell.logo.mark": "j",
+  "shell.logo": PRODUCT_NAME,
+  "shell.logo.mark": PRODUCT_NAME.charAt(0),
   "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",
@@ -263,6 +264,30 @@ export const en = {
   "dashboard.newOwnerBody":
     "Create your first job. Your jobs, money and team show up here once work starts.",
   "dashboard.createFirstJob": "Create your first job",
+  // Get started card on Today (B330)
+  "dashboard.subtitleSetUp": "{day}. Let's set up your business.",
+  "dashboard.getStarted": "Get started",
+  "dashboard.getStarted.line": `{done} of {total} done. Finish these and ${PRODUCT_NAME} runs your day.`,
+  "dashboard.getStarted.lineMinutes": `{done} of {total} done · about 5 minutes. Finish these and ${PRODUCT_NAME} runs your day.`,
+  "dashboard.getStarted.hide": "Hide",
+  "dashboard.getStarted.hideFailed": "Couldn't hide this. Try again.",
+  "dashboard.getStarted.start": "Start",
+  "dashboard.getStarted.startStep": "Start: {title}",
+  "dashboard.getStarted.done": "Done",
+  "dashboard.getStarted.step": "Step {number}",
+  "dashboard.getStarted.title.job_types_and_split": "Job types and split",
+  "dashboard.getStarted.title.invite_tech": "Invite a tech",
+  "dashboard.getStarted.title.create_job": "Create a job",
+  "dashboard.getStarted.title.close_job": "Close a job",
+  "dashboard.getStarted.title.settle_up": "Settle up",
+  "dashboard.getStarted.about.job_types_and_split": "Check prices and each tech's share",
+  "dashboard.getStarted.about.invite_tech": "Send a join link from your phone",
+  "dashboard.getStarted.about.create_job": "Add the next customer call",
+  "dashboard.getStarted.about.close_job": "Amount, parts and who was paid",
+  "dashboard.getStarted.about.settle_up": "Pay out or collect each week",
+  "dashboard.nothingToday": "Nothing scheduled today",
+  "dashboard.nothingTodayBody": "New jobs show up here with the tech and time.",
+  "dashboard.newJob": "New job",
   "dashboard.stale": "Couldn't refresh",
   "dashboard.staleBody": "You're seeing the board from before. We'll keep trying.",
   "dashboard.noAccess": "No access to Today",
@@ -527,6 +552,8 @@ export const en = {
   "jobs.assign.choose": "Choose a tech",
   "jobs.assign.back": "Back",
   "jobs.assign.anyway": "Assign anyway",
+  "jobs.assign.lateFailed": "Couldn't assign {job}",
+  "jobs.assign.lateBusy": "The tech has another job then.",
   "jobs.cancel.open": "Cancel job",
   // Edit job (B273, design jobs-edit-job-drawer).
   "jobs.edit.open": "Edit job",
@@ -689,8 +716,8 @@ export const en = {
   "insights.export": "Export to Excel",
   "insights.exporting": "Exporting…",
   "insights.fileName": {
-    one: "Jovi · {month} · {jobs} job.xlsx",
-    other: "Jovi · {month} · {jobs} jobs.xlsx",
+    one: `${PRODUCT_NAME} · {month} · {jobs} job.xlsx`,
+    other: `${PRODUCT_NAME} · {month} · {jobs} jobs.xlsx`,
   },
   "insights.exported": {
     one: "Downloaded {jobs} job · {total}",
@@ -841,7 +868,7 @@ export const en = {
   "insights.techPayEmpty": "No tech pay this month",
   "insights.techPayError": "Tech pay couldn't load",
   "insights.techPayExport": "Export payroll",
-  "insights.techPayFileName": "Jovi · Tech pay · {month}.xlsx",
+  "insights.techPayFileName": `${PRODUCT_NAME} · Tech pay · {month}.xlsx`,
   "insights.techPayExported": {
     one: "Downloaded tech pay · {techs} tech · {total}",
     other: "Downloaded tech pay · {techs} techs · {total}",
@@ -1165,7 +1192,78 @@ export const en = {
 
   // Settings (B295): the page and the Business details drawer with the Google review link.
   "settings.title": "Settings",
-  "settings.subtitle": "Your business, team access and log in",
+  "settings.subtitle": "Your business, your team and your own account.",
+  "settings.tab.business": "Business",
+  "settings.tab.account": "My account",
+  // My account (B324, design v0-release/web-delete-account)
+  "settings.account.email": "Email",
+  "settings.account.username": "Username",
+  "settings.account.notSet": "Not set",
+  "settings.account.loading": "Loading…",
+  "settings.account.failed": "We couldn't load your login. Reload the page to try again.",
+  "settings.account.yourEmail": "your login email",
+  // Your data on My account (B324, design v0-release/web-delete-account)
+  "settings.data.title": "Your data",
+  "settings.data.download": "Download my data",
+  "settings.data.downloadHint": "Excel file with your jobs, customers and money",
+  "settings.data.delete": "Delete my account",
+  "settings.data.deleteHint": "Removes your login and personal details",
+  "settings.data.fileName": `${PRODUCT_NAME} · Jobs.xlsx`,
+  "settings.data.busy": "Making your file…",
+  "settings.data.queued":
+    "We're building your files. A notice tells you when they are ready. Wait for it before you delete your account: after that, you can't open them.",
+  "settings.data.leftOut": "Not included: {names}. See those jobs in History, month by month.",
+  "settings.data.notQueued": "We couldn't start the file of {names}.",
+  "settings.data.tooBig":
+    "You have too many jobs for one file. See them in History, month by month.",
+  "settings.data.refused":
+    "You can't download the jobs of {names}. See them in History, month by month.",
+  "settings.data.unnamed": "one of your businesses",
+  "settings.data.failed": "We couldn't make your file. Check your connection and try again.",
+  // Delete my account (B324)
+  "settings.delete.title": "Delete your account?",
+  "settings.delete.erased": `This removes your login, name, email and phone from ${PRODUCT_NAME}. It can't be undone.`,
+  "settings.delete.closes":
+    "{business} closes too. Your techs lose access. Its jobs, customers and money records are kept, not erased, but no one can open them.",
+  "settings.delete.moneyLines": "Your money lines stay with the business as “Removed person”.",
+  "settings.delete.nothingOpen": "{amount} open in {business}",
+  "settings.delete.download": "You can download your data before you go.",
+  "settings.delete.settleFirst": "Settle this first. Then you can delete your account.",
+  "settings.delete.owes": "{name} owes {amount} in {business}",
+  "settings.delete.isOwed": "{name} is owed {amount} in {business}",
+  "settings.delete.startedJobs": {
+    one: "1 job on the way or arrived in {business}",
+    other: "{count} jobs on the way or arrived in {business}",
+  },
+  "settings.delete.word": "DELETE",
+  "settings.delete.typeWord": "Type DELETE to confirm",
+  "settings.delete.codeHint": "Next, we email you a code to make sure it's you.",
+  "settings.delete.codeBody": "This is the last step. It can't be undone.",
+  "settings.delete.unknown":
+    "We don't know yet if your account was deleted. Try again to find out.",
+  "settings.delete.logOut": "Log out",
+  "settings.delete.done": "Your account is deleted",
+  "settings.delete.loading": "Checking your account…",
+  "settings.delete.loadFailed":
+    "We couldn't check your account. Check your connection and try again.",
+  "settings.delete.checkFailed": "We couldn't check your account. Try again.",
+  "settings.delete.changed": "Something changed. Read this again first.",
+  "settings.delete.sendLimited": "Too many codes. Try again later.",
+  "settings.delete.sendFailed": "We couldn't send a code. Check your connection and try again.",
+  "settings.delete.noLoginEmail":
+    "This account has no login email. If you just deleted it, log out.",
+  "settings.delete.failed": "We couldn't delete your account. Try again.",
+  "settings.delete.logOutFailed": "We couldn't log you out on this browser. Try again.",
+  "settings.delete.stopped": "Your session ended. Log in to go on.",
+  "settings.delete.tryAgain": "Try again",
+  "settings.delete.loggingOut": "Logging you out…",
+  "settings.delete.codeTitle": "Enter the code",
+  "settings.delete.codeLabel": "6-digit code",
+  "settings.delete.codeWrong": "That code didn't work. Ask for a new one.",
+  "settings.delete.limited": "Too many tries. Wait a few minutes, then try again.",
+  "settings.delete.sentTo": "Sent to {email}",
+  "settings.delete.resend": "Send a new code",
+  "settings.delete.resendIn": "Didn't get it? Check spam, or send a new code in {time}",
   "settings.businessDetails": "Business details",
   "settings.business.title": "Business",
   "settings.business.body": "Shown on receipts and customer emails",
@@ -1212,7 +1310,7 @@ export const en = {
   "settings.network": "Check your connection and try again.",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
-  "start.error.title": "Jovi can't start",
+  "start.error.title": `${PRODUCT_NAME} can't start`,
   "start.error.body": "Something is wrong with this site's setup. Try again later.",
 } satisfies Record<string, TextEntry>;
 
