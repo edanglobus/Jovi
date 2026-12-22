@@ -288,7 +288,9 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    `@...`. Only copies without a custom time: the others were deleted or replaced. If Storage itself
    lost files, look first at when the marks were made
 3. First run the pending migrations on the copy (`supabase db push`): a backup from before B386 has
-   no `identity.closed_businesses`, so apply fails. Then apply the lists, erase and close again:
+   no `identity.closed_businesses`, so apply fails. A lists folder from before B386 has no
+   `closed_businesses.csv`: make it by hand with only the line `business_id,closed_at` (the migration
+   fills in older closes). Then apply the lists, erase and close again:
    `scripts/restore/erased.sh apply <db name> <dir>` (as the database owner; prints
    `re-erase: <n> erased again` and writes the count of each kind to `<dir>/re_erase_count`). It
    closes every listed business. One reopened by hand must come off the list: when you reopen it,
