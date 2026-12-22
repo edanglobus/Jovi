@@ -35,7 +35,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | --------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                    |
 | customers | customers, addresses, history                    | CustomerCreated                                                                                    |
-| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
+| jobs      | job types, create, status, close, estimates      | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
 | dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
 | ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
 | messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)       |
