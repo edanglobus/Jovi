@@ -1,17 +1,20 @@
 # Tasks: Web session follow-ups (B442)
 
-Status: draft, waits for the security review in task 2
-Spec approved by: not yet; the autopilot run decides (derived by autopilot, not read by
-Edan). It rests on backlog row B442 (review of PR 687), specs B118, B390 and B394/B396, and product
-spec security
+Status: approved, not built
+Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
+
+Derived, not read by Edan. It rests on backlog row B442 (review of PR 687), specs B118, B390 and
+B394/B396, and product spec security. The small card (SR 1) is the autopilot run's decision.
 
 - [x] 1. Save spec documentation
-- [ ] 2. `security-reviewer` on this spec before any code
-- [ ] 3. Failing tests from `acceptance.md`: `session-owner.test.ts`, `web-sessions.routes.test.ts` (red).
-      Lines for rows 37, 38, 39, 44 and 50 and "no such warning" pass already: they guard
-- [ ] 4. Web: `session-owner.ts`, the three changes (green)
-- [ ] 5. API: the count in `endOlder` (green)
-- [ ] 6. Docs: `standards/web/app.md`, the flag's line says that a 401 does not end a tab whose log out was pressed
-- [ ] 7. `code-reviewer`, `spec-verifier`, `security-reviewer`, `pnpm verify` green, retro done, PR ready
+- [x] 2. `security-reviewer` on this spec before any code: 11 points, all in the spec
+- [ ] 3. Failing tests from `acceptance.md`: `session-owner.test.ts`, `session-end.dom.test.tsx`,
+      `web-sessions.routes.test.ts` (red). Lines for rows 37, 38, 39, 44, 50 and 54, "refused" of row 36
+      and the two "no such warning" lines may pass already: they guard
+- [ ] 4. Web: `session-owner.ts`, `tab-session.ts`: changes 1, 3 and 4, the `loggedOutAt` map goes (green)
+- [ ] 5. Web: change 2, the owner's state, the card and `session-end.tsx` (green); look at it at 390 px too
+- [ ] 6. API: the count in `endOlder` (green)
+- [ ] 7. Docs: `standards/web/app.md`, the flag's two values and what a 401 does after a press
+- [ ] 8. `code-reviewer`, `spec-verifier`, `security-reviewer`, `pnpm verify` green, retro done, PR ready
 
 Standards: `web/app.md`, `global/logging.md`, `global/security.md`, `testing/tdd.md`, `global/naming.md`.
