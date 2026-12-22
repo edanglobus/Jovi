@@ -1,7 +1,7 @@
 # Acceptance: Inter on both apps (B339)
 
 Each line becomes one test with the same words. Tests: `apps/web/src/styles/fonts.test.ts`,
-`apps/web/src/styles/css-variables.test.ts`, `apps/mobile/src/fonts.test.ts`,
+`apps/web/src/styles/css-variables.test.ts`, `apps/mobile/src/features/shell/fonts.test.ts`,
 `packages/shared/src/tokens.test.ts`, `apps/web/src/features/ui/components.test.tsx`.
 
 ## Web
