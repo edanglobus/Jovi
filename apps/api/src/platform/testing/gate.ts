@@ -38,9 +38,34 @@ export async function untilWaiting(admin: postgres.Sql, holderPid: number, want:
  * Holds the job row, starts the calls one by one and waits until each one waits behind it, then
  * lets go. Postgres hands the row out in queue order, so the first call surely gets it first.
  */
-export async function inOrderAtJobRow(
+export function inOrderAtJobRow(
   admin: postgres.Sql,
   jobId: string,
+  calls: (() => Response | Promise<Response>)[],
+) {
+  return inOrderAtRow(
+    admin,
+    (tx) => tx`select 1 from jobs.jobs where id = ${jobId} for update`,
+    calls,
+  );
+}
+
+/** Same gate on the person's `identity.users` row (B356: account delete against join or create). */
+export function inOrderAtUserRow(
+  admin: postgres.Sql,
+  userId: string,
+  calls: (() => Response | Promise<Response>)[],
+) {
+  return inOrderAtRow(
+    admin,
+    (tx) => tx`select 1 from identity.users where id = ${userId} for update`,
+    calls,
+  );
+}
+
+async function inOrderAtRow(
+  admin: postgres.Sql,
+  lockRow: (tx: postgres.TransactionSql) => Promise<unknown>,
   calls: (() => Response | Promise<Response>)[],
 ) {
   let release: () => void = () => undefined;
@@ -55,7 +80,7 @@ export async function inOrderAtJobRow(
   });
   const holder = admin.begin(async (tx) => {
     const [me] = await tx`select pg_backend_pid() as pid`;
-    await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
+    await lockRow(tx);
     held(me?.pid as number);
     await gate;
   });
