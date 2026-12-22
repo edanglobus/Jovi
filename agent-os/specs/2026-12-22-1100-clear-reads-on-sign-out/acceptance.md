@@ -49,7 +49,7 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 ## Out of scope
 
 - A Log out button for signed-in owners. B393 (owner Log out button on the web)
-- Tabs that share a browser: B392. Until then:
+- Tabs that share a browser: B394. Until then:
   - Box off, another tab's supabase-js events change who this tab shows, while its `sessionStorage`
     token stays the old one: a log out elsewhere comes back on reload, and a log in as B elsewhere
     shows B over reads sent as A

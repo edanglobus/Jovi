@@ -92,7 +92,7 @@ own backlog row, B393 (owner Log out button on the web).
 
 ## Out of scope, and what it costs until then
 
-Tabs that share a browser are backlog row B392: ignore another tab's events for a different person,
+Tabs that share a browser are backlog row B394: ignore another tab's events for a different person,
 and the server's log out checks whose cookie it ends.
 
 - **Box off, another tab logs out or logs in as B**: supabase-js tells this tab, so A's run ends
