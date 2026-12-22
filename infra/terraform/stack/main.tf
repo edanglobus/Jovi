@@ -100,7 +100,7 @@ module "api" {
 # may create one, and Search Console refuses service accounts as owners (Google bug, 2026).
 import {
   for_each = toset(var.custom_domain == "" ? [] : [var.custom_domain])
-  to       = module.api.google_cloud_run_domain_mapping.custom[0]
+  to       = module.api.google_cloud_run_domain_mapping.custom[each.key]
   id       = "locations/${var.region}/namespaces/${var.project_id}/domainmappings/${each.key}"
 }
 
