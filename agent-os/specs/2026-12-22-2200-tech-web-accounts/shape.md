@@ -112,7 +112,9 @@ Edan, 2026-12-22: "But if the tech is go confused in the owner assignment to the
    transaction: the number and the business of a saved job never change
 4. **What the wrong business keeps**: a notice "Dani removed a job added by mistake", never where it
    went (#231). The address, notes and fields are wiped from the removed job. A customer this job
-   created goes too, unless another job uses them; a customer they already had stays, as it was before
+   created goes too, unless another job uses them; a customer they already had stays, as it was before. The
+   move sheet always says only "The job leaves Bright Home Services": saying whether the customer
+   goes too would tell the tech who their customers are
 5. **Only jobs this tech added and still holds.** Never a job the owner sent, or one with an estimate or
    invoice sent, or that the owner gave to someone else: those are the owner's to cancel
 6. **After close** only the owner fixes it: they correct the amount to $0 with a reason (the ledger

@@ -93,6 +93,11 @@ Each line becomes one test with the same words. Rows B422 (screens) to B439.
 - [ ] Given a closed job, a job the owner sent, one another tech holds, or one with an estimate or invoice
       sent, then there is no "Wrong business?" and the API answers 409 or 404
 - [ ] Given the move fails halfway, then the job is still in B and only there
+- [ ] Given C is a business the tech doesn't work for, or one that turned them off, when they move the job to
+      C, then it is refused as an add would be (`job.add_own` in C, membership read live) and stays in B
+- [ ] Given the same move is sent twice, then C has one job and B's owner one notice
+- [ ] Given a move, then the audit and notice rows left in B hold no address, phone, name or notes and don't
+      name C (personal columns are written as "changed", ADR 0011), and C's audit says who added the job
 - [ ] Given the "On the way" email was sent, then the tech is told so before the move
 
 ## Permissions

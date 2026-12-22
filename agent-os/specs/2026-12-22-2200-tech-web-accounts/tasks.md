@@ -4,7 +4,7 @@ Status: approved
 Spec approved by: Edan, 2026-12-22 ("Yes noce" to the 12 screens). First release or later is our
 default, see `shape.md`
 
-- [x] 1. Save spec documentation, ADR 0023 (proposed), backlog rows B422-B439
+- [x] 1. Save spec documentation, ADR 0023, backlog rows B422-B439
 - [x] 2. Edan picked: remind the tech, don't tell the owner (B434)
 - [x] 3a. B422: 16 screens drawn, Figma page 08, section 349:3449
 - [x] 3b. Edan approved them; synced to `design/v4/tech-accounts`
