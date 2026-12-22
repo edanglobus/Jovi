@@ -22,7 +22,7 @@ Source: backlog row B445.
 ## By hand
 
 - [x] Given a syntax error in `metro.config.js`, when the app is exported, then the export exits non-zero
-- [ ] Given PR 722, when CI runs, then the job is green and shows both sizes
+- [x] Given PR 722, when CI runs, then the job is green and shows both sizes
 
 ## Permissions
 
