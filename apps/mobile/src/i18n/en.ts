@@ -426,11 +426,16 @@ export const en = {
   "techJob.closeJob": "Close job",
   "techJob.moved": "This job changed. Here is where it is now.",
   "techJob.noJob": "This job is no longer yours or it was closed.",
+  "techJob.today": "Today {time}",
+  // What to know before the job (B369)
+  "techJob.know": "Know before you go",
+  "techJob.know.time": "Time",
+  "techJob.know.note": "Note from the office",
+  "techJob.know.price": "Price told on the phone",
   // The tech's job the owner canceled (B244). Design Job / Canceled by owner / Default.
   "techJob.canceled.header": "#{number} · {business}",
   "techJob.canceled.title": "Job canceled",
   "techJob.canceled.meta": "{jobType} · {when}",
-  "techJob.canceled.today": "Today {time}",
   "techJob.canceled.by": "Canceled by {business}",
   "techJob.canceled.reason": "{time} · Reason: {reason}",
   "techJob.canceled.money": "Money",

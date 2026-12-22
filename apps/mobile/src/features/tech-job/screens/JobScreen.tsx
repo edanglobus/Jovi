@@ -7,13 +7,14 @@ import { activeJobStatuses, callUrl } from "@jovi/shared";
 import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
 import { CanceledJob } from "../components/CanceledJob";
+import { JobDetails } from "../components/JobDetails";
 import { LocationDenied, LocationExplainer } from "../components/LocationViews";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
@@ -42,7 +43,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   if (state === "gone") return <Gone ask={askCanceled(errorCode, businessId, jobId)} />;
   if (state !== "ready" || !work.data) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <SafeAreaView style={[styles.screen, styles.page]}>
         <StateView
           state={state === "ready" ? "loading" : state}
           onRetry={() => void work.refetch()}
@@ -77,50 +78,53 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const os = Platform.OS === "ios" ? "ios" : "android";
   return (
     <SafeAreaView style={styles.screen}>
-      <PendingCard pending={pending} />
-      <View style={styles.card}>
-        <Text style={styles.label}>{t("techJob.headingTo")}</Text>
-        <Text style={styles.address}>{job.address}</Text>
-        <StatusLine status={status} />
-      </View>
-      <View style={[styles.card, styles.bottom]}>
-        <Text style={styles.accentLabel}>{t("techJob.yourCustomer")}</Text>
-        <Text accessibilityRole="header" style={styles.name}>
-          {customer.name ?? customer.phone}
-        </Text>
-        <Text style={styles.muted}>{jobType.name}</Text>
-        <View style={styles.links}>
-          <View style={styles.link}>
-            <Button
-              variant="tinted"
-              label={t("techJob.directions")}
-              onPress={() => open(directionsUrl(job.address, os))}
-            />
-          </View>
-          <View style={styles.link}>
-            <Button
-              variant="tinted"
-              label={t("techJob.call")}
-              onPress={() => open(callUrl(customer.phone))}
-            />
-          </View>
+      <ScrollView contentContainerStyle={styles.page}>
+        <PendingCard pending={pending} />
+        <View style={styles.card}>
+          <Text style={styles.label}>{t("techJob.headingTo")}</Text>
+          <Text style={styles.address}>{job.address}</Text>
+          <StatusLine status={status} />
         </View>
-        {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
-        <MoveNote moved={moved} />
-        {saved.showSaved ? <Text style={styles.note}>{t("techJob.closeSaved")}</Text> : null}
-        <JobActions
-          step={step}
-          moving={moving}
-          customerCanceled={customerCanceled}
-          handBack={handBack}
-          onStep={(to) => {
-            if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
-            else moveTo(to);
-          }}
-          onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
-          onHandBack={() => router.push(handBackRoute(businessId, jobId))}
-        />
-      </View>
+        <View style={[styles.card, styles.bottom]}>
+          <Text style={styles.accentLabel}>{t("techJob.yourCustomer")}</Text>
+          <Text accessibilityRole="header" style={styles.name}>
+            {customer.name ?? customer.phone}
+          </Text>
+          <Text style={styles.muted}>{jobType.name}</Text>
+          <View style={styles.links}>
+            <View style={styles.link}>
+              <Button
+                variant="tinted"
+                label={t("techJob.directions")}
+                onPress={() => open(directionsUrl(job.address, os))}
+              />
+            </View>
+            <View style={styles.link}>
+              <Button
+                variant="tinted"
+                label={t("techJob.call")}
+                onPress={() => open(callUrl(customer.phone))}
+              />
+            </View>
+          </View>
+          {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
+          <MoveNote moved={moved} />
+          {saved.showSaved ? <Text style={styles.note}>{t("techJob.closeSaved")}</Text> : null}
+          <JobActions
+            step={step}
+            moving={moving}
+            customerCanceled={customerCanceled}
+            handBack={handBack}
+            onStep={(to) => {
+              if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
+              else moveTo(to);
+            }}
+            onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
+            onHandBack={() => router.push(handBackRoute(businessId, jobId))}
+          />
+        </View>
+        <JobDetails work={work.data} />
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -130,7 +134,7 @@ function Gone({ ask }: { ask: Parameters<typeof useCanceledJob>[0] }) {
   const canceled = useCanceledJob(ask);
   if (canceled.isPending) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <SafeAreaView style={[styles.screen, styles.page]}>
         <StateView state="loading" onRetry={() => undefined} />
       </SafeAreaView>
     );
@@ -207,13 +211,8 @@ const activeStatus = (status: string): status is (typeof activeJobStatuses)[numb
   (activeJobStatuses as readonly string[]).includes(status);
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: "space-between",
-    padding: space.lg,
-    gap: space.lg,
-    backgroundColor: colors.background,
-  },
+  screen: { flex: 1, backgroundColor: colors.background },
+  page: { padding: space.lg, gap: space.lg },
   card: {
     gap: space.sm,
     padding: space.xl,

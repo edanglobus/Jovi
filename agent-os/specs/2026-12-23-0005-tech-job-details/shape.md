@@ -34,6 +34,9 @@ network, the held answer stays.
 That read can still be on its way when the tech taps the next step, and its older status must not
 come back over the new one. So a good move cancels the read, sets the moved job, then reads again.
 
+With no network that read answers the phone's saved copy, which is from before the move. So a saved
+copy never replaces what the page holds (`keepHeld`).
+
 ## Code
 
 - `tech-job/job-details.ts` (plain TypeScript, tested): `jobDetailRows(work, zone, now)` gives
