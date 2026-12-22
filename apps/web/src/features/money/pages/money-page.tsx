@@ -1,17 +1,18 @@
 // `/money`: who owes whom now, each tech's open lines, Close week and the settlement history
-// (design reports-and-payroll Balances and settlements). The API decides every number.
+// (v4 B347, `StatStrip`, `DataTable`, `GroupCard`). The API decides every number.
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { personName, t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
-import { BalancesTable } from "../components/BalancesTable";
-import { MoneyCards } from "../components/MoneyCards";
+import { LookBack } from "../components/LookBack";
+import { OwesStrip } from "../components/OwesStrip";
 import { QuestionsDrawer } from "../components/QuestionsDrawer";
 import { QuestionsLine } from "../components/QuestionsLine";
 import { SettlementDrawer } from "../components/SettlementDrawer";
 import { SettlementHistory } from "../components/SettlementHistory";
-import { SettleUpMenu } from "../components/SettleUpMenu";
+import { SettleUpTable } from "../components/SettleUpTable";
 import { TechDrawer } from "../components/TechDrawer";
 import { type MoneyView, useMoney } from "../hooks/use-money";
+import { techLabel } from "../money";
 import { moneySearch } from "../url";
 
 /** The offline or "Couldn't refresh" banner above held balances; nothing otherwise. */
@@ -24,6 +25,24 @@ function StateBanner({ view }: { view: MoneyView }) {
       title={t("money.stale")}
       body={t("money.staleBody")}
       action={{ label: t("ui.error.retry"), onPress: view.onRetry }}
+    />
+  );
+}
+
+/** A Confirm that failed after its step was closed. `useMoney` clears it at $0.00. */
+function MissedSettleUp({ view }: { view: MoneyView }) {
+  const tech = view.balances?.find((one) => one.techId === view.settle.missed);
+  if (!tech) return null;
+  return (
+    <Banner
+      type="error"
+      title={t("money.settle.failed")}
+      body={techLabel(tech.balanceCents, personName(tech.techName))}
+      action={
+        view.canSettle && view.canSend
+          ? { label: t("money.settleUp"), onPress: () => view.onSettleUp(tech.techId) }
+          : undefined
+      }
     />
   );
 }
@@ -43,21 +62,29 @@ function Body({ view }: { view: MoneyView }) {
   return (
     <>
       <StateBanner view={view} />
-      <MoneyCards balances={balances} />
-      <BalancesTable
-        balances={balances}
-        settlements={view.history.settlements}
-        timeZone={timeZone}
-        disputed={view.disputed}
-        selectedId={view.selected?.kind === "tech" ? view.selected.techId : null}
-        onSelect={view.onSelectTech}
-      />
-      <SettlementHistory
-        history={view.history}
-        balances={balances}
-        timeZone={timeZone}
-        onSelect={view.onSelectSettlement}
-      />
+      <MissedSettleUp view={view} />
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
+        <OwesStrip balances={balances} />
+        <SettleUpTable
+          balances={balances}
+          settlements={view.history.settlements}
+          timeZone={timeZone}
+          disputed={view.disputed}
+          selectedId={view.selected?.kind === "tech" ? view.selected.techId : null}
+          canSettle={view.canSettle}
+          canSend={view.canSend}
+          onSelect={view.onSelectTech}
+          onSettleUp={view.onSettleUp}
+        />
+        {view.canLookBack ? <LookBack /> : null}
+        <SettlementHistory
+          history={view.history}
+          balances={balances}
+          timeZone={timeZone}
+          selectedId={view.selected?.kind === "settlement" ? view.selected.settlementId : null}
+          onSelect={view.onSelectSettlement}
+        />
+      </div>
     </>
   );
 }
@@ -106,20 +133,10 @@ function Drawers({ view }: { view: MoneyView }) {
 
 /** The page without the data hook, so it renders from any view. */
 export function MoneyPanel({ view }: { view: MoneyView }) {
-  const { balances, state } = view;
-  const settleUp =
-    view.canSettle && balances?.some((one) => one.balanceCents !== 0) && state !== "loading" ? (
-      <SettleUpMenu
-        balances={balances}
-        open={view.menuOpen}
-        on={view.canSend}
-        onOpen={view.onMenu}
-        onPick={view.onSettleUp}
-      />
-    ) : undefined;
+  const { state } = view;
   return (
     <>
-      <PageHeader title={t("money.title")} subtitle={t("money.subtitle")} actions={settleUp} />
+      <PageHeader title={t("money.title")} subtitle={t("money.subtitle")} />
       {state === "no_access" ? (
         <EmptyState icon="user" title={t("money.noAccess")} body={t("money.noAccessBody")} />
       ) : (

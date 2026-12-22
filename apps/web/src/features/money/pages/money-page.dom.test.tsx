@@ -1,15 +1,14 @@
 // Spec: agent-os/specs/2026-12-15-0715-web-money (Tech drawer, Close week, History, States, Permissions).
 // The whole page with its hooks in happy-dom: what it asks the API and what it shows. No network:
 // getApi is a fake; the signed in person is a fake.
-// Assumed markup: the title is the page's <h1> ("Money"); each card is a <section> whose first
-// child is its label, second its value and optional third its detail; the balances table is a
-// <table> with one <tbody><tr> per tech, cells in order name, status, balance, last settled, and a
-// <button> with the tech's name in the row opens the drawer; drawers are role="dialog"; "Close
-// week", "Cancel", the confirm button ("Mark as received" or "Mark as paid"), "Show more", "Try
-// again" and "Settle up" are buttons (Settle up has aria-haspopup="menu"; its menu is role="menu"
-// with a role="menuitem" per tech reading name and amount); the history is a <section
-// aria-label="Settle-ups"> with one [data-settlement] element per settlement holding a button
-// that opens it; loading shows [data-skeleton]; banners are the shared Banner.
+// Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (part 1: the v4 page).
+// Assumed markup: the title is the page's <h1> ("Money"); the strip is a list of <dt> labels, each
+// followed by its value and optional line; "Settle up" and "Settlement history" are each the
+// DataTable with one band of that name (under 900 px, a <section> of that name with an <li> per
+// card); a row's first button is its open button; a tech's Settle up is a button named
+// "Settle up with <name>"; Look back is a card headed "Look back"; drawers are role="dialog";
+// "Close week", "Cancel", the confirm button ("Mark as received" or "Mark as paid"), "Show more"
+// and "Try again" are buttons; loading shows [data-skeleton]; banners are the shared Banner.
 import {
   closeSettlement,
   getSettlement,
@@ -18,9 +17,18 @@ import {
   listSettlements,
 } from "@jovi/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubWindowWidth } from "../../../../test/match-media.fake";
 import { MoneyPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,6 +79,7 @@ vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
 
 const OWNER = ["balance.view_own", "balance.view_all", "settlement.manage"];
 const VIEWER = ["balance.view_own", "balance.view_all"];
+const ANALYST = [...OWNER, "analytics.view_all"];
 
 const ok = (value: unknown): Answer => ({ ok: true, value });
 const failed = (code: string, status = 500): Answer => ({ ok: false, status, error: { code } });
@@ -107,6 +116,20 @@ const settlementOf = (id: string, techId: string, amountCents: number, entryCoun
   closedBy: null,
 });
 
+const question = () => ({
+  id: "0193b6a0-7c00-7000-8000-000000000401",
+  businessId: A,
+  jobId: "0193b6a0-7c00-7000-8000-0000000003a1",
+  jobNumber: 1842,
+  jobTypeName: "Lockout",
+  techId: DANI,
+  techName: "Naomi",
+  reason: "wrong_price",
+  note: null,
+  createdAt: "2026-12-09T18:00:00.000Z",
+  answeredAt: null,
+});
+
 let host: HTMLElement;
 let root: Root;
 let client: QueryClient;
@@ -133,6 +156,25 @@ async function open() {
   await settle();
 }
 
+/** The page on a small test router, as money-url.dom.test.tsx does. */
+async function openUrl(url: string) {
+  const top = createRootRoute({ component: () => <Outlet /> });
+  const money = createRoute({ getParentRoute: () => top, path: "/money", component: MoneyPage });
+  const router = createRouter({
+    routeTree: top.addChildren([money]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  return router;
+}
+
 const words = (one: Element) => one.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const shown = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
 const buttons = (within: ParentNode = document) => [...within.querySelectorAll("button")];
@@ -140,20 +182,54 @@ const button = (name: string, within: ParentNode = document) =>
   buttons(within).find((one) => words(one) === name || one.getAttribute("aria-label") === name);
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const inDialog = (name: string) => button(name, dialog() ?? document.createElement("div"));
-const card = (label: string) =>
-  [...document.querySelectorAll("section")].find(
-    (one) => one.firstElementChild && words(one.firstElementChild) === label,
-  );
-const cardWords = (label: string) => [...(card(label)?.children ?? [])].slice(1).map(words);
+/** The texts an element shows, one per piece, without what is hidden from screen readers. */
+function texts(one: Element | null | undefined): string[] {
+  if (!one || one.getAttribute("aria-hidden") === "true") return [];
+  return [...one.childNodes].flatMap((node) => {
+    if (node.nodeType === Node.ELEMENT_NODE) return texts(node as Element);
+    const text = node.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    return text ? [text] : [];
+  });
+}
+const read = (one: Element | null | undefined) => texts(one).join(" ");
+
+/** A strip number: its value and, when there is one, the line under it. */
+const stat = (label: string) => {
+  const term = [...document.querySelectorAll("dt")].find((one) => words(one) === label);
+  return term ? [...(term.parentElement?.children ?? [])].slice(1).map(words) : undefined;
+};
+const strip = () =>
+  [...document.querySelectorAll("dt")].find((one) => words(one) === "Techs owe you");
+const tableOf = (band: string) =>
+  [...document.querySelectorAll("table")].find((one) => {
+    const head = one.querySelector('th[scope="rowgroup"]');
+    return head !== null && words(head) === band;
+  });
+const rowsOf = (band: string) =>
+  [...(tableOf(band)?.querySelectorAll("tbody tr") ?? [])].filter((one) => one.querySelector("td"));
 const tableRow = (name: string) =>
-  [...document.querySelectorAll("tbody tr")].find((one) => words(one).startsWith(name));
-const cells = (name: string) => [...(tableRow(name)?.querySelectorAll("td") ?? [])].map(words);
-const rowNames = () =>
-  [...document.querySelectorAll("tbody tr")].map((one) =>
-    words(one.querySelector("td") as Element),
-  );
-const history = () => document.querySelector('section[aria-label="Settle-ups"]');
-const settlementRows = () => [...(history()?.querySelectorAll("[data-settlement]") ?? [])];
+  rowsOf("Settle up").find((one) => read(one.querySelector("td")) === name);
+const cells = (name: string) => [...(tableRow(name)?.querySelectorAll("td") ?? [])].map(read);
+const rowNames = () => rowsOf("Settle up").map((one) => read(one.querySelector("td")));
+const settlementRows = () => rowsOf("Settlement history");
+const settlementRow = (name: string) =>
+  settlementRows().find((one) => read(one.querySelector("td")) === name);
+const openButton = (row: Element | undefined) => row?.querySelector("button") ?? undefined;
+const settleButton = (name: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="Settle up with ${name}"]`);
+const settleButtons = () => buttons().filter((one) => words(one) === "Settle up");
+/** The <section> a heading names. */
+const sectionTitled = (title: string) =>
+  [...document.querySelectorAll("h2")].find((one) => words(one) === title)?.closest("section") ??
+  undefined;
+const link = (href: string) =>
+  document.querySelector<HTMLAnchorElement>(`a[href="${href}"]`) ?? undefined;
+/** A card under 900 px, by the tech's name. */
+const cardsOf = (band: string) => [
+  ...(document.querySelector(`section[aria-label="${band}"]`)?.querySelectorAll("li") ?? []),
+];
+const cardOf = (band: string, name: string) =>
+  cardsOf(band).find((one) => texts(one).includes(name));
 const banner = (text: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="alert"], [role="status"]')].find((one) =>
     words(one).includes(text),
@@ -245,32 +321,363 @@ afterEach(() => {
   host.remove();
   onlineManager.setOnline(true);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-describe("money page cards and table", () => {
-  it('Given Dani -41650, Mike -18000 and Carlos 6300, when the cards show, then Owed to you reads "$596.50" "From Dani and Mike" and You owe reads "$63.00" "To Carlos"', async () => {
-    await open();
+describe("money page who owes you", () => {
+  it("Given balances, then the total and one row per tech with Settle up come before This month and History", async () => {
+    auth.businesses = { [A]: ANALYST };
 
-    expect(cardWords("Owed to you")).toEqual(["$596.50", "From Dani and Mike"]);
-    expect(cardWords("You owe")).toEqual(["$63.00", "To Carlos"]);
-  });
-
-  it('Given Dani -41650, Carlos 6300 and Sara 0, when the rows show, then they read "Owes you" "+$416.50", "You owe" "−$63.00" and "Settled" "$0.00" in `compareBalances` order', async () => {
     await open();
 
     expect(rowNames()).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
-    expect(cells("Dani").slice(0, 3)).toEqual(["Dani", "Owes you", "+$416.50"]);
-    expect(cells("Carlos").slice(0, 3)).toEqual(["Carlos", "You owe", "−$63.00"]);
-    expect(cells("Sara").slice(0, 3)).toEqual(["Sara", "Settled", "$0.00"]);
+    expect(settleButton("Dani")).not.toBeNull();
+    expect(isAbove(strip(), tableOf("Settle up"))).toBe(true);
+    expect(isAbove(tableOf("Settle up"), link("/insights"))).toBe(true);
+    expect(isAbove(tableOf("Settle up"), link("/insights/history"))).toBe(true);
+  });
+
+  it('Given Dani -41650, Mike -18000 and Carlos 6300, then the strip reads Techs owe you "$596.50" "From Dani and Mike" and You owe "$63.00" "To Carlos"', async () => {
+    await open();
+
+    expect(stat("Techs owe you")).toEqual(["$596.50", "From Dani and Mike"]);
+    expect(stat("You owe")).toEqual(["$63.00", "To Carlos"]);
+  });
+
+  it('Given three techs who owe, then the line reads "From 3 techs"; given no tech on a side, then "$0.00" with no line', async () => {
+    api.balances = () =>
+      ok({
+        balances: [
+          balance(DANI, "Dani", -100),
+          balance(MIKE, "Mike", -200),
+          balance(SARA, "Sara", -300),
+        ],
+      });
+
+    await open();
+
+    expect(stat("Techs owe you")).toEqual(["$6.00", "From 3 techs"]);
+    expect(stat("You owe")).toEqual(["$0.00"]);
+  });
+
+  it("Given open questions, then the questions line still shows under the header, above the strip", async () => {
+    api.answers.listFixRequests = () => ok({ items: [question()], nextCursor: null });
+
+    await open();
+
+    const line = button("1 question from a technician");
+    expect(isAbove(document.querySelector("h1") ?? undefined, line)).toBe(true);
+    expect(isAbove(line, strip())).toBe(true);
+  });
+});
+
+describe("money page settle up", () => {
+  it('Given balances, then the table has the band "Settle up" and a row per tech, largest first and $0 techs last, with avatar and name, status, last settled and balance', async () => {
+    api.balances = () => ok({ balances: [...WEEK].reverse() });
+
+    await open();
+
+    expect(rowNames()).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
+    expect(tableRow("Dani")?.querySelector('td [role="img"]')?.getAttribute("aria-label")).toBe(
+      "Dani",
+    );
+    expect(cells("Dani").slice(0, 4)).toEqual(["Dani", "Owes you", "Dec 5, 2026", "+$416.50"]);
+  });
+
+  it('Given Dani, Carlos and Sara, then their rows read "Owes you" "+$416.50", "You owe" "−$63.00" and "Settled" "$0.00"', async () => {
+    await open();
+
+    expect(rowNames()).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
+    expect([cells("Dani")[1], cells("Dani")[3]]).toEqual(["Owes you", "+$416.50"]);
+    expect([cells("Carlos")[1], cells("Carlos")[3]]).toEqual(["You owe", "−$63.00"]);
+    expect([cells("Sara")[1], cells("Sara")[3]]).toEqual(["Settled", "$0.00"]);
   });
 
   it('Given a tech whose newest settlement closed 2026-12-05 in America/Chicago, when the row shows, then Last settled reads "Dec 5, 2026"; with none it reads "—"', async () => {
     await open();
 
-    expect(cells("Dani")[3]).toBe("Dec 5, 2026");
-    expect(cells("Mike")[3]).toBe("—");
+    expect(cells("Dani")[2]).toBe("Dec 5, 2026");
+    expect(cells("Mike")[2]).toBe("—");
   });
+
+  it("Given a zero balance, then it has no Settle up button", async () => {
+    await open();
+
+    expect(settleButton("Dani")).not.toBeNull();
+    expect(tableRow("Sara")).toBeDefined();
+    expect(settleButton("Sara")).toBeNull();
+    expect(cells("Sara")).not.toContain("Settle up");
+  });
+
+  it('Given a balance not 0 and `settlement.manage`, then the row has Settle up, named "Settle up with Dani"', async () => {
+    await open();
+
+    const inRow = button("Settle up with Dani", tableRow("Dani") ?? document.createElement("tr"));
+    expect(inRow && words(inRow)).toBe("Settle up");
+    expect(settleButtons()).toHaveLength(3);
+  });
+
+  it('Given Dani\'s Settle up is pressed, then his drawer opens on "Mark $416.50 as received?" and nothing is sent; given Carlos\'s, then on "Mark $63.00 as paid?"', async () => {
+    await open();
+
+    await press(settleButton("Dani"));
+    const dani = words(dialog() ?? document.createElement("div"));
+    await press(inDialog("Close"));
+    await press(settleButton("Carlos"));
+    const carlos = words(dialog() ?? document.createElement("div"));
+
+    expect(dani).toContain("Mark $416.50 as received?");
+    expect(carlos).toContain("Mark $63.00 as paid?");
+    expect(callsTo(closeSettlement)).toEqual([]);
+  });
+
+  it("Given Mark as received is pressed, then `closeSettlement` is sent once with that business and tech, and the row then shows the API's new balance with no button", async () => {
+    await open();
+    await press(settleButton("Dani"));
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
+
+    await press(inDialog("Mark as received"));
+
+    expect(callsTo(closeSettlement).map((one) => one.input.body)).toEqual([
+      { businessId: A, techId: DANI },
+    ]);
+    expect(cells("Dani")[3]).toBe("$0.00");
+    expect(settleButton("Dani")).toBeNull();
+  });
+
+  it('Given offline, or a failed reload with "Couldn\'t refresh", when Settle up is pressed, then nothing opens and nothing is sent', async () => {
+    await open();
+    await goOffline();
+    await press(settleButton("Dani"));
+    const offline = [settleButton("Dani")?.getAttribute("aria-disabled"), dialog()];
+    online = true;
+    onlineManager.setOnline(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    api.balances = () => failed("internal");
+    await reload();
+
+    await press(settleButton("Dani"));
+
+    expect(offline).toEqual(["true", null]);
+    expect(banner("Couldn't refresh")).toBeDefined();
+    expect(settleButton("Dani")?.getAttribute("aria-disabled")).toBe("true");
+    expect(dialog()).toBeNull();
+    expect(callsTo(closeSettlement)).toEqual([]);
+  });
+
+  it("Given a click on a row, or Enter on its open button, then the tech drawer opens with the open lines and the row is marked", async () => {
+    await open();
+    await press(tableRow("Dani")?.querySelector("td"));
+    const clicked = words(dialog() ?? document.createElement("div"));
+    const clickedMark = openButton(tableRow("Dani"))?.getAttribute("aria-current");
+    await press(inDialog("Close"));
+    // Enter on a real <button> is a click; happy-dom does not turn the key into one.
+    const byKey = openButton(tableRow("Mike"));
+    byKey?.focus();
+    const focused = document.activeElement === byKey;
+
+    await press(byKey);
+
+    expect(clicked).toContain("Dani owes you");
+    expect(clicked).toContain("Repair");
+    expect(clickedMark).toBe("true");
+    expect([byKey?.tagName, byKey?.type, focused]).toEqual(["BUTTON", "button", true]);
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Mike owes you");
+    expect(openButton(tableRow("Mike"))?.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("Given the drawer opened from a row, when it closes, then the focus is back on that row's open button", async () => {
+    await open();
+    await press(tableRow("Mike")?.querySelector("td"));
+    const opened = dialog() !== null;
+
+    await press(inDialog("Close"));
+
+    expect(opened).toBe(true);
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(openButton(tableRow("Mike")));
+  });
+
+  it('Given a tech with an open question, then the name reads "Naomi (disputed)"', async () => {
+    api.balances = () => ok({ balances: [balance(DANI, "Naomi", -12000)] });
+    api.answers.listFixRequests = () => ok({ items: [question()], nextCursor: null });
+
+    await open();
+
+    expect(rowNames()).toEqual(["Naomi (disputed)"]);
+  });
+
+  it("Given the page, then the header has no Settle up menu, and no text counts jobs since the last settle-up", async () => {
+    await open();
+
+    expect(settleButton("Dani")).not.toBeNull();
+    expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(shown()).not.toMatch(/\d+ jobs? since|since (the )?last settle/i);
+  });
+});
+
+describe("money page look back", () => {
+  it("Given `analytics.view_all`, then Look back shows after Settle up with This month, a link to `/insights`, and History, a link to `/insights/history`", async () => {
+    auth.businesses = { [A]: ANALYST };
+
+    await open();
+
+    const lookBack = sectionTitled("Look back");
+    expect(isAbove(tableOf("Settle up"), lookBack)).toBe(true);
+    for (const [href, label] of [
+      ["/insights", "This month"],
+      ["/insights/history", "History"],
+    ] as const) {
+      const one = link(href);
+      expect(lookBack?.contains(one ?? null), href).toBe(true);
+      expect(words(one?.closest("li") ?? one ?? document.createElement("a")), href).toContain(
+        label,
+      );
+    }
+  });
+
+  it("Given no `analytics.view_all`, or Insights shows another business than Money, then Look back does not show", async () => {
+    auth.businesses = { [A]: ANALYST };
+    await open();
+    // First that it can show, so "does not show" is not true by accident.
+    const shows = sectionTitled("Look back") !== undefined;
+    const seen: unknown[] = [];
+
+    const cases: Record<string, string[]>[] = [{ [A]: OWNER }, { [A]: OWNER, [B]: ANALYST }];
+    for (const businesses of cases) {
+      act(() => root.render(null));
+      client.clear();
+      auth.businesses = businesses;
+      await open();
+      seen.push([
+        rowNames().length,
+        sectionTitled("Look back"),
+        document.querySelector('a[href^="/insights"]'),
+      ]);
+    }
+
+    expect(shows).toBe(true);
+    expect(seen).toEqual([
+      [4, undefined, null],
+      [4, undefined, null],
+    ]);
+  });
+});
+
+/** Dani's Confirm is sent and his drawer closed before the API answers; returns the answer's door. */
+async function leaveDaniSending() {
+  let answer: (value: Answer) => void = () => undefined;
+  api.close = () =>
+    new Promise((resolve) => {
+      answer = resolve;
+    });
+  await press(settleButton("Dani"));
+  await press(confirmButton());
+  await press(inDialog("Close"));
+  return async (value: Answer) => {
+    await act(async () => answer(value));
+    await settle();
+  };
+}
+
+describe("money page settle up answers late", () => {
+  const settled = ok({ settlement: settlementOf(S1, DANI, -41650, 14) });
+
+  it.each([
+    ["settled", settled],
+    ["already settled", failed("nothing_to_settle", 409)],
+    ["failed", failed("internal")],
+  ])(
+    "Given Dani's Confirm still sends and Mike's step is open, when Dani's answer is %s, then Mike's step stays as it was",
+    async (_case, value) => {
+      await open();
+      const answerDani = await leaveDaniSending();
+      await press(settleButton("Mike"));
+
+      await answerDani(value);
+
+      const mike = words(dialog() ?? document.createElement("div"));
+      expect(mike).toContain("Mark $180.00 as received?");
+      expect(mike).not.toContain("Couldn't complete settlement");
+      expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(false);
+      await press(confirmButton());
+      expect(callsTo(closeSettlement).map((one) => one.input.body)).toEqual([
+        { businessId: A, techId: DANI },
+        { businessId: A, techId: MIKE },
+      ]);
+    },
+  );
+
+  it("Given Dani's step was closed while it sent, when it fails, then a banner on the page says so, names Dani, and its Settle up opens his step again", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    const before = banner("Couldn't complete settlement");
+
+    await answerDani(failed("internal"));
+
+    const said = banner("Couldn't complete settlement");
+    expect(before).toBeUndefined();
+    expect(dialog()).toBeNull();
+    expect(words(said ?? document.createElement("div"))).toContain("Dani owes you");
+    await press(button("Settle up", said ?? document.createElement("div")));
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Mark $416.50 as received?");
+    expect(banner("Couldn't complete settlement")).toBeUndefined();
+  });
+
+  it("Given the banner for Dani, when his balance reads $0.00 and later he owes again, then the banner doesn't come back", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    await answerDani(failed("internal"));
+    const before = banner("Couldn't complete settlement");
+
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
+    await reload();
+    const atZero = banner("Couldn't complete settlement");
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", -5000), ...WEEK.slice(1)] });
+    await reload();
+
+    expect(before).toBeDefined();
+    expect(atZero).toBeUndefined();
+    expect(settleButton("Dani")).not.toBeNull();
+    expect(banner("Couldn't complete settlement")).toBeUndefined();
+  });
+
+  it("Given Dani's step was opened again while the first still sends, when that one settles, then no step for $0.00 is left", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    await press(settleButton("Dani"));
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
+
+    await answerDani(settled);
+
+    expect(words(dialog() ?? document.createElement("div"))).toContain("All settled with Dani");
+    expect(confirmButton()).toBeUndefined();
+  });
+
+  it.each([
+    ["settled", settled],
+    ["failed", failed("internal")],
+  ])(
+    "Given the business changed while Dani's Confirm sent, when it is %s, then nothing of it shows and the new business's step stays",
+    async (_case, value) => {
+      await open();
+      const answerDani = await leaveDaniSending();
+      auth.businesses = { [B]: OWNER };
+      await open();
+      await press(settleButton("Dani"));
+
+      await answerDani(value);
+
+      expect(words(dialog() ?? document.createElement("div"))).toContain(
+        "Mark $416.50 as received?",
+      );
+      expect(shown()).not.toContain("Couldn't complete settlement");
+    },
+  );
 });
 
 describe("money page tech drawer", () => {
@@ -441,24 +848,7 @@ describe("money page close week", () => {
     expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(true);
     await press(confirmButton());
     expect(callsTo(closeSettlement)).toEqual([]);
-    expect((button("Settle up") as HTMLButtonElement | undefined)?.disabled).toBe(true);
-  });
-
-  it("Given Settle up, when it is pressed, then a menu lists every tech with a balance not 0 with name and amount, and picking Carlos opens his drawer at the confirm step", async () => {
-    await open();
-
-    await press(button("Settle up"));
-
-    const items = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')];
-    expect(items.map(words)).toEqual([
-      expect.stringContaining("Dani"),
-      expect.stringContaining("Mike"),
-      expect.stringContaining("Carlos"),
-    ]);
-    expect(words(items[0] as Element)).toContain("$416.50");
-    expect(words(items[2] as Element)).toContain("$63.00");
-    await press(items[2]);
-    expect(words(dialog() as HTMLElement)).toContain("Mark $63.00 as paid?");
+    expect(settleButton("Dani")?.getAttribute("aria-disabled")).toBe("true");
   });
 });
 
@@ -472,7 +862,9 @@ describe("money page settlement history", () => {
     expect(asked).toContainEqual({ businessId: A, techId: CARLOS, limit: 10 });
   });
 
-  it("Given settlements of both techs, when the history shows, then the 10 newest show, newest first", async () => {
+  it('Given settlements of two techs, then the band "Settlement history" has the 10 newest, newest first, last on the page', async () => {
+    auth.businesses = { [A]: ANALYST };
+    api.balances = () => ok({ balances: [WEEK[0], WEEK[2]] });
     let n = 0;
     const nextId = () => {
       n += 1;
@@ -487,53 +879,104 @@ describe("money page settlement history", () => {
             -100,
             1,
           ),
-          closedAt: `2026-11-${(i + 10).toString()}T18:00:00.000Z`,
+          // Dani on even days, Carlos on odd ones, so the newest 10 mix both.
+          closedAt: `2026-11-${(10 + 2 * i + (query.techId === DANI ? 1 : 0)).toString()}T18:00:00.000Z`,
         })),
         nextCursor: null,
       });
     await open();
 
-    expect(settlementRows()).toHaveLength(10);
+    const rows = settlementRows().map((one) => [...one.querySelectorAll("td")].map(read));
+    expect(rows.map((one) => one[0])).toEqual(
+      Array.from({ length: 10 }, (_, i) => (i % 2 === 0 ? "Dani" : "Carlos")),
+    );
+    expect(rows.map((one) => one[1]?.slice(0, 6))).toEqual(
+      Array.from({ length: 10 }, (_, i) => `Nov ${29 - i}`),
+    );
+    expect(isAbove(tableOf("Settle up"), tableOf("Settlement history"))).toBe(true);
+    expect(isAbove(link("/insights/history"), tableOf("Settlement history"))).toBe(true);
   });
 
-  it('Given a settlement of -41650 with 14 entries closed 2026-12-05, when its row shows, then it reads "Dani", "Closed Dec 5, 2026 · 14 lines" and "$416.50 received"; a settlement of 6300 reads "$63.00 paid"', async () => {
+  it('Given Dani\'s settlement of -41650 with 14 entries closed 2026-12-05, then its row reads "Dani", "Dec 5, 2026", "14 lines", "$416.50 received"; one of 6300 reads "$63.00 paid"', async () => {
     await open();
 
-    const texts = settlementRows().map(words);
-    const dani = texts.find((one) => one.includes("Dani")) ?? "";
-    const carlos = texts.find((one) => one.includes("Carlos")) ?? "";
-    expect(dani).toContain("Closed Dec 5, 2026 · 14 lines");
-    expect(dani).toContain("$416.50 received");
-    expect(carlos).toContain("$63.00 paid");
+    const dani = [...(settlementRow("Dani")?.querySelectorAll("td") ?? [])].map(texts);
+    const carlos = [...(settlementRow("Carlos")?.querySelectorAll("td") ?? [])].map(texts);
+    expect(dani).toEqual([["Dani"], ["Dec 5, 2026", "14 lines"], ["$416.50 received"]]);
+    expect(carlos[2]).toEqual(["$63.00 paid"]);
   });
 
-  it('Given no settlement yet, when the history shows, then it reads "No settle-ups yet"', async () => {
+  it("Given a click on a row, or Enter on its open button, then that settlement opens read only", async () => {
+    await open();
+    await press(settlementRow("Dani")?.querySelector("td"));
+    const clicked = words(dialog() ?? document.createElement("div"));
+    const clickedChanges = buttons(dialog() ?? document.createElement("div"))
+      .map(words)
+      .filter((one) => /close week|correct|mark as|settle|save|delete/i.test(one));
+    await press(inDialog("Close"));
+    // Enter on a real <button> is a click; happy-dom does not turn the key into one.
+    const byKey = openButton(settlementRow("Carlos"));
+    byKey?.focus();
+    const focused = document.activeElement === byKey;
+
+    await press(byKey);
+
+    expect(clicked).toContain("$300.00");
+    expect(clickedChanges).toEqual([]);
+    expect([byKey?.tagName, byKey?.type, focused]).toEqual(["BUTTON", "button", true]);
+    expect(callsTo(getSettlement).at(-1)?.input.params).toEqual({ settlementId: S2 });
+    expect(inDialog("Close week")).toBeUndefined();
+  });
+
+  it('Given no settlement, or they are loading, then the card says "No settle-ups yet" or "Loading settle-ups…" under its title', async () => {
     api.settlements = () => ok({ items: [], nextCursor: null });
+    await open();
+    const none = texts(sectionTitled("Settlement history"));
+    act(() => root.render(null));
+    client.clear();
+    api.settlements = never;
 
     await open();
 
-    expect(shown()).toContain("No settle-ups yet");
+    expect(none).toEqual(["Settlement history", "No settle-ups yet"]);
+    expect(texts(sectionTitled("Settlement history"))).toEqual([
+      "Settlement history",
+      "Loading settle-ups…",
+    ]);
   });
 
-  it("Given a tech's history failed, when the page shows, then the table stays and \"Couldn't load settle-ups\" shows with Try again", async () => {
+  it("Given one tech's history failed, then the banner with Try again shows, and the rows that were read stay", async () => {
     api.settlements = (query) =>
-      query.techId === DANI ? failed("internal") : ok({ items: [], nextCursor: null });
+      query.techId === DANI
+        ? failed("internal")
+        : ok({
+            items: query.techId === CARLOS ? [settlementOf(S2, CARLOS, 6300, 2)] : [],
+            nextCursor: null,
+          });
 
     await open();
 
-    expect(cells("Dani")[1]).toBe("Owes you");
-    expect(shown()).toContain("Couldn't load settle-ups");
-    expect(button("Try again", banner("Couldn't load settle-ups") ?? document)).toBeDefined();
+    const shownBanner = banner("Couldn't load settle-ups");
+    expect(button("Try again", shownBanner ?? document.createElement("div"))).toBeDefined();
+    expect(settlementRows().map((one) => read(one.querySelector("td")))).toEqual(["Carlos"]);
+  });
+
+  it("Given every tech's history failed, then the banner with Try again shows under the title Settlement history", async () => {
+    api.settlements = () => failed("internal");
+
+    await open();
+
+    const card = sectionTitled("Settlement history");
+    const shownBanner = banner("Couldn't load settle-ups");
+    expect(card?.contains(shownBanner ?? null)).toBe(true);
+    expect(button("Try again", card)).toBeDefined();
+    expect(shown()).not.toContain("No settle-ups yet");
   });
 
   it("Given the owner opens a settlement, when the drawer opens, then it asks `getSettlement` with its id and business and shows its lines", async () => {
     await open();
 
-    await press(
-      settlementRows()
-        .find((one) => words(one).includes("Dani"))
-        ?.querySelector("button"),
-    );
+    await press(openButton(settlementRow("Dani")));
 
     const asked = callsTo(getSettlement)[0]?.input;
     expect(asked?.params).toEqual({ settlementId: S1 });
@@ -543,11 +986,7 @@ describe("money page settlement history", () => {
 
   it("Given a settlement drawer, when it shows, then it has no Close week, no correction and no other button that changes anything (read-only)", async () => {
     await open();
-    await press(
-      settlementRows()
-        .find((one) => words(one).includes("Dani"))
-        ?.querySelector("button"),
-    );
+    await press(openButton(settlementRow("Dani")));
 
     const names = buttons(dialog() as HTMLElement).map(words);
 
@@ -555,6 +994,126 @@ describe("money page settlement history", () => {
     expect(
       names.filter((one) => /close week|correct|mark as|settle|save|delete/i.test(one)),
     ).toEqual([]);
+  });
+});
+
+describe("money page opens by URL", () => {
+  it("Given `/money?settle=<techId>&business=<id>`, then that tech's confirm step opens on the new page, nothing is sent, and closing it leaves `/money`", async () => {
+    const router = await openUrl(`/money?settle=${DANI}&business=${A}`);
+    const opened = words(dialog() ?? document.createElement("div"));
+    const newPage = settleButton("Dani") !== null;
+
+    await press(inDialog("Close"));
+
+    expect(newPage).toBe(true);
+    expect(opened).toContain("Mark $416.50 as received?");
+    expect(callsTo(closeSettlement)).toEqual([]);
+    expect(dialog()).toBeNull();
+    expect(router.state.location.href).toBe("/money");
+  });
+
+  it("Given `/money?questions=open&business=<id>`, then the questions drawer opens; given another business's id, then neither link opens anything", async () => {
+    api.answers.listFixRequests = () => ok({ items: [question()], nextCursor: null });
+    await openUrl(`/money?questions=open&business=${A}`);
+    const own = words(dialog() ?? document.createElement("div"));
+    const newPage = tableOf("Settle up") !== undefined;
+    const others: unknown[] = [];
+
+    for (const url of ["/money?questions=open", `/money?settle=${DANI}`]) {
+      act(() => root.render(null));
+      client.clear();
+      await openUrl(`${url}&business=${B}`);
+      others.push([tableOf("Settle up") !== undefined, dialog()]);
+    }
+
+    expect(own).toContain("Question from Naomi");
+    expect(newPage).toBe(true);
+    expect(others).toEqual([
+      [true, null],
+      [true, null],
+    ]);
+    expect(callsTo(closeSettlement)).toEqual([]);
+  });
+});
+
+describe("money page v4 layout", () => {
+  it("Given loading, error, empty, offline, a failed reload, or a time zone not known, then the page shows what it showed before, in the same words", async () => {
+    const calendar = api.answers.getCalendar;
+    const fresh = async () => {
+      act(() => root.render(null));
+      client.clear();
+      await open();
+    };
+    api.balances = never;
+    await fresh();
+    expect(document.querySelector("[data-skeleton]"), "loading").not.toBeNull();
+    api.balances = () => failed("internal");
+    await fresh();
+    expect(shown(), "error").toContain("Money couldn't load");
+    api.balances = () => ok({ balances: [] });
+    await fresh();
+    expect(shown(), "empty").toContain("No balances to settle");
+    api.balances = () => ok({ balances: WEEK });
+    api.answers.getCalendar = never;
+    await fresh();
+    expect(document.querySelector("[data-skeleton]"), "zone loading").not.toBeNull();
+    expect(shown(), "zone loading").not.toContain("$596.50");
+    api.answers.getCalendar = () => failed("internal");
+    await fresh();
+    expect(shown(), "zone failed").toContain("Money couldn't load");
+    expect(shown(), "zone failed").not.toContain("$596.50");
+
+    api.answers.getCalendar = calendar as NonNullable<typeof calendar>;
+    await fresh();
+    await goOffline();
+
+    expect(isAbove(banner("You're offline"), strip()), "offline").toBe(true);
+    expect(stat("Techs owe you")?.[0]).toBe("$596.50");
+    online = true;
+    onlineManager.setOnline(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    api.balances = () => failed("internal");
+    await reload();
+    expect(isAbove(banner("Couldn't refresh"), strip()), "stale").toBe(true);
+    expect(shown()).toContain("You're seeing the balances from before.");
+    expect(stat("Techs owe you")?.[0]).toBe("$596.50");
+  });
+
+  it('Given 899 px, then each tech is a card with name, balance, status, "Last settled Dec 5, 2026" and the same Settle up button; each settlement a card with "Closed Dec 5, 2026 · 14 lines"', async () => {
+    stubWindowWidth(899);
+
+    await open();
+
+    const dani = texts(cardOf("Settle up", "Dani"));
+    for (const text of ["Dani", "+$416.50", "Owes you", "Last settled Dec 5, 2026", "Settle up"]) {
+      expect(dani).toContain(text);
+    }
+    expect(cardOf("Settle up", "Dani")?.contains(settleButton("Dani"))).toBe(true);
+    expect(cardsOf("Settle up")).toHaveLength(4);
+    const closed = texts(cardOf("Settlement history", "Dani"));
+    for (const text of ["Dani", "$416.50 received", "Closed Dec 5, 2026 · 14 lines"]) {
+      expect(closed).toContain(text);
+    }
+    expect(document.querySelector("table")).toBeNull();
+    await press(settleButton("Dani"));
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Mark $416.50 as received?");
+  });
+
+  it('Given a tech never settled, then the wide row reads "—" and the card has no last settled line', async () => {
+    const window899 = stubWindowWidth(1200);
+    await open();
+    const wide = cells("Mike")[2];
+
+    act(() => window899.resize(899));
+    await settle();
+
+    expect(wide).toBe("—");
+    const mike = texts(cardOf("Settle up", "Mike"));
+    expect(mike).toContain("+$180.00");
+    expect(mike.join(" ")).not.toContain("Last settled");
+    expect(mike).not.toContain("—");
   });
 });
 
@@ -590,8 +1149,8 @@ describe("money page states", () => {
   it("Given data was held, when the browser is offline or the API answers `service_unavailable`, then the offline banner shows above the held data and Settle up is off", async () => {
     await open();
     await goOffline();
-    const whileOffline = isAbove(banner("You're offline"), card("Owed to you"));
-    const offDisabled = (button("Settle up") as HTMLButtonElement | undefined)?.disabled;
+    const whileOffline = isAbove(banner("You're offline"), strip());
+    const offDisabled = settleButton("Dani")?.getAttribute("aria-disabled");
     online = true;
     onlineManager.setOnline(true);
     act(() => {
@@ -602,10 +1161,10 @@ describe("money page states", () => {
     await reload();
 
     expect(whileOffline).toBe(true);
-    expect(offDisabled).toBe(true);
-    expect(isAbove(banner("You're offline"), card("Owed to you"))).toBe(true);
-    expect(cardWords("Owed to you")[0]).toBe("$596.50");
-    expect((button("Settle up") as HTMLButtonElement | undefined)?.disabled).toBe(true);
+    expect(offDisabled).toBe("true");
+    expect(isAbove(banner("You're offline"), strip())).toBe(true);
+    expect(stat("Techs owe you")?.[0]).toBe("$596.50");
+    expect(settleButton("Dani")?.getAttribute("aria-disabled")).toBe("true");
   });
 
   it('Given data was held, when a reload fails with another code while online, then a "Couldn\'t refresh" banner shows above it', async () => {
@@ -614,8 +1173,8 @@ describe("money page states", () => {
 
     await reload();
 
-    expect(isAbove(banner("Couldn't refresh"), card("Owed to you"))).toBe(true);
-    expect(cardWords("Owed to you")[0]).toBe("$596.50");
+    expect(isAbove(banner("Couldn't refresh"), strip())).toBe(true);
+    expect(stat("Techs owe you")?.[0]).toBe("$596.50");
   });
 });
 
@@ -681,6 +1240,79 @@ describe("money page permissions", () => {
 
       expect(shown(), code).not.toContain("$596.50");
       expect(shown(), code).toContain("Money couldn't load");
+    }
+  });
+
+  it("Given no `settlement.manage`, then no row has Settle up, and the tech drawer no Close week", async () => {
+    auth.businesses = { [A]: VIEWER };
+    await open();
+
+    await openTech("Dani");
+
+    expect(rowNames()).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
+    expect(settleButtons()).toEqual([]);
+    expect(words(dialog() ?? document.createElement("div"))).toContain("Dani owes you");
+    expect(inDialog("Close week")).toBeUndefined();
+  });
+
+  it('Given no business with `balance.view_all`, then "No access to money" shows and nothing is asked', async () => {
+    await open();
+    // First that the page shows with access, so "nothing is asked" is not true by accident.
+    const withAccess = tableOf("Settle up") !== undefined;
+    act(() => root.render(null));
+    client.clear();
+    api.calls.length = 0;
+    auth.businesses = { [A]: ["balance.view_own"] };
+
+    await open();
+
+    expect(withAccess).toBe(true);
+    expect(shown()).toContain("No access to money");
+    expect(api.calls).toEqual([]);
+  });
+
+  it("Given two businesses, then every call names the first with `balance.view_all`; when the business changes, then no balance, name or settlement of the first shows and the drawer closes", async () => {
+    await open();
+    await press(openButton(settlementRow("Dani")));
+    const opened = dialog() !== null;
+    const named = api.calls
+      .filter((one) => one.routeId !== "getCalendar")
+      .map((one) => one.input.query?.businessId);
+    api.balances = never;
+    api.settlements = never;
+    auth.businesses = { [B]: OWNER };
+
+    await open();
+
+    expect(opened).toBe(true);
+    expect(new Set(named)).toEqual(new Set([A]));
+    expect(callsTo(listBalances).at(-1)?.input.query?.businessId).toBe(B);
+    expect(dialog()).toBeNull();
+    for (const old of ["$596.50", "$416.50", "Dani", "Dec 5, 2026"]) {
+      expect(shown()).not.toContain(old);
+    }
+  });
+
+  it("Given the balances answer 403 or 404, then no held balance, settlement or Look back shows", async () => {
+    auth.businesses = { [A]: ANALYST };
+    for (const code of ["permission_denied", "not_found"]) {
+      act(() => root.render(null));
+      client.clear();
+      api.balances = () => ok({ balances: WEEK });
+      await open();
+      expect(stat("Techs owe you")?.[0], code).toBe("$596.50");
+      expect(settlementRows().length, code).toBeGreaterThan(0);
+      expect(sectionTitled("Look back"), code).toBeDefined();
+
+      api.balances = () => failed(code, code === "not_found" ? 404 : 403);
+      await reload();
+
+      expect(shown(), code).toContain("Money couldn't load");
+      expect(shown(), code).not.toContain("$596.50");
+      expect(shown(), code).not.toContain("$416.50");
+      expect(sectionTitled("Look back"), code).toBeUndefined();
+      expect(sectionTitled("Settlement history"), code).toBeUndefined();
+      expect(tableOf("Settlement history"), code).toBeUndefined();
     }
   });
 });

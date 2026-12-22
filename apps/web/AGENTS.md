@@ -165,11 +165,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no chips or table.
   No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
-- `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
-  a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
-  with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one
-  Idempotency-Key per confirm step, `settle.ts`), Settle up menu, and the history from one
-  `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
+- `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347): Techs owe you / You owe
+  (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
+  `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
+  history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.
+  Both are `DataTable`s with one band, cards under 900 px. A row opens the tech drawer with open
+  lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one Idempotency-Key
+  per confirm step, `settle.ts`); its Settle up button opens the same drawer on the confirm step,
+  sends nothing, and does nothing while offline or stale (`canSend`). A late answer changes only its
+  own tech's step in its own business (`use-settle.ts`); a failure with no open step is the page's
+  banner. Every query sits under
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
   questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
