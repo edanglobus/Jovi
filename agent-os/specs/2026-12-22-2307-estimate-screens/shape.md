@@ -72,6 +72,12 @@ API asks for a customer email even now, so with none the button is off and by ha
 - Tax starts empty (0%), valid for at 30, one empty line. A line with every field empty is dropped on save
 - A decision asks how (By phone, In person, By message), nothing picked at first. Approve says it can't be undone
 - Unsaved changes ask before leaving. They are not kept in `sessionStorage`: the note may name a customer
+- "Mark as sent" stays the button's name until B333 sends the email
+- The API's refusal to send with no customer email stays; by hand works without one
+- No saved tax rate for the business now: its own backlog row
+- Save draft is off while nothing changed. A save or send whose answer got lost counts as done when the
+  next read shows it landed, so Try again never blames someone else
+- The by hand buttons sit in a "Customer's answer" card beside the items; Save draft and Mark as sent stay on top
 - By hand buttons need `job.view_all` and `job.close`; only owners reach the web
 
 ## Part 2 notes (phone, own row and spec)
@@ -84,4 +90,5 @@ API asks for a customer email even now, so with none the button is off and by ha
 ## Proposed rows
 
 - Phone estimate screens (part 2), needs B334
+- A saved tax rate for the business, filled in on a new estimate
 - API: edit and send of an estimate refuse when it changed since the app read it (`updatedAt`), as B417 does for decide
