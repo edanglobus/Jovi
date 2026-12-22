@@ -702,6 +702,241 @@ export const getOwnerInsights = defineRoute({
   ],
 });
 
+// Customers who come back (B464): the page behind the v4 Insights, and the customers to call again.
+// Spec: agent-os/specs/2026-12-23-0007-returning-customers-api
+
+/** A first job counts as come back when the customer's next finished job is within these months. */
+export const COME_BACK_MONTHS = 2;
+
+/** First jobs of these many months are in the come back rate; the last is 3 before the asked one. */
+export const COME_BACK_RATE_MONTHS = 3;
+
+/** A customer with no finished job for this long is quiet. */
+export const QUIET_MONTHS = 3;
+
+/** Finished jobs a customer needs to be a best customer or one to call again. */
+export const MIN_JOBS_OF_GOOD_CUSTOMER = 2;
+
+/** Most rows of the best customers card. */
+export const MAX_BEST_CUSTOMERS = 5;
+
+/** Most customers one call again answer lists; `total` still counts all. */
+export const MAX_CALL_AGAIN = 100;
+
+/** Finished jobs only; a canceled job is in none of these numbers. */
+export const customerNumbersSchema = z.object({
+  jobsDone: z.int().min(0),
+  chargedCents: z.int(),
+  /** Business share less the parts the business paid; below 0 when parts cost more. */
+  keptCents: z.int(),
+  /** chargedCents / jobsDone, half up; null with no job. */
+  averageCents: z.int().nullable(),
+});
+export type CustomerNumbers = z.infer<typeof customerNumbersSchema>;
+
+/** The two add up to the month's done jobs, charged and kept in getOwnerInsights. */
+const newAndReturning = {
+  /** Jobs whose customer had a finished job in this business before. */
+  cameBack: customerNumbersSchema,
+  /** Each customer's first finished job in this business. */
+  new: customerNumbersSchema,
+};
+
+const comeBackCounts = {
+  /** Customers whose first finished job was in the rate's months. */
+  firstJobs: z.int().min(1),
+  /** Those with another finished job within COME_BACK_MONTHS. */
+  cameBack: z.int().min(0),
+  /** cameBack / firstJobs in basis points (3500 = 35%), half up. */
+  rateBasisPoints: z.int().min(0).max(10_000),
+};
+
+export const returningCustomersSchema = z.object({
+  /** IANA zone of the business; days and months follow it. */
+  timeZone: z.string(),
+  /** The month asked, or the business's current month. */
+  month: monthSchema,
+  /** The month is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today's day in a running month, else the month's last day. */
+  throughDay: dayOfMonth,
+  /** The business did MIN_JOBS_FOR_CHARTS jobs or more, ever. false: show no charts. */
+  hasCharts: z.boolean(),
+  numbers: z.object(newAndReturning),
+  /** The same days of the month before, as getOwnerInsights; null when it had no finished job. */
+  before: z.object({ month: monthSchema, throughDay: dayOfMonth, ...newAndReturning }).nullable(),
+  /** Kept from past customers so far, plus their booked jobs; null in a finished month. */
+  expected: ownerInsightsSchema.shape.expected,
+  /** Kept from past customers as running totals, as getOwnerInsights. */
+  keptByDay: ownerInsightsSchema.shape.keptByDay,
+  newAndReturning: z.object({
+    title: z.discriminatedUnion("kind", [
+      /** "23 of 100 jobs are from past customers, same as November". */
+      z.object({
+        kind: z.literal("share"),
+        /** Jobs from past customers of all done jobs, half up. */
+        shareBasisPoints: z.int().min(0).max(10_000),
+        /** Against `before`, in whole percents; null when `before` has under MIN_JOBS_TO_NAME jobs. */
+        against: z.enum(["more", "same", "fewer"]).nullable(),
+      }),
+      ...nothingToName,
+    ]),
+    /** The asked month and the 5 before, oldest first. */
+    months: z
+      .array(z.object({ month: monthSchema, cameBack: z.int().min(0), new: z.int().min(0) }))
+      .length(BREAKDOWN_TREND_MONTHS),
+  }),
+  /** First jobs of COME_BACK_RATE_MONTHS months, all old enough, and who came back in time. */
+  comeBackRate: z.object({
+    fromMonth: monthSchema,
+    toMonth: monthSchema,
+    firstJobs: z.int().min(0),
+    cameBack: z.int().min(0),
+    /** null with no first job. */
+    rateBasisPoints: z.int().min(0).max(10_000).nullable(),
+    /** By the type of the first job. Highest rate first, then most first jobs, name, id. */
+    jobTypes: z.object({
+      /** null: nobody came back, so no type is the best. */
+      title: z
+        .discriminatedUnion("kind", [
+          /** "After a smart lock install, 35 of 100 customers come back". */
+          z.object({
+            kind: z.literal("comes_back_most"),
+            jobTypeId: z.uuid(),
+            rateBasisPoints: z.int().min(1).max(10_000),
+          }),
+          ...nothingToName,
+        ])
+        .nullable(),
+      /** Versions of a renamed type are one row (B238). */
+      rows: z.array(z.object({ jobTypeId: z.uuid(), name: z.string(), ...comeBackCounts })),
+    }),
+    /** By the tech on the first job, in the same order; techId null (no tech) last. */
+    techs: z.object({
+      /** null: nobody came back, so no tech is the best. */
+      title: z
+        .discriminatedUnion("kind", [
+          /** "Customers come back most after Carlos". */
+          z.object({ kind: z.literal("comes_back_most"), techId: z.uuid() }),
+          /** Only one tech did first jobs: nothing to compare. */
+          z.object({ kind: z.literal("one_tech"), techId: z.uuid() }),
+          ...nothingToName,
+        ])
+        .nullable(),
+      rows: z.array(
+        z.object({
+          techId: z.uuid().nullable(),
+          /** null: no tech, or erased in this business. */
+          name: z.string().nullable(),
+          ...comeBackCounts,
+        }),
+      ),
+    }),
+  }),
+  /** How many listCallAgain has in total, today, whatever the month. */
+  callAgain: z.int().min(0),
+  /**
+   * Customers with MIN_JOBS_OF_GOOD_CUSTOMER or more finished jobs up to the month's last day,
+   * without erased ones. null: the caller has no customer.view.
+   */
+  bestCustomers: z
+    .object({
+      title: z.discriminatedUnion("kind", [
+        /** "Hill Country Rentals used you 9 times". */
+        z.object({
+          kind: z.literal("used_most"),
+          customerId: z.uuid(),
+          jobsDone: z.int().min(MIN_JOBS_TO_NAME),
+        }),
+        ...nothingToName,
+      ]),
+      /** Most jobs first, then most charged, then id. */
+      rows: z
+        .array(
+          z.object({
+            customerId: z.uuid(),
+            /** null: saved without a name. */
+            name: z.string().nullable(),
+            jobsDone: z.int().min(MIN_JOBS_OF_GOOD_CUSTOMER),
+            chargedCents: z.int(),
+            /** When their last finished job was closed. */
+            lastJobAt: z.iso.datetime(),
+          }),
+        )
+        .max(MAX_BEST_CUSTOMERS),
+    })
+    .nullable(),
+});
+export type ReturningCustomers = z.infer<typeof returningCustomersSchema>;
+
+export const getReturningCustomers = defineRoute({
+  id: "getReturningCustomers",
+  method: "get",
+  path: "/v1/insights/returning-customers",
+  tag: "analytics",
+  summary:
+    "Customers who come back to one business: what past customers brought this month next to new ones, how many come back within 2 months by job type and tech of the first job, and the best customers (only with customer.view)",
+  access: "analytics.view_all",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: { status: 200, schema: returningCustomersSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId or month is wrong, or month is after the business's current month (path month)",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see every analytics (no analytics.view_all), checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export const callAgainSchema = z.object({
+  /** IANA zone of the business: "last in August" follows it. */
+  timeZone: z.string(),
+  /** Every customer to call again, also past MAX_CALL_AGAIN. */
+  total: z.int().min(0),
+  /** Most charged first, then most jobs, then id. */
+  customers: z
+    .array(
+      z.object({
+        customerId: z.uuid(),
+        /** null: saved without a name. */
+        name: z.string().nullable(),
+        phone: z.string().describe("E.164"),
+        jobsDone: z.int().min(MIN_JOBS_OF_GOOD_CUSTOMER),
+        /** When their last finished job was closed. */
+        lastJobAt: z.iso.datetime(),
+      }),
+    )
+    .max(MAX_CALL_AGAIN),
+});
+export type CallAgain = z.infer<typeof callAgainSchema>;
+
+export const listCallAgain = defineRoute({
+  id: "listCallAgain",
+  method: "get",
+  path: "/v1/insights/call-again",
+  tag: "analytics",
+  summary:
+    "Good customers who went quiet, as of today: 2 or more finished jobs, none in the last 3 months and nothing booked. Needs analytics.view_all too",
+  access: "customer.view",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: callAgainSchema },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller has no customer.view or no analytics.view_all, checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 
