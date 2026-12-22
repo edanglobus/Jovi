@@ -2,8 +2,8 @@
 // ../offer-press.ts; this wires them to React.
 import { getOffer, type OfferView } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { ApiFailure, api, useSignedIn, valueOrThrow } from "../../auth";
 import { type OfferAnswer, offerFlow, pressDecides } from "../offer-press";
 import { screenState } from "../screen-state";
@@ -20,6 +20,16 @@ export function useOffer(businessId: string, jobId: string) {
   // Opened by a push button (B361): its answer goes out first, without reading the offer.
   const [fromPress, setFromPress] = useState(() => pressHold.has(businessId, jobId));
   const sendingPress = pressDecides(fromPress, answer);
+  const navigation = useNavigation();
+  // The answer came while another screen was on top: go on once back here.
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (leave === null) return;
+      setLeave(null);
+      leave();
+    }, [leave]),
+  );
   const offer = useQuery({
     queryKey: offerKey(businessId, jobId),
     enabled: !sendingPress,
@@ -43,6 +53,8 @@ export function useOffer(businessId: string, jobId: string) {
         value: work,
         saved: false,
       }),
+    isFocused: () => navigation.isFocused(),
+    leaveLater: (step) => setLeave(() => step),
   });
 
   const accept = useMutation({

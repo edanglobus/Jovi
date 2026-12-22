@@ -10,26 +10,36 @@ import {
   type OfferView,
 } from "@jovi/shared";
 import { type AcceptOutcome, afterAccept, afterDecline, type DeclineOutcome } from "./offer";
-import { jobRoute } from "./routes";
+import { jobRoute, offerRoute } from "./routes";
 
-export interface HeldPress {
+interface Offer {
   businessId: string;
   jobId: string;
+}
+
+export interface HeldPress extends Offer {
   answer: OfferPushAction;
+  /** After this the press is too old to send, also when its screen shows late. */
+  sendUntil: number;
 }
 
 /** Presses on their way to the offer screen, one per job. */
-export function createPressHold() {
-  const held = new Map<string, OfferPushAction>();
+export function createPressHold(now: () => number) {
+  const held = new Map<string, Pick<HeldPress, "answer" | "sendUntil">>();
   const key = (businessId: string, jobId: string) => `${businessId}.${jobId}`;
+  /** The held answer, or null when there is none or it is too old. */
+  const inTime = (businessId: string, jobId: string) => {
+    const press = held.get(key(businessId, jobId));
+    return press && now() <= press.sendUntil ? press.answer : null;
+  };
   return {
-    put({ businessId, jobId, answer }: HeldPress): void {
-      held.set(key(businessId, jobId), answer);
+    put({ businessId, jobId, answer, sendUntil }: HeldPress): void {
+      held.set(key(businessId, jobId), { answer, sendUntil });
     },
-    has: (businessId: string, jobId: string) => held.has(key(businessId, jobId)),
+    has: (businessId: string, jobId: string) => inTime(businessId, jobId) !== null,
     /** Gives the press out once. */
     take(businessId: string, jobId: string): OfferPushAction | null {
-      const answer = held.get(key(businessId, jobId)) ?? null;
+      const answer = inTime(businessId, jobId);
       held.delete(key(businessId, jobId));
       return answer;
     },
@@ -41,9 +51,28 @@ export function createPressHold() {
 export type PressHold = ReturnType<typeof createPressHold>;
 export type OfferAnswer = AcceptOutcome | DeclineOutcome;
 
-export interface OfferFlowDeps {
-  businessId: string;
-  jobId: string;
+/** The screen on top: its path and its `businessId` param. */
+export interface ShownScreen {
+  pathname: string;
+  businessId: string | string[] | undefined;
+}
+
+/** Opens each offer once: a second copy under it would still show Accept after the answer. */
+export function openOffers(
+  offers: readonly Offer[],
+  shown: ShownScreen,
+  router: Record<"push" | "replace", (href: ReturnType<typeof offerRoute>) => void>,
+): void {
+  let top = shown;
+  for (const { businessId, jobId } of offers) {
+    const pathname = `/offer/${jobId}`;
+    const onTop = top.pathname === pathname && top.businessId === businessId;
+    router[onTop ? "replace" : "push"](offerRoute(businessId, jobId));
+    top = { pathname, businessId };
+  }
+}
+
+export interface OfferFlowDeps extends Offer {
   hold: Pick<PressHold, "take">;
   call: ApiClient["call"];
   router: {
@@ -54,16 +83,26 @@ export interface OfferFlowDeps {
   /** Reads the offer and the offers list again. */
   reread: () => void;
   saveWork: (work: JobWork) => void;
+  /** Whether this offer's screen is the one on top now. */
+  isFocused: () => boolean;
+  /** Keeps the step until this offer's screen is on top again. */
+  leaveLater: (leave: () => void) => void;
 }
 
 export function offerFlow(deps: OfferFlowDeps) {
-  const { businessId, jobId, hold, call, router, reread, saveWork } = deps;
+  const { businessId, jobId, hold, call, router, reread, saveWork, isFocused, leaveLater } = deps;
   const input = { params: { jobId }, body: { businessId } };
+
+  /** The router moves the screen on top, so never while that is another one. */
+  function leave(step: () => void) {
+    if (isFocused()) step();
+    else leaveLater(step);
+  }
 
   async function accept(jobType: OfferView["jobType"] | null): Promise<AcceptOutcome> {
     const step = afterAccept(await call(acceptOffer, input), jobType);
     if (step.work) saveWork(step.work);
-    if (step.open === "job") router.replace(jobRoute(businessId, jobId));
+    if (step.open === "job") leave(() => router.replace(jobRoute(businessId, jobId)));
     return step.outcome;
   }
 
@@ -71,8 +110,10 @@ export function offerFlow(deps: OfferFlowDeps) {
     const step = afterDecline(await call(declineOffer, input));
     if (step.goBack) {
       reread();
-      if (router.canGoBack()) router.back();
-      else router.replace("/today");
+      leave(() => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/today");
+      });
     }
     return step.outcome;
   }

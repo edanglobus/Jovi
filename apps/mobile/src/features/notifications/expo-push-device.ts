@@ -1,7 +1,7 @@
 // The expo adapter of the PushDevice port (B359): expo-notifications for the permission, Android
-// channels, the Expo push token and the push buttons (B361), expo-device to skip simulators. Not unit tested (vitest is
-// pure TS). Native modules load lazily: an app built before expo-notifications has none and gets
-// unavailablePushDevice, so it keeps working.
+// channels, the Expo push token and the push buttons (B361), expo-device to skip simulators. Not
+// unit tested (vitest is pure TS). Native modules load lazily: an app built before
+// expo-notifications has none and gets unavailablePushDevice, so it keeps working.
 // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
 import { requireOptionalNativeModule } from "expo";
 import type * as ExpoConstants from "expo-constants";

@@ -19,6 +19,8 @@ export interface PressedOffer {
   businessId: string;
   jobId: string;
   answer: OfferPushAction | null;
+  /** The answer is not sent after this, also when the offer screen shows late. */
+  sendUntil: number;
 }
 
 export interface OfferPressDeps {
@@ -54,7 +56,7 @@ function readPress({ action, data }: PushResponse): Press | null {
 export function createOfferPresses({ device, session, front, now, open }: OfferPressDeps) {
   /** Notifications answered in this app run: the first press wins. */
   const taken = new Set<string>();
-  let waiting: { press: Press; at: number }[] = [];
+  let waiting: { press: Press; sendUntil: number }[] = [];
 
   function openReady() {
     const state = session.state();
@@ -64,10 +66,10 @@ export function createOfferPresses({ device, session, front, now, open }: OfferP
     if (state.status === "signed_out" || !front.isActive()) return;
     const ready = waiting;
     waiting = [];
-    for (const { press, at } of ready) {
-      const maySend = press.userId === state.session.userId && now() - at <= MAX_AGE_MS;
+    for (const { press, sendUntil } of ready) {
+      const maySend = press.userId === state.session.userId && now() <= sendUntil;
       const { businessId, jobId, answer } = press;
-      open({ businessId, jobId, answer: maySend ? answer : null });
+      open({ businessId, jobId, answer: maySend ? answer : null, sendUntil });
     }
   }
 
@@ -80,7 +82,7 @@ export function createOfferPresses({ device, session, front, now, open }: OfferP
     );
     if (taken.has(press.notificationId)) return;
     taken.add(press.notificationId);
-    waiting.push({ press, at: now() });
+    waiting.push({ press, sendUntil: now() + MAX_AGE_MS });
     openReady();
   }
 

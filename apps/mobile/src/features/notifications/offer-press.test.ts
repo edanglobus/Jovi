@@ -18,6 +18,7 @@ const ann: AuthSession = {
   accessToken: "ann-token-1",
   userId: "0193b6a0-7c00-7000-8000-0000000000a1",
 };
+const START = Date.parse("2026-12-22T15:00:00.000Z");
 const dan: AuthSession = { accessToken: "d1", userId: "0193b6a0-7c00-7000-8000-0000000000a3" };
 
 const data = {
@@ -58,7 +59,7 @@ async function startApp({
   });
   const frontListeners = new Set<() => void>();
   let active = inFront;
-  let now = Date.parse("2026-12-22T15:00:00.000Z");
+  let now = START;
   const open = vi.fn();
   const presses = createOfferPresses({
     device,
@@ -104,8 +105,10 @@ async function startApp({
   };
 }
 
-const sent = (answer: "accept" | "decline") => [{ businessId: BUSINESS, jobId: JOB, answer }];
-const onlyOpened = [{ businessId: BUSINESS, jobId: JOB, answer: null }];
+// Every press here comes at START; it may be sent for 30 s, also while it waits for its screen.
+const opened = { businessId: BUSINESS, jobId: JOB, sendUntil: START + 30_000 };
+const sent = (answer: "accept" | "decline") => [{ ...opened, answer }];
+const onlyOpened = [{ ...opened, answer: null }];
 
 afterEach(() => {
   vi.restoreAllMocks();

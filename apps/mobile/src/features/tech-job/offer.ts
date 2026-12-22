@@ -11,6 +11,7 @@ import {
   type OfferView,
   phonePointSchema,
 } from "@jovi/shared";
+import { isGoneCode } from "./screen-state";
 import { type PhoneLocation, READING_TIMEOUT_MS, readWithin } from "./status-point";
 
 export type OfferCard =
@@ -116,11 +117,10 @@ export type AcceptOutcome =
 export function acceptOutcome(result: ApiResult<unknown>): AcceptOutcome {
   if (result.ok) return { kind: "accepted" };
   const { code, message } = result.error;
+  if (isGoneCode(code)) return { kind: "gone" };
   switch (code) {
     case "job_taken":
       return { kind: "taken" };
-    case "not_found":
-      return { kind: "gone" };
     case "service_unavailable":
       return { kind: "accept_offline" };
     default:
@@ -143,7 +143,7 @@ export type DeclineOutcome = { kind: "done" } | { kind: "offline" } | Failed;
 export function declineOutcome(result: ApiResult<unknown>): DeclineOutcome {
   if (result.ok) return { kind: "done" };
   const { code, message } = result.error;
-  if (code === "offer_answered" || code === "not_found") return { kind: "done" };
+  if (code === "offer_answered" || isGoneCode(code)) return { kind: "done" };
   if (code === "service_unavailable") return { kind: "offline" };
   return { kind: "failed", error: { code, message } };
 }

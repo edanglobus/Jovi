@@ -12,7 +12,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorMessage, t } from "../../i18n";
 import { offlineText } from "./offer";
-import { jobRoute } from "./routes";
+import { jobRoute, offerRoute } from "./routes";
 
 // Loaded per test, so each test fails on its own while the module is missing.
 const load = () => import("./offer-press");
@@ -22,6 +22,8 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const TOKEN = "ann-access-token";
 const API = "https://api.jovi.invalid";
+const PRESSED = Date.parse("2026-12-22T15:00:00.000Z");
+const held = { businessId: BUSINESS, jobId: JOB, sendUntil: PRESSED + 30_000 };
 
 const won = {
   job: {
@@ -58,10 +60,13 @@ async function openOffer({
   press,
   answer,
   screenBehind = true,
+  focused = true,
 }: {
   press: "accept" | "decline" | null;
   answer: Answer;
   screenBehind?: boolean;
+  /** False: the person opened another screen on top of the offer. */
+  focused?: boolean;
 }) {
   const { createPressHold, offerFlow } = await load();
   const requests: { url: string; body: unknown; token: string | null }[] = [];
@@ -89,10 +94,13 @@ async function openOffer({
     },
     newId: () => "0193b6a0-7c00-7000-8000-0000000000ee",
   });
-  const hold = createPressHold();
-  if (press !== null) hold.put({ businessId: BUSINESS, jobId: JOB, answer: press });
+  let now = PRESSED;
+  const hold = createPressHold(() => now);
+  if (press !== null) hold.put({ ...held, answer: press });
   const router = { canGoBack: vi.fn(() => screenBehind), back: vi.fn(), replace: vi.fn() };
   const reread = vi.fn();
+  let onTop = focused;
+  const later: (() => void)[] = [];
   /** One mount of the screen; the hold lives as long as the app. */
   const mount = () =>
     offerFlow({
@@ -103,6 +111,8 @@ async function openOffer({
       router,
       reread,
       saveWork: vi.fn(),
+      isFocused: () => onTop,
+      leaveLater: (leave) => later.push(leave),
     });
   return {
     flow: mount(),
@@ -111,6 +121,15 @@ async function openOffer({
     router,
     reread,
     session,
+    hold,
+    wait(ms: number) {
+      now += ms;
+    },
+    /** The person comes back to the offer screen. */
+    comesBack() {
+      onTop = true;
+      for (const leave of later.splice(0)) leave();
+    },
     answerNext: (later: Answer) => {
       next = later;
     },
@@ -259,6 +278,21 @@ describe("Can't", () => {
 });
 
 describe("Who and when", () => {
+  it("Given a press opened its offer in time but the screen shows more than 30 s after the press, when the screen takes it, then nothing is sent and the offer shows with its buttons", async () => {
+    const late = await openOffer({ press: "accept", answer: { status: 200, body: won } });
+    const inTime = await openOffer({ press: "accept", answer: { status: 200, body: won } });
+    late.wait(30_001);
+    inTime.wait(30_000);
+
+    // `has` false: the screen reads the offer at once instead of waiting for an answer.
+    expect(late.hold.has(BUSINESS, JOB)).toBe(false);
+    expect(inTime.hold.has(BUSINESS, JOB)).toBe(true);
+    expect(await late.flow.sendPress()).toBeNull();
+    expect(await inTime.flow.sendPress()).toEqual({ kind: "accepted" });
+    expect(late.requests).toEqual([]);
+    expect(inTime.requests).toHaveLength(1);
+  });
+
   it("Given a link or route to `/offer/[jobId]` with any extra params, when it opens, then no answer is sent", async () => {
     const offer = await openOffer({ press: null, answer: { status: 200, body: won } });
 
@@ -274,6 +308,77 @@ describe("Who and when", () => {
     );
     expect(readSource("features/tech-job/hooks/use-offer.ts")).not.toContain("SearchParams");
     expect(readSource("features/tech-job/screens/OfferScreen.tsx")).not.toContain("SearchParams");
+  });
+});
+
+describe("Which screen is on top", () => {
+  const OTHER = "0193b6a0-7c00-7000-8000-0000000000c2";
+  const offer = { businessId: BUSINESS, jobId: JOB };
+  const top = { pathname: `/offer/${JOB}`, businessId: BUSINESS };
+
+  it("Given that offer's screen is on top, when a press opens it, then it replaces the old copy", async () => {
+    const { openOffers } = await load();
+    const router = { push: vi.fn(), replace: vi.fn() };
+
+    openOffers([offer], top, router);
+
+    expect(router.replace.mock.calls).toEqual([[offerRoute(BUSINESS, JOB)]]);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Today", { pathname: "/today", businessId: undefined }],
+    ["another offer", { ...top, pathname: `/offer/${OTHER}` }],
+    ["the job screen", { ...top, pathname: `/job/${JOB}` }],
+    ["the same job id in another business", { ...top, businessId: OTHER }],
+  ])(
+    "Given %s is on top, when a press opens an offer, then it opens above it",
+    async (_, shown) => {
+      const { openOffers } = await load();
+      const router = { push: vi.fn(), replace: vi.fn() };
+
+      openOffers([offer], shown, router);
+
+      expect(router.push.mock.calls).toEqual([[offerRoute(BUSINESS, JOB)]]);
+      expect(router.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Given two presses of one offer wait, when they open, then there is one copy of its screen", async () => {
+    const { openOffers } = await load();
+    const router = { push: vi.fn(), replace: vi.fn() };
+
+    openOffers([offer, offer], { pathname: "/today", businessId: undefined }, router);
+
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given the person opened another screen while Accept was on its way, when the answer comes, then that screen stays, and the job opens once they are back on the offer", async () => {
+    const offer = await openOffer({
+      press: "accept",
+      answer: { status: 200, body: won },
+      focused: false,
+    });
+
+    const outcome = await offer.flow.sendPress();
+
+    expect(outcome).toEqual({ kind: "accepted" });
+    expect(offer.router.replace).not.toHaveBeenCalled();
+    offer.comesBack();
+    expect(offer.router.replace.mock.calls).toEqual([[jobRoute(BUSINESS, JOB)]]);
+  });
+
+  it("Given the person opened another screen while Can't was on its way, when the answer comes, then that screen stays, the offers are read again, and the offer closes once they are back on it", async () => {
+    const offer = await openOffer({ press: "decline", answer: { status: 204 }, focused: false });
+
+    await offer.flow.sendPress();
+
+    expect(offer.reread).toHaveBeenCalledTimes(1);
+    expect(offer.router.back).not.toHaveBeenCalled();
+    expect(offer.router.replace).not.toHaveBeenCalled();
+    offer.comesBack();
+    expect(offer.router.back).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -310,10 +415,10 @@ describe("Permissions", () => {
           return () => undefined;
         },
       });
-      const hold = createPressHold();
+      const hold = createPressHold(() => PRESSED);
       onPersonLeaves(session, hold.clear);
       await session.start();
-      hold.put({ businessId: BUSINESS, jobId: JOB, answer: "accept" });
+      hold.put({ ...held, answer: "accept" });
 
       change({ ...ann, accessToken: "ann-token-2" });
       const afterRefresh = hold.has(BUSINESS, JOB);
@@ -325,7 +430,7 @@ describe("Permissions", () => {
   });
 
   it('Given a tech who was disabled or removed, when they press Accept, then the API answers 404 and "This offer is no longer open" shows', async () => {
-    // The API's 404 is tested in dispatch.routes.test.ts ("accept from the offer push").
+    // The API's 404 is tested in dispatch.routes.test.ts ("answers from the offer push").
     const offer = await openOffer({ press: "accept", answer: refused(404, "not_found") });
 
     const outcome = await offer.flow.sendPress();
@@ -335,6 +440,19 @@ describe("Permissions", () => {
     expect(t("techJob.gone")).toBe("This offer is no longer open");
     expect(offer.requests).toHaveLength(1);
   });
+
+  it.each(["no_business", "permission_denied"])(
+    "Given a removed tech whose new token has no business, or none where they may accept (403 `%s`), when they press Accept or Can't, then Accept shows \"This offer is no longer open\" and Can't ends with no error",
+    async (code) => {
+      const accepted = await openOffer({ press: "accept", answer: refused(403, code) });
+      const declined = await openOffer({ press: "decline", answer: refused(403, code) });
+
+      expect(await accepted.flow.sendPress()).toEqual({ kind: "gone" });
+      expect(await declined.flow.sendPress()).toEqual({ kind: "done" });
+      expect(accepted.router.replace).not.toHaveBeenCalled();
+      expect(declined.router.back).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("Given a 401, when a press is sent, then the person is signed out and the press is not sent again", async () => {
     const offer = await openOffer({ press: "accept", answer: refused(401, "not_signed_in") });

@@ -1,5 +1,6 @@
 // The phone side of push behind one port: permission, Android channels and the Expo push token
-// (B359), and the buttons on a push and what the person pressed (B361). The expo adapter is expo-push-device.ts; tests use fake-push-device.ts.
+// (B359), and the buttons on a push and what the person pressed (B361). The expo adapter is
+// expo-push-device.ts; tests use fake-push-device.ts.
 // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-22-1130-offer-push-buttons
 import type { PushChannel } from "@jovi/shared";
 import type { PhonePermission } from "./permission";
@@ -32,7 +33,10 @@ export interface PushDevice extends PhonePermission {
     id: PushChannel,
     channel: { name: string; importance: "max" | "high" | "default" },
   ): Promise<void>;
-  /** This install's Expo push token (`ExponentPushToken[...]`). Throws when the phone can't get one. */
+  /**
+   * This install's Expo push token (`ExponentPushToken[...]`). Throws when the phone can't get
+   * one.
+   */
   token(): Promise<string>;
   /** The buttons every push of this category shows, in this order. */
   setButtons(category: string, buttons: readonly PushButton[]): Promise<void>;
