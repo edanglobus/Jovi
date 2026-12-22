@@ -2,6 +2,8 @@
 // page state helpers. Shell and every web page take them from here.
 import "./ui.css";
 
+// Typed money: moved down to shared for the estimate form (B334).
+export { centsOfText } from "@jovi/shared";
 export { Icon, type IconName } from "@jovi/ui/web";
 // Calendar and job drawer assign (B263): moved down from both features.
 export {
@@ -68,8 +70,8 @@ export {
 export { LoadingState } from "./LoadingState";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
-// Job drawer correction (B240): moved down from the New job price. Range words (B310).
-export { centsOfText, priceRangeText } from "./money-text";
+// Range words (B310).
+export { priceRangeText } from "./money-text";
 // New owner home (B286): a page opens the shell's New job drawer.
 export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
 export { listenOnline, useOnline } from "./online";
@@ -88,7 +90,15 @@ export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./Stat
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
-export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
+export {
+  CELL_MAX_WIDTH,
+  drawerCard,
+  drawerCardTitle,
+  muted,
+  oneLine,
+  tableCard,
+  text,
+} from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";

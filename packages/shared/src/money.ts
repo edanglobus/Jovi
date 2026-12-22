@@ -13,6 +13,14 @@ export function toCents(dollars: number): Cents {
   return Math.round(dollars * 100) as Cents;
 }
 
+/** "$1,250.50" -> 125050 cents; blank -> null; not money (or over 2 decimals) -> undefined. */
+export function centsOfText(text: string): Cents | null | undefined {
+  const compact = text.replace(/[$,\s]/g, "");
+  if (compact === "") return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(compact)) return undefined;
+  return toCents(Number(compact));
+}
+
 /**
  * Shows cents as money for a locale, like "$12.50" or "-$5.00".
  * trimZeroCents drops ".00" on whole amounts ("$180"), as the design's chips do.

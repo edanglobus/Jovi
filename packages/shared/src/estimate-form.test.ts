@@ -1,0 +1,153 @@
+// Spec: agent-os/specs/2026-12-22-2307-estimate-screens (B334 part 1), "Shared rules".
+// Assumed API (all from the package door):
+// - form: { lines: { text, quantity, price }[], taxPercent, validDays, note }, all text
+// - checkEstimateForm(form): { ok: true, body } | { ok: false, problems }, problems keyed
+//   "lines.<form index>.text|quantity|price", "taxPercent", "validDays", "note"
+// - estimateActions(estimate | null, { jobOpen, canDecide }): ("edit"|"send"|"revise"|"decide")[]
+import { describe, expect, it } from "vitest";
+import {
+  basisPointsOfText,
+  checkEstimateForm,
+  type Estimate,
+  type EstimateStatus,
+  estimateActions,
+  estimateForm,
+  estimateFormChanged,
+  estimateLimits,
+  taxPercentText,
+} from "./index";
+
+const saved = (status: EstimateStatus = "draft"): Estimate => ({
+  id: "0193b6a0-7c00-7000-8000-000000000501",
+  businessId: "0193b6a0-7c00-7000-8000-00000000000a",
+  jobId: "0193b6a0-7c00-7000-8000-0000000000c1",
+  number: 1007,
+  version: 1,
+  previousVersionId: null,
+  status,
+  lines: [{ text: "Rekey cylinder", quantity: 2, unitCents: 4500, totalCents: 9000 }],
+  subtotalCents: 9000,
+  taxBasisPoints: 825,
+  taxCents: 743,
+  totalCents: 9743,
+  validDays: 30,
+  note: "Old locks taken away.",
+  createdAt: "2026-12-22T18:00:00.000Z",
+  updatedAt: "2026-12-22T18:00:00.000Z",
+  sentAt: null,
+  validUntil: null,
+  decidedAt: null,
+  decidedHow: null,
+  decidedBy: null,
+});
+
+const goodLine = { text: "Rekey cylinder", quantity: "2", price: "45" };
+const goodForm = { lines: [goodLine], taxPercent: "8.25", validDays: "30", note: "" };
+
+describe("estimate form rules", () => {
+  it('Given "8.25", "8.25%", "0.07", "100", "" and " ", when basisPointsOfText reads them, then it gives 825, 825, 7, 10000, 0 and 0; "8.255", "101", "-1" and "abc" give undefined', () => {
+    const texts = ["8.25", "8.25%", "0.07", "100", "", " ", "8.255", "101", "-1", "abc"];
+
+    const read = texts.map((text) => basisPointsOfText(text));
+
+    const none = undefined;
+    expect(read).toEqual([825, 825, 7, 10_000, 0, 0, none, none, none, none]);
+  });
+
+  it('Given 825, 800 and 0, when taxPercentText shows them, then it reads "8.25%", "8%" and "0%"', () => {
+    const points = [825, 800, 0];
+
+    const shown = points.map((one) => taxPercentText(one));
+
+    expect(shown).toEqual(["8.25%", "8%", "0%"]);
+  });
+
+  it('Given a form with "Rekey cylinder" 2 x "45", an empty line, tax "8.25", valid for "30" and a note, when it is checked, then the body has one line (quantity 2, unitCents 4500), taxBasisPoints 825, validDays 30 and the trimmed note', () => {
+    const form = {
+      lines: [goodLine, { text: "", quantity: "", price: "" }],
+      taxPercent: "8.25",
+      validDays: "30",
+      note: "  Old locks taken away.  ",
+    };
+
+    const check = checkEstimateForm(form);
+
+    expect(check).toEqual({
+      ok: true,
+      body: {
+        lines: [{ text: "Rekey cylinder", quantity: 2, unitCents: 4500 }],
+        taxBasisPoints: 825,
+        validDays: 30,
+        note: "Old locks taken away.",
+      },
+    });
+  });
+
+  it('Given a line with no text, a quantity of "0", "1000" or "1.5", an empty price or one above the limit, tax "101", valid for "0" or "366", or a note over 1000 characters, when it is checked, then the problem names that field and there is no body', () => {
+    const line = (part: Partial<typeof goodLine>) => ({
+      ...goodForm,
+      lines: [{ ...goodLine, ...part }],
+    });
+    const tooDear = String(estimateLimits.maxCents / 100 + 1);
+    const cases: [string, typeof goodForm][] = [
+      ["lines.0.text", line({ text: "" })],
+      ["lines.0.quantity", line({ quantity: "0" })],
+      ["lines.0.quantity", line({ quantity: "1000" })],
+      ["lines.0.quantity", line({ quantity: "1.5" })],
+      ["lines.0.price", line({ price: "" })],
+      ["lines.0.price", line({ price: tooDear })],
+      ["taxPercent", { ...goodForm, taxPercent: "101" }],
+      ["validDays", { ...goodForm, validDays: "0" }],
+      ["validDays", { ...goodForm, validDays: "366" }],
+      ["note", { ...goodForm, note: "a".repeat(1001) }],
+    ];
+
+    const checks = cases.map(([, form]) => checkEstimateForm(form));
+
+    checks.forEach((check, i) => {
+      expect(check.ok).toBe(false);
+      expect(check).not.toHaveProperty("body");
+      expect(Object.keys(check.ok ? {} : check.problems)).toEqual([cases[i]?.[0]]);
+    });
+  });
+
+  it('Given a line priced "0", when the form is checked, then it passes', () => {
+    const form = { ...goodForm, lines: [{ ...goodLine, price: "0" }] };
+
+    const check = checkEstimateForm(form);
+
+    expect(check).toMatchObject({ ok: true, body: { lines: [{ unitCents: 0 }] } });
+  });
+
+  it("Given a saved estimate turned into a form, when nothing is changed, then estimateFormChanged is false; one changed character makes it true", () => {
+    const estimate = saved();
+    const form = estimateForm(estimate);
+
+    const same = estimateFormChanged(form, estimate);
+    const changed = estimateFormChanged({ ...form, note: `${form.note}x` }, estimate);
+
+    expect(same).toBe(false);
+    expect(changed).toBe(true);
+  });
+
+  it("Given each status, an open or closed job and a person who may or may not decide, when estimateActions is asked, then it gives the actions of shape.md's table", () => {
+    const table: [EstimateStatus | null, string[]][] = [
+      [null, ["edit"]],
+      ["draft", ["decide", "edit", "send"]],
+      ["sent", ["decide", "revise"]],
+      ["expired", ["decide", "revise"]],
+      ["declined", ["revise"]],
+      ["approved", []],
+      ["replaced", []],
+    ];
+    const ask = (status: EstimateStatus | null, jobOpen: boolean, canDecide: boolean) =>
+      [...estimateActions(status && saved(status), { jobOpen, canDecide })].sort();
+
+    for (const [status, actions] of table) {
+      expect([status, ask(status, true, true)]).toEqual([status, actions]);
+      const without = actions.filter((one) => one !== "decide");
+      expect([status, ask(status, true, false)]).toEqual([status, without]);
+      expect([status, ask(status, false, true)]).toEqual([status, []]);
+    }
+  });
+});
