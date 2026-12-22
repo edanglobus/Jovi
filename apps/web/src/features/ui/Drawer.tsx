@@ -19,13 +19,22 @@ type DrawerProps = {
 export function Drawer({ open, ...props }: DrawerProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
     // Focus goes into the drawer on open and back where it was on close.
     if (!open) return;
-    const before = document.activeElement as HTMLElement | null;
+    opener.current = document.activeElement as HTMLElement | null;
     panel.current?.focus();
-    return () => before?.focus();
+    return () => opener.current?.focus();
   }, [open]);
+  // Another row picked beside the open drawer (B345): the focus goes in again, and back to that row.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new title is another thing shown
+  useEffect(() => {
+    const at = document.activeElement as HTMLElement | null;
+    if (!open || !at || at === document.body || panel.current?.contains(at)) return;
+    opener.current = at;
+    panel.current?.focus();
+  }, [open, props.title]);
   if (!open) return null;
   return <DrawerPanel {...props} titleId={titleId} panel={panel} />;
 }

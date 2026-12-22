@@ -41,15 +41,15 @@ from `@jovi/shared`.
 Same names and props on the phone (B350). Each takes its native element's props too, plus
 `className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
 
-| Name        | Props                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                 |
-| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                       |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `error?`                                                                |
-| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?` |
-| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                             |
-| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?`, `defaultValue?`, `onValueChange?`     |
-| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                               |
+| Name        | Props                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                            |
+| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                  |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `error?`                                                                           |
+| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`            |
+| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                        |
+| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?` |
+| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                          |
 
 - `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
   (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
@@ -71,15 +71,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                           |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                    |
-| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                    |
-| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                  |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                    |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                 |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                      |
+| Name            | Props                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                               |
+| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                               |
+| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                             |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                               |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                            |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                 |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
@@ -92,7 +92,11 @@ string, `packages/ui` never calls `t()`.
   pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`
 - `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?}` opens on a click anywhere but a
   control, and gives each row one real button (seen only as a focus ring). `rowAction`
-  `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}` or `null`
+  `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}`, `{label, name, href}` (a
+  real link, `tel:` too) or `null`. A click on a row puts the focus on its open button first, so a
+  drawer gives it back there
+- `DataTableText` keeps each line on one line, cut with "…". Give its column a `width` (and a
+  `minWidth` it may shrink to), else a long text widens the column instead
 - Under 900 px of window (not of card) `card(row)` `{start, end?, note?, status?}` replaces the
   table and `totals.short` replaces `totals.items`. No `card`, or `selection`: the table stays.
   A story tagged `small-screen` is screenshotted at 390 px
@@ -115,6 +119,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                      |
 | `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                         |
 | `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                  |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                          |
 | `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                       |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346) |
 | `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                              |

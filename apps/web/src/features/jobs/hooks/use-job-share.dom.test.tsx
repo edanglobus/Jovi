@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tablePage } from "../../../../test/jobs-table.fake";
 import { JobsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,6 +85,11 @@ function previewCall(input: Input) {
   const jobId = String(input.params?.jobId);
   return api.preview ? api.preview(jobId) : new Promise(() => undefined);
 }
+function searchCall(id: string | undefined) {
+  if (id !== "searchJobsTable") return { ok: false, error: { code: "not_found" } };
+  api.searches += 1;
+  return { ok: true, value: tablePage([api.job, ...api.more] as JobListItem[]) };
+}
 function saveCall(input: Input) {
   api.saves.push({ params: input.params, body: input.body });
   return api.save();
@@ -121,15 +127,7 @@ vi.mock("../../../api", () => ({
       if (route.id === "previewJobPercent") return previewCall(input);
       if (route.id === "setJobPercent") return saveCall(input);
       if (route.id === "previewJobCorrection") return correctionCall();
-      api.searches += 1;
-      return {
-        ok: true,
-        value: {
-          items: [api.job, ...api.more],
-          nextCursor: null,
-          totals: [{ businessId: A, jobs: 1, amountCents: 0 }],
-        },
-      };
+      return searchCall(route.id);
     },
   }),
 }));
@@ -218,7 +216,11 @@ const stepper = () => {
   const raise = button("Raise share");
   return raise?.parentElement ? words(raise.parentElement) : null;
 };
-const rows = () => [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+/** The job rows, without the bands. */
+const rows = () =>
+  [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].filter(
+    (one) => !one.querySelector("th"),
+  );
 
 /** The radio whose label starts with `label` inside the drawer. */
 function choice(label: string): HTMLInputElement {

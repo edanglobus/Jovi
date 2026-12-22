@@ -14,7 +14,8 @@ export type SegmentedProps<T extends string> = Omit<
   /** Names the group for screen readers, e.g. "Range". */
   label: string;
   options: readonly SegmentedOption<T>[];
-  value?: T;
+  /** `null`: nothing is picked. */
+  value?: T | null;
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
@@ -34,7 +35,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       onValueChange={onValueChange ? (value) => onValueChange(value as T) : undefined}
       className={cn(
-        "box-border inline-flex gap-0.5 rounded-control bg-bg-selected p-0.5 font-sans",
+        "box-border inline-flex flex-wrap gap-0.5 rounded-control bg-bg-selected p-0.5 font-sans",
         className,
       )}
     >

@@ -85,18 +85,18 @@ describe("searchBody", () => {
   });
 
   it("Given a quick view, when the body is made, then its statuses are sent and picking a Status drops the view", () => {
-    const paid = withView(NO_FILTERS, "paid");
-    const done = withStatus(paid, "done");
+    const canceled = withView(NO_FILTERS, "canceled");
+    const done = withStatus(canceled, "done");
 
-    expect(statusesSent(paid)).toEqual(["done"]);
+    expect(statusesSent(canceled)).toEqual(["canceled"]);
     expect(done.view).toBeNull();
     expect(withStatus(done, "done")).toMatchObject({ view: "all", status: null });
   });
 });
 
 describe("dateRange", () => {
-  it("Given the presets, then they are This week, This month and Last month (shared filter sheet, no Today)", () => {
-    expect(DATE_PRESETS).toEqual(["this_week", "this_month", "last_month"]);
+  it("Given the presets, then they are Last 7 days (B345), This week, This month and Last month (no Today)", () => {
+    expect(DATE_PRESETS).toEqual(["last_7_days", "this_week", "this_month", "last_month"]);
   });
 
   it("Given 11 PM Monday in Chicago (Tuesday in UTC), when This week is asked, then it is Chicago's week from Monday Dec 14", () => {
@@ -136,7 +136,7 @@ describe("filtersOn", () => {
 
   it("Given a sent search or any filter, then a filter is on", () => {
     expect(filtersOn(NO_FILTERS, "ab")).toBe(true);
-    expect(filtersOn(withView(NO_FILTERS, "paid"), "")).toBe(true);
+    expect(filtersOn(withView(NO_FILTERS, "canceled"), "")).toBe(true);
     expect(filtersOn(withDate(NO_FILTERS, "this_month"), "")).toBe(true);
     expect(filtersOn(withTech(NO_FILTERS, DANI), "")).toBe(true);
     expect(filtersOn(withPayment(NO_FILTERS, "zelle"), "")).toBe(true);
