@@ -1151,13 +1151,90 @@ export const boardJobSchema = z.object({
 
 export type BoardJob = z.infer<typeof boardJobSchema>;
 
+// Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+/** Why a job needs the owner, in the order lists show them. The first that fits wins. */
+export const needsYouReasons = ["late", "no_tech", "not_closed"] as const;
+
+export type NeedsYouReason = (typeof needsYouReasons)[number];
+
+// Spec: agent-os/specs/2026-12-22-1807-today-api (B375)
+/** Why something is under Needs you on Today, in the order it is listed. */
+export const todayReasons = [...needsYouReasons, "question", "balance"] as const;
+
+export type TodayReason = (typeof todayReasons)[number];
+
+/** Most rows under Needs you; `needsYouCount` says them all. */
+export const MAX_NEEDS_YOU = 50;
+
+/** One row under Needs you, with what its one button needs. */
+export const todayItemSchema = z.discriminatedUnion("reason", [
+  z
+    .object({
+      reason: z.literal("late"),
+      job: boardJobSchema,
+      lateSince: z.iso.datetime().describe("UTC. Count the minutes late from here"),
+      techPhone: z.string().nullable().describe("Null without team.manage, or when none is saved"),
+    })
+    .describe("Call the tech; no button without a phone"),
+  z.object({ reason: z.literal("no_tech"), job: boardJobSchema }).describe("Assign"),
+  z
+    .object({
+      reason: z.literal("not_closed"),
+      job: boardJobSchema.describe("The oldest of them"),
+      jobs: z.int().min(1),
+      sinceDay: z.iso.date().describe("The day the oldest started, in the business time zone"),
+      techName: z.string().nullable().describe("Null when they are more than one tech's"),
+    })
+    .describe("Every job left open from an earlier day, in one row. Review"),
+  z
+    .object({
+      reason: z.literal("question"),
+      job: boardJobSchema,
+      techName: z.string().nullable(),
+      askedAt: z.iso.datetime(),
+    })
+    .describe("A tech asked about their line of this job. Review. Only with balance.view_all"),
+  z
+    .object({
+      reason: z.literal("balance"),
+      techId: z.uuid(),
+      techName: z.string().nullable(),
+      balanceCents: z
+        .int()
+        .describe("Below zero: the tech owes. Above: the business owes the tech"),
+      jobs: z.int().min(0).describe("Jobs not settled yet"),
+      settledAt: z.iso.datetime().nullable().describe("The last settle-up; null when none yet"),
+    })
+    .describe("Only on the settle-up day. Settle up. Only with balance.view_all"),
+]);
+
+export type TodayItem = z.infer<typeof todayItemSchema>;
+
+/** One tech on Today: on a job now, or free. */
+export const todayTechSchema = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  phone: z.string().nullable().describe("Null without team.manage, or when none is saved"),
+  available: z.boolean().describe("False when the tech takes no offers now (B75)"),
+  now: z
+    .object({ job: boardJobSchema, start: z.iso.datetime() })
+    .nullable()
+    .describe("On the way, arrived, or accepted with its start passed; null when free"),
+  freeUntil: z.iso
+    .datetime()
+    .nullable()
+    .describe("Start of the next accepted job today; null when none, or when on a job"),
+});
+
+export type TodayTech = z.infer<typeof todayTechSchema>;
+
 export const getBoard = defineRoute({
   id: "getBoard",
   method: "get",
   path: "/v1/board",
   tag: "jobs",
   summary:
-    "The owner's board for one business: jobs open now, later today and closed today, by the business time zone, and the day's revenue",
+    "The owner's board for one business: what needs the owner and why, each tech now, jobs open now, later today and closed today, by the business time zone, and the day's totals",
   access: "job.view_all",
   query: z.object({ businessId: z.uuid() }),
   response: {
@@ -1175,6 +1252,22 @@ export const getBoard = defineRoute({
       closed: z.array(boardJobSchema),
       /** Sum of amounts of jobs done today. */
       revenueCents: z.int(),
+      needsYou: z
+        .array(todayItemSchema)
+        .max(MAX_NEEDS_YOU)
+        .describe("Late, no tech, not closed, question, balance; inside each the oldest first"),
+      needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
+      techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
+      totals: z
+        .object({
+          jobs: z.int().min(0),
+          done: z.int().min(0),
+          inProgress: z.int().min(0).describe("On the way or arrived"),
+          bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
+          techsOweCents: z.int().nullable().describe("Null without balance.view_all"),
+        })
+        .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
+      settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),
     }),
   },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
@@ -1561,11 +1654,6 @@ export const searchJobs = defineRoute({
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
 // Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
-/** Why a job needs the owner, in the order lists show them. The first that fits wins. */
-export const needsYouReasons = ["late", "no_tech", "not_closed"] as const;
-
-export type NeedsYouReason = (typeof needsYouReasons)[number];
-
 /** One row of the Jobs table: the job list row, plus what the owner sees and acts on. */
 export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),

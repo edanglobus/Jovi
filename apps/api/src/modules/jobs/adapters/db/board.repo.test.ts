@@ -40,12 +40,70 @@ describe("board repo", () => {
           ],
           closed: [{ ...savedRow, status: "done", amount_cents: 18000 }],
           revenue_cents: 18000,
+          needs_you: [
+            {
+              reason: "late",
+              job: savedRow,
+              late_since: "2026-12-14T16:00:00.123456+00:00",
+              tech_phone: null,
+            },
+            { reason: "no_tech", job: savedRow },
+            {
+              reason: "not_closed",
+              job: savedRow,
+              jobs: 2,
+              since_day: "2026-12-13",
+              tech_name: "Ann",
+            },
+            {
+              reason: "question",
+              job: savedRow,
+              tech_name: "Ann",
+              asked_at: "2026-12-14T15:00:00+00:00",
+            },
+            {
+              reason: "balance",
+              tech_id: ANN,
+              tech_name: "Ann",
+              balance_cents: -31000,
+              jobs: 6,
+              settled_at: null,
+            },
+          ],
+          needs_you_count: 5,
+          techs: [
+            {
+              id: ANN,
+              name: "Ann",
+              phone: "+15550000001",
+              available: true,
+              now: { job: savedRow, start: "2026-12-14T16:00:00+00:00" },
+              free_until: null,
+            },
+            {
+              id: OLIVE,
+              name: null,
+              phone: null,
+              available: false,
+              now: null,
+              free_until: "2026-12-14T20:00:00+00:00",
+            },
+          ],
+          totals: {
+            jobs: 4,
+            done: 1,
+            in_progress: 1,
+            booked_cents: 89500,
+            techs_owe_cents: 41650,
+          },
+          settle_up_on: "2026-12-18",
         },
       },
     ]);
     const board = await createBoardRepo(db).read(OLIVE, BUSINESS);
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
     expect(db.calls[0]?.text).toContain("jobs.board($1)");
+    const row = expect.objectContaining({ id: JOB, customerName: "Derrick Cho", techId: ANN });
     expect(board).toEqual({
       timeZone: "America/New_York",
       day: "2026-12-14",
@@ -74,6 +132,42 @@ describe("board repo", () => {
       ],
       closed: [expect.objectContaining({ status: "done", amountCents: 18000 })],
       revenueCents: 18000,
+      // Spec: agent-os/specs/2026-12-22-1807-today-api (B375).
+      needsYou: [
+        { reason: "late", job: row, lateSince: "2026-12-14T16:00:00.123Z", techPhone: null },
+        { reason: "no_tech", job: row },
+        { reason: "not_closed", job: row, jobs: 2, sinceDay: "2026-12-13", techName: "Ann" },
+        { reason: "question", job: row, techName: "Ann", askedAt: "2026-12-14T15:00:00.000Z" },
+        {
+          reason: "balance",
+          techId: ANN,
+          techName: "Ann",
+          balanceCents: -31000,
+          jobs: 6,
+          settledAt: null,
+        },
+      ],
+      needsYouCount: 5,
+      techs: [
+        {
+          id: ANN,
+          name: "Ann",
+          phone: "+15550000001",
+          available: true,
+          now: { job: row, start: "2026-12-14T16:00:00.000Z" },
+          freeUntil: null,
+        },
+        {
+          id: OLIVE,
+          name: null,
+          phone: null,
+          available: false,
+          now: null,
+          freeUntil: "2026-12-14T20:00:00.000Z",
+        },
+      ],
+      totals: { jobs: 4, done: 1, inProgress: 1, bookedCents: 89500, techsOweCents: 41650 },
+      settleUpOn: "2026-12-18",
     });
   });
 
@@ -87,6 +181,11 @@ describe("board repo", () => {
           today: [],
           closed: [],
           revenue_cents: 0,
+          needs_you: [],
+          needs_you_count: 0,
+          techs: [],
+          totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
+          settle_up_on: "2026-12-18",
         },
       },
     ]);
@@ -103,6 +202,11 @@ describe("board repo", () => {
       today: [],
       closed: [],
       revenue_cents: 0,
+      needs_you: [],
+      needs_you_count: 0,
+      techs: [],
+      totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
+      settle_up_on: "2026-12-18",
     },
   });
 

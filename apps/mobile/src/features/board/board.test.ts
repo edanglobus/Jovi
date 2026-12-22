@@ -40,6 +40,11 @@ const board = (parts: Partial<Board> = {}): Board => ({
   today: [],
   closed: [],
   revenueCents: 0,
+  needsYou: [],
+  needsYouCount: 0,
+  techs: [],
+  totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+  settleUpOn: "2026-12-18",
   ...parts,
 });
 
