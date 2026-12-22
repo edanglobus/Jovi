@@ -352,3 +352,47 @@ describe("Length chips (B272)", () => {
     expect(loaded && bodyFor(loaded, waterHeater).durationMinutes).toBe(90);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-1300-web-new-job-fields (B366).
+describe("New job sends the phone's fields (B366)", () => {
+  const bodyFor = (parts: Partial<NewJobDraft>) =>
+    toCreateBody(filled(parts), { businessId: A, jobType: acType });
+
+  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave · Apt 4B"', () => {
+    const body = bodyFor({
+      aptNote: " Apt 4B ",
+      urgent: true,
+      leadSource: "yelp",
+      notes: " Dog in the yard ",
+    });
+
+    expect(body).toMatchObject({
+      urgent: true,
+      notes: "Dog in the yard",
+      leadSource: "yelp",
+      address: "412 7th Ave · Apt 4B",
+    });
+  });
+
+  it("Given all four are left alone, or the apt note and notes hold only spaces, when Create job is pressed, then the job is sent with `urgent` false, the address alone, and no `notes` or `leadSource`", () => {
+    const alone = bodyFor({});
+    const spaces = bodyFor({ aptNote: "   ", notes: "   " });
+
+    for (const body of [alone, spaces]) {
+      expect(body).toMatchObject({ urgent: false, address: "412 7th Ave" });
+      expect(body).not.toHaveProperty("notes");
+      expect(body).not.toHaveProperty("leadSource");
+    }
+  });
+
+  it("Given a picked address suggestion and an apt note, when Create job is pressed, then `placeId` is still sent", () => {
+    const body = bodyFor({
+      address: "412 7th Ave, Brooklyn, NY",
+      picked: { placeId: "place_1", address: "412 7th Ave, Brooklyn, NY" },
+      aptNote: "Apt 4B",
+    });
+
+    expect(body.address).toBe("412 7th Ave, Brooklyn, NY · Apt 4B");
+    expect(body.placeId).toBe("place_1");
+  });
+});

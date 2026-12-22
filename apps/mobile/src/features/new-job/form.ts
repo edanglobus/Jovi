@@ -1,6 +1,7 @@
 // The New job form as plain data, so the rules the screen shows are tested without React (F1).
 // The API checks everything again; this only keeps a half-filled job from being sent.
 import {
+  addressWithNote,
   type Customer,
   type createJob,
   customerEmailSchema,
@@ -231,7 +232,6 @@ export function toCreateBody(
   draft: NewJobDraft,
   options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
 ): z.input<typeof createJob.body> {
-  const apt = optional(draft.aptNote);
   const street = draft.street.trim();
   const cents = priceCents(draft.price);
   const body: z.input<typeof createJob.body> = {
@@ -243,8 +243,7 @@ export function toCreateBody(
     customerEmail: blank(draft.customerEmail)
       ? undefined
       : customerEmailSchema.parse(draft.customerEmail),
-    // The API has one address field; the apt or gate note goes after the street.
-    address: apt ? `${street} · ${apt}` : street,
+    address: addressWithNote(street, draft.aptNote),
     jobTypeId: options.jobType.id,
     urgent: draft.urgent,
     // "Now" sends no time, even if one was picked before.
