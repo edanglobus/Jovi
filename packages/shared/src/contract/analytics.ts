@@ -418,7 +418,7 @@ export const ownerInsightsSchema = z.object({
     months: z
       .array(insightNumbersSchema.extend({ month: monthSchema }))
       .length(BREAKDOWN_TREND_MONTHS),
-    /** The one with the most kept (latest on a tie); null when none has MIN_JOBS_TO_NAME jobs. */
+    /** The one with the most kept (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs. */
     bestMonth: monthSchema.nullable(),
   }),
   jobTypes: z.object({
@@ -1283,6 +1283,7 @@ export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
   getMonthByArea,
+  getOwnerInsights,
   exportJobs,
   queueJobsExport,
   getExport,

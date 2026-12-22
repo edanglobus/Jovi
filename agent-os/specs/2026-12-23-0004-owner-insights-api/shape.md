@@ -46,6 +46,7 @@ Insights and one tech, on web (B460) and phone (B461). Pictures: `design/v4/insi
 - A tie on a title goes to the first row in the answer's order
 - **Best marks in the techs table**: need 2 or more techs with 3 or more jobs. A tie marks each; when all
   are equal, none. Canceled: fewest is best. The "no tech" row is never marked or named
+- The kept column marks nobody when a tech with under 3 jobs kept more: it is a total
 - **Best per job**: only when it is another type than the most kept one, that one kept more than 0, and it is
   at least 1.1 times better after rounding
 - **Same job, next to the others**: compared only when this tech and the others each did 3 or more. The
