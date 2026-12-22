@@ -37,6 +37,13 @@ const savedJob = {
   duration_minutes: 60,
 };
 
+// Spec: agent-os/specs/2026-12-22-1803-job-custom-fields (B367)
+const customFieldList = [
+  { key: "car_make", label: "Car make", value: "Honda" },
+  { key: "year", label: "Year", value: 2019 },
+  { key: "all_keys_lost", label: "All keys lost", value: false },
+];
+
 function setup(email: string | null = null) {
   const db = createFakeDb((_text, params) => [
     {
@@ -46,6 +53,7 @@ function setup(email: string | null = null) {
               outcome: "found",
               job: savedJob,
               job_type: { name: "Car lockout", icon: "car" },
+              custom_field_list: customFieldList,
               customer: { name: "Carla", phone: "+15551112222", email },
             }
           : { outcome: "not_found" },
@@ -78,9 +86,18 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     expect(await response.json()).toEqual({
       job: expect.objectContaining({ id: JOB, status: "on_the_way", address: "1 Main St" }),
       jobType: { name: "Car lockout", icon: "car" },
+      customFieldList,
       customer: { name: "Carla", phone: "+15551112222", email: null },
     });
     expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });
+  });
+
+  it("Given a job with custom fields, when its tech reads `getJobWork`, then the answer lists each filled field's label and value in the job type's order", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB);
+
+    expect(await response.json()).toMatchObject({ customFieldList });
   });
 
   it("given a job that is not the tech's own active job, when they read it, then 404 not_found", async () => {

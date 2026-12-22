@@ -28,6 +28,7 @@ const work: JobWork = {
     durationMinutes: 60,
   },
   jobType: { name: "Car lockout", icon: "car" },
+  customFieldList: [],
   customer: { name: "Carla", phone: "+15551112222", email: null },
 };
 

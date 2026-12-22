@@ -183,7 +183,9 @@ export function afterAccept(
   if (!result.ok) return { outcome, work: null, open: null };
   // The accept answer has no email: null until the work view is read (B133).
   const customer = { ...result.value.customer, email: null };
-  return { outcome, work: { ...result.value, customer, jobType }, open: "job" };
+  // Nor the custom fields' labels: none until then too (B367).
+  const work = { ...result.value, customer, jobType, customFieldList: [] };
+  return { outcome, work, open: "job" };
 }
 
 export interface DeclineStep {

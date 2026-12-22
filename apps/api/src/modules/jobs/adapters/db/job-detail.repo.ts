@@ -1,7 +1,13 @@
 // Postgres side of JobDetailRepo: jobs.job_detail (migrations 20261218203000,
 // 20261218233300, 20261219163000, 20261219170000, 20261220203400, 20261220213000,
-// 20261220230000).
-import { type JobDetail, jobNumberSchema, jobStatuses, leadSources } from "@jovi/shared";
+// 20261220230000, 20261222200000).
+import {
+  customFieldListSchema,
+  type JobDetail,
+  jobNumberSchema,
+  jobStatuses,
+  leadSources,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobDetailRepo } from "../../application/ports";
@@ -38,6 +44,7 @@ const detailRow = z
         notes: z.string().nullable(),
       })
       .nullable(),
+    custom_field_list: customFieldListSchema,
     open_offers: z.array(
       z.object({ tech_id: z.uuid(), tech_name: z.string().nullable(), sent_at: utc }),
     ),
@@ -78,6 +85,7 @@ const detailRow = z
       quotedPriceCents: j.quoted_price_cents,
       jobPercent: j.job_percent,
       customer: j.customer,
+      customFieldList: j.custom_field_list,
       openOffers: j.open_offers.map((o) => ({
         techId: o.tech_id,
         techName: o.tech_name,

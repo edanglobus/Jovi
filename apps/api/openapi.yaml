@@ -8563,6 +8563,29 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: null without customer.view, or once the customer is erased
+                      customFieldList:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                            label:
+                              type: string
+                            value:
+                              anyOf:
+                                - type: string
+                                  maxLength: 200
+                                - type: number
+                                - type: boolean
+                          required:
+                            - key
+                            - label
+                            - value
+                          additionalProperties: false
+                        description:
+                          Only the filled fields, in the job type's order; labels of the job's own type row. []
+                          when customer is null
                       timeline:
                         type: array
                         items:
@@ -8681,6 +8704,7 @@ paths:
                       - quotedPriceCents
                       - jobPercent
                       - customer
+                      - customFieldList
                       - timeline
                       - openOffers
                       - declinedTechIds
@@ -8898,6 +8922,27 @@ paths:
                       - name
                       - icon
                     additionalProperties: false
+                  customFieldList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        label:
+                          type: string
+                        value:
+                          anyOf:
+                            - type: string
+                              maxLength: 200
+                            - type: number
+                            - type: boolean
+                      required:
+                        - key
+                        - label
+                        - value
+                      additionalProperties: false
+                    description: Only the filled fields, in the job type's order; labels of the job's own type row
                   customer:
                     type: object
                     properties:
@@ -8921,6 +8966,7 @@ paths:
                 required:
                   - job
                   - jobType
+                  - customFieldList
                   - customer
                 additionalProperties: false
         "400":

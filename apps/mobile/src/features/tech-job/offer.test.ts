@@ -180,6 +180,8 @@ describe("afterAccept", () => {
     expect(step.work).toEqual({
       job,
       jobType: { name: "Car lockout", icon: "car" },
+      // B367: the accept answer has no labels; empty until the work view is read.
+      customFieldList: [],
       // B133: the accept answer has no email; null until the work view is read.
       customer: { name: "Maria", phone: "+15551112222", email: null },
     });
