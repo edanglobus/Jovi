@@ -11,7 +11,7 @@ export interface PushSignUpDeps {
   register: (token: string) => Promise<void>;
   /** removePushToken; rejects when the remove fails or finds no network. */
   remove: (token: string) => Promise<void>;
-  /** Longest wait for the remove at sign out. */
+  /** Longest wait at sign out, for the token read, a save on its way and the remove together. */
   timeoutMs: number;
 }
 
@@ -19,62 +19,100 @@ export interface PushSignUpDeps {
 const warn = (line: string, error: unknown) =>
   console.warn(line, error instanceof Error ? error.name : "unknown");
 
+/** Longest wait for each step of a sign-up, so a stuck one never blocks the next try. */
+const STEP_TIMEOUT_MS = 10_000;
+
+/** The work's own end, or a TimeoutError after `ms`. The work itself is not stopped. */
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(Object.assign(new Error("took too long"), { name: "TimeoutError" }));
+    }, ms);
+  });
+  return Promise.race([work, cap]).finally(() => clearTimeout(timer));
+}
+
 /** One person's time signed in. A late answer writes to its own run, never to the next one. */
 interface Run {
-  /** The token saved in this run. */
+  /** The phone's token, known once read: the server may have it even if no save answered. */
+  token: string | null;
+  /** The token whose save answered in this run. */
   saved: string | null;
-  /** The sign-up on its way: overlapping calls share it. */
+  /** Work on its way, shared by the calls that need it. */
+  reading: Promise<string> | null;
+  sending: Promise<void> | null;
   signingUp: Promise<void> | null;
-  /** The save was sent and has not answered yet. */
-  sending: boolean;
   /** Set once sign out starts: no new save from here on. */
   closing: Promise<void> | null;
 }
 
-const newRun = (): Run => ({ saved: null, signingUp: null, sending: false, closing: null });
+const newRun = (): Run => ({
+  token: null,
+  saved: null,
+  reading: null,
+  sending: null,
+  signingUp: null,
+  closing: null,
+});
 
 export function createPushSignUp({ device, register, remove, timeoutMs }: PushSignUpDeps) {
   let run = newRun();
+  const maySave = (mine: Run) => mine === run && mine.closing === null;
+
+  /** Never asks the phone. Null: this phone has no token (simulator, old build). */
+  async function readToken(mine: Run): Promise<string | null> {
+    if (!device.isRealPhone()) return null;
+    mine.reading ??= within(device.token(), STEP_TIMEOUT_MS)
+      .then((token) => {
+        mine.token = token;
+        return token;
+      })
+      .finally(() => {
+        mine.reading = null;
+      });
+    return mine.reading;
+  }
 
   /** Never rejects. */
   async function save(mine: Run): Promise<void> {
+    if (!maySave(mine)) return;
     try {
-      if ((await device.status()) !== "granted" || !device.isRealPhone()) return;
-      const token = await device.token();
-      if (mine !== run || mine.closing !== null || token === mine.saved) return;
-      mine.sending = true;
-      await register(token);
+      const status = await within(device.status(), STEP_TIMEOUT_MS);
+      if (status !== "granted" || !maySave(mine)) return;
+      const token = await readToken(mine);
+      if (token === null || token === mine.saved || !maySave(mine)) return;
+      mine.sending = within(register(token), STEP_TIMEOUT_MS);
+      await mine.sending;
       mine.saved = token;
     } catch (error) {
       warn("push sign-up failed", error);
     } finally {
-      mine.sending = false;
+      mine.sending = null;
     }
   }
 
-  async function removeSaved(mine: Run): Promise<void> {
+  /**
+   * Always tries, also when no save answered in this run: an earlier app run or a lost answer may
+   * have left the token on the server. Removing twice is safe. Never rejects.
+   */
+  async function removeToken(mine: Run): Promise<void> {
     let late = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const cap = new Promise<void>((resolve) => {
-      timer = setTimeout(() => {
-        late = true;
-        resolve();
-      }, timeoutMs);
-    });
     const work = async () => {
-      if (mine.sending) await mine.signingUp;
+      const token = mine.token ?? (await readToken(mine));
+      // Let a save land first, but keep a third of the time for the remove.
+      if (mine.sending !== null)
+        await within(mine.sending, (timeoutMs * 2) / 3).catch(() => undefined);
       // Too late or the run ended: the session may be gone, or be another person's.
-      if (late || mine !== run || mine.saved === null) return;
-      const token = mine.saved;
-      mine.saved = null;
+      if (token === null || late || mine !== run) return;
       await remove(token);
     };
     try {
-      await Promise.race([work(), cap]);
+      await within(work(), timeoutMs);
     } catch (error) {
       warn("push token remove failed", error);
     } finally {
-      clearTimeout(timer);
+      late = true;
     }
   }
 
@@ -92,15 +130,19 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
     /** Saves the token once per signed-in run, when the phone allows it. */
     async signUp(): Promise<void> {
       const mine = run;
-      if (mine.closing !== null) return;
+      if (mine.signingUp !== null) {
+        await mine.signingUp;
+        // It may have read "not granted" just before the explainer's yes: try once more.
+        if (mine.saved !== null) return;
+      }
       mine.signingUp ??= save(mine).finally(() => {
         mine.signingUp = null;
       });
       await mine.signingUp;
     },
-    /** Removes the saved token while the session still holds one; never stops the sign out. */
+    /** Removes the phone's token while the session still holds one; never stops the sign out. */
     async beforeSignOut(): Promise<void> {
-      run.closing ??= removeSaved(run);
+      run.closing ??= removeToken(run);
       await run.closing;
     },
     /** Forgets everything about this signed-in run, so the next sign-up saves again. */

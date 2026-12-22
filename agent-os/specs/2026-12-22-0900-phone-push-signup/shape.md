@@ -61,11 +61,16 @@ imports the auth door, which pulls in React Native).
   app comes back to the front, and after the explainer's "Turn on notifications" answers
   granted. Asks only `status()`, never `ask()`. Granted and a real phone: get the token, save
   it once (the same token is not sent again in the same signed-in run), remember it in memory
-- `beforeSignOut()`: the remembered token, if any, is removed while the session still holds a
-  token, capped at 3 s; then it forgets it. A failure, offline or timeout never stops the sign
-  out (the next person who logs in on this phone moves the token to them, B73)
-- One save at a time: overlapping `signUp()` calls share it. Once sign out starts no new save is
-  sent; one already sent is awaited, then removed, all inside the 3 s
+- `beforeSignOut()`: always removes this phone's token, also when no save answered in this app
+  run (after a restart, a lost answer, permission now off): the server may still have it, and
+  the remove is safe to repeat and only touches the caller's own row. The token is remembered
+  once read; else a read on its way is awaited, or it is read now (never asks the phone). All
+  inside 3 s, while the session still holds. No token to give, a failure, offline or a timeout
+  never stops the sign out
+- One save at a time: overlapping `signUp()` calls share it; a call that joined one which saved
+  nothing tries once more. Each step of a sign-up is capped at 10 s, so a stuck one never blocks
+  the next. Once sign out starts no new save is sent; one already sent gets 2 of the 3 s to
+  land, then the remove goes out anyway
 - `followSignedInRun`: the remembered token lives as long as the signed-in run. It is forgotten
   when the session ends (also a 401, which skips the before steps), the person changes, or a
   sign out finishes or fails
@@ -101,6 +106,11 @@ accepted).
 
 - Token kept in memory only; a restart registers again (the API's save is idempotent)
 - 3 s cap on the remove at sign out, so a slow network never holds the person on Me
+- Accepted risk: a save still stuck when the sign out goes on is not aborted (the API client has
+  no abort signal, and an aborted call would show the offline bar). It can land after the remove,
+  or after the next person's save, and move the token back until the next save on this phone
+- Accepted risk: a sign out with no network, or slower than 3 s, leaves the token on the server
+  until the next log in on this phone
 - Channel names and grouping come from `pushChannels` as B73 left them; needs-edan #634 may
   rename them in `@jovi/shared` only, the phone follows with no change here
 

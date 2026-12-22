@@ -16,6 +16,19 @@ export const unavailablePermission: PhonePermission = {
   ask: async () => "unavailable",
 };
 
+/** The status, or "can't tell" when the phone fails to answer. */
+export async function readPermission(phone: PhonePermission): Promise<PermissionStatus> {
+  try {
+    return await phone.status();
+  } catch (error) {
+    console.warn(
+      "notification permission read failed",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return "unavailable";
+  }
+}
+
 export interface Banner {
   kind: "off" | "turn_on";
   title: string;

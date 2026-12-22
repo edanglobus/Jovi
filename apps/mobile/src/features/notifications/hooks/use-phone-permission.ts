@@ -3,7 +3,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { expoPushDevice } from "../expo-push-device";
-import type { PermissionStatus } from "../permission";
+import { type PermissionStatus, readPermission } from "../permission";
 
 /** The phone's push side (B359): the explainer and banner read and ask it, sign-up saves its token. */
 export const pushDevice = expoPushDevice();
@@ -14,7 +14,7 @@ export function usePhonePermission(): PermissionStatus {
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      void phonePermission.status().then((next) => {
+      void readPermission(phonePermission).then((next) => {
         if (live) setStatus(next);
       });
       return () => {

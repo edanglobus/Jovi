@@ -4,6 +4,7 @@ import {
   bannerFor,
   explainerAnswer,
   type PhonePermission,
+  readPermission,
   unavailablePermission,
 } from "./permission";
 
@@ -39,6 +40,20 @@ describe("bannerFor", () => {
   it("Given notifications are allowed, or the phone can't tell yet, when the inbox or settings show, then no banner shows", () => {
     expect(bannerFor("granted")).toBeNull();
     expect(bannerFor("unavailable")).toBeNull();
+  });
+});
+
+describe("readPermission", () => {
+  // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
+  it("Given the phone fails to read the permission, when a screen shows, then it is \"can't tell\" and only the error's name is logged", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const phone = fakePermission();
+    phone.status = () => Promise.reject(new TypeError("secret detail"));
+
+    expect(await readPermission(phone)).toBe("unavailable");
+
+    expect(warn.mock.calls).toEqual([["notification permission read failed", "TypeError"]]);
+    warn.mockRestore();
   });
 });
 

@@ -4,7 +4,7 @@
 import { registerPushToken, removePushToken, valueOrThrow } from "@jovi/shared";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { api, onBeforeSignOut, onSignOut, sessionStore } from "../../auth";
+import { api, onBeforeSignOut, onSignOut, sessionStore, useSignedIn } from "../../auth";
 import { createPushSignUp, followSignedInRun } from "../push-sign-up";
 import { pushDevice } from "./use-phone-permission";
 
@@ -27,11 +27,13 @@ export const pushSignUp = createPushSignUp({
 followSignedInRun(pushSignUp, { session: sessionStore, onBeforeSignOut, onSignOut });
 
 export function usePushSignUp() {
+  const userId = useSignedIn()?.userId;
   useEffect(() => {
+    if (userId === undefined) return;
     void pushSignUp.channels().then(pushSignUp.signUp);
     const onState = AppState.addEventListener("change", (state) => {
       if (state === "active") void pushSignUp.signUp();
     });
     return () => onState.remove();
-  }, []);
+  }, [userId]);
 }

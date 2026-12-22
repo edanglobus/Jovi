@@ -23,18 +23,23 @@ becomes one test with the same words (vitest, fake `PushDevice`, fake `register`
 - [ ] Given a save on its way, when sign-up runs again before it ends (tabs open and app to the front), then one save is sent and both wait for it
 - [ ] Given the phone's ask fails, when the person taps "Turn on notifications", then the explainer still closes, nothing is saved and only the error's name is logged
 - [ ] Given the phone says yes and the save is slow, when the person taps "Turn on notifications", then the explainer closes without waiting for the save
+- [ ] Given a permission read, token read or save that never ends, when sign-up runs again after 10 s, then it tries again and the token is saved
+- [ ] Given a sign-up that already read "not granted", when the explainer's yes starts another before it ends, then the token is still saved
+- [ ] Given the phone fails to read the permission, when a screen shows, then it is "can't tell" and only the error's name is logged
 
 ## Remove the token on sign out
 
 - [ ] Given a saved token, when the person signs out, then `removePushToken` is called with it before the session ends, and the sign out finishes
-- [ ] Given no token was saved (permission off, simulator), when the person signs out, then no remove is sent
+- [ ] Given no save worked in this app run (restarted and the save fails, its answer was lost, permission now off, sign-up never ran), when the person signs out, then the phone's token is still read, without asking the phone, and removed
+- [ ] Given a phone with no token to give (simulator, old build, a read that fails), when the person signs out, then no remove is sent and the sign out does not wait
 - [ ] Given the remove fails, finds no network or takes more than 3 s, when the person signs out, then they are still signed out and the wipes still run
 - [ ] Given a before-sign-out step and a wipe step, when the person signs out, then the before step runs while the session is still signed in and the wipe after it
 - [ ] Given a person signed out, when another person logs in on the same phone, then the same token is saved again for them
 - [ ] Given a before-sign-out step that fails, when the person signs out, then they are still signed out, the wipes still run and only the error's name is logged
 - [ ] Given a save on its way, when the person signs out, then the save is awaited and its token removed before the session ends
-- [ ] Given a save and a remove that together take more than 3 s, when the person signs out, then the sign out waits 3 s in all and no remove is sent after that
-- [ ] Given sign out started, when sign-up runs or was still reading the token, then no new save is sent
+- [ ] Given a save and a remove that together take more than 3 s, when the person signs out, then the sign out waits 3 s in all, the remove is sent within them and none after that
+- [ ] Given a token read that takes more than 3 s, when the person signs out, then the sign out waits 3 s in all and no remove is sent after that
+- [ ] Given sign out started, when sign-up runs or was still reading the token, then no new save is sent and the token being read is awaited and removed
 
 ## The signed-in run ends
 
