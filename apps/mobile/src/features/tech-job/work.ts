@@ -97,5 +97,3 @@ export function directionsUrl(address: string, os: "ios" | "android"): string {
   const place = encodeURIComponent(address);
   return os === "ios" ? `https://maps.apple.com/?daddr=${place}` : `geo:0,0?q=${place}`;
 }
-
-export const callUrl = (phone: string): string => `tel:${phone}`;

@@ -59,6 +59,7 @@ function detailCall() {
         techName: "Dani",
         customer: null,
         timeline: [],
+        customFieldList: [],
       },
     },
   };

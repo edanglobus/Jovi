@@ -72,6 +72,7 @@ function detailCall(input: Input) {
         jobPercent: api.jobPercent,
         customer: null,
         timeline: [],
+        customFieldList: [],
         openOffers: [],
         givenBack: null,
       },

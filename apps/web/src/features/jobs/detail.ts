@@ -1,14 +1,15 @@
-// The job drawer's detail lines (B157): the contact line and the timeline, in words. B255: an
+// The job drawer's detail lines (B157): the custom field values (B370) and the timeline, in words. B255: an
 // offered job names its open offers and ends with a grey "Waiting for accept".
-import type { JobContact, JobDetail } from "@jovi/shared";
+import type { CustomFieldList, JobDetail } from "@jovi/shared";
 import { t } from "../../i18n";
-import { phoneText } from "../ui";
 import { shortDateTime } from "./jobs";
 import { offeredToText } from "./offers";
 
-/** "John Reed · (347) 555-0190", or the phone alone when no name is saved. */
-export const contactLine = ({ name, phone }: JobContact): string =>
-  name ? t("jobs.detail.contact", { name, phone: phoneText(phone) }) : phoneText(phone);
+/** Yes or No, a number as plain digits (a car year is "2008", never "2,008"), text as saved. */
+export function customFieldText(value: CustomFieldList[number]["value"]): string {
+  if (typeof value === "boolean") return value ? t("newJob.yes") : t("newJob.no");
+  return String(value);
+}
 
 export type TimelineLine = {
   key: string;

@@ -652,7 +652,7 @@ export {
   permissionKeys,
   readBusinessesClaim,
 } from "./permissions";
-export { type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
 export {
   colors,
   radius,
