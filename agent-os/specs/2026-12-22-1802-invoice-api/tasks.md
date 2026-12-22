@@ -1,0 +1,26 @@
+# Tasks: invoice API (B335, light F16)
+
+Status: approved
+Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
+
+## Slice 1: the invoice (this PR)
+
+- [x] 1. Save spec documentation; contract `packages/shared/src/contract/invoices.ts`, exported from
+      `@jovi/shared`; `documents` row in `architecture.md` and commit scope
+- [ ] 2. Red (`test-writer`): add `invoiceRoutes` to `apiRoutes`, `pnpm contract`, stage
+      `apps/api/openapi.yaml`; pgTAP `supabase/tests/invoices.sql`; route and db tests in
+      `modules/documents`; isolation lines in `business_isolation.sql`
+- [ ] 3. Green: migration `<ts>_invoices.sql` (schema, tables, audit, frozen triggers,
+      `jobs.invoice_job`, definer functions, erase)
+- [ ] 4. Green: `modules/documents` (use cases, repo, routes, door), mounted in `app.ts`
+- [ ] 5. Docs: `supabase/AGENTS.md` definer list, permission matrix
+- [ ] 6. `pnpm verify` green, reviews, retro, PR ready
+
+## Slice 2: PDF and email (own PR, before B336)
+
+- [ ] 7. Edan approves the `invoices` bucket for the Storage writer and remover (ADR 0015, `rls.md`)
+- [ ] 8. Port `integrations/pdf` with `pdfkit` and a fake; same row, same bytes
+- [ ] 9. Private bucket `invoices`, Storage RLS, writer and nightly cleanup of erased customers' PDFs
+- [ ] 10. Email port attachments; customer email kind `invoice`; `InvoiceSent` listener
+- [ ] 11. No receipt email when the job has a sent invoice (`invoiced`), in the same PR as 10
+- [ ] 12. Routes: resend and PDF link

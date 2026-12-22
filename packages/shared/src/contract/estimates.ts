@@ -58,8 +58,9 @@ export const estimateLineInputSchema = z.object({
 });
 export type EstimateLineInput = z.infer<typeof estimateLineInputSchema>;
 
-const linesInput = z.array(estimateLineInputSchema).max(estimateLimits.maxLines);
-const taxBasisPoints = z
+/** Priced lines a person sends: estimates and invoices (B335) take the same ones. */
+export const linesInput = z.array(estimateLineInputSchema).max(estimateLimits.maxLines);
+export const taxBasisPoints = z
   .int()
   .min(0)
   .max(estimateLimits.maxTaxBasisPoints)
@@ -69,7 +70,7 @@ const validDays = z
   .min(estimateLimits.minValidDays)
   .max(estimateLimits.maxValidDays)
   .describe("Days the price holds once sent");
-const note = z
+export const customerNote = z
   .string()
   .trim()
   .max(estimateLimits.noteMaxChars)
@@ -141,7 +142,7 @@ export const createEstimate = defineRoute({
     lines: linesInput.default([]),
     taxBasisPoints: taxBasisPoints.default(0),
     validDays: validDays.default(estimateLimits.defaultValidDays),
-    note: note.optional(),
+    note: customerNote.optional(),
   }),
   response: { status: 201, schema: estimateAnswer },
   errors: [
@@ -196,7 +197,7 @@ export const editEstimate = defineRoute({
     lines: linesInput.optional(),
     taxBasisPoints: taxBasisPoints.optional(),
     validDays: validDays.optional(),
-    note: note.optional(),
+    note: customerNote.optional(),
   }),
   response: { status: 200, schema: estimateAnswer },
   errors: [
