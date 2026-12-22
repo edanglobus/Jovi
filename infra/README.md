@@ -226,7 +226,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 | `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; prod only                                     |
 | `backup-daily`    | 03:22              | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
 | `backup-release`  | before a release   | `release/` 80 days                                                 |
-| `backup-files`    | 04:37              | `files/`: photos, receipts, logos, until 75 days after the mark    |
+| `backup-files`    | 04:37              | `files/`: photos, receipts, logos, invoices; 75 days after mark    |
 | `backup-marks`    | 07:07              | marks the copies on the list in `marks/` (30 days)                 |
 | `backup-code`     | Sunday 05:52       | `code/` 180 days, dev's bucket only                                |
 | `backup-login`    | by hand            | stores nothing: makes the read-only login (below)                  |

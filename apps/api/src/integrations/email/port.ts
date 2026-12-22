@@ -1,6 +1,13 @@
 // Email port. Business code depends on this interface, never on a vendor SDK.
 import { z } from "zod";
 
+export interface EmailAttachment {
+  /** Letters, digits, dot, dash and underscore only. */
+  fileName: string;
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
 export interface EmailMessage {
   /** One address: every V0 email goes to one customer or one user. */
   to: string;
@@ -15,6 +22,8 @@ export interface EmailMessage {
   unsubscribeUrl?: string;
   /** A retry with the same key sends once. */
   idempotencyKey?: string;
+  /** 1 MB in all at most. */
+  attachments?: EmailAttachment[];
 }
 
 export interface EmailSendResult {
@@ -50,10 +59,16 @@ export class EmailSendFailed extends Error {
 const plainEmail = z.email();
 // No whitespace or <>: the URL goes inside a List-Unsubscribe header as <url>.
 const headerSafeHttps = /^https:\/\/[^\s<>]+$/;
+const plainFileName = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const ATTACHMENTS_MAX_BYTES = 1024 * 1024;
+
+const badAttachments = (files: EmailAttachment[]) =>
+  files.some((file) => !plainFileName.test(file.fileName)) ||
+  files.reduce((sum, file) => sum + file.bytes.byteLength, 0) > ATTACHMENTS_MAX_BYTES;
 
 /**
- * Every adapter calls this first: replyTo and unsubscribeUrl end up in mail headers, so a bad
- * value is refused before any send (no header injection). The error holds no value.
+ * Every adapter calls this first: replyTo, unsubscribeUrl and file names end up in mail headers,
+ * so a bad value (or too many bytes) is refused before any send (no header injection). The error holds no value.
  */
 export function checkMessage(message: EmailMessage): void {
   const badReplyTo =
@@ -61,5 +76,6 @@ export function checkMessage(message: EmailMessage): void {
   const badUnsubscribe =
     message.unsubscribeUrl !== undefined &&
     !(headerSafeHttps.test(message.unsubscribeUrl) && URL.canParse(message.unsubscribeUrl));
-  if (badReplyTo || badUnsubscribe) throw new EmailSendFailed("rejected");
+  if (badReplyTo || badUnsubscribe || badAttachments(message.attachments ?? []))
+    throw new EmailSendFailed("rejected");
 }

@@ -93,12 +93,14 @@ export interface LinkSigner {
 /**
  * One file the nightly cleanup removes (B174). attachmentId: the deleted row to mark, else null.
  * logoId: the ended or abandoned logo row to mark (B318), else null.
+ * invoiceId: the invoice of an erased customer whose PDF it is (B410), else null.
  */
 export interface StaleFile {
   bucket: string;
   path: string;
   attachmentId: string | null;
   logoId: string | null;
+  invoiceId: string | null;
 }
 
 /** Deletes files with the server's key (the storage remover port). Gone paths are fine. */

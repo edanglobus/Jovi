@@ -8,6 +8,7 @@ export { mountDocs } from "./docs";
 export { createErrorHandler, notFoundHandler, toAppError } from "./errors";
 export { type RateCapOptions, rateCap } from "./rate-cap";
 export { mountRoute, type RouteInput, toHonoPath } from "./route";
+export { accessTokenOf, type StorageLinkFailure, storageLinkError } from "./storage-link";
 export {
   type Caller,
   createSupabaseTokenVerifier,

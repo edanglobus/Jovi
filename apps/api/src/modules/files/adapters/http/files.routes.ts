@@ -11,7 +11,7 @@ import {
   startAttachmentUpload,
   startBusinessLogo,
 } from "@jovi/shared";
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import {
   AppError,
   conflict,
@@ -19,8 +19,14 @@ import {
   rateLimited,
   validationFailed,
 } from "../../../../platform/errors";
-import type { Caller } from "../../../../platform/http";
-import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
+import {
+  type AppEnv,
+  accessTokenOf,
+  assertCan,
+  assertMember,
+  mountRoute,
+  storageLinkError,
+} from "../../../../platform/http";
 import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
 import type { finishLogo, readLogo, removeLogo, startLogo } from "../../application/business-logo";
 import type { closePhoto } from "../../application/close-photo";
@@ -34,7 +40,6 @@ import {
   LOGO_STARTS_PER_USER,
 } from "../../application/limits";
 import type { listJobFiles } from "../../application/list-job-files";
-import type { SignFailure, StorageFailed } from "../../application/ports";
 import type { readLink } from "../../application/read-link";
 import type { startUpload } from "../../application/start-upload";
 
@@ -53,44 +58,6 @@ export interface FileRouteDeps {
 }
 
 const noFile = () => notFound("not_found", "Not found");
-
-/** Step and status only (no url or token), so the error log says which Storage call failed. */
-class StorageSignFailed extends Error {
-  override readonly name = "StorageSignFailed";
-  constructor({ reason, step, status }: SignFailure) {
-    super(`Storage ${step} ${reason}${status === undefined ? "" : ` (${status})`}`);
-  }
-}
-
-/**
- * Refused answers 404 like a file we can't find, but a wrong key would refuse every link, so it
- * is logged. Down answers 503; the cause keeps the step and status for the error log.
- */
-function storageError(c: Context<AppEnv>, { storage }: StorageFailed): AppError {
-  if (storage.reason === "refused") {
-    c.get("logger").warn("storage refused a link", { step: storage.step, status: storage.status });
-    return noFile();
-  }
-  return new AppError({
-    kind: "unavailable",
-    code: "storage_unavailable",
-    message: "Files could not be reached. Try again in a moment",
-    cause: new StorageSignFailed(storage),
-  });
-}
-
-/** The auth middleware always sets it; without it no link can be signed as the caller. */
-function tokenOf(caller: Caller): string {
-  if (!caller.accessToken) {
-    throw new AppError({
-      kind: "internal",
-      code: "internal_error",
-      message: "Something went wrong",
-      cause: new Error("The caller has no access token to sign Storage links with"),
-    });
-  }
-  return caller.accessToken;
-}
 
 /** A separate code from rate_limited, so the phone finishes its outbox rather than waits. */
 const tooManyPending = (limit: "attachment_pending_per_job" | "attachment_pending_per_user") =>
@@ -156,7 +123,7 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
     // A refused call never reaches the database (B202). Shared by every instance (B178); the
     // pending cap in files.start_upload is the hard net.
     await takeStart(deps.rateLimits, attachmentStarts, caller.userId, body.id);
-    const result = await deps.startUpload(caller.userId, tokenOf(caller), body);
+    const result = await deps.startUpload(caller.userId, accessTokenOf(caller), body);
     if (result.ok) return result.value;
     switch (result.error) {
       case "bad_type":
@@ -175,7 +142,7 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
         throw tooManyPending("attachment_pending_per_user");
       case "storage_refused":
       case "storage_unavailable":
-        throw storageError(c, result);
+        throw storageLinkError(c, result.storage);
     }
   });
   mountRoute(app, finishAttachmentUpload, async ({ caller, params, body }) => {
@@ -191,13 +158,13 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
     assertMember(caller, query.businessId);
     const result = await deps.readLink(
       caller.userId,
-      tokenOf(caller),
+      accessTokenOf(caller),
       query.businessId,
       params.attachmentId,
     );
     if (result.ok) return result.value;
     if (result.error === "not_found") throw noFile();
-    throw storageError(c, result);
+    throw storageLinkError(c, result.storage);
   });
   mountRoute(app, listJobAttachments, async ({ caller, params, query }) => {
     assertMember(caller, query.businessId);
@@ -212,13 +179,13 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
     assertMember(caller, query.businessId);
     const result = await deps.closePhoto(
       caller.userId,
-      tokenOf(caller),
+      accessTokenOf(caller),
       query.businessId,
       params.jobId,
     );
     if (result.ok) return { photo: result.value };
     if (result.error === "not_found") throw noFile();
-    throw storageError(c, result);
+    throw storageLinkError(c, result.storage);
   });
   mountLogoRoutes(app, deps);
 }
@@ -230,15 +197,15 @@ const badLogo = () =>
 function mountLogoRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
   mountRoute(app, getBusinessLogo, async ({ caller, params, c }) => {
     assertCan(caller, params.businessId, "business.manage");
-    const result = await deps.readLogo(caller.userId, tokenOf(caller), params.businessId);
+    const result = await deps.readLogo(caller.userId, accessTokenOf(caller), params.businessId);
     if (result.ok) return { logo: result.value };
-    if ("storage" in result) throw storageError(c, result);
+    if ("storage" in result) throw storageLinkError(c, result.storage);
     throw noFile();
   });
   mountRoute(app, startBusinessLogo, async ({ caller, params, body, c }) => {
     assertCan(caller, params.businessId, "business.manage");
     await takeStart(deps.rateLimits, logoStarts, caller.userId, body.id);
-    const result = await deps.startLogo(caller.userId, tokenOf(caller), {
+    const result = await deps.startLogo(caller.userId, accessTokenOf(caller), {
       ...body,
       businessId: params.businessId,
     });
@@ -252,19 +219,19 @@ function mountLogoRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
         throw noFile();
       case "storage_refused":
       case "storage_unavailable":
-        throw storageError(c, result);
+        throw storageLinkError(c, result.storage);
     }
   });
   mountRoute(app, finishBusinessLogo, async ({ caller, params, c }) => {
     assertCan(caller, params.businessId, "business.manage");
     const result = await deps.finishLogo(
       caller.userId,
-      tokenOf(caller),
+      accessTokenOf(caller),
       params.businessId,
       params.logoId,
     );
     if (result.ok) return { logo: result.value };
-    if ("storage" in result) throw storageError(c, result);
+    if ("storage" in result) throw storageLinkError(c, result.storage);
     if (result.error === "missing") throw conflict("file_missing", "Upload the file first");
     throw noFile();
   });
