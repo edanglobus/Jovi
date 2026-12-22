@@ -40,10 +40,11 @@
   in four adapters and the nightly file backup (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
   remover (`integrations/storage`, `remove` only) given only to the nightly
   `files.clean_storage` job; the Storage writer (`integrations/storage`, `StorageWriter.put`
-  only) given only to the `analytics.export_jobs` queue handler (B173, approved by Edan on #515,
-  2026-12-20); and the LogoReader (`integrations/storage`, read only, B318, approved by Edan on
+  only) given only to the queue handlers `analytics.export_jobs` (B173, approved by Edan on #515,
+  2026-12-20) and `documents.email_invoice` (B410, approved by Edan on 2026-12-22, #667); and the LogoReader (`integrations/storage`, read only, B318, approved by Edan on
   #574) given only to the `/logo/{token}` route. That route is the only one that gets the key.
-  The writer saves only to the `exports` bucket at `<business_id>/<export_id>.xlsx`; the
+  The writer saves only to `exports` at `<business_id>/<export_id>.xlsx` and `invoices` at
+  `<business_id>/<invoice_id>.pdf`; the
   LogoReader makes read links only in the `logos` bucket, at most 300 s long. Each adapter
   refuses any other bucket (and the LogoReader a bad path or time) before calling Storage,
   tested ([ADR 0015](../../decisions/0015-session-after-api-check.md))
@@ -53,7 +54,7 @@
   `messaging.alert_stuck_job`, from the stuck alert queue item; B73 `messaging.push_tokens_of`
   and `messaging.forget_push_tokens`, from the push sender; B360 `messaging.keep_push_tickets`,
   `messaging.due_push_tickets` and `messaging.settle_push_tickets`, from the push sender and the
-  receipts queue item)
+  receipts queue item; B410 `documents.invoice_to_email`, from the invoice email queue item)
 - A no-caller function that reads or deletes a person's data refuses (42501) when
   `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
   `jovi_api` with claims

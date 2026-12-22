@@ -2,7 +2,7 @@
 // One port, two stores: Postgres (all instances count together) and memory (tests, local with no
 // DATABASE_URL). A fixed window starts at a key's first hit. No business rules here.
 import { createHmac } from "node:crypto";
-import type { Db } from "./db";
+import type { Db, Query } from "./db";
 
 export interface RateLimitCheck {
   /** Names the limit in logs and keeps counters apart: `[a-z_]`, at most 40. */
@@ -24,8 +24,10 @@ export interface RateLimits {
    * 1 to 4 checks, all or nothing. Every check has room: counts one hit on each, answers null.
    * Else answers the first full check and counts nothing (a refused address spends no person's
    * tries).
+   * With `query` it counts inside that transaction, on its connection: a rolled back action counts
+   * nothing. Take last, as the counters stay locked until it ends. Memory ignores `query`.
    */
-  take(checks: readonly RateLimitCheck[]): Promise<RateLimitFull | null>;
+  take(checks: readonly RateLimitCheck[], query?: Query): Promise<RateLimitFull | null>;
 }
 
 /** Whole seconds to wait, rounded up, at least 1: the `Retry-After` value. */
@@ -105,8 +107,8 @@ export function createPostgresRateLimits(deps: { db: Db; hmacSecret: string }): 
       .digest("hex");
 
   return {
-    take: async (checks) => {
-      const [row] = await deps.db.asSystem((query) =>
+    take: async (checks, inside) => {
+      const count = (query: Query) =>
         query<{ full_at: number; wait_ms: number }>(
           `select * from platform.take_rate_limits_wait(
              $1::text[], $2::text[], $3::integer[], $4::integer[])`,
@@ -116,8 +118,8 @@ export function createPostgresRateLimits(deps: { db: Db; hmacSecret: string }): 
             checks.map((check) => check.limit),
             checks.map((check) => check.windowMs),
           ],
-        ),
-      );
+        );
+      const [row] = await (inside ? count(inside) : deps.db.asSystem(count));
       const full = checks[(row?.full_at ?? 0) - 1];
       return full ? { name: full.name, waitMs: row?.wait_ms ?? 0 } : null;
     },

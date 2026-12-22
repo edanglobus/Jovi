@@ -513,6 +513,24 @@ describe("writing files (StorageWriter)", () => {
     },
   );
 
+  // Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+  it("Given the Storage writer, when it gets a bucket other than `exports` and `invoices`, then it refuses before a call is made", async () => {
+    const { storage, calls } = writer({
+      "POST /storage/v1/object/": { status: 200, body: { Key: "x" } },
+    });
+    const save = (bucket: string) =>
+      storage.put({ bucket, path: EXPORT_PATH, bytes: BYTES, mimeType: "application/pdf" });
+
+    for (const bucket of ["logos", "job-media", "invoices2", "invoice", ""]) {
+      expect(await failureOf(save(bucket))).toBeInstanceOf(StorageRefused);
+    }
+    expect(calls).toEqual([]);
+    await save("invoices");
+    await save("exports");
+
+    expect(calls).toHaveLength(2);
+  });
+
   it.each([
     [403, StorageRefused],
     [503, StorageUnavailable],

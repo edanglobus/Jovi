@@ -10,7 +10,7 @@ const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/heic"] as co
 const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /**
- * The four private buckets (product spec 8) and their limits. Storage refuses bigger files or
+ * The private buckets (product spec 8) and their limits. Storage refuses bigger files or
  * other types; the API checks the same numbers first. The migration holds the same values.
  */
 export const storageBuckets = {
@@ -19,6 +19,7 @@ export const storageBuckets = {
   exports: { maxBytes: 50 * MB, mimeTypes: [xlsxType, "text/csv", "application/pdf"] },
   imports: { maxBytes: 10 * MB, mimeTypes: [xlsxType, "text/csv"] },
   logos: { maxBytes: 2 * MB, mimeTypes: ["image/png", "image/jpeg"] },
+  invoices: { maxBytes: 1 * MB, mimeTypes: ["application/pdf"] },
 } as const;
 export type StorageBucket = keyof typeof storageBuckets;
 

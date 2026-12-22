@@ -35,6 +35,7 @@ import {
 } from "./application/center";
 import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email";
 import { eveningSummary } from "./application/evening-summary";
+import { sendInvoiceEmail } from "./application/invoice-email";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort, PushReceiptsPort } from "./application/ports";
 import { readPushReceipts } from "./application/push-receipts";
@@ -52,6 +53,7 @@ import { alertStuckJob } from "./application/stuck-job-alert";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
 export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
+export type { InvoiceEmail } from "./application/invoice-email";
 export type { JobMovedOnTheWay } from "./application/on-the-way";
 export type { JobDone } from "./application/receipt";
 export {
@@ -137,6 +139,8 @@ export function createMessagingModule(deps: {
         `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
       ...deps,
     }),
+    /** For the documents queue handler: the frozen invoice with its PDF (B410). */
+    sendInvoiceEmail: sendInvoiceEmail({ unsubscribeUrl: stableUnsubscribeUrl, ...deps }),
     sendReviewRequest: sendReviewRequest({
       reviewRequests,
       unsubscribeUrl: stableUnsubscribeUrl,

@@ -626,9 +626,11 @@ select is(
       -- Storage RLS asks these about the caller's own upload or read (B170); they answer only a
       -- boolean. files_storage_rls.sql tests them. Text, so a missing one is not a cast error.
       -- B173: the same for a saved export of the caller's own (large_export.sql tests it).
+      -- B410: the same for an invoice's PDF (invoice_pdf.sql tests it).
       and not (r = 'authenticated' and p.oid::regprocedure::text in ('files.may_read(text,text)',
                                                                      'files.may_upload(text,text)',
-                                                                     'analytics.may_read_export(text,text)'))),
+                                                                     'analytics.may_read_export(text,text)',
+                                                                     'documents.may_read_invoice(text,text)'))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
@@ -682,8 +684,10 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
-        'documents.invoice(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
-        'documents.pay_invoice(uuid,uuid,text)', 'documents.revise_invoice(uuid,uuid)',
+        'documents.invoice(uuid,uuid)', 'documents.invoice_pdf(uuid,uuid)',
+        'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
+        'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
+        'documents.revise_invoice(uuid,uuid)',
         'documents.send_invoice(uuid,uuid,text)',
         'files.close_photo(uuid,uuid)',
         'files.finish_logo(uuid,uuid)',

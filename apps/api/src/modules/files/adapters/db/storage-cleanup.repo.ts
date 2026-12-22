@@ -1,5 +1,5 @@
 // Postgres side of StaleFiles: files.stale_files and files.mark_files_removed (migration
-// 20261220174200, B174), files.mark_logos_removed (B318). No caller: the queue handler runs
+// 20261220174200, B174), files.mark_logos_removed (B318), invoice PDFs since B410. No caller: the queue handler runs
 // them as the system.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -10,6 +10,7 @@ const staleRow = z.object({
   path: z.string(),
   attachment_id: z.uuid().nullable(),
   logo_id: z.uuid().nullable(),
+  invoice_id: z.uuid().nullable(),
 });
 
 export function createStaleFilesRepo(db: Db): StaleFiles {
@@ -17,7 +18,7 @@ export function createStaleFilesRepo(db: Db): StaleFiles {
     list: (businessId, max) =>
       db.asSystem(async (query) => {
         const rows = await query(
-          "select bucket, path, attachment_id, logo_id from files.stale_files($1, $2)",
+          "select bucket, path, attachment_id, logo_id, invoice_id from files.stale_files($1, $2)",
           [businessId, max],
         );
         return z
@@ -28,6 +29,7 @@ export function createStaleFilesRepo(db: Db): StaleFiles {
             path: row.path,
             attachmentId: row.attachment_id,
             logoId: row.logo_id,
+            invoiceId: row.invoice_id,
           }));
       }),
     markRemoved: (businessId, ids) =>

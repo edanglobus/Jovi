@@ -18,9 +18,11 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
 
 ## Slice 2: PDF and email (own PR, before B336)
 
-- [ ] 7. Edan approves the `invoices` bucket for the Storage writer and remover (ADR 0015, `rls.md`)
-- [ ] 8. Port `integrations/pdf` with `pdfkit` and a fake; same row, same bytes
-- [ ] 9. Private bucket `invoices`, Storage RLS, writer and nightly cleanup of erased customers' PDFs
-- [ ] 10. Email port attachments; customer email kind `invoice`; `InvoiceSent` listener
-- [ ] 11. No receipt email when the job has a sent invoice (`invoiced`), in the same PR as 10
-- [ ] 12. Routes: resend and PDF link
+Built in `../2026-12-22-2107-invoice-pdf-email` (B410). Its tasks replace these.
+
+- [x] 7. Edan approves the `invoices` bucket for the Storage writer and remover (ADR 0015, `rls.md`)
+- [x] 8. Port `integrations/pdf` with `pdfkit` and a fake; same row, same bytes
+- [x] 9. Private bucket `invoices`, Storage RLS, writer and nightly cleanup of erased customers' PDFs
+- [x] 10. Email port attachments; customer email kind `invoice`; `InvoiceSent` listener
+- [x] 11. No receipt email when the job has a sent invoice (`invoiced`), in the same PR as 10
+- [x] 12. Routes: resend and PDF link
