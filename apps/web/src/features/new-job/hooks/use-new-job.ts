@@ -4,6 +4,7 @@
 import { type BusinessActions, type JobType, uuidv7 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useUserId } from "../../auth";
 import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
 import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions, splitQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
@@ -60,6 +61,7 @@ export function useNewJob({
   businesses: BusinessActions;
   onClose: () => void;
 }) {
+  const userId = useUserId() ?? "";
   const businessId = firstBusinessWith(businesses, ["job.create"]) ?? "";
   const held = businesses[businessId] ?? [];
   const can = { canAssign: held.includes("job.assign") };
@@ -69,7 +71,7 @@ export function useNewJob({
   const client = useQueryClient();
 
   const [draft, setDraft] = useState<NewJobDraft>(
-    () => readDraft(tab(), businessId) ?? emptyDraft(uuidv7()),
+    () => readDraft(tab(), userId, businessId) ?? emptyDraft(uuidv7()),
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [outcome, setOutcome] = useState<SendOutcome | null>(null);
@@ -83,7 +85,7 @@ export function useNewJob({
     // The open job warning was for the old phone.
     if (next.phone !== draft.phone && outcome?.kind === "open_job") setOutcome(null);
     setDraft(next);
-    setSaveFailed(!saveDraft(tab(), businessId, next));
+    setSaveFailed(!saveDraft(tab(), userId, businessId, next));
   };
 
   const jobTypes = useQuery({
@@ -106,10 +108,10 @@ export function useNewJob({
     filledFor.current = customer.id;
     setDraft((current) => {
       const next = fillFromCustomer(current, customer);
-      setSaveFailed(!saveDraft(tab(), businessId, next));
+      setSaveFailed(!saveDraft(tab(), userId, businessId, next));
       return next;
     });
-  }, [customer, businessId]);
+  }, [customer, userId, businessId]);
 
   const suggestText = useSuggestText(draft);
   const suggestions = useQuery({
@@ -122,7 +124,7 @@ export function useNewJob({
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
 
   const finish = () => {
-    clearDraft(tab(), businessId);
+    clearDraft(tab(), userId, businessId);
     for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });
     onClose();
   };
@@ -130,7 +132,7 @@ export function useNewJob({
   const show = (next: SendOutcome) => {
     if (next.kind === "sent") return finish();
     // The job exists; only the offer is left. The draft must not make it again.
-    if (JOB_EXISTS.has(next.kind)) clearDraft(tab(), businessId);
+    if (JOB_EXISTS.has(next.kind)) clearDraft(tab(), userId, businessId);
     if (next.kind === "invalid") setErrors(next.fieldErrors);
     setOutcome(next);
   };

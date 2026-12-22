@@ -38,9 +38,10 @@ Each line becomes one test with the same words.
 
 - [x] Given the backup job succeeds, when a release asks for it, then the release goes on
 - [x] Given the backup fails, when a release asks for it, then the step fails
+- [x] Given the right to start it was just granted, when a release asks for a backup, then a refusal is tried again up to the limit
 - [x] Given the job does not exist yet, when a release asks for it, then it waits, and fails after the limit
 - [x] Given db-migrate.yml, when it is read, then no migration step runs before the backup succeeded
-- [x] Given deploy.yml and deploy-env.yml, when they are read, then prod backs up before the new version starts, and a rollback does not
+- [x] Given deploy.yml and deploy-env.yml, when they are read, then prod backs up before the new version starts, and only a rollback to a version that was live skips it
 - [x] Given each env's tfvars, when it names a backup image, then its tag is the hash of the image's source files
 
 ## Restore test (`scripts/restore-check.test.mjs`)
@@ -53,4 +54,4 @@ Each line becomes one test with the same words.
 
 ## Out of scope
 
-- Alerts on a missed backup (B393); timed full restore into a new Supabase project (B394)
+- Alerts on a missed backup (B397); timed full restore into a new Supabase project (B398)

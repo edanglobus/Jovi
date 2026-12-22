@@ -44,7 +44,8 @@ Workflow `deploy.yml`, why in `agent-os/decisions/0009-build-once-promote.md`.
 - **No release without a backup** (B182): `scripts/backup/release.sh` runs the job `backup-release`
   and waits. It restores the backup as a test before storing it; if anything fails, the release
   stops. Prod does this in `deploy-env.yml`; when prod gets its own migration job, that one backs up
-  first, so drop `backup: true` there. A rollback skips it
+  first, so drop `backup: true` there. Only a rollback to a
+  version that was live before skips it
 - Every deploy (`deploy-env.yml`) starts the new version with no traffic, on its own `next` url,
   and runs `scripts/deploy-smoke.mjs` there. Only when that passed does traffic move. If it fails,
   the old version keeps serving. On dev the test also logs in as a test owner, lists jobs, creates one
@@ -145,6 +146,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```
 
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
+   After `supabase-secret-key` has its value, set `backup.image` too: without backups prod can't
+   release.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
    `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
@@ -217,7 +220,9 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 | `backup-code`    | Sunday 05:52     | `code/` 180 days, dev's bucket only                                |
 
 - `daily` and `release` are restored and checked inside the job before they are stored
-- The jobs can add objects and list names, nothing else. Nothing can be deleted for 30 days; until
+- The jobs can add objects and list names, nothing else. Only project owners and dev's restore test
+  can read a backup (`google_storage_bucket_iam_policy`; don't add rights by hand, the next apply
+  removes them). Nothing can be deleted for 30 days; until
   the retention is locked (prod, Edan's call, cannot be undone) an admin could still lift that
 - Customer data leaves within 90 days: 80, 7 of Google's soft delete, and a late clean-up. Don't raise
   `daily`, `release` or `files`
@@ -255,7 +260,7 @@ inside the backup (`platform.erased_customers`, `identity.erased_members`,
    your own login (`gcloud storage cp gs://<project>-backups/daily/<file> .`) and unpack it:
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
    Postgres copy to look at or to take lost rows from. The steps for a whole new Supabase project are
-   not practiced yet (B394). Files: `files/<yyyy-mm>/<bucket>/<path>@<changed at>`, put back
+   not practiced yet (B398). Files: `files/<yyyy-mm>/<bucket>/<path>@<changed at>`, put back
    without the `@...`
 3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
    database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
@@ -345,7 +350,7 @@ After a provider upgrade run, in both folders,
 
 ## Not yet in code (next steps)
 
-- Alert when a backup is missed (B393: the apply identity may not manage alerts yet)
+- Alert when a backup is missed (B397: the apply identity may not manage alerts yet)
 - Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC)
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it

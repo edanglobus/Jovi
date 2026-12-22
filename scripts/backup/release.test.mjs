@@ -15,7 +15,7 @@ const work = mkdtempSync(join(tmpdir(), "jovi-release-"));
 after(() => rmSync(work, { recursive: true, force: true }));
 
 /** Runs release.sh with a fake gcloud: `describe` finds the job on try `foundOn`. */
-function release({ foundOn = 1, missing = "NOT_FOUND: no job", execute = 0 }) {
+function release({ foundOn = 1, missing = "NOT_FOUND: no job", execute = 0, refused = 0 }) {
   const dir = mkdtempSync(join(work, "run-"));
   writeFileSync(
     join(dir, "gcloud"),
@@ -25,7 +25,9 @@ case "$*" in
   *"jobs describe"*)
     [ "$(grep -c describe ${dir}/calls)" -ge ${foundOn} ] && exit 0
     echo "${missing}" >&2; exit 1 ;;
-  *"jobs execute"*) exit ${execute} ;;
+  *"jobs execute"*)
+    [ "$(grep -c execute ${dir}/calls)" -le ${refused} ] && echo "PERMISSION_DENIED" >&2 && exit 1
+    exit ${execute} ;;
 esac
 exit 9
 `,
@@ -50,10 +52,16 @@ describe("release gate", () => {
   });
 
   it("Given the backup fails, when a release asks for it, then the step fails", () => {
-    const { code, out } = release({ execute: 1 });
+    const { code, out, calls } = release({ execute: 1 });
 
     assert.equal(code, 1);
+    assert.equal(calls.filter((call) => call.includes("execute")).length, 1);
     assert.match(out, /::error::The backup before this release failed, so the release stops/);
+  });
+
+  it("Given the right to start it was just granted, when a release asks for a backup, then a refusal is tried again up to the limit", () => {
+    assert.equal(release({ refused: 2 }).code, 0);
+    assert.equal(release({ refused: 99 }).code, 1);
   });
 
   it("Given the job does not exist yet, when a release asks for it, then it waits, and fails after the limit", () => {
@@ -81,16 +89,18 @@ describe("release gate", () => {
     assert.match(migrate, /db push/);
   });
 
-  it("Given deploy.yml and deploy-env.yml, when they are read, then prod backs up before the new version starts, and a rollback does not", () => {
+  it("Given deploy.yml and deploy-env.yml, when they are read, then prod backs up before the new version starts, and only a rollback to a version that was live skips it", () => {
     const prod = read(".github/workflows/deploy.yml").match(/^ {2}prod:\n(?: {4}.*\n|\n)+/m)[0];
     const env = read(".github/workflows/deploy-env.yml");
 
     assert.match(prod, /^ {6}backup: true$/m);
     const at = env.indexOf("scripts/backup/release.sh");
     assert.ok(at > 0 && at < env.indexOf("gcloud run deploy jovi-api"));
+    assert.match(prod, /release_tag: \$\{\{ needs\.plan\.outputs\.release_tag \}\}/);
+    assert.match(env, /if: inputs\.backup\n/);
     assert.match(
       env,
-      /if: inputs\.backup && !inputs\.rollback\n\s+run: scripts\/backup\/release\.sh/,
+      /"\$ROLLBACK" = "true"[\s\S]*:\$RELEASE_TAG"[\s\S]*exit 0\n\s+fi\n\s+scripts\/backup\/release\.sh/,
     );
   });
 
@@ -115,10 +125,18 @@ describe("release gate", () => {
   it("Given the Terraform module, when it is read, then backup jobs can create and list but not read, change or delete objects, and only the files job gets the Storage key", () => {
     const jobs = read("infra/terraform/modules/backup/jobs.tf");
 
-    const roles = [...jobs.matchAll(/"roles\/storage\.(\w+)"/g)].map((match) => match[1]);
-    // objectViewer is the restore test's own identity.
-    assert.deepEqual(roles, ["objectCreator", "legacyBucketReader", "objectViewer"]);
-    assert.match(jobs, /resource "google_storage_bucket_iam_member" "reader" \{[^}]*objectViewer/);
+    const access = Object.fromEntries(
+      [...jobs.matchAll(/role\s+= "roles\/storage\.(\w+)"\n\s+members = (.*)/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    const withJobs = Object.keys(access).filter((role) => access[role].includes("account.job"));
+    assert.deepEqual(withJobs, ["objectCreator", "legacyBucketReader"]);
+    // Authoritative, so Google's default "project viewers may read objects" is gone.
+    assert.match(jobs, /resource "google_storage_bucket_iam_policy" "backups"/);
+    assert.doesNotMatch(jobs, /google_storage_bucket_iam_(member|binding)/);
+    assert.doesNotMatch(access.objectViewer, /projectViewer|projectEditor/);
     assert.equal(jobs.match(/SUPABASE_SECRET_KEY/g).length, 1);
     assert.match(jobs, /files-storage-key = \{ identity = "files"/);
   });

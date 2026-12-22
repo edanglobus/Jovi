@@ -93,13 +93,23 @@ export interface BusinessTimeZoneRepo {
 /** The caller's account delete (B323): done, or what blocks it. Nothing changes on a refusal. */
 export type DeleteAccountOutcome =
   | { outcome: "deleted"; deletedAt: string; closedBusinessIds: string[] }
-  | { outcome: "open_balance" | "started_job" };
+  | { outcome: "open_balance" | "started_job" | "code_invalid" };
+
+/** The emailed code check of a delete (B391), run by the repo in the delete's own transaction. */
+export interface AccountDeleteCode {
+  /** HMAC of the caller's current login email, the only address the code counts for. */
+  addressHmac: string;
+  isRight(tx: EmailVerifyTx): Promise<boolean>;
+}
 
 export interface AccountRepo {
   /** What deleting the caller's account does, per live business (B323). */
   deletion(userId: string): Promise<AccountDeletion>;
-  /** Deletes the caller's account; a repeat answers the first delete (B323). */
-  delete(userId: string): Promise<DeleteAccountOutcome>;
+  /**
+   * Deletes the caller's account with a right emailed code; a repeat answers the first delete
+   * without one (B323, B391). `code` null: no login email, so no code can be right.
+   */
+  delete(userId: string, code: AccountDeleteCode | null): Promise<DeleteAccountOutcome>;
 }
 
 export interface MyBusinessesRepo {
@@ -335,7 +345,7 @@ export interface LimitsHmac {
 // Log in without SMS (B132, spec 2026-12-15-0510-login-without-sms).
 
 /** What an emailed code may do: only that, and only for the address it was sent to. */
-export type EmailCodePurpose = "sign_up" | "password_reset" | "email_change";
+export type EmailCodePurpose = "sign_up" | "password_reset" | "email_change" | "account_delete";
 
 /** One emailed code request as stored: address, IP and code only as HMACs. */
 export interface EmailCodeRow {
@@ -350,7 +360,7 @@ export interface EmailCodeRow {
   expiresAt: Date;
   usedAt: Date | null;
   replacedAt: Date | null;
-  /** An email change code's person (B37): only they can confirm it. Unset for other purposes. */
+  /** The person of an email change (B37) or account delete (B391) code: only they can use it. */
   userId?: string | null;
 }
 
@@ -390,7 +400,7 @@ export interface EmailVerifyTx {
 
 export interface EmailCodeStore {
   send<T>(work: (tx: EmailSendTx) => Promise<T>): Promise<T>;
-  /** The newest row of the purpose for the address and person (`userId`, email change only). */
+  /** The newest row of the purpose for the address and person (`userId`, codes bound to one only). */
   verify<T>(
     purpose: EmailCodePurpose,
     addressHmac: string,

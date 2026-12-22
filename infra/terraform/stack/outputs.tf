@@ -27,8 +27,3 @@ output "backup_bucket" {
   description = "Off-site backup bucket."
   value       = module.backup.bucket
 }
-
-output "backup_reader_email" {
-  description = "GitHub variable BACKUP_READER_SA_<env>."
-  value       = module.backup.reader_email
-}

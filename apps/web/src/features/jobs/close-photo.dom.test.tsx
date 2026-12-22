@@ -109,6 +109,7 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
   ],
   openOffers: [],
   declinedTechIds: [],
+  customFieldList: [],
   givenBack: null,
   ...parts,
 });

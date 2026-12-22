@@ -21,6 +21,10 @@ on:
         description: Back up the database first. A failed backup stops the release (B182)
         type: boolean
         default: false
+      release_tag:
+        description: Tag the image has only if this version was live in prod before
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -67,10 +71,19 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment)] }}
-      # A rollback changes no data and must work on a bad day, so it skips this.
+      # Going back to a version that was live before must work on a bad day, so only that skips it.
+      # "Run by hand with a version" alone does not: that version may never have been released.
       - name: Back up the database
-        if: inputs.backup && !inputs.rollback
-        run: scripts/backup/release.sh "$PROJECT" "$REGION"
+        if: inputs.backup
+        env:
+          ROLLBACK: ${{ inputs.rollback }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ "$ROLLBACK" = "true" ] && [ -n "$RELEASE_TAG" ] &&
+            gcloud artifacts docker images describe "${IMAGE%@*}:$RELEASE_TAG" > /dev/null 2>&1; then
+            echo "Rollback to $RELEASE_TAG, which was live before. No backup needed."; exit 0
+          fi
+          scripts/backup/release.sh "$PROJECT" "$REGION"
       # Changes only the image. Every other setting is Terraform's (modules/api-service).
       # No traffic yet: the new version is reached only on its own "next" url.
       - name: Deploy without traffic

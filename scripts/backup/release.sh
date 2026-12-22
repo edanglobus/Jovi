@@ -26,8 +26,15 @@ for ((i = 1; ; i++)); do
   sleep "$pause"
 done
 
-if ! gcloud run jobs execute "$job" --project="$project" --region="$region" --wait --quiet; then
-  echo "::error::The backup before this release failed, so the release stops. Reason: logs of Cloud Run job $job in $project."
-  exit 1
-fi
+# A right that was just granted takes a few minutes to count everywhere, so only a refusal is tried
+# again. A backup that ran and failed never is.
+for ((i = 1; ; i++)); do
+  gcloud run jobs execute "$job" --project="$project" --region="$region" --wait --quiet 2>"$err" && break
+  cat "$err" >&2
+  if ! grep -q 'PERMISSION_DENIED' "$err" || ((i >= tries)); then
+    echo "::error::The backup before this release failed, so the release stops. Reason: logs of Cloud Run job $job in $project."
+    exit 1
+  fi
+  sleep "$pause"
+done
 echo "Database backed up, restored as a test and stored." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

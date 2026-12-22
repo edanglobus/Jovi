@@ -89,7 +89,7 @@ jobs:
         env:
           TFVARS: envs/${{ inputs.environment }}.tfvars
         run: |
-          image=$(grep -oE '[a-z0-9.-]+/[a-z0-9/-]+/jovi-backup:[A-Za-z0-9_-]+' "$TFVARS" || true)
+          image=$(grep -E '^ *image' "$TFVARS" | grep -oE '[a-z0-9.-]+/[a-z0-9/-]+/jovi-backup:[A-Za-z0-9_-]+' || true)
           [ -n "$image" ] || exit 0
           for _ in $(seq 1 60); do
             gcloud artifacts docker images describe "$image" > /dev/null 2>"$RUNNER_TEMP/err.txt" && exit 0

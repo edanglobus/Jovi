@@ -207,7 +207,7 @@ begin
 end
 $$;
 create function pg_temp.delete(person uuid) returns jsonb language sql as $$
-  select pg_temp.call(person, 'select identity.delete_my_account()')
+  select pg_temp.call(person, 'select identity.delete_my_account(true)')
 $$;
 
 -- A statement's single value as text, or its SQLSTATE prefixed with "error " when it fails.

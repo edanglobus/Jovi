@@ -26,6 +26,7 @@ const savedRow = (jobType: Record<string, unknown>) => ({
   quoted_price_cents: null,
   job_percent: null,
   customer: null,
+  custom_field_list: [],
   open_offers: [],
   declined_tech_ids: [],
   given_back: null,

@@ -16,6 +16,7 @@ import {
 import { getConfig } from "../../config";
 import { createWebApi } from "../../web-api";
 import { type LiveJobs, unconfiguredLiveJobs } from "./live-jobs";
+import { createSessionRun, type SessionRun } from "./session-run";
 import {
   createSupabaseWeb,
   noRememberedSession,
@@ -30,9 +31,11 @@ interface WebAuth {
   authClient: AuthClient;
   /** Keeps the session the API's password log in or reset answers (B134). */
   adopter: WebSessionAdopter;
-  /** A new token after the business setup (B275), so it holds the new business. */
+  /** A new token after the business setup (B275), so it holds the new business; false when it failed or the person changed. */
   refresher: SessionRefresher;
   sessionStore: SessionStore;
+  /** One person's time signed in (B390): what they left on the page goes when it ends. */
+  sessionRun: SessionRun;
   liveJobs: LiveJobs;
   /** "Stay logged in for 30 days" (B118): the API client's one refresh after a 401. */
   remembered: RememberedSession;
@@ -56,13 +59,22 @@ export function getWebAuth(): WebAuth {
             liveJobs: unconfiguredLiveJobs,
             remembered: noRememberedSession,
           };
+    const sessionStore = createSessionStore(authClient);
+    const sessionRun = createSessionRun(sessionStore);
     webAuth = {
       authClient,
       adopter,
-      refresher,
+      refresher: {
+        // A refresh is a step between two writes (setup): false when the person changed (B390).
+        async refreshSession() {
+          const run = sessionRun.current();
+          return (await refresher.refreshSession()) && sessionRun.current() === run;
+        },
+      },
       liveJobs,
       remembered,
-      sessionStore: createSessionStore(authClient),
+      sessionStore,
+      sessionRun,
     };
   }
   return webAuth;

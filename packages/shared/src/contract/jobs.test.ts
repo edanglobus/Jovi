@@ -510,6 +510,32 @@ describe("getJobDetail contract (B198)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-22-1803-job-custom-fields (B367)
+describe("custom field list contract (B367)", () => {
+  it.each([
+    ["getJobWork", getJobWork.response.schema],
+    ["the job detail", getJobDetail.response.schema.shape.job],
+  ])(
+    "Given a job with custom fields, when %s is parsed, then the list needs key, label and value (text, number or yes/no) and drops the rest",
+    (_name, answer) => {
+      const list = answer.shape.customFieldList;
+      const filled = [
+        { key: "car_make", label: "Car make", value: "Honda" },
+        { key: "year", label: "Year", value: 2019 },
+        { key: "all_keys_lost", label: "All keys lost", value: false },
+      ];
+
+      const parsed = list.parse(filled.map((field) => ({ ...field, required: true })));
+      const noLabel = list.safeParse([{ key: "year", value: 2019 }]).success;
+      const noValue = list.safeParse([{ key: "year", label: "Year", value: null }]).success;
+
+      expect(parsed).toEqual(filled);
+      expect(noLabel).toBe(false);
+      expect(noValue).toBe(false);
+    },
+  );
+});
+
 describe("getBoard contract", () => {
   const row = {
     id: JOB,

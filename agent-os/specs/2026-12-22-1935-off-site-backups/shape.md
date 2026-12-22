@@ -37,14 +37,17 @@ jobs. Each job has only the rights it needs.
 object 7 more days and may delete a day late: 88 at most. Files are copied again into each new
 month's folder, so a live file always has a copy and a deleted one ages out.
 `monthly` (7 years) is made from the restored copy after **everyone** in it was erased with our own
-erase functions (`platform.re_erase`), so a new personal column is covered by the erase rule
-we already have. Money, jobs and ids stay. It holds no logins.
+erase (`platform.re_erase`) and every column marked personal in `audit.columns` was emptied, so a new
+personal column is covered the day it is marked. Money, jobs, ids and the business's own details stay.
+Logins, invites, codes and queues are left out. Its personal columns have no "not null" or checks: it
+is for looking things up, not for a live restore.
 
 ## Release gate
 
 `db-migrate.yml` runs `backup-release` before it touches a database, so every dev release has it
 today. `deploy-env.yml` does the same for prod, which has no migration job yet. Failed or missing
-backup: the release stops. A rollback skips it: it changes no data, and must work on a bad day.
+backup: the release stops. Only a rollback to a version that was live in
+prod skips it.
 
 ## Image
 
@@ -59,5 +62,5 @@ when it is older than 26 hours.
 
 ## Not here
 
-Alerts (B393, needs a new cloud right), a timed full restore into a new Supabase project (B394),
-locking the retention (cannot be undone: Edan, on prod), a separate project for backups.
+Alerts (B397, needs a new cloud right), a timed full restore into a new Supabase project (B398),
+a read-only database login for the jobs (B399), locking the retention (cannot be undone: Edan, on prod), a separate project for backups.

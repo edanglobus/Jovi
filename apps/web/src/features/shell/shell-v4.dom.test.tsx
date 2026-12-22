@@ -45,6 +45,7 @@ vi.mock("../../api", () => ({
 }));
 vi.mock("../auth", () => ({
   useBusinesses: () => ({ [A]: OWNER_ALL }),
+  useUserId: () => "user-1",
   getWebAuth: () => ({ liveJobs: undefined }),
 }));
 

@@ -62,22 +62,37 @@ resource "google_service_account" "job" {
   display_name = each.value
 }
 
-# Create and list names. No read, no overwrite, no delete: a stolen job identity can't take or
+# The whole list of who may do what on the bucket. Authoritative on purpose: a new bucket lets every
+# project viewer read objects, and the plan identity of pull requests is one.
+# Jobs create and list names. No read, no overwrite, no delete: a stolen job identity can't take or
 # destroy a backup.
-resource "google_storage_bucket_iam_member" "job_create" {
-  for_each = google_service_account.job
+data "google_iam_policy" "bucket" {
+  binding {
+    role    = "roles/storage.objectCreator"
+    members = values(google_service_account.job)[*].member
+  }
 
-  bucket = google_storage_bucket.backups.name
-  role   = "roles/storage.objectCreator"
-  member = each.value.member
+  # Names only. Viewers keep it so a Terraform plan can read the bucket's settings.
+  binding {
+    role    = "roles/storage.legacyBucketReader"
+    members = concat(values(google_service_account.job)[*].member, ["projectViewer:${var.project_id}"])
+  }
+
+  binding {
+    role    = "roles/storage.legacyBucketOwner"
+    members = ["projectOwner:${var.project_id}"]
+  }
+
+  # Read backups: the owner (a person, for a real restore) and the restore test.
+  binding {
+    role    = "roles/storage.objectViewer"
+    members = concat(["projectOwner:${var.project_id}"], google_service_account.reader[*].member)
+  }
 }
 
-resource "google_storage_bucket_iam_member" "job_list" {
-  for_each = google_service_account.job
-
-  bucket = google_storage_bucket.backups.name
-  role   = "roles/storage.legacyBucketReader"
-  member = each.value.member
+resource "google_storage_bucket_iam_policy" "backups" {
+  bucket      = google_storage_bucket.backups.name
+  policy_data = data.google_iam_policy.bucket.policy_data
 }
 
 resource "google_secret_manager_secret_iam_member" "job" {
@@ -141,7 +156,7 @@ resource "google_cloud_run_v2_job" "this" {
     }
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.job]
+  depends_on = [google_secret_manager_secret_iam_member.job, google_storage_bucket_iam_policy.backups]
 }
 
 resource "google_service_account" "scheduler" {
@@ -205,14 +220,6 @@ resource "google_service_account" "reader" {
   project      = var.project_id
   account_id   = "backup-reader"
   display_name = "Backup reader (restore test)"
-}
-
-resource "google_storage_bucket_iam_member" "reader" {
-  count = var.reader_principal == "" ? 0 : 1
-
-  bucket = google_storage_bucket.backups.name
-  role   = "roles/storage.objectViewer"
-  member = google_service_account.reader[0].member
 }
 
 resource "google_service_account_iam_member" "reader_wif" {

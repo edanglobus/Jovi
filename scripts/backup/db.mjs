@@ -15,8 +15,32 @@ import { databaseName, FULL_KINDS, monthlyName } from "./names.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const log = (line) => process.stdout.write(`${line}\n`);
 
-// Every customer and every person, through the erase the app itself uses: a column it clears is
-// cleared here too. Saved answers of the API go too: they repeat what was sent.
+// Rows that are no history but may name a person: logins, codes, invites, queues, saved searches.
+const NOT_HISTORY = [
+  "identity.email_codes",
+  "identity.invites",
+  "identity.login_attempts",
+  "identity.login_emails",
+  "identity.sms_codes",
+  "identity.user_logins",
+  "jobs.picked_places",
+  "jobs.saved_filters",
+  "messaging.email_suppressions",
+  "messaging.push_tickets",
+  "messaging.push_tokens",
+  "platform.idempotency_keys",
+  "platform.outbox",
+  "platform.queue",
+];
+
+// Personal columns that are about the business itself, so the copy stays readable.
+const BUSINESS_DATA = `(c.table_name = 'identity.businesses'
+  or c.table_name = 'documents.invoices' and c.column_name like 'business\\_%')`;
+
+// Two steps, on the throwaway copy only. First the erase the app itself uses. It leaves things an
+// erase in the app may keep (people who left, unused invites, append-only reasons), so then every
+// column marked personal in audit.columns is emptied: a new one is covered the day it is marked.
+// Checks and "not null" on those tables go, or an empty value would be refused.
 const ERASE_EVERYONE = `
 begin;
 insert into platform.erased_customers (business_id, customer_id, erased_at)
@@ -24,7 +48,26 @@ insert into platform.erased_customers (business_id, customer_id, erased_at)
 insert into identity.deleted_accounts (user_id, deleted_at)
   select id, now() from identity.users on conflict do nothing;
 do $$ begin perform platform.re_erase(); end $$;
-delete from platform.idempotency_keys;
+-- Append-only and audit triggers stay off here.
+set local session_replication_role = replica;
+${NOT_HISTORY.map((table) => `delete from ${table};`).join("\n")}
+do $$
+declare
+  personal record;
+  rule record;
+begin
+  for rule in select distinct conrelid::regclass as tab, conname
+             from pg_constraint join audit.columns c on conrelid = c.table_name::regclass
+            where contype = 'c' and c.personal and not ${BUSINESS_DATA} loop
+    execute format('alter table %s drop constraint %I', rule.tab, rule.conname);
+  end loop;
+  for personal in select * from audit.columns c where c.personal and not ${BUSINESS_DATA} loop
+    execute format('alter table %s alter column %I drop not null', personal.table_name,
+                   personal.column_name);
+    execute format('update %s set %I = null where %I is not null', personal.table_name,
+                   personal.column_name, personal.column_name);
+  end loop;
+end $$;
 commit;`;
 
 const withoutSource = Object.fromEntries(
@@ -83,8 +126,11 @@ async function store(bucket, name, archive, note) {
 
 /** The long-term copy: made from the restored copy after everyone in it was erased. */
 async function storeMonthly({ bucket, work, database, name, source }) {
-  run("erase everyone", "psql", ["-qX", "-v", "ON_ERROR_STOP=1", "-c", ERASE_EVERYONE], {
+  // VERBOSITY sqlstate: an error shows its code, never a value.
+  const quiet = ["-qX", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=sqlstate"];
+  run("erase everyone", "psql", [...quiet, "-c", ERASE_EVERYONE], {
     env: copyEnv(database),
+    show: true,
   });
   const dump = join(work, "monthly");
   script("monthly dump", ["bash", "scripts/restore/dump.sh", dump], copyEnv(database));

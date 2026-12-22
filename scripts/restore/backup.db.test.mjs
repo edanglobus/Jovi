@@ -18,7 +18,7 @@ const month = new Date().toISOString().slice(0, 7);
 const { NODE_TEST_CONTEXT, ...baseEnv } = process.env;
 // Personal values in seed.sql that a long-term copy may not hold: customers, addresses, people.
 const personal =
-  /\+1555\d{7}|Carla|Gina|gina@example|1 Main St|9 Elm St|4 Oak St|7GINA44|Zoe|zoe[.-]b357|\bOlive\b|\bAnn\b|\bDan\b/;
+  /\+1555\d{7}|Carla|Gina|gina@example|1 Main St|9 Elm St|4 Oak St|7GINA44|Zoe|zoe[.-]b357|\bOlive\b|\bAnn\b|\bDan\b|Ivy|Ray says|Ray phone/;
 
 function run(command, args, { db = "postgres", env = {} } = {}) {
   const result = spawnSync(command, args, {
@@ -37,6 +37,16 @@ function must(command, args, options) {
 }
 
 const psql = (db, sql) => must("psql", ["-qAtX", "-v", "ON_ERROR_STOP=1", "-c", sql], { db });
+
+// What an erase in the app leaves: an invite nobody used and texts of Ray, who left the team.
+const LEFTOVERS = `
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by)
+  values ('00000000-0000-0000-0000-00000001830a', '+15557770001', 'Ivy Invited', 30, sha256('x'),
+          now() + interval '1 day', '00000000-0000-0000-0000-0000000183a0');
+insert into support.feedback (business_id, user_id, text, device, screen, app_version)
+  values ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a2', 'Ray says hi', 'Ray phone', 'help', '1');`;
+const personalColumns =
+  "select table_name || '|' || column_name from audit.columns where personal and table_name <> 'identity.businesses' and column_name not like 'business\\_%'";
 
 let gcs;
 /** Runs db.mjs like the job does. Async: the fake Google server lives in this process. */
@@ -106,6 +116,7 @@ describe("database backup end to end", () => {
     const versions = names.map((n) => `('${n.split("_")[0]}')`).join(",");
     psql(source, `insert into supabase_migrations.schema_migrations values ${versions}`);
     file("scripts/restore/seed.sql");
+    psql(source, LEFTOVERS);
     psql(
       source,
       "update auth.users set email = 'zoe-b357@example.com' where phone = '+15550018312'",
@@ -205,6 +216,19 @@ describe("database backup end to end", () => {
     const text = textOf(monthly);
     const left = text.split("\n").find((line) => personal.test(line));
     assert.equal(left, undefined);
+    // Every column marked personal, seeded here or not, but the business's own details. (Restoring
+    // runs the app's erase again, which writes these two fillers.)
+    const copy = `${prefix}_monthly`;
+    must("bash", ["scripts/restore/restore.sh", monthly, copy]);
+    const counts = psql(copy, personalColumns)
+      .split("\n")
+      .map((row) => row.split("|"))
+      .map(
+        ([table, column]) =>
+          `select '${table}.${column}' from ${table} having count(*) filter (where ${column}::text not in ('erased', '{}')) > 0`,
+      );
+    assert.ok(counts.length > 30);
+    assert.equal(psql(copy, counts.join(" union all ")), "");
     assert.deepEqual(manifestOf(monthly).ledger, manifestOf(daily).ledger);
     assert.equal(manifestOf(monthly).tables["jobs.jobs"], manifestOf(daily).tables["jobs.jobs"]);
   });

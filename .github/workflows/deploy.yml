@@ -236,6 +236,7 @@ jobs:
       rollback: ${{ needs.plan.outputs.may_build != 'true' }}
       # Until prod has its own migration job: db-migrate.yml already backs up first.
       backup: true
+      release_tag: ${{ needs.plan.outputs.release_tag }}
 
   # Tag what reached prod, so the registry cleanup keeps it for rollbacks.
   release-tag:

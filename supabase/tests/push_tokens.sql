@@ -155,7 +155,7 @@ select is(
 -- The real delete (B323), for a person with no business.
 select count(pg_temp.save(pg_temp.dee(), pg_temp.token('dee')));
 create temp table before_delete as select pg_temp.tokens_of(pg_temp.dee()) as tokens;
-select count(pg_temp.state_as('jovi_api', pg_temp.dee(), 'select identity.delete_my_account()'));
+select count(pg_temp.state_as('jovi_api', pg_temp.dee(), 'select identity.delete_my_account(true)'));
 select ok(
   (select tokens = array[pg_temp.token('dee')] from before_delete)
   and pg_temp.yes($$
