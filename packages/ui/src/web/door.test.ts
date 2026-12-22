@@ -47,4 +47,21 @@ describe("@jovi/ui/web door", () => {
       expect(story, name).toContain(`title: "Web/${name}"`);
     }
   });
+  it("Given @jovi/ui/web, then it exports DataTable, Dialog, Drawer, Menu, ToastProvider, useToast and EmptyState, and each has a Web/<Name> story file next to it (Toast for the toast pair)", () => {
+    for (const name of [
+      "DataTable",
+      "Dialog",
+      "Drawer",
+      "Menu",
+      "ToastProvider",
+      "useToast",
+      "EmptyState",
+    ]) {
+      expect(typeof (door as Record<string, unknown>)[name], name).toBe("function");
+    }
+    for (const name of ["DataTable", "Dialog", "Drawer", "Menu", "Toast", "EmptyState"]) {
+      const story = readFileSync(join(here, `${name}.stories.tsx`), "utf8");
+      expect(story, name).toContain(`title: "Web/${name}"`);
+    }
+  });
 });

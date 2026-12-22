@@ -27,6 +27,8 @@ export const ICONS = {
   sparkle: { lucide: "sparkles" },
   bookmark: { lucide: "bookmark" },
   undo: { lucide: "undo-2", mirror: true },
+  more: { lucide: "ellipsis" },
+  briefcase: { lucide: "briefcase" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 
 export type IconName = keyof typeof ICONS;

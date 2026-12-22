@@ -9,7 +9,8 @@ export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
   tone?: BadgeTone;
 };
 
-const DOTS: Record<BadgeTone, string> = {
+/** The dot color per tone (Toast uses the same dots). */
+export const TONE_DOTS: Record<BadgeTone, string> = {
   success: "bg-status-success",
   warning: "bg-status-warning",
   error: "bg-status-danger",
@@ -26,7 +27,7 @@ export function Badge({ tone = "neutral", className, children, ...props }: Badge
       )}
       {...props}
     >
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOTS[tone])} />
+      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", TONE_DOTS[tone])} />
       {children}
     </span>
   );

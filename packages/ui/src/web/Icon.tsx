@@ -3,12 +3,14 @@
 import type { LucideIcon } from "lucide-react";
 import Bell from "lucide-react/icons/bell";
 import Bookmark from "lucide-react/icons/bookmark";
+import Briefcase from "lucide-react/icons/briefcase";
 import Calendar from "lucide-react/icons/calendar";
 import ChartColumn from "lucide-react/icons/chart-column";
 import Check from "lucide-react/icons/check";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import Download from "lucide-react/icons/download";
+import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import List from "lucide-react/icons/list";
@@ -54,6 +56,8 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   sparkle: Sparkles,
   bookmark: Bookmark,
   undo: Undo2,
+  more: Ellipsis,
+  briefcase: Briefcase,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

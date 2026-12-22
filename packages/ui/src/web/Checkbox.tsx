@@ -17,6 +17,8 @@ export type CheckboxProps = Omit<
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   disabled?: boolean;
+  /** Some, not all, picked (a table's select-all box): `aria-checked="mixed"`, minus icon. */
+  indeterminate?: boolean;
   className?: string;
 };
 
@@ -25,6 +27,7 @@ export function Checkbox({
   hideLabel,
   onCheckedChange,
   disabled,
+  indeterminate,
   className,
   ...props
 }: CheckboxProps) {
@@ -41,6 +44,7 @@ export function Checkbox({
         {...props}
         id={id}
         disabled={disabled}
+        indeterminate={indeterminate}
         nativeButton
         render={<button type="button" />}
         onCheckedChange={onCheckedChange ? (checked) => onCheckedChange(checked) : undefined}
@@ -49,11 +53,12 @@ export function Checkbox({
         <span
           className={cn(
             "box-border flex size-4 items-center justify-center rounded-[4px] border border-border-strong bg-bg-surface text-text-on-action",
-            "group-data-checked:border-fg-brand group-data-checked:bg-fg-brand group-focus-visible:ring-4 group-focus-visible:ring-focus-ring",
+            "group-data-checked:border-fg-brand group-data-checked:bg-fg-brand group-data-indeterminate:border-fg-brand group-data-indeterminate:bg-fg-brand",
+            "group-focus-visible:ring-4 group-focus-visible:ring-focus-ring",
           )}
         >
-          <Base.Indicator className="flex data-unchecked:hidden">
-            <Icon name="check" size={12} />
+          <Base.Indicator className="flex data-unchecked:not-data-indeterminate:hidden">
+            <Icon name={indeterminate ? "minus" : "check"} size={12} />
           </Base.Indicator>
         </span>
       </Base.Root>

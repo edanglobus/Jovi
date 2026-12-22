@@ -19,6 +19,7 @@
     "@base-ui/react": "1.10.0",
     "@jovi/shared": "workspace:*",
     "@jovi/tokens": "workspace:*",
+    "@tanstack/react-table": "9.3.4",
     "clsx": "2.1.1",
     "lucide-react": "1.94.0",
     "lucide-react-native": "1.94.0",
