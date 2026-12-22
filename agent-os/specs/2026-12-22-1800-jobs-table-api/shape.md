@@ -69,6 +69,7 @@ or RLS change.
   never disagree. `search_jobs` keeps its arguments, answer and tests
 - `jobs.jobs_table(...)`: definer, granted to `jovi_api` only, checks `job.view_all` live (42501).
   Join the list in `tests/business_isolation.sql`
+- `jobs.list_row(job, start, contact)`: the row both lists answer, so what a caller sees is written once
 - `identity.member_phone(business, person)`: door beside `member_name`, same erase and rejoin rule,
   granted to no one
 - **Cost**: one call, one pass over the matching jobs of one business for groups and totals. Names,

@@ -10560,6 +10560,461 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs-table/search:
+    post:
+      operationId: searchJobsTable
+      summary:
+        "The Jobs table of one business: jobs that need you first, then today, then the days ahead,
+        then earlier days. Same filters as the job search; counts and money cover every page"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.view_all
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit:
+                  default: 25
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                cursor:
+                  type: string
+                  minLength: 1
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                q:
+                  description: Part of the customer name, phone digits, address or notes, or a job number (#1042)
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                statuses:
+                  minItems: 1
+                  maxItems: 7
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - new
+                      - offered
+                      - accepted
+                      - on_the_way
+                      - arrived
+                      - done
+                      - canceled
+                techIds:
+                  minItems: 1
+                  maxItems: 50
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                jobTypeIds:
+                  minItems: 1
+                  maxItems: 50
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                customerId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                paymentMethods:
+                  description: Done jobs paid this way
+                  minItems: 1
+                  maxItems: 5
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - cash
+                      - card
+                      - check
+                      - zelle
+                      - venmo
+                minAmountCents:
+                  description: Done jobs of at least this amount
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                maxAmountCents:
+                  description: Done jobs of at most this amount
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                from:
+                  description: UTC; jobs that start at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                to:
+                  description: UTC; jobs that start before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                leadSources:
+                  minItems: 1
+                  maxItems: 5
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - google
+                      - yelp
+                      - repeat
+                      - referral
+                      - other
+                weekdays:
+                  description: 0 (Sunday) to 6, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 7
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                hours:
+                  description: 0 to 23, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 24
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                doneFrom:
+                  description: UTC; done jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                doneTo:
+                  description: UTC; done jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                needsYou:
+                  description: Only jobs that need you
+                  type: boolean
+                  const: true
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        number:
+                          type: integer
+                          minimum: 1001
+                          maximum: 9007199254740991
+                          description: "Running number per business, shown as #1042; not the job id"
+                        status:
+                          type: string
+                          enum:
+                            - new
+                            - offered
+                            - accepted
+                            - on_the_way
+                            - arrived
+                            - done
+                            - canceled
+                        urgent:
+                          type: boolean
+                        jobType:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            icon:
+                              type: string
+                          required:
+                            - name
+                            - icon
+                          additionalProperties: false
+                        customerId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        customerName:
+                          type:
+                            - string
+                            - "null"
+                        address:
+                          type:
+                            - string
+                            - "null"
+                        techId:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                        techName:
+                          type:
+                            - string
+                            - "null"
+                        start:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          description: UTC. The scheduled time, or when the job was made for a now job
+                        closedAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        amountCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Done jobs only
+                        paymentMethod:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                          description: Done jobs only
+                        day:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                          description: The day it starts, in the business time zone
+                        quotedPriceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Open jobs only; null when not set
+                        needsYou:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - late
+                                - no_tech
+                                - not_closed
+                            - type: "null"
+                          description: Null when it can wait
+                        lateSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: UTC. Count the minutes late from here; null when the tech is not late
+                        techPhone:
+                          description: Only with team.manage, and only while the tech holds the open job
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - id
+                        - businessId
+                        - number
+                        - status
+                        - urgent
+                        - jobType
+                        - customerId
+                        - customerName
+                        - address
+                        - techId
+                        - techName
+                        - start
+                        - closedAt
+                        - amountCents
+                        - paymentMethod
+                        - day
+                        - quotedPriceCents
+                        - needsYou
+                        - lateSince
+                        - techPhone
+                      additionalProperties: false
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                  timeZone:
+                    type: string
+                    description: IANA zone of the business; days follow it
+                  today:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                    description: The business's today
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day:
+                          anyOf:
+                            - type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            - type: "null"
+                          description: Null for the Needs you group
+                        jobs:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        totalCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: Done amounts plus quoted prices of open jobs
+                      required:
+                        - day
+                        - jobs
+                        - totalCents
+                      additionalProperties: false
+                    description:
+                      The groups with a row on this page, in order. Each counts all its matching jobs, other
+                      pages too. A row with needsYou is in the Needs you group, any other in its day
+                  totals:
+                    type: object
+                    properties:
+                      jobs:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Jobs matching the filters
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: paidCents plus stillToDoCents
+                      paidCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Amounts of done jobs; a done job counts as paid for now
+                      stillToDoCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Quoted prices of open jobs
+                    required:
+                      - jobs
+                      - totalCents
+                      - paidCents
+                      - stillToDoCents
+                    additionalProperties: false
+                  needsYouJobs:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                    description: Jobs that need you with these filters, leaving out statuses and needsYou
+                  allJobs:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                    description: Every job of the business, no filter
+                required:
+                  - items
+                  - nextCursor
+                  - timeZone
+                  - today
+                  - groups
+                  - totals
+                  - needsYouJobs
+                  - allJobs
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: A field is wrong, minAmountCents is above maxAmountCents, from is not
+            before to, doneFrom is not before doneTo, or the cursor is broken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/saved-filters:
     get:
       operationId: listSavedFilters

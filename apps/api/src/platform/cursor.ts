@@ -4,17 +4,26 @@ import { z } from "zod";
 
 const cursorShape = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 
-export const encodeCursor = (at: string, id: string) =>
-  Buffer.from(JSON.stringify([at, id])).toString("base64url");
+/** Any list's cursor: opaque text, checked against its shape when it comes back. */
+export const encodeCursorValue = (value: unknown) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
 
-/** The row a page starts after, or null when the cursor is not one we made. */
-export function decodeCursor(cursor: string): { at: string; id: string } | null {
+/** What the cursor holds, or null when it is not one we made. */
+export function decodeCursorValue<T>(cursor: string, shape: z.ZodType<T>): T | null {
   try {
-    const parsed = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    return parsed.success ? { at: parsed.data[0], id: parsed.data[1] } : null;
+    const text = Buffer.from(cursor, "base64url").toString();
+    return shape.safeParse(JSON.parse(text)).data ?? null;
   } catch {
     return null;
   }
+}
+
+export const encodeCursor = (at: string, id: string) => encodeCursorValue([at, id]);
+
+/** The row a page starts after, or null when the cursor is not one we made. */
+export function decodeCursor(cursor: string): { at: string; id: string } | null {
+  const parsed = decodeCursorValue(cursor, cursorShape);
+  return parsed && { at: parsed[0], id: parsed[1] };
 }
 
 /**

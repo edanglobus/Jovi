@@ -131,6 +131,12 @@
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
+- Jobs table (B371): `jobs.jobs_table` (`jovi_api`, job.view_all live). It and `jobs.search_jobs`
+  read one filter, `jobs.matching_jobs`, and one row, `jobs.list_row`: a new filter or a "who sees
+  what" change goes there. When a job is late or needs the owner is only in `jobs.late_since` and
+  `jobs.needs_you` (they take the moment; reuse them, B375); the 60 minutes on the way also stand in
+  `jobs.stuck_since`, `jobs_table.sql` keeps them equal. All granted to no one, like
+  `identity.member_phone`, which keeps the erase and rejoin rule of `identity.member_name`
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
   (`replaced_by` walked), so a renamed type is one row under its current name. Month by area (B242):

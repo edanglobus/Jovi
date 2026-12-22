@@ -30,6 +30,7 @@ import { type JobSearchRouteDeps, mountJobSearchRoutes } from "./job-search.rout
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
 import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
 import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
+import { type JobsTableRouteDeps, mountJobsTableRoutes } from "./jobs-table.routes";
 import { type MyScheduleRouteDeps, mountMyScheduleRoutes } from "./my-schedule.routes";
 import { mountSavedFiltersRoutes, type SavedFiltersRouteDeps } from "./saved-filters.routes";
 
@@ -52,6 +53,7 @@ export interface JobRouteDeps
     FreeTechsRouteDeps,
     MyScheduleRouteDeps,
     JobSearchRouteDeps,
+    JobsTableRouteDeps,
     SavedFiltersRouteDeps,
     EstimateRouteDeps,
     AddressRouteDeps {
@@ -81,6 +83,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountFreeTechsRoutes(app, deps);
   mountMyScheduleRoutes(app, deps);
   mountJobSearchRoutes(app, deps);
+  mountJobsTableRoutes(app, deps);
   mountSavedFiltersRoutes(app, deps);
   mountEstimateRoutes(app, deps);
   mountAddressRoutes(app, deps, addressLimit);

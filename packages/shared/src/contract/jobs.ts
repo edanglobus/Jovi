@@ -1817,6 +1817,7 @@ export const jobRoutes = [
   getFreeTechs,
   getMySchedule,
   searchJobs,
+  searchJobsTable,
   listSavedFilters,
   saveFilters,
   suggestAddresses,
