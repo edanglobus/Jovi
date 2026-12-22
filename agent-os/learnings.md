@@ -1010,3 +1010,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [db] A deferred trigger with waiting events blocks `alter table` and `truncate` on its table in the same transaction ("pending trigger events") -> put `set constraints all immediate;` first in such a test or migration
 - 2026-12-22 [db] In pgTAP, a subquery in the same `select is(...)` as a write reads the state from before the write -> read it back through a volatile plpgsql function or in the next statement
 - 2026-12-22 [testing] a size limit test that made a real 1 MB PDF took 23 s here and over 120 s in CI -> test a limit at its exact edge with filler bytes, in more than one chunk so the adding up is tested too
+- 2026-12-22 [design] A first drawing of a tech's employers added their pay into one total, which `database/rls.md` forbids (money is per business) -> read the standards for the data before drawing a screen, not only the design rules
+- 2026-12-22 [ci] The spec gate wants a line that says `No-tests: <reason>` when a feat PR changes code and no test file; "No new test" fails it, and it reads the PR body as it was when the commit was pushed -> fix the body first, then push
