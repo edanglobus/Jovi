@@ -4,7 +4,8 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 // agent-os/specs/2026-12-22-1601-restore-reerase-people
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { createdSchemas, missingMigrations, pgEnv } from "./db-smoke.mjs";
@@ -56,7 +57,8 @@ const MAY_GROW = new Set([
   "identity.deleted_accounts",
   "audit.log",
 ]);
-// A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer.
+// A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer,
+// but only when the replay erased someone (its count above 0): any other drop is lost data.
 const MAY_SHRINK = new Set([
   "identity.user_logins",
   "identity.email_codes",
@@ -67,7 +69,7 @@ const MAY_SHRINK = new Set([
   "messaging.push_tokens",
 ]);
 
-function checkRowCounts(manifest, copy) {
+function checkRowCounts(manifest, copy, reErased) {
   const names = [...new Set([...Object.keys(manifest.tables), ...Object.keys(copy.tables)])].sort();
   return names.flatMap((name) => {
     const want = manifest.tables[name];
@@ -75,7 +77,9 @@ function checkRowCounts(manifest, copy) {
     if (got === undefined) return [`${name} missing in the restored copy`];
     if (want === undefined) return [`${name} not in the manifest`];
     const fine =
-      want === got || (MAY_GROW.has(name) && got > want) || (MAY_SHRINK.has(name) && got < want);
+      want === got ||
+      (MAY_GROW.has(name) && got > want) ||
+      (MAY_SHRINK.has(name) && reErased > 0 && got < want);
     return fine ? [] : [`${name} manifest ${want}, restored ${got}`];
   });
 }
@@ -168,10 +172,22 @@ export async function writeManifest({ read, write, log, env = {} }) {
 }
 
 /**
- * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
- * `files` are the migration file names; `env` only feeds the secrets to hide.
+ * How many people restore.sh erased again, from the `re_erase_count` file it writes next to the
+ * manifest. No file or not a number: 0, so no table may hold fewer rows.
  */
-export async function runCheck({ manifest, files, read, log, env = {} }) {
+export function reErasedNextTo(manifestPath) {
+  const path = join(dirname(manifestPath), "re_erase_count");
+  if (!existsSync(path)) return 0;
+  const text = readFileSync(path, "utf8").trim();
+  return /^\d+$/.test(text) ? Number(text) : 0;
+}
+
+/**
+ * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
+ * `files` are the migration file names; `env` only feeds the secrets to hide. `reErased` is how
+ * many people the restore erased again (0 when unknown).
+ */
+export async function runCheck({ manifest, files, read, log, env = {}, reErased = 0 }) {
   const secrets = secretsOf(env);
   const fails = [];
   const say = (name, problems) => {
@@ -188,7 +204,7 @@ export async function runCheck({ manifest, files, read, log, env = {} }) {
   }
   if (copy) {
     say("migrations", checkMigrations(manifest, copy, files));
-    say("row counts", checkRowCounts(manifest, copy));
+    say("row counts", checkRowCounts(manifest, copy, reErased));
     say("ledger sums", checkLedger(manifest, copy));
     say("settlements", checkSettlements(copy));
     const erased = checkErased(copy);
@@ -290,6 +306,7 @@ if (isMain) {
       read: () => readDatabase(sql, texts(), { settlements: true }),
       log: out,
       env: process.env,
+      reErased: reErasedNextTo(args[0]),
     });
     process.exit(code);
   } else if (mode === "manifest" && args[0]) {

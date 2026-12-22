@@ -23,6 +23,7 @@ restore re-erase", B323 `../2026-12-22-0130-delete-my-account/` (what a delete e
 - [ ] Given a copy restored from before Dani deleted her account, with her name, phone, username, login email and password, sessions, invites, saved filters, notification settings and push tokens back, when `platform.re_erase()` runs, then they are gone or null again and her user row is soft deleted with her listed time
 - [ ] Given that copy with Dani's live memberships, when re-erase runs, then each is ended and her GPS points, fix request notes, picked places, quiet hours and feedback text there are gone, as after the delete
 - [ ] Given that copy where Dani still has a started job, when re-erase runs, then she is erased anyway (the delete was already done)
+- [ ] Given a copy where an open invite from a business Dani never joined holds the phone of her user row only, when re-erase runs, then its name and phone are gone and it is closed (accounts replay before member erases)
 - [ ] Given a listed account whose user row is not in the copy, when re-erase runs, then nothing fails and nothing changes
 
 ## Re-erase an erased member
@@ -46,7 +47,10 @@ restore re-erase", B323 `../2026-12-22-0130-delete-my-account/` (what a delete e
 - [ ] Given a restore without newer lists, when `restore.sh` ends, then it re-erased from the copy's own lists and printed how many
 - [ ] Given a copy where a listed account still has a name, phone, username, login or live membership, or a listed member erase still has a live membership from before it, when the check runs, then the erased check fails and names only counts and ids, never a value
 - [ ] Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the three counts, zeros included
-- [ ] Given a replay that deleted logins, filters or settings rows, when the row count check runs, then those tables may hold fewer rows and the two identity lists more, and every other table must match
+- [ ] Given a replay that erased people again and deleted logins, filters or settings rows, when the row count check runs, then those tables may hold fewer rows and the two identity lists more, and every other table must match
+- [ ] Given a copy where the replay erased no one (re-erase count 0 or unknown), when the row count check runs, then fewer logins, filters, settings, places, quiet hours or push tokens than the manifest fail
+- [ ] Given `restore-check.mjs check <manifest>`, when a re_erase_count file from restore.sh sits next to the manifest, then the check reads it; with none, the count is 0
+- [ ] Given a dir holding a single quote, when erased.sh export or apply or restore.sh starts, then it stops before any psql call
 - [ ] Given the runbook in `infra/README.md`, when it is read, then it says to export the newest lists folder before any restore and to apply it and run the check before switching over
 
 ## Permissions

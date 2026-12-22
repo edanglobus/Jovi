@@ -61,7 +61,9 @@ customers" (issue #189); this item closes it. No API route, no app screen.
 - `scripts/restore-check.mjs` **erased** check also covers members and accounts (counts and ids
   only): a listed account with a name, phone, username, login, auth phone or live membership;
   a listed member erase with a live membership created at or before the erase. The row count
-  check lets the tables a replay deletes from hold fewer rows, and the two identity lists grow
+  check lets the tables a replay deletes from hold fewer rows only when the replay erased
+  someone (`restore.sh` writes the count to `re_erase_count` next to the manifest), and the two
+  identity lists grow. A dir holding a single quote is refused (it goes in quotes in `\copy`)
 - `infra/README.md` runbook: export and apply the folder, not one file
 
 ## Not changed

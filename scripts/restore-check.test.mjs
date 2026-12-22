@@ -50,7 +50,7 @@ function restored(over = {}) {
   };
 }
 
-async function check({ man = manifest(), copy = restored(), read } = {}) {
+async function check({ man = manifest(), copy = restored(), read, reErased } = {}) {
   const { runCheck } = await restoreCheck();
   const out = [];
   const code = await runCheck({
@@ -59,6 +59,7 @@ async function check({ man = manifest(), copy = restored(), read } = {}) {
     read: read ?? (async () => copy),
     log: (line) => out.push(line),
     env: { DATABASE_URL: databaseUrl },
+    reErased,
   });
   return { code, out: out.join("\n") };
 }
@@ -403,7 +404,7 @@ describe("restore check: erased customers", () => {
     assert.doesNotMatch(lines[0], /["'@]/);
   });
 
-  it("Given a replay that deleted logins, filters or settings rows, when the row count check runs, then those tables may hold fewer rows and the two identity lists more, and every other table must match", async () => {
+  it("Given a replay that erased people again and deleted logins, filters or settings rows, when the row count check runs, then those tables may hold fewer rows and the two identity lists more, and every other table must match", async () => {
     const man = manifest({
       tables: {
         ...manifest().tables,
@@ -424,18 +425,21 @@ describe("restore check: erased customers", () => {
       "identity.deleted_accounts": 1,
     };
 
-    const fine = await check({ man, copy: restored({ tables: replayed }) });
+    const fine = await check({ man, copy: restored({ tables: replayed }), reErased: 2 });
     const fewerUsers = await check({
       man,
       copy: restored({ tables: { ...replayed, "identity.users": 4 } }),
+      reErased: 2,
     });
     const moreLogins = await check({
       man,
       copy: restored({ tables: { ...replayed, "identity.user_logins": 4 } }),
+      reErased: 2,
     });
     const fewerListed = await check({
       man,
       copy: restored({ tables: { ...replayed, "identity.erased_members": 0 } }),
+      reErased: 2,
     });
 
     assert.equal(fine.code, 0, fine.out);
@@ -443,6 +447,53 @@ describe("restore check: erased customers", () => {
     assert.match(fewerUsers.out, /^fail row counts\b.*identity\.users\b/m);
     assert.match(moreLogins.out, /^fail row counts\b.*identity\.user_logins\b/m);
     assert.match(fewerListed.out, /^fail row counts\b.*identity\.erased_members\b/m);
+  });
+
+  it("Given a copy where the replay erased no one (re-erase count 0 or unknown), when the row count check runs, then fewer logins, filters, settings, places, quiet hours or push tokens than the manifest fail", async () => {
+    const shrinkable = [
+      "identity.user_logins",
+      "identity.email_codes",
+      "jobs.saved_filters",
+      "jobs.picked_places",
+      "messaging.settings",
+      "messaging.quiet_hours",
+      "messaging.push_tokens",
+    ];
+    const man = manifest({
+      tables: { ...manifest().tables, ...Object.fromEntries(shrinkable.map((t) => [t, 3])) },
+    });
+
+    for (const table of shrinkable) {
+      const copy = restored({ tables: { ...man.tables, [table]: 2 } });
+      for (const reErased of [0, undefined]) {
+        const { code, out } = await check({ man, copy, reErased });
+        assert.equal(code, 1, `${table} with re-erase ${reErased}: ${out}`);
+        assert.ok(
+          new RegExp(
+            `^fail row counts\\b.*${table.replace(".", "\\.")} manifest 3, restored 2`,
+            "m",
+          ).test(out),
+          `${table} drop is not named: ${out}`,
+        );
+      }
+      const replayed = await check({ man, copy, reErased: 1 });
+      assert.equal(replayed.code, 0, `${table} with re-erase 1: ${replayed.out}`);
+    }
+  });
+
+  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from restore.sh sits next to the manifest, then the check reads it; with none, the count is 0", async () => {
+    const { reErasedNextTo } = await restoreCheck();
+    const dir = mkdtempSync(join(tmpdir(), "restore-check-"));
+    try {
+      const manifestPath = join(dir, "manifest.json");
+      assert.equal(reErasedNextTo(manifestPath), 0);
+      writeFileSync(join(dir, "re_erase_count"), "3\n");
+      assert.equal(reErasedNextTo(manifestPath), 3);
+      writeFileSync(join(dir, "re_erase_count"), "three\n");
+      assert.equal(reErasedNextTo(manifestPath), 0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -585,6 +636,27 @@ describe("restore scripts (fake psql, no database)", () => {
       assert.match(out, /ERROR: {2}value \*\*\* is out of range/);
       assert.ok(!out.includes(rowValue), "a row value was printed");
       assert.doesNotMatch(out, /^LINE /m);
+    } finally {
+      tools.done();
+    }
+  });
+
+  it("Given a dir holding a single quote, when erased.sh export or apply or restore.sh starts, then it stops before any psql call (the dir goes inside quotes in \\copy)", () => {
+    const tools = fakeTools();
+    const quoted = join(tools.dir, "it's");
+    try {
+      const runs = [
+        runScript("scripts/restore/erased.sh", ["export", quoted], { tools }),
+        runScript("scripts/restore/erased.sh", ["apply", "restored", quoted], { tools }),
+        runScript("scripts/restore/restore.sh", [quoted, "restored"], { tools }),
+      ];
+
+      for (const { code, out } of runs) {
+        assert.equal(code, 1, out);
+        assert.match(out, /::error::.*must not contain a single quote/);
+      }
+      assert.equal(tools.called(), "", "a script called psql with a quoted dir");
+      assert.ok(!existsSync(quoted), "export made the dir");
     } finally {
       tools.done();
     }

@@ -14,6 +14,14 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 usage="usage: erased.sh export <dir> | apply <db name> [dir]"
 mode="${1:?$usage}"
 
+# The dir goes inside single quotes in \copy: a quote in it would end the quoted name.
+safe_dir() {
+  if [[ "$1" == *"'"* ]]; then
+    echo "::error::dir must not contain a single quote" >&2
+    exit 1
+  fi
+}
+
 # file name | table | columns | order
 lists=(
   "erased_customers.csv|platform.erased_customers|business_id, customer_id, erased_at|erased_at, customer_id"
@@ -24,6 +32,7 @@ lists=(
 case "$mode" in
   export)
     dir="${2:?$usage}"
+    safe_dir "$dir"
     mkdir -p "$dir"
     if [ -n "${DATABASE_URL:-}" ]; then
       settings="$(node "$root/scripts/restore-check.mjs" pg-env)"
@@ -48,6 +57,7 @@ case "$mode" in
   apply)
     db="${2:?$usage}"
     dir="${3:-}"
+    safe_dir "$dir"
     if ! [[ "$db" =~ ^[a-z_][a-z0-9_]*$ ]]; then
       echo "::error::database name must be [a-z_][a-z0-9_]*" >&2
       exit 1

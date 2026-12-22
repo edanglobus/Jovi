@@ -271,6 +271,8 @@ describe("restore end to end", () => {
     const { code, out } = check(copy, newer);
 
     assert.match(restoreOut, /^re-erase: 3 erased again$/m);
+    // The check reads it: only a replay that erased someone may leave fewer rows.
+    assert.equal(readFileSync(join(newer, "re_erase_count"), "utf8"), "3\n");
     assert.equal(
       psql(
         copy,
