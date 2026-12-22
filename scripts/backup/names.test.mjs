@@ -7,7 +7,7 @@ const at = new Date("2026-12-22T09:30:15.123Z");
 
 describe("backup names", () => {
   it("Given a kind and a time, when the object is named, then the name sorts by time and starts with the kind's prefix", () => {
-    assert.equal(databaseName("hourly", at), "hourly/20261222T093015Z.tar.gz");
+    assert.equal(databaseName("frequent", at), "frequent/20261222T093015Z.tar.gz");
     assert.equal(monthlyName(at), "monthly/2026-12.tar.gz");
     assert.equal(codeName(at), "code/20261222T093015Z.bundle");
     assert.ok(databaseName("daily", at) < databaseName("daily", new Date("2027-01-01T00:00:00Z")));
@@ -15,7 +15,7 @@ describe("backup names", () => {
 
   it("Given names of several kinds, when the newest full backup is picked, then monthly, files and code never count and one older than the limit fails", () => {
     const names = [
-      "hourly/20261222T080700Z.tar.gz",
+      "frequent/20261222T080700Z.tar.gz",
       "release/20261222T090000Z.tar.gz",
       "daily/20261222T032200Z.tar.gz",
       "monthly/2026-12.tar.gz",
