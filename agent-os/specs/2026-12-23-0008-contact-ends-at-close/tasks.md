@@ -12,7 +12,7 @@ autopilot run
       `job-close.routes.db.test.ts`; delete the hours test in `job-search.repo.test.ts` (the number is
       gone) and keep its phone digits test
 - [x] 4. Red, phone: `saved-reads.test.ts`, `close-outbox.test.ts`, `moved-job.test.ts`
-- [x] 5. Merge `pre-develop` once PR 729 is in: its invoice tests move their time too
+- [ ] 5. Merge `pre-develop` once PR 729 is in: its invoice tests move their time too
 - [x] 6. Migration `20261223204000_contact_ends_at_close.sql`: the helper, then `create or replace` of
       `matching_jobs`, `settled_rows`, `estimate_note_shown`, `job_answer` (jobs) and `settlement_export`
       (analytics), each from its newest text. Check `hot_query_plans.sql` stays green
