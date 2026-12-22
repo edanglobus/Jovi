@@ -5,7 +5,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-22
 
 Traces: backlog B73 (Edan), product-spec F17 (iOS time-sensitive offers, Android channels), F2
 (Expo Push), specs `2026-12-14-0900-notifications` and `2026-12-18-2232-offer-push-area`.
-Autopilot decisions to confirm (needs-edan, not blocking): channel names and grouping, 10 phones
+Autopilot decisions (defaults kept, #634): channel names and grouping, 10 phones
 per person. Phone side, Expo receipts and offer buttons: Out of scope (new rows).
 
 - [x] 1. Save spec documentation; contract `registerPushToken`, `removePushToken`, `pushTokenSchema`, `pushChannels`, `pushChannelOf`

@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.jovi.mobile"
+      "bundleIdentifier": "app.jovi.mobile",
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -85,7 +88,8 @@
           "isAndroidForegroundServiceEnabled": false,
           "isAndroidMotionActivityEnabled": false
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true
