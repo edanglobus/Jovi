@@ -12,10 +12,13 @@
 -- Stand ins (the spec says "Dani" for several techs whose facts clash): Mike is the tech owed $85
 -- and the tech "in no other business"; Hal holds a job on the way; Ida holds an arrived job; Erin
 -- was erased in Bright Home before; Nora is in no business; Kim is a Key Pro tech owed $50; Leo
--- owns Lock Co. Avi settles Dani and Mike between the reads and the deletes.
+-- owns Lock Co. Avi settles Dani and Mike between the reads and the deletes. Door Co (review of
+-- #618): Olga its sole active owner, Pat an owner turned off, Tom a tech with a job on the way,
+-- Rae left it with a job arrived. Uma's account was already erased (deleted_at set) but her codes,
+-- sessions, filters, settings and her Lock Co membership were never cleaned.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(37);
 
 -- Ids end in 000323xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles 0003xx,
 -- customers and job types 0004xx, memberships 0005xx, sessions 0006xx, ledger 0007xx.
@@ -37,6 +40,12 @@ create function pg_temp.ida() returns uuid language sql immutable as $$ select p
 create function pg_temp.kim() returns uuid language sql immutable as $$ select pg_temp.id('0001a9') $$;
 create function pg_temp.erin() returns uuid language sql immutable as $$ select pg_temp.id('0001aa') $$;
 create function pg_temp.nora() returns uuid language sql immutable as $$ select pg_temp.id('0001ab') $$;
+create function pg_temp.door_co() returns uuid language sql immutable as $$ select pg_temp.id('00000d') $$;
+create function pg_temp.olga() returns uuid language sql immutable as $$ select pg_temp.id('0001b0') $$;
+create function pg_temp.pat() returns uuid language sql immutable as $$ select pg_temp.id('0001b1') $$;
+create function pg_temp.tom() returns uuid language sql immutable as $$ select pg_temp.id('0001b2') $$;
+create function pg_temp.rae() returns uuid language sql immutable as $$ select pg_temp.id('0001b3') $$;
+create function pg_temp.uma() returns uuid language sql immutable as $$ select pg_temp.id('0001b4') $$;
 create function pg_temp.job(n text) returns uuid language sql immutable as $$ select pg_temp.id('0002' || n) $$;
 
 -- Fixtures, written as the database owner.
@@ -44,7 +53,9 @@ insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.id('0001' || p), '+1555323' || n, now()
     from (values ('a0', '0010'), ('a1', '0011'), ('a2', '0012'), ('a3', '0013'), ('a4', '0014'),
                  ('a5', '0015'), ('a6', '0016'), ('a7', '0017'), ('a8', '0018'), ('a9', '0019'),
-                 ('aa', '0020'), ('ab', '0021')) v (p, n);
+                 ('aa', '0020'), ('ab', '0021'), ('b0', '0022'), ('b1', '0023'), ('b2', '0024'),
+                 ('b3', '0025')) v (p, n);
+insert into auth.users (id) values (pg_temp.uma());
 insert into identity.users (id, phone, name, username) values
   (pg_temp.avi(), '+15553230010', 'Avi', 'avi.b'),
   (pg_temp.dani(), '+15553230011', 'Dani', 'dani.b'),
@@ -57,7 +68,13 @@ insert into identity.users (id, phone, name, username) values
   (pg_temp.ida(), '+15553230018', 'Ida', null),
   (pg_temp.kim(), '+15553230019', 'Kim', null),
   (pg_temp.erin(), '+15553230020', 'Erin', null),
-  (pg_temp.nora(), '+15553230021', 'Nora', 'nora.b');
+  (pg_temp.nora(), '+15553230021', 'Nora', 'nora.b'),
+  (pg_temp.olga(), '+15553230022', 'Olga', null),
+  (pg_temp.pat(), '+15553230023', 'Pat', null),
+  (pg_temp.tom(), '+15553230024', 'Tom', null),
+  (pg_temp.rae(), '+15553230025', 'Rae', null);
+-- Uma was erased in her last business a day ago (B232): her identity row is already cleared.
+insert into identity.users (id, deleted_at) values (pg_temp.uma(), now() - interval '1 day');
 insert into identity.user_logins (user_id, email, password_hash) values
   (pg_temp.avi(), 'avi-b323@example.com', '$argon2id$v=19$m=19456,t=2,p=1$avi'),
   (pg_temp.dani(), 'dani-b323@example.com', '$argon2id$v=19$m=19456,t=2,p=1$dani'),
@@ -67,22 +84,25 @@ insert into identity.user_logins (user_id, email, password_hash) values
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   (pg_temp.bright(), 'Bright Home', 'America/New_York', 40),
   (pg_temp.key_pro(), 'Key Pro', 'America/Chicago', 35),
-  (pg_temp.lock_co(), 'Lock Co', 'America/Denver', 30);
+  (pg_temp.lock_co(), 'Lock Co', 'America/Denver', 30),
+  (pg_temp.door_co(), 'Door Co', 'America/Denver', 30);
 insert into identity.roles (id, business_id, key, name) values
   (pg_temp.id('0003ad'), pg_temp.bright(), 'owner', 'Owner'),
   (pg_temp.id('0003ae'), pg_temp.bright(), 'technician', 'Technician'),
   (pg_temp.id('0003bd'), pg_temp.key_pro(), 'owner', 'Owner'),
   (pg_temp.id('0003be'), pg_temp.key_pro(), 'technician', 'Technician'),
   (pg_temp.id('0003cd'), pg_temp.lock_co(), 'owner', 'Owner'),
-  (pg_temp.id('0003ce'), pg_temp.lock_co(), 'technician', 'Technician');
+  (pg_temp.id('0003ce'), pg_temp.lock_co(), 'technician', 'Technician'),
+  (pg_temp.id('0003dd'), pg_temp.door_co(), 'owner', 'Owner'),
+  (pg_temp.id('0003de'), pg_temp.door_co(), 'technician', 'Technician');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select b, r, key from identity.permissions,
     (values (pg_temp.bright(), pg_temp.id('0003ad')), (pg_temp.key_pro(), pg_temp.id('0003bd')),
-            (pg_temp.lock_co(), pg_temp.id('0003cd'))) o (b, r)
+            (pg_temp.lock_co(), pg_temp.id('0003cd')), (pg_temp.door_co(), pg_temp.id('0003dd'))) o (b, r)
   union all
   select b, r, k from unnest(array['job.accept', 'job.update_status', 'job.close', 'balance.view_own']) k,
     (values (pg_temp.bright(), pg_temp.id('0003ae')), (pg_temp.key_pro(), pg_temp.id('0003be')),
-            (pg_temp.lock_co(), pg_temp.id('0003ce'))) t (b, r);
+            (pg_temp.lock_co(), pg_temp.id('0003ce')), (pg_temp.door_co(), pg_temp.id('0003de'))) t (b, r);
 insert into identity.memberships (id, business_id, user_id, role_id, tech_percent, active, deleted_at) values
   (pg_temp.id('0005a0'), pg_temp.bright(), pg_temp.avi(), pg_temp.id('0003ad'), null, true, null),
   (pg_temp.id('0005a1'), pg_temp.bright(), pg_temp.dani(), pg_temp.id('0003ae'), 40, true, null),
@@ -97,18 +117,25 @@ insert into identity.memberships (id, business_id, user_id, role_id, tech_percen
   (pg_temp.id('0005b9'), pg_temp.key_pro(), pg_temp.kim(), pg_temp.id('0003be'), 35, true, null),
   (pg_temp.id('0005ba'), pg_temp.key_pro(), pg_temp.erin(), pg_temp.id('0003be'), 35, true, null),
   (pg_temp.id('0005c6'), pg_temp.lock_co(), pg_temp.leo(), pg_temp.id('0003cd'), null, true, null),
-  (pg_temp.id('0005c5'), pg_temp.lock_co(), pg_temp.jordan(), pg_temp.id('0003ce'), 30, false, now() - interval '10 days');
+  (pg_temp.id('0005c5'), pg_temp.lock_co(), pg_temp.jordan(), pg_temp.id('0003ce'), 30, false, now() - interval '10 days'),
+  (pg_temp.id('0005c4'), pg_temp.lock_co(), pg_temp.uma(), pg_temp.id('0003ce'), 30, false, now() - interval '3 days'),
+  (pg_temp.id('0005d0'), pg_temp.door_co(), pg_temp.olga(), pg_temp.id('0003dd'), null, true, null),
+  (pg_temp.id('0005d1'), pg_temp.door_co(), pg_temp.pat(), pg_temp.id('0003dd'), null, false, null),
+  (pg_temp.id('0005d2'), pg_temp.door_co(), pg_temp.tom(), pg_temp.id('0003de'), 30, true, null),
+  (pg_temp.id('0005d3'), pg_temp.door_co(), pg_temp.rae(), pg_temp.id('0003de'), 30, false, now() - interval '1 day');
 -- The owner erased Erin in Bright Home two days ago (B232).
 insert into identity.erased_members (business_id, user_id, erased_at) values
   (pg_temp.bright(), pg_temp.erin(), now() - interval '2 days');
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   (pg_temp.id('0004e1'), pg_temp.bright(), 'car_lockout', 'Car lockout', 'car', 30),
   (pg_temp.id('0004e2'), pg_temp.key_pro(), 'car_lockout', 'Car lockout', 'car', 30),
-  (pg_temp.id('0004e3'), pg_temp.lock_co(), 'car_lockout', 'Car lockout', 'car', 30);
+  (pg_temp.id('0004e3'), pg_temp.lock_co(), 'car_lockout', 'Car lockout', 'car', 30),
+  (pg_temp.id('0004e4'), pg_temp.door_co(), 'car_lockout', 'Car lockout', 'car', 30);
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   (pg_temp.id('0004f1'), pg_temp.bright(), '+15553233331', 'Carla', '1 Main St', 4),
   (pg_temp.id('0004f2'), pg_temp.key_pro(), '+15553233332', 'Cody', '2 Main St', 1),
-  (pg_temp.id('0004f3'), pg_temp.lock_co(), '+15553233333', 'Cleo', '3 Main St', 1);
+  (pg_temp.id('0004f3'), pg_temp.lock_co(), '+15553233333', 'Cleo', '3 Main St', 1),
+  (pg_temp.id('0004f4'), pg_temp.door_co(), '+15553233334', 'Cy', '4 Main St', 2);
 
 -- Jobs, written straight in their state. Bright Home: b1 done (Dani) | b2 done (Mike) | b3
 -- accepted (Dani, by offer) | b4 offered (Dani waiting) | b5 on the way (Hal) | b6 arrived (Ida)
@@ -128,7 +155,9 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, tech_i
       ('b6', pg_temp.bright(), pg_temp.id('0004f1'), pg_temp.id('0004e1'), 'arrived', pg_temp.ida(), pg_temp.avi()),
       ('b7', pg_temp.bright(), pg_temp.id('0004f1'), pg_temp.id('0004e1'), 'done', pg_temp.dani(), pg_temp.avi()),
       ('c1', pg_temp.key_pro(), pg_temp.id('0004f2'), pg_temp.id('0004e2'), 'done', pg_temp.kim(), pg_temp.sam()),
-      ('d1', pg_temp.lock_co(), pg_temp.id('0004f3'), pg_temp.id('0004e3'), 'done', pg_temp.jordan(), pg_temp.leo())
+      ('d1', pg_temp.lock_co(), pg_temp.id('0004f3'), pg_temp.id('0004e3'), 'done', pg_temp.jordan(), pg_temp.leo()),
+      ('e1', pg_temp.door_co(), pg_temp.id('0004f4'), pg_temp.id('0004e4'), 'on_the_way', pg_temp.tom(), pg_temp.olga()),
+      ('e2', pg_temp.door_co(), pg_temp.id('0004f4'), pg_temp.id('0004e4'), 'arrived', pg_temp.rae(), pg_temp.olga())
     ) as j (n, business, customer, job_type, status, tech, owner);
 insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by, answer, answered_at) values
   (pg_temp.bright(), pg_temp.job('b3'), pg_temp.dani(), pg_temp.avi(), 'accepted', now()),
@@ -157,6 +186,24 @@ insert into messaging.settings (business_id, user_id, category, enabled) values
   (pg_temp.bright(), pg_temp.dani(), 'job_offer', false);
 insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by) values
   (pg_temp.bright(), '+15553230011', 'Dani', 40, sha256('dani-323-link'), now() + interval '7 days', pg_temp.avi());
+-- Dani's other invites: the one she joined with, one replaced, and one from Key Pro she never took.
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by,
+                              used_by, used_at, deleted_at) values
+  (pg_temp.bright(), '+15553230011', 'Dani', 40, sha256('dani-323-used'), now() - interval '20 days', pg_temp.avi(),
+   pg_temp.dani(), now() - interval '25 days', null),
+  (pg_temp.bright(), '+15553230011', 'Dani', 40, sha256('dani-323-old'), now() - interval '20 days', pg_temp.avi(),
+   null, null, now() - interval '26 days'),
+  (pg_temp.key_pro(), '+15553230011', 'Dani', 35, sha256('dani-323-kp'), now() + interval '7 days', pg_temp.sam(),
+   null, null, null);
+-- What Uma left behind: an email code, a session, a saved filter and a notification setting.
+insert into identity.email_codes (purpose, address_hmac, ip_hmac, expires_at, user_id) values
+  ('email_change', repeat('a', 64), repeat('b', 64), now() + interval '10 minutes', pg_temp.uma());
+insert into auth.sessions (id, user_id) values (pg_temp.id('0006b4'), pg_temp.uma());
+insert into auth.refresh_tokens (token, user_id, session_id) values ('uma-323', pg_temp.uma(), pg_temp.id('0006b4'));
+insert into jobs.saved_filters (business_id, user_id, name, filters) values
+  (pg_temp.lock_co(), pg_temp.uma(), 'Uma B323 filter', '{}');
+insert into messaging.settings (business_id, user_id, category, enabled) values
+  (pg_temp.lock_co(), pg_temp.uma(), 'job_offer', false);
 
 -- Avi, Dani, Mike, Jordan and Sam are each signed in on one phone and hold an old refresh token.
 insert into auth.sessions (id, user_id) values
@@ -322,6 +369,12 @@ create temp table after_avi as select
   pg_temp.call(pg_temp.jordan(), 'select identity.my_businesses()') as jordan_businesses,
   (select count(*)::int from auth.sessions s where s.user_id = pg_temp.jordan()) as jordan_sessions;
 select pg_temp.keep('jordan', pg_temp.delete(pg_temp.jordan()));
+select pg_temp.keep('rae_read', pg_temp.read(pg_temp.rae()));
+select pg_temp.keep('rae_delete', pg_temp.delete(pg_temp.rae()));
+select pg_temp.keep('olga_read', pg_temp.read(pg_temp.olga()));
+select pg_temp.keep('olga_delete', pg_temp.delete(pg_temp.olga()));
+select pg_temp.keep('pat_read', pg_temp.read(pg_temp.pat()));
+select pg_temp.keep('uma', pg_temp.delete(pg_temp.uma()));
 
 -- What deleting does (read)
 
@@ -591,6 +644,71 @@ select results_eq(
                       where p.oid = to_regprocedure('identity.erase_member(uuid,uuid)')), false)$$,
   $$values (array['jovi_api'], true)$$,
   'Given the owner erases a tech with eraseMember (B232), when the erase now runs on identity.erase_member_data, then the B232 and B305 tests still pass'
+);
+
+-- One rule for read and delete, invites, a retry that still cleans (review of #618)
+
+select results_eq(
+  $$select (a.answer ->> 'can_delete')::boolean, b ->> 'name', (b ->> 'closes')::boolean, b -> 'balances',
+           (b ->> 'started_jobs')::int
+      from pg_temp.kept('rae_read') a, pg_temp.shows(a.answer, pg_temp.door_co()) b$$,
+  $$values (false, 'Door Co', false, '[]'::jsonb, 1)$$,
+  'Given Dani left Door Co with a job still arrived, when she reads her account deletion, then Door Co shows startedJobs 1 and canDelete is false'
+);
+
+select results_eq(
+  $$select (pg_temp.kept('rae_delete')).answer, (pg_temp.kept('rae_delete')).world = (pg_temp.kept('rae_read')).world$$,
+  $$values ('{"outcome": "started_job"}'::jsonb, true)$$,
+  'Given Dani left Door Co with a job still arrived, when she deletes her account, then she gets 409 started_job and nothing changes'
+);
+
+select results_eq(
+  $$select (a.answer ->> 'can_delete')::boolean, (b ->> 'closes')::boolean, (b ->> 'started_jobs')::int
+      from pg_temp.kept('olga_read') a, pg_temp.shows(a.answer, pg_temp.door_co()) b$$,
+  $$values (false, true, 2)$$,
+  'Given Olga is the sole owner of Door Co where Tom has a job on the way, when she reads her account deletion, then Door Co shows closes true with every started job there and canDelete is false'
+);
+
+select results_eq(
+  $$select (pg_temp.kept('olga_delete')).answer, (pg_temp.kept('olga_delete')).world = (pg_temp.kept('olga_read')).world$$,
+  $$values ('{"outcome": "started_job"}'::jsonb, true)$$,
+  'Given Olga is the sole owner of Door Co where Tom has a job on the way, when she deletes her account, then she gets 409 started_job and nothing changes'
+);
+
+select results_eq(
+  $$select (o.closes)::boolean, (p.closes)::boolean, (p.started_jobs)::int, (pa.answer ->> 'can_delete')::boolean
+      from pg_temp.kept('olga_read') oa, pg_temp.kept('pat_read') pa,
+           jsonb_to_record(pg_temp.shows(oa.answer, pg_temp.door_co())) o (closes text),
+           jsonb_to_record(pg_temp.shows(pa.answer, pg_temp.door_co())) p (closes text, started_jobs text)$$,
+  $$values (true, false, 0, true)$$,
+  'Given Pat is an owner of Door Co who is turned off, when Olga and Pat read their account deletion, then Pat does not count as a co-owner (Door Co closes with Olga) and Door Co does not close with Pat'
+);
+
+select results_eq(
+  $$select (pg_temp.kept('dani')).answer ->> 'outcome',
+           (select count(*)::int from identity.invites i
+             where i.phone = '+15553230011' or i.used_by = pg_temp.dani() or i.name = 'Dani'),
+           (select string_agg(concat_ws(' ', i.name is null, i.phone is null, i.deleted_at is not null or i.used_at is not null),
+                              ', ' order by i.token_hash)
+              from identity.invites i
+             where i.token_hash in (sha256('dani-323-link'), sha256('dani-323-used'), sha256('dani-323-old'),
+                                    sha256('dani-323-kp')))$$,
+  $$values ('deleted', 0, 't t t, t t t, t t t, t t t')$$,
+  'Given Dani was invited to Bright Home (used and replaced) and to Key Pro (never joined), when she deletes her account, then every invite to her keeps no name and no phone and none is still open'
+);
+
+select results_eq(
+  $$select a.answer ->> 'outcome', (a.answer ->> 'deleted_at')::timestamptz = now() - interval '1 day',
+           a.answer -> 'closed_business_ids',
+           (select count(*)::int from identity.email_codes where user_id = pg_temp.uma()),
+           (select count(*)::int from auth.sessions where user_id = pg_temp.uma()),
+           (select count(*)::int from auth.refresh_tokens where user_id = pg_temp.uma()::text),
+           (select count(*)::int from jobs.saved_filters where user_id = pg_temp.uma()),
+           (select count(*)::int from messaging.settings where user_id = pg_temp.uma()),
+           (select count(*)::int from identity.erased_members where business_id = pg_temp.lock_co() and user_id = pg_temp.uma())
+      from pg_temp.kept('uma') a$$,
+  $$values ('deleted', true, '[]'::jsonb, 0, 0, 0, 0, 0, 1)$$,
+  'Given Dani''s account is already deleted but her codes, sessions, filters, settings and a business she left were not cleaned, when she sends delete, then she gets her first deletedAt and all of them are cleaned'
 );
 
 select * from finish();
