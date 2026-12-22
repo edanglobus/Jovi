@@ -38,6 +38,14 @@ function adapter(): PushDevice {
       const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
       return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
     },
+    async stopDelivery() {
+      try {
+        // token() turned this on; left on, a new device token goes to Expo and delivery is back.
+        await Notifications.setAutoServerRegistrationEnabledAsync(false);
+      } finally {
+        await Notifications.unregisterForNotificationsAsync();
+      }
+    },
     async setButtons(category, buttons) {
       await Notifications.setNotificationCategoryAsync(
         category,

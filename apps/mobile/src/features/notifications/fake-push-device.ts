@@ -19,6 +19,8 @@ export interface FakePushDevice extends PushDevice {
   channels: { id: PushChannel; name: string; importance: Importance }[];
   asked: number;
   tokenReads: number;
+  /** The error stopDelivery() throws, or null. */
+  stopFail: Error | null;
   buttons: { category: string; buttons: readonly PushButton[] }[];
   /** The error setButtons() throws, or null. */
   buttonsFail: Error | null;
@@ -43,6 +45,7 @@ export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDev
     channels: [],
     asked: 0,
     tokenReads: 0,
+    stopFail: null,
     buttons: [],
     buttonsFail: null,
     kept: null,
@@ -72,6 +75,10 @@ export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDev
       fake.tokenReads += 1;
       if (fake.give instanceof Error) throw fake.give;
       return fake.give;
+    },
+    async stopDelivery() {
+      fake.calls.push("stopDelivery");
+      if (fake.stopFail !== null) throw fake.stopFail;
     },
     async setButtons(category, buttons) {
       fake.calls.push(`setButtons:${category}`);

@@ -1,7 +1,8 @@
 // Saves this phone's push token for the signed-in person and removes it before sign out (B359).
+// Sign out also stops delivery on the phone, whatever the server still knows (B388).
 // Only reads the permission: the explainer is the one place that asks (F17). The token stays in
 // memory only and is never logged.
-// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0009-push-follow-ups
 import {
   offerPushActions,
   offerPushCategory,
@@ -30,7 +31,7 @@ export const warn = (line: string, error: unknown) =>
 /** Both offer buttons answer in the app, on an unlocked phone (B361). */
 const answers = { opensApp: true, needsUnlock: true };
 
-/** Longest wait for each step of a sign-up, so a stuck one never blocks the next try. */
+/** Longest wait for each call to the phone or the save, so a stuck one never blocks the next. */
 const STEP_TIMEOUT_MS = 10_000;
 
 /** The work's own end, or a TimeoutError after `ms`. The work itself is not stopped. */
@@ -54,6 +55,8 @@ interface Run {
   reading: Promise<string> | null;
   sending: Promise<void> | null;
   signingUp: Promise<void> | null;
+  /** A sign-up ran, so this person needs delivery on. */
+  started: boolean;
   /** Set once sign out starts: no new save from here on. */
   closing: Promise<void> | null;
 }
@@ -64,17 +67,22 @@ const newRun = (): Run => ({
   reading: null,
   sending: null,
   signingUp: null,
+  started: false,
   closing: null,
 });
 
 export function createPushSignUp({ device, register, remove, timeoutMs }: PushSignUpDeps) {
   let run = newRun();
+  /** The newest stop, shared by all runs. Never rejects. */
+  let stopping = Promise.resolve();
   const maySave = (mine: Run) => mine === run && mine.closing === null;
 
   /** Never asks the phone. Null: this phone has no token (simulator, old build). */
   async function readToken(mine: Run): Promise<string | null> {
     if (!device.isRealPhone()) return null;
-    mine.reading ??= within(device.token(), STEP_TIMEOUT_MS)
+    // A late stop would kill the token read now, so let it end first (it has its own cap).
+    mine.reading ??= stopping
+      .then(() => within(device.token(), STEP_TIMEOUT_MS))
       .then((token) => {
         mine.token = token;
         return token;
@@ -103,25 +111,48 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
     }
   }
 
+  /** Never rejects. */
+  function stopDelivery(): Promise<void> {
+    stopping = stopping
+      .then(() => within(device.stopDelivery(), STEP_TIMEOUT_MS))
+      .catch((error) => warn("push stop failed", error));
+    return stopping;
+  }
+
   /**
-   * Always tries, also when no save answered in this run: an earlier app run or a lost answer may
-   * have left the token on the server. Removing twice is safe. Never rejects.
+   * Always tries the remove, also when no save answered in this run: an earlier app run or a lost
+   * answer may have left the token on the server. Removing twice is safe. Never rejects.
    */
-  async function removeToken(mine: Run): Promise<void> {
+  async function leave(mine: Run): Promise<void> {
+    if (!device.isRealPhone()) return;
     let late = false;
-    const work = async () => {
-      const token = mine.token ?? (await readToken(mine));
+    const readOnce = () =>
+      readToken(mine).catch((error) => {
+        warn("push token read failed", error);
+        return null;
+      });
+    const removeToken = async (token: string) => {
       // Let a save land first, but keep a third of the time for the remove.
       if (mine.sending !== null)
         await within(mine.sending, (timeoutMs * 2) / 3).catch(() => undefined);
       // Too late or the run ended: the session may be gone, or be another person's.
-      if (token === null || late || mine !== run) return;
-      await remove(token);
+      if (late || mine !== run) return;
+      await remove(token).catch((error) => warn("push token remove failed", error));
+    };
+    const work = async () => {
+      let token = mine.token ?? (await readOnce());
+      if (token === null && !late && mine === run) token = await readOnce();
+      // Only now: a read turns delivery back on. It may end late, when the next person needs it.
+      const nextNeedsIt = mine !== run && run.started && run.closing === null;
+      await Promise.all([
+        token === null ? undefined : removeToken(token),
+        nextNeedsIt ? undefined : stopDelivery(),
+      ]);
     };
     try {
       await within(work(), timeoutMs);
     } catch (error) {
-      warn("push token remove failed", error);
+      warn("push sign-out failed", error);
     } finally {
       late = true;
     }
@@ -132,16 +163,17 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
     async channels(): Promise<void> {
       try {
         for (const [id, channel] of Object.entries(pushChannels)) {
-          await device.setChannel(id as PushChannel, channel);
+          await within(device.setChannel(id as PushChannel, channel), STEP_TIMEOUT_MS);
         }
       } catch (error) {
         warn("push channels failed", error);
       }
       try {
-        await device.setButtons(offerPushCategory, [
+        const buttons = [
           { id: offerPushActions.accept, label: t("notifications.offerAccept"), ...answers },
           { id: offerPushActions.decline, label: t("notifications.offerCant"), ...answers },
-        ]);
+        ];
+        await within(device.setButtons(offerPushCategory, buttons), STEP_TIMEOUT_MS);
       } catch (error) {
         warn("push buttons failed", error);
       }
@@ -149,6 +181,7 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
     /** Saves the token once per signed-in run, when the phone allows it. */
     async signUp(): Promise<void> {
       const mine = run;
+      mine.started = true;
       if (mine.signingUp !== null) {
         await mine.signingUp;
         // It may have read "not granted" just before the explainer's yes: try once more.
@@ -159,9 +192,9 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
       });
       await mine.signingUp;
     },
-    /** Removes the phone's token while the session still holds one; never stops the sign out. */
+    /** Removes the token while there is a session and stops delivery; never stops the sign out. */
     async beforeSignOut(): Promise<void> {
-      run.closing ??= removeToken(run);
+      run.closing ??= leave(run);
       await run.closing;
     },
     /** Forgets everything about this signed-in run, so the next sign-up saves again. */
