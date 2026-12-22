@@ -1,5 +1,5 @@
+import { Icon, type IconName } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { Icon, type IconName } from "./Icon";
 import { text } from "./styles";
 
 function Arrow({
@@ -29,7 +29,7 @@ function Arrow({
         cursor: on ? "pointer" : "default",
       }}
     >
-      <Icon name={icon} flip />
+      <Icon name={icon} />
     </button>
   );
 }
@@ -62,8 +62,8 @@ export function PagingFooter({
     >
       <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>{showing}</p>
       <div style={{ display: "flex", gap: "var(--space-sm)" }}>
-        <Arrow label={t("ui.previousPage")} icon="chevron-left" on={back} onPress={onBack} />
-        <Arrow label={t("ui.nextPage")} icon="chevron-right" on={ahead} onPress={onAhead} />
+        <Arrow label={t("ui.previousPage")} icon="chevron-back" on={back} onPress={onBack} />
+        <Arrow label={t("ui.nextPage")} icon="chevron-forward" on={ahead} onPress={onAhead} />
       </div>
     </footer>
   );

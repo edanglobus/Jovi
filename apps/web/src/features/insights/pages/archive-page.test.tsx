@@ -212,7 +212,8 @@ describe("archive page export to excel", () => {
 // the answer held has no month with a job; then the page shows the shared EmptyState (icon
 // `chart`, its title an <h2>) and no year chips (buttons with aria-pressed) and no <table>, even
 // when `chips` and `rows` are given.
-const CHART = "M4 4v16h16M8 16v-4M12 16V8M16 16v-6";
+// B340: the `chart` icon is Lucide's chart-column (class `lucide-chart-column`).
+const CHART = "lucide-chart-column";
 const ZERO = { revenueCents: 0, businessProfitCents: 0, jobsDone: 0, averageCents: null };
 const EMPTY_MONTHS = [month("2026-12", ZERO), month("2026-11", ZERO)];
 
@@ -234,7 +235,7 @@ const emptyState = (html: string) => {
   return {
     title: plain(/<h2\b[^>]*>(.*?)<\/h2>/s.exec(section)?.[1] ?? ""),
     body: plain(/<p\b[^>]*>(.*?)<\/p>/s.exec(section)?.[1] ?? ""),
-    chart: section.includes(`d="${CHART}"`),
+    chart: section.includes(CHART),
   };
 };
 

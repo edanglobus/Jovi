@@ -164,7 +164,7 @@ function EditBusyCheck({ edit, timeZone }: { edit: EditJobView; timeZone: string
       title={busy.title}
       role="dialog"
       onClose={edit.onChangeTime}
-      icon={<Icon name="alert" />}
+      icon={<Icon name="warning" />}
     >
       <p style={{ ...text("body"), ...muted, margin: 0 }}>{busy.words}</p>
       <Button onPress={edit.onChangeTime}>{t("jobs.edit.changeTime")}</Button>

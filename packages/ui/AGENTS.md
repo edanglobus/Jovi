@@ -15,7 +15,20 @@ from `@jovi/shared`.
   variables written). It writes `@/web/...` imports: make them relative before commit (the
   web's Vite does not know `@/`; `door.test.ts` fails on them), and swap stock colors for v4
   semantic classes (`bg-bg-surface`, `text-text-primary`)
-- `pnpm --filter @jovi/ui test` runs the web door's vitest tests
+- `pnpm --filter @jovi/ui test` runs the web door's vitest tests and the phone `Icon` test, which
+  renders through react-native-web (`vitest.config.ts` aliases `react-native` and picks `.web.js`)
+
+## Icons (B340)
+
+- One name map, `src/icons/names.ts` (plain TypeScript, the only folder both doors import): name
+  -> Lucide file, plus `mirror` for icons that turn in right-to-left. `Icon` has the same names
+  and props (`name`, `size` 20, `color`) on `@jovi/ui` (`lucide-react-native`) and
+  `@jovi/ui/web` (`lucide-react`)
+- New name: one line in `names.ts` and one import in each `Icon.tsx`, from the icon's own file
+  (`lucide-react/icons/<file>`, the canonical file, not an alias). Never the package root:
+  Metro does not tree-shake. `names.test.ts` checks both doors and builds the web one
+- Storybook aliases `@react-native/assets-registry/registry` (imported by react-native-svg's web
+  build, gone in RN 0.88) to react-native-web's registry (`.storybook/main.ts`)
 
 - Names match the Figma library "Components · Jovi design system" exactly
 - Tokens live in `packages/shared/src/tokens.ts` (ADR 0016); `src/tokens.ts` only re-exports

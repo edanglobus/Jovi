@@ -58,7 +58,7 @@ describe("@jovi/ui/web styles.css", () => {
     expect(root).toBe("none");
     expect(sources).toEqual([
       { base: dirname(stylesPath), pattern: "./", negated: false },
-      { base: dirname(stylesPath), pattern: "./**/*.test.ts", negated: true },
+      { base: dirname(stylesPath), pattern: "./**/*.test.{ts,tsx}", negated: true },
     ]);
   });
 
