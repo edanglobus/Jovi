@@ -1,15 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
 import { text } from "./styles";
 
-// design/components/07-buttons.png: Accent (filled) and Ghost (outlined). Danger (soft red) is
+// design/components/07-buttons.png: Accent (soft blue) and Ghost (outlined). Danger (soft red) is
 // the design's turn off button (Team member drawer, B245).
 export type ButtonVariant = "accent" | "ghost" | "danger";
 
 const LOOK: Record<ButtonVariant, { border: string; background: string; color: string }> = {
   accent: {
-    border: "var(--color-accent)",
-    background: "var(--color-accent)",
-    color: "var(--color-surface)",
+    border: "var(--color-accent-fill)",
+    background: "var(--color-accent-fill)",
+    color: "var(--color-accent-fill-ink)",
   },
   ghost: {
     border: "var(--color-separator)",

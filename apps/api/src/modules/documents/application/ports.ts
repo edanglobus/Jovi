@@ -1,5 +1,6 @@
 // What the documents use cases need from outside. The adapters in ../adapters implement it.
-import type { EstimateLineInput, Invoice, PaymentMethod, Result } from "@jovi/shared";
+import type { Cents, EstimateLineInput, Invoice, PaymentMethod, Result } from "@jovi/shared";
+import type { InvoiceEmail } from "../../messaging";
 
 /** What an invoice write sends to the database: only the keys the person sent. */
 export interface InvoiceChanges {
@@ -24,6 +25,7 @@ export const invoiceRefusals = [
   "no_customer_email",
   "no_business_address",
   "idempotency_key_reused",
+  "pdf_not_ready",
 ] as const;
 export type InvoiceRefusal = (typeof invoiceRefusals)[number];
 
@@ -51,7 +53,8 @@ export interface InvoicesRepo {
   forJob(userId: string, input: { businessId: string; jobId: string }): InvoiceResult;
   byId(userId: string, input: OneInvoice): InvoiceResult;
   edit(userId: string, input: OneInvoice & InvoiceChanges): InvoiceResult;
-  /** With a payment method it goes out paid. */
+  /** With a payment method it goes out paid. send and resend email the customer: they throw 429
+   * over the limits of email-limits.ts, and a repeat of a key counts nothing. */
   send(
     userId: string,
     input: OneInvoice & { paymentMethod?: PaymentMethod | undefined },
@@ -64,4 +67,83 @@ export interface InvoicesRepo {
     input: OneInvoice & { paymentMethod: PaymentMethod },
     once: OnceRequest,
   ): InvoiceResult;
+  /** Queues one more email of a sent or paid invoice (B410). */
+  resend(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
+  /** Where the saved PDF is, older versions too. */
+  pdf(userId: string, input: OneInvoice): Promise<Result<InvoiceFile, InvoiceRefusal>>;
+  /** For the queue handler, with no caller. */
+  toEmail(input: OneInvoice): Promise<InvoiceToEmailAnswer>;
+}
+
+/** Where an invoice's PDF lives in Storage. */
+export interface InvoiceFile {
+  bucket: string;
+  path: string;
+}
+
+/** The frozen copy the PDF and the email are made from (documents.invoice_to_email). */
+export interface InvoiceToEmail {
+  number: number;
+  /** A newer version was sent since: its PDF is kept as history, not emailed. */
+  replaced: boolean;
+  /** `yyyy-mm-dd`, the send day in the business's time zone. */
+  issuedOn: string;
+  sentAt: string;
+  sentTo: string;
+  business: { name: string; phone: string | null; address: InvoiceEmail["business"]["address"] };
+  customerName: string | null;
+  jobAddress: string | null;
+  lines: { text: string; quantity: number; unitCents: Cents; totalCents: Cents }[];
+  subtotalCents: Cents;
+  taxBasisPoints: number;
+  taxCents: Cents;
+  totalCents: Cents;
+  note: string | null;
+  /** Set only when it went out paid; marking it paid later does not change it. */
+  paidWith: PaymentMethod | null;
+}
+export type InvoiceToEmailAnswer =
+  | { outcome: "ready"; invoice: InvoiceToEmail }
+  | { outcome: "skipped"; reason: "not_found" | "erased" };
+
+/** Same shape as the pdf integration's PdfDocument (application may not import integrations). */
+export interface InvoiceDocument {
+  business: { name: string; address: string[]; phone: string | null };
+  number: string;
+  date: string;
+  billTo: string[];
+  lines: { text: string; quantity: string; unit: string; total: string }[];
+  sums: { label: string; value: string }[];
+  note: string | null;
+  status: string;
+  questions: string | null;
+  madeAt: string;
+}
+export interface PdfPort {
+  /** missing: characters printed as "?" because the font has no letter for them. */
+  write(document: InvoiceDocument): Promise<{ bytes: Uint8Array; missing: number }>;
+}
+
+/** Saves a PDF with the secret key; only the queue handler gets it (ADR 0015). Throws. */
+export interface InvoiceFileWriter {
+  save(file: InvoiceFile, bytes: Uint8Array, signal: AbortSignal): Promise<void>;
+}
+
+export interface SignedLink {
+  url: string;
+  expiresAt: string;
+}
+/** Why Storage did not sign: step and status only, never a url or token, so it is safe to log. */
+export interface SignFailure {
+  reason: "refused" | "unavailable";
+  step: string;
+  status: number | undefined;
+}
+/** Signs a read link with the caller's own token (Storage RLS: documents.may_read_invoice). */
+export interface InvoiceLinkSigner {
+  read(
+    file: InvoiceFile,
+    accessToken: string,
+    seconds: number,
+  ): Promise<{ ok: true; link: SignedLink } | { ok: false; failure: SignFailure }>;
 }

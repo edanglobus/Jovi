@@ -299,3 +299,59 @@ describe("createEmailSender", () => {
     expect(body(calls[0] as Call).from).toBe(from);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+describe("attachments", () => {
+  const bytes = new TextEncoder().encode("%PDF-fake");
+  const file = (fileName: string, content: Uint8Array = bytes) => ({
+    fileName,
+    bytes: content,
+    mimeType: "application/pdf",
+  });
+
+  it("Given a message with a file, when the Resend adapter sends it, then the request has its name, type and base64 bytes; with no file the request is as before", async () => {
+    const { fetch, calls } = fakeFetch(ok);
+
+    await sender(fetch).send({ ...message, attachments: [file("invoice-1042.pdf")] });
+    await sender(fetch).send(message);
+
+    expect(body(calls[0] as Call).attachments).toEqual([
+      {
+        filename: "invoice-1042.pdf",
+        content_type: "application/pdf",
+        content: Buffer.from(bytes).toString("base64"),
+      },
+    ]);
+    expect(body(calls[1] as Call)).toEqual({
+      from,
+      to: ["ann@example.com"],
+      subject: "Your receipt",
+      text: "Thanks",
+      html: "<p>Thanks</p>",
+    });
+  });
+
+  it("Given a file name with a slash, quote or line break, or files over 1 MB in all, when any adapter sends it, then it is refused as rejected before a call is made", async () => {
+    const { fetch, calls } = fakeFetch(ok);
+    const fake = createFakeEmailSender();
+    const big = new Uint8Array(600 * 1024);
+    const bad = [
+      [file("a/b.pdf")],
+      [file("a\\b.pdf")],
+      [file('a"b.pdf')],
+      [file("a\r\nb.pdf")],
+      [file("one.pdf", big), file("two.pdf", big)],
+    ];
+
+    for (const adapter of [fake, sender(fetch)]) {
+      for (const attachments of bad) {
+        const error = await adapter.send({ ...message, attachments }).catch((e) => e);
+
+        expect(error).toBeInstanceOf(EmailSendFailed);
+        expect(error.reason).toBe("rejected");
+      }
+    }
+    expect(fake.sent).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+});

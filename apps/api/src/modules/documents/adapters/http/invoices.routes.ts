@@ -1,19 +1,28 @@
 // HTTP side of invoices (B335, light F16). Who may close (price) a job may bill it: the token
 // says job.close here, the database checks it and the own-job rule live.
-// Spec: agent-os/specs/2026-12-22-1802-invoice-api
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email
 import {
   createInvoice,
   editInvoice,
   getInvoice,
+  getInvoicePdf,
   getJobInvoice,
   payInvoice,
+  resendInvoice,
   reviseInvoice,
   sendInvoice,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { AppError, conflict, notFound } from "../../../../platform/errors";
-import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import {
+  type AppEnv,
+  accessTokenOf,
+  assertCan,
+  mountRoute,
+  storageLinkError,
+} from "../../../../platform/http";
 import { requestHash } from "../../../../platform/idempotency";
+import type { pdfLink } from "../../application/pdf-link";
 import type { InvoiceRefusal, InvoiceResult, InvoicesRepo } from "../../application/ports";
 
 const unprocessable = (code: string, message: string) =>
@@ -28,9 +37,10 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
     conflict("invoice_frozen", "Once sent, this invoice can't be changed. Make a new version"),
   invoice_paid: () => conflict("invoice_paid", "This invoice is paid already"),
   invoice_draft: () => conflict("invoice_draft", "This invoice is still a draft"),
-  invoice_replaced: () =>
-    conflict("invoice_replaced", "A newer version was sent. Mark that one paid"),
+  invoice_replaced: () => conflict("invoice_replaced", "A newer version was sent. Use that one"),
   not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
+  pdf_not_ready: () =>
+    conflict("pdf_not_ready", "The PDF is still being made. Try again in a moment"),
   idempotency_key_reused: () =>
     conflict(
       "idempotency_key_reused",
@@ -51,7 +61,15 @@ async function answer(result: InvoiceResult) {
   throw refusals[done.error]();
 }
 
-export function mountInvoiceRoutes(app: Hono<AppEnv>, invoices: InvoicesRepo): void {
+export interface InvoiceRouteDeps {
+  invoices: InvoicesRepo;
+  pdfLink: ReturnType<typeof pdfLink>;
+}
+
+export function mountInvoiceRoutes(
+  app: Hono<AppEnv>,
+  { invoices, pdfLink }: InvoiceRouteDeps,
+): void {
   mountRoute(app, createInvoice, ({ caller, params, body, idempotencyKey: key }) => {
     assertCan(caller, body.businessId, "job.close");
     const once = { key, requestHash: requestHash(createInvoice.id, { params, body }) };
@@ -89,5 +107,19 @@ export function mountInvoiceRoutes(app: Hono<AppEnv>, invoices: InvoicesRepo): v
     assertCan(caller, body.businessId, "job.close");
     const once = { key, requestHash: requestHash(payInvoice.id, { params, body }) };
     return answer(invoices.pay(caller.userId, { ...body, ...params }, once));
+  });
+
+  mountRoute(app, resendInvoice, ({ caller, params, body, idempotencyKey: key }) => {
+    assertCan(caller, body.businessId, "job.close");
+    const once = { key, requestHash: requestHash(resendInvoice.id, { params, body }) };
+    return answer(invoices.resend(caller.userId, { ...body, ...params }, once));
+  });
+
+  mountRoute(app, getInvoicePdf, async ({ caller, params, query, c }) => {
+    assertCan(caller, query.businessId, "job.close");
+    const link = await pdfLink(caller.userId, accessTokenOf(caller), { ...query, ...params });
+    if (link.ok) return link.value;
+    if ("storage" in link) throw storageLinkError(c, link.storage);
+    throw refusals[link.error]();
   });
 }

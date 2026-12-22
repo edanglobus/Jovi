@@ -271,7 +271,10 @@ begin
     format('select documents.edit_invoice(%s, ''{}''::jsonb)', ids),
     format('select documents.send_invoice(%s, null::text)', ids),
     format('select documents.revise_invoice(%s)', ids),
-    format('select documents.pay_invoice(%s, ''cash''::text)', ids)]
+    format('select documents.pay_invoice(%s, ''cash''::text)', ids),
+    format('select documents.resend_invoice(%s)', ids),
+    format('select documents.invoice_pdf(%s)', ids),
+    format('select documents.invoice_to_email(%s)', ids)]
   loop
     begin
       execute format('set local role %I', r);
@@ -288,7 +291,7 @@ end
 $$;
 select is(
   pg_temp.tries_as('authenticated') || pg_temp.tries_as('anon') || pg_temp.tries_as('service_role'),
-  array_fill('42501'::text, array[45]),
+  array_fill('42501'::text, array[54]),
   'Given roles authenticated, anon and service_role, when they read or write the documents tables or call their functions, then they are refused'
 );
 -- jobs.invoice_job is the door the invoice functions use: no role calls it itself.
@@ -302,7 +305,7 @@ select is(
         and has_table_privilege('jovi_api', c.oid, 'select, insert, update, delete')),
     (select string_agg(has_function_privilege('jovi_api', p.oid, 'execute')::text, ' ') from pg_proc p
       where p.pronamespace = 'jobs'::regnamespace and p.proname = 'invoice_job')],
-  array['create_invoice edit_invoice invoice job_invoice pay_invoice revise_invoice send_invoice', '0', 'false'],
+  array['create_invoice edit_invoice invoice invoice_pdf invoice_to_email job_invoice pay_invoice resend_invoice revise_invoice send_invoice', '0', 'false'],
   'Given the documents schema, when the grants of jovi_api are checked, then jovi_api may only call the invoice functions'
 );
 

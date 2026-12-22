@@ -1,0 +1,1489 @@
+// Invoice PDF, email, resend and download on a real database: the send queues the work, the queue
+// item builds, saves and emails, and the routes answer. The vendors are fakes.
+// Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+import { randomUUID } from "node:crypto";
+import { type ApiError, type Invoice, TECH_CONTACT_HOURS } from "@jovi/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  createFakeEmailSender,
+  type EmailMessage,
+  EmailSendFailed,
+} from "../../../../integrations/email";
+import { createFakeFileStorage, createFakeLogoReader } from "../../../../integrations/storage";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createPostgresRateLimits } from "../../../../platform/rate-limit";
+import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { createStorageCleanup } from "../../../files";
+import { createDocumentsModule, documentsQueueHandlers } from "../../index";
+
+let db: TestDb;
+// One pool for everyone: a pool per person runs Postgres out of connections in a file this long.
+let pool: ReturnType<TestDb["openDb"]>;
+
+beforeAll(async () => {
+  db = await startTestDb();
+  pool = db.openDb(4);
+}, 60_000);
+
+afterAll(async () => {
+  await db?.stop();
+});
+
+// The worker claims any business's due item, so one test's leftovers must not run in the next.
+beforeEach(async () => {
+  await db.admin`update platform.queue set state = 'done', done_at = now() where state <> 'done'`;
+});
+
+/** One app with its own fakes: every person of a test calls through it, and its queue runs. */
+function makeWorld() {
+  const documents: unknown[] = [];
+  const order: string[] = [];
+  const lines: string[] = [];
+  const email = createFakeEmailSender();
+  const storage = createFakeFileStorage();
+  const files = createFakeFileStorage();
+  const errors = createFakeErrorReporter();
+  /** Keeps each document; the bytes follow the document, as the real writer's do. */
+  const pdf = {
+    missing: 0,
+    async write(document: unknown) {
+      documents.push(structuredClone(document));
+      return {
+        bytes: new TextEncoder().encode(`%PDF-fake ${JSON.stringify(document)}`),
+        missing: pdf.missing,
+      };
+    },
+  };
+  /** Storage as it behaves: a saved file is a row in storage.objects. */
+  const writer = {
+    async put(input: Parameters<typeof files.put>[0]) {
+      await files.put(input);
+      order.push("put");
+      await db.admin`
+        insert into storage.objects (bucket_id, name) values (${input.bucket}, ${input.path})
+        on conflict (bucket_id, name) do nothing`;
+    },
+  };
+  const mail = {
+    async send(message: EmailMessage) {
+      order.push("email");
+      return email.send(message);
+    },
+  };
+  const logger = createLogger("debug", {}, (line) => lines.push(line));
+  const deps = {
+    db: pool,
+    pdf,
+    email: mail,
+    storage,
+    storageWriter: writer,
+    // On, so the emails show the business's logo.
+    logoReader: createFakeLogoReader(),
+    // The real store: the email limits count inside the send's own transaction.
+    rateLimits: createPostgresRateLimits({ db: pool, hmacSecret: "invoice-files-test-secret" }),
+    logger,
+    errorReporter: errors,
+  };
+  const app = db.app(deps);
+  const invoiceMails = () => email.sent.filter((m) => m.subject.startsWith("Invoice"));
+  const puts = () => files.calls.flatMap((c) => (c.op === "put" ? [c] : []));
+  return {
+    app,
+    deps,
+    documents,
+    order,
+    lines,
+    email,
+    storage,
+    files,
+    writer,
+    pdf,
+    errors,
+    logger,
+    invoiceMails,
+    puts,
+  };
+}
+type World = ReturnType<typeof makeWorld>;
+
+interface Person {
+  userId: string;
+  bearer: string;
+  app: ReturnType<TestDb["app"]>;
+}
+
+let phoneCount = 0;
+const nextPhone = () => `+1512557${String(1000 + phoneCount++).padStart(4, "0")}`;
+
+const call = (who: Person, method: string, path: string, body?: unknown, key?: string) =>
+  who.app.request(path, {
+    method,
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${who.bearer}`,
+      ...(key ? { "idempotency-key": key } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+async function person(world: World): Promise<Person> {
+  const userId = await db.signUp(nextPhone());
+  const { bearer } = await db.tokenFor(userId);
+  return { userId, bearer, app: world.app };
+}
+
+async function expectStatus(response: Response, status: number) {
+  expect(response.status, await response.clone().text()).toBe(status);
+  return response;
+}
+
+/** An owner and one tech (Ann) who joined by invite. The business has a phone and an address. */
+async function shop(world: World) {
+  const signedUp = await person(world);
+  const businessId = randomUUID();
+  await expectStatus(
+    await call(signedUp, "POST", "/v1/businesses", {
+      id: businessId,
+      name: "Lone Star Locks",
+      timeZone: "America/Chicago",
+      tradePack: "locksmith",
+    }),
+    201,
+  );
+  await db.admin`
+    update identity.businesses
+       set phone = '+15125550100', address_street = '100 Congress Ave', address_unit = 'Suite 5',
+           address_city = 'Austin', address_region = 'TX', address_postal_code = '78701',
+           address_country = 'US'
+     where id = ${businessId}`;
+  const owner = { ...signedUp, bearer: (await db.tokenFor(signedUp.userId)).bearer };
+
+  const tech = await person(world);
+  const [user] = await db.admin`select phone from auth.users where id = ${tech.userId}`;
+  const invite = await expectStatus(
+    await call(owner, "POST", "/v1/invites", { businessId, phone: `+${user?.phone}`, name: "Ann" }),
+    201,
+  );
+  const { token } = (await invite.json()) as { token: string };
+  await expectStatus(await call(tech, "POST", "/v1/invites/join", { token }), 200);
+  const ann = { ...tech, bearer: (await db.tokenFor(tech.userId)).bearer };
+  return { businessId, owner, ann, world };
+}
+type Shop = Awaited<ReturnType<typeof shop>>;
+
+async function newJob(s: Shop) {
+  const [type] = await db.admin`
+    select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
+  const customFields = Object.fromEntries(
+    ((type?.fields ?? []) as { key: string; type: string; required: boolean }[])
+      .filter((field) => field.required)
+      .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
+  );
+  const jobId = randomUUID();
+  await expectStatus(
+    await call(s.owner, "POST", "/v1/jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerName: "Carla Customer",
+      address: "1 Main St, Austin",
+      jobTypeId: type?.id,
+      urgent: true,
+      customFields,
+    }),
+    201,
+  );
+  await db.admin`
+    update customers.customers set email = 'carla@example.com'
+     where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  return jobId;
+}
+
+async function assign(s: Shop, jobId: string) {
+  await expectStatus(
+    await call(s.owner, "POST", `/v1/jobs/${jobId}/assign`, {
+      businessId: s.businessId,
+      techId: s.ann.userId,
+      allowOverlap: true,
+    }),
+    200,
+  );
+}
+
+async function cancelJob(s: Shop, jobId: string) {
+  const body = { businessId: s.businessId, reason: "Changed mind" };
+  await expectStatus(await call(s.owner, "POST", `/v1/jobs/${jobId}/cancel`, body), 200);
+}
+
+/** Ann works the job and closes it done in cash. */
+async function closeDone(s: Shop, jobId: string) {
+  const [job] = await db.admin`select tech_id from jobs.jobs where id = ${jobId}`;
+  if (!job?.tech_id) await assign(s, jobId);
+  for (const status of ["on_the_way", "arrived"]) {
+    await expectStatus(
+      await call(s.ann, "POST", `/v1/jobs/${jobId}/status`, { businessId: s.businessId, status }),
+      200,
+    );
+  }
+  const body = {
+    businessId: s.businessId,
+    result: "done",
+    amountCents: 9743,
+    parts: [],
+    paymentMethod: "cash",
+  };
+  await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
+  await s.world.app.outbox.deliverDue();
+}
+
+async function closeLongAgo(jobId: string) {
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`
+      update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
+       where id = ${jobId}`;
+  });
+}
+
+async function eraseCustomer(s: Shop, jobId: string) {
+  const [job] = await db.admin`select customer_id from jobs.jobs where id = ${jobId}`;
+  const body = { businessId: s.businessId };
+  await expectStatus(
+    await call(s.owner, "POST", `/v1/customers/${job?.customer_id}/erase`, body),
+    200,
+  );
+}
+
+async function answer(response: Response, status = 200): Promise<Invoice> {
+  await expectStatus(response, status);
+  return ((await response.json()) as { invoice: Invoice }).invoice;
+}
+
+async function refused(response: Response, status: number, code: string) {
+  await expectStatus(response, status);
+  expect(((await response.json()) as ApiError).error.code).toBe(code);
+}
+
+const rekey = [{ text: "Rekey cylinder", quantity: 2, unitCents: 4500 }];
+
+async function draft(s: Shop, body: object = {}, jobId?: string) {
+  const job = jobId ?? (await newJob(s));
+  const invoice = await answer(
+    await call(
+      s.owner,
+      "POST",
+      `/v1/jobs/${job}/invoices`,
+      { businessId: s.businessId, lines: rekey, taxBasisPoints: 825, ...body },
+      randomUUID(),
+    ),
+    201,
+  );
+  return { jobId: job, invoice };
+}
+const send = (s: Shop, who: Person, id: string, body: object = {}, key: string = randomUUID()) =>
+  call(who, "POST", `/v1/invoices/${id}/send`, { businessId: s.businessId, ...body }, key);
+const resend = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
+  call(who, "POST", `/v1/invoices/${id}/resend`, { businessId: s.businessId }, key);
+const link = (s: Shop, who: Person, id: string) =>
+  call(who, "GET", `/v1/invoices/${id}/pdf?businessId=${s.businessId}`);
+const revise = async (s: Shop, id: string) =>
+  answer(
+    await call(
+      s.owner,
+      "POST",
+      `/v1/invoices/${id}/revise`,
+      { businessId: s.businessId },
+      randomUUID(),
+    ),
+    201,
+  );
+const markPaid = async (s: Shop, id: string) =>
+  answer(
+    await call(
+      s.owner,
+      "POST",
+      `/v1/invoices/${id}/pay`,
+      { businessId: s.businessId, paymentMethod: "cash" },
+      randomUUID(),
+    ),
+  );
+
+async function sent(s: Shop, body: object = {}, sendBody: object = {}) {
+  const made = await draft(s, body);
+  const invoice = await answer(await send(s, s.owner, made.invoice.id, sendBody));
+  return { jobId: made.jobId, invoice };
+}
+
+interface Item {
+  id: string;
+  payload: { invoiceId: string; emailId: string; paid: boolean; logoId: string | null };
+  requested_by: string | null;
+  state: string;
+  tries: number;
+}
+
+const items = async (s: Shop) => [
+  ...(await db.admin<Item[]>`
+    select id, payload, requested_by, state, tries from platform.queue
+     where business_id = ${s.businessId} and kind = 'documents.email_invoice'
+     order by created_at, id`),
+];
+
+/** Runs every waiting invoice item now, a retry's wait skipped. */
+async function runQueue(world: World) {
+  await db.admin`
+    update platform.queue set run_at = now() - interval '1 second'
+     where state = 'waiting' and kind = 'documents.email_invoice'`;
+  await world.app.queue.runDue();
+}
+
+/** A sent invoice whose PDF is saved and whose email went out. */
+async function mailed(s: Shop, body: object = {}) {
+  const made = await sent(s, body);
+  await runQueue(s.world);
+  return made;
+}
+
+const pathOf = (s: Shop, invoiceId: string) => `${s.businessId}/${invoiceId}.pdf`;
+
+/** Every string and number in the document, whatever shape the builder gives it. */
+function words(value: unknown): string[] {
+  if (typeof value === "string" || typeof value === "number") return [String(value)];
+  if (value && typeof value === "object") return Object.values(value).flatMap(words);
+  return [];
+}
+const textOf = (document: unknown) => words(document).join("\n");
+
+const today = () =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date());
+
+/** What Storage RLS shows this person of the file. */
+async function policyShows(userId: string, path: string) {
+  return db.admin.begin(async (tx) => {
+    const claims = JSON.stringify({ sub: userId, role: "authenticated" });
+    await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+    await tx`set local role authenticated`;
+    const [row] = await tx`
+      select count(*)::int as n from storage.objects
+       where bucket_id = 'invoices' and name = ${path}`;
+    return row?.n as number;
+  });
+}
+
+async function mayRead(userId: string, path: string) {
+  return db.admin.begin(async (tx) => {
+    const claims = JSON.stringify({ sub: userId, role: "authenticated" });
+    await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+    await tx`set local role authenticated`;
+    const [row] = await tx`select documents.may_read_invoice('invoices', ${path}) as may`;
+    return row?.may as boolean;
+  });
+}
+
+describe("invoice PDF: the document", () => {
+  it('Given a sent invoice 1042 with "Rekey cylinder" 2 x 4500 and tax 825, when its document is made, then it shows the business\'s name, address and phone, "No. 1042", the issue date, the customer\'s name and job address, the line with 2, $45.00 and $90.00, the subtotal, "Tax 8.25%" and the total', async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await draft(s);
+    await db.admin`update documents.invoices set number = 1042 where id = ${invoice.id}`;
+    await answer(await send(s, s.owner, invoice.id));
+
+    await runQueue(world);
+
+    expect(world.documents).toHaveLength(1);
+    const parts = words(world.documents[0]);
+    const text = textOf(world.documents[0]);
+    for (const part of [
+      "Lone Star Locks",
+      "100 Congress Ave",
+      "Suite 5",
+      "Austin",
+      "TX",
+      "78701",
+      "No. 1042",
+      today(),
+      "Carla Customer",
+      "1 Main St, Austin",
+      "Rekey cylinder",
+      "$45.00",
+      "$90.00",
+      "Subtotal",
+      "Tax 8.25%",
+      "$97.43",
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(parts).toContain("2");
+    expect(text.replace(/\D/g, "")).toContain("5125550100");
+  });
+
+  it("Given an invoice with tax 0, no phone or no note, when its document is made, then that part is left out", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s, { note: "Gate code 9911" });
+    await runQueue(world);
+    await db.admin`update identity.businesses set phone = null where id = ${s.businessId}`;
+    await sent(s, { taxBasisPoints: 0 });
+
+    await runQueue(world);
+
+    expect(world.documents).toHaveLength(2);
+    const [full, bare] = world.documents.map(textOf);
+    expect(full).toContain("Gate code 9911");
+    expect(full).toContain("Tax 8.25%");
+    expect(full).toContain("Questions?");
+    expect(bare).toContain("Rekey cylinder");
+    for (const part of ["Gate code", "Tax", "Questions?", "5550100", "null", "undefined"]) {
+      expect(bare).not.toContain(part);
+    }
+  });
+
+  it('Given an invoice sent unpaid, when its document is made, then it says "Total due" and "Due on receipt"; one sent with cash says "Paid", the date and "Cash"', async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    await runQueue(world);
+    await sent(s, {}, { paymentMethod: "cash" });
+
+    await runQueue(world);
+
+    expect(world.documents).toHaveLength(2);
+    const [unpaid, paid] = world.documents.map(textOf);
+    expect(unpaid).toContain("Total due");
+    expect(unpaid).toContain("Due on receipt");
+    expect(paid).toContain(`Paid ${today()}`);
+    expect(paid).toContain("Cash");
+    expect(paid).not.toContain("Total due");
+    expect(paid).not.toContain("Due on receipt");
+  });
+
+  it("Given an invoice marked paid after it was sent, when its document is made again, then it equals the first one", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+    await db.admin`
+      update platform.queue set state = 'waiting', done_at = null
+       where id = ${(await items(s))[0]?.id ?? null}`;
+
+    await runQueue(world);
+
+    expect(world.documents).toHaveLength(2);
+    expect(world.documents[1]).toEqual(world.documents[0]);
+  });
+
+  it("Given a sent invoice, when its document is made, then it holds no customer email or phone", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId } = await mailed(s);
+
+    const [customer] = await db.admin<{ phone: string }[]>`
+      select c.phone from customers.customers c join jobs.jobs j on j.customer_id = c.id
+       where j.id = ${jobId}`;
+
+    expect(world.documents).toHaveLength(1);
+    const text = textOf(world.documents[0]);
+    expect(text).toContain("Carla Customer");
+    expect(text).not.toContain("carla@example.com");
+    expect(text.replace(/\D/g, "")).not.toContain((customer?.phone ?? "").replace("+1", ""));
+  });
+
+  it("Given a name with characters the PDF has no letters for, when the item runs, then the log holds the count and never the text", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s, { note: "שלום" });
+    world.pdf.missing = 4;
+
+    await runQueue(world);
+
+    expect(world.lines.map((line) => JSON.parse(line).missing)).toContain(4);
+    expect(world.lines.join("\n")).not.toContain("שלום");
+  });
+
+  it("Given a document that gives a file over 1 MB, when it is built, then the writer throws and nothing is saved", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    world.pdf.write = async () => {
+      throw new Error("the PDF is over 1 MB");
+    };
+
+    await runQueue(world);
+
+    expect(await items(s)).toMatchObject([{ state: "waiting", tries: 1 }]);
+    expect(world.puts()).toEqual([]);
+    expect(world.invoiceMails()).toEqual([]);
+  });
+});
+
+describe("invoice send, save and email", () => {
+  it("Given a send, when it comes again with the same Idempotency-Key, then no second item is queued", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await draft(s);
+    const key = randomUUID();
+
+    await answer(await send(s, s.owner, invoice.id, {}, key));
+    await answer(await send(s, s.owner, invoice.id, {}, key));
+
+    expect(await items(s)).toHaveLength(1);
+  });
+
+  it("Given the queued item, when it runs, then the PDF is saved at `<business_id>/<invoice_id>.pdf` in `invoices` and then one email goes to the frozen sent_to with that same file attached as invoice-1042.pdf", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await draft(s);
+    await db.admin`update documents.invoices set number = 1042 where id = ${invoice.id}`;
+    await answer(await send(s, s.owner, invoice.id));
+    await db.admin`
+      update customers.customers set email = 'new@example.com'
+       where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+
+    await runQueue(world);
+
+    expect(world.order).toEqual(["put", "email"]);
+    const [put] = world.puts();
+    expect(put).toMatchObject({
+      bucket: "invoices",
+      path: pathOf(s, invoice.id),
+      mimeType: "application/pdf",
+    });
+    const [email] = world.invoiceMails();
+    expect(email?.to).toBe("carla@example.com");
+    expect(email?.attachments).toEqual([
+      { fileName: "invoice-1042.pdf", bytes: put?.bytes, mimeType: "application/pdf" },
+    ]);
+    expect(await items(s)).toMatchObject([{ state: "done" }]);
+  });
+
+  it("Given an invoice email, when it is made, then it has the frozen business name as sender, the total, the frozen postal address, an unsubscribe link and the key invoice-<emailId>", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    await db.admin`
+      update identity.businesses set name = 'New Name Locks', address_street = '9 Oak St'
+       where id = ${s.businessId}`;
+
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(1);
+    const [email] = world.invoiceMails();
+    const [item] = await items(s);
+    expect(email?.senderName).toBe("Lone Star Locks");
+    expect(email?.subject).toBe("Invoice 1001 from Lone Star Locks");
+    for (const part of ["$97.43", "due on receipt", "PDF is attached", "100 Congress Ave"]) {
+      expect(email?.text).toContain(part);
+    }
+    expect(email?.text).not.toContain("9 Oak St");
+    expect(email?.unsubscribeUrl).toContain("/email/unsubscribe/");
+    expect(email?.idempotencyKey).toBe(`invoice-${item?.payload.emailId}`);
+  });
+
+  it("Given an unsubscribed address, when an invoice is sent, then it still gets the invoice", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await db.admin`select messaging.unsubscribe_email(${s.businessId}, 'carla@example.com')`;
+
+    await mailed(s);
+
+    expect(world.invoiceMails().map((m) => m.to)).toEqual(["carla@example.com"]);
+  });
+
+  it("Given Storage fails, when the item runs, then nothing is emailed and it throws, so the queue tries again", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    world.files.fail = "unavailable";
+
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toEqual([]);
+    expect(await items(s)).toMatchObject([{ state: "waiting", tries: 1 }]);
+    world.files.fail = undefined;
+    await runQueue(world);
+    expect(world.invoiceMails()).toHaveLength(1);
+  });
+
+  it("Given the email provider is unavailable, when the item runs twice, then both tries carry the same key, body and attachment", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    const tries: EmailMessage[] = [];
+    world.email.send = async (message) => {
+      tries.push(structuredClone(message));
+      throw new EmailSendFailed("unavailable", 503);
+    };
+
+    await runQueue(world);
+    await runQueue(world);
+
+    expect(tries).toHaveLength(2);
+    expect(tries[1]).toEqual(tries[0]);
+    expect(tries[0]?.attachments).toHaveLength(1);
+    expect(await items(s)).toMatchObject([{ state: "waiting", tries: 2 }]);
+  });
+
+  it("Given the invoice is marked paid between two tries, when the item runs again, then the email body is the same", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    const tries: EmailMessage[] = [];
+    world.email.send = async (message) => {
+      tries.push(structuredClone(message));
+      throw new EmailSendFailed("unavailable", 503);
+    };
+
+    await runQueue(world);
+    await markPaid(s, invoice.id);
+    await runQueue(world);
+
+    expect(tries).toHaveLength(2);
+    expect(tries[1]).toEqual(tries[0]);
+  });
+
+  it.each(["rejected", "not_allowed"] as const)(
+    "Given the provider rejects the email or refuses our key (%s), when the item runs, then it is logged and reported with ids only and not tried again",
+    async (reason) => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await sent(s);
+      world.email.send = async () => {
+        throw new EmailSendFailed(reason, 422);
+      };
+
+      await runQueue(world);
+
+      expect(await items(s)).toMatchObject([{ state: "done" }]);
+      expect(world.errors.captured).toHaveLength(1);
+      const reported = JSON.stringify(world.errors.captured[0]?.context);
+      expect(reported).toContain(invoice.id);
+      const logged = world.lines.filter((line) => line.includes(invoice.id)).join("\n");
+      expect(logged).toContain(reason);
+      for (const personal of ["carla@example.com", "Carla", "1 Main St"]) {
+        expect(`${reported}\n${logged}`).not.toContain(personal);
+      }
+    },
+  );
+
+  it("Given the item's signal is aborted after the save, when it runs, then nothing is emailed and it throws", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    const [item] = await items(s);
+    const controller = new AbortController();
+    let emails = 0;
+    const [handler] = documentsQueueHandlers(
+      createDocumentsModule({
+        db: pool,
+        outbox: { deliverDue: async () => undefined },
+        rateLimits: world.deps.rateLimits,
+      }),
+      {
+        pdf: world.pdf,
+        writer: {
+          put: async (input) => {
+            await world.writer.put(input);
+            controller.abort();
+          },
+        },
+        sendInvoiceEmail: async () => {
+          emails += 1;
+        },
+        logger: world.logger,
+        errorReporter: world.errors,
+      } as Parameters<typeof documentsQueueHandlers>[1],
+    );
+
+    const run = handler?.run(
+      {
+        id: item?.id ?? "",
+        businessId: s.businessId,
+        kind: "documents.email_invoice",
+        payload: item?.payload,
+        tries: 1,
+      },
+      { signal: controller.signal },
+    );
+
+    await expect(run).rejects.toThrow();
+    expect(world.puts().map((p) => p.path)).toEqual([pathOf(s, invoice.id)]);
+    expect(emails).toBe(0);
+  });
+
+  it("Given version 1 was replaced before its item ran, when it runs, then its PDF is saved and it is not emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice: first } = await sent(s);
+    const second = await revise(s, first.id);
+    await answer(await send(s, s.owner, second.id));
+
+    await runQueue(world);
+
+    expect(
+      world
+        .puts()
+        .map((p) => p.path)
+        .sort(),
+    ).toEqual([pathOf(s, first.id), pathOf(s, second.id)].sort());
+    const newest = (await items(s)).find((i) => i.payload.invoiceId === second.id);
+    expect(world.invoiceMails().map((m) => m.idempotencyKey)).toEqual([
+      `invoice-${newest?.payload.emailId}`,
+    ]);
+  });
+
+  it("Given the sender was removed from the business after the send, when the item runs, then the customer still gets the invoice", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    const { invoice } = await draft(s, {}, jobId);
+    await answer(await send(s, s.ann, invoice.id));
+    await db.admin`
+      update identity.memberships set active = false
+       where business_id = ${s.businessId} and user_id = ${s.ann.userId}`;
+
+    await runQueue(world);
+
+    expect(world.invoiceMails().map((m) => m.to)).toEqual(["carla@example.com"]);
+  });
+
+  it("Given the business changes or removes its logo between two tries, when the item runs again, then the email is the same; a later resend shows the logo of then", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const setLogo = async () => {
+      const id = randomUUID();
+      await db.admin`
+        update files.business_logos set status = 'replaced', ended_at = now()
+         where business_id = ${s.businessId} and status = 'ready'`;
+      await db.admin`
+        insert into files.business_logos (id, business_id, file_name, mime_type, size_bytes, status,
+                                          uploaded_by, ready_at)
+        values (${id}, ${s.businessId}, 'logo.png', 'image/png', 100, 'ready', ${s.owner.userId}, now())`;
+      return id;
+    };
+    const first = await setLogo();
+    const { invoice } = await sent(s);
+    const tries: EmailMessage[] = [];
+    world.email.send = async (message) => {
+      tries.push(structuredClone(message));
+      throw new EmailSendFailed("unavailable", 503);
+    };
+
+    await runQueue(world);
+    const second = await setLogo();
+    await runQueue(world);
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(tries.length).toBeGreaterThanOrEqual(3);
+    expect(tries[0]?.html).toContain("/logo/");
+    expect(tries[1]).toEqual(tries[0]);
+    expect((await items(s)).map((item) => item.payload.logoId)).toEqual([first, second]);
+    expect(tries.at(-1)?.html).toContain("/logo/");
+    expect(tries.at(-1)?.html).not.toBe(tries[0]?.html);
+  });
+
+  it("Given the business was closed before the item ran, when it runs, then no PDF is saved and nothing is emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${s.businessId}`;
+
+    await runQueue(world);
+
+    expect(world.puts()).toEqual([]);
+    expect(world.invoiceMails()).toEqual([]);
+    expect(await items(s)).toMatchObject([{ state: "done" }]);
+  });
+
+  it("Given an InvoiceSent event from before this shipped, when the outbox delivers it, then nothing is built or emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    // Before this shipped the send left the event and no queue item.
+    await db.admin`delete from platform.queue where business_id = ${s.businessId}`;
+
+    await world.app.outbox.deliverDue();
+    await runQueue(world);
+
+    expect(world.documents).toEqual([]);
+    expect(world.invoiceMails()).toEqual([]);
+  });
+
+  it("Given an item runs, when it logs, then the log holds ids and reasons and never an address, name, path or text", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s, { note: "Gate code 9911" });
+    world.files.fail = "unavailable";
+    await runQueue(world);
+    world.files.fail = undefined;
+
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(1);
+    const logged = world.lines.filter((line) => line.includes(invoice.id)).join("\n");
+    expect(logged).not.toBe("");
+    for (const personal of [
+      "carla@example.com",
+      "Carla",
+      "1 Main St",
+      "Congress",
+      "Lone Star",
+      "Rekey",
+      "Gate code",
+      ".pdf",
+    ]) {
+      expect(world.lines.join("\n")).not.toContain(personal);
+    }
+  });
+});
+
+describe("receipt or invoice", () => {
+  /** Closes the job and answers whether a receipt email went out. */
+  async function receiptsAfterClose(s: Shop, jobId: string) {
+    const before = s.world.email.sent.filter((m) => m.subject.startsWith("Your receipt")).length;
+    await closeDone(s, jobId);
+    return s.world.email.sent.filter((m) => m.subject.startsWith("Your receipt")).length - before;
+  }
+  const skippedAsInvoiced = (world: World) =>
+    world.lines
+      .map((line) => JSON.parse(line))
+      .filter((e) => e.message === "receipt email skipped" && e.reason === "invoiced").length;
+
+  it("Given a job with an emailed sent or paid invoice, when it is closed, then no receipt email goes out, reason invoiced", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const unpaid = await mailed(s);
+    const paid = await sent(s, {}, { paymentMethod: "cash" });
+
+    const receipts = [
+      await receiptsAfterClose(s, unpaid.jobId),
+      await receiptsAfterClose(s, paid.jobId),
+    ];
+
+    expect(receipts).toEqual([0, 0]);
+    expect(skippedAsInvoiced(world)).toBe(2);
+  });
+
+  it("Given a job with no invoice, or only a draft, when it is closed, then the receipt goes out as today", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const bare = await newJob(s);
+    const drafted = await draft(s);
+
+    const receipts = [
+      await receiptsAfterClose(s, bare),
+      await receiptsAfterClose(s, drafted.jobId),
+    ];
+
+    expect(receipts).toEqual([1, 1]);
+  });
+
+  it("Given a job whose invoice was sent before this shipped, when it is closed, then the receipt goes out", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await sent(s);
+    await beforeShipped(s, invoice.id);
+
+    expect(await receiptsAfterClose(s, jobId)).toBe(1);
+  });
+
+  it("Given a closed job whose receipt went out, when an invoice is sent, then the invoice is emailed too", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    const receipts = await receiptsAfterClose(s, jobId);
+    const { invoice } = await draft(s, {}, jobId);
+    await answer(await send(s, s.owner, invoice.id));
+
+    await runQueue(world);
+
+    expect(receipts).toBe(1);
+    expect(world.invoiceMails()).toHaveLength(1);
+  });
+
+  it("Given another business's job with an invoice, when this business's job closes, then its receipt is not affected", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const other = await shop(world);
+    const theirs = await mailed(other);
+    const jobId = await newJob(s);
+
+    const receipts = [
+      await receiptsAfterClose(s, jobId),
+      await receiptsAfterClose(other, theirs.jobId),
+    ];
+
+    expect(receipts).toEqual([1, 0]);
+  });
+});
+
+/** The invoice as the earlier version of the send left it: no item, no new columns. */
+async function beforeShipped(s: Shop, invoiceId: string) {
+  await db.admin`delete from platform.queue where business_id = ${s.businessId}`;
+  const columns = await db.admin`
+    select 1 from information_schema.columns
+     where table_schema = 'documents' and table_name = 'invoices' and column_name = 'email_asked_at'`;
+  if (columns.length === 0) return;
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`
+      update documents.invoices set email_asked_at = null, issued_on = null where id = ${invoiceId}`;
+  });
+}
+
+describe("invoice resend", () => {
+  it("Given a sent or paid invoice, when it is resent, then it answers 200 with the invoice, and one more email goes to the same address with a new key and the same PDF", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const unpaid = (await mailed(s)).invoice;
+    const paid = (await sent(s, {}, { paymentMethod: "cash" })).invoice;
+    await runQueue(world);
+
+    for (const invoice of [unpaid, paid]) {
+      const before = world.invoiceMails().filter((m) => m.subject.includes(`${invoice.number}`));
+
+      const resent = await answer(await resend(s, s.owner, invoice.id));
+      await runQueue(world);
+
+      const after = world.invoiceMails().filter((m) => m.subject.includes(`${invoice.number}`));
+      expect(resent).toMatchObject({ id: invoice.id, status: invoice.status });
+      expect(after).toHaveLength(before.length + 1);
+      const [first, again] = [after[0], after.at(-1)];
+      expect(again?.to).toBe("carla@example.com");
+      expect(again?.idempotencyKey).not.toBe(first?.idempotencyKey);
+      expect(again?.attachments).toEqual(first?.attachments);
+    }
+  });
+
+  it("Given a resend, when it comes again with the same Idempotency-Key, then it answers the invoice as it is now and queues nothing; with another body it answers 409 idempotency_key_reused", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    const other = (await mailed(s)).invoice;
+    const key = randomUUID();
+    await answer(await resend(s, s.owner, invoice.id, key));
+    const queued = (await items(s)).length;
+    await markPaid(s, invoice.id);
+
+    const repeat = await resend(s, s.owner, invoice.id, key);
+    const reused = await resend(s, s.owner, other.id, key);
+
+    expect((await answer(repeat)).status).toBe("paid");
+    await refused(reused, 409, "idempotency_key_reused");
+    expect(await items(s)).toHaveLength(queued);
+  });
+
+  it("Given an invoice marked paid after the send, when it is resent, then the email says it is marked paid and that the PDF is as it was sent", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(2);
+    const [first, again] = world.invoiceMails();
+    for (const body of [again?.text, again?.html]) {
+      expect(body).toContain("The invoice as sent is attached. It is marked paid. Thank you.");
+      expect(body).not.toContain("due on receipt");
+      expect(body).not.toContain("$97.43 paid");
+    }
+    expect(again?.attachments).toEqual(first?.attachments);
+  });
+
+  it("Given an invoice that went out paid, when it is emailed or resent, then the email says it is paid, as its PDF does", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await answer(await resend(s, s.owner, invoice.id));
+
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(2);
+    for (const mail of world.invoiceMails()) {
+      expect(mail.text).toContain("$97.43 paid. Thank you.");
+      expect(mail.text).not.toContain("marked paid");
+    }
+  });
+
+  it("Given a draft, when it is resent, then it answers 409 invoice_draft; a replaced version answers 409 invoice_replaced", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const drafted = (await draft(s)).invoice;
+    const { invoice: first } = await sent(s);
+    const second = await revise(s, first.id);
+    await answer(await send(s, s.owner, second.id));
+
+    await refused(await resend(s, s.owner, drafted.id), 409, "invoice_draft");
+    await refused(await resend(s, s.owner, first.id), 409, "invoice_replaced");
+  });
+
+  it("Given a sent version 1 with a version 2 draft, or a canceled job, when the sent version is resent, then it works", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice: first } = await mailed(s);
+    await revise(s, first.id);
+    const canceled = await mailed(s);
+    await cancelJob(s, canceled.jobId);
+
+    await answer(await resend(s, s.owner, first.id));
+    await answer(await resend(s, s.owner, canceled.invoice.id));
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(4);
+  });
+
+  it("Given an invoice sent before this shipped, when it is resent, then its PDF is made and it is emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    await beforeShipped(s, invoice.id);
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(world.puts().map((p) => p.path)).toEqual([pathOf(s, invoice.id)]);
+    expect(world.invoiceMails()).toHaveLength(1);
+  });
+});
+
+describe("invoice email limits", () => {
+  const tooMany = async (response: Response) => {
+    await refused(response.clone(), 429, "rate_limited");
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+  };
+
+  it("Given 5 emails of one job's invoice in an hour, when it is resent again, then it answers 429 rate_limited with Retry-After and queues nothing", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+
+    await tooMany(await resend(s, s.owner, invoice.id));
+
+    expect(await items(s)).toHaveLength(5);
+  });
+
+  it("Given 5 emails of one job made by revise and send, when the next version is sent or the last one resent, by the owner or the tech, then it answers 429, the version stays a draft and nothing is queued", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    let { invoice } = await draft(s, {}, jobId);
+    await answer(await send(s, s.owner, invoice.id));
+    for (let n = 0; n < 4; n++) {
+      invoice = await revise(s, invoice.id);
+      await answer(await send(s, s.owner, invoice.id));
+    }
+    const next = await revise(s, invoice.id);
+
+    await tooMany(await send(s, s.owner, next.id));
+    await tooMany(await send(s, s.ann, next.id));
+    await tooMany(await resend(s, s.owner, invoice.id));
+
+    expect(await items(s)).toHaveLength(5);
+    const rows = await db.admin`
+      select status from documents.invoices where id in (${invoice.id}, ${next.id}) order by version`;
+    expect(rows.map((row) => row.status)).toEqual(["sent", "draft"]);
+  });
+
+  it("Given 30 invoice emails asked for by one person in an hour, when they send or resend one more, then it answers 429 and queues nothing; another person still can", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    const waiting = (await draft(s, {}, jobId)).invoice;
+    const early = (await sent(s)).invoice;
+    for (let job = 0; job < 5; job++) {
+      const { invoice } = await sent(s);
+      for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+    }
+    for (let n = 0; n < 4; n++) await answer(await send(s, s.owner, (await draft(s)).invoice.id));
+    expect(await items(s)).toHaveLength(30);
+
+    await tooMany(await send(s, s.owner, waiting.id));
+    await tooMany(await resend(s, s.owner, early.id));
+
+    expect(await items(s)).toHaveLength(30);
+    await answer(await send(s, s.ann, waiting.id));
+  });
+
+  it("Given a send and a resend, when each comes again with the same Idempotency-Key, also at once, then the repeats count nothing, and they still answer 200 when the limit is full", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await draft(s);
+    const [sendKey, resendKey] = [randomUUID(), randomUUID()];
+    const atOnce = (ask: () => ReturnType<typeof call>) =>
+      Promise.all(Array.from({ length: 8 }, () => ask()));
+
+    for (const got of await atOnce(() => send(s, s.owner, invoice.id, {}, sendKey)))
+      await answer(got);
+    for (const got of await atOnce(() => resend(s, s.owner, invoice.id, resendKey)))
+      await answer(got);
+    for (let n = 0; n < 3; n++) await answer(await resend(s, s.owner, invoice.id));
+
+    await tooMany(await resend(s, s.owner, invoice.id));
+    await answer(await send(s, s.owner, invoice.id, {}, sendKey));
+    await answer(await resend(s, s.owner, invoice.id, resendKey));
+    expect(await items(s)).toHaveLength(5);
+  });
+
+  it("Given a send or resend that is refused, when it is asked for many times, then it counts nothing", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    for (let n = 0; n < 6; n++)
+      await refused(await send(s, s.owner, invoice.id), 409, "invoice_frozen");
+    const next = await revise(s, invoice.id);
+    for (let n = 0; n < 6; n++)
+      await refused(await resend(s, s.owner, next.id), 409, "invoice_draft");
+
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+
+    expect(await items(s)).toHaveLength(5);
+  });
+
+  it("Given a key whose send was refused by the limit, when it comes again after the hour, then it sends", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+    const next = await revise(s, invoice.id);
+    const key = randomUUID();
+    await tooMany(await send(s, s.owner, next.id, {}, key));
+    await db.admin`
+      update platform.rate_limit_counters set started_at = now() - interval '2 hours',
+             ends_at = now() - interval '1 hour'
+       where name like 'invoice_email%'`;
+
+    await answer(await send(s, s.owner, next.id, {}, key));
+
+    expect(await items(s)).toHaveLength(6);
+  });
+});
+
+describe("invoice download", () => {
+  const url = async (response: Response) => {
+    await expectStatus(response, 200);
+    return (await response.json()) as { url: string; expiresAt: string };
+  };
+
+  it("Given a sent invoice with its PDF saved, when its link is asked for, then it answers a url signed with the caller's own token that ends in 60 seconds", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+
+    const got = await url(await link(s, s.owner, invoice.id));
+
+    expect(world.storage.calls).toEqual([
+      {
+        op: "signRead",
+        bucket: "invoices",
+        path: pathOf(s, invoice.id),
+        accessToken: s.owner.bearer,
+        seconds: 60,
+      },
+    ]);
+    expect(got.url).toContain(pathOf(s, invoice.id));
+    const seconds = (Date.parse(got.expiresAt) - Date.now()) / 1000;
+    expect(seconds).toBeGreaterThan(50);
+    expect(seconds).toBeLessThanOrEqual(61);
+  });
+
+  it("Given a replaced version with its PDF saved, when its link is asked for, then it works", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice: first } = await mailed(s);
+    const second = await revise(s, first.id);
+    await answer(await send(s, s.owner, second.id));
+
+    const got = await url(await link(s, s.owner, first.id));
+
+    expect(got.url).toContain(pathOf(s, first.id));
+  });
+
+  it("Given a draft, when its link is asked for, then it answers 409 invoice_draft; a sent one with no file yet answers 409 pdf_not_ready", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const drafted = (await draft(s)).invoice;
+    const waiting = (await sent(s)).invoice;
+
+    await refused(await link(s, s.owner, drafted.id), 409, "invoice_draft");
+    await refused(await link(s, s.owner, waiting.id), 409, "pdf_not_ready");
+    expect(world.storage.calls).toEqual([]);
+  });
+
+  it("Given Storage refuses the link, when it is asked for, then it answers 404; unreachable answers 503 storage_unavailable; neither logs the url, path or token", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    const from = world.lines.length;
+
+    world.storage.fail = "refused";
+    await refused(await link(s, s.owner, invoice.id), 404, "not_found");
+    world.storage.fail = "unavailable";
+    await refused(await link(s, s.owner, invoice.id), 503, "storage_unavailable");
+
+    expect(world.storage.calls).toHaveLength(2);
+    const logged = world.lines.slice(from).join("\n");
+    for (const secret of [`${invoice.id}.pdf`, s.owner.bearer, "token=", "storage.fake.invalid"]) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+});
+
+describe("invoice PDF: erase and cleanup", () => {
+  const silent = createLogger("fatal", {}, () => undefined);
+
+  /** The nightly item of one business; a removed file leaves storage.objects, as in Storage. */
+  async function cleanup(s: Shop) {
+    const removed: string[] = [];
+    const handler = createStorageCleanup({
+      db: pool,
+      remover: {
+        remove: async ({ bucket, paths }) => {
+          for (const path of paths) {
+            removed.push(`${bucket}/${path}`);
+            await db.admin`
+              delete from storage.objects where bucket_id = ${bucket} and name = ${path}`;
+          }
+        },
+      },
+      logger: silent,
+    });
+    await handler.run(
+      {
+        id: randomUUID(),
+        businessId: s.businessId,
+        kind: "files.clean_storage",
+        payload: {},
+        tries: 1,
+      },
+      { signal: new AbortController().signal },
+    );
+    return removed.sort();
+  }
+  const filesOf = (s: Shop, ...ids: string[]) =>
+    ids.map((id) => `invoices/${pathOf(s, id)}`).sort();
+
+  /** A sent invoice of a canceled job (an erase needs no open job), its PDF saved. */
+  async function erasable(s: Shop) {
+    const made = await mailed(s);
+    await cancelJob(s, made.jobId);
+    return made;
+  }
+
+  it("Given a customer erased before the item runs, when it runs, then no PDF is saved and nothing is emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId } = await sent(s);
+    await cancelJob(s, jobId);
+    await eraseCustomer(s, jobId);
+    expect(await items(s)).toHaveLength(1);
+
+    await runQueue(world);
+
+    expect(await items(s)).toMatchObject([{ state: "done" }]);
+    expect(world.puts()).toEqual([]);
+    expect(world.invoiceMails()).toEqual([]);
+  });
+
+  it("Given an erased customer, when their invoice is resent or its link is asked for, then it answers 404, and the Storage policy refuses the file", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await erasable(s);
+    const path = pathOf(s, invoice.id);
+    await expectStatus(await link(s, s.owner, invoice.id), 200);
+    expect(await policyShows(s.owner.userId, path)).toBe(1);
+
+    await eraseCustomer(s, jobId);
+
+    await refused(await resend(s, s.owner, invoice.id), 404, "not_found");
+    await refused(await link(s, s.owner, invoice.id), 404, "not_found");
+    expect(await policyShows(s.owner.userId, path)).toBe(0);
+  });
+
+  it("Given an erased customer's PDFs, when the nightly cleanup runs, then exactly those files are removed; a kept customer's PDF stays, however old", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const first = await erasable(s);
+    const kept = await mailed(s);
+    await db.admin`update storage.objects set created_at = now() - interval '900 days'`;
+    await eraseCustomer(s, first.jobId);
+
+    const removed = await cleanup(s);
+
+    expect(removed).toEqual(filesOf(s, first.invoice.id));
+    expect(await policyShows(s.owner.userId, pathOf(s, kept.invoice.id))).toBe(1);
+  });
+
+  it("Given a PDF saved after the erase, when the next cleanup runs, then it is removed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await sent(s);
+    await cancelJob(s, jobId);
+    await eraseCustomer(s, jobId);
+    expect(await cleanup(s)).toEqual([]);
+    await world.writer.put({
+      bucket: "invoices",
+      path: pathOf(s, invoice.id),
+      bytes: new Uint8Array([1]),
+      mimeType: "application/pdf",
+    });
+
+    expect(await cleanup(s)).toEqual(filesOf(s, invoice.id));
+  });
+
+  it("Given the cleanup ran, when it runs again, then those files are not removed again", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await erasable(s);
+    await eraseCustomer(s, jobId);
+
+    const first = await cleanup(s);
+    const second = await cleanup(s);
+
+    expect(first).toEqual(filesOf(s, invoice.id));
+    expect(second).toEqual([]);
+  });
+
+  it("Given platform.re_erase runs on a restored copy, when the next cleanup runs, then that customer's PDFs are removed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await erasable(s);
+    const [before] = await db.admin`
+      select c.id, c.phone from customers.customers c join jobs.jobs j on j.customer_id = c.id
+       where j.id = ${jobId}`;
+    await eraseCustomer(s, jobId);
+    // The restored copy has the values from before the erase; a restore runs no triggers.
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        update customers.customers
+           set phone = ${before?.phone}, name = 'Carla Customer', email = 'carla@example.com',
+               last_address = '1 Main St', deleted_at = null
+         where id = ${before?.id}`;
+      await tx`
+        update documents.invoices
+           set customer_name = 'Carla Customer', job_address = '1 Main St',
+               sent_to = 'carla@example.com'
+         where id = ${invoice.id}`;
+    });
+    expect(await cleanup(s)).toEqual([]);
+    await db.admin`select platform.re_erase()`;
+
+    expect(await cleanup(s)).toEqual(filesOf(s, invoice.id));
+  });
+});
+
+describe("invoice PDF: permissions", () => {
+  async function assigned(s: Shop) {
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    const { invoice } = await draft(s, { note: "Gate code 9911" }, jobId);
+    await answer(await send(s, s.owner, invoice.id));
+    await runQueue(s.world);
+    return { jobId, invoice };
+  }
+
+  it("Given a tech assigned to the job, when they resend or open the PDF, then it works and sentTo is null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await assigned(s);
+
+    const resent = await answer(await resend(s, s.ann, invoice.id));
+    await expectStatus(await link(s, s.ann, invoice.id), 200);
+
+    expect(resent.sentTo).toBeNull();
+    expect(await policyShows(s.ann.userId, pathOf(s, invoice.id))).toBe(1);
+  });
+
+  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech asks for the PDF link, then it answers 404 and the Storage policy refuses the file; the owner still gets it", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await assigned(s);
+    const path = pathOf(s, invoice.id);
+    await closeDone(s, jobId);
+    await expectStatus(await link(s, s.ann, invoice.id), 200);
+
+    await closeLongAgo(jobId);
+
+    await refused(await link(s, s.ann, invoice.id), 404, "not_found");
+    expect(await policyShows(s.ann.userId, path)).toBe(0);
+    await expectStatus(await link(s, s.owner, invoice.id), 200);
+    expect(await policyShows(s.owner.userId, path)).toBe(1);
+  });
+
+  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech resends its invoice, then it works and the answer has billTo, note and sentTo null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await assigned(s);
+    await closeDone(s, jobId);
+    await closeLongAgo(jobId);
+
+    const resent = await answer(await resend(s, s.ann, invoice.id));
+
+    expect(resent).toMatchObject({ billTo: null, note: null, sentTo: null });
+  });
+
+  it("Given a tech not assigned to the job, or an owner of business A with business B's invoice, when they resend or ask for the link, then they get 404, and the Storage policy refuses the file", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const other = await shop(world);
+    const { invoice } = await mailed(s);
+    const path = pathOf(s, invoice.id);
+    await expectStatus(await link(s, s.owner, invoice.id), 200);
+    const queued = (await items(s)).length;
+
+    for (const [who, businessId] of [
+      [s.ann, s.businessId],
+      [other.owner, other.businessId],
+      [other.owner, s.businessId],
+    ] as const) {
+      const as = { ...s, businessId };
+
+      await refused(await resend(as, who, invoice.id), 404, "not_found");
+      await refused(await link(as, who, invoice.id), 404, "not_found");
+      expect(await policyShows(who.userId, path)).toBe(0);
+    }
+    expect(await items(s)).toHaveLength(queued);
+  });
+
+  it("Given a person whose role lacks job.close, when they call either route, then they get 403 permission_denied, and the Storage policy answers false without an error", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await assigned(s);
+    const path = pathOf(s, invoice.id);
+    expect(await mayRead(s.ann.userId, path)).toBe(true);
+    await db.admin`
+      delete from identity.role_permissions p using identity.memberships m
+       where m.business_id = ${s.businessId} and m.user_id = ${s.ann.userId}
+         and p.role_id = m.role_id and p.permission_key = 'job.close'`;
+    const ann = { ...s.ann, bearer: (await db.tokenFor(s.ann.userId)).bearer };
+
+    await refused(await resend(s, ann, invoice.id), 403, "permission_denied");
+    await refused(await link(s, ann, invoice.id), 403, "permission_denied");
+    expect(await mayRead(ann.userId, path)).toBe(false);
+  });
+
+  it("Given a tech removed from the business after their token was issued, when they call either route, then they get 404", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await assigned(s);
+    await expectStatus(await link(s, s.ann, invoice.id), 200);
+    await db.admin`
+      update identity.memberships set active = false
+       where business_id = ${s.businessId} and user_id = ${s.ann.userId}`;
+
+    await refused(await resend(s, s.ann, invoice.id), 404, "not_found");
+    await refused(await link(s, s.ann, invoice.id), 404, "not_found");
+  });
+});

@@ -9,6 +9,7 @@ import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { errorTextWithoutId } from "../../../../platform/testing";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -21,6 +22,9 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const BUSY_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+
+/** Holds "1852" and "9500", as a random request id sometimes does. */
+const REQUEST_ID = "0193b6a0-7c00-4000-8000-000018529500";
 
 const callers: Record<string, Caller> = {
   olive: {
@@ -126,7 +130,7 @@ function setup(answer: Answer = "found", job: Partial<JobRow> = {}) {
   });
   const get = (jobId: string, businessId: string, token = "olive") =>
     app.request(`/v1/jobs/${jobId}/free-techs?businessId=${businessId}`, {
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, "x-request-id": REQUEST_ID },
     });
   return { get, db };
 }
@@ -388,7 +392,7 @@ describe("GET /v1/jobs/{jobId}/free-techs job header (B228)", () => {
     const response = await get(JOB, BUSINESS, "mike");
 
     expect(response.ok).toBe(false);
-    expect(await response.text()).not.toMatch(/1852|Jordan|9500/);
+    expect(await errorTextWithoutId(response, REQUEST_ID)).not.toMatch(/1852|Jordan|9500/);
     expect(db.calls).toHaveLength(0);
   });
 
@@ -398,7 +402,7 @@ describe("GET /v1/jobs/{jobId}/free-techs job header (B228)", () => {
     const response = await get(JOB, BUSINESS, "bob");
 
     expect(response.status).toBe(404);
-    expect(await response.text()).not.toMatch(/1852|Jordan|9500/);
+    expect(await errorTextWithoutId(response, REQUEST_ID)).not.toMatch(/1852|Jordan|9500/);
     expect(db.calls).toHaveLength(0);
   });
 });

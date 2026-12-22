@@ -1,5 +1,4 @@
-// Code boxes. Figma "Log in / Email code / Default" (L.4), new-log-in-without-phone-code.
-// Picture: design/mobile/new-log-in-without-phone-code/log-in-email-code-default.png
+// Code boxes: the next box is blue, a wrong code is red (design/v4/login).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { space } from "../tokens";
@@ -10,7 +9,7 @@ export default meta;
 
 export const States: StoryObj = {
   parameters: {
-    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8767",
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=362-4799",
   },
   render: () => (
     <View style={{ width: 400, padding: space.lg, gap: space.lg }}>

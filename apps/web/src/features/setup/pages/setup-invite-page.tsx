@@ -9,7 +9,7 @@ import { useSetupInvite } from "../hooks/use-setup-invite";
 export function SetupInvitePage() {
   const invite = useSetupInvite();
   return (
-    <AuthCard title={t("setUpInvite.title")} logoInCard>
+    <AuthCard title={t("setUpInvite.title")}>
       <p style={authStyles.subtitle}>{t("setUpInvite.subtitle")}</p>
       {invite.sent ? (
         <InviteLink

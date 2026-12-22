@@ -21,6 +21,10 @@ function type(input: HTMLInputElement, text: string) {
   });
 }
 
+// Text comes from a value, as with `t()`: lint refuses raw text outside a <Text>.
+const FORGOT = "Forgot?";
+const SHOW = "Show";
+
 describe("@jovi/ui Input", () => {
   it("Given an Input, then its label is above it and names it; given hideLabel, then the label is not drawn and still names it", () => {
     const view = mount(<Input label="Client name" />);
@@ -65,6 +69,29 @@ describe("@jovi/ui Input", () => {
     const input = field(view.host);
     expect(input.readOnly || input.disabled).toBe(true);
     expect(input.getAttribute("aria-disabled")).toBe("true");
+    view.done();
+  });
+
+  // B450, spec 2026-12-22-2330-log-in-v4.
+  it("Given hint, then it shows under the field and is read with it; with an error too, then the error replaces it", () => {
+    const view = mount(<Input label="Phone" hint="For your team to call you." />);
+    expect(textElement(view.host, "For your team to call you.")).toBeTruthy();
+    expect(field(view.host).dataset.hint).toBe("For your team to call you.");
+
+    view.show(<Input label="Phone" hint="For your team to call you." error="Too short" />);
+    expect(view.host.textContent).not.toContain("For your team");
+    expect(field(view.host).dataset.hint).toBe("Too short");
+    view.done();
+  });
+
+  it("Given labelEnd and end, then both show, and labelEnd stands on the label's row, never over the field", () => {
+    const view = mount(<Input label="Password" labelEnd={<b>{FORGOT}</b>} end={<i>{SHOW}</i>} />);
+    const forgot = textElement(view.host, FORGOT);
+
+    const order = field(view.host).compareDocumentPosition(forgot);
+
+    expect(order & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(view.host.textContent).toContain(SHOW);
     view.done();
   });
 });

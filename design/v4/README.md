@@ -16,6 +16,10 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules, frame ids and struc
 `ux-review/` has the approved Today, Job, Close, New job and Money screens. They win over the same
 screens in `screens-ledger.png`.
 
+`login/` has the approved log in, create account and reset screens, web and phone.
+
+`insights/` has the approved analytics screens for owners and techs, web and phone.
+
 `tech-accounts/` has the approved screens for techs: adding a job for an owner, and techs on the web.
 
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move

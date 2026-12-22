@@ -6,6 +6,7 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from ".
 export { ButtonLink, type ButtonLinkProps } from "./ButtonLink";
 export { Card, type CardProps } from "./Card";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
+export { CodeInput, type CodeInputProps } from "./CodeInput";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
@@ -25,6 +26,8 @@ export type {
 } from "./data-table-types";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
+export { FormNote, type FormNoteProps } from "./FormNote";
+export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
@@ -34,8 +37,11 @@ export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
 export { NavSheet, type NavSheetProps } from "./NavSheet";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
+export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
+export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { StatStrip, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { TextLink, type TextLinkProps } from "./TextLink";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";

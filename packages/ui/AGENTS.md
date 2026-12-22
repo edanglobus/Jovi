@@ -29,7 +29,7 @@ layout only, no `className` (`src/native-props.ts`).
 | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `Button`    | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)       |
 | `Badge`     | `tone`, `children` (a string)                                                                            |
-| `Input`     | `label`, `hideLabel?`, `icon?`, `error?`, `disabled?`, `TextInput` props                                 |
+| `Input`     | `label`, `hideLabel?`, `icon?`, `hint?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput` |
 | `Checkbox`  | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`  |
 | `Avatar`    | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)         |
 | `Segmented` | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic    |
@@ -37,6 +37,19 @@ layout only, no `className` (`src/native-props.ts`).
 | `GroupCard` | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                               |
 | `ListRow`   | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?` |
 
+Form pages (B450, `design/v4/login/phone-*.png`):
+
+| Name            | Props                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `WelcomePage`   | `logo`, `picture` (silent), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`          |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`         |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                               |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
+| `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
+| `FormNote`      | `tone?` error, `children` (a string)                                                               |
+| `Logo`          | `label`, `mark` (picture)                                                                          |
+
+- `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
 - `Animated.View` takes only `style`: Uniwind gives it classes on the web, not on the phone
@@ -70,7 +83,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                            |
 | `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                  |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `error?`                                                                           |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `end?`                      |
 | `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`            |
 | `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                        |
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?` |
@@ -89,6 +102,19 @@ Same names on the phone (B350, above). Each takes its native element's props too
 - Stories: `src/web/<Name>.stories.tsx`, title `Web/<Name>`; Storybook adds `@tailwindcss/vite`
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
+
+## Web form page (B449, `design/v4/login`)
+
+| Name            | Props                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px). Lays out any `<form>` inside |
+| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                        |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                             |
+| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                  |
+| `TextLink`      | `href` (a link) or `onClick` (a button), `align?`                                                   |
+| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
+
+- `Input`'s `labelEnd` comes after the field in the page, so Tab goes from the name to the password
 
 ## Web composites (B343, design v4 Jobs 303:1709)
 

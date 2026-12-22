@@ -1,10 +1,11 @@
 // Phone Input (design/v4/ux-review/phone-new-job.png): 48 high, radius 12, text 16. A label always
 // names it (hide it, never drop it).
 import { tokens } from "@jovi/tokens";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
 import type { IconName } from "../icons/names";
 import type { NativeProps } from "../native-props";
+import { useAnnounce } from "../use-announce";
 import { Icon } from "./Icon";
 
 export type InputProps = Omit<
@@ -16,14 +17,24 @@ export type InputProps = Omit<
   hideLabel?: boolean;
   /** Icon at the start, e.g. search. */
   icon?: IconName;
+  /** A short line under the field; an error takes its place. */
+  hint?: string;
+  /** Across from the label, e.g. a "Forgot password?" link. It goes under the label when large text leaves no room. */
+  labelEnd?: ReactNode;
+  /** Inside the field at the end, e.g. Show. */
+  end?: ReactNode;
   /** Error text under the field; the line turns red. */
   error?: string;
   disabled?: boolean;
+  /** Emails, phones and passwords read left to right in every language. */
+  ltr?: boolean;
   /** Layout only (margin, flex), on the whole field. */
   style?: StyleProp<ViewStyle>;
 };
 
 const { text, fg } = tokens.color.semantic;
+
+const LTR = { direction: "ltr" } as const;
 
 function lineOf(error: string | undefined, focused: boolean) {
   if (error) return "border-status-danger";
@@ -34,8 +45,12 @@ export function Input({
   label,
   hideLabel,
   icon,
+  hint,
+  labelEnd,
+  end,
   error,
   disabled = false,
+  ltr = false,
   style,
   accessibilityHint,
   onFocus,
@@ -43,17 +58,22 @@ export function Input({
   ...props
 }: InputProps) {
   const [focused, setFocused] = useState(false);
-  // React Native has no link from a field to its error, so the hint says it.
-  const hint = [accessibilityHint, error].filter(Boolean).join(". ");
+  useAnnounce(error);
+  // React Native has no link from a field to its line, so the spoken hint says it.
+  const spoken = [accessibilityHint, error ?? hint].filter(Boolean).join(". ");
   return (
     <View style={style} className="gap-1.5">
       {/* The field says its label itself. */}
       {hideLabel ? null : (
-        <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
-          {label}
-        </Text>
+        <View className="flex-row flex-wrap justify-between gap-x-4">
+          <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+            {label}
+          </Text>
+          {labelEnd}
+        </View>
       )}
       <View
+        style={ltr ? LTR : undefined}
         className={`min-h-12 flex-row rounded-card border bg-bg-surface ${lineOf(error, focused)} ${disabled ? "opacity-50" : "opacity-100"}`}
       >
         {icon ? (
@@ -66,7 +86,7 @@ export function Input({
           {...props}
           aria-label={label}
           aria-disabled={disabled}
-          accessibilityHint={hint || undefined}
+          accessibilityHint={spoken || undefined}
           editable={!disabled}
           placeholderTextColor={text.quaternary}
           onFocus={(event) => {
@@ -79,12 +99,25 @@ export function Input({
           }}
           className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon ? "ps-2.5" : "ps-4"}`}
         />
+        {end !== undefined ? <View className="self-center pe-4">{end}</View> : null}
       </View>
-      {error ? (
-        <Text aria-live="polite" className="font-sans text-caption text-status-danger">
-          {error}
-        </Text>
-      ) : null}
+      <InputLine hint={hint} error={error} />
     </View>
   );
+}
+
+type InputLineProps = { [Key in "hint" | "error"]: string | undefined };
+
+/** The one line under a field: its error, else its hint. */
+function InputLine({ hint, error }: InputLineProps) {
+  if (error) {
+    return (
+      <Text role="alert" aria-live="polite" className="font-sans text-caption text-status-danger">
+        {error}
+      </Text>
+    );
+  }
+  return hint ? (
+    <Text className="font-sans text-caption font-[400] text-text-tertiary">{hint}</Text>
+  ) : null;
 }
