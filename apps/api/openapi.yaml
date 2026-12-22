@@ -10160,7 +10160,9 @@ paths:
                             - techName
                             - askedAt
                           additionalProperties: false
-                          description: A tech asked about their line of this job. Review. Only with balance.view_all
+                          description:
+                            A tech asked about their line of this job. Review. Only with balance.view_all and
+                            balance.view_own
                         - type: object
                           properties:
                             reason:
@@ -10199,7 +10201,7 @@ paths:
                             - jobs
                             - settledAt
                           additionalProperties: false
-                          description: Only on the settle-up day. Settle up. Only with balance.view_all
+                          description: Only on the settle-up day. Settle up. Only with balance.view_all and balance.view_own
                     description: Late, no tech, not closed, question, balance; the oldest first, balances by tech name
                   needsYouCount:
                     type: integer
@@ -10367,7 +10369,7 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
-                        description: Null without balance.view_all
+                        description: Null without both balance.view_all and balance.view_own
                     required:
                       - jobs
                       - done
