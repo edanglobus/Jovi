@@ -2,7 +2,8 @@
 
 Asked by Edan on 2026-12-22: "invite the first tech use SMS can we support couple of ways Email
 SMS, whatsup in the future? and make sure we have a section to invite tech from the app".
-Pictures: Figma page 08, section 392:6360.
+Screens approved by
+Edan the same day. Pictures: `design/v4/invite-tech/`, Figma page 08, section 392:6360.
 
 ## What changes
 
