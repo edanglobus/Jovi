@@ -105,7 +105,7 @@ export function createJobsModule(deps: {
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger), outbox: deps.outbox }),
-    correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db, deps.logger) }),
+    correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
     previewCorrection: previewCorrection({ previews: createCorrectionPreviewRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),

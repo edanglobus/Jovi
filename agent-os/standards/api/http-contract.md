@@ -90,13 +90,16 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - Routes that move money or must not run twice set `idempotent: true`. The caller sends a new
   `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
   `idempotency_key_required`. Keys are scoped by business and user (`platform.idempotency_keys`)
-- The repo runs the action inside `onceOnly` (`platform/idempotency.ts`) in the same `asCaller`
-  transaction: a repeat returns the first answer without running again, the same key with another
-  request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
-  throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16).
-  When the answer holds details the caller may lose the right to see, read the row again as the
-  caller on a repeat instead of the stored answer (`invoices.repo.ts`, B335): a repeat may then
-  answer newer data, or 404 once the access is gone
+- The repo claims the key in the action's own `asCaller` transaction (`platform/idempotency.ts`).
+  A repeat never runs the action again; the same key with another request (`requestHash` of route,
+  params and body) is 409 `idempotency_key_reused`. To refuse, throw inside the work: the rollback
+  drops the key too, so the caller can fix and retry (B16)
+- The answer holds details the caller may lose the right to see (a person, an address, a note,
+  money): use `onceAsCaller` (B407). A repeat runs `readAgain`, which reads the row as the caller
+  and takes only ids from the stored answer: it may answer newer data, 404 once the access is gone
+  or 403 without the action. A person who is not a member now gets 404. Refuse with
+  `throw new Refused(code)`
+- Else use `onceOnly`: a repeat returns the stored first answer
 
 ## Caching (B179)
 

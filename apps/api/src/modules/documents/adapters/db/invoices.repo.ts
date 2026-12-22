@@ -10,7 +10,7 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
+import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import {
   type InvoiceChanges,
   type InvoiceRefusal,
@@ -117,66 +117,40 @@ const changesJson = ({ lines, taxBasisPoints, note }: InvoiceChanges) =>
     note,
   });
 
-/** Thrown inside the transaction to roll it back, the key claim too. */
-class Refused extends Error {
-  constructor(readonly refusal: InvoiceRefusal) {
-    super(refusal);
-  }
-}
-
 /** Runs one invoice function; a refusal throws, so nothing it did (or the key) is kept. */
 async function run(query: Query, sql: string, params: unknown[]): Promise<Invoice> {
   const [row] = await query<{ answer: unknown }>(`select ${sql} as answer`, params);
   const answer = dbAnswer.parse(row?.answer);
   if ("invoice" in answer) return answer.invoice;
-  throw new Refused(answer.outcome);
-}
-
-const isRefusedByDb = (error: unknown) =>
-  typeof error === "object" && error !== null && "code" in error && error.code === "42501";
-
-async function toResult(work: Promise<Invoice>): InvoiceResult {
-  try {
-    return ok(await work);
-  } catch (error) {
-    if (error instanceof Refused) return err(error.refusal);
-    throw error;
-  }
+  throw new Refused<InvoiceRefusal>(answer.outcome);
 }
 
 export function createInvoicesRepo(db: Db): InvoicesRepo {
-  const call = (userId: string, sql: string, params: unknown[]) =>
-    toResult(db.asCaller(userId, (query) => run(query, sql, params)));
+  const call = async (userId: string, sql: string, params: unknown[]): InvoiceResult => {
+    try {
+      return ok(await db.asCaller(userId, (query) => run(query, sql, params)));
+    } catch (error) {
+      if (error instanceof Refused) return err(error.code as InvoiceRefusal);
+      throw error;
+    }
+  };
 
-  /** Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller, so a
-   * tech whose access ended does not get the customer's details from the first answer. */
-  const callOnce = (
+  /** Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller. */
+  const callOnce = async (
     userId: string,
     scope: { businessId: string } & OnceRequest,
     sql: string,
     params: unknown[],
-  ) =>
-    toResult(
-      db.asCaller(userId, async (query) => {
-        let claimed = false;
-        try {
-          const done = await onceOnly(query, scope, async () => {
-            claimed = true;
-            return { invoice: await run(query, sql, params) };
-          });
-          if (done.outcome === "reused") throw new Refused("idempotency_key_reused");
-          if (done.outcome === "first") return done.value.invoice;
-          claimed = true;
-          const { id } = storedAnswer.parse(done.answer).invoice;
-          return await run(query, "documents.invoice($1, $2)", [scope.businessId, id]);
-        } catch (error) {
-          // The key claim refuses (42501) only a caller who is not a member now, e.g. removed
-          // after their token was issued: that is not_found, like every other invoice call.
-          if (!claimed && isRefusedByDb(error)) throw new Refused("not_found");
-          throw error;
-        }
-      }),
-    );
+  ): InvoiceResult => {
+    const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
+      work: async (query) => ({ invoice: await run(query, sql, params) }),
+      readAgain: async (query, stored) => {
+        const { id } = storedAnswer.parse(stored).invoice;
+        return { invoice: await run(query, "documents.invoice($1, $2)", [scope.businessId, id]) };
+      },
+    });
+    return done.ok ? ok(done.value.value.invoice) : done;
+  };
 
   return {
     // $3::text::jsonb: the driver would send a bound string as one JSON string (learnings).

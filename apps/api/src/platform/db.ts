@@ -45,6 +45,10 @@ export const callerSetup = (userId: string, limits: DbLimits) =>
 /** Timers: empty claims, so auth.uid() is null; the same time limits as a caller. */
 export const systemSetup = (limits: DbLimits) => callSetup("", limits);
 
+/** True for the raw 42501 (inside a transaction, before it is mapped): the live rights said no. */
+export const isRefusedByDb = (error: unknown) =>
+  error instanceof postgres.PostgresError && error.code === "42501";
+
 /**
  * Postgres errors the caller caused. 57014 (statement timeout) and 55P03 (lock timeout) mean the
  * database was too busy: answer 503, retry-safe. 42501 means the database's live rights said no while the
@@ -53,7 +57,7 @@ export const systemSetup = (limits: DbLimits) => callSetup("", limits);
  */
 export function mapDbError(error: unknown): unknown {
   if (!(error instanceof postgres.PostgresError)) return error;
-  if (error.code === "42501") return permissionDenied(error);
+  if (isRefusedByDb(error)) return permissionDenied(error);
   if (error.code === "57014" || error.code === "55P03") return databaseBusy(error);
   return error;
 }

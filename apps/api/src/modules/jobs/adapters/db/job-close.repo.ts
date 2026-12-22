@@ -1,20 +1,19 @@
 // Postgres side of JobCloseRepo: jobs.close_view and jobs.close_job, with the idempotency key in
-// the same transaction (migration 20261214040000), then jobs.save_customer_email (B124).
-import {
-  closeResults,
-  closeSchema,
-  type JobClose,
-  jobSchema,
-  moneyParties,
-  paymentMethods,
-} from "@jovi/shared";
+// the same transaction (migration 20261214040000), then jobs.save_customer_email (B124). A repeat
+// reads the closed job again: jobs.closed_job (20261223050000).
+import { closeResults, type JobClose, moneyParties, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
+import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import type { Logger } from "../../../../platform/logger";
-import type { CloseOutcome, CloseRequest, CloseWrite, JobCloseRepo } from "../../application/ports";
+import type {
+  CloseAnswer,
+  CloseOutcome,
+  CloseRequest,
+  CloseWrite,
+  JobCloseRepo,
+} from "../../application/ports";
 import { jobRow, saveCustomerEmail } from "./jobs.repo";
-import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -96,9 +95,23 @@ const closedAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
-/** A stored answer is already in the API's shape. Keys live 24 hours, so a schema change that
- * adds a required field can break only retries from that window (see withJobNumber). */
-const storedAnswer = z.object({ job: jobSchema, close: closeSchema });
+/** What jobs.closed_job and jobs.corrected_job answer: a closed job as the caller may see it now. */
+const closedNowAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("found"), job: jobRow, close: closeRow }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+/** Reads a closed job again for a repeat; refuses when the caller may not see it now. */
+export async function readClosedAgain(
+  query: Query,
+  sql: "jobs.closed_job($1, $2)" | "jobs.corrected_job($1, $2)",
+  { businessId, jobId }: { businessId: string; jobId: string },
+) {
+  const [row] = await query<{ answer: unknown }>(`select ${sql} as answer`, [businessId, jobId]);
+  const now = closedNowAnswer.parse(row?.answer);
+  if (now.outcome === "not_found") throw new Refused(now.outcome);
+  return { job: now.job, close: now.close };
+}
 
 /** The money in the database's snake case, for jobs.close_job. */
 const moneyJson = (write: CloseWrite) =>
@@ -131,68 +144,41 @@ async function saveCloseEmail(
   await saveCustomerEmail(query, logger, request.businessId, request.jobId, request.customerEmail);
 }
 
-/** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
-class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal") {
-    super(outcome);
-  }
-}
-
 export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {
     close: async (userId, request, decide): Promise<CloseOutcome> => {
-      try {
-        const once = await db.asCaller(userId, async (query) => {
-          const done = await onceOnly(
-            query,
-            { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
-            async () => {
-              const [read] = await query<{ answer: unknown }>(
-                "select jobs.close_view($1, $2, $3) as answer",
-                [request.businessId, request.jobId, request.result],
-              );
-              const view = viewAnswer.parse(read?.answer);
-              if (view.outcome !== "ready") throw new Refused(view.outcome);
-              const write = decide(view.view);
-              const [saved] = await query<{ answer: unknown }>(
-                "select jobs.close_job($1, $2, $3, $4::text::jsonb, $5) as answer",
-                [
-                  request.businessId,
-                  request.jobId,
-                  write.result,
-                  moneyJson(write),
-                  write.result === "customer_canceled" ? write.cancelReason : null,
-                ],
-              );
-              const closed = closedAnswer.parse(saved?.answer);
-              if (closed.outcome !== "closed") throw new Refused(closed.outcome);
-              // Inside onceOnly, so a retry with the same key writes nothing again (B124).
-              await saveCloseEmail(query, logger, request, write);
-              return { job: closed.job, close: closed.close };
-            },
+      const once = await onceAsCaller<CloseAnswer, "illegal">(db, userId, request, {
+        work: async (query) => {
+          const [read] = await query<{ answer: unknown }>(
+            "select jobs.close_view($1, $2, $3) as answer",
+            [request.businessId, request.jobId, request.result],
           );
-          if (done.outcome !== "repeat") return done;
-          const answer = await withJobNumber(
-            query,
-            logger,
-            request.businessId,
-            request.key,
-            done.answer,
+          const view = viewAnswer.parse(read?.answer);
+          if (view.outcome !== "ready") throw new Refused(view.outcome);
+          const write = decide(view.view);
+          const [saved] = await query<{ answer: unknown }>(
+            "select jobs.close_job($1, $2, $3, $4::text::jsonb, $5) as answer",
+            [
+              request.businessId,
+              request.jobId,
+              write.result,
+              moneyJson(write),
+              write.result === "customer_canceled" ? write.cancelReason : null,
+            ],
           );
-          return { ...done, answer };
-        });
-        switch (once.outcome) {
-          case "first":
-            return { outcome: "closed", answer: once.value };
-          case "repeat":
-            return { outcome: "repeat", answer: storedAnswer.parse(once.answer) };
-          case "reused":
-            return { outcome: "reused" };
-        }
-      } catch (error) {
-        if (error instanceof Refused) return { outcome: error.outcome };
-        throw error;
+          const closed = closedAnswer.parse(saved?.answer);
+          if (closed.outcome !== "closed") throw new Refused(closed.outcome);
+          // Part of the once-only work, so a retry with the same key writes nothing again (B124).
+          await saveCloseEmail(query, logger, request, write);
+          return { job: closed.job, close: closed.close };
+        },
+        readAgain: (query) => readClosedAgain(query, "jobs.closed_job($1, $2)", request),
+      });
+      if (once.ok) {
+        const { first, value } = once.value;
+        return { outcome: first ? "closed" : "repeat", answer: value };
       }
+      return { outcome: once.error === "idempotency_key_reused" ? "reused" : once.error };
     },
   };
 }
