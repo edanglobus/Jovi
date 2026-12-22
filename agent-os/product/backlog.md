@@ -402,6 +402,7 @@ conflict). New rows go at the bottom of this table.
 | B389 | Tapping a push opens its job, and a push that arrives while the app is open is shown (v0-acceptance F17)                                                                                                        | F17, Mobile  | B359               | ready   |                                                                                    |
 | B390 | Web: clear the saved reads when the session ends, so the next person on the tab never sees the last person's name or lists (review of #640)                                                                     | Security     | B344               | ready   |                                                                                    |
 | B391 | Delete my account asks for a fresh emailed code: the API sends a code to the login email and refuses the delete without a right, unused one; same limits as the other email codes (Edan 2026-12-22, #623)       | Security     | B323, B132         | ready   | Before B324 ships                                                                  |
+| B392 | Phone app test before the pilot: opens the app on an Android emulator in CI, logs in as a tech and closes a job, on a local stack like B384 (Maestro, `apps/mobile/e2e`); on promotion PRs only                 | Mobile, CI   | B384               | ready   | Do before the pilot. Spec first                                                    |
 
 Rules for editing this file:
 
