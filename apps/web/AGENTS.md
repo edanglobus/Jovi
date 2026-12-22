@@ -14,7 +14,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
   committed `public/config.json` is for local `vite preview` only
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
-  the tab's token; a 401 for that token signs out; an answer that lands after the session ended is dropped as
+  the tab's token; a 401 for that token ends this tab's session only (never `endWebSession`, B394); an answer that lands after the session ended is dropped as
   `session_ended`; a step of a write outside `getApi()` (a file PUT) checks `getWebAuth().sessionRun` itself (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
@@ -22,7 +22,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
   code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
-  B118; the Vite dev server forwards that path to the API), the device id sent with each log in
+  B118; the Vite dev server forwards that path to the API). `session-owner.ts` (B396) alone says who is
+  signed in and writes the tab's session (`tab-session.ts`): each log in and end is a new run, and an
+  answer from another run is dropped. Never call `supabase.auth.signOut()` or write the session elsewhere.
+  `logOut()` ends the person of the press; a failure keeps them only if the browser may still remember
+  them (`jovi.web-session-left`). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
   (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account

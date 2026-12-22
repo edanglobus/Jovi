@@ -85,6 +85,8 @@ own backlog row, B393 (owner Log out button on the web).
 
 ## Out of scope, and what it costs until then
 
+Both rows below are done in `2026-12-22-2004-web-session-order` (B394, B396).
+
 Tabs that share a browser are backlog row B394: ignore another tab's events for a different person,
 and the server's log out checks whose cookie it ends.
 

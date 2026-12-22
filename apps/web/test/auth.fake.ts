@@ -6,6 +6,8 @@
 // - the API's password log in and reset routes (B134): `authAnswers`, `passwordCalls`
 // - sign up and business setup (B275): `auth.signUpCode`, `auth.signUp`, `setup`; a business
 //   made by POST /v1/businesses is in every token handed out after it, as the real API does
+// - `servers` (B394, B396): a cookie jar, sessions that die and answers that can be held, in place
+//   of the listed answers. `session-servers.fake.ts`; more than one tab: `tabs.fake.ts`
 import {
   type AuthClient,
   type AuthSession,
@@ -15,6 +17,7 @@ import {
   type PhoneE164,
 } from "@jovi/shared";
 import { vi } from "vitest";
+import type { SessionServers } from "./session-servers.fake";
 
 export const SUPABASE_URL = "https://abcdefgh.supabase.co";
 export const PUBLISHABLE_KEY = "sb_publishable_test";
@@ -171,6 +174,8 @@ export interface SetupAnswers {
 }
 
 interface BrowserOptions {
+  /** Answers Supabase Auth and the /auth/web-session routes itself; wins over the answers below. */
+  servers?: SessionServers;
   /** The password log in and reset routes (B134). */
   auth?: AuthAnswers;
   businesses?: BusinessActions;
@@ -425,8 +430,22 @@ function webSessionRoutes(answers: WebSessionAnswers, person: () => Person) {
   };
 }
 
-/** Stubs the browser globals. The same tab storage can be passed again to act as a reload. */
+const RealChannel = globalThis.BroadcastChannel;
+const openChannels: BroadcastChannel[] = [];
+class KeptChannel extends RealChannel {
+  constructor(name: string) {
+    super(name);
+    openChannels.push(this);
+  }
+}
+
+/**
+ * Stubs the browser globals. The same tab storage can be passed again to act as a reload. Each
+ * call is a new page: the last one is closed, so it hears no message and sends none (B394).
+ */
 export function stubBrowser(options: BrowserOptions = {}) {
+  for (const channel of openChannels.splice(0)) channel.close();
+  vi.stubGlobal("BroadcastChannel", KeptChannel);
   const tab = options.tab ?? memoryStorage();
   const local = memoryStorage();
   let issued = 0;
@@ -473,8 +492,7 @@ export function stubBrowser(options: BrowserOptions = {}) {
     if (path.startsWith(WEB_SESSION_PATH)) return webSession(path);
     throw new Error(`No network in tests: ${url}`);
   };
-  const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = String(input instanceof Request ? input.url : input);
+  const answerListed = async (url: string, init: RequestInit | undefined) => {
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/otp`)) return json(200, {});
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/logout`))
       return new Response(null, { status: 204 });
@@ -486,6 +504,11 @@ export function stubBrowser(options: BrowserOptions = {}) {
       return answer;
     }
     return otherAnswer(url, init);
+  };
+  const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const served = url.startsWith(API_URL) ? undefined : options.servers?.answer(url, init);
+    return served ?? answerListed(url, init);
   });
   vi.stubGlobal("sessionStorage", tab);
   vi.stubGlobal("localStorage", local);
