@@ -38,4 +38,46 @@ describe("sign out", () => {
     await expect(signOut()).rejects.toThrow("no network");
     expect(seen).toEqual(["wiped"]);
   });
+
+  // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup (removePushToken needs the session)
+  it("Given a before-sign-out step and a wipe step, when the person signs out, then the before step runs while the session is still signed in and the wipe after it", async () => {
+    const seen: string[] = [];
+    let signedIn = true;
+    const { signOut, onSignOut, onBeforeSignOut } = createSignOut({
+      signOut: async () => {
+        signedIn = false;
+        seen.push("signed out");
+      },
+    });
+    onSignOut(async () => {
+      seen.push(`wiped, signed in: ${signedIn}`);
+    });
+    onBeforeSignOut(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      seen.push(`before, signed in: ${signedIn}`);
+    });
+
+    await signOut();
+
+    expect(seen).toEqual(["before, signed in: true", "signed out", "wiped, signed in: false"]);
+  });
+
+  it("Given a before-sign-out step that fails, when the person signs out, then they are still signed out and the wipes still run", async () => {
+    const seen: string[] = [];
+    const { signOut, onSignOut, onBeforeSignOut } = createSignOut({
+      signOut: async () => {
+        seen.push("signed out");
+      },
+    });
+    onBeforeSignOut(async () => {
+      throw new Error("no network");
+    });
+    onSignOut(async () => {
+      seen.push("wiped");
+    });
+
+    await signOut();
+
+    expect(seen).toEqual(["signed out", "wiped"]);
+  });
 });

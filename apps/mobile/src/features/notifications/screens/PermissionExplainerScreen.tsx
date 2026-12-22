@@ -1,11 +1,12 @@
 // "Don't miss a job" (design 20:685): explains before the phone's ask. Only "Turn on
-// notifications" asks; both buttons close it.
+// notifications" asks; both buttons close it. A yes saves the push token at once (B359).
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { phonePermission } from "../hooks/use-phone-permission";
+import { pushSignUp } from "../hooks/use-push-sign-up";
 import { explainerAnswer } from "../permission";
 
 const points: { mark: string; title: TextKey; body: TextKey }[] = [
@@ -24,7 +25,7 @@ const points: { mark: string; title: TextKey; body: TextKey }[] = [
 export function PermissionExplainerScreen() {
   const router = useRouter();
   const answer = async (choice: "turn_on" | "not_now") => {
-    if (await explainerAnswer(choice, phonePermission)) router.back();
+    if (await explainerAnswer(choice, phonePermission, pushSignUp.signUp)) router.back();
   };
   return (
     <SafeAreaView style={styles.screen}>

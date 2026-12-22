@@ -1,5 +1,5 @@
-// The phone's notification permission behind a small port (B74). This build has no push
-// library, so the only adapter can't tell and never asks; B73 adds the expo-notifications one.
+// The phone's notification permission behind a small port (B74). The expo-notifications adapter
+// is in expo-push-device.ts (B359); a build without it can't tell and never asks.
 // Spec: agent-os/specs/2026-12-14-2140-notification-center
 import { t } from "../../i18n";
 
@@ -33,11 +33,15 @@ export function bannerFor(status: PermissionStatus): Banner | null {
   return null;
 }
 
-/** The explainer's two buttons: only "Turn on notifications" asks. Both close it (true). */
+/**
+ * The explainer's two buttons: only "Turn on notifications" asks. Both close it (true).
+ * onGranted runs when the phone says yes (B359: save the push token at once).
+ */
 export async function explainerAnswer(
   answer: "turn_on" | "not_now",
   phone: PhonePermission,
+  onGranted?: () => Promise<void>,
 ): Promise<boolean> {
-  if (answer === "turn_on") await phone.ask();
+  if (answer === "turn_on" && (await phone.ask()) === "granted") await onGranted?.();
   return true;
 }
