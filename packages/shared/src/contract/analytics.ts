@@ -375,7 +375,7 @@ export const ownerInsightsSchema = z.object({
       techId: z.uuid(),
       /** null: erased in this business. */
       name: z.string().nullable(),
-      /** The percent used when no job or job type percent is set; null once they left. */
+      /** Their own percent, also while turned off; null: none set, or they left (membership deleted). */
       techPercent: z.int().min(0).max(100).nullable(),
     })
     .nullable(),
@@ -418,22 +418,25 @@ export const ownerInsightsSchema = z.object({
     months: z
       .array(insightNumbersSchema.extend({ month: monthSchema }))
       .length(BREAKDOWN_TREND_MONTHS),
-    /** The one with the most kept (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs. */
+    /** The one with the most kept (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs or kept 0 or less. */
     bestMonth: monthSchema.nullable(),
   }),
   jobTypes: z.object({
-    title: z.discriminatedUnion("kind", [
-      /** "Lockouts bring the most. A safe opening keeps you 2.8 times more per job." */
-      z.object({
-        kind: z.literal("most_kept_and_best_per_job"),
-        mostKeptId: z.uuid(),
-        bestPerJobId: z.uuid(),
-        /** Its kept per job against mostKeptId's, in tenths (28 = 2.8 times), half up. */
-        timesTenths: z.int().min(11),
-      }),
-      z.object({ kind: z.literal("most_kept"), mostKeptId: z.uuid() }),
-      ...nothingToName,
-    ]),
+    /** null: no type kept more than 0, so none is the best. */
+    title: z
+      .discriminatedUnion("kind", [
+        /** "Lockouts bring the most. A safe opening keeps you 2.8 times more per job." */
+        z.object({
+          kind: z.literal("most_kept_and_best_per_job"),
+          mostKeptId: z.uuid(),
+          bestPerJobId: z.uuid(),
+          /** Its kept per job against mostKeptId's, in tenths (28 = 2.8 times), half up. */
+          timesTenths: z.int().min(11),
+        }),
+        z.object({ kind: z.literal("most_kept"), mostKeptId: z.uuid() }),
+        ...nothingToName,
+      ])
+      .nullable(),
     /** Up to 2 types with the most jobs: "Mostly lockouts and car keys". */
     mostDoneIds: z.array(z.uuid()).max(2),
     /** Most kept first, then name, then id. Versions of a renamed type are one row (B238). */
@@ -478,7 +481,10 @@ export const ownerInsightsSchema = z.object({
   /** Only for one tech, next to the others of this business; null for the whole business. */
   nextToTechs: z
     .object({
-      /** Averages over every tech with a done or canceled job; null with only this one. */
+      /**
+       * Averages over every tech with a done or canceled job, and always this one. null when
+       * fewer than two techs have such a job.
+       */
       team: z
         .object({
           techs: z.int().min(2),
@@ -583,10 +589,13 @@ export const ownerInsightsSchema = z.object({
     ),
   }),
   areas: z.object({
-    title: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("most_kept"), area: z.string(), keptCents: z.int() }),
-      ...nothingToName,
-    ]),
+    /** null: no named area kept more than 0, so none is the best. */
+    title: z
+      .discriminatedUnion("kind", [
+        z.object({ kind: z.literal("most_kept"), area: z.string(), keptCents: z.int() }),
+        ...nothingToName,
+      ])
+      .nullable(),
     /** Most kept first, then area A to Z; area null ("no area", as getMonthByArea) last. */
     rows: z.array(
       z.object({
@@ -640,7 +649,7 @@ export const ownerInsightsSchema = z.object({
       /** Sums over all of them, whatever the month. */
       chargedCents: z.int(),
       keptCents: z.int(),
-      /** The one job with the most kept, "A rekey kept you the most"; null on a tie or under 2. */
+      /** The one job with the most kept, "A rekey kept you the most"; null on a tie, under 2, or 0 or less. */
       mostKeptJobId: z.uuid().nullable(),
       /** Last closed first. No customer and no address. */
       jobs: z

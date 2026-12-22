@@ -64,4 +64,14 @@ describe("bestMarks", () => {
     expect(marks.flat()).not.toContain("kept");
     expect(marks[1]).toContain("canceled");
   });
+
+  it("given no tech who kept more than 0, then no one is marked as keeping the most", () => {
+    const marks = bestMarks([
+      { ...dani, keptCents: 0 },
+      { ...carlos, keptCents: -600 },
+    ]);
+
+    expect(marks.flat()).not.toContain("kept");
+    expect(marks[0]).toContain("canceled");
+  });
 });

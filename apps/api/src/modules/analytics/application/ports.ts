@@ -41,8 +41,8 @@ export interface OwnerSums {
   month: string;
   isRunning: boolean;
   throughDay: number;
-  /** The business's default tech percent. */
-  businessPercent: number;
+  /** The business's default tech percent; null: none set. */
+  businessPercent: number | null;
   /** null: the whole business. */
   tech: OwnerInsights["tech"];
   /** Only days with a closed job. */

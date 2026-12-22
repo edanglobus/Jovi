@@ -2,7 +2,7 @@
 // The database answers raw sums in any order (supabase/tests/owner_insights.sql decides them); the
 // API orders the rows, picks the titles and adds the booked jobs.
 // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
-import type { ApiError, OwnerInsights } from "@jovi/shared";
+import { type ApiError, DEFAULT_TECH_PERCENT, type OwnerInsights } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -248,6 +248,13 @@ describe("GET /v1/insights/owner: against the month before", () => {
     expect(body.keptByDay.before).toEqual([]);
   });
 
+  it("given a typed month before the year 1000, then the answer is not an error: years keep 4 digits", async () => {
+    const body = await read({ ...december, month: "1000-01", is_running: false, booked: [] });
+
+    expect(body.before).toMatchObject({ month: "0999-12", throughDay: 31 });
+    expect(body.busyHours.fromMonth).toBe("0999-11");
+  });
+
   it("given jobs only after the 22nd of the month before, then `before` has zeros and is not null", async () => {
     const body = await read({ ...december, before_days: december.before_days.slice(1) });
 
@@ -386,6 +393,17 @@ describe("GET /v1/insights/owner: the lists", () => {
     expect(leadSources.rows.map((row) => row.leadSource)).toEqual(["google", null]);
   });
 
+  it("given every job type and area kept 0 or less, then none is named: the titles are null", async () => {
+    const { jobTypes, areas } = await read({
+      ...december,
+      job_types: [jobType(LOCKOUT, "Lockout", 5, 1000, -600)],
+      areas: [{ area: "Austin", jobs_done: 5, charged_cents: 1000, kept_cents: -600 }],
+    });
+
+    expect([jobTypes.title, areas.title]).toEqual([null, null]);
+    expect([jobTypes.rows.length, areas.rows.length]).toEqual([1, 1]);
+  });
+
   it("given most jobs on Friday from 4 to 8 PM, then the title says so, and every block of the week is there", async () => {
     const { busyHours } = await read();
 
@@ -449,6 +467,17 @@ describe("GET /v1/insights/owner: expected", () => {
 
     expect(added).toBe(12000);
   });
+
+  it("given a business with no default percent, then a booked job with no tech uses the app's default, as at close", async () => {
+    const body = await read({
+      ...december,
+      business_percent: null,
+      booked: [booked(28, 20000)],
+    });
+
+    const kept = 20000 - (20000 * DEFAULT_TECH_PERCENT) / 100;
+    expect((body.expected?.keptCents ?? 0) - body.numbers.keptCents).toBe(kept);
+  });
 });
 
 describe("GET /v1/insights/owner: one tech", () => {
@@ -485,6 +514,25 @@ describe("GET /v1/insights/owner: one tech", () => {
     });
 
     expect(nextToTechs).not.toBeNull();
+    expect(nextToTechs?.team).toBeNull();
+  });
+
+  it("given a tech with no closed job next to two with some, then the team averages count them too", async () => {
+    const { nextToTechs } = await read({ ...daniDecember, days: [], techs: [techs[0], techs[2]] });
+
+    // 47 jobs and 3 canceled over 3 techs.
+    expect(nextToTechs?.team).toMatchObject({
+      techs: 3,
+      jobsDoneTenths: 157,
+      jobsCanceledTenths: 10,
+      jobs: "fewer",
+      bill: null,
+    });
+  });
+
+  it("given a tech with no closed job and only one other tech with some, then `team` is null", async () => {
+    const { nextToTechs } = await read({ ...daniDecember, days: [], techs: [techs[0]] });
+
     expect(nextToTechs?.team).toBeNull();
   });
 
@@ -578,6 +626,16 @@ describe("GET /v1/insights/owner: first jobs", () => {
 
     expect(tie.firstJobs).toMatchObject({ jobsDone: 2, mostKeptJobId: null });
     expect(one.firstJobs).toMatchObject({ jobsDone: 1, mostKeptJobId: null });
+  });
+
+  it("given first jobs that all kept 0 or less, then none kept the most", async () => {
+    const body = await read({
+      ...december,
+      jobs_ever: 2,
+      first_jobs: [firstJob(1, 0), firstJob(2, -600)],
+    });
+
+    expect(body.firstJobs?.mostKeptJobId).toBeNull();
   });
 
   it("given 10 jobs done ever, then `firstJobs` is null", async () => {

@@ -33,26 +33,29 @@ export function whereMoneyWentTitle(sums: {
   return keptBasisPoints > 0 ? { kind: "kept_share", keptBasisPoints } : { kind: "nothing_kept" };
 }
 
-/** The month with the most kept, the latest on a tie. Months come oldest first. */
+/** The month with the most kept, above 0; the latest on a tie. Months come oldest first. */
 export function bestMonth(
   months: readonly { month: string; jobsDone: number; keptCents: number }[],
 ): string | null {
   const top = topOf(months.toReversed(), (row) => row.keptCents);
-  return top && hasEnoughJobs(top) ? top.month : null;
+  return top && top.keptCents > 0 && hasEnoughJobs(top) ? top.month : null;
 }
 
 const keptPerJob = (row: { keptCents: number; jobsDone: number }) => row.keptCents / row.jobsDone;
 
-/** Rows: most kept first. The best per job is named only when it is clearly another type. */
+/**
+ * Rows: most kept first. null: no type kept more than 0. The best per job is named only when it is
+ * clearly another type.
+ */
 export function jobTypesTitle(
   rows: readonly { jobTypeId: string; jobsDone: number; keptCents: number }[],
 ): Title<OwnerInsights["jobTypes"]> {
   const mostKept = topOf(rows, (row) => row.keptCents);
   if (!mostKept) return NO_JOBS;
+  if (mostKept.keptCents <= 0) return null;
   if (!hasEnoughJobs(mostKept)) return NOT_ENOUGH_JOBS;
   const bestPerJob = topOf(rows.filter(hasEnoughJobs), keptPerJob) ?? mostKept;
-  const timesTenths =
-    mostKept.keptCents > 0 ? Math.round((keptPerJob(bestPerJob) * 10) / keptPerJob(mostKept)) : 0;
+  const timesTenths = Math.round((keptPerJob(bestPerJob) * 10) / keptPerJob(mostKept));
   // Under 1.1 times is the same money to a reader. The most kept type itself is exactly 1.0.
   if (timesTenths < 11) return { kind: "most_kept", mostKeptId: mostKept.jobTypeId };
   return {
@@ -151,12 +154,14 @@ export function busiestTime(blocks: readonly BusyBlock[]): Title<OwnerInsights["
     : NOT_ENOUGH_JOBS;
 }
 
+/** null: no named area kept more than 0. */
 export function areasTitle(
   rows: readonly { area: string | null; jobsDone: number; keptCents: number }[],
 ): Title<OwnerInsights["areas"]> {
   if (rows.length === 0) return NO_JOBS;
   const named = rows.flatMap((row) => (row.area === null ? [] : [{ ...row, area: row.area }]));
   const top = topOf(named, (row) => row.keptCents);
+  if (top && top.keptCents <= 0) return null;
   return top && hasEnoughJobs(top)
     ? { kind: "most_kept", area: top.area, keptCents: top.keptCents }
     : NOT_ENOUGH_JOBS;

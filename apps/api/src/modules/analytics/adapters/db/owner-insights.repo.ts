@@ -24,7 +24,7 @@ const sumsAnswer = z.object({
   month: z.string(),
   isRunning: z.boolean(),
   throughDay: z.int(),
-  businessPercent: z.int(),
+  businessPercent: z.int().nullable(),
   tech: ownerInsightsSchema.shape.tech,
   days: z.array(daySums),
   beforeDays: z.array(daySums),

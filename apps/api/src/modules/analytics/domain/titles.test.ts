@@ -54,6 +54,15 @@ describe("bestMonth", () => {
 
     expect(best).toBeNull();
   });
+
+  it("given no month that kept more than 0, then there is no best month", () => {
+    const best = bestMonth([
+      { month: "2026-11", jobsDone: 5, keptCents: -900 },
+      { month: "2026-12", jobsDone: 5, keptCents: 0 },
+    ]);
+
+    expect(best).toBeNull();
+  });
 });
 
 describe("jobTypesTitle", () => {
@@ -103,6 +112,15 @@ describe("jobTypesTitle", () => {
     const title = jobTypesTitle([lockouts, rekey]);
 
     expect(title).toEqual({ kind: "most_kept", mostKeptId: LOCKOUT });
+  });
+
+  it.each([0, -600])("given no type that kept more than 0 (%i), then there is no title", (top) => {
+    const title = jobTypesTitle([
+      { ...lockouts, keptCents: top },
+      { jobTypeId: REKEY, jobsDone: 2, keptCents: -900 },
+    ]);
+
+    expect(title).toBeNull();
   });
 
   it("given no job ever, then the title says no_jobs", () => {
@@ -236,6 +254,16 @@ describe("areasTitle and leadSourcesTitle", () => {
 
     expect(areas).toEqual({ kind: "most_kept", area: "Austin", keptCents: 5000 });
     expect(sources).toEqual({ kind: "most_jobs", leadSource: "google", jobs: 5 });
+  });
+
+  it("given no area that kept more than 0, then there is no title", () => {
+    const title = areasTitle([
+      { area: "Austin", jobsDone: 4, keptCents: 0 },
+      { area: "Waco", jobsDone: 3, keptCents: -5000 },
+      { area: null, jobsDone: 40, keptCents: 90000 },
+    ]);
+
+    expect(title).toBeNull();
   });
 
   it("given a top area or lead source with 2 jobs, then none is named", () => {

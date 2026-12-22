@@ -7,6 +7,7 @@ import {
   type Cents,
   cancelKinds,
   DAY_HOURS,
+  DEFAULT_TECH_PERCENT,
   leadSources,
   MIN_JOBS_FOR_CHARTS,
   MIN_JOBS_TO_NAME,
@@ -77,7 +78,10 @@ function keptLine(days: OwnerSums["days"], throughDay: number) {
 }
 
 /** What the business keeps of a booked job: its quoted price less the pay a close would give now. */
-function keptOfBooked(job: OwnerSums["booked"][number], businessPercent: number): number | null {
+function keptOfBooked(
+  job: OwnerSums["booked"][number],
+  businessPercent: number | null,
+): number | null {
   if (job.quotedPriceCents === null) return null;
   const split = splitJob({
     amount: job.quotedPriceCents as Cents,
@@ -88,7 +92,7 @@ function keptOfBooked(job: OwnerSums["booked"][number], businessPercent: number)
       job: job.jobPercent,
       jobType: job.jobTypePercent,
       tech: job.techPercent,
-      business: businessPercent,
+      business: businessPercent ?? DEFAULT_TECH_PERCENT,
     }),
   });
   // The columns only hold valid cents and percents.
@@ -134,7 +138,7 @@ function jobTypesCard(sums: OwnerSums): OwnerInsights["jobTypes"] {
     byText((row) => row.jobTypeId),
   );
   const title = jobTypesTitle(rows);
-  const bestPerJobId = title.kind === "most_kept_and_best_per_job" ? title.bestPerJobId : null;
+  const bestPerJobId = title?.kind === "most_kept_and_best_per_job" ? title.bestPerJobId : null;
   return {
     title,
     mostDoneIds: inOrder(
@@ -169,20 +173,26 @@ function techsCard(sums: OwnerSums): NonNullable<OwnerInsights["techs"]> {
   };
 }
 
-/** The asked tech against the average of every tech with a closed job, as the page shows them. */
-function teamCard(sums: OwnerSums): NonNullable<OwnerInsights["nextToTechs"]>["team"] {
+/**
+ * The asked tech against the average of every tech with a closed job. The asked one always counts,
+ * also with none; fewer than two techs with a closed job is nothing to compare.
+ */
+function teamCard({ tech, ...sums }: OwnerSums): NonNullable<OwnerInsights["nextToTechs"]>["team"] {
   const techs = sums.techs.filter((row) => row.techId !== null);
   if (techs.length < 2) return null;
+  const techCount = techs.some((row) => row.techId === tech?.techId)
+    ? techs.length
+    : techs.length + 1;
   const team = numbersOf(techs);
   const mine = numbersOf(sums.days);
-  const jobsDoneTenths = Math.round((team.jobsDone * 10) / techs.length);
+  const jobsDoneTenths = Math.round((team.jobsDone * 10) / techCount);
   const against = mine.jobsDone * 10 - jobsDoneTenths;
   const billAgainst =
     mine.averageCents === null ? null : mine.averageCents - (team.averageCents ?? 0);
   return {
-    techs: techs.length,
+    techs: techCount,
     jobsDoneTenths,
-    jobsCanceledTenths: Math.round((team.jobsCanceled * 10) / techs.length),
+    jobsCanceledTenths: Math.round((team.jobsCanceled * 10) / techCount),
     averageCents: team.averageCents,
     jobs: against > 0 ? "more" : against < 0 ? "fewer" : "same",
     bill:
@@ -304,7 +314,8 @@ function firstJobsCard({ tech, jobsEver, firstJobs }: OwnerSums): OwnerInsights[
     jobsToGo: MIN_JOBS_FOR_CHARTS - jobsEver,
     chargedCents: total(firstJobs, (job) => job.chargedCents),
     keptCents: total(firstJobs, (job) => job.keptCents),
-    mostKeptJobId: most && second && most.keptCents > second.keptCents ? most.jobId : null,
+    mostKeptJobId:
+      most && second && most.keptCents > 0 && most.keptCents > second.keptCents ? most.jobId : null,
     jobs: inOrder(
       firstJobs,
       mostFirst((job) => Date.parse(job.closedAt)),

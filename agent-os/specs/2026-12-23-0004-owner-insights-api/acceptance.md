@@ -10,6 +10,7 @@ Rule lines: tests next to `apps/api/src/modules/analytics/domain/`. Route lines:
 - [ ] Given a finished month, then the change is against the whole month before (parent)
 - [ ] Given March 31, then the change is against February 1 to 28
 - [ ] Given a job closed at 11 PM on November 22 in the business time zone (November 23 in UTC), then it is in November 1 to 22
+- [ ] Given a typed month before the year 1000, then the answer is not an error: years keep 4 digits
 - [ ] Given a month before with no job done or canceled, then `before` is null and its days are empty
 
 ## Money (cents)
@@ -31,11 +32,13 @@ Rule lines: tests next to `apps/api/src/modules/analytics/domain/`. Route lines:
 - [ ] Given a tech who also works for another business, then the owner's answer has only this business's jobs and no sign of the other (parent)
 - [ ] Given a tech, then `techs` and `firstJobs` are null and `nextToTechs` is set; for the business it is the other way
 - [ ] Given 3 techs with 87 jobs and 5 canceled, then the team averages are 29 and 1.7 per tech
-- [ ] Given only one tech with jobs, then `team` is null
+- [ ] Given only one tech with a done or canceled job, the asked one or another, then `team` is null
+- [ ] Given the asked tech with no closed job and two others with some, then the averages count 3 techs
 - [ ] Given a job type this tech did 4 times and the others 3 times, then both average prices show and it may be named
 - [ ] Given a job type this tech or the others did 2 times, then it is too few to compare and never named
 - [ ] Given a job type no other tech did, then the others' average is null
 - [ ] Given a tech who left the business, then their months still answer, with no percent
+- [ ] Given a tech who is only turned off, then the answer still has their percent
 
 ## Naming the best
 
@@ -46,6 +49,7 @@ Rule lines: tests next to `apps/api/src/modules/analytics/domain/`. Route lines:
 - [ ] Given two techs with the same most jobs, then both are marked best in that column
 - [ ] Given all techs with the same number canceled, then none is marked in that column
 - [ ] Given one tech with jobs, then no column is marked and the title says `one_tech`
+- [ ] Given job types, areas, techs, months or first jobs that all kept 0 or less, then none is named the best (null title)
 - [ ] Given most jobs with no area, or no lead source set, then that row is last and never named
 - [ ] Given a renamed job type, then its old and new versions are one row
 
@@ -69,7 +73,7 @@ Rule lines: tests next to `apps/api/src/modules/analytics/domain/`. Route lines:
 - [ ] Given booked jobs with and without a quoted price, then expected adds only those with one and says how many (parent)
 - [ ] Given a finished month, then there is no expected number (parent)
 - [ ] Given a booked job of $200 and a tech at 35%, then expected adds $130; a job percent or a job type percent beats the tech's, as at close
-- [ ] Given a booked job with no tech, then the business default percent is used
+- [ ] Given a booked job with no tech, then the business default percent is used; with no default set, `DEFAULT_TECH_PERCENT`, as at close
 - [ ] Given a booked job that starts next month, or a deleted one, then it is not in expected
 - [ ] Given a booked job whose time passed on the 20th and today is the 22nd, then the booked line adds it today
 - [ ] Given one tech, then expected adds only jobs given to them

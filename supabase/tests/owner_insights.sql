@@ -6,7 +6,7 @@
 -- owner with today = December 22, 2026. Rows come in any order: the API orders and names them.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(43);
 
 create function pg_temp.id(tail text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000458' || tail)::uuid
@@ -14,6 +14,7 @@ $$;
 
 -- Olive owns Key Pro (New York, default 40%). Ann (35%) and Dan (no percent) are its techs, Lee
 -- (45%) left. Bob owns Bob Locks: Ann works there too, Erin only there. Mia lost view_all.
+-- Olive also owns Olive Safes, where Ann works too.
 insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.id(p), '+1555458' || n, now()
     from (values ('a00', '0100'), ('a01', '0101'), ('a03', '0103'), ('a04', '0104'), ('a05', '0105'),
@@ -25,19 +26,22 @@ insert into identity.users (id, phone, name)
                  ('b01', '0201', 'Erin')) x(p, n, name);
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   (pg_temp.id('a0a'), 'Key Pro', 'America/New_York', 40),
-  (pg_temp.id('b0b'), 'Bob Locks', 'America/New_York', 40);
+  (pg_temp.id('b0b'), 'Bob Locks', 'America/New_York', 40),
+  (pg_temp.id('c0c'), 'Olive Safes', 'America/New_York', 40);
 insert into identity.roles (id, business_id, key, name) values
   (pg_temp.id('ad0'), pg_temp.id('a0a'), 'owner', 'Owner'),
   (pg_temp.id('ae0'), pg_temp.id('a0a'), 'technician', 'Technician'),
   (pg_temp.id('bd0'), pg_temp.id('b0b'), 'owner', 'Owner'),
-  (pg_temp.id('be0'), pg_temp.id('b0b'), 'technician', 'Technician');
+  (pg_temp.id('be0'), pg_temp.id('b0b'), 'technician', 'Technician'),
+  (pg_temp.id('cd0'), pg_temp.id('c0c'), 'owner', 'Owner'),
+  (pg_temp.id('ce0'), pg_temp.id('c0c'), 'technician', 'Technician');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select pg_temp.id(b), pg_temp.id(r), key
-    from identity.permissions, (values ('a0a', 'ad0'), ('b0b', 'bd0')) x(b, r)
+    from identity.permissions, (values ('a0a', 'ad0'), ('b0b', 'bd0'), ('c0c', 'cd0')) x(b, r)
   union all
   select pg_temp.id(b), pg_temp.id(r), k
     from unnest(array['job.accept', 'job.update_status', 'job.close']) k,
-         (values ('a0a', 'ae0'), ('b0b', 'be0')) x(b, r);
+         (values ('a0a', 'ae0'), ('b0b', 'be0'), ('c0c', 'ce0')) x(b, r);
 insert into identity.memberships (business_id, user_id, role_id, tech_percent, active) values
   (pg_temp.id('a0a'), pg_temp.id('a00'), pg_temp.id('ad0'), null, true),
   (pg_temp.id('a0a'), pg_temp.id('a01'), pg_temp.id('ae0'), 35, true),
@@ -46,16 +50,20 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent, a
   (pg_temp.id('a0a'), pg_temp.id('a05'), pg_temp.id('ae0'), null, true),
   (pg_temp.id('b0b'), pg_temp.id('b00'), pg_temp.id('bd0'), null, true),
   (pg_temp.id('b0b'), pg_temp.id('a01'), pg_temp.id('be0'), 50, true),
-  (pg_temp.id('b0b'), pg_temp.id('b01'), pg_temp.id('be0'), null, true);
+  (pg_temp.id('b0b'), pg_temp.id('b01'), pg_temp.id('be0'), null, true),
+  (pg_temp.id('c0c'), pg_temp.id('a00'), pg_temp.id('cd0'), null, true),
+  (pg_temp.id('c0c'), pg_temp.id('a01'), pg_temp.id('ce0'), 55, true);
 -- e10 "Old lockout" was renamed: e01 "Lockout" replaced it.
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, tech_percent) values
   (pg_temp.id('e01'), pg_temp.id('a0a'), 'lockout', 'Lockout', 'car', 30, null),
   (pg_temp.id('e02'), pg_temp.id('a0a'), 'rekey', 'Rekey', 'key', 60, 50),
+  (pg_temp.id('e08'), pg_temp.id('c0c'), 'lockout', 'Lockout', 'car', 30, null),
   (pg_temp.id('e09'), pg_temp.id('b0b'), 'lockout', 'Lockout', 'car', 30, null);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, deleted_at, replaced_by) values
   (pg_temp.id('e10'), pg_temp.id('a0a'), 'lockout', 'Old lockout', 'car', 30, now(), pg_temp.id('e01'));
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   (pg_temp.id('f01'), pg_temp.id('a0a'), '+15554589001', 'Carla', '1 Main St', 9),
+  (pg_temp.id('f08'), pg_temp.id('c0c'), '+15554589008', 'Carla', '1 Main St', 1),
   (pg_temp.id('f09'), pg_temp.id('b0b'), '+15554589009', 'Carla', '1 Main St', 1);
 
 -- Fixture helpers, as the database owner. A done job walks the legal order first.
@@ -65,9 +73,9 @@ returns void language sql as $$
   insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at,
                          scheduled_at, quoted_price_cents, lead_source)
   select pg_temp.id(new_job.job), pg_temp.id(new_job.business),
-         pg_temp.id(case new_job.business when 'a0a' then 'f01' else 'f09' end),
+         pg_temp.id(case new_job.business when 'a0a' then 'f01' when 'c0c' then 'f08' else 'f09' end),
          pg_temp.id(new_job.job_type), '1 Main St, Austin, TX 78701',
-         pg_temp.id(case new_job.business when 'a0a' then 'a00' else 'b00' end),
+         pg_temp.id(case new_job.business when 'b0b' then 'b00' else 'a00' end),
          '2026-06-01 12:00Z', new_job.starts, new_job.price, new_job.source
 $$;
 create function pg_temp.done(job text, tech text, amount bigint, tech_share bigint, closed timestamptz,
@@ -176,6 +184,12 @@ update jobs.jobs set deleted_at = now() where id = pg_temp.id('eb6');
 -- Ann at Bob Locks: $777 on Dec 15.
 select pg_temp.new_job('bb1', 'e09', '2026-12-15 15:00Z', null, null, 'b0b');
 select pg_temp.done('bb1', 'a01', 77700, 38850, '2026-12-15 16:00Z');
+-- Olive Safes: Ann did $123 on Aug 12 (kept 6800), one canceled the same day, $444 booked on Dec 28.
+select pg_temp.new_job('cc1', 'e08', '2026-08-12 15:00Z', null, null, 'c0c');
+select pg_temp.new_job('cc2', 'e08', '2026-08-12 15:00Z', 6600, null, 'c0c');
+select pg_temp.new_job('cc3', 'e08', '2026-12-28 15:00Z', 44400, null, 'c0c');
+select pg_temp.done('cc1', 'a01', 12300, 5500, '2026-08-12 16:00Z');
+select pg_temp.cancel('cc2', 'a01', 'Price too high', '2026-08-12 17:00Z');
 -- Lee left Key Pro.
 update identity.memberships set active = false, deleted_at = now()
  where business_id = pg_temp.id('a0a') and user_id = pg_temp.id('a04');
@@ -322,6 +336,15 @@ select ok(pg_temp.kp('2026-08', 'a04') -> 'tech'
           and pg_temp.sums(pg_temp.kp('2026-08', 'a04') -> 'days') = array[7000, 4200, 2800, 0, 1, 0]::bigint[],
   'given a tech who left the business, then their months still answer, with no percent');
 
+-- Turned off is not left: they may be turned on again, and their percent is still set.
+update identity.memberships set active = false
+ where business_id = pg_temp.id('a0a') and user_id = pg_temp.id('a01');
+select is(pg_temp.kp('2026-12', 'a01') -> 'tech',
+  jsonb_build_object('tech_id', pg_temp.id('a01'), 'name', 'Ann', 'tech_percent', 35),
+  'given a tech who is turned off, then the answer still has their percent');
+update identity.memberships set active = true
+ where business_id = pg_temp.id('a0a') and user_id = pg_temp.id('a01');
+
 -- Naming the best.
 select is((select pg_temp.line(december -> 'job_types', 'name', 'Lockout') from read),
   jsonb_build_object('job_type_id', pg_temp.id('e01'), 'name', 'Lockout', 'jobs_done', 3,
@@ -434,6 +457,27 @@ select is(jsonb_build_array(pg_temp.asked('a0a', '2020-01', 'b01'), pg_temp.aske
                             pg_temp.asked('b0b', '2020-01')),
   '[{"outcome": "not_found"}, {"outcome": "not_found"}, {"outcome": "not_found"}]'::jsonb,
   'given a `techId` only of another business, or of no one, or a business the caller is not in, then all answer the same not_found');
+
+-- August is over, so the real today changes nothing. Every list, each business on its own.
+create function pg_temp.counted(x jsonb) returns jsonb language sql as $$
+  select jsonb_build_array(to_jsonb(pg_temp.sums(x -> 'days')), to_jsonb(pg_temp.nums(x #> '{months,-1}')),
+           to_jsonb(pg_temp.sums(x -> 'techs')), pg_temp.total(x -> 'job_types', 'charged_cents'),
+           pg_temp.total(x -> 'areas', 'charged_cents'), pg_temp.total(x -> 'lead_sources', 'charged_cents'),
+           pg_temp.total(x -> 'payments', 'charged_cents'), pg_temp.total(x -> 'busy', 'jobs'),
+           coalesce(pg_temp.total(x -> 'got_away', 'quoted_cents'), 0), x -> 'jobs_ever')
+$$;
+select is(jsonb_build_array(pg_temp.counted(pg_temp.asked('a0a', '2026-08')),
+                            pg_temp.counted(pg_temp.asked('c0c', '2026-08'))),
+  '[[[7000, 4200, 2800, 0, 1, 0], [7000, 4200, 2800, 0, 1, 0], [7000, 4200, 2800, 0, 1, 0],
+     7000, 7000, 7000, 7000, 2, 0, 10],
+    [[12300, 6800, 5500, 0, 1, 1], [12300, 6800, 5500, 0, 1, 1], [12300, 6800, 5500, 0, 1, 1],
+     12300, 12300, 12300, 12300, 1, 6600, 1]]'::jsonb,
+  'given an owner of two businesses, when they ask for one, then no job or money of the other counts');
+reset role;
+select is((select jsonb_agg(x -> 'quoted_price_cents')
+             from jsonb_array_elements(pg_temp.kp('2026-12', null, '2026-12-22', 'c0c') -> 'booked') x),
+  '[44400]'::jsonb,
+  'given an owner of two businesses, when they ask for one, then no booked job of the other counts');
 
 select pg_temp.as_caller('a05');
 select is(pg_temp.asked('a0a', '2020-01'), '{"error": "42501"}'::jsonb,

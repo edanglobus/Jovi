@@ -20232,59 +20232,61 @@ paths:
                     type: object
                     properties:
                       title:
-                        oneOf:
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: most_kept_and_best_per_job
-                              mostKeptId:
-                                type: string
-                                format: uuid
-                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                              bestPerJobId:
-                                type: string
-                                format: uuid
-                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                              timesTenths:
-                                type: integer
-                                minimum: 11
-                                maximum: 9007199254740991
-                            required:
-                              - kind
-                              - mostKeptId
-                              - bestPerJobId
-                              - timesTenths
-                            additionalProperties: false
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: most_kept
-                              mostKeptId:
-                                type: string
-                                format: uuid
-                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                            required:
-                              - kind
-                              - mostKeptId
-                            additionalProperties: false
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: not_enough_jobs
-                            required:
-                              - kind
-                            additionalProperties: false
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: no_jobs
-                            required:
-                              - kind
-                            additionalProperties: false
+                        anyOf:
+                          - oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_kept_and_best_per_job
+                                  mostKeptId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  bestPerJobId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  timesTenths:
+                                    type: integer
+                                    minimum: 11
+                                    maximum: 9007199254740991
+                                required:
+                                  - kind
+                                  - mostKeptId
+                                  - bestPerJobId
+                                  - timesTenths
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_kept
+                                  mostKeptId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                required:
+                                  - kind
+                                  - mostKeptId
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          - type: "null"
                       mostDoneIds:
                         maxItems: 2
                         type: array
@@ -20745,39 +20747,41 @@ paths:
                     type: object
                     properties:
                       title:
-                        oneOf:
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: most_kept
-                              area:
-                                type: string
-                              keptCents:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            required:
-                              - kind
-                              - area
-                              - keptCents
-                            additionalProperties: false
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: not_enough_jobs
-                            required:
-                              - kind
-                            additionalProperties: false
-                          - type: object
-                            properties:
-                              kind:
-                                type: string
-                                const: no_jobs
-                            required:
-                              - kind
-                            additionalProperties: false
+                        anyOf:
+                          - oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_kept
+                                  area:
+                                    type: string
+                                  keptCents:
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                required:
+                                  - kind
+                                  - area
+                                  - keptCents
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          - type: "null"
                       rows:
                         type: array
                         items:

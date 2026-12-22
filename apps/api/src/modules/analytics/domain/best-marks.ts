@@ -36,9 +36,13 @@ export function bestMarks(rows: readonly TechNumbers[]): Column[][] {
     const most = Math.max(...values);
     if (values.some((value) => value !== most)) best.set(column, most);
   }
-  // Kept is a total: when a tech with too few jobs kept more, marking the second would be false.
+  // Kept 0 or less is not a best. Kept is also a total: when a tech with too few jobs kept more,
+  // marking the second would be false.
   const mostKept = best.get("kept");
-  if (mostKept !== undefined && rows.some((r) => r.techId !== null && r.keptCents > mostKept)) {
+  if (
+    mostKept !== undefined &&
+    (mostKept <= 0 || rows.some((r) => r.techId !== null && r.keptCents > mostKept))
+  ) {
     best.delete("kept");
   }
   return rows.map((row) =>
