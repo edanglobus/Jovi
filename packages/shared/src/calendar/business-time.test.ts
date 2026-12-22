@@ -98,4 +98,11 @@ describe("monthChoices count", () => {
     expect(choices).toHaveLength(12);
     expect(choices.at(-1)).toBe("2026-01");
   });
+
+  // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api (Against the month before).
+  it("given a month before the year 1000, then the months before it keep a 4 digit year", () => {
+    const choices = shared.monthChoices("1000-02", 3);
+
+    expect(choices).toEqual(["1000-02", "1000-01", "0999-12"]);
+  });
 });

@@ -40,7 +40,7 @@ export function monthChoices(current: string, count = 12): string[] {
 
 /** yyyy-mm for a month index (year * 12 + month - 1). */
 const monthAt = (index: number) =>
-  `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+  `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
 
 /** The month (yyyy-mm) as [from, to) in UTC, read in the business time zone. */
 export function monthBounds(month: string, timeZone: string): { from: string; to: string } {

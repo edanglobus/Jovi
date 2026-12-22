@@ -26,6 +26,17 @@ Each line becomes one test with the same words. Tests are written before code. I
       then each answers the API's own error (401 on `/v1` with no token, else 404), never the web
       page, and GET `/health` still answers `{"status":"ok"}`
 
+## One address (B129)
+
+- [x] HW19. Given PUBLIC_API_URL on another host, when a browser opens a page on the old host, then it
+      answers 302 to the same path and query on PUBLIC_API_URL, `no-store`
+- [x] HW20. Given the PUBLIC_API_URL host, or no PUBLIC_API_URL, when a browser opens a page, then it
+      answers the page
+- [x] HW21. Given the old host, when the API, `/config.json` or an asset is asked, or a page by
+      something that is not a browser, then nothing redirects (phone apps and the deploy test)
+- [x] HW22. Given a path that looks like another site (`//evil.example`), when a browser opens it on
+      the old host, then the redirect stays on PUBLIC_API_URL
+
 ## Config for the web
 
 - [x] HW10. Given APP_ENV dev, PUBLIC_API_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and

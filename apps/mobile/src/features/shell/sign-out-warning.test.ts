@@ -14,6 +14,8 @@ function fakePhone(unsent: UnsentChanges, { dropFails = false } = {}) {
       seen.push("dropped");
       if (dropFails) throw new Error("keychain locked");
     },
+    // Read by the delete screen only (B324).
+    readAll: async () => ({ waiting: unsent, refused: none, broken: false }),
   };
   const flow = createSignOutFlow({
     signOut: async () => {

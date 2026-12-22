@@ -131,6 +131,30 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   member   = "allUsers"
 }
 
+# Our own address with a free Google certificate (B129). Google calls this feature preview, so
+# prod picks its own way (load balancer or this) before launch.
+resource "google_cloud_run_domain_mapping" "custom" {
+  # Keyed by name: a new domain is imported next to the old one, which then goes.
+  for_each = toset(var.custom_domain == "" ? [] : [var.custom_domain])
+
+  project  = var.project_id
+  location = var.region
+  name     = each.key
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.api.name
+  }
+
+  lifecycle {
+    # Any change here means delete and create, and CI may not create it (stack/main.tf).
+    ignore_changes = [metadata, spec]
+  }
+}
+
 resource "google_cloud_run_v2_service_iam_member" "deployer" {
   project  = var.project_id
   location = var.region

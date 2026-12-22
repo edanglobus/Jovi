@@ -13,6 +13,17 @@ export function toCents(dollars: number): Cents {
   return Math.round(dollars * 100) as Cents;
 }
 
+// Commas only between groups of three: "12,50" (12.50 in many countries) must not read as 1,250.
+const TYPED_DOLLARS = /^\$?\s*((?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d{1,2})?)$/;
+
+/** "$1,250.50" -> 125050 cents; blank -> null; not money (or over 2 decimals) -> undefined. */
+export function centsOfText(text: string): Cents | null | undefined {
+  const typed = text.trim();
+  if (typed === "") return null;
+  const dollars = TYPED_DOLLARS.exec(typed)?.[1];
+  return dollars === undefined ? undefined : toCents(Number(dollars.replaceAll(",", "")));
+}
+
 /**
  * Shows cents as money for a locale, like "$12.50" or "-$5.00".
  * trimZeroCents drops ".00" on whole amounts ("$180"), as the design's chips do.

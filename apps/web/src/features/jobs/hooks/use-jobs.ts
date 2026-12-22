@@ -168,6 +168,8 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     cancel,
     edit,
     closePhoto,
+    /** B334: the business whose jobs may have an Estimate card (`job.close`), else null. */
+    estimatesOf: actions.includes("job.close") ? businessId : null,
     userId,
     onSearch: setSearch,
     onFilters: changeFilters,

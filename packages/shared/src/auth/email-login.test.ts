@@ -67,7 +67,7 @@ describe("Create account (B132)", () => {
     });
   });
 
-  it("Given a valid form, when Email me a code is tapped, then the sign up code is asked for that email and the code screen gets the trimmed details", async () => {
+  it("Given a valid form, when Email me a code is tapped, then the code is asked with the email and the password, and the code screen gets the trimmed details", async () => {
     const { api, calls } = fakeApi({
       sendSignUpCode: { ok: true, value: { resendAfterSeconds: 30, expiresInSeconds: 600 } },
     });
@@ -75,7 +75,12 @@ describe("Create account (B132)", () => {
     const result = await askSignUpCode(api, form(), NOW);
 
     expect(result).toEqual({ kind: "sent", sentAt: NOW });
-    expect(calls).toEqual([{ id: "sendSignUpCode", body: { email: "Dani@Example.com " } }]);
+    expect(calls).toEqual([
+      {
+        id: "sendSignUpCode",
+        body: { email: "Dani@Example.com ", password: "blue-van-keys-42" },
+      },
+    ]);
     expect(signUpDetails(form())).toEqual({
       name: "Dani Levi",
       email: "dani@example.com",
@@ -91,6 +96,19 @@ describe("Create account (B132)", () => {
 
     expect(result).toEqual({ kind: "invalid", problems: { email: "required" } });
     expect(calls).toEqual([]);
+  });
+
+  it("Given the API turns the password down, when a code is asked, then the password field is marked with the reason", async () => {
+    for (const reason of ["too_short", "too_long", "leaked"]) {
+      const { api } = fakeApi({
+        sendSignUpCode: fail(422, "password_rejected", [{ path: "password", message: reason }]),
+      });
+
+      expect(await askSignUpCode(api, form(), NOW)).toEqual({
+        kind: "invalid",
+        problems: { password: reason },
+      });
+    }
   });
 
   it("Given the API answers resend_too_soon, rate_limited or email_unavailable, when a code is asked, then the screen shows wait, limited or failed", async () => {

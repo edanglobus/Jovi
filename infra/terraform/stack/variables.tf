@@ -62,6 +62,17 @@ variable "site_url" {
   type        = string
 }
 
+variable "custom_domain" {
+  description = "Own host name of the API and web, no https. Empty: only the run.app url. Make the mapping by hand first (infra/README.md)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.custom_domain == "" || can(regex("^([a-z0-9-]+\\.)+[a-z]{2,}$", var.custom_domain))
+    error_message = "custom_domain must be a plain host name like dev.example.com."
+  }
+}
+
 variable "api" {
   description = "Cloud Run sizing and settings."
   type = object({

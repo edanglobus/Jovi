@@ -2,6 +2,7 @@
 // API decides what is canceled and what shows; this only words it. No customer details (8.6).
 import {
   type ApiResult,
+  businessClock,
   type CanceledJob,
   type DateFormat,
   formatDate,
@@ -20,9 +21,7 @@ export interface CanceledViewModel {
 
 /** The day of a time in the zone, as YYYY-MM-DD, to tell the phone's today. */
 const dayOf = (at: string | Date, timeZone: string): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(
-    typeof at === "string" ? new Date(at) : at,
-  );
+  businessClock(new Date(at), timeZone).day;
 
 /** Plain spaces: ICU's narrow no-break space before AM differs by phone. */
 const dateAndTime = (at: string, zone: DateFormat): string =>

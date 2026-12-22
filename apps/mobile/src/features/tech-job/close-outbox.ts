@@ -21,7 +21,7 @@ import {
   type PhotoSenders,
   sendPhoto,
 } from "../photos";
-import type { UnsentChanges } from "../shell";
+import type { AllUnsent, UnsentChanges } from "../shell";
 import type { CloseBody } from "./close-form";
 import { type CloseOutcome, closeOutcome } from "./close-send";
 import { type MoveOutcome, moveOutcome } from "./work";
@@ -137,15 +137,21 @@ const oldSchema = z.array(
 // secure-store keys allow only letters, digits, ".", "-" and "_".
 const keyPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
 
-/** Parsed saved text, or an empty list when it is missing or broken (a write cut short). */
-function parseList<T>(saved: string | null, schema: z.ZodType<T[]>): T[] {
+/** Parsed saved text; null when it is broken (a write cut short). Missing is an empty list. */
+function parseList<T>(saved: string | null, schema: z.ZodType<T[]>): T[] | null {
   if (saved === null) return [];
   try {
     const parsed = schema.safeParse(JSON.parse(saved));
-    return parsed.success ? parsed.data : [];
+    return parsed.success ? parsed.data : null;
   } catch {
-    return [];
+    return null;
   }
+}
+
+/** Both saved lists of one person, today's and B28's. */
+async function removeLists(storage: CloseStorage, userId: string): Promise<void> {
+  await storage.removeItem(`${QUEUE_KEY_PREFIX}.${keyPart(userId)}`);
+  await storage.removeItem(`${OUTBOX_KEY_PREFIX}.${keyPart(userId)}`);
 }
 
 const byAge = (a: SavedAction, b: SavedAction) => a.savedAt - b.savedAt;
@@ -164,6 +170,7 @@ export function createActionQueue(
   let items: SavedAction[] = [];
   let loaded: Promise<void> | null = null;
   let ready = false;
+  let broken = false;
   let chain: Promise<unknown> = Promise.resolve();
   const listeners = new Set<(items: SavedAction[]) => void>();
 
@@ -181,7 +188,9 @@ export function createActionQueue(
     const old = await storage.getItem(oldKey);
     if (old === null) return current;
     const known = new Set(current.map((s) => s.key));
-    const closes = parseList(old, oldSchema)
+    const saved = parseList(old, oldSchema);
+    if (saved === null) broken = true;
+    const closes = (saved ?? [])
       .filter((s) => !known.has(s.key))
       .map((s) => ({ ...s, kind: "close" as const, body: s.body as CloseBody }));
     const merged = [...current, ...closes].sort(byAge);
@@ -194,8 +203,9 @@ export function createActionQueue(
   // that could not be read would lose closes. A read that works but holds no list is empty.
   const load = () => {
     loaded ??= (async () => {
-      const current = parseList(await storage.getItem(storageKey), savedSchema) as SavedAction[];
-      items = await readOld(current);
+      const current = parseList(await storage.getItem(storageKey), savedSchema);
+      if (current === null) broken = true;
+      items = await readOld((current ?? []) as SavedAction[]);
       ready = true;
       tell();
     })().catch((error: unknown) => {
@@ -229,6 +239,8 @@ export function createActionQueue(
     snapshot: (): SavedAction[] => items,
     /** False until the saved list was read once: screens wait before offering a close. */
     isReady: (): boolean => ready,
+    /** True when saved text was read but is no list we know: it counts as empty (B324 says so). */
+    isBroken: (): boolean => broken,
     /** Saves an action to send later; the same key again replaces it. */
     save: (entry: NewAction) =>
       change((list) => [
@@ -251,6 +263,24 @@ export function createActionQueue(
         return list.filter((s) => s.notSent !== null);
       });
       return dropped;
+    },
+    /**
+     * Everything of this person leaves the phone, also a list that can't be read (B324). In the
+     * same chain, and memory is emptied too: a round still running has nothing to write back.
+     */
+    wipe(): Promise<void> {
+      const run = chain.then(async () => {
+        // A first read on its way would put the old list back in memory.
+        await loaded?.catch(() => undefined);
+        await removeLists(storage, userId);
+        items = [];
+        broken = false;
+        ready = true;
+        loaded = Promise.resolve();
+        tell();
+      });
+      chain = run.catch(() => undefined);
+      return run;
     },
     markNotSent: (key: string, error: NotSentReason) =>
       change((list) =>
@@ -537,12 +567,14 @@ export function queueSummary(items: readonly SavedAction[]) {
   };
 }
 
-/** What waits to be sent, by kind, for the sign-out warning (B243). */
-export function unsentChanges(items: readonly SavedAction[]): UnsentChanges {
-  const waiting = items.filter((s) => s.notSent === null);
-  const count = (kind: SavedAction["kind"]) => waiting.filter((s) => s.kind === kind).length;
+const byKind = (items: readonly SavedAction[]): UnsentChanges => {
+  const count = (kind: SavedAction["kind"]) => items.filter((s) => s.kind === kind).length;
   return { moves: count("move"), closes: count("close"), photos: count("photo") };
-}
+};
+
+/** What waits to be sent, by kind, for the sign-out warning (B243). */
+export const unsentChanges = (items: readonly SavedAction[]): UnsentChanges =>
+  byKind(items.filter((s) => s.notSent === null));
 
 /** Reads the saved list first; a read that fails (locked keychain) counts the list as last loaded. */
 export async function readUnsent(
@@ -550,6 +582,38 @@ export async function readUnsent(
 ): Promise<UnsentChanges> {
   const items = await queue.list().catch(() => queue.snapshot());
   return unsentChanges(items);
+}
+
+/** All that is only on this phone, for the delete screen (B324). Throws when it can't be read. */
+export async function readAllUnsent(
+  queue: Pick<ActionQueue, "list" | "isBroken">,
+): Promise<AllUnsent> {
+  const items = await queue.list();
+  return {
+    waiting: unsentChanges(items),
+    refused: byKind(queueSummary(items).notSent),
+    broken: queue.isBroken(),
+  };
+}
+
+/**
+ * The account is gone (B324): its saved actions and kept photos leave the phone. Through the live
+ * queue when there is one. Throws when a part stays, so it is tried again at the next app start.
+ */
+export async function wipeActions(
+  userId: string,
+  deps: {
+    storage: CloseStorage;
+    queue: Pick<ActionQueue, "wipe"> | null;
+    removePhotos: (userId: string) => Promise<void>;
+  },
+): Promise<void> {
+  const results = await Promise.allSettled([
+    deps.queue ? deps.queue.wipe() : removeLists(deps.storage, userId),
+    deps.removePhotos(userId),
+  ]);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 /** "Sign out and drop them": the waiting entries leave the phone, a photo's kept file too. */

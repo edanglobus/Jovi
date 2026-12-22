@@ -27,6 +27,15 @@ function readClaims(accessToken: string): Record<string, unknown> | null {
   }
 }
 
+function readTime(accessToken: string, claim: "iat" | "exp"): number | null {
+  const seconds = readClaims(accessToken)?.[claim];
+  return typeof seconds === "number" && Number.isFinite(seconds) ? seconds * 1000 : null;
+}
+/** When the token was made (`iat`, the server's clock) in ms; null when it can't be read. */
+export const tokenMadeAt = (accessToken: string) => readTime(accessToken, "iat");
+/** When the token ends (`exp`, the server's clock) in ms; null when it can't be read. */
+export const tokenEndsAt = (accessToken: string) => readTime(accessToken, "exp");
+
 /** The person's businesses and actions; empty when the token can't be read. */
 export function businessesFromToken(accessToken: string): BusinessActions {
   const claims = readClaims(accessToken);

@@ -48,7 +48,8 @@ vi.mock("../api", () => ({
     return api.answer();
   },
 }));
-vi.mock("../download", () => ({
+vi.mock("../../ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ui")>()),
   downloadFile: (_doc: Document, file: { name: string; mimeType: string; base64: string }) => {
     api.downloaded.push(file);
   },

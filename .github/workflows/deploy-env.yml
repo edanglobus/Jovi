@@ -118,7 +118,9 @@ jobs:
             echo "::error::$url/health did not answer. Roll back: run Deploy by hand with the previous commit."
             exit 1
           }
+          # The web works only on the address it is set up for (one origin), so link that one.
+          web=$(curl -fsS --max-time 30 "$url/config.json" | jq -r '.EXPO_PUBLIC_API_URL // empty' || true)
           {
             echo "### $ENV_NAME: \`$IMAGE\`"
-            echo "### Web: $url"
+            echo "### Web: ${web:-$url}"
           } >> "$GITHUB_STEP_SUMMARY"

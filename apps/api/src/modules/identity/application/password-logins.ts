@@ -5,7 +5,6 @@
 import { createHmac } from "node:crypto";
 import { err, ok, PASSWORD_MAX_LENGTH, PRODUCT_NAME, type Result } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
-import type { RateLimits } from "../../../platform/rate-limit";
 import { deviceHmacOf } from "./device-hmac";
 import {
   checkNewPassword,
@@ -42,6 +41,7 @@ export interface PasswordLoginDeps
     | "hmac"
     | "newCode"
     | "padding"
+    | "rateLimits"
     | "logger"
     | "errorReporter"
   > {
@@ -49,7 +49,6 @@ export interface PasswordLoginDeps
   sessions: { mint: EmailCodeDeps["sessions"]["mint"] };
   /** HMAC of a username under RESERVED_NAMES_HMAC_SECRET (never rotated). */
   reservedHmac: (username: string) => string;
-  rateLimits: RateLimits;
   /** A hash of nothing anyone knows: unknown and locked names are compared against it. */
   dummyHash: Promise<string>;
 }

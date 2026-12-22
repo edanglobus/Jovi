@@ -3,9 +3,9 @@
 import { type BusinessActions, codeOf } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { downloadFile } from "../../ui";
 import { readTechPay, readTechPayExport } from "../api";
 import { breakdownsView } from "../breakdowns";
-import { downloadFile } from "../download";
 import { type InsightsState, insightsQuery } from "../insights";
 import { mayExportTechPay, techPayBanner, techPayFileName } from "../tech-pay";
 

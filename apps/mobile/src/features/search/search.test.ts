@@ -14,6 +14,7 @@ import {
   jobsLine,
   jobsListState,
   jobsQuery,
+  type Me,
   nextJobsCursor,
   noPicks,
   pickChips,
@@ -44,6 +45,11 @@ const ctx: SearchContext = {
 const NOVEMBER = { from: "2026-11-01T05:00:00.000Z", to: "2026-12-01T06:00:00.000Z" };
 
 const dani = { id: DANI, name: "Dani" };
+/** The signed-in person, and the tech-job door's route (its door loads React Native). */
+const me: Me = {
+  userId: DANI,
+  jobRoute: (businessId, jobId) => ({ pathname: "/job/[jobId]", params: { jobId, businessId } }),
+};
 const picks = (parts: Partial<SearchPicks> = {}): SearchPicks => ({ ...noPicks(), ...parts });
 const daniCashNovember = picks({ tech: dani, payment: "cash", date: "this_month" });
 
@@ -381,7 +387,7 @@ describe("Jobs list row tap (B187)", () => {
     (status) => {
       const row = item({ status, closedAt: null, amountCents: null, paymentMethod: null });
 
-      const route = jobRowRoute(row, owner, BUSINESS);
+      const route = jobRowRoute(row, owner, BUSINESS, me);
 
       expect(route).toEqual({
         pathname: "/owner-job/[jobId]",
@@ -393,7 +399,7 @@ describe("Jobs list row tap (B187)", () => {
   it("Given the owner's Jobs list, when they tap a canceled job, then nothing opens, as before", () => {
     const row = item({ status: "canceled" });
 
-    const route = jobRowRoute(row, owner, BUSINESS);
+    const route = jobRowRoute(row, owner, BUSINESS, me);
 
     expect(route).toBeNull();
   });
@@ -412,7 +418,7 @@ describe("Jobs list row route (B316)", () => {
   it("Given the owner's Jobs list, when they tap a done job, then Past job opens for that job and business", () => {
     const row = item({ id: JOB, status: "done" });
 
-    const route = jobRowRoute(row, owner, BUSINESS);
+    const route = jobRowRoute(row, owner, BUSINESS, me);
 
     expect(route).toEqual(pastJob);
   });
@@ -426,7 +432,7 @@ describe("Jobs list row route (B316)", () => {
       paymentMethod: null,
     });
 
-    const route = jobRowRoute(row, owner, BUSINESS);
+    const route = jobRowRoute(row, owner, BUSINESS, me);
 
     expect(route).toEqual({
       pathname: "/owner-job/[jobId]",
@@ -437,7 +443,7 @@ describe("Jobs list row route (B316)", () => {
   it("Given the owner's Jobs list, when they tap a canceled job, then nothing opens, as before", () => {
     const row = item({ id: JOB, status: "canceled" });
 
-    const route = jobRowRoute(row, owner, BUSINESS);
+    const route = jobRowRoute(row, owner, BUSINESS, me);
 
     expect(route).toBeNull();
   });
@@ -445,7 +451,7 @@ describe("Jobs list row route (B316)", () => {
   it("Given a tech's Jobs list, when they tap their done job, then nothing opens", () => {
     const row = item({ id: JOB, status: "done", techId: DANI, techName: "Dani" });
 
-    const route = jobRowRoute(row, tech, BUSINESS);
+    const route = jobRowRoute(row, tech, BUSINESS, me);
 
     expect(route).toBeNull();
   });
@@ -453,8 +459,67 @@ describe("Jobs list row route (B316)", () => {
   it("Given a member with `job.view_all` but not `team.manage`, when they tap a done job, then Past job opens", () => {
     const row = item({ id: JOB, status: "done" });
 
-    const route = jobRowRoute(row, office, BUSINESS);
+    const route = jobRowRoute(row, office, BUSINESS, me);
 
     expect(route).toEqual(pastJob);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2309-tech-opens-own-job (B368).
+describe("A tech opens their own job from Jobs (B368)", () => {
+  const owner = ["job.view_all", "team.manage", "job.update_status"];
+  const tech = ["job.accept", "job.update_status", "job.close"];
+  const office = ["job.view_all", "job.update_status"];
+  const row = (status: JobListItem["status"], techId: string | null = DANI) =>
+    item({ status, techId, closedAt: null, amountCents: null, paymentMethod: null });
+  const params = { jobId: item().id, businessId: BUSINESS };
+  const jobPage = { pathname: "/job/[jobId]", params };
+
+  it.each(["accepted", "on_the_way", "arrived"] as const)(
+    "Given a tech's own %s job in Jobs, when tapped, then the job page opens",
+    (status) => {
+      expect(jobRowRoute(row(status), tech, BUSINESS, me)).toEqual(jobPage);
+    },
+  );
+
+  it.each(["done", "canceled"] as const)(
+    "Given a %s row, then a tech's tap still opens nothing",
+    (status) => {
+      expect(jobRowRoute(row(status), tech, BUSINESS, me)).toBeNull();
+    },
+  );
+
+  it.each(["new", "offered"] as const)(
+    "Given a %s row, when a tech taps it, then it does not open as a job",
+    (status) => {
+      expect(jobRowRoute(row(status), tech, BUSINESS, me)).toBeNull();
+    },
+  );
+
+  it("Given a job that is now another tech's, when the tech taps its row, then nothing opens", () => {
+    expect(jobRowRoute(row("accepted", MIKE), tech, BUSINESS, me)).toBeNull();
+    expect(jobRowRoute(row("accepted", null), tech, BUSINESS, me)).toBeNull();
+  });
+
+  it("Given a tech without `job.update_status`, when they tap their own open job, then nothing opens", () => {
+    expect(jobRowRoute(row("accepted"), ["job.accept"], BUSINESS, me)).toBeNull();
+  });
+
+  it("Given a person who is owner in one business and tech in another, when they tap their own open job, then Owner job opens in the first and the job page in the second", () => {
+    const second = { ...row("arrived"), businessId: SECOND_BUSINESS };
+
+    expect(jobRowRoute(row("arrived"), owner, BUSINESS, me)).toEqual({
+      pathname: "/owner-job/[jobId]",
+      params,
+    });
+    expect(jobRowRoute(second, tech, SECOND_BUSINESS, me)).toEqual({
+      pathname: "/job/[jobId]",
+      params: { jobId: second.id, businessId: SECOND_BUSINESS },
+    });
+  });
+
+  it("Given a member with `job.view_all` but not `team.manage`, when they tap an open job, then only their own opens the job page", () => {
+    expect(jobRowRoute(row("accepted"), office, BUSINESS, me)).toEqual(jobPage);
+    expect(jobRowRoute(row("accepted", MIKE), office, BUSINESS, me)).toBeNull();
   });
 });
