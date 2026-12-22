@@ -2,6 +2,7 @@
 import { inflateSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPdfWriter, type PdfDocument } from "./index";
+import { PDF_MAX_BYTES } from "./port";
 
 // Reads back what pdfkit writes: inflates the pages and maps the glyphs back by ToUnicode.
 type Objects = Map<string, string>;
@@ -183,16 +184,15 @@ describe("PDF writer", () => {
 
   it("Given a document that gives a file over 1 MB, when it is built, then the writer throws", async () => {
     let seed = 1;
-    const word = () => {
-      let out = "";
-      for (let i = 0; i < 7; i++) {
-        seed = (seed * 48_271) % 2_147_483_647;
-        out += String.fromCharCode(97 + (seed % 26));
-      }
-      return out;
+    const random = (below: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % below;
     };
+    const letter = () => String.fromCharCode(97 + random(26));
+    // pdfkit lays out each new word once: words that repeat take seconds, all new ones two minutes.
+    const words = Array.from({ length: 300 }, () => Array.from({ length: 7 }, letter).join(""));
     const lines = Array.from({ length: 4000 }, () => ({
-      text: Array.from({ length: 25 }, word).join(" "),
+      text: Array.from({ length: 25 }, () => words[random(words.length)]).join(" "),
       quantity: "1",
       unit: "$1.00",
       total: "$1.00",
@@ -200,6 +200,6 @@ describe("PDF writer", () => {
 
     const built = createPdfWriter().write(document({ lines }));
 
-    await expect(built).rejects.toThrow();
+    await expect(built).rejects.toThrow(`over ${PDF_MAX_BYTES} bytes`);
   }, 120_000);
 });
