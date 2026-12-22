@@ -64,4 +64,13 @@ describe("@jovi/ui/web door", () => {
       expect(story, name).toContain(`title: "Web/${name}"`);
     }
   });
+
+  // Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (Door).
+  it("Given @jovi/ui/web, then it exports NavItem, Sidebar, SidebarCard, Logo and PageHeader, and each has a Web/<Name> story file next to it", () => {
+    for (const name of ["NavItem", "Sidebar", "SidebarCard", "Logo", "PageHeader"]) {
+      expect(typeof (door as Record<string, unknown>)[name], name).toBe("function");
+      const story = readFileSync(join(here, `${name}.stories.tsx`), "utf8");
+      expect(story, name).toContain(`title: "Web/${name}"`);
+    }
+  });
 });

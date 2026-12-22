@@ -202,3 +202,49 @@ describe("router create account (B275)", () => {
     expect(route?.options.component).toBe(auth.CreateAccountPage);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (Every route in the shell).
+describe("router web shell v4 (B344)", () => {
+  /** True when the route hangs under the route whose page is ShellLayout. */
+  const inShell = (route: RouteNode | undefined): boolean => {
+    for (let up = route?.parentRoute; up; up = up.parentRoute) {
+      if (up.options.component === ShellLayout) return true;
+    }
+    return false;
+  };
+
+  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/setup/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and `/setup/invite` are not", async () => {
+    const shellPaths = [
+      "/",
+      "/calendar",
+      "/jobs",
+      "/customers",
+      "/money",
+      "/insights",
+      "/insights/compare",
+      "/insights/history",
+      "/team",
+      "/settings",
+      "/setup/job-types",
+    ];
+    const barePaths = ["/log-in", "/create-account", "/setup/invite"];
+    const memory = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/no/such/page"] }),
+    });
+
+    await memory.load();
+    const byId = memory.routesById as unknown as Record<string, RouteNode | undefined>;
+    const unknownLeaf = byId[memory.state.matches.at(-1)?.routeId ?? ""];
+
+    for (const path of shellPaths) {
+      expect(byPath[path], path).toBeDefined();
+      expect(inShell(byPath[path]), path).toBe(true);
+    }
+    expect(inShell(unknownLeaf)).toBe(true);
+    for (const path of barePaths) {
+      expect(byPath[path], path).toBeDefined();
+      expect(inShell(byPath[path]), path).toBe(false);
+    }
+  });
+});

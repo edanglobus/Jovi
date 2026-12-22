@@ -70,6 +70,21 @@ string, `packages/ui` never calls `t()`.
 - Base UI's Dialog popup sets no `aria-modal`; Dialog and Drawer add `aria-modal="true"`
 - Focus trap, Escape, focus back and menu arrows are checked in `visual/keys.spec.ts`
 
+## Web shell pieces (B344, design v4 303:1709)
+
+Text props only, as the composites. The app can't style with classes (`styles.css` scans only
+`src/web`), so the shell's layout lives here.
+
+| Name          | Props                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`         |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                   |
+| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                |
+| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                      |
+
+- `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
+
 ## Icons (B340)
 
 - One name map, `src/icons/names.ts` (plain TypeScript, the only folder both doors import): name

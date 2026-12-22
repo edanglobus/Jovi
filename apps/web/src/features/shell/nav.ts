@@ -1,28 +1,29 @@
-// The sidebar's sections, in order (design/components/15-web.png). Adding or moving a section
-// is one line here. Each shows when any business gives its action: display only, the API
+// The sidebar's sections, in order (design/v4/screens-ledger.png, B344). Adding or moving a
+// section is one line here. Each shows when any business gives its action: display only, the API
 // checks every call (permissions.md). Inventory is F14 (V1): add its line then.
 import type { BusinessActions, PermissionKey } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 import type { IconName } from "../ui";
 
-export type NavGroup = "work" | "money" | "people";
+/** "list" in the items, "bottom" pinned under them (Settings). */
+export type NavPlace = "list" | "bottom";
 
 export type NavSection = {
   key: string;
   path: string;
   icon: IconName;
   labelKey: TextKey;
-  group: NavGroup;
+  place: NavPlace;
   action: PermissionKey;
 };
 
 export const NAV_SECTIONS = [
   {
-    key: "dashboard",
+    key: "today",
     path: "/",
     icon: "home",
-    labelKey: "nav.dashboard",
-    group: "work",
+    labelKey: "nav.today",
+    place: "list",
     action: "job.view_all",
   },
   {
@@ -30,7 +31,7 @@ export const NAV_SECTIONS = [
     path: "/calendar",
     icon: "calendar",
     labelKey: "nav.calendar",
-    group: "work",
+    place: "list",
     action: "job.view_all",
   },
   {
@@ -38,23 +39,15 @@ export const NAV_SECTIONS = [
     path: "/jobs",
     icon: "list",
     labelKey: "nav.jobs",
-    group: "work",
+    place: "list",
     action: "job.view_all",
-  },
-  {
-    key: "customers",
-    path: "/customers",
-    icon: "users",
-    labelKey: "nav.customers",
-    group: "work",
-    action: "customer.view",
   },
   {
     key: "money",
     path: "/money",
     icon: "wallet",
     labelKey: "nav.money",
-    group: "money",
+    place: "list",
     action: "balance.view_all",
   },
   {
@@ -62,15 +55,23 @@ export const NAV_SECTIONS = [
     path: "/insights",
     icon: "chart",
     labelKey: "nav.insights",
-    group: "money",
+    place: "list",
     action: "analytics.view_all",
+  },
+  {
+    key: "customers",
+    path: "/customers",
+    icon: "users",
+    labelKey: "nav.customers",
+    place: "list",
+    action: "customer.view",
   },
   {
     key: "team",
     path: "/team",
     icon: "user",
     labelKey: "nav.team",
-    group: "people",
+    place: "list",
     action: "team.manage",
   },
   {
@@ -78,7 +79,7 @@ export const NAV_SECTIONS = [
     path: "/settings",
     icon: "settings",
     labelKey: "nav.settings",
-    group: "people",
+    place: "bottom",
     action: "business.manage",
   },
 ] as const satisfies readonly NavSection[];

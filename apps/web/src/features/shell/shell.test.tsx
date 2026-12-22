@@ -2,6 +2,8 @@
 // Design: design/components/15-web.png (WebSidebar), dashboard-dashboard-sidebar-collapsed.png,
 // design/web/new-communication-and-system-web/system-not-found-404.png
 import type { BusinessActions } from "@jovi/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { html } from "../../../test/react-tree";
@@ -27,25 +29,24 @@ const OWNER_ALL = {
     "business.manage",
   ],
 } as const satisfies BusinessActions;
-const LABELS = [
-  "Dashboard",
-  "Calendar",
-  "Jobs",
-  "Customers",
-  "Money",
-  "Insights",
-  "Team",
-  "Settings",
-];
+// B344 (web shell v4) order: Settings sits at the bottom, after the list.
+const LABELS = ["Today", "Calendar", "Jobs", "Money", "Insights", "Customers", "Team", "Settings"];
+
+/** The shell reads its business card and footer with TanStack Query (B344). */
+const withQueries = (node: ReactNode) => (
+  <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
+);
 
 const sidebar = (pathname: string, collapsed = false, businesses: BusinessActions = OWNER_ALL) =>
   renderToString(
-    <WebSidebar
-      pathname={pathname}
-      businesses={businesses}
-      collapsed={collapsed}
-      onToggle={() => undefined}
-    />,
+    withQueries(
+      <WebSidebar
+        pathname={pathname}
+        businesses={businesses}
+        collapsed={collapsed}
+        onToggle={() => undefined}
+      />,
+    ),
   );
 
 /** Opening tags of the sidebar's links, in order. */
@@ -62,9 +63,11 @@ describe("AppShell", () => {
   it("Given a signed-in owner, when any section page opens, then it shows the sidebar and the page in the content area", () => {
     for (const section of NAV_SECTIONS) {
       const page = renderToString(
-        <AppShell pathname={section.path} businesses={OWNER_ALL}>
-          <ComingSoonPage section={section.key} />
-        </AppShell>,
+        withQueries(
+          <AppShell pathname={section.path} businesses={OWNER_ALL}>
+            <ComingSoonPage section={section.key} />
+          </AppShell>,
+        ),
       );
 
       const main = page.match(/<main\b[^>]*>(.*)<\/main>/s)?.[1] ?? "";
@@ -85,9 +88,11 @@ describe("AppShell", () => {
 
   it('Given a URL that matches no page, when a signed-in owner opens it, then the 404 page shows inside the shell with "We can\'t find that page" and "Go to Dashboard"', () => {
     const page = renderToString(
-      <AppShell pathname="/no-such-page" businesses={OWNER_ALL}>
-        <NotFoundPage />
-      </AppShell>,
+      withQueries(
+        <AppShell pathname="/no-such-page" businesses={OWNER_ALL}>
+          <NotFoundPage />
+        </AppShell>,
+      ),
     );
 
     const main = page.match(/<main\b[^>]*>(.*)<\/main>/s)?.[1] ?? "";
@@ -120,7 +125,7 @@ describe("WebSidebar", () => {
     expect(active[0]).toContain('href="/jobs"');
   });
 
-  it("Given the person is on /, when the sidebar shows, then Dashboard is active and no other item is", () => {
+  it("Given the person is on /, when the sidebar shows, then Today is active and no other item is", () => {
     const active = links(sidebar("/")).filter((tag) => tag.includes('aria-current="page"'));
 
     expect(active).toHaveLength(1);
@@ -162,18 +167,20 @@ describe("WebSidebar", () => {
       path: "/inventory",
       icon: "list",
       labelKey: "app.name",
-      group: NAV_SECTIONS[NAV_SECTIONS.length - 1]?.group,
+      place: "list",
       action: "job.view_all",
     } as unknown as NavSection;
 
     const page = renderToString(
-      <WebSidebar
-        pathname="/inventory"
-        businesses={OWNER_ALL}
-        collapsed={false}
-        onToggle={() => undefined}
-        sections={[...NAV_SECTIONS, added]}
-      />,
+      withQueries(
+        <WebSidebar
+          pathname="/inventory"
+          businesses={OWNER_ALL}
+          collapsed={false}
+          onToggle={() => undefined}
+          sections={[...NAV_SECTIONS, added]}
+        />,
+      ),
     );
 
     const active = links(page).filter((tag) => tag.includes('aria-current="page"'));
@@ -196,6 +203,7 @@ describe("WebSidebar", () => {
     const page = sidebar("/", false, businesses);
 
     expect(shownText(page).filter((word) => LABELS.includes(word))).toEqual(LABELS.slice(0, 6));
+    expect(LABELS.slice(0, 6)).not.toContain("Team");
     expect(page).not.toContain('href="/team"');
     expect(page).not.toContain('href="/settings"');
   });
