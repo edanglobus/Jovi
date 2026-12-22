@@ -19,7 +19,8 @@
   signal-like too, keyed `(business_id, customer_id)`, and append-only for every role (a trigger
   refuses update, delete and truncate); never trimmed, so a restored copy can be erased again.
   `identity.erased_members` (B232, keyed `(business_id, user_id, erased_at)` since B284, one row
-  per erase) and `identity.deleted_accounts` (B357, keyed `user_id`, no `business_id`: a named
+  per erase, with `login_wiped`, B412: a yes or no, never a value; null for older rows, never filled
+  in) and `identity.deleted_accounts` (B357, keyed `user_id`, no `business_id`: a named
   exception in `business_isolation.sql`) follow the same rules, as does
   `identity.closed_businesses` (B386, keyed `business_id`, closes to replay after a restore)
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit

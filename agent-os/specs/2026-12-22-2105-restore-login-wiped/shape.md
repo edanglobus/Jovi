@@ -86,6 +86,8 @@ backup runs first), so the query must work without the column (`to_jsonb` again)
 - `apply` stops on "not known" instead of using the old rule: the old rule is the wrong wipe
 - The guard covers only memberships from after the erase. An older one in the copy is one the
   person had already left when the login went: the live erase checked
+- A true row whose business the person joined again and left (found in the build) wipes the login
+  too. The replay used to skip every rejoin, and the check would then fail on it
 
 ## Not changed
 

@@ -3,7 +3,8 @@
 -- account and one closed business. Fake data only. Never apply this to a real database.
 -- Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 -- agent-os/specs/2026-12-22-1601-restore-reerase-people,
--- agent-os/specs/2026-12-22-1806-restore-closed-businesses
+-- agent-os/specs/2026-12-22-1806-restore-closed-businesses,
+-- agent-os/specs/2026-12-22-2105-restore-login-wiped
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000183a0', '+15550018300', now()),
@@ -78,6 +79,21 @@ begin
   end if;
 end
 $$;
+-- Kai (a4) is a tech in Key Pro and Bob Locks, Lou (a5) only in Key Pro (B412). After the dump, in a
+-- copy of the source, Kai leaves Bob Locks and Lou joins it, then Key Pro erases both.
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000183a4', '+15550018304', now()),
+  ('00000000-0000-0000-0000-0000000183a5', '+15550018305', now());
+insert into identity.users (id, phone, name, username) values
+  ('00000000-0000-0000-0000-0000000183a4', '+15550018304', 'Kai Kay', 'kai.b412'),
+  ('00000000-0000-0000-0000-0000000183a5', '+15550018305', 'Lou Ell', 'lou.b412');
+insert into identity.user_logins (user_id, email, password_hash) values
+  ('00000000-0000-0000-0000-0000000183a4', 'kai-b412@example.com', '$argon2id$v=19$m=19456,t=2,p=1$kai'),
+  ('00000000-0000-0000-0000-0000000183a5', 'lou-b412@example.com', '$argon2id$v=19$m=19456,t=2,p=1$lou');
+insert into identity.memberships (business_id, user_id, role_id) values
+  ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a4', '00000000-0000-0000-0000-0000000183ae'),
+  ('00000000-0000-0000-0000-00000001830b', '00000000-0000-0000-0000-0000000183a4', '00000000-0000-0000-0000-0000000183be'),
+  ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a5', '00000000-0000-0000-0000-0000000183ae');
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000183e1', '00000000-0000-0000-0000-00000001830a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000183e2', '00000000-0000-0000-0000-00000001830b', 'rekey', 'Rekey', 'key', 60);

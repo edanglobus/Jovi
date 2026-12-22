@@ -158,7 +158,8 @@
 - Member erase (B232): `identity.erase_member` (`jovi_api`, `team.erase` checked live) erases one
   person in one business: points through the door `jobs.erase_member_points(business, person)`
   (granted to no one), the fix request note, picks and quiet hours there, then lists them in
-  `identity.erased_members` (ids and time, append-only, RLS on, no grant, no audit trigger).
+  `identity.erased_members` (ids, time and `login_wiped`, append-only, RLS on, no grant, no audit
+  trigger).
   `identity.member_name` answers null for a listed person, so every name reader shows no name.
   Identity fields, login and auth phone go only when no other live membership is left. A new
   personal column of a person must join `identity.erase_member`. Rejoin (B284): an erased person
@@ -192,8 +193,13 @@
   which lists the business in `identity.closed_businesses` (id and time, append-only, RLS on, no
   grant). `platform.re_erase_counts()` replays closes and member erases together in time order and
   answers each kind apart (`platform.re_erase()` is the sum); all granted to no one. A replay reads
-  "last business" (`identity.is_last_business`) and open invites as they were at the erase. A new way to
-  close a business goes through `close_business`; an undo must take it off the replay
+  open invites as they were at the erase. A new way to close a business goes through
+  `close_business`; an undo must take it off the replay
+- Login wiped (B412): `erase_member_data` saves in `erased_members.login_wiped` if the erase took the
+  login; null is an erase from before B412. Live erase and replay ask one rule,
+  `identity.wipes_login`: the saved answer first (true: unless a newer live membership), else
+  `identity.is_last_business`. The login steps are `identity.erase_login`: a new login value of a
+  person joins it, `re_erase_member`, `restore-check.mjs` and `erased.sh`. All granted to no one
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both
