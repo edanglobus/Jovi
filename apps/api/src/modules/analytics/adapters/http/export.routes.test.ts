@@ -571,7 +571,7 @@ describe("POST /v1/exports/jobs permissions", () => {
     expect(sheet("Jobs").rows.map((r) => r[4])).toEqual(["Mike"]);
   });
 
-  it("given a tech's own job closed 24 hours ago or more, when exported, then its customer and address cells are empty", async () => {
+  it("given a tech's own closed job, when exported, then its customer and address cells are empty", async () => {
     const old = row(1, { customer_name: null, address: null });
     const { exportJobs, sheet } = setup([old]);
 

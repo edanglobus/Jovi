@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
-import { leaveSavedReads } from "../../my-schedule";
+import { dropEarlierRow, leaveSavedReads } from "../../my-schedule";
 import { type HandBackChoice, type HandBackOutcome, handBackFlow } from "../hand-back";
 import { handBackToast } from "../hand-back-toast";
 import { workKey } from "../moved-job";
@@ -37,6 +37,7 @@ export function useHandBack(businessId: string, jobId: string) {
       if (done.kind === "given_back") {
         // The job is no longer theirs: drop its address and phone from the cache, not re-read.
         queryClient.removeQueries({ queryKey: workKey(businessId, jobId) });
+        await dropEarlierRow(queryClient, businessId, jobId);
         handBackToast.show(done.note);
         router.dismissTo(done.home);
         return;

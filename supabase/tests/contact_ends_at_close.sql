@@ -120,7 +120,9 @@ select is(
 select is(
   (select array_agg(n.nspname || '.' || p.proname order by 1)
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where p.prosrc ~* 'closed_at\s*>\s*now\(\)\s*-\s*interval\s*''24 hours'''),
+    -- Any way to write it, in either order: >, >=, between, closed_at + 24 hours, 1 day.
+    where p.prosrc ~* 'closed_at[^;]{0,80}''(24 hours?|1 day)'''
+       or p.prosrc ~* '''(24 hours?|1 day)''[^;]{0,80}closed_at'),
   array['jobs.save_customer_email'],
   'Given every function of the database, when their text is read, then none compares `closed_at` with 24 hours to show a customer (only `jobs.save_customer_email` keeps that window)'
 );

@@ -13,7 +13,7 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
-import { leaveSavedReads } from "../../my-schedule";
+import { dropEarlierRow, leaveSavedReads } from "../../my-schedule";
 import { type PhotoDevice, photoDeviceFor, removeKeptPhotos } from "../../photos";
 import { onAccountWipe, setUnsentSource, setWaitingCount } from "../../shell";
 import {
@@ -106,12 +106,23 @@ function queueFor(userId: string): Queue {
 }
 
 /**
- * A close that landed takes the held job off its page (8.6); a move or close that landed makes the
- * job, offers and balance read again.
+ * A close the API took: the held job leaves its page and My schedule (8.6), then everything reads
+ * again, as lists and history pages hold its customer too.
  */
-export function afterRound({ moved, closed }: Round, queryClient: QueryClient) {
+export async function afterClose(
+  closed: { businessId: string; jobId: string }[],
+  queryClient: QueryClient,
+): Promise<void> {
   for (const { businessId, jobId } of closed) dropHeldJob(queryClient, workKey(businessId, jobId));
-  if (moved.length > 0 || closed.length > 0) void queryClient.invalidateQueries();
+  for (const { businessId, jobId } of closed) await dropEarlierRow(queryClient, businessId, jobId);
+  // Not awaited: the close must not stay busy for slow reads.
+  void queryClient.invalidateQueries();
+}
+
+/** What a round landed: a close as above; a move makes the job, offers and balance read again. */
+export function afterRound({ moved, closed }: Round, queryClient: QueryClient) {
+  if (closed.length > 0) void afterClose(closed, queryClient);
+  else if (moved.length > 0) void queryClient.invalidateQueries();
 }
 
 /** Sends what waits, then `afterRound`. */

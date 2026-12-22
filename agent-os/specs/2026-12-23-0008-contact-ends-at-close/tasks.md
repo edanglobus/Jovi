@@ -12,12 +12,12 @@ autopilot run
       `job-close.routes.db.test.ts`; delete the hours test in `job-search.repo.test.ts` (the number is
       gone) and keep its phone digits test
 - [x] 4. Red, phone: `saved-reads.test.ts`, `close-outbox.test.ts`, `moved-job.test.ts`
-- [ ] 5. Merge `pre-develop` once PR 729 is in: its invoice tests move their time too
+- [x] 5. Merge `pre-develop` once PR 729 is in: its invoice tests move their time too
 - [x] 6. Migration `20261223204000_contact_ends_at_close.sql`: the helper, then `create or replace` of
       `matching_jobs`, `settled_rows`, `estimate_note_shown`, `job_answer` (jobs) and `settlement_export`
       (analytics), each from its newest text. Check `hot_query_plans.sql` stays green
 - [x] 7. Shared: delete `TECH_CONTACT_HOURS`, fix the descriptions, `pnpm contract`
 - [x] 8. Phone: `saved-reads.ts` (order, one line of changes, leaving), `phone-reads.ts` and the door,
       `isGoneCode` moves, then the close, queue and hand back hooks in `tech-job`
-- [ ] 9. Docs: helper in `supabase/AGENTS.md`; `code-reviewer`, `security-reviewer`, `db-reviewer`,
+- [x] 9. Docs: helper in `supabase/AGENTS.md`; `code-reviewer`, `security-reviewer`, `db-reviewer`,
       `spec-verifier`; `pnpm verify`; retro

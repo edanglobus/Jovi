@@ -157,7 +157,7 @@ select pg_temp.cust('3', '1', '+15551234567', 'Maria Lopez'), pg_temp.cust('3', 
 select pg_temp.job('301', '3', 'accepted', '4', '1', '1', '2100 Ross Ave', null, '2031-10-01 10:00Z');
 select pg_temp.job('302', '3', 'accepted', '5', '1', '2', '8 Cedar Dr', null, '2031-10-02 10:00Z');
 select pg_temp.job('303', '3', 'offered', null, '1', '1', '2100 Ross Ave', null, '2031-10-03 10:00Z');
-select pg_temp.job('304', '3', 'accepted', '4', '1', '3', '1 Fresh St', null, now() - interval '3 hours');
+select pg_temp.job('304', '3', 'accepted', '4', '1', '3', '1 Fresh St', 'spare key in lockbox', now() - interval '3 hours');
 select pg_temp.finish('304', 6000, 'cash', now() - interval '1 minute');
 select pg_temp.job('305', '3', 'accepted', '4', '1', '4', '1 Stale St', null, now() - interval '26 hours');
 select pg_temp.finish('305', 6000, 'cash', now() - interval '25 hours');
@@ -368,8 +368,8 @@ select is(
 );
 select is(
   pg_temp.ids(pg_temp.s(term => 'Zara')) || '|' || pg_temp.ids(pg_temp.s(term => '2223344'))
-    || '|' || pg_temp.ids(pg_temp.s(term => 'fresh')),
-  '||',
+    || '|' || pg_temp.ids(pg_temp.s(term => 'fresh')) || '|' || pg_temp.ids(pg_temp.s(term => 'lockbox')),
+  '|||',
   'Given that job, when they search its customer''s name, phone digits, address or notes, then it is not found'
 );
 select is(
@@ -394,8 +394,8 @@ update identity.role_permissions set deleted_at = null
 select pg_temp.as_caller(pg_temp.u('a', '3'));
 select is(
   pg_temp.field(pg_temp.s(), '304', 'customer_name') || ',' || pg_temp.field(pg_temp.s(), '304', 'address')
-    || '|' || pg_temp.ids(pg_temp.s(term => 'Zara')),
-  'Zara Newman,1 Fresh St|304',
+    || '|' || pg_temp.ids(pg_temp.s(term => 'Zara')) || '|' || pg_temp.ids(pg_temp.s(term => 'lockbox')),
+  'Zara Newman,1 Fresh St|304|304',
   'Given that job, when the owner lists or searches it, then name and address show and it is found'
 );
 

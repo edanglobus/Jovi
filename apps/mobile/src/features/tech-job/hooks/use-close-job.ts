@@ -13,8 +13,8 @@ import { lostPhotoCode, sendCloseInOrder } from "../close-order";
 import { type Round, type SendOutcome, waitingFor } from "../close-outbox";
 import type { AddedPhoto } from "../close-photo";
 import { closeOutcome } from "../close-send";
-import { dropHeldJob, workKey } from "../moved-job";
-import { afterRound, useCloseOutbox } from "./use-close-outbox";
+import { workKey } from "../moved-job";
+import { afterClose, afterRound, useCloseOutbox } from "./use-close-outbox";
 
 export interface CloseSend {
   body: CloseBody;
@@ -62,8 +62,8 @@ export function useCloseJob(businessId: string, jobId: string) {
       const lost = lostPhotoCode(photo !== null, result);
       if (lost) onPhotoLost?.(lost);
       setOutcome(result);
-      // Closed: the job screen below drops the customer at once (8.6), then reads it gone.
-      if (result.kind === "closed") dropHeldJob(queryClient, workKey(businessId, jobId));
+      // Closed: the screens below drop the customer at once (8.6), then read again.
+      if (result.kind === "closed") await afterClose([{ businessId, jobId }], queryClient);
       // Changed: it must read the job again.
       if (result.kind === "changed") {
         await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });

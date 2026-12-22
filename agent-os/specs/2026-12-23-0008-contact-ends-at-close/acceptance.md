@@ -74,6 +74,9 @@ moment of the close. Rules: `shape.md`.
       runs, and the next good change removes it
 - [x] Given a close was taken and the network is lost before the next read, when the job page shows,
       then no address, phone, name or notes show
+- [x] Given a still-open job from before today, when its close or hand back is taken and the network is
+      lost, then its row leaves My schedule, a read on its way does not bring it back, and other rows
+      stay (`earlier-rows.test.ts`)
 - [x] Given a copy older than 24 h, when read with no network, then it is removed (as today)
 
 ## Permissions
