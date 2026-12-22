@@ -31,7 +31,7 @@ runner (vitest, pure TS), so each app line tests the feature logic the screen ca
 
 ## Screen (design Today & Dispatch / Today, `standards/mobile/features.md`)
 
-- [x] Given a person with `job.view_all`, when Today opens, then it shows the board: "Needs your attention" cards with "No tech yet · N min", then "In progress" rows with "tech · status" and minutes, then later today and closed today with the day's revenue
+- [x] Given a person with `job.view_all`, when Today opens, then it shows the board: "Needs your attention" cards with "No tech yet · N min", then "In progress" rows with "tech · status" (no minutes since 2026-12-22, Edan), then later today and closed today with the day's revenue
 - [x] Given minutes since a time, when a card shows, then it reads "4 min" under an hour and "1 h 5 min" after
 - [x] Given the board is loading, failed to load, or the phone is offline, when Today shows, then it shows a loading, retry or offline state; a failed reload keeps the last board read, unless access is gone (403 or 404): then the held board no longer shows
 - [x] Given no jobs on the board, when Today shows, then "No jobs in this view" shows with Create a job
