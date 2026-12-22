@@ -94,7 +94,7 @@ their own jobs); standards `api/http-contract.md`, `api/events.md`, `database/mo
   lines pre-filled "from job type" (the B334 builder may pre-fill them)
 - Invoices, PDF, paid marked by hand (B335)
 - Owner marking an estimate approved or declined by hand (customer said yes on the phone):
-  Edan said yes on 2026-12-22 (#633), built in B382
+  Edan said yes on 2026-12-22 (#633), built in B385
 - Revising an approved estimate: no, a change after approval means a new estimate (#633)
 - Deleting a draft; more than one estimate per job; fractional quantities (hours); a tax rate
   saved per business as a default; discounts; deposits, SMS approval and on-screen signature

@@ -64,7 +64,7 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
 
 ## Out of scope
 
-- **The 30-day undo** of a closed business (later, B384): the design says both "It cannot be
+- **The 30-day undo** of a closed business (later, B387): the design says both "It cannot be
   undone" (the login) and "you get 30 days to change your mind" (the business). Who undoes it
   once the owner's login is gone (a pending login kept 30 days, or support restores it to a new
   account), and what happens to the business's data after 30 days (stays closed, or is purged,

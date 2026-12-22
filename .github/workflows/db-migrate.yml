@@ -1,17 +1,17 @@
 # Applies supabase/migrations to a hosted Supabase project, then runs the smoke check.
-# develop -> dev on every push that changes migrations; by hand from the Actions tab.
+# Called by deploy.yml before each deploy to dev, so new code never meets an old database (B382).
+# Does nothing when no migration is new. Also by hand from the Actions tab.
 # Staging and prod join when those projects exist (infra/README.md).
 # Secrets come from the GitHub environment and are never printed: no echo, no set -x.
 # Spec: agent-os/specs/2026-12-14-1845-dev-database-migrations.
 name: Database migrate
 
 on:
-  push:
-    branches: [develop]
-    paths:
-      - supabase/migrations/**
-      - scripts/db-smoke.mjs
-      - .github/workflows/db-migrate.yml
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       environment:

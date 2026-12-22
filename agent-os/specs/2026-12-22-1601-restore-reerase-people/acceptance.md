@@ -64,7 +64,7 @@ restore re-erase", B323 `../2026-12-22-0130-delete-my-account/` (what a delete e
 ## Out of scope
 
 - **A sole owner's business closed by Delete my account comes back open in a restored copy**:
-  the replay should close it again (Edan, 2026-12-22, #642), built in B383. The list here holds
+  the replay should close it again (Edan, 2026-12-22, #642), built in B386. The list here holds
   no business ids
 - Keeping personal data in backups 90 days at most (B231, blocked with B182); reading dumps from
   the backup bucket; a real hosted restore; Storage files
