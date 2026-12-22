@@ -10,4 +10,4 @@ choice, reversible), as recorded in `../2026-12-22-0900-ux-review/tasks.md`
 - [x] 3. Green: `when.ts` out of `canceled.ts` (its tests stay as they are), `job-details.ts`, i18n keys
 - [x] 4. Green: `moved-job.ts`, used with the read options in `hooks/use-job-work.ts`
 - [x] 5. `components/JobDetails.tsx`, and `JobScreen` scrolls and shows it. Look at the "seen by eye" lines
-- [ ] 6. `pnpm verify` green, reviews, retro, tick B369 in the parent `tasks.md`, PR ready
+- [x] 6. `pnpm verify` green, reviews, retro, tick B369 in the parent `tasks.md`, PR ready
