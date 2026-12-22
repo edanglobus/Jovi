@@ -1,10 +1,10 @@
 # Tasks: Log out and small windows in the shell (B393, B402)
 
-Status: draft
-Spec approved by: no person yet. The items are backlog rows, not V0 acceptance or product spec lines,
-so the "derived by autopilot" line does not fit. What is approved is the look they are built from,
-`../2026-12-22-0100-ui-shift-v4/tasks.md`: "Edan on 2026-12-22 (asked Claude to choose the design and
-the plan)". The small choices are listed in `shape.md`
+Status: ready to build
+Spec approved by: the autopilot run on 2026-12-22, not Edan by name. It rests on two standing rules of
+his: project instruction 8 ("decide small, reversible product choices yourself and record them") and
+2026-12-18 (draw missing designs ourselves in the approved style, he tweaks later). The look is the
+approved v4 (`../2026-12-22-0100-ui-shift-v4/tasks.md`). The small choices are listed in `shape.md`
 
 - [x] 1. Save spec documentation (no contract change, no table)
 - [ ] 2. Write failing tests for every acceptance line (red)
