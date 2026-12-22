@@ -1,8 +1,11 @@
 // Turns a text key into words for one locale (constants-and-text.md). The app owns the words;
 // this is the engine, so it is tested once.
+import { languageOf } from "../constants/locales";
 
-/** A text with plural forms. `other` is required; the locale's plural rules pick the form. */
-export type PluralText = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
+type PluralForm = "one" | "two" | "other";
+
+/** A text with plural forms. `other` is required; the language's plural rule picks the form. */
+export type PluralText = Partial<Record<PluralForm, string>> & { other: string };
 export type TextEntry = string | PluralText;
 export type TextParams = Readonly<Record<string, string | number>>;
 
@@ -19,11 +22,29 @@ interface Options<K extends string> {
   fallback?: Readonly<Record<K, TextEntry>>;
 }
 
+// Our own rules, since Hermes (the phone's JS engine) has no plural rules. Source: Unicode CLDR.
+const pluralRules = new Map<string, (count: number) => PluralForm>([
+  ["en", (count) => (count === 1 ? "one" : "other")],
+  [
+    "he",
+    (count) => {
+      if (count === 1 || (count > 0 && count < 1)) return "one";
+      return count === 2 ? "two" : "other";
+    },
+  ],
+]);
+
+function pluralRule(locale: string): (count: number) => PluralForm {
+  const rule = pluralRules.get(languageOf(locale));
+  if (!rule) throw new Error(`No plural rule for "${locale}": add its language to pluralRules`);
+  return (count) => rule(Math.abs(count));
+}
+
 const PARAM = /\{(\w+)\}/g;
 
 export function createTranslator<K extends string>(options: Options<K>): Translator<K> {
   const { locale, texts, fallback } = options;
-  const plural = new Intl.PluralRules(locale);
+  const plural = pluralRule(locale);
   const lookup = (key: string): TextEntry | undefined =>
     (texts as Record<string, TextEntry>)[key] ??
     (fallback as Record<string, TextEntry> | undefined)?.[key];
@@ -37,7 +58,7 @@ export function createTranslator<K extends string>(options: Options<K>): Transla
       typeof text === "string"
         ? text
         : typeof count === "number"
-          ? (text[plural.select(count)] ?? text.other)
+          ? (text[plural(count)] ?? text.other)
           : text.other;
     // A missing param stays visible, so a bug shows in the UI instead of a blank.
     return words.replace(PARAM, (whole, name: string) => {

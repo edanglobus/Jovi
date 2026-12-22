@@ -1016,3 +1016,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [web] A sticky box with several banners let the table's rows show through the gaps -> give the sticky box the page background, and look at it with two banners on a scrolled page
 - 2026-12-22 [web] `useMutation`'s `isPending` and `variables` know only the last call -> for one waiting state per row give it a `mutationKey` and read `useMutationState` with `status: "pending"`
 - 2026-12-22 [testing] With 5 builders on 4 CPUs `pnpm verify` fails on 5 s timeouts, in another test each time -> read the error, run that file alone, then `TURBO_CONCURRENCY=1 pnpm verify`
+- 2026-12-22 [mobile] The app crashed at start on the first real iPhone: Hermes has no `Intl.PluralRules` or `Intl.Locale`, but Node does, so every test and the CI bundle passed -> the phone's tests now run with only Hermes's `Intl` and scan the source; a passing bundle does not show that the app starts

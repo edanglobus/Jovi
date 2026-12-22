@@ -39,6 +39,35 @@ describe("translator", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-22-2345-phone-intl
+describe("plural forms without Intl.PluralRules (Hermes has none)", () => {
+  const texts = { days: { one: "one", two: "two", other: "other" } };
+
+  it.each([
+    ["en-US", 0, "other"],
+    ["en-US", 1, "one"],
+    ["en-US", -1, "one"],
+    ["en-US", 1.5, "other"],
+    ["en-US", 2, "other"],
+    ["he-IL", 0, "other"],
+    ["he-IL", 0.5, "one"],
+    ["he-IL", 1, "one"],
+    ["he-IL", 2, "two"],
+    ["he-IL", 2.5, "other"],
+    ["he-IL", 20, "other"],
+  ])(
+    "given %s and the count %d, when a text is asked, then its form is %s",
+    (locale, count, form) => {
+      expect(createTranslator({ locale, texts })("days", { count })).toBe(form);
+      expect(new Intl.PluralRules(locale).select(count)).toBe(form);
+    },
+  );
+
+  it("given a language with no plural rule, when a translator is made, then it throws and names the language", () => {
+    expect(() => createTranslator({ locale: "ar", texts })).toThrow('No plural rule for "ar"');
+  });
+});
+
 describe("errorText", () => {
   const t = createTranslator({ locale: "en-US", texts: en });
 
