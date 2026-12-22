@@ -63,7 +63,7 @@ million. That is what one purpose could already have when nobody used the others
 
 ## Code
 
-- New migration `20261223030000_email_code_caps.sql`: a second
+- New migration `20261223060000_email_code_caps.sql`: a second
   `identity.email_send_counts(purpose text, address_hmac, ip_hmac, hour_ago, day_start)`, same
   lock first, `security definer`, `search_path = ''`. `by_address` and `last_to_address_at` read
   only rows of the purpose; `by_ip` and `today` read all. Execute for `jovi_api` only
