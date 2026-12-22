@@ -161,8 +161,9 @@ const changed = (from: Estimate, body: Body): Estimate => ({
 });
 
 /** Another person saves the draft: new lines and a new `updatedAt`. */
-export const savedByAnother = () =>
-  put(changed(newest(), { lines: [{ text: "Their line", quantity: 1, unitCents: 1100 }] }));
+export const savedByAnother = (
+  lines: Line[] = [{ text: "Their line", quantity: 1, unitCents: 1100 }],
+) => put(changed(newest(), { lines }));
 
 const jobClosed = () => server.jobStatus === "done" || server.jobStatus === "canceled";
 const byId = (input: Input) => server.estimates.find((e) => e.id === input.params?.estimateId);
@@ -265,6 +266,8 @@ const routes: Record<string, (input: Input) => unknown> = {
     if (found.status === "approved") return failed(409, "already_decided");
     if (found.status === "replaced") return failed(409, "estimate_replaced");
     if (found.totalCents !== input.body?.totalCents) return failed(409, "total_changed");
+    const seenAt = input.body?.updatedAt;
+    if (seenAt !== undefined && seenAt !== found.updatedAt) return failed(409, "estimate_changed");
     const decision = input.body?.decision as "approved" | "declined";
     if (decision === "approved") server.quotedPriceCents = found.totalCents;
     return put({

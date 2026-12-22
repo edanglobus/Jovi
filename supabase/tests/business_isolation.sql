@@ -759,7 +759,7 @@ select is(
         'jobs.create_estimate(uuid,uuid,jsonb)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
         'jobs.decide_estimate(uuid,uuid,text)',
-        'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint)',
+        'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
         'jobs.edit_estimate(uuid,uuid,jsonb)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)',

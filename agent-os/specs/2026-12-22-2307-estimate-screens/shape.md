@@ -46,7 +46,7 @@ API: B332 (`2026-12-22-1400-estimates`), B385 (`2026-12-22-2100-estimate-by-hand
 - **Someone else changed it.** `editEstimate` and `sendEstimate` don't check what was seen, so the page reads
   the estimate again right before a save or send and stops if `updatedAt` moved. This narrows the race, it doesn't close it
   (API row proposed below). `decideEstimateByHand` checks `totalCents` in the API. B417 (#731)
-  adds `updatedAt` there: the second of the two PRs to merge sends it
+  adds `updatedAt` there, and the page sends it
 - **Version 2 draft over a version 1 that was approved** meanwhile: the page and card also read
   `previousVersionId` when the newest is a draft, and show the approved one, read only
 
