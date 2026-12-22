@@ -69,6 +69,18 @@ describe("calendar columns and hours", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (a removed tech has an empty name).
+  it('Given a removed tech, when the columns and a week block show, then both say "Removed person"', () => {
+    const theirs = job();
+    const shown = { ...calendar([theirs]), techs: [{ id: DANI, name: "" }] };
+
+    expect(dayColumns(shown).map((column) => column.name)).toEqual([
+      "Unassigned",
+      "Removed person",
+    ]);
+    expect(weekBlockLine(shown, theirs)).toBe("Removed person · 10:00");
+  });
+
   it("Given a job not taken yet (new or offered), when the page shows, then it is in the Unassigned column with the Offered look", () => {
     const open = job({ status: "offered", techId: null });
 

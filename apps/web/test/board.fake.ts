@@ -1,6 +1,6 @@
-// Test builders for the owner board (/v1/board) and balances (/v1/balances) answers, typed by
-// the contract. Never shipped; lives outside src/ with the other test helpers.
-import type { Balance, Board, BoardJob } from "@jovi/shared";
+// Test builders for the owner board (/v1/board) answers, typed by the contract. Never shipped;
+// lives outside src/ with the other test helpers.
+import type { Board, BoardJob } from "@jovi/shared";
 
 export const NOW = new Date("2026-12-15T18:00:00Z");
 
@@ -52,12 +52,6 @@ export function board(overrides: Partial<Board> = {}): Board {
     ...overrides,
   };
 }
-
-export const balance = (balanceCents: number): Balance => ({
-  techId: id(),
-  techName: null,
-  balanceCents,
-});
 
 /** 1 new, 1 offered, 2 taken, 1 later today, 3 closed (2 done, 1 canceled). */
 export function busyBoard(): Board {

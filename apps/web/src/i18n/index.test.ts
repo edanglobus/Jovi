@@ -38,6 +38,10 @@ describe("personName", () => {
     expect(removed).toBe(t("person.removed"));
   });
 
+  it('Given the empty name the calendar answers for a removed person, then `personName` answers "Removed person"', () => {
+    expect(personName("")).toBe("Removed person");
+  });
+
   it("Given each app's source, when it is searched, then no `formerTech` key or feature-local `techName` fallback is left", () => {
     // Built from parts so this file never matches its own search.
     const oldKey = ["former", "Tech"].join("");

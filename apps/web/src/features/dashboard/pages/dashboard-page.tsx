@@ -1,6 +1,7 @@
-import type { Balance, Board, Cents } from "@jovi/shared";
-import { formatMoney } from "@jovi/shared";
+import type { Board } from "@jovi/shared";
+import { StatStrip } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { AssignJob } from "../../calendar";
 import {
   Banner,
   EmptyState,
@@ -8,181 +9,113 @@ import {
   LoadingState,
   OfflineBanner,
   PageHeader,
-  StatCard,
   useNow,
   useOpenNewJob,
 } from "../../ui";
-import { NeedsAttention } from "../components/NeedsAttention";
-import { TeamJobsTable } from "../components/TeamJobsTable";
-import {
-  businessDayText,
-  type DashboardState,
-  dashboardStats,
-  elapsedText,
-  needsAttention,
-  teamJobs,
-} from "../dashboard";
-import { useDashboard } from "../hooks/use-dashboard";
+import { NeedsYou } from "../components/NeedsYou";
+import { Schedule } from "../components/Schedule";
+import { YourTechs } from "../components/YourTechs";
+import { bannerState } from "../dashboard";
+import { useAssigning } from "../hooks/use-assigning";
+import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
+import { dayStats, greeting, jobDay, subtitle } from "../today";
 
-function DashboardBody({
-  board,
-  balances,
-  cashFailed,
-  now,
-}: {
-  board: Board;
-  balances: Balance[] | null;
-  cashFailed: boolean;
-  now: Date;
-}) {
-  const stats = dashboardStats(board, balances);
-  const { jobs, unassigned, cash } = stats;
+/** The day in one line, Needs you by Your techs, then the schedule. */
+function TodayBody({ board, data, now }: { board: Board; data: DashboardData; now: Date }) {
+  const assigning = useAssigning(data.businessId, data.can.assign);
+  const { job } = assigning;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-lg)" }}>
-        <StatCard label={t("dashboard.revenue")} value={formatMoney(stats.revenueCents)} />
-        <StatCard
-          label={t("dashboard.jobs")}
-          value={String(jobs.total)}
-          line={t("dashboard.jobsLine", jobs)}
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
+      <StatStrip items={dayStats(board)} />
+      <div
+        style={{
+          display: "grid",
+          // Side by side while each has 320 px, else one under the other.
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+          alignItems: "start",
+          gap: "var(--space-xl)",
+        }}
+      >
+        <NeedsYou
+          board={board}
+          now={now}
+          can={data.can}
+          onAssign={(item) => assigning.onOpen(item.job)}
         />
-        <StatCard
-          label={t("dashboard.unassigned")}
-          value={String(unassigned.count)}
-          line={
-            unassigned.oldestSince
-              ? t("dashboard.oldest", { time: elapsedText(unassigned.oldestSince, now) })
-              : undefined
-          }
-        />
-        {cash ? (
-          <StatCard
-            label={t("dashboard.cash")}
-            value={formatMoney(cash.cents as Cents)}
-            line={cash.techs > 0 ? t("dashboard.cashFrom", { count: cash.techs }) : undefined}
-          />
-        ) : null}
-        {!cash && cashFailed ? (
-          <StatCard label={t("dashboard.cash")} value="—" line={t("dashboard.cashFailed")} />
-        ) : null}
+        <YourTechs board={board} />
       </div>
-      <NeedsAttention jobs={needsAttention(board)} now={now} />
-      <TeamJobsTable board={board} jobs={teamJobs(board)} now={now} />
+      <Schedule board={board} schedule={data.schedule} onRetry={data.retrySchedule} />
+      {job ? (
+        <AssignJob
+          key={job.id}
+          jobId={job.id}
+          day={jobDay(job, board.timeZone)}
+          title={job.jobType.name}
+          now={now}
+          onClose={() => assigning.onClose(job.id)}
+          onChanged={assigning.onChanged}
+        />
+      ) : null}
     </div>
   );
 }
 
-/** The dashboard without hooks (data and state come in), so it renders in node tests. */
-export function DashboardPanel({
-  board,
-  balances,
-  cashFailed = false,
-  state,
-  now,
-  onRetry,
-  newOwner = false,
-  onCreateJob,
-}: {
-  board: Board | undefined;
-  balances: Balance[] | null;
-  /** Balances asked but failed: the cash card shows "Couldn't load" (not hidden). */
-  cashFailed?: boolean;
-  state: DashboardState;
-  now: Date;
-  onRetry: () => void;
-  /** Empty board and no job at all (B286): one action, the first job. */
-  newOwner?: boolean;
-  /** Opens the New job drawer; none outside the shell, so no new owner card. */
-  onCreateJob?: () => void;
-}) {
-  const header = (
-    <PageHeader
-      title={t("dashboard.title")}
-      subtitle={board ? businessDayText(board) : undefined}
+/** What shows when there is no board to show. */
+function NoBoard({ data }: { data: DashboardData }) {
+  if (data.state === "loading") return <LoadingState />;
+  if (data.state === "no_access") {
+    return (
+      <EmptyState icon="user" title={t("dashboard.noAccess")} body={t("dashboard.noAccessBody")} />
+    );
+  }
+  if (data.state === "offline") return <OfflineBanner onRetry={data.retry} />;
+  return <ErrorState title={t("dashboard.error")} onRetry={data.retry} />;
+}
+
+/** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */
+function StateBanner({ data }: { data: DashboardData }) {
+  // The new owner home shows no schedule, so a failed one is not said there.
+  const state = data.newOwner ? data.state : bannerState(data.state, data.schedule);
+  if (state === "offline") return <OfflineBanner onRetry={data.retry} />;
+  if (state !== "stale") return null;
+  return (
+    <Banner
+      type="warning"
+      title={t("dashboard.stale")}
+      body={t("dashboard.staleBody")}
+      action={{ label: t("ui.error.retry"), onPress: data.retry }}
     />
   );
-  if (state === "loading") {
+}
+
+/** `/`: the owner's Today (F7, design v4 web-today). */
+export function DashboardPage() {
+  const data = useDashboard();
+  const now = useNow();
+  const openNewJob = useOpenNewJob();
+  // After a 403 or 404 the held board must not show.
+  const board = data.state === "error" || data.state === "no_access" ? undefined : data.board;
+  if (!board) {
     return (
       <>
-        {header}
-        <LoadingState />
-      </>
-    );
-  }
-  if (state === "no_access") {
-    return (
-      <>
-        {header}
-        <EmptyState
-          icon="user"
-          title={t("dashboard.noAccess")}
-          body={t("dashboard.noAccessBody")}
-        />
-      </>
-    );
-  }
-  if (state === "error" || (state !== "offline" && !board)) {
-    return (
-      <>
-        {header}
-        <ErrorState title={t("dashboard.error")} onRetry={onRetry} />
-      </>
-    );
-  }
-  if (state === "empty" && newOwner && onCreateJob) {
-    return (
-      <>
-        {header}
-        <EmptyState
-          title={t("dashboard.newOwner")}
-          body={t("dashboard.newOwnerBody")}
-          action={{ label: t("dashboard.createFirstJob"), onPress: onCreateJob }}
-        />
-      </>
-    );
-  }
-  if (state === "empty") {
-    return (
-      <>
-        {header}
-        <EmptyState icon="calendar" title={t("dashboard.empty")} body={t("dashboard.emptyBody")} />
+        <PageHeader title={t("dashboard.title")} />
+        <NoBoard data={data} />
       </>
     );
   }
   return (
     <>
-      {header}
-      {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
-      {state === "stale" ? (
-        <Banner
-          type="warning"
-          title={t("dashboard.stale")}
-          body={t("dashboard.staleBody")}
-          action={{ label: t("ui.error.retry"), onPress: onRetry }}
+      <PageHeader title={greeting(now, board.timeZone)} subtitle={subtitle(board)} />
+      <StateBanner data={data} />
+      {data.newOwner && openNewJob ? (
+        <EmptyState
+          title={t("dashboard.newOwner")}
+          body={t("dashboard.newOwnerBody")}
+          action={{ label: t("dashboard.createFirstJob"), onPress: openNewJob }}
         />
-      ) : null}
-      {board ? (
-        <DashboardBody board={board} balances={balances} cashFailed={cashFailed} now={now} />
-      ) : null}
+      ) : (
+        <TodayBody board={board} data={data} now={now} />
+      )}
     </>
-  );
-}
-
-/** `/`: today's board for the owner (F7, design web 01). */
-export function DashboardPage() {
-  const { board, balances, cashFailed, state, newOwner, retry } = useDashboard();
-  const now = useNow();
-  const openNewJob = useOpenNewJob();
-  return (
-    <DashboardPanel
-      board={board}
-      balances={balances}
-      cashFailed={cashFailed}
-      state={state}
-      now={now}
-      onRetry={retry}
-      newOwner={newOwner}
-      onCreateJob={openNewJob ?? undefined}
-    />
   );
 }
