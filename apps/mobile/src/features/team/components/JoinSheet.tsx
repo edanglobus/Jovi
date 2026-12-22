@@ -1,7 +1,7 @@
 // Join sheet (design 102:2947): "Join {business}?", Role Tech, "Already in" when the person has
 // other businesses, Join this business and Not now. No inviter name or share (#539). Words come
 // from ../join-invite.ts; the join from ../hooks/use-join-invite.ts.
-import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useInvitation, useJoinSheet } from "../hooks/use-join-invite";
 import { inviteTokens, notNow } from "../join-invite";

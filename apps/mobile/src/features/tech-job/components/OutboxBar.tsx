@@ -2,7 +2,7 @@
 // the tech dismisses them. The waiting count is on the offline bar of every tab (B94).
 // Specs: agent-os/specs/2026-12-14-2020-tech-offline, agent-os/specs/2026-12-15-0715-offline-moves
 import { type Cents, formatMoney } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { errorMessage, t } from "../../../i18n";
 import { dismissAction, queueSummary, type SavedAction, savedMoney } from "../close-outbox";

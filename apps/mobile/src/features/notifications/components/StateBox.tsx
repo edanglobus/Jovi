@@ -1,5 +1,5 @@
 // Loading, empty, failed and offline (states designs: onboarding-and-login-notifications-*).
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 

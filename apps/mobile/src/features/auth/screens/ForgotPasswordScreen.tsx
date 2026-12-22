@@ -1,4 +1,4 @@
-import { Button, colors, space, TextField, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, space, TextField, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";

@@ -2,7 +2,7 @@
 // address or phone before accepting (F2). Area and distance (B62): "Brooklyn · 2.4 mi · Now".
 // Map and countdown wait on B82, B22.
 import { DEFAULT_LOCALE, type OfferView } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Redirect } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

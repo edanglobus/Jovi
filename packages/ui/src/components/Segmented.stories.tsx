@@ -1,0 +1,30 @@
+// Phone Segmented: free and disabled (design/v4/ux-review/phone-new-job.png).
+import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { View } from "react-native";
+import { space } from "../tokens";
+import { Segmented } from "./Segmented";
+
+const meta: Meta = {
+  title: "Phone/Segmented",
+  parameters: { design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=287-36" },
+};
+export default meta;
+
+const WHEN = [
+  { value: "now", label: "Now" },
+  { value: "later", label: "Later today" },
+  { value: "day", label: "Pick a day" },
+] as const;
+const RANGE = [
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+] as const;
+
+export const States: StoryObj = {
+  render: () => (
+    <View style={{ gap: space.md }}>
+      <Segmented label="When" options={WHEN} defaultValue="now" />
+      <Segmented label="Range" options={RANGE} defaultValue="month" disabled />
+    </View>
+  ),
+};

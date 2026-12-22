@@ -2,7 +2,15 @@
 // job with a whole percent stepper (ShareChoices), the API's money card and Save share. Words and rules come from
 // ../tech-share.ts; the pick and the save from ../hooks/use-tech-share.ts.
 import type { JobPercentPreview } from "@jovi/shared";
-import { Button, colors, radius, ShareChoices, StateCard, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  radius,
+  ShareChoices,
+  StateCard,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useTechShare } from "../hooks/use-tech-share";

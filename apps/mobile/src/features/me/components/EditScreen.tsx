@@ -1,6 +1,6 @@
 // The frame of the Login & security edit screens (B278, design L.1 to L.3): back, a large
 // title and one line, the fields, one message, and the main button at the bottom.
-import { Button, colors, IconButton, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, IconButton, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";

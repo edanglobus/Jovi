@@ -2,7 +2,7 @@
 // "This week closes / Then every", and Save. Words and rules come from ../settle-up-day.ts; the
 // pick and the save from ../hooks/use-settle-up-day.ts.
 import type { BusinessDetails } from "@jovi/shared";
-import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { Fragment } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

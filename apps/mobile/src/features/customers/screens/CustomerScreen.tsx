@@ -1,7 +1,7 @@
 // Customer card (design Customer detail / Default): name, phone · last address, "Total spent"
 // with the job count, the customer's jobs newest first, and "New job for Tom" pinned at the bottom
 // (B84). Owes and duplicates are out of scope (shape.md).
-import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

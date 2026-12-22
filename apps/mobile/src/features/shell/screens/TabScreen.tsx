@@ -1,4 +1,4 @@
-import { Button, colors, Dialog, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, Dialog, space, textStyles } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

@@ -1,6 +1,6 @@
 // The Pick techs step (design owner-companion-new-job, Pick technicians / Selection, and
 // states-new-job, Pick technicians). Distance and "Off today" are left out: getFreeTechs has neither.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { type PickRow, type PickStepView, pickButton } from "../pick-techs";
