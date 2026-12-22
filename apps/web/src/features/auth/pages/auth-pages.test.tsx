@@ -1,8 +1,10 @@
 // Spec: agent-os/specs/2026-12-14-2205-web-login (Log in page, Owners only, Text and styles).
 // Words and look: design/v4/login (B449, spec 2026-12-22-2330-log-in-v4).
+
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIGURED, loadPage, STAY_LOGGED_IN, stubBrowser } from "../../../../test/auth.fake";
@@ -83,7 +85,7 @@ describe("use the phone app page", () => {
   it('Given a signed-in person without job.view_all in any business (a tech), when the web opens, then they see "use the phone app" and no owner page', async () => {
     const { usePhoneApp, t } = await renderPages();
 
-    expect(t("usePhoneApp.body")).toBe("Technicians use the Jovi phone app");
+    expect(t("usePhoneApp.body")).toBe(`Technicians use the ${PRODUCT_NAME} phone app`);
     expect(usePhoneApp).toContain(html(t("usePhoneApp.title")));
     expect(usePhoneApp).toContain(html(t("usePhoneApp.body")));
     expect(usePhoneApp).not.toMatch(/<(nav|aside)\b/);

@@ -147,7 +147,7 @@ export function exportOpenWords(result: ExportOpen): string | null {
   return result === "failed" ? t("notifications.exportFailed") : null;
 }
 
-/** "Jovi · Dec 21, 2026 · 2,480 jobs.xlsx": the saved export keeps no period, so its day. */
+/** "Servlex · Dec 21, 2026 · 2,480 jobs.xlsx": the saved export keeps no period, so its day. */
 export function savedExportFileName(saved: SavedExport, timeZone: string): string {
   const day = formatDate(saved.createdAt, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
   return t("notifications.exportFileName", {

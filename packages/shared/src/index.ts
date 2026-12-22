@@ -103,6 +103,7 @@ export {
   type TextDirection,
   textDirection,
 } from "./constants/locales";
+export { PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,

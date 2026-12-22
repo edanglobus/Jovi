@@ -53,7 +53,7 @@ export const compareSearch = (
 export const compareHref = (month: string, other: string) =>
   `/insights/compare?month=${month}&with=${other}`;
 
-/** "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx" (B239): This month's file name with both months. */
+/** "Servlex · Nov 2026 vs Nov 2025 · 246 jobs.xlsx" (B239): This month's file name with both months. */
 export const compareFileName = (months: CompareMonths, jobs: number) =>
   t("insights.fileName", {
     month: t("insights.versus", {

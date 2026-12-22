@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283, Phone money): settle-ups of a
 // person erased in Key Pro keep the tech id; the API answers the name (and closedByName) as null.
 import {
+  PRODUCT_NAME,
   type SettlementExport,
   type SettleUp,
   type SettleUpDetail,
@@ -80,7 +81,7 @@ describe("Removed person on phone settle-ups", () => {
     expect(totals.map((one) => one.label)).toContain("Removed person's share");
     expect(totals.map((one) => one.label)).toContain("Removed person paid you");
     expect(writeFile).toHaveBeenCalledWith(
-      "Jovi · Settle-up · Removed person · Dec 12, 2026.xlsx",
+      `${PRODUCT_NAME} · Settle-up · Removed person · Dec 12, 2026.xlsx`,
       "UEsDBA==",
     );
   });

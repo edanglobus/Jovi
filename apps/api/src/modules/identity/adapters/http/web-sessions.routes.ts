@@ -3,6 +3,7 @@
 // (`web-session-cookies.ts`); it and the bearer never go in a log line, error or answer body.
 import {
   endWebSession as endWebSessionRoute,
+  PRODUCT_NAME,
   refreshWebSession as refreshWebSessionRoute,
   startWebSession as startWebSessionRoute,
   WEB_SESSION_HEADER,
@@ -71,7 +72,7 @@ export function mountWebSessionRoutes(app: Hono<AppEnv>, deps: WebSessionRouteDe
       throw new AppError({
         kind: "forbidden",
         code: "web_header_missing",
-        message: "This call must come from the Jovi web app",
+        message: `This call must come from the ${PRODUCT_NAME} web app`,
       });
     }
     if (!(await perAddress.hit(addressForLimits(clientIp(c, deps.trustedProxyCount))))) {

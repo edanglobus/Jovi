@@ -4,8 +4,10 @@
 // (supabase/tests/feedback.sql), with the outbox and Idempotency-Key claims kept in memory. The
 // email port is the integrations/email fake, or a small one that fails on purpose.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
+
 import { createHash } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import {
@@ -516,7 +518,7 @@ describe("POST /v1/businesses/{businessId}/feedback: send", () => {
 });
 
 describe("FeedbackSent listener: email to support", () => {
-  it("given feedback was saved, when the outbox delivers FeedbackSent, then one email goes to SUPPORT_EMAIL with subject Jovi feedback: <business name> and idempotency key feedback-<id>", async () => {
+  it(`given feedback was saved, when the outbox delivers FeedbackSent, then one email goes to SUPPORT_EMAIL with subject ${PRODUCT_NAME} feedback: <business name> and idempotency key feedback-<id>`, async () => {
     const email = createFakeEmailSender();
     const { send, deliver, saved, delivered } = setup({ email });
     await send(good);
@@ -526,7 +528,7 @@ describe("FeedbackSent listener: email to support", () => {
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0]).toMatchObject({
       to: SUPPORT,
-      subject: "Jovi feedback: Lock Pros",
+      subject: `${PRODUCT_NAME} feedback: Lock Pros`,
       idempotencyKey: `feedback-${saved[0]?.id}`,
     });
     expect(delivered).toHaveLength(1);

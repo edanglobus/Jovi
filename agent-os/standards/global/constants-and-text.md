@@ -18,6 +18,7 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
   engine (`createTranslator`, `errorText`) is in `@jovi/shared`
 - **Plurals, numbers, money, dates** are formatted by helpers that take the locale and the
   business time zone (`formatMoney`, `formatDate` in `@jovi/shared`), never by string building
+- **The product's name** is `PRODUCT_NAME` from `@jovi/shared`, also in tests: it may still change
 - **Trade words** ("Job", "Tech") come from the trade pack through i18n, so a pack can rename them
 - **RTL-ready layout**: use `start`/`end` (`marginStart`, `paddingEnd`, `textAlign: "auto"`),
   never `left`/`right`, and icons that point a direction flip with the layout. A Biome plugin

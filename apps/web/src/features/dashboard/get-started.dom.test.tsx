@@ -5,7 +5,7 @@
 // Assumed markup: the card is a <section> with the heading "Get started" and one <li> per step;
 // places to go are <a href>, the New job drawer is opened by a <button>.
 import type { Board, GetStarted, GetStartedStepKey } from "@jovi/shared";
-import { getStartedStepKeys } from "@jovi/shared";
+import { getStartedStepKeys, PRODUCT_NAME } from "@jovi/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -305,8 +305,10 @@ describe("get started card", () => {
 
     await openAgain();
 
-    expect(before).toContain("2 of 5 done · about 5 minutes. Finish these and Jovi runs your day.");
-    expect(words(card())).toContain("3 of 5 done. Finish these and Jovi runs your day.");
+    expect(before).toContain(
+      `2 of 5 done · about 5 minutes. Finish these and ${PRODUCT_NAME} runs your day.`,
+    );
+    expect(words(card())).toContain(`3 of 5 done. Finish these and ${PRODUCT_NAME} runs your day.`);
     expect(words(card())).not.toContain("minutes");
   });
 

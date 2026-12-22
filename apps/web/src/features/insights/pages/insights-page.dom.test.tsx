@@ -13,6 +13,7 @@ import {
   getMonthInsights,
   type MonthNumbers,
   monthChoices,
+  PRODUCT_NAME,
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
@@ -426,14 +427,14 @@ describe("insights page export to excel", () => {
     expect([...((body.statuses as string[]) ?? [])].sort()).toEqual(["canceled", "done"]);
   });
 
-  it('Given an answer of 142 jobs and a total of 1842000, when it arrives, then a file "Jovi · Nov 2026 · 142 jobs.xlsx" with the xlsx MIME type and the answer\'s bytes is downloaded, and the banner reads "Downloaded 142 jobs · $18,420.00"', async () => {
+  it(`Given an answer of 142 jobs and a total of 1842000, when it arrives, then a file "${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx" with the xlsx MIME type and the answer's bytes is downloaded, and the banner reads "Downloaded 142 jobs · $18,420.00"`, async () => {
     await open();
 
     await press(exportButton());
 
     expect(download.clicks).toHaveLength(1);
     expect(download.clicks[0]).toMatchObject({
-      name: "Jovi · Nov 2026 · 142 jobs.xlsx",
+      name: `${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx`,
       href: "blob:jovi/1",
     });
     const blob = download.blobs[0];

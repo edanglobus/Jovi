@@ -1,0 +1,36 @@
+// node scripts/brand-icons.mjs: draws every app icon file again from design/brand/app-icon.svg.
+// Run it after the icon changes. Needs Chromium (PLAYWRIGHT_CHROMIUM_PATH, or Playwright's own).
+import { copyFileSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const source = `${root}design/brand/app-icon.svg`;
+const assets = `${root}apps/mobile/assets`;
+const { chromium } = createRequire(`${root}packages/ui/package.json`)("@playwright/test");
+
+// The phone rounds the corners itself, so its pictures are full squares.
+const square = readFileSync(source, "utf8").replaceAll(' rx="9"', "");
+const without = (id) => square.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
+// Android shows the middle two thirds of its layers, so the mark sits in a bigger empty square.
+const padded = (svg) => svg.replace('viewBox="0 0 36 36"', 'viewBox="-9 -9 54 54"');
+
+const pictures = [
+  { path: `${root}design/brand/app-icon-1024.png`, svg: square, size: 1024 },
+  { path: `${assets}/icon.png`, svg: square, size: 1024 },
+  { path: `${assets}/app-mark.png`, svg: square, size: 192 },
+  { path: `${assets}/android-icon-background.png`, svg: without("mark"), size: 512 },
+  { path: `${assets}/android-icon-foreground.png`, svg: padded(without("back")), size: 512 },
+  { path: `${assets}/android-icon-monochrome.png`, svg: padded(without("back")), size: 432 },
+];
+
+copyFileSync(source, `${root}apps/web/public/app-mark.svg`);
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH });
+const page = await browser.newPage();
+for (const { path, svg, size } of pictures) {
+  await page.setViewportSize({ width: size, height: size });
+  const sized = svg.replace('width="36" height="36"', `width="${size}" height="${size}"`);
+  await page.setContent(`<style>body{margin:0}svg{display:block}</style>${sized}`);
+  await page.screenshot({ path, omitBackground: true });
+}
+await browser.close();

@@ -1,9 +1,10 @@
 import type { TextEntry } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 
 // Every word the app shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
-  "app.name": "Jovi",
+  "app.name": PRODUCT_NAME,
   "app.tagline": "Jobs, team and money in one place",
   "app.crash.title": "Something went wrong",
   "app.crash.body": "Your data is safe. Try again.",
@@ -95,11 +96,11 @@ export const en = {
   "tabs.money": "Money",
   "tabs.me": "Me",
   "tabs.soon": "Coming soon",
-  "tabs.soonBody": "This part of Jovi is being built.",
+  "tabs.soonBody": `This part of ${PRODUCT_NAME} is being built.`,
   "me.signOut": "Sign out",
   // Me > Login & security, read only (B44). Design: new-account-access-and-roles
   "me.login.title": "Login & security",
-  "me.login.subtitle": "How you get into Jovi. One login for every business you work with.",
+  "me.login.subtitle": `How you get into ${PRODUCT_NAME}. One login for every business you work with.`,
   "me.login.username": "Username",
   "me.login.email": "Email",
   "me.login.password": "Password",
@@ -171,7 +172,7 @@ export const en = {
   "errors.not_found": "We couldn't find that. It may have been removed.",
   "errors.conflict": "This changed in the meantime. Refresh and try again.",
   "errors.rate_limited": "Too many tries. Wait a moment and try again.",
-  "errors.service_unavailable": "We can't reach Jovi right now. Try again soon.",
+  "errors.service_unavailable": `We can't reach ${PRODUCT_NAME} right now. Try again soon.`,
   "errors.internal_error": "Something went wrong on our side. Try again.",
   "errors.photo_missing": "The photo is no longer on this phone.",
   "errors.photo_too_big": "This photo is too big to send.",
@@ -428,7 +429,7 @@ export const en = {
   "techJob.location.offWarning": "Location not shared",
   "techJob.location.offWarningBody": "Your business won't see where you were at each step.",
   "techJob.location.settingsRow": "Open phone settings",
-  "techJob.location.settingsPath": "Jovi › Location › While using the app",
+  "techJob.location.settingsPath": `${PRODUCT_NAME} › Location › While using the app`,
   "techJob.location.continueWithout": "Continue without",
   "techJob.location.openSettings": "Open Settings",
   "close.title": "Close job",
@@ -798,8 +799,8 @@ export const en = {
   "history.exportFailedBody":
     "No change was confirmed. Review the record before retrying to avoid a duplicate.",
   "history.fileName": {
-    one: "Jovi · {month} · 1 job.xlsx",
-    other: "Jovi · {month} · {jobs} jobs.xlsx",
+    one: `${PRODUCT_NAME} · {month} · 1 job.xlsx`,
+    other: `${PRODUCT_NAME} · {month} · {jobs} jobs.xlsx`,
   },
   // Big exports are queued and built in the background (B302)
   "history.xlsxTile": "XLSX",
@@ -911,8 +912,8 @@ export const en = {
   "notifications.exportGone": "This file is no longer available",
   "notifications.exportFailed": "We couldn't get the file. Try again.",
   "notifications.exportFileName": {
-    one: "Jovi · {day} · 1 job.xlsx",
-    other: "Jovi · {day} · {jobs} jobs.xlsx",
+    one: `${PRODUCT_NAME} · {day} · 1 job.xlsx`,
+    other: `${PRODUCT_NAME} · {day} · {jobs} jobs.xlsx`,
   },
   "notifications.yesterday": "Yesterday",
   "notifications.empty": "No notifications yet",
@@ -1162,7 +1163,7 @@ export const en = {
   "settleUps.moreJobs": { one: "1 more job", other: "{count} more jobs" },
   "settleUps.jobTitle": "#{number} · {type}",
   "settleUps.export": "Export this settle-up",
-  "settleUps.fileName": "Jovi · Settle-up · {name} · {day}.xlsx",
+  "settleUps.fileName": `${PRODUCT_NAME} · Settle-up · {name} · {day}.xlsx`,
   "mySettleUps.open": "My settle-ups",
   "mySettleUps.back": "Money",
   "mySettleUps.eyebrow": "Money · only your own",
@@ -1255,7 +1256,7 @@ export const en = {
     "The link works once, for 7 days. The message has the business name and the link only.",
   "team.invite.send": "Share invite link",
   "team.invite.shareTitle": "Join {business}",
-  "team.invite.shareMessage": "{business} invited you to Jovi: {link}",
+  "team.invite.shareMessage": `{business} invited you to ${PRODUCT_NAME}: {link}`,
   "team.invite.nameMissing": "Type the tech's name",
   "team.invite.phoneInvalid": "Type a 10-digit US mobile number",
   "team.invite.alreadyMember": "This person is already on your team",
@@ -1271,7 +1272,7 @@ export const en = {
   "team.join.offers": "Job offers right on your lock screen",
   "team.join.money": "See what you made the moment you close",
   "team.join.logIn": "Join with my account",
-  "team.join.createAccount": "New to Jovi? Create an account",
+  "team.join.createAccount": `New to ${PRODUCT_NAME}? Create an account`,
   "team.join.loading": "Opening your invite…",
   "team.join.gone": "This invite link no longer works. Ask the owner for a new one.",
   "team.join.offline.title": "You're offline",
@@ -1279,7 +1280,7 @@ export const en = {
   "team.join.failed.title": "The invite didn't open",
   "team.join.failed.body": "Something went wrong on our side.",
   "team.join.retry": "Try again",
-  "team.join.home": "Go to Jovi",
+  "team.join.home": `Go to ${PRODUCT_NAME}`,
   "team.join.sheet.eyebrow": "New invite",
   "team.join.sheet.title": "Join {business}?",
   "team.join.sheet.body": "You keep your other businesses, and all your jobs stay in one list.",

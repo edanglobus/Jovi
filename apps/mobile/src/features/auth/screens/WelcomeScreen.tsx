@@ -11,7 +11,7 @@ export function WelcomeScreen() {
   const router = useRouter();
   return (
     <WelcomePage
-      logo={<Logo label={t("app.name").toLowerCase()} mark={appMark} />}
+      logo={<Logo label={t("app.name")} mark={appMark} />}
       picture={appToday}
       title={t("auth.welcome.title")}
       subtitle={t("auth.welcome.body")}

@@ -114,8 +114,8 @@ describe("WebSidebar", () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect((page.match(/<svg\b/g) ?? []).length).toBeGreaterThanOrEqual(8);
     expect(page).toMatch(/<nav\b/);
-    // The business header is out of scope (no API yet): no app name in its place.
-    expect(page).not.toContain(`>${t("app.name")}<`);
+    // The business header is out of scope (no API yet): the app name shows once, in the logo.
+    expect(page.split(`>${t("app.name")}<`)).toHaveLength(2);
   });
 
   it('Given the person is on /jobs, when the sidebar shows, then only Jobs is marked active (aria-current="page")', () => {
@@ -166,7 +166,7 @@ describe("WebSidebar", () => {
       key: "inventory",
       path: "/inventory",
       icon: "list",
-      labelKey: "app.name",
+      labelKey: "comingSoon.title",
       place: "list",
       action: "job.view_all",
     } as unknown as NavSection;
@@ -184,7 +184,7 @@ describe("WebSidebar", () => {
     );
 
     const active = links(page).filter((tag) => tag.includes('aria-current="page"'));
-    expect(page).toContain(`>${t("app.name")}<`);
+    expect(page).toContain(`>${t("comingSoon.title")}<`);
     expect(active).toHaveLength(1);
     expect(active[0]).toContain('href="/inventory"');
   });
