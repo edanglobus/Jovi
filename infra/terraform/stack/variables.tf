@@ -63,7 +63,7 @@ variable "site_url" {
 }
 
 variable "custom_domain" {
-  description = "Own host name of the API and web, no https. Empty: only the run.app url. The tf-apply identity must be a verified owner of the domain first (infra/README.md)."
+  description = "Own host name of the API and web, no https. Empty: only the run.app url. Make the mapping by hand first (infra/README.md)."
   type        = string
   default     = ""
 

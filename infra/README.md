@@ -188,11 +188,12 @@ shared by all web users (refresh comes from the API): watch it.
 The domain is only a setting (`custom_domain` in `envs/<env>.tfvars`), so a new name means new
 values, not new code. Dev uses `dev.servlex.app`; prod waits until the product name is final. Order:
 
-1. A person verifies the base domain in Google Search Console and adds
-   `tf-apply@<project>.iam.gserviceaccount.com` as an **Owner** there. Without it the apply fails
+1. A person verifies the base domain in Google Search Console, then with the same Google account
+   makes the mapping by hand: Cloud Run > Domain mappings > Add mapping, service `jovi-api`. Only a
+   verified owner may, and Search Console refuses `tf-apply` as one ("email not found", a Google bug)
 2. In Cloudflare DNS: `CNAME`, the subdomain, to `ghs.googlehosted.com`, **DNS only** (grey cloud).
    Behind the orange cloud Google can't make the certificate, and `TRUSTED_PROXY_COUNT` is wrong
-3. Set `custom_domain` and apply. The certificate takes about 15 minutes, up to 24 hours
+3. Set `custom_domain` and apply: Terraform imports the mapping. The certificate takes about 15 minutes, up to 24 hours
 4. Only when `https://<domain>/health` answers: set `site_url` and `api.public_api_url` to it. From
    then on the web works only on the new address (one origin); the API still answers on both
 
