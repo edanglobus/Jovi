@@ -110,6 +110,21 @@ function withApiUrl(config: Record<string, string>, c: Context<AppEnv>): Record<
   return { ...config, EXPO_PUBLIC_API_URL: url.origin };
 }
 
+/**
+ * Where to send a browser that opened a page on another address of this service (the run.app
+ * url): there the page's calls to PUBLIC_API_URL are blocked (one origin, ADR 0021). Only page
+ * loads carry `sec-fetch-mode: navigate`, so apps and the deploy test never see a redirect.
+ */
+function rightAddress(apiUrl: string | undefined, c: Context<AppEnv>): string | undefined {
+  if (!apiUrl || c.req.header("sec-fetch-mode") !== "navigate") return undefined;
+  const right = new URL(apiUrl);
+  const here = new URL(c.req.url);
+  // Without the port: a proxy may add :443 to the Host, which would loop.
+  if (here.hostname === right.hostname) return undefined;
+  // Joined as text: new URL("//evil.example", base) would leave our address.
+  return `${right.origin}${here.pathname}${here.search}`;
+}
+
 /** Reads the build once; throws naming WEB_DIR when the folder holds no build (fail fast). */
 export function createWebHost(options: WebHostOptions): WebHost {
   const root = resolve(options.dir);
@@ -170,6 +185,11 @@ export function createWebHost(options: WebHostOptions): WebHost {
         const answer = pick(c.req.path, new URL(c.req.url).pathname);
         if (!answer) return c.notFound();
         if (answer === "page") {
+          const elsewhere = rightAddress(options.publicConfig.EXPO_PUBLIC_API_URL, c);
+          if (elsewhere) {
+            c.header("Cache-Control", "no-store");
+            return c.redirect(elsewhere, 302);
+          }
           c.header("Content-Security-Policy", policy);
           c.header("Referrer-Policy", "strict-origin-when-cross-origin");
           return send(c, page, "no-cache");
