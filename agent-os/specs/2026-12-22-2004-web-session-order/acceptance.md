@@ -25,12 +25,16 @@ wins, hold the late answer, and end with a refresh and a reload.
 - [x] Given that page and B logged in with the box off, when B logs out, then A's remembered session was not ended [B394, row 17]
 - [x] Given owner A's tab session is still opening with a token past its end, when B logs in (box on or off) and then Supabase answers A's refresh, OK or refused, then the tab shows B, also after a reload [B396, rows 18, 19]
 - [x] Given owner A's tab session is still opening and Supabase never answers A's refresh, when B logs in, then B is signed in after the limit [SR 4, rows 18, 19]
+- [x] Given Supabase never answers the code or the password log in's session, when the limit passes, then that log in fails and the next one works [SR 4]
 
 ## Log out always ends the cookie
 
 - [x] Given a remembered owner whose page open failed or was late, when they log in again with the box off, reload and log out, then the log in page shows, also after a reload [B396, row 16]
 - [x] Given a log in whose `startWebSession` set the cookie but its answer was lost, when the person logs out, then the log in page shows, also after a reload [B396, row 20]
 - [x] Given a tab-only session with the left-over flag, when log out can't reach the API or Supabase, then the person stays signed in and the retry line shows [B396, B118]
+- [x] Given a tab-only session with the left-over flag, when `endWebSession` fails, then Supabase gets no log out, so the session and the flag stay for the retry [B396, B118]
+- [x] Given owner A's remembered session could not be opened and B logged in with the box off and out, when A logs in with the box off and `endWebSession` fails, then A stays signed in: B's log out said nothing of A's cookie [B396]
+- [x] Given a log out with no flag whose `endWebSession` failed, when the person logs in again with the box off and it fails again, then they stay signed in and the retry line shows [B396]
 - [x] Given a page open that answered 422, when a person logs in with the box off and logs out, then `endWebSession` is called with their id and the log in page shows at once, also when that call fails [SR 1, replaces B118]
 - [x] Given stay logged in off in the config, when a person logs out, then no cookie route is called [B118]
 - [x] Given `startWebSession` has not answered for 10 s, when the limit passes, then the person is signed in on the tab with the left-over flag [SR 4]
@@ -46,6 +50,8 @@ wins, hold the late answer, and end with a refresh and a reload.
 - [x] Given owner A in a box-off tab and a log out message of A from before that log in, when it arrives, then A stays signed in; both times are the device's clock, also after a reload [B394, SR 9]
 - [x] Given a box-off session with no saved log in time, when a log out message of that person arrives, then it ends [SR 9]
 - [x] Given owner A in two box-off tabs and no network, when A logs out in one, then both show log in, also after a reload [SR 8, row 33]
+- [x] Given owner A in two box-off tabs and the second is still opening, when A logs out in the first and then the second's refresh answers, then the second shows log in, also after a reload, and its own session is ended at Supabase [B394, row 34]
+- [x] Given a box-off tab of owner A that is still opening, when a log out message of A from before that log in or one of B arrives, then A stays signed in [B394, SR 9]
 - [x] Given a tab that opened with 422, when A logs in remembered in another tab, then logs in here with the box off and logs out, then a reload shows log in [SR 1, row 29]
 - [x] Given a 401 in A's remembered tab whose refresh is on its way, when A logs in remembered in another tab and the refresh answers 422, then the new log in stays, also after a reload of both tabs [SR 2, row 30]
 - [x] Given owner A in a stale tab (box on or off) and B logged in remembered in another tab, when A logs out, then B's tab stays signed in, also after a refresh and a reload [B394, rows 23, 24]

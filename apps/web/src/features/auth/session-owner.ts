@@ -70,6 +70,8 @@ export function createSessionOwner(deps: {
   let openAgainAt = 0;
   /** One log in at a time: a second waits. */
   let logIns: Promise<unknown> = Promise.resolve();
+  /** When a person last pressed Log out in another tab, also while this one still opens. */
+  const loggedOutAt = new Map<string, number>();
   let leaving: { run: number; done: Promise<void> } | null = null;
   const channel =
     typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(LOG_OUT_CHANNEL);
@@ -165,30 +167,54 @@ export function createSessionOwner(deps: {
   };
   const isTabOf = (userId: string) =>
     current?.keptIn === "tab" && current.session.userId === userId;
+  /** Ends the tab's session if its person logged out in another tab since they logged in here. */
+  const leaveIfLoggedOut = () => {
+    if (current?.keptIn !== "tab") return;
+    const pressedAt = loggedOutAt.get(current.session.userId);
+    if (pressedAt !== undefined && tab.loggedInAt() <= pressedAt) void leaveTab();
+  };
   channel?.addEventListener("message", ({ data }: MessageEvent<LogOutMessage>) => {
-    if (isTabOf(data.userId) && tab.loggedInAt() <= data.pressedAt) void leaveTab();
+    loggedOutAt.set(data.userId, data.pressedAt);
+    leaveIfLoggedOut();
   });
 
-  async function leave({ session: { userId }, keptIn }: Current): Promise<void> {
-    const asked = run;
-    const message: LogOutMessage = { userId, pressedAt: Date.now() };
-    const endCookie = async () => !stayLoggedIn || (await api.end(userId));
-    if (keptIn === "tab") {
-      channel?.postMessage(message);
-      if (!tab.isLeftOver()) {
-        await Promise.all([leaveTab(), endCookie()]);
-        return;
-      }
-    }
-    // The browser may remember them, so a failure keeps them signed in: a reload would too.
-    const answers = await Promise.all([endCookie(), keptIn === "cookie" || endTabTokens()]);
-    const isDone = !answers.includes(false);
-    if (isDone && keptIn === "cookie") channel?.postMessage(message);
+  /** Ends this person's remembered session. False: the browser may still remember it. */
+  const endCookie = async (userId: string) => {
+    const isEnded = !stayLoggedIn || (await api.end(userId));
+    if (!isEnded) leftOver = true;
+    return isEnded;
+  };
+
+  /** The browser may remember them, so a failure keeps them signed in: a reload would too. */
+  const endIfDone = (asked: number, isDone: boolean) => {
     if (asked !== run) return;
     if (!isDone) throw new Error("Log out failed. Try again");
-    leftOver = false;
     end(asked);
-  }
+  };
+  const leaveCookie = async (message: LogOutMessage) => {
+    const asked = run;
+    const isDone = await endCookie(message.userId);
+    if (isDone) channel?.postMessage(message);
+    if (isDone && asked === run) leftOver = false;
+    endIfDone(asked, isDone);
+  };
+  /** A good answer here says nothing of another person's cookie, so `leftOver` stays. */
+  const leaveFromTab = async (message: LogOutMessage) => {
+    const asked = run;
+    channel?.postMessage(message);
+    if (!tab.isLeftOver()) {
+      await Promise.all([leaveTab(), endCookie(message.userId)]);
+      return;
+    }
+    const isCookieEnded = await endCookie(message.userId);
+    if (asked !== run) return;
+    // Supabase last: the next 401 of a dead tab session would take the flag and the button with it.
+    endIfDone(asked, isCookieEnded && (await endTabTokens()));
+  };
+  const leave = ({ session: { userId }, keptIn }: Current): Promise<void> => {
+    const message: LogOutMessage = { userId, pressedAt: Date.now() };
+    return keptIn === "cookie" ? leaveCookie(message) : leaveFromTab(message);
+  };
 
   /**
    * Looks at the browser's cookie while no one has been signed in since the page opened. A failed
@@ -213,6 +239,13 @@ export function createSessionOwner(deps: {
     return current?.session ?? null;
   }
 
+  const openTab = (session: AuthSession): AuthSession | null => {
+    leftOver = tab.isLeftOver();
+    change({ session, keptIn: "tab" });
+    leaveIfLoggedOut();
+    return current && session;
+  };
+
   return {
     onChange(listener: (session: AuthSession | null) => void) {
       listeners.add(listener);
@@ -232,9 +265,7 @@ export function createSessionOwner(deps: {
       // While a log in runs, supabase-js already holds the new person's.
       if (current) return !saved || isTabOf(saved.userId) ? saved : current.session;
       if (!saved) return openCookie();
-      leftOver = tab.isLeftOver();
-      change({ session: saved, keptIn: "tab" });
-      return saved;
+      return openTab(saved);
     },
 
     /**

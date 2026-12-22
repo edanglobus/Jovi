@@ -106,7 +106,8 @@ supabase-js importer. The store hears only the owner.
   tab with the flag below. Its late cookie is safe by rule 1. `endWebSession` has the same limit and
   then counts as failed, or a hung one would hold the Log out button for good. A refresh or log out
   call to Supabase has it too: `setSession` waits for supabase-js to start, so B's log in would
-  hang on A's refresh (rows 18, 19). supabase-js retries for up to 30 s, so that is the longest wait
+  hang on A's refresh (rows 18, 19). The same goes for `/user` and `/verify`: a second log in waits
+  for the first. supabase-js retries for up to 30 s, so that is the longest wait
 - **While a log in runs** supabase-js may not remove anything from the store it holds: a dead
   refresh of the last person would else remove the new one. One log in at a time; a second waits
 
@@ -131,10 +132,12 @@ since this one opened. With it off no cookie route is called (B118). The flag
 `jovi.web-session-left` in `sessionStorage` (a "1", no id) only decides if a failure blocks:
 
 - **Flag up**: the browser may well remember this person, because the look at page open failed or was
-  late, or the answer of `startWebSession` was lost. Both calls go first; if one fails the person
-  stays signed in with the retry line, as when remembered
+  late, or the answer of `startWebSession` or `endWebSession` was lost or an error. `endWebSession`
+  goes first, then Supabase: a dead tab session would lose the flag and the button at its next 401.
+  If one fails the person stays signed in with the retry line, as when remembered
 - **No flag**: the tab ends at the press, whatever the two calls answer
-- `accept(…, "tab")` writes it. A 422 on open, or a log out that worked, means nothing is left. A
+- `accept(…, "tab")` writes it. A 422 on open, or the log out of a remembered person, means nothing is left.
+  A tab's log out says nothing of another person's cookie, so the flag stays up for the next log in. A
   clear refusal of start (an HTTP error status) sets no cookie, so it raises no flag
 
 **A 401** ends only this tab's session, by run, and **never calls `endWebSession`** (SR 2): that could
@@ -150,7 +153,8 @@ first, as today; its 422 already cleared the dead cookie.
 - Our own channel `jovi.log-out` carries `{ userId, pressedAt }`. A box-off tab sends it **at the
   press**, so it works offline (SR 8); a remembered one after its log out worked. A box-off tab of
   that person whose log in is not later ends its own session too, also at Supabase, but calls no
-  cookie route. Any other tab ignores it. A log in is never sent
+  cookie route. A tab that is still opening keeps the message and does the same once its session is
+  open (row 34). Any other tab ignores it. A log in is never sent
 - Both times are the **device's clock** (SR 9): `pressedAt`, and the log in time that `accept` saves
   in `sessionStorage`, never a time from the token. None saved (a log in before the deploy): it ends
 - Remembered tabs do as today: the next refresh says who the browser's session is
@@ -204,6 +208,7 @@ tab after everything landed. B's log in is always the later one.
 | 31  | one  | -, on    | B's start hangs 10 s, B logs out, then the start answers 200 (SR 4)                                        | B in the tab; then log in                    | log in                  | B's, dead: cleared      |
 | 32  | one  | on, on   | A's older cookie is live. B's refresh answers 503 after the rotation, and an hour passes (SR 6)            | B; log in when B's ends                      | B, then log in, never A | B's, an hour; then none |
 | 33  | two  | off, off | Both tabs are A. Offline, A logs out in tab 1 (SR 8)                                                       | both log in                                  | log in                  | none                    |
+| 34  | two  | off, off | Both tabs are A. Tab 2 is still opening, A logs out in tab 1, then the refresh of tab 2 answers            | both log in                                  | log in                  | none                    |
 
 Rows 28 and 29: a timed refresh that answers 422 keeps the page on screen until the next 401 (B118).
 Row 15 and 17: A chose 30 days and never logged out. A box-off log in does not end that, as today.
@@ -238,8 +243,9 @@ Test-writer changes only these rules, inputs and names; every other expectation 
 - Two tabs of the **same** session rotate one token. A refresh answer more than 10 s late can leave
   a used token in that cookie, and Supabase then ends the session. The person logs in again; no one
   else's session shows. As today (B118)
-- No flag, and `endWebSession` fails (offline): if another tab had remembered the same person, a
-  reload opens them again. The flag alone blocks a log out (SR 1)
+- No flag, and `endWebSession` fails (offline, 503, 429 or the 10 s limit): if the browser remembers
+  the same person, a reload opens them again. Another tab may have remembered them, or an earlier
+  log in on this one. The flag alone blocks a log out (SR 1). The failure raises it for the next log in
 - After a lost start answer the server may have rotated the token the tab holds. Its next refresh
   can then end the session: the person logs in again
 - If ending an older session fails at Supabase, or it is past the 5 handled, it lives until its 30 days end with no cookie. As today

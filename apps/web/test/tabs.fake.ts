@@ -141,6 +141,9 @@ export function openBrowser(
         const tokens = servers.logIn(owner);
         return run(({ adopter }) => adopter.adoptSession(tokens, options));
       },
+      /** A log in by SMS code. */
+      logInByCode: (owner: Owner, code: string) =>
+        run(({ authClient }) => authClient.verifyCode(owner.phone, code)),
       /** The Log out button: "failed" shows the retry line. */
       logOut: (): Promise<"done" | "failed"> =>
         run(() =>

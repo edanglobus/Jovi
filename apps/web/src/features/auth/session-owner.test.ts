@@ -374,6 +374,30 @@ describe("A late refresh in one tab", () => {
   });
 });
 
+describe("A log in that Supabase never answers", () => {
+  it.each(["the code", "the password log in's session"])(
+    "Given Supabase never answers %s, when the limit passes, then that log in fails and the next one works",
+    async (asked) => {
+      const { servers, openTab } = setup();
+      const tab = await openTab();
+      servers.hold("supabase other");
+      const outcomes: boolean[] = [];
+      const first =
+        asked === "the code"
+          ? tab.logInByCode(A, CODE).then(({ ok }) => ok)
+          : tab.logIn(A, BOX_OFF);
+      void first.then((isIn) => outcomes.push(isIn));
+      const second = tab.logIn(B, BOX_OFF);
+      await vi.advanceTimersByTimeAsync(11 * SECOND);
+
+      expect(outcomes).toEqual([false]);
+      expect(tab.shows()).toBe(B.userId);
+      expect(await second).toBe(true);
+      await expectStays(tab, B);
+    },
+  );
+});
+
 describe("Log out always ends the cookie", () => {
   it.each(["failed", "was late"])(
     "Given a remembered owner whose page open %s, when they log in again with the box off, reload and log out, then the log in page shows, also after a reload [row 16]",
@@ -439,6 +463,50 @@ describe("Log out always ends the cookie", () => {
       await expectLogIn(tab);
     },
   );
+
+  it("Given a tab-only session with the left-over flag, when `endWebSession` fails, then Supabase gets no log out, so the session and the flag stay for the retry", async () => {
+    const { servers, tab } = await startAnswerLost();
+    servers.fail("log-out", 503);
+
+    const outcome = await tab.logOut();
+    await settle();
+
+    expect(outcome).toBe("failed");
+    expect(servers.calls("supabase log out")).toEqual([]);
+    expect(servers.alive(B)).toHaveLength(1);
+    expect(tab.storage.getItem(LEFT_OVER_FLAG)).toBe("1");
+    expect(tab.shows()).toBe(B.userId);
+  });
+
+  it("Given owner A's remembered session could not be opened and B logged in with the box off and out, when A logs in with the box off and `endWebSession` fails, then A stays signed in: B's log out said nothing of A's cookie", async () => {
+    const { servers, tab } = await signedIn(A, REMEMBER);
+    servers.fail("refresh", 503);
+    await tab.reload();
+    await tab.logIn(B, BOX_OFF);
+    expect(await tab.logOut()).toBe("done");
+    await tab.logIn(A, BOX_OFF);
+    servers.fail("log-out", "network");
+
+    const outcome = await tab.logOut();
+
+    expect(outcome).toBe("failed");
+    expect(tab.shows()).toBe(A.userId);
+  });
+
+  it("Given a log out with no flag whose `endWebSession` failed, when the person logs in again with the box off and it fails again, then they stay signed in and the retry line shows", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    servers.fail("log-out", 503);
+    expect(await tab.logOut()).toBe("done");
+    await tab.logIn(A, BOX_OFF);
+
+    const outcome = await tab.logOut();
+    const after = tab.shows();
+    servers.fail("log-out", "none");
+    const retry = await tab.logOut();
+
+    expect([outcome, after, retry]).toEqual(["failed", A.userId, "done"]);
+    await expectLogIn(tab);
+  });
 
   it.each(["OK", "network"] as const)(
     "Given a page open that answered 422, when a person logs in with the box off and logs out, then `endWebSession` is called with their id and the log in page shows at once, also when that call fails (%s)",
@@ -632,6 +700,40 @@ describe("Two tabs", () => {
     expect([afterOld, afterReload]).toEqual([A.userId, A.userId]);
     // The message is heard: one from after the log in ends it.
     await expectLogIn(tab);
+  });
+
+  /** A in two box-off tabs; the second reloads with a token past its end and its refresh is out. */
+  async function secondTabOpening() {
+    const { tab, ...browser } = await signedIn(A, BOX_OFF);
+    const other = await secondTab(browser, A, BOX_OFF);
+    const loggedInAt = Date.now();
+    sleepPastTheEnd();
+    const release = browser.servers.hold("supabase refresh");
+    await other.reload({ wait: false });
+    expect(browser.servers.calls("supabase refresh")).toHaveLength(1);
+    return { ...browser, tab, other, loggedInAt, release };
+  }
+
+  it("Given owner A in two box-off tabs and the second is still opening, when A logs out in the first and then the second's refresh answers, then the second shows log in, also after a reload, and its own session is ended at Supabase [row 34]", async () => {
+    const { servers, tab, other, release } = await secondTabOpening();
+    await tab.logOut();
+
+    release();
+
+    await expectLogIn(other);
+    await expectLogIn(tab);
+    expect(servers.alive(A)).toEqual([]);
+  });
+
+  it("Given a box-off tab of owner A that is still opening, when a log out message of A from before that log in or one of B arrives, then A stays signed in", async () => {
+    const { send, other, loggedInAt, release } = await secondTabOpening();
+    send(LOG_OUT_CHANNEL, { userId: A.userId, pressedAt: loggedInAt - MINUTE });
+    send(LOG_OUT_CHANNEL, { userId: B.userId, pressedAt: Date.now() });
+    await settle();
+
+    release();
+
+    await expectStays(other, A);
   });
 
   it("Given a box-off session with no saved log in time, when a log out message of that person arrives, then it ends", async () => {

@@ -75,11 +75,13 @@ const isRefused = (error: AuthError | null) => {
   return status >= 400 && status < 500 && status !== 429;
 };
 
-/** A hung refresh or log out would hold the next log in and the Log out button. */
+/** A hung call would hold every later log in, or the Log out button. */
 const fetchWithLimit: typeof fetch = (input, init) => {
   // Read fetch at call time, so tests and polyfills can swap it.
   const answer = fetch(input, init);
-  return /\/auth\/v1\/(token|logout)\?/.test(String(input)) ? withinLimit(answer) : answer;
+  return /\/auth\/v1\/(token|logout|user|verify)(\?|$)/.test(String(input))
+    ? withinLimit(answer)
+    : answer;
 };
 
 /** Logs out at Supabase with these tokens only. False: the session may live on there. */
