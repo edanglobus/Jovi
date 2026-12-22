@@ -54,3 +54,7 @@ stroke, shown at 20 px. One family on web and phone"). Needs B338 (tokens) and B
 Icons not used by a screen today (the rest of the v4 set comes with B342 and B350), native tab
 bar SF Symbols / Material Symbols (B351), Figma Icon component set changes, lint ban on `lucide-*`
 in apps (B341 has it).
+
+Phone sizes of v4 (umbrella `shape.md`: 22-24 on the phone): the phone `Icon` keeps 20 by
+default, and callers keep their sizes, so screens look the same during the swap. The 22-24
+default comes with the phone primitives (B350, B351), which change those screens anyway.

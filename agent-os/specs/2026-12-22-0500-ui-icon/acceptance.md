@@ -1,7 +1,8 @@
 # Acceptance: one `Icon` on web and phone (B340)
 
 Each line becomes one test with the same words. Tests: `packages/ui/src/icons/names.test.ts`,
-`packages/ui/src/web/Icon.test.tsx`, `apps/web/src/features/ui/index.test.ts`.
+`packages/ui/src/web/Icon.test.tsx`, `packages/ui/src/components/Icon.test.tsx` (phone, rendered
+through react-native-web), `apps/web/src/features/ui/index.test.ts`.
 
 ## One name map
 
@@ -40,8 +41,13 @@ Each line becomes one test with the same words. Tests: `packages/ui/src/icons/na
 
 - [ ] Given `apps/mobile`, then `react-native-svg` is a dependency at the version Expo SDK 58
       names (`expo install`), and `@jovi/ui` lists it as an optional peer
-- [ ] Given the Storybook `Components/Icon` story, then it shows every name, and its screenshot
-      is the new baseline
+- [ ] Given `<Icon name="home" />` with no color, then it draws in `colors.ink` at 20 px (the
+      phone default stays 20 until B350, see `shape.md` Out of scope)
+- [ ] Given right-to-left, then `chevron-back`, `chevron-forward` and `undo` are mirrored and
+      `home` is not; given left-to-right, then none is
+- [ ] Given the Storybook `Components/Icon` story, then it shows every name in the name map
+- Review check (not a unit test): the story's screenshot `components-icon--names.png` is the
+  new baseline, looked at by eye (CI job `visual`)
 
 ## Permissions
 

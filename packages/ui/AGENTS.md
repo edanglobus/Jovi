@@ -15,7 +15,8 @@ from `@jovi/shared`.
   variables written). It writes `@/web/...` imports: make them relative before commit (the
   web's Vite does not know `@/`; `door.test.ts` fails on them), and swap stock colors for v4
   semantic classes (`bg-bg-surface`, `text-text-primary`)
-- `pnpm --filter @jovi/ui test` runs the web door's vitest tests
+- `pnpm --filter @jovi/ui test` runs the web door's vitest tests and the phone `Icon` test, which
+  renders through react-native-web (`vitest.config.ts` aliases `react-native` and picks `.web.js`)
 
 ## Icons (B340)
 
