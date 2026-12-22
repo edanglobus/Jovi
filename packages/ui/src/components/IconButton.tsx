@@ -4,7 +4,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { colors, radius } from "../tokens";
 import { Icon, type IconName } from "./Icon";
 
-export type IconButtonStyle = "plain" | "tinted" | "filled";
+export type IconButtonStyle = "plain" | "tinted" | "filled" | "bare";
 export type IconButtonSize = 36 | 44 | 48;
 export type IconButtonIcon = IconName;
 
@@ -15,12 +15,16 @@ export interface IconButtonProps {
   onPress: () => void;
   look?: IconButtonStyle;
   size?: IconButtonSize;
+  /** Its press is on its way: read aloud. The caller refuses the next press. */
+  busy?: boolean;
 }
 
 const looks: Record<IconButtonStyle, { background: string; border: string; ink: string }> = {
   plain: { background: colors.surface, border: colors.separator, ink: colors.ink },
   tinted: { background: colors.accentSoft, border: colors.accentSoft, ink: colors.accent },
   filled: { background: colors.ink, border: colors.ink, ink: colors.surface },
+  // Quiet, with no box: the X of a card.
+  bare: { background: "transparent", border: "transparent", ink: colors.inkMuted },
 };
 
 export function IconButton({
@@ -29,6 +33,7 @@ export function IconButton({
   onPress,
   look = "plain",
   size = 48,
+  busy = false,
 }: IconButtonProps) {
   const colorsFor = looks[look];
   // Smaller buttons keep a 44 pt tap (ui-and-design.md).
@@ -37,6 +42,7 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      aria-busy={busy}
       onPress={onPress}
       hitSlop={slop}
       style={({ pressed }) => [

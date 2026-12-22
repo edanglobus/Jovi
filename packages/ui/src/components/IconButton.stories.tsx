@@ -30,3 +30,12 @@ export const Styles: StoryObj = {
     </View>
   ),
 };
+
+/** No box: the X of the Get started card (B330). */
+export const Bare: StoryObj = {
+  render: () => (
+    <View style={{ flexDirection: "row", gap: space.md }}>
+      <IconButton icon="x" look="bare" size={44} accessibilityLabel="Hide" onPress={noop} />
+    </View>
+  ),
+};
