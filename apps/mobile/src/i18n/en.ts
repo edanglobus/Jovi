@@ -167,6 +167,40 @@ export const en = {
   "me.data.refused": "You can't download the jobs of {names}. See them in History, month by month.",
   "me.data.unnamed": "one of your businesses",
   "me.data.failed": "We couldn't make your file. Check your connection and try again.",
+  // Help (B328, design v0-release/phone-help). Never a promise of how soon we answer
+  "me.help.title": "Help",
+  "me.help.heading": "How can we help?",
+  "me.help.emailUs": "Email us",
+  "me.help.emailFailed": "We couldn't open an email app. Write to {address}.",
+  "me.help.feedback": "Send feedback",
+  "me.help.placeholder": "Tell us what to fix or add…",
+  "me.help.send": "Send",
+  "me.help.sent": "Thanks. We got your feedback.",
+  "me.help.needAnswer": "Need an answer? Email us.",
+  "me.help.tooLong": {
+    one: "Too long. Cut 1 character.",
+    other: "Too long. Cut {count} characters.",
+  },
+  "me.help.limited": "You've sent a lot of feedback. Try again later.",
+  "me.help.unknown": "We couldn't check that it was sent. Try again.",
+  "me.help.failed": "We couldn't send it. Try again.",
+  "me.help.questions": "Common questions",
+  "me.help.q.invite": "How do I invite a tech?",
+  "me.help.a.invite":
+    "Go to Me and tap Invite a tech. Add their name and mobile number, then share the link. It works for {days} days, only for that number.",
+  "me.help.q.split": "How is the money split worked out?",
+  "me.help.a.split":
+    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default.",
+  "me.help.q.settle": "How do I settle up with a tech?",
+  "me.help.a.settle":
+    "Pay or collect the money first, outside the app. Then go to Money, tap the tech's name and tap Close week. Their balance starts again at $0.",
+  "me.help.q.offline": "Can I close a job without internet?",
+  "me.help.a.offline":
+    "Yes, if the job is already open on your phone. Close it as usual: it's saved on your phone and sends when you're back online with the app open.",
+  "me.help.about": "About",
+  "me.help.terms": "Terms of Service",
+  "me.help.privacy": "Privacy Policy",
+  "me.help.version": "App version",
   // Delete my account (B324)
   "me.delete.title": "Delete your account?",
   "me.delete.erased": `This removes your login, name, email and phone from ${PRODUCT_NAME}. It can't be undone.`,

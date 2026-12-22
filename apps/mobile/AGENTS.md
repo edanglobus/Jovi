@@ -90,6 +90,9 @@ npx expo-doctor              # diagnose dependency and config issues
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
+- Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,
+  `feedback-steps.ts`). No `EXPO_PUBLIC_SUPPORT_EMAIL` in the build, no Email us. A new question is one line in
+  `helpQuestions` and its words in each app
 - Delete my account (B324, `features/me`): the shell's `accountWipe` marks the phone before the
   delete is sent and wipes only once the account is known to be gone. A feature that keeps a
   person's work on the phone adds its wipe with `onAccountWipe(` at module load, or it stays behind
