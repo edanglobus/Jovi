@@ -1,5 +1,6 @@
 // What the analytics module needs from outside: month numbers, the job list, time zones, files.
 import type {
+  GetStarted,
   HistoryMonths,
   JobFilters,
   JobSearch,
@@ -248,4 +249,12 @@ export interface ExportLinkSigner {
 /** Saves the built file with the secret key; only the queue handler gets it (ADR 0015). Throws. */
 export interface ExportFileWriter {
   save(target: ExportFileTarget, bytes: Uint8Array, signal: AbortSignal): Promise<void>;
+}
+
+/** The get started checklist (B329). null: not a member now. The database raises 42501 without
+ * business.manage, checked live. */
+export interface GetStartedRepo {
+  read(userId: string, businessId: string): Promise<GetStarted | null>;
+  /** Hides it for the business; hiding again changes nothing. Answers the checklist. */
+  hide(userId: string, businessId: string): Promise<GetStarted | null>;
 }

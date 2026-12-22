@@ -823,6 +823,69 @@ export const exportCompare = defineRoute({
 
 export type CompareExport = z.infer<typeof exportCompare.response.schema>;
 
+// Get started checklist (B329): the owner's first-run steps, each done or not from data.
+// Spec: agent-os/specs/2026-12-22-1329-get-started
+
+/** The steps in the order the card shows them. */
+export const getStartedStepKeys = [
+  "job_types_and_split",
+  "invite_tech",
+  "create_job",
+  "close_job",
+  "settle_up",
+] as const;
+export type GetStartedStepKey = (typeof getStartedStepKeys)[number];
+
+export const getStartedSchema = z.object({
+  /** Always the 5 steps, in `getStartedStepKeys` order. A done step never goes back. */
+  steps: z
+    .array(z.object({ key: z.enum(getStartedStepKeys), done: z.boolean() }))
+    .length(getStartedStepKeys.length),
+  doneCount: z.int().min(0).max(getStartedStepKeys.length),
+  allDone: z.boolean(),
+  /** The owner pressed Hide (for the whole business, kept). */
+  hidden: z.boolean(),
+  /** Show the card: not hidden and not all done. The API decides, the screens follow. */
+  show: z.boolean(),
+});
+export type GetStarted = z.infer<typeof getStartedSchema>;
+
+const getStartedErrors = [
+  { status: 400, code: "validation_failed", when: "businessId is wrong" },
+  {
+    status: 403,
+    code: "permission_denied",
+    when: "The caller lacks business.manage, checked live",
+  },
+  { status: 404, code: "not_found", when: "The caller is not in the business" },
+] as const;
+
+export const getGetStarted = defineRoute({
+  id: "getGetStarted",
+  method: "get",
+  path: "/v1/get-started",
+  tag: "analytics",
+  summary:
+    "The owner's get started checklist: 5 steps, each done or not from the business's data, and whether the card shows",
+  access: "business.manage",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: getStartedSchema },
+  errors: [...getStartedErrors],
+});
+
+export const hideGetStarted = defineRoute({
+  id: "hideGetStarted",
+  method: "post",
+  path: "/v1/get-started/hide",
+  tag: "analytics",
+  summary:
+    "Hide the get started card for the whole business. Hiding again changes nothing. Answers the checklist",
+  access: "business.manage",
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: getStartedSchema },
+  errors: [...getStartedErrors],
+});
+
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
@@ -837,4 +900,6 @@ export const analyticsRoutes = [
   exportCompare,
   listSettleUps,
   getSettleUp,
+  getGetStarted,
+  hideGetStarted,
 ] as const;

@@ -1,5 +1,5 @@
-// Module: analytics. Monthly totals, insights, months archive, exports. Listens only, publishes
-// nothing. Runs the analytics.export_jobs queue item (large exports, B173).
+// Module: analytics. Monthly totals, insights, months archive, exports, get started checklist.
+// Listens only, publishes nothing. Runs the analytics.export_jobs queue item (large exports, B173).
 // This file is the only public door into the module. Other modules import from here only.
 import type { FileStorage, StorageWriter } from "../../integrations/storage";
 import type { Db } from "../../platform/db";
@@ -9,6 +9,7 @@ import { createHistoryMonthsRepo, createSettlementExportRepo } from "./adapters/
 import { createMonthByAreaRepo } from "./adapters/db/areas.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createExportAuditRepo } from "./adapters/db/export-audit.repo";
+import { createGetStartedRepo } from "./adapters/db/get-started.repo";
 import { createMonthNumbersRepo } from "./adapters/db/month.repo";
 import { createSavedExportsRepo } from "./adapters/db/saved-exports.repo";
 import { createSettleUpsRepo } from "./adapters/db/settle-ups.repo";
@@ -18,6 +19,7 @@ import { mountArchiveRoutes } from "./adapters/http/archive.routes";
 import { mountExportRoutes } from "./adapters/http/export.routes";
 import { mountExportCompareRoutes } from "./adapters/http/export-compare.routes";
 import { mountExportQueueRoutes } from "./adapters/http/export-queue.routes";
+import { mountGetStartedRoutes } from "./adapters/http/get-started.routes";
 import { mountInsightsRoutes } from "./adapters/http/insights.routes";
 import { mountSettleUpRoutes } from "./adapters/http/settle-ups.routes";
 import { mountTechPayRoutes } from "./adapters/http/tech-pay.routes";
@@ -32,6 +34,7 @@ import { getMonthBreakdowns } from "./application/get-month-breakdowns";
 import { getMonthByArea } from "./application/get-month-by-area";
 import { getMonthInsights } from "./application/get-month-insights";
 import { getSettleUp } from "./application/get-settle-up";
+import { getGetStarted, hideGetStarted } from "./application/get-started";
 import { getTechPay } from "./application/get-tech-pay";
 import { listHistoryMonths } from "./application/list-history-months";
 import { listSettleUps } from "./application/list-settle-ups";
@@ -44,6 +47,7 @@ export {
   mountExportCompareRoutes,
   mountExportQueueRoutes,
   mountExportRoutes,
+  mountGetStartedRoutes,
   mountInsightsRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
@@ -62,6 +66,7 @@ export function createAnalyticsModule(deps: {
   const settleUps = createSettleUpsRepo(deps.db);
   const exportAudit = createExportAuditRepo(deps.db);
   const exports = createSavedExportsRepo(deps.db);
+  const getStarted = createGetStartedRepo(deps.db);
   const jobsFile = {
     searchJobs: deps.searchJobs,
     timeZones: createTimeZoneRepo(deps.db),
@@ -93,6 +98,8 @@ export function createAnalyticsModule(deps: {
       sheets: deps.spreadsheet,
       exportAudit,
     }),
+    getGetStarted: getGetStarted({ getStarted }),
+    hideGetStarted: hideGetStarted({ getStarted }),
   };
 }
 
