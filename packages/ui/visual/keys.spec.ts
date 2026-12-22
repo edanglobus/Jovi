@@ -154,3 +154,38 @@ test("web-button keys: given Tab to a primary button, then it has the 4 px focus
   await expect(button).toHaveCSS("box-shadow", ring);
   await expect(button).toHaveCSS("border-top-color", "rgb(14, 27, 43)"); // text/primary
 });
+
+// The Groups story keeps `openId` in state and names each open button "Open job for <customer>".
+test("web-datatable keys: given Tab to a row's open button, then the row shows the focus ring, and Enter opens it", async ({
+  page,
+}) => {
+  await open(page, "web-datatable--groups");
+  const button = page.getByRole("button", { name: "Open job for Kevin Brooks", exact: true });
+  await expect(button).toHaveCount(1);
+  const row = page.getByRole("row").filter({ has: button });
+  // The ring may sit on the row, the button or a pseudo element, but it goes around the whole row.
+  const ringed = () =>
+    row.evaluate((node) => {
+      const width = node.getBoundingClientRect().width;
+      return [node, ...node.querySelectorAll("*")].some((part) =>
+        [undefined, "::before", "::after"].some((pseudo) => {
+          const style = getComputedStyle(part, pseudo);
+          const wide = pseudo ? Number.parseFloat(style.width) : part.getBoundingClientRect().width;
+          const ring = `${style.boxShadow} ${style.outlineStyle === "none" ? "" : style.outlineColor}`;
+          return ring.includes("rgba(21, 94, 239, 0.2") && wide >= width - 8;
+        }),
+      );
+    });
+  expect(await ringed()).toBe(false);
+
+  for (let i = 0; i < 10; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await button.evaluate((node) => node === document.activeElement)) break;
+  }
+
+  await expect(button).toBeFocused();
+  await expect.poll(ringed).toBe(true);
+  await expect(button).not.toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-current", "true");
+});
