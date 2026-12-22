@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-2205-web-login (Session). The real supabase-js adapter runs
 // against a fetch that answers like Supabase Auth; no network.
-import type { PhoneE164 } from "@jovi/shared";
+import { createSessionStore, type PhoneE164 } from "@jovi/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -537,6 +537,68 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
     expect(retry).toBe(false);
     expect(await tab.userNow()).toBe("user-a");
     expect(tab.logOuts()).toBe(logOutsBefore);
+  });
+
+  /**
+   * A page opened with A's cookie, its first refresh still out. supabase-js has already told the
+   * store "no one", so log in shows and B can log in meanwhile.
+   */
+  async function openingAsA(refresh = 200) {
+    let person = { userId: "user-a", businesses: OWNER };
+    const { fetch, webSessionCalls } = stubBrowser({
+      person: () => person,
+      webSession: { start: 200, refresh },
+    });
+    const answer = fetch.getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetch.mockImplementation(async (input, init) => {
+      if (!answer) throw new Error("No fetch to fall back to");
+      const now = await answer(input, init);
+      if (String(input).endsWith(`${WEB_SESSION_PATH}/refresh`)) await held;
+      return now;
+    });
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    const store = createSessionStore(web.authClient);
+    const started = store.start();
+    await vi.waitFor(() => expect(webSessionCalls()).toHaveLength(1));
+    await vi.waitFor(() => expect(store.state().status).toBe("signed_out"));
+    person = { userId: "user-b", businesses: OWNER };
+    return { ...web, store, started, release: () => release() };
+  }
+
+  it.each([
+    { box: "on", remember: true, refresh: 200 },
+    { box: "off", remember: false, refresh: 200 },
+    { box: "off, A's refresh failed", remember: false, refresh: 503 },
+  ])(
+    "Given a page open whose first refresh is on its way with owner A's cookie, when owner B logs in before it answers, then B stays signed in (box $box)",
+    async ({ remember, refresh }) => {
+      const page = await openingAsA(refresh);
+      await page.authClient.verifyCode(PHONE, CODE, { remember });
+
+      page.release();
+      await page.started;
+
+      expect((await page.authClient.getSession())?.userId).toBe("user-b");
+      expect(page.store.state()).toMatchObject({ session: { userId: "user-b" } });
+      expect(page.remembered.isOn()).toBe(remember);
+    },
+  );
+
+  it("Given owner A's first refresh answers while owner B's log in is on its way, when B's log in with the box off is accepted, then the tab is B's", async () => {
+    const page = await openingAsA();
+    page.release();
+    await page.started;
+    expect(page.store.state()).toMatchObject({ session: { userId: "user-a" } });
+
+    await page.authClient.verifyCode(PHONE, CODE);
+
+    expect((await page.authClient.getSession())?.userId).toBe("user-b");
+    expect(page.store.state()).toMatchObject({ session: { userId: "user-b" } });
+    expect(page.remembered.isOn()).toBe(false);
   });
 
   it("Given no Supabase in config, when the setup refreshes, then it fails closed", async () => {

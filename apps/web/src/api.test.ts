@@ -324,7 +324,7 @@ describe("web API client when the session ends (B390)", () => {
     release();
     const result = await call;
 
-    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, error: { code: "session_ended" } });
     expect(apiCalls()).toHaveLength(1);
     expect(remembered.isOn()).toBe(false);
     expect(sessionStore.state().status).toBe("signed_out");

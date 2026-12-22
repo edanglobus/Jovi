@@ -32,7 +32,7 @@ no one. The idea is the phone's `followSignedInRun` (B359).
 
 **Signed-in owners have no Log out button on the web today.** Only the "use the phone app" page has
 one. The tests call `logOut()` from the auth door, which is what a button runs. The button is its
-own backlog row.
+own backlog row (owner Log out button on the web).
 
 ## Design
 
@@ -60,7 +60,9 @@ own backlog row.
   the person's id. A refresh answer from an earlier run is dropped, "ended" as well, so it never signs
   a person back in or ends their new session, and the next person never joins it. An answer for
   someone else in the same run is kept: the cookie is theirs now, so the tab becomes theirs. Their
-  cookie is not ended
+  cookie is not ended. The first refresh of a page open follows the same rule: log in already shows
+  while it is out, so someone can log in before it answers. Any accepted log in, box on or off,
+  replaces what the cookie gave
 - `features/new-job/draft-store.ts`: the draft holds a customer's name, phone and address. Key
   becomes `jovi.newJob.<userId>.<businessId>`, and `clearDrafts(storage)` removes every
   `jovi.newJob.` key on end (wired in `session-end.tsx`). Both are needed: a session that dies while
@@ -80,6 +82,19 @@ own backlog row.
 | Session in the tab, access token in memory           | Already ended by sign out                   |
 | `jovi.device-id` (`localStorage`)                    | Stays: the browser's, not a person's (B276) |
 | Ids in the URL or browser history (`?customer=<id>`) | Stays: no names; the API checks each read   |
+
+## Out of scope, and what it costs until then
+
+Tabs that share a browser are backlog row B392: ignore another tab's events for a different person,
+and the server's log out checks whose cookie it ends.
+
+- **Box off, another tab logs out or logs in as B**: supabase-js tells this tab, so A's run ends
+  here too. A's New job draft is wiped, the open form closes, and a write on its way answers
+  `session_ended` though it may have been saved
+- **Log out in a stale tab**: it ends the session of whoever's cookie the browser holds, so A's old
+  tab can log B out
+
+The owner Log out button on the web is its own backlog row too.
 
 ## Not shared with the phone now
 

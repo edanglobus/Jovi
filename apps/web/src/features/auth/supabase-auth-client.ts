@@ -204,9 +204,9 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     return asked;
   };
   /**
-   * "late": the session ended before it answered (B390); keeping it would sign the person back in.
-   * It may answer someone else: they logged in in another tab, so the shared cookie is theirs.
-   * That one is kept, and this tab becomes theirs.
+   * "late": a log in or an end came before it answered (B390). Callers drop it: keeping it would
+   * sign the last person back in. An answer in time may be for someone else: they logged in in
+   * another tab, so the shared cookie is theirs. Callers keep that one, and this tab becomes theirs.
    */
   const refreshNow = async (): Promise<WebRefresh | "late"> => {
     const asked = run;
@@ -249,6 +249,15 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
   return {
     listeners,
     current: () => memory?.session ?? null,
+    /** A new log in was accepted: it replaces what the cookie gave, or is still to give (B390). */
+    replaceWith(session: AuthSession) {
+      nextRun();
+      if (!memory) return;
+      memory = null;
+      clearTimeout(timer);
+      void supabase.realtime.setAuth();
+      emit(session);
+    },
     /** Keeps a new log in. */
     begin(access: WebAccess): AuthSession {
       nextRun();
@@ -258,10 +267,11 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     /**
      * Once per page open, with no tab session: the cookie may hold a remembered one. A failed
      * answer (503, 429, network) shows log in but is not kept: the first read 30 s later asks again.
+     * Log in shows while it is out, so a late answer never replaces who logged in meanwhile (B390).
      */
     async open(): Promise<AuthSession | null> {
       if (!stayLoggedIn || Date.now() < openAgainAt) return null;
-      opening ??= refreshOnce().then((answer) => {
+      opening ??= refreshNow().then((answer) => {
         if (isAccess(answer)) keep(answer);
         else if (answer === "failed") {
           openAgainAt = Date.now() + REFRESH_RETRY_MS;
@@ -344,6 +354,7 @@ function sessionKeeper(
 ) {
   return async (session: Session, remember: boolean): Promise<AuthSession> => {
     const tabSession = { accessToken: session.access_token, userId: session.user.id };
+    remembered.replaceWith(tabSession);
     if (!remember) return tabSession;
     const started = await remembered.start(session.access_token, session.refresh_token);
     if (!started) {
@@ -361,6 +372,8 @@ function authClientOn(
   remembered: ReturnType<typeof rememberedOn>,
   keepSession: ReturnType<typeof sessionKeeper>,
 ): AuthClient {
+  // An error here (bad saved session) means nobody is signed in: log in shows, fail closed.
+  const tabSession = async () => toSession((await supabase.auth.getSession()).data.session);
   return {
     async sendCode(phone) {
       const { error } = await supabase.auth.signInWithOtp({ phone });
@@ -384,9 +397,8 @@ function authClientOn(
     async getSession() {
       const kept = remembered.current();
       if (kept) return kept;
-      // An error here (bad saved session) means nobody is signed in: log in shows, fail closed.
-      const { data } = await supabase.auth.getSession();
-      return toSession(data.session) ?? (await remembered.open());
+      // The tab is read again: someone may have logged in with the box off while it opened (B390).
+      return (await tabSession()) ?? (await remembered.open()) ?? tabSession();
     },
     onSessionChange(listener) {
       // supabase-js holds no session while remembered, so its events count only otherwise.

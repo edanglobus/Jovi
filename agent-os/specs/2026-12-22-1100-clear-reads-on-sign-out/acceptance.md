@@ -28,6 +28,8 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 - [ ] Given a token refresh between two steps of a write (business setup), when the session becomes someone else's first, then the next step is not sent [B390]
 - [ ] Given owner A's refresh is on its way, when A logs out and B logs in remembered and refreshes, then B asks their own refresh and A's old answer changes nothing [B390]
 - [ ] Given owner A's refresh after a 401 is on its way, when A logs out and in again before it answers ended, then A's new session stays [B390]
+- [ ] Given a page open whose first refresh is on its way with owner A's cookie, when owner B logs in before it answers, then B stays signed in (box on or off) [B390]
+- [ ] Given owner A's first refresh answers while owner B's log in is on its way, when B's log in with the box off is accepted, then the tab is B's [B390]
 
 ## New job draft
 
@@ -41,9 +43,13 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 
 ## Out of scope
 
-- A Log out button for signed-in owners. Needs its own item
-- What another tab's supabase-js events do to this tab's own token (box off). Today they change who the tab
-  shows, while its `sessionStorage` token stays the old one: a log out elsewhere comes back on
-  reload, and a log in as B elsewhere shows B over reads sent as A. Needs its own item
+- A Log out button for signed-in owners. Its own backlog row (owner Log out button on the web)
+- Tabs that share a browser: B392. Until then:
+  - Box off, another tab's supabase-js events change who this tab shows, while its `sessionStorage`
+    token stays the old one: a log out elsewhere comes back on reload, and a log in as B elsewhere
+    shows B over reads sent as A
+  - The cost of those events now that they end A's run: A's New job draft is wiped, the open form
+    closes, and a write on its way answers `session_ended` though it may have been saved
+  - A log out in a stale tab ends the session of whoever's cookie the browser holds, not only A's
 - The server side of log out, and log out on every device (B44)
 - The phone app, and one shared helper for both apps

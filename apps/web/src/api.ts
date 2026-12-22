@@ -46,7 +46,9 @@ export function getApi(): ApiClient {
       };
       const first = await send();
       if (first.ok || first.status !== 401 || isOver() || !remembered.isOn()) return first;
-      return (await remembered.renewAfter401()) && !isOver() ? send() : first;
+      const renewed = await remembered.renewAfter401();
+      if (isOver()) return sessionEnded;
+      return renewed ? send() : first;
     };
     api = { call };
   }
