@@ -1221,9 +1221,10 @@ export const deleteMyAccount = defineRoute({
   path: "/v1/me/delete",
   tag: "identity",
   summary:
-    "Delete the caller's account: login email, password, name, phone and username go, every session ends, and their data in every business they were ever in is erased as eraseMember does. Money, jobs and audit rows stay and read as a removed person (no name). A business the caller is the sole owner of closes (soft deleted) and its members lose access. Sending it again with a still valid token answers the first delete",
+    "Delete the caller's account: login email, password, name, phone and username go, every session ends, and their data in every business they were ever in is erased as eraseMember does. Money, jobs and audit rows stay and read as a removed person (no name). A business the caller is the sole owner of closes (soft deleted) and its members lose access. Needs the newest code of requestAccountDeletionCode; a refusal for a balance or a job does not spend it. Sending it again with a still valid token answers the first delete",
   access: "signed_in",
   noBusinessCheck: "The caller's own account, not tied to one business",
+  body: z.object({ code: emailCodeSchema }),
   response: {
     status: 200,
     schema: z.object({
@@ -1244,6 +1245,16 @@ export const deleteMyAccount = defineRoute({
       code: "started_job",
       when: "The caller has a job on the way or arrived, or a business that would close has one (see getAccountDeletion). Nothing changed",
     },
+    {
+      status: 409,
+      code: "no_login_email",
+      when: "The account has no login email, so no code can prove the delete. Nothing changed",
+    },
+    {
+      ...emailCodeInvalid,
+      when: "The code is wrong, expired, used, replaced, out of tries, for another purpose or person, sent to an earlier login email, or none was sent. Checked before balances and jobs. Ask for a new code",
+    },
+    verifyRateLimited,
     databaseBusy,
   ],
 });
@@ -1479,6 +1490,7 @@ export const identityRoutes = [
   listMyBusinesses,
   changePassword,
   getAccountDeletion,
+  requestAccountDeletionCode,
   deleteMyAccount,
   requestEmailChange,
   confirmEmailChange,

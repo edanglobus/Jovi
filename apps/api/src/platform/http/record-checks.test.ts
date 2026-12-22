@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -181,6 +181,8 @@ describe("the routes of the API", () => {
       // Push tokens (B73): a phone is the caller's own, for all their businesses.
       "registerPushToken",
       "removePushToken",
+      // The code for Delete my account (B391): goes to the caller's own login email.
+      "requestAccountDeletionCode",
       "requestEmailChange",
       "requestPasswordReset",
       // The customers list across businesses (B25): customers.search keeps only those with

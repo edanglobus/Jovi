@@ -1,9 +1,10 @@
 // Postgres side of AccountRepo: identity.my_account_deletion and identity.delete_my_account
-// (migration 20261222130000, B323). The caller is auth.uid(): only their own account.
+// (migrations 20261222130000, B323, and 20261222201000, B391). The caller is auth.uid(): only their own account.
 import type { AccountDeletion } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { AccountRepo, DeleteAccountOutcome } from "../../application/ports";
+import { verifyTx } from "./email-codes.repo";
 
 const readAnswer: z.ZodType<AccountDeletion> = z
   .object({
@@ -51,7 +52,7 @@ const deleteAnswer: z.ZodType<DeleteAccountOutcome> = z.discriminatedUnion("outc
       deletedAt: new Date(a.deleted_at).toISOString(),
       closedBusinessIds: a.closed_business_ids,
     })),
-  z.object({ outcome: z.enum(["open_balance", "started_job"]) }),
+  z.object({ outcome: z.enum(["open_balance", "started_job", "code_invalid"]) }),
 ]);
 
 export function createAccountRepo(db: Db): AccountRepo {
@@ -63,10 +64,15 @@ export function createAccountRepo(db: Db): AccountRepo {
         );
         return readAnswer.parse(row?.answer);
       }),
-    delete: (userId) =>
+    // One transaction: a refusal keeps the wrong try, a failed delete keeps the code.
+    delete: (userId, code) =>
       db.asCaller(userId, async (query) => {
+        const codeOk =
+          code !== null &&
+          (await code.isRight(verifyTx(query, "account_delete", code.addressHmac, userId)));
         const [row] = await query<{ answer: unknown }>(
-          "select identity.delete_my_account() as answer",
+          "select identity.delete_my_account($1) as answer",
+          [codeOk],
         );
         return deleteAnswer.parse(row?.answer);
       }),

@@ -340,7 +340,7 @@ select is(
 
 select pg_temp.as_api(pg_temp.id('a1'));
 create temp table dani_delete on commit drop as
-  select pg_temp.answer('select identity.delete_my_account()') ->> 'outcome' as outcome;
+  select pg_temp.answer('select identity.delete_my_account(true)') ->> 'outcome' as outcome;
 reset role;
 select is(
   jsonb_build_object('outcome', (select outcome from dani_delete),

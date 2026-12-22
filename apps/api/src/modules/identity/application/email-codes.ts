@@ -19,6 +19,7 @@ import type {
   EmailCodeRow,
   EmailCodeStore,
   EmailSendCounts,
+  EmailVerifyTx,
   LeakedPasswordCheck,
   LimitsHmac,
   LoginAttemptStore,
@@ -135,6 +136,10 @@ const emails = {
     subject: "Your Jovi code",
     text: `Your Jovi code to reset your password is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email: your password stays the same.`,
   }),
+  account_delete: (code: string) => ({
+    subject: "Your Jovi code",
+    text: `Your Jovi code to delete your account is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, someone may be logged in as you: change your password.`,
+  }),
   alreadyAnAccount: () => ({
     subject: "Your Jovi account",
     text: "Someone asked to make a Jovi account with this email. You already have an account: log in, or reset your password if you forgot it.\n\nIf it was not you, you can ignore this email.",
@@ -143,7 +148,7 @@ const emails = {
 
 /**
  * What one request sends: a code for this purpose, a fixed notice, or nothing. `userId` binds an
- * email change code to the person who asked (B37).
+ * email change (B37) or account delete (B391) code to the person who asked.
  */
 export type Outgoing = (
   | { kind: "code"; purpose: EmailCodePurpose; to: string }
@@ -367,12 +372,33 @@ export async function checkNewPassword(
 
 /** The IP's verify limit (every confirm counts toward it). */
 export async function underVerifyLimit(
-  deps: Pick<EmailCodeDeps, "store" | "hmac">,
+  deps: { store: Pick<EmailCodeStore, "tryVerifyCall">; hmac: LimitsHmac },
   ip: string,
   now: Date,
 ): Promise<boolean> {
   const since = new Date(now.getTime() - EMAIL_VERIFY_WINDOW_MS);
   return deps.store.tryVerifyCall(deps.hmac("ip", ip), now, since, EMAIL_VERIFY_CALLS_PER_IP);
+}
+
+/** The id of the newest code when it is live and this one, else null and a wrong try is spent. */
+export async function rightCodeId(
+  hmac: LimitsHmac,
+  tx: EmailVerifyTx,
+  code: string,
+  now: Date,
+): Promise<string | null> {
+  const codeHmac = hmac("code", code);
+  const row = await tx.newest();
+  if (!row || !isLive(row, now)) {
+    hmac.same(NO_CODE_HMAC, codeHmac);
+    await tx.addWrongTry(NO_CODE_ID);
+    return null;
+  }
+  if (!hmac.same(row.codeHmac, codeHmac)) {
+    await tx.addWrongTry(row.id);
+    return null;
+  }
+  return row.id;
 }
 
 /**
@@ -384,24 +410,14 @@ export async function claimCode(
   input: { purpose: EmailCodePurpose; addressKey: string; code: string; userId?: string },
   now: Date,
 ): Promise<Claim | null> {
-  const codeHmac = deps.hmac("code", input.code);
   const claimed = await deps.store.verify(
     input.purpose,
     deps.hmac("email", input.addressKey),
     async (tx) => {
-      const row = await tx.newest();
-      if (!row || !isLive(row, now)) {
-        deps.hmac.same(NO_CODE_HMAC, codeHmac);
-        await tx.addWrongTry(NO_CODE_ID);
-        return null;
-      }
-      if (!deps.hmac.same(row.codeHmac, codeHmac)) {
-        await tx.addWrongTry(row.id);
-        return null;
-      }
+      const id = await rightCodeId(deps.hmac, tx, input.code, now);
       // The row lock makes this claim single-use: a second right try now sees a used code.
-      await tx.markUsed(row.id, now);
-      return row.id;
+      if (id) await tx.markUsed(id, now);
+      return id;
     },
     input.userId,
   );
