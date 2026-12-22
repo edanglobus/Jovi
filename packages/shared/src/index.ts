@@ -231,11 +231,16 @@ export {
 } from "./contract/dispatch";
 export {
   createEstimate,
+  decideEstimateByHand,
   ESTIMATE_NUMBER_PREFIX,
   type Estimate,
+  type EstimateDecidedHow,
+  type EstimateDecision,
   type EstimateLineInput,
   type EstimateStatus,
   editEstimate,
+  estimateDecidedHow,
+  estimateDecisions,
   estimateLimits,
   estimateLineInputSchema,
   estimateLineSchema,
@@ -244,6 +249,8 @@ export {
   estimateStatuses,
   getEstimate,
   getJobEstimate,
+  type HandDecisionWay,
+  handDecisionWays,
   reviseEstimate,
   sendEstimate,
 } from "./contract/estimates";
