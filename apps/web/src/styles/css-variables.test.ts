@@ -107,3 +107,37 @@ describe("toCssVariables", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// B341: the v4 Tailwind theme (from @jovi/ui/web) loads next to the v3 tokens.css without
+// changing a screen. tokens.css is unlayered, so it wins any name both set (B337 spike).
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+/** `--name: value` pairs a CSS file sets. */
+function variables(css: string): Map<string, string> {
+  return new Map(
+    [...css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1] ?? "", m[2] ?? ""]),
+  );
+}
+
+describe("v4 theme next to tokens.css", () => {
+  it("Given tokens.css and @jovi/tokens/theme.css, then the only variable both set is --radius-full, and both values are at least 999px (a pill)", () => {
+    const old = variables(read("./tokens.css"));
+    const v4 = variables(read("../../../../packages/tokens/src/theme.css"));
+    const shared = [...old.keys()].filter((name) => v4.has(name));
+    expect(shared).toEqual(["--radius-full"]);
+    for (const value of [old.get("--radius-full"), v4.get("--radius-full")]) {
+      expect(Number.parseInt(value ?? "0", 10)).toBeGreaterThanOrEqual(999);
+    }
+  });
+
+  it("Given apps/web, then vite.config.ts uses the @tailwindcss/vite plugin and main.tsx imports @jovi/ui/web/styles.css before ./styles/tokens.css", () => {
+    const vite = read("../../vite.config.ts");
+    expect(vite).toMatch(/import tailwindcss from "@tailwindcss\/vite";/);
+    expect(vite).toMatch(/plugins:\s*\[[^\]]*tailwindcss\(\)/);
+    const main = read("../main.tsx");
+    const door = main.indexOf('import "@jovi/ui/web/styles.css";');
+    const old = main.indexOf('import "./styles/tokens.css";');
+    expect(door).toBeGreaterThanOrEqual(0);
+    expect(old).toBeGreaterThan(door);
+  });
+});

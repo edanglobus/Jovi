@@ -4,16 +4,23 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./web": "./src/web/index.ts",
+    "./web/styles.css": "./src/web/styles.css"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet",
     "test:visual": "playwright test --trace off"
   },
   "dependencies": {
-    "@jovi/shared": "workspace:*"
+    "@jovi/shared": "workspace:*",
+    "@jovi/tokens": "workspace:*",
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.2",
@@ -28,10 +35,16 @@
     "react-native-web": "0.21.4",
     "storybook": "11.0.5",
     "typescript": "~6.0.3",
-    "vite": "8.4.2"
+    "vite": "8.4.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": ">=19",
     "react-native": ">=0.88"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
   }
 }

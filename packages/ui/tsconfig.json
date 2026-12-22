@@ -3,7 +3,10 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/web/*": ["./src/web/*"]
+    }
   },
-  "include": ["src", ".storybook", "visual", "playwright.config.ts"]
+  "include": ["src", ".storybook", "visual", "playwright.config.ts", "vitest.config.ts"]
 }

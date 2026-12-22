@@ -1,0 +1,9 @@
+// Inline style on the web (B341, ADR 0022): a warning until B355 makes it an error. On for
+// apps/web/src (biome.json). A named style object (`style={box}`) is not flagged.
+language js
+
+JsxAttribute(name=$name, initializer=$value) as $attr where {
+  $name <: `style`,
+  $value <: contains JsObjectExpression(),
+  register_diagnostic(span=$attr, message="Inline style: move it to a class from @jovi/ui/web (an error from B355).", severity="warn")
+}
