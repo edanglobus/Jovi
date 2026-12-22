@@ -1,0 +1,82 @@
+# Shape: Techs log in to the web too
+
+Asked by Edan on 2026-12-22: "I want that also tech will have account like owner but they will just
+see him as employer/ contractor or something like that", then "In web". Status: **plan, waiting for
+Edan**. No code before he approves it and the screens (B417).
+
+How we read it: a tech signs in to the web app like an owner does and gets a real account there. The
+business that sends the jobs shows as the one they work for, and that business sees the tech as its
+contractor (or employee).
+
+## Today
+
+- One login already holds both: a person can own business A and be a tech in B (Edan, #210; B313)
+- The API already answers a tech for their own things: offers, schedule, jobs, balance, settle-ups,
+  month. Checked in `packages/shared/src/contract` on 2026-12-22
+- The web is what stops them: `pageFor` sends anyone without `job.view_all` to "Use the Jovi phone
+  app" (ADR 0016, "Owners only"). ADR 0023 proposes to change that line
+- A new tech who signs up on the web lands in business setup, with no way to join a team there
+
+## What a tech sees on the web
+
+| Page     | Path              | Shows                                                                   | API (exists)                                     |
+| -------- | ----------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| My work  | `/work`           | Offers with Pass and Accept, next job, later today, this week           | `listMyOffers`, `getMySchedule`, `acceptOffer`   |
+| My jobs  | `/work/jobs`      | Every job they hold or did, search and filters, job drawer with buttons | `searchJobs` (`techIds` = me), `getJobWork`      |
+| My pay   | `/work/pay`       | One balance per business, its lines, settle-ups, ask for a fix          | `listBalances`, `listLedgerEntries`, settle-ups  |
+| My month | `/work/month`     | Earnings, jobs, average, best days, one business at a time              | `getMonthInsights` (scope `own`)                 |
+| Me       | `/work/me`        | Notices, available or not per business, log in details, leave, delete   | as the phone's Me tab                            |
+
+- Same shell and v4 pieces as the owner. The sidebar card names the business with "You're a
+  contractor" under it; with several, "You work with 2 businesses"
+- **Owner and tech in one person**: the sidebar has two groups, "My business" (today's owner pages,
+  unchanged) and "My work". No mode to switch, as ADR 0010 says. Only-owner: no "My work" group.
+  Only-tech: only "My work", and `/` opens it
+- "My work" shows when some business gives `job.update_status` without `job.view_all`. It lists every
+  job the person holds, in their own business too; My pay lists only the businesses they work for
+- On the way and Arrived work without a GPS point (it is optional). Closing waits for the web close
+  drawer (B321) and reuses it. No offline mode on the web: a tech in the field still uses the phone
+
+## What stays private
+
+| Who            | Sees                                                                                           | Never sees                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| The business   | This tech's jobs, balance and availability in this business                                    | That the tech owns a business or works for others (#231), not even as "busy" |
+| The tech       | Their own jobs; customer address and phone only from accept to close (#206); their own balance | Other techs, all customers, business revenue                                |
+| Own business   | Its jobs, customers and money, as any owner                                                    | Customers of the businesses they work for: nothing copies over              |
+
+Money is never added across businesses (ADR 0010). Every rule is already the API's; the web adds none.
+
+## Words
+
+- The business sees **Contractor** or **Employee** next to the tech. Contractor by default (most
+  techs are), picked on the invite and changed in the member drawer
+- The tech sees the same word for themselves and the business by its name. No "employer" label: it
+  is wrong for a contractor
+- It is a label only: no pay, permission or tax effect, and the code role stays `technician`
+
+## Signing up and invites
+
+- Invite: as today. Opened by someone with an account, it adds the business to that account
+- Web create account asks "Start my business" or "Join a team". Join a team takes the pasted invite
+  link (`joinInvite`). An https link that opens by itself waits for the domain (B315)
+- A tech opens their own business with "Start your own business" in Me. It runs the owner setup
+
+## Price
+
+- Techs never pay to work for a business, on web or phone. The business pays per active tech, as in
+  `business-model.md`
+- Their own business is a normal business: Solo when billing starts (V1). V0 has no billing, so free
+
+## Small choices made here (reversible)
+
+1. V0, but after the v4 owner pages; it does not hold the pilot, where techs use the phone
+2. Own business is opt-in, not made for every tech: empty businesses would confuse and count as users
+3. The phone changes only by the label and a link to start a business (setup is on the web)
+4. Work pages live under `/work`, so a link means the same for an owner, a tech and a person who is both
+
+## New API
+
+Only the label (B423), shape to be fixed in its own spec: `relation: "contractor" | "employee"` on
+the membership, `POST /v1/invites` takes it (optional), `listMembers` and `listMyBusinesses` answer
+it, and `team.manage` may change it.
