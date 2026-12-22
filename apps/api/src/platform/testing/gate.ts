@@ -63,7 +63,8 @@ export function inOrderAtUserRow(
   );
 }
 
-async function inOrderAtRow(
+/** The same gate on any row: `lockRow` takes the lock that the calls run into. */
+export async function inOrderAtRow(
   admin: postgres.Sql,
   lockRow: (tx: postgres.TransactionSql) => Promise<unknown>,
   calls: (() => Response | Promise<Response>)[],

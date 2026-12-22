@@ -3,6 +3,7 @@
 export {
   expectNoCrash,
   inOrderAtJobRow,
+  inOrderAtRow,
   inOrderAtUserRow,
   untilWaiting,
   waitingBehind,

@@ -161,7 +161,9 @@
   (granted to no one; `my_account_deletion` is the caller's door), closes a sole owner's business
   (soft delete, `business.close`), then erases every business not already erased and wipes the
   login. Read and delete share one block rule (`account_deletion`): the delete never checks on its
-  own. Every identity step writes only what is left, so a retry still cleans. A new personal value
+  own. Every identity step writes only what is left, so a retry still cleans. A first
+  write for a person inserts their `identity.users` row `on conflict do nothing`, then locks it
+  (B363): a lock on a missing row waits for nothing. A new personal value
   of a person (invites included) must join `erase_member_data` or `identity.erase_account_data`
   (the identity-wide steps, granted to no one; the delete runs it)
 - Re-erase people after restore (B357): the delete lists the account in
