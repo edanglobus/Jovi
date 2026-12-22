@@ -32,8 +32,8 @@ Each line becomes one test with the same words.
 
 ## Money opens by URL
 
-- [x] Given `settle` with a tech not in the balances or even, then no confirm step opens; given a value that is not a uuid, then it is dropped
-- [x] Given balances or questions held from before, when the URL opens a drawer, then it waits for the fresh read and shows its numbers
+- [x] Given `settle` with a tech not in the balances or even, then no confirm step opens; given a value that is not a uuid, then it is dropped; given a `business` that is not a uuid, then `settle` and `questions` are dropped too
+- [x] Given balances or questions held from before, when the URL opens a drawer, then it waits for the fresh read and shows its numbers, also when that read is paused (opened offline, or the tab hidden before a retry)
 - [x] Given no `settlement.manage`, when `/money?settle=<techId>` opens, then nothing opens and nothing is sent
 - [x] Given a URL that names a business, then it opens only when Money shows that business
 - [x] Given a drawer opened by the URL, when it closes, then the URL is `/money` and it does not open again
@@ -51,7 +51,7 @@ Each line becomes one test with the same words.
 - [x] Given today's jobs, then they show by start with time, customer, job type and tech, status word and price
 - [x] Given each status, then the word is Needs a tech, Scheduled, In progress or Done
 - [x] Given a done job, then its price is the paid amount; an open one, its quoted price; none set, no price
-- [x] Given a job with no customer name, then its job type and number show; given a removed tech (the calendar answers an empty name), "Removed person", in Needs you and Your techs too
+- [x] Given a job with no customer name, then its job type and number show; given a removed tech (the calendar answers an empty name), "Removed person", in Needs you, Your techs and the calendar too
 - [x] Given no jobs today, then the card says "No jobs today", and Open calendar still goes to `/calendar`
 - [x] Given the calendar read fails, then only this card says so, with Try again; the rest of the page stays
 - [x] Given a held schedule, when only its reload fails, then the page and the schedule stay under the "Couldn't refresh" banner

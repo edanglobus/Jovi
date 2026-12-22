@@ -1,7 +1,12 @@
 // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (Money opens by URL, and what Today's Review and
 // Settle up open). The money page on a small test router, with its hooks, in happy-dom. No network:
 // getApi is a fake; the signed in person is a fake. Markup as in pages/money-page.dom.test.tsx.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -139,6 +144,9 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
+  vi.restoreAllMocks();
   host.remove();
   vi.useRealTimers();
 });
@@ -227,6 +235,99 @@ describe("money opens by URL", () => {
     expect(early).not.toContain("Sara");
     expect(words(dialog()?.querySelector("h2"))).toBe("Question from Dani");
   });
+
+  /** Everything the page needs, held from before: Dani owes $50.00 and Sara has the question. */
+  const holdOld = () => {
+    client.setQueryData(["businessDay", A], { timeZone: "America/Chicago", techs: [] });
+    client.setQueryData([...moneyKey(A), "balances"], {
+      balances: [{ techId: DANI, techName: "Dani", balanceCents: -5000 }],
+    });
+    client.setQueryData([...moneyKey(A), "questions"], {
+      pages: [{ items: [{ ...firstAsk(), id: STRANGER, techName: "Sara" }], nextCursor: null }],
+      pageParams: [undefined],
+    });
+  };
+  const links = [
+    ["settle", `/money?settle=${DANI}`, "listBalances", "$310.00"],
+    ["questions", "/money?questions=open", "listFixRequests", "Question from Dani"],
+  ] as const;
+
+  it.each(links)(
+    "Given held data and a page opened offline (%s), when the connection is back, then the drawer waits for the fresh read",
+    async (_value, url, route, freshWords) => {
+      holdOld();
+      const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      act(() => {
+        window.dispatchEvent(new Event("offline"));
+        onlineManager.setOnline(false);
+      });
+      const fresh = api.answers[route]?.();
+      let answerNow: (value: unknown) => void = () => undefined;
+      api.answers[route] = () =>
+        new Promise((resolve) => {
+          answerNow = resolve;
+        });
+      await open(url);
+      const offline = dialog();
+
+      // The page knows it is online before the paused read starts again.
+      onLine.mockReturnValue(true);
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+        onlineManager.setOnline(false);
+      });
+      await settle();
+      const paused = dialog();
+      await act(async () => onlineManager.setOnline(true));
+      await settle();
+      const asked = api.calls.includes(route);
+      const reading = dialog();
+      await act(async () => answerNow(fresh));
+      await settle();
+
+      expect([offline, paused, reading]).toEqual([null, null, null]);
+      expect(asked).toBe(true);
+      expect(words(dialog())).toContain(freshWords);
+    },
+  );
+
+  it.each(links)(
+    "Given held data and a first read that fails (%s), when the tab is hidden during the retry wait, then the drawer waits until a read answers",
+    async (_value, url, route, freshWords) => {
+      client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 1000 } } });
+      holdOld();
+      const good = api.answers[route];
+      api.answers[route] = () => ({ ok: false, error: { code: "internal" } });
+      await open(url);
+      api.answers[route] = good as () => unknown;
+
+      act(() => focusManager.setFocused(false));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      const hidden = dialog();
+      const readsHidden = api.calls.filter((one) => one === route).length;
+      act(() => focusManager.setFocused(true));
+      await settle();
+
+      expect(readsHidden).toBe(1);
+      expect(hidden).toBeNull();
+      expect(words(dialog())).toContain(freshWords);
+    },
+  );
+
+  it.each([
+    ["settle", `/money?settle=${DANI}`],
+    ["questions", "/money?questions=open"],
+  ])(
+    "Given a URL whose business is not a uuid (%s), when it opens, then nothing opens",
+    async (_value, url) => {
+      await open(`${url}&business=mine`);
+
+      expect(words(host)).toContain("Dani");
+      expect(dialog()).toBeNull();
+    },
+  );
 
   it("Given no `settlement.manage`, when `/money?settle=<techId>` opens, then nothing opens and nothing is sent", async () => {
     session.actions = OWNER.filter((one) => one !== "settlement.manage");

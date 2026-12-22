@@ -207,8 +207,14 @@ describe("router /money search (B346)", () => {
     expect(validate({ questions: "open" })).toEqual({ questions: "open" });
     expect(validate({ settle: TECH, business: TECH })).toEqual({ settle: TECH, business: TECH });
     expect(validate({ settle: "dani" })).toEqual({});
-    expect(validate({ settle: TECH, business: "mine" })).toEqual({ settle: TECH });
     expect(validate({ settle: 7, questions: "all" })).toEqual({});
+  });
+
+  it("Given a `business` that is not a uuid, then `settle` and `questions` are dropped too", () => {
+    expect(validate({ settle: TECH, business: "mine" })).toEqual({});
+    expect(validate({ questions: "open", business: "mine" })).toEqual({});
+    expect(validate({ settle: TECH, business: 7 })).toEqual({});
+    expect(validate({ settle: TECH, business: "" })).toEqual({});
   });
 });
 

@@ -3,6 +3,7 @@
 import { type Calendar, type CalendarJob, codeOf, type FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { personName } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { viewAllBusiness } from "../../ui";
 import { assignTech, moveTech, readFreeTechs } from "../api";
@@ -223,6 +224,7 @@ function openView(input: {
   const jobs = calendar?.jobs ?? [];
   const techs = free.isSuccess && free.data ? free.data.techs : [];
   const pickedTech = techs.find((tech) => tech.id === input.picked);
+  const holder = calendar?.techs.find((tech) => tech.id === job.techId);
   const onDay = calendar?.days === 1 && calendar.jobs.some((one) => one.id === job.id);
   return {
     preview: pickedTech && calendar && onDay ? previewBlock(job, pickedTech, calendar) : null,
@@ -232,7 +234,7 @@ function openView(input: {
       timeZone,
       now: input.now,
       jobs,
-      holder: calendar?.techs.find((tech) => tech.id === job.techId)?.name ?? null,
+      holder: holder ? personName(holder.name) : null,
       header: free.isSuccess && free.data ? free.data.job : null,
       list: techList(free),
       picked: input.picked,

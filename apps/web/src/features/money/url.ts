@@ -13,8 +13,11 @@ export type MoneySearch = {
 
 export function moneySearch(search: Record<string, unknown>): MoneySearch {
   const { business, settle } = search;
+  const named = typeof business === "string" && isUuid(business);
+  // A broken business is not "no business": the link may be for another one, so it opens nothing.
+  if (business !== undefined && !named) return {};
   return {
-    ...(typeof business === "string" && isUuid(business) && { business }),
+    ...(named && { business }),
     ...(typeof settle === "string" && isUuid(settle) && { settle }),
     ...(search.questions === "open" && { questions: "open" as const }),
   };

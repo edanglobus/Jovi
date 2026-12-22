@@ -11,6 +11,7 @@ import { mayAccept } from "../accept";
 import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
 import { type MoneyState, maySettle, moneyBusiness, moneyState } from "../money";
 import { disputedIds } from "../questions";
+import { readEnded } from "./read-ended";
 import { useAccept } from "./use-accept";
 import { useQuestions } from "./use-questions";
 import { useSettle } from "./use-settle";
@@ -187,7 +188,7 @@ export function useMoney(url?: MoneyUrl) {
     // With a date zone and after this visit's own read: held data may be of before a settle-up.
     ready:
       (state === "ready" || state === "empty") &&
-      !(url?.search.settle ? query.isFetching : questions.loading),
+      (url?.search.settle ? readEnded(query) : questions.settled),
     // Just read, so not asked again as a press does.
     onQuestions: showQuestions,
     onSettle: (id) => {

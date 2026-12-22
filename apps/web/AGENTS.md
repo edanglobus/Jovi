@@ -171,8 +171,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `moneyKey` and `["jobs"]` again. Logic in `accept.ts`, state in `hooks/use-accept.ts`. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone.
   `/money?settle=<techId>` opens that tech's confirm step and `?questions=open` the questions drawer
-  (B346, `url.ts`, `hooks/use-url-drawer.ts`), once per URL, after a fresh read (held
-  balances may be old), sending nothing; `&business=<id>` of another business opens nothing;
+  (B346, `url.ts`, `hooks/use-url-drawer.ts`), once per URL, after a read of this visit
+  has ended (`readEnded`: `!isFetching` is also true while a read is paused), sending nothing;
+  `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
 - `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
   `212:10536`), opened by the toolbar's New job button (`AppShell` mounts it only while open) in
