@@ -161,13 +161,13 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     attempts: deps.loginAttempts ?? createLoginAttemptsRepo(deps.db),
     newCode: newEmailCode,
     padding: createSendPadding(),
+    rateLimits: deps.rateLimits,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   };
   const passwordLogins = {
     ...emailCodes,
     reservedHmac: createReservedHmac(deps.reservedNamesHmacSecret),
-    rateLimits: deps.rateLimits,
     // Unknown and locked names are compared against it, so they take as long as a known one.
     dummyHash: emailCodes.hasher.hash(randomBytes(32).toString("hex")),
   };

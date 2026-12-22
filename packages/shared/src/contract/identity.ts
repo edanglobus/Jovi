@@ -896,19 +896,36 @@ export const sendSignUpCode = defineRoute({
   path: "/auth/sign-up/codes",
   tag: "identity",
   summary:
-    "Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a 'you already have an account' email instead. The same answer either way. A new code replaces the address's earlier ones",
+    "Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a 'you already have an account' email instead. The same answer either way. A new code replaces the address's earlier ones. With a password, its rules come first, so a refused one sends no code",
   access: "public",
   noBusinessCheck: "Before sign up: no caller and no business yet, limits guard it instead",
-  body: z.object({ email: loginEmailSchema }),
+  body: z.object({
+    email: loginEmailSchema,
+    password: newPasswordSchema
+      .optional()
+      .describe(
+        "The password the account will get, only checked here, never kept. Older apps leave it out",
+      ),
+  }),
   response: { status: 202, schema: codeSentSchema },
   errors: [
+    {
+      status: 422,
+      code: "password_rejected",
+      when: "The password is under 10 or over 128 characters, or on the leaked list. No code is sent",
+    },
     resendTooSoon,
     {
       status: 429,
       code: "rate_limited",
-      when: "5 sign up codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 sign up codes to this address or 20 from this IP in the last hour, or the daily cap for everyone; or 20 leaked-password checks from this IP in 15 minutes",
     },
     emailUnavailable,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The leaked-password check could not be reached. No code is sent; retry",
+    },
     databaseBusy,
   ],
 });
