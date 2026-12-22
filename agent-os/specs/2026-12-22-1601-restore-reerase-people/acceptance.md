@@ -64,8 +64,8 @@ restore re-erase", B323 `../2026-12-22-0130-delete-my-account/` (what a delete e
 ## Out of scope
 
 - **A sole owner's business closed by Delete my account comes back open in a restored copy**:
-  should the replay close it again (members lose access) or leave it to the 30-day undo?
-  Product decision, tied to needs-edan #623. The list here holds no business ids
+  the replay should close it again (Edan, 2026-12-22, #642), built in B386. The list here holds
+  no business ids
 - Keeping personal data in backups 90 days at most (B231, blocked with B182); reading dumps from
   the backup bucket; a real hosted restore; Storage files
 - Any API route or app screen: no user starts a re-erase

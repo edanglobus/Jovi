@@ -9,6 +9,9 @@
   parent is a draft and frozen after (`jobs.job_parts`, `jobs.estimate_lines`) skip `deleted_at`;
   the spec's shape says why
 - No `DROP` or destructive change without an explicit note in the PR. Expand, migrate, then contract
+- A migration must work with the version already running: a deploy migrates first and keeps the old
+  version when the new one fails its test (B382). So drop or rename only in a later release, after
+  no running code uses it
 - Real databases get migrations only through CI, never from a laptop
 - Indexes on existing tables go in their own migration, `create index if not exists`, never next
   to functions. Not `concurrently`: `supabase db push` runs each file as one implicit

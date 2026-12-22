@@ -1,5 +1,5 @@
-// The phone's notification permission behind a small port (B74). This build has no push
-// library, so the only adapter can't tell and never asks; B73 adds the expo-notifications one.
+// The phone's notification permission behind a small port (B74). The expo-notifications adapter
+// is in expo-push-device.ts (B359); a build without it can't tell and never asks.
 // Spec: agent-os/specs/2026-12-14-2140-notification-center
 import { t } from "../../i18n";
 
@@ -15,6 +15,19 @@ export const unavailablePermission: PhonePermission = {
   status: async () => "unavailable",
   ask: async () => "unavailable",
 };
+
+/** The status, or "can't tell" when the phone fails to answer. */
+export async function readPermission(phone: PhonePermission): Promise<PermissionStatus> {
+  try {
+    return await phone.status();
+  } catch (error) {
+    console.warn(
+      "notification permission read failed",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return "unavailable";
+  }
+}
 
 export interface Banner {
   kind: "off" | "turn_on";
@@ -33,11 +46,25 @@ export function bannerFor(status: PermissionStatus): Banner | null {
   return null;
 }
 
-/** The explainer's two buttons: only "Turn on notifications" asks. Both close it (true). */
+/**
+ * The explainer's two buttons: only "Turn on notifications" asks. Both close it (true), also
+ * when the ask fails. onGranted starts when the phone says yes (B359: save the push token at
+ * once); the explainer never waits for it, so it must handle its own failures.
+ */
 export async function explainerAnswer(
   answer: "turn_on" | "not_now",
   phone: PhonePermission,
+  onGranted?: () => Promise<void>,
 ): Promise<boolean> {
-  if (answer === "turn_on") await phone.ask();
+  if (answer === "turn_on") {
+    try {
+      if ((await phone.ask()) === "granted") void onGranted?.();
+    } catch (error) {
+      console.warn(
+        "notification permission ask failed",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
+  }
   return true;
 }

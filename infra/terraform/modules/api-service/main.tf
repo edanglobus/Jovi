@@ -109,9 +109,11 @@ resource "google_cloud_run_v2_service" "api" {
   }
 
   lifecycle {
-    # CI deploys new images (gcloud run deploy --image). Everything else is Terraform's.
+    # CI deploys new images and moves traffic after its test (deploy-env.yml). Everything else
+    # is Terraform's.
     ignore_changes = [
       template[0].containers[0].image,
+      traffic,
       client,
       client_version,
     ]
