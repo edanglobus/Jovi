@@ -270,6 +270,9 @@
       },
       "selected": {
         "$value": "{primitive.gray.100}"
+      },
+      "brand-subtle": {
+        "$value": "{primitive.brand.25}"
       }
     },
     "border": {

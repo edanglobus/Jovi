@@ -108,4 +108,10 @@ describe("DTCG source", () => {
       "status/info-bg": "#EFF4FF",
     });
   });
+
+  it("Given the semantic colors, then bg/brand-subtle is #F5F8FF and bg/hover is still #F7F6F3", () => {
+    const { semantic } = resolveColors(Object.values(files));
+
+    expect(semantic).toMatchObject({ "bg/brand-subtle": "#F5F8FF", "bg/hover": "#F7F6F3" });
+  });
 });
