@@ -310,6 +310,20 @@ async function press(name: string) {
   buttonNamed(name)?.click();
 }
 
+/** Picks "Log out" in the shell's account menu, as a person does (B393). */
+async function logOutFromShell() {
+  const find = (selector: string) =>
+    vi.waitFor(() => {
+      const one = document.querySelector<HTMLElement>(selector);
+      expect(one, `${selector} is on the page`).not.toBeNull();
+      return one;
+    });
+  (await find('nav button[aria-label="Account menu"]'))?.click();
+  const item = await find('[role="menu"] [role="menuitem"]');
+  expect(words(item)).toBe("Log out");
+  item?.click();
+}
+
 function type(input: HTMLInputElement | null, value: string) {
   if (!input) throw new Error("no field to type in");
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
@@ -640,5 +654,36 @@ describe("Permissions", () => {
       expect(text).not.toContain(ofA);
     }
     expect(savedReads()).not.toContain(BUSINESS_1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2002-shell-log-out-small-window (the lines that need the real app).
+describe("Log out from the shell (B393)", () => {
+  it('Given a signed-in owner in the real app, when "Log out" is picked, then the log in page shows and the shell is gone', async () => {
+    const { sessionStore } = await ownerAWithReads();
+
+    await logOutFromShell();
+    await atLogIn();
+
+    expect(sessionStore.state().status).toBe("signed_out");
+    expect(document.querySelector("nav")).toBeNull();
+    expect(buttonNamed("New job")).toBeUndefined();
+  });
+
+  it("Given person A logs out from the shell and person B logs in on the tab, then the footer never shows A's name or email", async () => {
+    const { hold, logInAs } = await ownerAWithReads();
+    const answerLogin = hold(ownerB, "GET /v1/me/login");
+    await logOutFromShell();
+    await atLogIn();
+    const seen = watchText();
+
+    await logInAs(ownerB);
+    await vi.waitFor(() => expect(document.querySelector("nav")).not.toBeNull());
+    await pause(50);
+    answerLogin();
+    await shows(`${ownerB.login}@example.com`);
+
+    // The email starts with the login name, so this covers both.
+    expect(seen()).not.toContain(ownerA.login);
   });
 });

@@ -41,6 +41,7 @@ export const en = {
   "logIn.newPassword.leaked": "This password showed up in a data leak. Choose another one.",
   "logIn.stayLoggedIn": "Stay logged in for 30 days",
   "logOut.failed": "We couldn't log you out. Try again.",
+  "logOut.failedBody": "You are still logged in on this browser.",
   "logIn.newHere": "New here?",
   "logIn.createAccount": "Create an account",
 
@@ -133,6 +134,7 @@ export const en = {
   "nav.settings": "Settings",
   "nav.collapse": "Collapse sidebar",
   "nav.expand": "Expand sidebar",
+  "nav.account": "Account menu",
   "shell.logo": "jovi",
   // The logo's square shows the word's first letter (Logo takes it from the word).
   "shell.logo.mark": "j",

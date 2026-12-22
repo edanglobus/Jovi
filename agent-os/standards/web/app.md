@@ -56,7 +56,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Shell** (B99): owner pages hang on the pathless `shell` layout route (`routes/shell.tsx`,
   `AppShell` = `WebSidebar` + content); `/log-in` stays outside it, unknown URLs hit the `$`
   route (`NotFoundPage`). Sidebar sections are one list, `NAV_SECTIONS` in
-  `features/shell/nav.ts`, shown by action (display only). A new section page swaps one
+  `features/shell/nav.ts`, shown by action (display only). Log out sits in the user footer's menu
+  (B393). Under 900 px (`useNarrowWindow`) the sidebar starts collapsed (B402): check a new toolbar
+  or sidebar control at 390 px too. A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to its page
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
