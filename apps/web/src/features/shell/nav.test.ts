@@ -16,52 +16,48 @@ const OWNER_ALL = {
     "business.manage",
   ],
 } as const satisfies BusinessActions;
+/** A section's key by its path (the B344 rename of Dashboard may change the key). */
+const keyOf = (path: string) => NAV_SECTIONS.find((section) => section.path === path)?.key;
 
+// Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (Shell sections) replaces the B99 order and
+// groups: Today first, Money and Insights before Customers, Settings at the bottom.
 describe("NAV_SECTIONS", () => {
-  it("Given the sidebar, when it shows, then it lists Dashboard, Calendar, Jobs, Customers, Money, Insights, Team and Settings in that order, in three groups", () => {
+  it("Given the sidebar, when it shows, then it lists Today, Calendar, Jobs, Money, Insights, Customers and Team in that order, and Settings at the bottom", () => {
     const labels = NAV_SECTIONS.map((section) => t(section.labelKey));
-    const groups = NAV_SECTIONS.map((section) => section.group);
+    const places = NAV_SECTIONS.map((section) => (section as { place?: string }).place);
 
     expect(labels).toEqual([
-      "Dashboard",
+      "Today",
       "Calendar",
       "Jobs",
-      "Customers",
       "Money",
       "Insights",
+      "Customers",
       "Team",
       "Settings",
     ]);
-    expect(NAV_SECTIONS.map((section) => section.path)).toEqual([
-      "/",
-      "/calendar",
-      "/jobs",
-      "/customers",
-      "/money",
-      "/insights",
-      "/team",
-      "/settings",
-    ]);
-    const [g1, , , , g2, , g3] = groups;
-    expect(new Set(groups).size).toBe(3);
-    expect(groups).toEqual([g1, g1, g1, g1, g2, g2, g3, g3]);
+    expect(places.slice(0, 7).every((place) => place !== "bottom")).toBe(true);
+    expect(places[7]).toBe("bottom");
+    expect(NAV_SECTIONS.some((section) => "group" in section)).toBe(false);
   });
 
-  it("Given NAV_SECTIONS, then each section is shown by an action, not a role", () => {
-    const actions = Object.fromEntries(
-      NAV_SECTIONS.map((section) => [section.key, section.action]),
-    );
+  it("Given each section, then it keeps its path and action: Today `/` and Calendar and Jobs `job.view_all`, Money `balance.view_all`, Insights `analytics.view_all`, Customers `customer.view`, Team `team.manage`, Settings `business.manage`", () => {
+    const shown = NAV_SECTIONS.map((section) => [
+      t(section.labelKey),
+      section.path,
+      section.action,
+    ]);
 
-    expect(actions).toEqual({
-      dashboard: "job.view_all",
-      calendar: "job.view_all",
-      jobs: "job.view_all",
-      customers: "customer.view",
-      money: "balance.view_all",
-      insights: "analytics.view_all",
-      team: "team.manage",
-      settings: "business.manage",
-    });
+    expect(shown).toEqual([
+      ["Today", "/", "job.view_all"],
+      ["Calendar", "/calendar", "job.view_all"],
+      ["Jobs", "/jobs", "job.view_all"],
+      ["Money", "/money", "balance.view_all"],
+      ["Insights", "/insights", "analytics.view_all"],
+      ["Customers", "/customers", "customer.view"],
+      ["Team", "/team", "team.manage"],
+      ["Settings", "/settings", "business.manage"],
+    ]);
   });
 });
 
@@ -71,8 +67,8 @@ describe("activeSection", () => {
     expect(activeSection("/jobs/0193b6a0")).toBe("jobs");
   });
 
-  it("Given the person is on /, when the sidebar shows, then Dashboard is active and no other item is", () => {
-    expect(activeSection("/")).toBe("dashboard");
+  it("Given the person is on /, when the sidebar shows, then Today is active and no other item is", () => {
+    expect(activeSection("/")).toBe(keyOf("/"));
     expect(activeSection("/no-such-page")).toBeNull();
   });
 });
@@ -104,7 +100,9 @@ describe("visibleSections", () => {
 
     const keys = visibleSections(businesses).map((section) => section.key);
 
-    expect(keys).toEqual(["dashboard", "calendar", "jobs", "customers", "money", "insights"]);
+    expect(keys).toEqual(
+      ["/", "/calendar", "/jobs", "/money", "/insights", "/customers"].map(keyOf),
+    );
   });
 
   it("Given an action in only one of two businesses, when the sidebar shows, then that section shows (any business gives it)", () => {
@@ -115,7 +113,7 @@ describe("visibleSections", () => {
 
     const keys = visibleSections(businesses).map((section) => section.key);
 
-    expect(keys).toEqual(["dashboard", "calendar", "jobs", "team"]);
+    expect(keys).toEqual(["/", "/calendar", "/jobs", "/team"].map(keyOf));
   });
 });
 

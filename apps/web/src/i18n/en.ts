@@ -123,7 +123,7 @@ export const en = {
 
   // Owner web layout (B99): sidebar sections, shell and page states.
   "nav.label": "Main",
-  "nav.dashboard": "Dashboard",
+  "nav.today": "Today",
   "nav.calendar": "Calendar",
   "nav.jobs": "Jobs",
   "nav.customers": "Customers",
@@ -133,6 +133,10 @@ export const en = {
   "nav.settings": "Settings",
   "nav.collapse": "Collapse sidebar",
   "nav.expand": "Expand sidebar",
+  "shell.logo": "jovi",
+  // The logo's square shows the word's first letter (Logo takes it from the word).
+  "shell.logo.mark": "j",
+  "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",
   "notFound.title": "We can't find that page",
@@ -859,7 +863,6 @@ export const en = {
 
   // New job drawer (B156, design 212:10536): same words as the phone's sheet where they match.
   "newJob.open": "New job",
-  "newJob.open.short": "+",
   "newJob.title": "New job",
   "newJob.customer": "Customer",
   "newJob.job": "Job",

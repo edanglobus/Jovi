@@ -1,142 +1,105 @@
 import type { BusinessActions } from "@jovi/shared";
-import type { CSSProperties } from "react";
+import { Button, Logo, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
+import type { AnchorHTMLAttributes } from "react";
 import { t } from "../../../i18n";
-import {
-  AppLink,
-  buttonStyle,
-  firstBusinessWith,
-  Icon,
-  SIDEBAR_COLLAPSED_WIDTH,
-  SIDEBAR_WIDTH,
-  text,
-} from "../../ui";
+import { AppLink } from "../../ui";
+import { useBusinessCard, useUserFooter } from "../hooks/use-sidebar-people";
 import { activeSection, NAV_SECTIONS, type NavSection, visibleSections } from "../nav";
 
-const itemStyle = (active: boolean, collapsed: boolean): CSSProperties => ({
-  ...text("body"),
-  display: "flex",
-  alignItems: "center",
-  justifyContent: collapsed ? "center" : "flex-start",
-  gap: "var(--space-md)",
-  padding: "var(--space-sm) var(--space-md)",
-  borderRadius: "var(--radius-sm)",
-  textDecoration: "none",
-  background: active ? "var(--color-accent-soft)" : "transparent",
-  color: active ? "var(--color-accent)" : "var(--color-ink)",
-});
+// Items move through the router where the shell gives one (AppLink), else a plain link.
+const NavLink = ({ href = "", children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
+  <AppLink href={href} {...rest}>
+    {children}
+  </AppLink>
+);
 
 /**
- * Figma WebSidebar: the sections in groups; collapsed shows icons only. New job (B156, design
- * web new-job) sits on top when `onNewJob` is given and a business gives `job.create`.
+ * The owner web's sidebar (design v4 303:1709): logo and the collapse button, the business card,
+ * the sections, then Settings and the user at the bottom. Collapsed shows icons only.
  */
 export function WebSidebar({
   pathname,
   businesses,
   collapsed,
   onToggle,
-  onNewJob,
   sections = NAV_SECTIONS,
 }: {
   pathname: string;
   businesses: BusinessActions;
   collapsed: boolean;
   onToggle: () => void;
-  onNewJob?: () => void;
   sections?: readonly NavSection[];
 }) {
   const active = activeSection(pathname, sections);
   const shown = visibleSections(businesses, sections);
-  const canCreate =
-    onNewJob !== undefined && firstBusinessWith(businesses, ["job.create"]) !== null;
+  const business = useBusinessCard(businesses);
+  const user = useUserFooter();
+  const item = (section: NavSection) => (
+    <NavItem
+      key={section.key}
+      label={t(section.labelKey)}
+      icon={section.icon}
+      href={section.path}
+      active={section.key === active}
+      collapsed={collapsed}
+      render={<NavLink />}
+    />
+  );
   return (
-    <nav
-      aria-label={t("nav.label")}
+    <Sidebar
+      label={t("nav.label")}
+      collapsed={collapsed}
+      top={
+        <>
+          <ShellTop collapsed={collapsed} onToggle={onToggle} />
+          {business ? (
+            <SidebarCard
+              name={business.name}
+              detail={business.owner ? t("shell.owner") : undefined}
+              collapsed={collapsed}
+              bordered
+            />
+          ) : null}
+        </>
+      }
+      bottom={
+        <>
+          {shown.filter((section) => section.place === "bottom").map(item)}
+          {user ? (
+            <SidebarCard name={user.name} detail={user.detail} collapsed={collapsed} />
+          ) : null}
+        </>
+      }
+    >
+      {shown.filter((section) => section.place !== "bottom").map(item)}
+    </Sidebar>
+  );
+}
+
+/** The logo and the collapse button by it (icon only); collapsed, the button sits under it. */
+function ShellTop({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const toggle = (
+    <Button
+      variant="tertiary"
+      size="sm"
+      icon={collapsed ? "chevron-forward" : "chevron-back"}
+      aria-expanded={!collapsed}
+      aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
+      onClick={onToggle}
+    />
+  );
+  return (
+    <div
       style={{
-        position: "sticky",
-        insetBlockStart: 0,
-        blockSize: "100vh",
-        boxSizing: "border-box",
-        inlineSize: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH,
-        flexShrink: 0,
         display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-xs)",
-        padding: "var(--space-lg) var(--space-md)",
-        background: "var(--color-surface)",
-        borderInlineEnd: "1px solid var(--color-separator)",
+        flexDirection: collapsed ? "column" : "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "var(--space-sm)",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: collapsed ? "center" : "flex-end",
-          marginBlockEnd: "var(--space-lg)",
-        }}
-      >
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
-          onClick={onToggle}
-          style={{
-            display: "flex",
-            padding: "var(--space-xs)",
-            border: "none",
-            borderRadius: "var(--radius-sm)",
-            background: "transparent",
-            color: "var(--color-ink-muted)",
-            cursor: "pointer",
-          }}
-        >
-          <Icon name={collapsed ? "chevron-forward" : "chevron-back"} />
-        </button>
-      </div>
-      {canCreate ? (
-        <button
-          type="button"
-          onClick={onNewJob}
-          aria-label={collapsed ? t("newJob.open") : undefined}
-          title={collapsed ? t("newJob.open") : undefined}
-          style={{
-            ...buttonStyle("ghost"),
-            justifyContent: "center",
-            marginBlockEnd: "var(--space-md)",
-            ...(collapsed ? { paddingInline: "var(--space-xs)" } : {}),
-          }}
-        >
-          {collapsed ? t("newJob.open.short") : t("newJob.open")}
-        </button>
-      ) : null}
-      {shown.map((section, index) => {
-        const label = t(section.labelKey);
-        const newGroup = index > 0 && shown[index - 1]?.group !== section.group;
-        return (
-          <div
-            key={section.key}
-            style={
-              newGroup
-                ? {
-                    marginBlockStart: "var(--space-sm)",
-                    paddingBlockStart: "var(--space-sm)",
-                    borderBlockStart: "1px solid var(--color-separator)",
-                  }
-                : undefined
-            }
-          >
-            <AppLink
-              href={section.path}
-              aria-current={section.key === active ? "page" : undefined}
-              aria-label={collapsed ? label : undefined}
-              title={collapsed ? label : undefined}
-              style={itemStyle(section.key === active, collapsed)}
-            >
-              <Icon name={section.icon} />
-              {collapsed ? null : label}
-            </AppLink>
-          </div>
-        );
-      })}
-    </nav>
+      <Logo label={t("shell.logo")} collapsed={collapsed} />
+      {toggle}
+    </div>
   );
 }
