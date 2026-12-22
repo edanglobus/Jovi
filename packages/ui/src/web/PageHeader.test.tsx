@@ -1,0 +1,61 @@
+// @vitest-environment happy-dom
+// Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (PageHeader). <h1> 30/38 600, subtitle 14
+// text/secondary, actions in a row at the end, top aligned.
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { PageHeader } from "./index";
+
+function mount(node: React.ReactElement) {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(node);
+  return host;
+}
+
+/** The nearest box that holds both elements. */
+function rowOf(one: Element, other: Element): Element | null {
+  let box: Element | null = one.parentElement;
+  while (box && !box.contains(other)) box = box.parentElement;
+  return box;
+}
+
+describe("@jovi/ui/web PageHeader", () => {
+  it("Given `title`, `subtitle` and `actions`, then one `<h1>` with the title (30/38, 600), the subtitle under it in `text-text-secondary`, and the actions at the end of the same row", () => {
+    const host = mount(
+      <PageHeader
+        title="Jobs"
+        subtitle="All jobs this month"
+        actions={<button type="button">Export</button>}
+      />,
+    );
+
+    const headings = host.querySelectorAll("h1");
+    const h1 = headings[0];
+    const subtitle = [...host.querySelectorAll("p")].find(
+      (one) => one.textContent === "All jobs this month",
+    );
+    const action = host.querySelector("button");
+    expect(headings).toHaveLength(1);
+    expect(h1?.textContent).toBe("Jobs");
+    expect(h1?.className).toContain("text-heading-1");
+    expect(subtitle?.className).toContain("text-text-secondary");
+    expect(h1 && subtitle ? h1.compareDocumentPosition(subtitle) : 0).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    const row = h1 && action ? rowOf(h1, action) : null;
+    expect(row?.className).toMatch(/\bflex\b/);
+    expect(row?.className).not.toMatch(/\bflex-col\b/);
+    expect(row?.className).toMatch(/\bjustify-between\b|\bitems-start\b/);
+    expect(row?.lastElementChild?.contains(action)).toBe(true);
+    expect(row?.lastElementChild?.contains(h1 ?? null)).toBe(false);
+  });
+
+  it("Given only `title`, then no subtitle and no actions box show", () => {
+    const host = mount(<PageHeader title="Jobs" />);
+
+    const h1 = host.querySelector("h1");
+    expect(h1?.textContent).toBe("Jobs");
+    expect(host.querySelector("p")).toBeNull();
+    expect(host.textContent).toBe("Jobs");
+    expect(host.querySelectorAll("*").length).toBeLessThanOrEqual(3);
+  });
+});
