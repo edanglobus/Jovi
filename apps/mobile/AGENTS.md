@@ -35,6 +35,9 @@ npx expo-doctor              # diagnose dependency and config issues
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
+- Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
+  one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
+  file on iOS and Android and a new build
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
 - Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the

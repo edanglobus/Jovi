@@ -84,6 +84,9 @@ Use **Jovi v3 / Color** for app screens. **Jovi / Color** is used by the web she
 
 Money and big numbers use Geist Mono with tabular figures. No text below 12 px.
 
+In code (B339) every v3 style is set in Inter (design v4, ADR 0022), and money uses Inter's
+tabular figures, not a mono font.
+
 ## Effects
 
 | Style                | Value                                                                         |
