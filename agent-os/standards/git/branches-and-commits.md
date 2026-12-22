@@ -22,7 +22,7 @@ chore/... ──────┘                                                 
   `pre-develop`
 - Commits follow Conventional Commits: `feat(jobs): close a job with parts cost`
 - Scopes: `api mobile web shared ui db ci docker agents docs deps deps-dev infra design release` or a module name
-  (list: `commitlint.config.js`). Backlog and product docs use `docs(agents)`. The PR title follows the
+  (list: `commitlint.config.mjs`). Backlog and product docs use `docs(agents)`. The PR title follows the
   same rules; CI reads it when a commit is pushed, so editing the title alone does not fix a red check
 - Agent branches `claude/<topic>` (made by the Claude GitHub app) are also allowed
 - Lower case subject, imperative, max 72 chars. Body says why

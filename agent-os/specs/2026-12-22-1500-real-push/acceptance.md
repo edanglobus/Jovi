@@ -52,5 +52,5 @@ and `2026-12-18-2232-offer-push-area` (see `shape.md`). Each line becomes one te
 - Accept / Can't buttons on the offer push (F2 "notification actions"): new row with the phone side
 - Live keys, the Expo access token in Secret Manager and a real-phone test: B326 (Edan)
 - Words per language (the app is English for the pilot)
-- Product questions for Edan (needs-edan): channel names and grouping (`job_offers`, `jobs`,
+- Product choices (defaults kept, #634): channel names and grouping (`job_offers`, `jobs`,
   `updates`) shown in Android settings; is 10 phones per person right
