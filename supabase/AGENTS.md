@@ -162,7 +162,15 @@
   (soft delete, `business.close`), then erases every business not already erased and wipes the
   login. Read and delete share one block rule (`account_deletion`): the delete never checks on its
   own. Every identity step writes only what is left, so a retry still cleans. A new personal value
-  of a person (invites included) must join `erase_member_data` or the identity step
+  of a person (invites included) must join `erase_member_data` or `identity.erase_account_data`
+  (the identity-wide steps, granted to no one; the delete runs it)
+- Re-erase people after restore (B357): the delete lists the account in
+  `identity.deleted_accounts` (id and time, no business, append-only, RLS on, no grant).
+  `platform.re_erase()` replays customers, then `identity.erased_members` in time order through
+  `identity.re_erase_member` (skips a rejoin after the erase, writes nothing when clean), then
+  deleted accounts through `identity.re_erase_account` (`erase_account_data` plus
+  `erase_member_data` in each live membership); both granted to no one. `erased.sh export <dir>`
+  and `apply <db> <dir>` carry the three lists as CSVs
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

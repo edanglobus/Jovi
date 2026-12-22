@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -504,9 +504,21 @@ select is(
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'audit.columns',         -- global list of audited columns, no one reads it
         'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
-        'messaging.push_tokens')),  -- a phone is the person's (B73): push_tokens.sql
+        'messaging.push_tokens',  -- a phone is the person's (B73): push_tokens.sql
+        'identity.deleted_accounts')),  -- deleted accounts, ids and times (B357): people_re_erase.sql
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
+);
+
+-- B357: the list of deleted accounts has no business (a deleted account may have had none).
+select results_eq(
+  $$select to_regclass('identity.deleted_accounts') is not null,
+           exists (select 1 from pg_attribute a
+                    where a.attrelid = to_regclass('identity.deleted_accounts')
+                      and a.attname = 'business_id' and not a.attisdropped),
+           coalesce((select relrowsecurity from pg_class where oid = to_regclass('identity.deleted_accounts')), false)$$,
+  $$values (true, false, true)$$,
+  'Given the table check, when it runs, then `identity.deleted_accounts` is a named exception with no business_id and RLS on'
 );
 
 select is(
