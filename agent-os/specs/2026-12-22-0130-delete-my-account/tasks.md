@@ -14,4 +14,7 @@ gate and balances in past businesses need Edan: Out of scope, `needs-edan`.
       `account.routes.test.ts`; `delete-account.test.ts`
 - [x] 3. Green: migration (`identity.erase_member_data`, `identity.account_deletion`,
       `identity.delete_my_account`, audit check), repo, application, routes, door
-- [ ] 4. `pnpm verify` green, reviews, retro, PR ready
+- [x] 4. `pnpm verify` green, reviews, retro, PR ready
+- [x] 5. Review fixes (#618): one block rule for read and delete (left business with a started
+      job, every started job of a closing business), invites scrubbed, a retry still cleans,
+      only active owners count, open jobs locked, acceptance wording

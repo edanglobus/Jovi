@@ -160,7 +160,9 @@
   person = `auth.uid()`) both run it. The delete reads blocks through `identity.account_deletion`
   (granted to no one; `my_account_deletion` is the caller's door), closes a sole owner's business
   (soft delete, `business.close`), then erases every business not already erased and wipes the
-  login. A new personal value of a person must join `erase_member_data` or the identity step
+  login. Read and delete share one block rule (`account_deletion`): the delete never checks on its
+  own. Every identity step writes only what is left, so a retry still cleans. A new personal value
+  of a person (invites included) must join `erase_member_data` or the identity step
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

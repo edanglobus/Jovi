@@ -17,13 +17,16 @@ Two routes, one definer that reuses the B232 erase. The screens are B324.
 
 ## Words
 
-- **Sole owner of a business**: the caller's live membership there (not removed, live business)
-  holds `business.manage` and no other active member holds it. The B116 `last_manager` rule
+- **Sole owner of a business**: the caller's live, active membership there (live business)
+  holds `business.manage` and no other active member holds it. A turned off owner is no
+  co-owner, and a turned off caller closes nothing. The B116 `last_manager` rule
 - **Open balance**: the sum of ledger entries of a tech not in a settlement (`ledger.tech_balances`,
   B320), not zero
 - **Blocking businesses**: the caller's live memberships (active or turned off) in live
-  businesses. A business the person left or was erased from does not block: its balance stays
-  for the owner to settle and reads as a removed person (B116, B232)
+  businesses, plus a live business the person left where a job of theirs is still on the way or
+  arrived (one rule for read and delete: the delete refuses it, so the read lists it). A
+  business left with only a balance does not block: its balance stays for the owner to settle
+  and reads as a removed person (B116, B232)
 
 ## Route 1: what deleting does (`getAccountDeletion`)
 
@@ -34,7 +37,8 @@ caller's own account, across their businesses, ADR 0010), `no-store`.
 - `AccountDeletionBusiness`: `businessId`, `name`, `closes` (the caller is its sole owner),
   `balances` (open balances that block, `{ techId, techName, balanceCents }`, `balanceCents` as
   Money: positive, the business owes the tech; `techName` null for a removed person),
-  `startedJobs` (the caller's own jobs there on the way or arrived)
+  `startedJobs` (jobs there on the way or arrived: every tech's when it closes, else the
+  caller's own)
 - `balances`: a business that closes lists every tech of it with an open balance (the owner
   settles up first); any other business lists only the caller's own open balance
 - `canDelete`: no business has a balance row or a started job
@@ -47,7 +51,8 @@ caller's own account, across their businesses, ADR 0010), `no-store`.
 
 - Answer 200 `{ deletedAt, closedBusinessIds }`
 - 409 `open_balance`: a blocking business has an open balance (as in route 1). Nothing changes
-- 409 `started_job`: the caller has a job on the way or arrived (the B232 erase rule). Nothing
+- 409 `started_job`: a listed business shows `startedJobs` above 0: the caller's own job on the
+  way or arrived (the B232 erase rule), or any job so in a business that would close. Nothing
   changes
 - 503 `database_busy`, 401
 - A retry with a token still valid answers the first deletion (same `deletedAt`, no ids) and
@@ -57,8 +62,12 @@ caller's own account, across their businesses, ADR 0010), `no-store`.
 
 Runs as `auth.uid()`, in one transaction, in this order:
 
-1. Lock all the person's memberships by id (the B232 / B116 lock order). Already deleted
-   (`identity.users.deleted_at` set): answer it, write nothing
+1. Lock all the person's memberships by id (the B232 / B116 lock order), their user row, and
+   the open jobs (accepted, on the way, arrived) that are theirs or in a business they manage,
+   so a job can't start or close (a new ledger line) between the read and the writes. Already
+   deleted (`identity.users.deleted_at` set): no checks and nothing closes, but steps 4 (only
+   businesses they left) and 5 still run, each writing only what is left; answer the first
+   `deletedAt`
 2. Checks, nothing written on refusal: started job, then open balance (same reads as route 1,
    shared by one stable function `identity.account_deletion(person)` that route 1 also uses)
 3. Each business the caller is the sole owner of closes: `identity.businesses.deleted_at` set;
@@ -76,7 +85,10 @@ Runs as `auth.uid()`, in one transaction, in this order:
    row stays: money, jobs and audit point at it); `identity.user_logins` row (login email and
    password hash) deleted; the person's open email codes deleted; auth phone and phone identity
    gone (as B232); every `auth.sessions` and `auth.refresh_tokens` row of the person deleted;
-   saved filters and notification settings of the person deleted
+   saved filters and notification settings of the person deleted; every invite to the person
+   (used by them, or to their phone, any business and state) keeps no name and no phone and
+   none stays open (`identity.invites.name` and `phone` become nullable; an open invite still
+   needs both)
 6. A person with no membership at all still deletes: steps 4 and 3 do nothing; one audit row
    `account.delete` with no business (the `audit.log` business check gains this action, as the
    own-login actions of B37)
@@ -99,6 +111,11 @@ Runs as `auth.uid()`, in one transaction, in this order:
   blocking there would trap them (Apple asks that delete works). Listed for Edan too
 - **Sole owner settles every tech first** (the web design's "Settle up first: Dani owes $310 and
   Mike is owed $85")
+- **A sole owner's business with any started job blocks** (`started_job`, shown in the read):
+  closing it would strand a tech on the way or arrived. Default chosen while `needs-edan` #623
+  is open
+- **Not locked**: `join_invite` and `create_business` do not take the user row `for share`
+  (they would need a full copy each). A join racing a delete is left for a follow-up
 - **A co-owner does not close the business**: another manager keeps it; the caller is erased
   there as any member
 - **The API does not require an export**: "export first" is offered by the screens (B324,

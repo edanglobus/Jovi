@@ -24,7 +24,7 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
 - [ ] Given Dani deleted her account, when the database is read, then her name, phone and username are null, her user row is soft deleted, her login email and password are gone and she has no session or refresh token
 - [ ] Given Dani deleted her account, when she logs in with her email and password, then the login fails as a wrong login
 - [ ] Given Dani deleted her account, when the owner of Bright Home reads balances, ledger lines and jobs, then her rows stay with techName null ("Removed person")
-- [ ] Given Dani deleted her account, when audit.log is read, then each business she was in has an account.delete row with her id as actor and no personal values, and the ledger rows are unchanged
+- [ ] Given Dani deleted her account, when audit.log is read, then each business she was in, except one her owner already erased her from, has an account.delete row with her id as actor and no personal values, and the ledger rows are unchanged
 - [ ] Given Dani deleted her account, when the database is read, then her GPS points, fix request notes, picked places, quiet hours, saved filters and notification settings are gone and her open invites are canceled
 - [ ] Given Dani has an accepted job not started and a waiting offer, when she deletes her account, then the job is Unassigned and the offer is closed
 - [ ] Given Jordan left Lock Co, when he deletes his account, then he is erased in Lock Co too and reads as "Removed person" there
@@ -32,7 +32,7 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
 - [ ] Given Dani has a job arrived, when she deletes her account, then she gets 409 started_job and nothing changes
 - [ ] Given Dani deleted her account and her token is still valid, when she sends delete again, then she gets the same deletedAt and nothing is written
 - [ ] Given a person with no business, when they delete their account, then they get 200 and one account.delete audit row with no business
-- [ ] Given the owner erased Dani in Bright Home before, when Dani deletes her account, then Bright Home is not erased again and her erase time there stays
+- [ ] Given the owner erased Dani in Bright Home before, when Dani deletes her account, then Bright Home is not erased again, gets no account.delete row, and her erase time there stays
 
 ## Sole owner: the business closes
 
@@ -42,6 +42,16 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
 - [ ] Given Avi closed Bright Home, when the database is read, then its jobs, ledger and audit rows are all still there
 - [ ] Given Avi is the sole owner of Bright Home where Dani owes $310, when he deletes his account, then he gets 409 open_balance and nothing changes
 - [ ] Given Sam owns Key Pro with Lee, when Sam deletes his account, then Key Pro stays open, Lee still manages it and Sam reads as "Removed person" there
+
+## One rule, invites, retry (review of #618)
+
+- [ ] Given Dani left Door Co with a job still arrived, when she reads her account deletion, then Door Co shows startedJobs 1 and canDelete is false
+- [ ] Given Dani left Door Co with a job still arrived, when she deletes her account, then she gets 409 started_job and nothing changes
+- [ ] Given Olga is the sole owner of Door Co where Tom has a job on the way, when she reads her account deletion, then Door Co shows closes true with every started job there and canDelete is false
+- [ ] Given Olga is the sole owner of Door Co where Tom has a job on the way, when she deletes her account, then she gets 409 started_job and nothing changes
+- [ ] Given Pat is an owner of Door Co who is turned off, when Olga and Pat read their account deletion, then Pat does not count as a co-owner (Door Co closes with Olga) and Door Co does not close with Pat
+- [ ] Given Dani was invited to Bright Home (used and replaced) and to Key Pro (never joined), when she deletes her account, then every invite to her keeps no name and no phone and none is still open
+- [ ] Given Dani's account is already deleted but her codes, sessions, filters, settings and a business she left were not cleaned, when she sends delete, then she gets her first deletedAt and all of them are cleaned
 
 ## Permissions
 
@@ -63,5 +73,8 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
 - **Must the API require an export first** (`needs-edan`): this spec leaves "export first" to the
   screens (B324, "Download my data") with the existing exports
 - **Balances in a business the person left** (`needs-edan` to confirm): they do not block here
+  (a started job there does block)
+- **A sole owner's business with another tech's started job** (`needs-edan` #623): blocks with
+  `started_job` by default until Edan answers
 - **Telling the techs** their business closed (push or email): no design
 - **Screens**: B324
