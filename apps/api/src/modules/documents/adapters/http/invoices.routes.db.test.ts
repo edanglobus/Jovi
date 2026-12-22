@@ -416,6 +416,35 @@ describe("invoices: create and read", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-22-2100-estimate-by-hand
+  it("Given a job whose estimate was approved by hand, when its invoice is created with no lines, then it copies that estimate's lines, rate and number", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const estimate = await estimateAnswer(
+      await estimateCall(s, "POST", `/v1/jobs/${jobId}/estimates`, {
+        lines: exampleLines,
+        taxBasisPoints: 825,
+      }),
+      201,
+    );
+    await estimateAnswer(
+      await estimateCall(s, "POST", `/v1/estimates/${estimate.id}/decide`, {
+        decision: "approved",
+        how: "phone",
+        totalCents: estimate.totalCents,
+      }),
+    );
+
+    const response = await create(s, s.owner, jobId);
+
+    expect(await answer(response, 201)).toMatchObject({
+      estimateNumber: estimate.number,
+      lines: estimate.lines,
+      taxBasisPoints: 825,
+      totalCents: 46_981,
+    });
+  });
+
   it("Given a job with an approved version 1 and a draft version 2 of its estimate, when an invoice is created with no lines, then it copies version 1", async () => {
     const s = await shop();
     const jobId = await newJob(s);

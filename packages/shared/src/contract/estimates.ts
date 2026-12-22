@@ -84,6 +84,18 @@ export const estimateLineSchema = z.object({
   totalCents: z.int().describe("quantity x unitCents"),
 });
 
+/** What a decision can be: by the customer's email link, or marked by hand (B385). */
+export const estimateDecisions = ["approved", "declined"] as const;
+export type EstimateDecision = (typeof estimateDecisions)[number];
+
+/** How the customer told the business, when a person marks the decision by hand. */
+export const handDecisionWays = ["phone", "in_person", "message"] as const;
+export type HandDecisionWay = (typeof handDecisionWays)[number];
+
+/** How a decision was made: the customer's own email link, or one of the ways by hand. */
+export const estimateDecidedHow = ["email_link", ...handDecisionWays] as const;
+export type EstimateDecidedHow = (typeof estimateDecidedHow)[number];
+
 export const estimateSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
@@ -102,8 +114,13 @@ export const estimateSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
-  validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null while a draft"),
-  decidedAt: z.iso.datetime().nullable().describe("When the customer approved or declined"),
+  validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null if it was never sent"),
+  decidedAt: z.iso.datetime().nullable().describe("When it was approved or declined"),
+  decidedHow: z.enum(estimateDecidedHow).nullable().describe("null until it is decided"),
+  decidedBy: z
+    .uuid()
+    .nullable()
+    .describe("The person who marked it by hand; null for the email link or until decided"),
 });
 export type Estimate = z.infer<typeof estimateSchema>;
 
@@ -261,8 +278,53 @@ export const reviseEstimate = defineRoute({
     notFound,
     jobClosed,
     { status: 409, code: "estimate_draft", when: "The estimate is a draft: edit it instead" },
-    { status: 409, code: "estimate_approved", when: "The customer approved it already" },
+    { status: 409, code: "estimate_approved", when: "This or another version is approved already" },
     { status: 409, code: "not_newest", when: "A newer version exists: revise that one" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-22-2100-estimate-by-hand
+export const decideEstimateByHand = defineRoute({
+  id: "decideEstimateByHand",
+  method: "post",
+  path: "/v1/estimates/{estimateId}/decide",
+  tag: "jobs",
+  summary:
+    "Mark a draft, sent or expired estimate approved or declined for the customer, who said so by phone, in person or in a message. Freezes a draft, emails nothing, needs no customer email. Approved: its total becomes the job's quoted price, for good",
+  // Only someone who sees every job (the owner); the database also asks for job.close, live.
+  access: "job.view_all",
+  idempotent: true,
+  params: z.object({ estimateId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    decision: z.enum(estimateDecisions),
+    how: z.enum(handDecisionWays).describe("How the customer told the business"),
+    totalCents: z
+      .int()
+      .min(0)
+      .max(estimateLimits.maxCents)
+      .describe("The total the person saw and the customer answered to"),
+  }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    {
+      status: 409,
+      code: "already_decided",
+      when: "It was decided the other way, or another version is approved. The same decision again answers the first",
+    },
+    {
+      status: 409,
+      code: "estimate_replaced",
+      when: "A newer version took its place: decide that one",
+    },
+    {
+      status: 409,
+      code: "total_changed",
+      when: "The estimate's total is not totalCents: read it again",
+    },
+    { status: 422, code: "no_lines", when: "The estimate has no lines" },
   ],
 });
 
@@ -273,4 +335,5 @@ export const estimateRoutes = [
   editEstimate,
   sendEstimate,
   reviseEstimate,
+  decideEstimateByHand,
 ] as const;

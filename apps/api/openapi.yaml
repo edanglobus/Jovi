@@ -12675,14 +12675,31 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: sentAt + validDays; null while a draft
+                        description: sentAt + validDays; null if it was never sent
                       decidedAt:
                         anyOf:
                           - type: string
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: When the customer approved or declined
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
                     required:
                       - id
                       - businessId
@@ -12703,6 +12720,8 @@ paths:
                       - sentAt
                       - validUntil
                       - decidedAt
+                      - decidedHow
+                      - decidedBy
                     additionalProperties: false
                 required:
                   - estimate
@@ -12929,14 +12948,31 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: sentAt + validDays; null while a draft
+                        description: sentAt + validDays; null if it was never sent
                       decidedAt:
                         anyOf:
                           - type: string
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: When the customer approved or declined
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
                     required:
                       - id
                       - businessId
@@ -12957,6 +12993,8 @@ paths:
                       - sentAt
                       - validUntil
                       - decidedAt
+                      - decidedHow
+                      - decidedBy
                     additionalProperties: false
                 required:
                   - estimate
@@ -13154,14 +13192,31 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: sentAt + validDays; null while a draft
+                        description: sentAt + validDays; null if it was never sent
                       decidedAt:
                         anyOf:
                           - type: string
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: When the customer approved or declined
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
                     required:
                       - id
                       - businessId
@@ -13182,6 +13237,8 @@ paths:
                       - sentAt
                       - validUntil
                       - decidedAt
+                      - decidedHow
+                      - decidedBy
                     additionalProperties: false
                 required:
                   - estimate
@@ -13422,14 +13479,31 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: sentAt + validDays; null while a draft
+                        description: sentAt + validDays; null if it was never sent
                       decidedAt:
                         anyOf:
                           - type: string
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: When the customer approved or declined
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
                     required:
                       - id
                       - businessId
@@ -13450,6 +13524,8 @@ paths:
                       - sentAt
                       - validUntil
                       - decidedAt
+                      - decidedHow
+                      - decidedBy
                     additionalProperties: false
                 required:
                   - estimate
@@ -13683,14 +13759,31 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: sentAt + validDays; null while a draft
+                        description: sentAt + validDays; null if it was never sent
                       decidedAt:
                         anyOf:
                           - type: string
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: When the customer approved or declined
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
                     required:
                       - id
                       - businessId
@@ -13711,6 +13804,8 @@ paths:
                       - sentAt
                       - validUntil
                       - decidedAt
+                      - decidedHow
+                      - decidedBy
                     additionalProperties: false
                 required:
                   - estimate
@@ -13957,14 +14052,31 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: sentAt + validDays; null while a draft
+                        description: sentAt + validDays; null if it was never sent
                       decidedAt:
                         anyOf:
                           - type: string
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
-                        description: When the customer approved or declined
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
                     required:
                       - id
                       - businessId
@@ -13985,6 +14097,8 @@ paths:
                       - sentAt
                       - validUntil
                       - decidedAt
+                      - decidedHow
+                      - decidedBy
                     additionalProperties: false
                 required:
                   - estimate
@@ -14034,7 +14148,7 @@ paths:
             estimate_draft: The estimate is a draft: edit it instead
 
 
-            estimate_approved: The customer approved it already
+            estimate_approved: This or another version is approved already
 
 
             not_newest: A newer version exists: revise that one
@@ -14044,6 +14158,321 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "413":
           description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/estimates/{estimateId}/decide:
+    post:
+      operationId: decideEstimateByHand
+      summary:
+        "Mark a draft, sent or expired estimate approved or declined for the customer, who said so
+        by phone, in person or in a message. Freezes a draft, emails nothing, needs no customer
+        email. Approved: its total becomes the job's quoted price, for good"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.view_all
+      parameters:
+        - name: estimateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                decision:
+                  type: string
+                  enum:
+                    - approved
+                    - declined
+                how:
+                  type: string
+                  enum:
+                    - phone
+                    - in_person
+                    - message
+                  description: How the customer told the business
+                totalCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  description: The total the person saw and the customer answered to
+              required:
+                - businessId
+                - decision
+                - how
+                - totalCents
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estimate:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Shown as E-<number>; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - approved
+                          - declined
+                          - expired
+                          - replaced
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      validDays:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      validUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: sentAt + validDays; null if it was never sent
+                      decidedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - validDays
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - validUntil
+                      - decidedAt
+                      - decidedHow
+                      - decidedBy
+                    additionalProperties: false
+                required:
+                  - estimate
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such estimate or job they can price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_closed: The job is done or canceled: its price is settled
+
+
+            already_decided: It was decided the other way, or another version is approved. The same
+            decision again answers the first
+
+
+            estimate_replaced: A newer version took its place: decide that one
+
+
+            total_changed: The estimate's total is not totalCents: read it again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: "no_lines: The estimate has no lines"
           content:
             application/json:
               schema:

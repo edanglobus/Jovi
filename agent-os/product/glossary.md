@@ -46,7 +46,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Settle-up         | UI word for a closed settlement on the phone (Settle-ups list, One settle-up). Same thing as Settlement                                     | `settleUp`, `listSettleUps`                    |
 | Fix request       | A tech's ask to fix a done job's amount (reason, note). Changes no money; answered when the owner corrects that job                         | `fixRequest`                                   |
 | Attachment        | A stored file (photo, receipt, signature) with path, size, MIME, hash                                                                       | `attachment`                                   |
-| Estimate          | Priced line items sent to the customer before the work; approved by email link. Say "estimate", never "quote" (V0 light F16)                | `estimate`, `estimateId`                       |
+| Estimate          | Priced line items sent to the customer before the work; approved by email link or by hand. Say "estimate", never "quote" (V0 light F16)     | `estimate`, `estimateId`                       |
 | Invoice           | The receipt with line items and an invoice number per business; frozen once sent, paid marked by hand in V0                                 | `invoice`, `invoiceId`                         |
 | Delete my account | A person deletes their own login and personal data. Not "erase", which the owner does to a member                                           | `deleteMyAccount`                              |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
