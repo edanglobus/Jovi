@@ -1,7 +1,7 @@
 -- B421: the owner can undo a paid mark made by mistake: the invoice is sent (unpaid) again. The row
 -- keeps who and when; audit.log keeps the paid mark. No ledger row, email or event.
 -- Replaces documents.keep_invoice_frozen, resend_invoice and invoice_to_email.
--- The foreign key's index is in 20261223125010, the constraints are validated in 20261223125020.
+-- The foreign key's index is in 20261223201010, the constraints are validated in 20261223201020.
 -- Spec: agent-os/specs/2026-12-23-0002-undo-invoice-paid
 
 -- paid_undone_at and paid_undone_by: the last undo, kept when it is marked paid again.
