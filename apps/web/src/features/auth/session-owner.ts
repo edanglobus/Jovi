@@ -31,7 +31,11 @@ export interface OwnerClient {
 interface Current {
   session: AuthSession;
   keptIn: "tab" | "cookie";
+  /** Dead after Log out was pressed (B442): the data and tokens are gone, only the retry is left. */
+  isEmptied?: boolean;
 }
+/** The small card in place of the app: Log out is on its way, or failed and can be tried again. */
+export type LogOutCardState = "leaving" | "failed" | null;
 interface NewSession extends AuthSession {
   refreshToken: string;
 }
@@ -70,14 +74,18 @@ export function createSessionOwner(deps: {
   let openAgainAt = 0;
   /** One log in at a time: a second waits. */
   let logIns: Promise<unknown> = Promise.resolve();
-  /** When a person last pressed Log out in another tab, also while this one still opens. */
-  const loggedOutAt = new Map<string, number>();
   let leaving: { run: number; done: Promise<void> } | null = null;
   const channel =
     typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(LOG_OUT_CHANNEL);
 
+  /** Who the page is told: no one once the session is emptied. */
+  const shown = () => (current && !current.isEmptied ? current.session : null);
   const emit = () => {
-    for (const listener of listeners) listener(current?.session ?? null);
+    for (const listener of listeners) listener(shown());
+  };
+  /** The small card shows something else now. */
+  const emitCard = () => {
+    if (current?.isEmptied) emit();
   };
   /** A log in or an end: all that was asked before it is late now. */
   const change = (next: Current | null) => {
@@ -96,7 +104,7 @@ export function createSessionOwner(deps: {
   const accept = (session: AuthSession, keptIn: Current["keptIn"]): AuthSession => {
     tab.release(keptIn === "tab");
     if (keptIn === "tab") tab.noteLogIn(leftOver);
-    else tab.clear();
+    else tab.clearAll();
     change({ session, keptIn });
     return session;
   };
@@ -167,15 +175,27 @@ export function createSessionOwner(deps: {
   };
   const isTabOf = (userId: string) =>
     current?.keptIn === "tab" && current.session.userId === userId;
-  /** Ends the tab's session if its person logged out in another tab since they logged in here. */
-  const leaveIfLoggedOut = () => {
-    if (current?.keptIn !== "tab") return;
-    const pressedAt = loggedOutAt.get(current.session.userId);
-    if (pressedAt !== undefined && tab.loggedInAt() <= pressedAt) void leaveTab();
+  /**
+   * The tab's session is dead, by a 401 or by supabase-js. Once Log out was pressed with the flag up
+   * the browser may still remember them: the data and tokens go, the person stays for the retry.
+   */
+  const endDead = () => {
+    if (!current || !tab.isPressed()) return void leaveTab();
+    // One try at Supabase: the retry then has only the cookie left to end.
+    void endTabTokens();
+    tab.clearSession();
+    current = { ...current, session: { ...current.session, accessToken: "" }, isEmptied: true };
+    client.setRealtimeToken();
+    emit();
   };
+  /** Their Log out in another tab ends the session here too, also one that could not open (B442). */
   channel?.addEventListener("message", ({ data }: MessageEvent<LogOutMessage>) => {
-    loggedOutAt.set(data.userId, data.pressedAt);
-    leaveIfLoggedOut();
+    if (current?.keptIn === "cookie") return;
+    const session = current?.session ?? tab.savedSession();
+    if (session?.userId !== data.userId || tab.loggedInAt() > data.pressedAt) return;
+    // Opened first, so the session run ends and its clean up runs (B390).
+    if (!current) change({ session, keptIn: "tab" });
+    void leaveTab();
   });
 
   /** Ends this person's remembered session. False: the browser may still remember it. */
@@ -189,12 +209,14 @@ export function createSessionOwner(deps: {
   const endIfDone = (asked: number, isDone: boolean) => {
     if (asked !== run) return;
     if (!isDone) throw new Error("Log out failed. Try again");
+    tab.clearAll();
     end(asked);
   };
   const leaveCookie = async (message: LogOutMessage) => {
     const asked = run;
     const isDone = await endCookie(message.userId);
-    if (isDone) channel?.postMessage(message);
+    // Its run is over: no one is left here to try again, so the other tabs hear it anyway.
+    if (isDone || asked !== run) channel?.postMessage(message);
     if (isDone && asked === run) leftOver = false;
     endIfDone(asked, isDone);
   };
@@ -206,9 +228,10 @@ export function createSessionOwner(deps: {
       await Promise.all([leaveTab(), endCookie(message.userId)]);
       return;
     }
+    tab.notePress();
     const isCookieEnded = await endCookie(message.userId);
     if (asked !== run) return;
-    // Supabase last: the next 401 of a dead tab session would take the flag and the button with it.
+    // Supabase last: while the cookie may live, the tab's session does too.
     endIfDone(asked, isCookieEnded && (await endTabTokens()));
   };
   const leave = ({ session: { userId }, keptIn }: Current): Promise<void> => {
@@ -221,7 +244,7 @@ export function createSessionOwner(deps: {
    * answer (503, 429, network) shows log in but is not kept: the first read 30 s later asks again.
    */
   async function openCookie(): Promise<AuthSession | null> {
-    if (!stayLoggedIn || run > 0 || Date.now() < openAgainAt) return null;
+    if (!stayLoggedIn || tab.isPressed() || run > 0 || Date.now() < openAgainAt) return null;
     if (!opening) {
       // Log in shows while the answer is out.
       emit();
@@ -236,14 +259,13 @@ export function createSessionOwner(deps: {
       });
     }
     await opening;
-    return current?.session ?? null;
+    return shown();
   }
 
-  const openTab = (session: AuthSession): AuthSession | null => {
+  const openTab = (session: AuthSession): AuthSession => {
     leftOver = tab.isLeftOver();
     change({ session, keptIn: "tab" });
-    leaveIfLoggedOut();
-    return current && session;
+    return session;
   };
 
   return {
@@ -253,6 +275,11 @@ export function createSessionOwner(deps: {
         listeners.delete(listener);
       };
     },
+    /** `onChange` tells when it changed. */
+    logOutCard(): LogOutCardState {
+      if (!current?.isEmptied) return null;
+      return leaving?.run === run ? "leaving" : "failed";
+    },
     isRemembered: () => current?.keptIn === "cookie",
 
     /** Who is signed in, with a token that works. The first read opens the saved session. */
@@ -261,7 +288,7 @@ export function createSessionOwner(deps: {
       const asked = run;
       const saved = await client.readTab();
       if (!current) await logIns;
-      if (asked !== run) return current?.session ?? null;
+      if (asked !== run || current?.isEmptied) return shown();
       // While a log in runs, supabase-js already holds the new person's.
       if (current) return !saved || isTabOf(saved.userId) ? saved : current.session;
       if (!saved) return openCookie();
@@ -282,8 +309,8 @@ export function createSessionOwner(deps: {
           if (!found) return null;
           return remember ? await acceptRemembered(found) : acceptTab(found);
         } finally {
-          // Failed: the last person's new token goes back to the tab, unless they left.
-          tab.release(asked === run);
+          // Failed: the last person's new token goes back to the tab, unless they left or were emptied.
+          tab.release(asked === run && !current?.isEmptied);
           if (current?.keptIn !== "cookie") await client.resumeAutoRefresh();
         }
       });
@@ -294,7 +321,9 @@ export function createSessionOwner(deps: {
     /** supabase-js refreshed the tab's session, or found it dead (null). */
     tabChanged(session: AuthSession | null) {
       if (tab.isHeld() || current?.keptIn !== "tab") return;
-      if (!session) return end(run);
+      // A late token of supabase-js brings no one back.
+      if (current.isEmptied) return tab.clearSession();
+      if (!session) return endDead();
       if (session.userId !== current.session.userId) return;
       current.session = session;
       emit();
@@ -309,8 +338,12 @@ export function createSessionOwner(deps: {
       if (leaving?.run === run) return leaving.done;
       const mine = { run, done: leave(current) };
       leaving = mine;
+      emitCard();
       const settle = () => {
-        if (leaving === mine) leaving = null;
+        if (leaving !== mine) return;
+        leaving = null;
+        // The card says now that it failed.
+        emitCard();
       };
       mine.done.then(settle, settle);
       return mine.done;
@@ -321,7 +354,7 @@ export function createSessionOwner(deps: {
 
     /** A 401 ends only this tab's session, never through `endWebSession`: see `renewAfter401`. */
     endAfter401(sentToken: string | null) {
-      if (current?.keptIn === "tab" && current.session.accessToken === sentToken) void leaveTab();
+      if (current?.keptIn === "tab" && current.session.accessToken === sentToken) endDead();
     },
     /**
      * One refresh: true means retry with the new token. False answers the first 401: after "ended"

@@ -10,6 +10,7 @@ import ChartColumn from "lucide-react-native/icons/chart-column";
 import Check from "lucide-react-native/icons/check";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
+import CircleCheck from "lucide-react-native/icons/circle-check";
 import Download from "lucide-react-native/icons/download";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import House from "lucide-react-native/icons/house";
@@ -49,6 +50,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   info: Info,
   warning: TriangleExclamationPoint,
   check: Check,
+  "circle-check": CircleCheck,
   "wifi-off": WifiOff,
   x: X,
   plus: Plus,

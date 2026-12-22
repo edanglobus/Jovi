@@ -103,6 +103,7 @@ export {
   type TextDirection,
   textDirection,
 } from "./constants/locales";
+export { PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
@@ -642,6 +643,8 @@ export {
   type Result,
 } from "./errors";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
+// Get started card rules both apps use (B330).
+export { getStartedNext, showsMinutes } from "./get-started";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,

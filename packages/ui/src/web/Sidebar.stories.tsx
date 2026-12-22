@@ -31,7 +31,7 @@ function Example({ collapsed = false }: { collapsed?: boolean }) {
       collapsed={collapsed}
       top={
         <>
-          <Logo label="jovi" collapsed={collapsed} />
+          <Logo label="Servlex" collapsed={collapsed} />
           <SidebarCard name="Rossi Locksmith" detail="Owner" bordered collapsed={collapsed} />
         </>
       }

@@ -18,7 +18,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `session_ended`; a step of a write outside `getApi()` (a file PUT) checks `getWebAuth().sessionRun` itself (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
-  a new one, clears New job drafts and mounts the page again
+  a new one, clears New job drafts and mounts the page again. `getWebAuth().logOutCard` puts the small
+  `LogOutCard` in place of the app when the session died after Log out was pressed (B442)
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
   code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
@@ -26,7 +27,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   signed in and writes the tab's session (`tab-session.ts`): each log in and end is a new run, and an
   answer from another run is dropped. Never call `supabase.auth.signOut()` or write the session elsewhere.
   `logOut()` ends the person of the press; a failure keeps them only if the browser may still remember
-  them (`jovi.web-session-left`). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
+  them (`jovi.web-session-left`: "1", or "2" once Log out was pressed, B442). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
   (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
@@ -37,7 +38,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
-  `shell.logo`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
+  `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
   clear). `linePlace` says under which field a line shows. `AuthCard`, `AuthField` and `authStyles`
   are only setup's now (B348)
 - `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then
@@ -81,7 +82,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the page's "Couldn't refresh" banner.
   New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
   `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
-  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`)
+  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`).
+  Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
+  (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
+  shows. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
+  card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and

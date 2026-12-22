@@ -1,6 +1,7 @@
 // FeedbackSent listener (B327): one plain text email to SUPPORT_EMAIL through the email port.
 // The send never waits for it: the outbox delivers after the commit and retries.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
+import { PRODUCT_NAME } from "@jovi/shared";
 import { z } from "zod";
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
@@ -69,7 +70,7 @@ export const emailFeedback =
     try {
       await email.send({
         to: supportEmail,
-        subject: `Jovi feedback: ${oneLine(facts.businessName)}`,
+        subject: `${PRODUCT_NAME} feedback: ${oneLine(facts.businessName)}`,
         text: feedbackEmailText(facts),
         idempotencyKey: `feedback-${feedbackId}`,
       });

@@ -6,7 +6,7 @@ import { FormPage } from "./index";
 describe("@jovi/ui/web FormPage", () => {
   it("Given FormPage, then the title is the page's one h1, and the aside is hidden under 900 px", () => {
     const out = renderToStaticMarkup(
-      <FormPage logo="jovi" title="Welcome back" subtitle="Log in." aside={<p>Panel</p>}>
+      <FormPage logo="Servlex" title="Welcome back" subtitle="Log in." aside={<p>Panel</p>}>
         <form>Fields</form>
       </FormPage>,
     );
@@ -21,7 +21,7 @@ describe("@jovi/ui/web FormPage", () => {
 
   it("Given no aside, then the form is alone on the page", () => {
     const out = renderToStaticMarkup(
-      <FormPage logo="jovi" title="Hi">
+      <FormPage logo="Servlex" title="Hi">
         Fields
       </FormPage>,
     );

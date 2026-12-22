@@ -10,6 +10,7 @@ Spec: agent-os/specs/<folder>
 - [ ] Tests written first from `acceptance.md` and seen failing
 - [ ] `pnpm verify` is green
 <!-- If no test changed: "No-tests: <reason>" -->
+<!-- If the phone bundle grows over 10% on purpose: "Bundle-size: <reason>" -->
 
 ## Screenshots (UI only)
 

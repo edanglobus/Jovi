@@ -16,7 +16,7 @@ export default meta;
 export const States: StoryObj = {
   render: () => (
     <View style={{ gap: space.xl, padding: space.lg, alignItems: "flex-start" }}>
-      <Logo label="jovi" mark={mark} />
+      <Logo label="Servlex" mark={mark} />
     </View>
   ),
 };

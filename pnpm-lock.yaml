@@ -34,7 +34,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.13
-        version: 2.1.13(hono@5.0.1)
+        version: 2.1.13(hono@5.0.3)
       '@jovi/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -45,8 +45,8 @@ importers:
         specifier: ^4.4.0
         version: 4.4.0
       hono:
-        specifier: ^5.0.1
-        version: 5.0.1
+        specifier: ^5.0.3
+        version: 5.0.3
       jose:
         specifier: ^6.3.1
         version: 6.3.1
@@ -4109,8 +4109,8 @@ packages:
   hermes-parser@0.36.1:
     resolution: {integrity: sha512-GApNk4zLHi2UWoWZZkx7LNCOSzLSc5lB55pZ/PhK7ycFeg7u5LcF88p/WbpIi1XUDtE0MpHE3uRR3u3KB7TjSQ==}
 
-  hono@5.0.1:
-    resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
     engines: {node: '>=22.12.0'}
 
   hosted-git-info@7.0.2:
@@ -7645,9 +7645,9 @@ snapshots:
 
   '@fontsource-variable/inter@5.3.2': {}
 
-  '@hono/node-server@2.1.13(hono@5.0.1)':
+  '@hono/node-server@2.1.13(hono@5.0.3)':
     dependencies:
-      hono: 5.0.1
+      hono: 5.0.3
 
   '@isaacs/ttlcache@1.4.1': {}
 
@@ -10383,7 +10383,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.36.1
 
-  hono@5.0.1: {}
+  hono@5.0.3: {}
 
   hosted-git-info@7.0.2:
     dependencies:

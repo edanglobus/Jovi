@@ -1,13 +1,21 @@
-# Brand: app icon and wordmark
+# Brand: name and app icon
 
-Approved by Edan on 2026-12-13 (issue #26). Not from Figma yet.
+Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New look · v4", section
+383:5764). The name is not final: it may change before production. "Jovi" stays the code name.
 
-- **App icon** (`app-icon.svg`, `app-icon-1024.png`): white "j" on the accent blue gradient. The dot
-  is a job on the map. `app-icon-dark.*` is the dark option B. Export iOS and Android sizes from
-  the 1024 master; never add text or a transparent background (App Store rule)
-- **Wordmark** (`wordmark.css`): lowercase "jovi" in Geist 600, the dots of the j and i are the
-  accent blue dot from the icon. Built from the dotless letters `ȷ` and `ı` with the dot drawn on
-  top. On blue or dark, the dots turn white or light blue. See `wordmark-sheet.png`
-- Colors match the v3 tokens in `packages/ui/src/tokens.ts` (`ink` #111114, `accent` #2F5BEA;
-  #5A80FF is a lighter accent only for the dots). Use the tokens in code, never these hex values
-- Icon and wordmark together: `icon-sheet.png`, `brand-sheet.html`
+- **App icon** (`app-icon.svg`, `app-icon-1024.png`): a white S on the brand blue gradient. The S is
+  a road and the dot is the job at its end. Never add text or a transparent background (App Store rule)
+- **Name**: Inter Semi Bold beside the icon, written "Servlex", drawn by `Logo` in `@jovi/ui`. The
+  sidebar shows a blue square with the name's first letter, taken from the name
+
+## Change the name or the icon
+
+1. `PRODUCT_NAME` in `packages/shared/src/constants/product.ts`: every screen, email, receipt and
+   file name follows
+2. `<title>` in `apps/web/index.html`, and `name` and the permission texts in `apps/mobile/app.json`:
+   plain files, a test fails until they match
+3. Icon: edit `app-icon.svg`, then `node scripts/brand-icons.mjs` draws every web and phone file
+4. Figma: the `Log in logo` component 357:4484 and the sidebar texts on page 08
+
+Not part of a rename (accounts and installed apps depend on them): the `jovi://` link, bundle ids,
+Expo slug, cloud projects, the repository, `@jovi/*` packages, storage keys and cookies.

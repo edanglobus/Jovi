@@ -4,7 +4,13 @@
 // never logged: the access log keeps the route pattern only. With a logo (B148) the image takes
 // the initials badge's place; it loads from the logo link, which redirects to Storage.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-21-0730-business-logo
-import { formatMoney, type PaymentMethod, pageTokenSchema, showReceipt } from "@jovi/shared";
+import {
+  formatMoney,
+  type PaymentMethod,
+  PRODUCT_NAME,
+  pageTokenSchema,
+  showReceipt,
+} from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
 import { escapeHtml } from "../../application/html";
@@ -22,7 +28,7 @@ const text = {
   paid: (at: string) => `Paid · ${at}`,
   total: "Total paid",
   technician: (name: string) => `Technician: ${name}`,
-  poweredBy: "Powered by Jovi",
+  poweredBy: `Powered by ${PRODUCT_NAME}`,
   method: {
     cash: "Paid in cash",
     card: "Paid by card",

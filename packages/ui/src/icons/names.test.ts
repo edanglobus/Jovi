@@ -1,4 +1,4 @@
-// B340: one icon name map for both doors, each door tree-shaken.
+// B340: one icon name map for both doors, each door tree-shaken. `circle-check`: B330.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -23,6 +23,7 @@ const NAMES = [
   "info",
   "warning",
   "check",
+  "circle-check",
   "wifi-off",
   "x",
   "plus",
@@ -58,7 +59,7 @@ const DOORS = [
 ];
 
 describe("icon name map", () => {
-  it("Given the name map, then it has exactly the 27 names, each with a Lucide file in both lucide-react and lucide-react-native", () => {
+  it("Given the name map, then it has exactly the 28 names, each with a Lucide file in both lucide-react and lucide-react-native", () => {
     expect(Object.keys(ICONS).sort()).toEqual([...NAMES].sort());
     for (const name of Object.keys(ICONS) as IconName[]) {
       for (const { pkg } of DOORS) {
@@ -106,7 +107,7 @@ describe("icons are tree-shaken", () => {
     }
   });
 
-  it("Given the web door's Icon built by Vite, then the output holds exactly the 27 mapped Lucide icons and no other", async () => {
+  it("Given the web door's Icon built by Vite, then the output holds exactly the 28 mapped Lucide icons and no other", async () => {
     const out = await build({
       configFile: false,
       logLevel: "silent",

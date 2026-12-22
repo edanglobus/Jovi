@@ -6,6 +6,7 @@ import {
   ApiFailure,
   type ApiResult,
   type MyLogin,
+  PRODUCT_NAME,
   type RouteContract,
 } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ describe("Me > Login & security (B44)", () => {
     expect(fs.readFileSync(new URL("(tabs)/me.tsx", appDir), "utf8")).toMatch(/features\/me/);
   });
 
-  it('Given Login & security, when it loads, then it shows "Login & security", "How you get into Jovi. One login for every business you work with." and the login email from `GET /v1/me/login`', async () => {
+  it(`Given Login & security, when it loads, then it shows "Login & security", "How you get into ${PRODUCT_NAME}. One login for every business you work with." and the login email from \`GET /v1/me/login\``, async () => {
     const { api } = fakeApi({ ok: true, value: DANI });
     const login = await new QueryClient().fetchQuery(myLoginQuery(api, "u-dani"));
 
@@ -69,7 +70,7 @@ describe("Me > Login & security (B44)", () => {
 
     expect(view.title).toBe("Login & security");
     expect(view.subtitle).toBe(
-      "How you get into Jovi. One login for every business you work with.",
+      `How you get into ${PRODUCT_NAME}. One login for every business you work with.`,
     );
     expect(view.rows.find((r) => r.key === "email")?.value).toBe("dani@example.com");
   });

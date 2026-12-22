@@ -9,8 +9,10 @@
 // B391 route lines (the emailed code): agent-os/specs/2026-12-22-1804-delete-account-code. Lines on
 // saved rows, rollbacks and races are account.routes.db.test.ts.
 // B411 lines on the delete code (limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps.
+
 import { createHmac } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeEmailSender, type EmailSender } from "../../../../integrations/email";
@@ -416,7 +418,7 @@ describe("POST /v1/me/delete/codes", () => {
     const code = await codeFor("dani");
 
     const [message] = email.sent;
-    expect(message?.text).toContain(`Your Jovi code to delete your account is ${code}`);
+    expect(message?.text).toContain(`Your ${PRODUCT_NAME} code to delete your account is ${code}`);
     expect(message?.text).toContain(
       "If you did not ask for it, someone may be logged in as you: change your password.",
     );
