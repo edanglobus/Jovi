@@ -8,6 +8,9 @@ import {
   exportJobs,
   getMonthByArea,
   getOwnerInsights,
+  getReturningCustomers,
+  listCallAgain,
+  monthSchema,
   myMonthSchema,
 } from "../index";
 import { buildOpenApi } from "./openapi";
@@ -230,5 +233,21 @@ describe("analytics contract: instant export limit (B304)", () => {
     expect(tooLarge?.when).toContain("queueJobsExport");
     expect(built).toContain(tooLarge?.when);
     expect(openapi).toContain(`export_too_large: ${tooLarge?.when}`);
+  });
+});
+
+// B464 acceptance, contract side.
+// Spec: agent-os/specs/2026-12-23-0007-returning-customers-api
+describe("analytics contract: customers who come back", () => {
+  it("given the route list, when it is read, then getReturningCustomers and listCallAgain are served", () => {
+    const served = [getReturningCustomers, listCallAgain].map((route) => apiRoutes.includes(route));
+
+    expect(served).toEqual([true, true]);
+  });
+
+  it("given month `0001-03` or `0000-11`, then the month is refused; `0002-01` passes", () => {
+    const passed = ["0000-11", "0001-03", "0002-01"].map((m) => monthSchema.safeParse(m).success);
+
+    expect(passed).toEqual([false, false, true]);
   });
 });
