@@ -6,7 +6,7 @@ choice, reversible). All 8 changes by Edan on 2026-12-22 (decision card in the p
 - [ ] B366 web New job fields
 - [x] B367 custom field names in the job answers
 - [ ] B368 a tech opens their own job from Jobs
-- [ ] B369 tech job page details
+- [x] B369 tech job page details
 - [ ] B370 web job drawer details
 - [x] Figma section marked approved, pictures in `design/v4/ux-review/`
 - [x] B375 Today API, B376 offer list and jobs that day
