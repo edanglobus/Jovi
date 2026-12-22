@@ -2,7 +2,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as shared from "../index";
-import { apiRoutes, exportCompare, exportJobs, getMonthByArea, myMonthSchema } from "../index";
+import {
+  apiRoutes,
+  exportCompare,
+  exportJobs,
+  getMonthByArea,
+  getOwnerInsights,
+  myMonthSchema,
+} from "../index";
 import { buildOpenApi } from "./openapi";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -83,6 +90,38 @@ describe("analytics contract: month by area", () => {
     const badMonth = getMonthByArea.query.safeParse({ businessId: BUSINESS, month: "2026-13" });
 
     expect([badBusiness.success, badMonth.success]).toEqual([false, false]);
+  });
+});
+
+// B458 acceptance, contract side: the owner insights route.
+// Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
+describe("analytics contract: owner insights", () => {
+  it("given the route list, when it is read, then getOwnerInsights is served as GET /v1/insights/owner for analytics.view_all, with 400, 403 and 404", () => {
+    const codes = getOwnerInsights.errors.map((error) => [error.status, error.code]);
+
+    expect(apiRoutes).toContain(getOwnerInsights);
+    expect([getOwnerInsights.method, getOwnerInsights.path, getOwnerInsights.access]).toEqual([
+      "get",
+      "/v1/insights/owner",
+      "analytics.view_all",
+    ]);
+    expect(codes).toEqual([
+      [400, "validation_failed"],
+      [403, "permission_denied"],
+      [404, "not_found"],
+    ]);
+  });
+
+  it("given a wrong businessId, techId or month, when the query is parsed, then it fails", () => {
+    const queries = [
+      { businessId: "nope" },
+      { businessId: BUSINESS, techId: "nope" },
+      { businessId: BUSINESS, month: "2026-13" },
+    ];
+
+    const passed = queries.map((query) => getOwnerInsights.query.safeParse(query).success);
+
+    expect(passed).toEqual([false, false, false]);
   });
 });
 

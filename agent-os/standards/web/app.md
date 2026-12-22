@@ -10,7 +10,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `EXPO_PUBLIC_*` values, and refuses unknown keys. Pages read it with `getConfig()`. Bad or missing config shows the "can't start" page and logs the bad
   names, never values. Never read `import.meta.env` for settings: Vite bakes it into the build,
   and one build runs in every environment (`global/config.md`); a test fails on any
-  `import.meta.env` in `src/`
+  `import.meta.env` in `src/`. A fact of the build itself (its commit) comes from `src/build-info.ts` (B328)
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
 - **Server data** through TanStack Query; the API decides, the web shows
@@ -93,6 +93,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`.
   A test that opens the real router imports `router` at the top of the file too: its first load
   is slow and must not count in the first test's 5 s (B362)
+  The router's memory history asks a leave check (`useBlocker`) only for push and replace, not for back:
+  use `browserLikeHistory` of `test/estimate-page.fake.tsx`, and try Back in a real browser (B334)
   A timed-out test runs on: don't let it overlap the next one inside React's `act`, or every later
   test fails (`step()` in `features/setup/job-type-tech-share.dom.test.tsx`, B409)
   To test a limit, start next to it: each press draws the page again, and CI is about 5 times

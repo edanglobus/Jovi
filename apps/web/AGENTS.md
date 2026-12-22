@@ -72,7 +72,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   changed fields. Logic in `business-details.ts`, state in `hooks/`. The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
-  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words
+  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
+  `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
+  feedback (`createFeedbackSteps`, one key per message) and the version (`src/build-info.ts`: `package.json` and
+  the commit from the build arg). Terms and Privacy show once `LEGAL_PAGES.areLive`, all in `@jovi/shared`
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
   business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job
@@ -145,6 +148,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
   drawer pick of the same filter, and words one chip; ×, Clear all or a business
   change go to `/jobs`
+- `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
+  card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
+  one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
+  `@jovi/shared`. `hooks/use-estimate-editor.ts` holds the typed text over the estimate it started
+  from (`base`), so a background read never changes it; one action runs at a time; a save or send
+  reads again first and stops if `updatedAt` moved; `use-action-keys.ts` keeps one Idempotency-Key
+  per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
+  text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
@@ -184,9 +195,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.
   Both are `DataTable`s with one band, cards under 900 px. A row opens the tech drawer with open
   lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one Idempotency-Key
-  per confirm step, `settle.ts`); its Settle up button opens the same drawer on the confirm step,
+  per confirm step, `settle.ts`; the step keeps the amount it opened with and sends it as
+  `seenBalanceCents`, a 409 `balance_changed` closes it with a note, B441); its Settle up button opens the same drawer on the confirm step,
   sends nothing, and does nothing while offline or stale (`canSend`). A late answer changes only its
-  own tech's step in its own business (`use-settle.ts`); a failure with no open step is the page's
+  own tech's step in its own business (`use-settle.ts`); a failure or that refusal with no open step is the page's
   banner. Every query sits under
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
@@ -233,10 +245,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
   (plain props) through `hooks/use-past-members.ts`
+- `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
+  this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

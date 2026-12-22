@@ -39,6 +39,9 @@ layout only, no `className` (`src/native-props.ts`).
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330) |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`        |
 
+`DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
+`Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
+
 Form pages (B450, `design/v4/login/phone-*.png`):
 
 | Name            | Props                                                                                              |
@@ -48,8 +51,8 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                               |
 | `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
 | `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
-| `FormNote`      | `tone?` error, `children` (a string)                                                               |
-| `Logo`          | `label`, `mark` (picture)                                                                          |
+| `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                       |
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
@@ -81,15 +84,15 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 Same names on the phone (B350, above). Each takes its native element's props too, plus
 `className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
 
-| Name        | Props                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                            |
-| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                  |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `end?`                      |
-| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`            |
-| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                        |
-| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?` |
-| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                          |
+| Name        | Props                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                             |
+| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                   |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `end?`, `align?` end (money) |
+| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`             |
+| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                         |
+| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`  |
+| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                           |
 
 - `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
   (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
@@ -179,9 +182,13 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346)                     |
 | `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                  |
 | `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                            |
-| `Logo`        | `label` ("Servlex", read once), `collapsed?` (square only, the word stays for screen readers)                                                                      |
-| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                                               |
+| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                         |
+| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `badge?` (beside the title), `subtitle?`, `actions?` (row at the end); 32 px under it                |
 
+- `Textarea` (B334): `label`, `hint?`, `error?`, `textarea` props; the Input's look and rules
+- `LineItems` (B334, estimates; invoices next): `label`, `labels` `{item, quantity, price, total}`, `rows`
+  `{id, item, quantity, price, total, remove?}[]` (a cell is text or an `Input`), `add?`, `totals`
+  `{label, value, strong?}[]`, `note?`. Under 560 px of card a line folds into a block
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
   the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off

@@ -440,7 +440,7 @@ describe("money page settle up", () => {
     await press(inDialog("Mark as received"));
 
     expect(callsTo(closeSettlement).map((one) => one.input.body)).toEqual([
-      { businessId: A, techId: DANI },
+      { businessId: A, techId: DANI, seenBalanceCents: -41650 },
     ]);
     expect(cells("Dani")[3]).toBe("$0.00");
     expect(settleButton("Dani")).toBeNull();
@@ -606,8 +606,8 @@ describe("money page settle up answers late", () => {
       expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(false);
       await press(confirmButton());
       expect(callsTo(closeSettlement).map((one) => one.input.body)).toEqual([
-        { businessId: A, techId: DANI },
-        { businessId: A, techId: MIKE },
+        { businessId: A, techId: DANI, seenBalanceCents: -41650 },
+        { businessId: A, techId: MIKE, seenBalanceCents: -18000 },
       ]);
     },
   );
@@ -783,7 +783,7 @@ describe("money page close week", () => {
 
     const sent = callsTo(closeSettlement);
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.input.body).toEqual({ businessId: A, techId: DANI });
+    expect(sent[0]?.input.body).toEqual({ businessId: A, techId: DANI, seenBalanceCents: -41650 });
     expect(String(sent[0]?.input.idempotencyKey ?? "")).not.toBe("");
     expect(callsTo(listBalances).length).toBeGreaterThan(before.balances);
     expect(callsTo(listLedgerEntries).length).toBeGreaterThan(before.lines);
@@ -849,6 +849,140 @@ describe("money page close week", () => {
     await press(confirmButton());
     expect(callsTo(closeSettlement)).toEqual([]);
     expect(settleButton("Dani")?.getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0001-settle-up-seen-amount (B441)
+describe("money page settles the amount seen", () => {
+  const CHANGED = "The balance changed, so this didn't go through. Check the amount and try again.";
+  const dialogWords = () => words(dialog() ?? document.createElement("div"));
+  const sentAmounts = () =>
+    callsTo(closeSettlement).map(
+      (one) => (one.input.body as Record<string, unknown>).seenBalanceCents,
+    );
+  /** A job closed since: Dani owes $470.00 now, with one more line. */
+  const daniOwesMore = () => {
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", -47000), ...WEEK.slice(1)] });
+    api.lines = () =>
+      ok({
+        items: [entry(3, -5350, "job", "Lockout"), entry(1, -30000), entry(2, -11650)],
+        nextCursor: null,
+      });
+  };
+  const refuse = () => {
+    api.close = () => {
+      daniOwesMore();
+      return failed("balance_changed", 409);
+    };
+  };
+
+  it("Given Dani owes $416.50, when Mark as received is pressed, then `closeSettlement` is sent with `seenBalanceCents` -41650", async () => {
+    await open();
+    await openConfirm("Dani");
+
+    await press(inDialog("Mark as received"));
+
+    expect(sentAmounts()).toEqual([-41650]);
+  });
+
+  it("Given the open confirm step, when the balances are read again with another amount, then the step keeps the amount it opened with and Confirm sends that one", async () => {
+    await open();
+    await openConfirm("Dani");
+    daniOwesMore();
+    await reload();
+    const row = cells("Dani")[3];
+    const step = dialogWords();
+
+    await press(confirmButton());
+
+    expect(row).toBe("+$470.00");
+    expect(step).toContain("Mark $416.50 as received?");
+    expect(sentAmounts()).toEqual([-41650]);
+  });
+
+  it("Given a confirm that failed, when Try again is pressed, then the same Idempotency-Key and the same amount are sent", async () => {
+    api.close = () => failed("internal");
+    await open();
+    await openConfirm("Dani");
+    await press(confirmButton());
+    daniOwesMore();
+    await reload();
+
+    await press(inDialog("Try again"));
+
+    const keys = callsTo(closeSettlement).map((one) => one.input.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+    expect(sentAmounts()).toEqual([-41650, -41650]);
+  });
+
+  it('Given 409 `balance_changed`, when the owner confirms, then the step closes, the drawer shows the new balance and lines, and it reads "The balance changed, so this didn\'t go through. Check the amount and try again."', async () => {
+    refuse();
+    await open();
+    await openConfirm("Dani");
+
+    await press(confirmButton());
+
+    expect(dialogWords()).toContain(CHANGED);
+    expect(confirmButton()).toBeUndefined();
+    expect(inDialog("Try again")).toBeUndefined();
+    expect(dialogWords()).toContain("$470.00");
+    expect(dialogWords()).toContain("Lockout");
+    expect(callsTo(closeSettlement)).toHaveLength(1);
+  });
+
+  it("Given a refused settlement, when Close week is pressed again, then the step has the new amount and Confirm sends it with a new Idempotency-Key", async () => {
+    refuse();
+    await open();
+    await openConfirm("Dani");
+    await press(confirmButton());
+    api.close = () => ok({ settlement: settlementOf(S1, DANI, -47000, 3) });
+
+    await press(inDialog("Close week"));
+    const step = dialogWords();
+    await press(confirmButton());
+
+    expect(step).toContain("Mark $470.00 as received?");
+    expect(step).not.toContain(CHANGED);
+    expect(sentAmounts()).toEqual([-41650, -47000]);
+    const keys = callsTo(closeSettlement).map((one) => one.input.idempotencyKey);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("Given Dani's step was opened again with a new amount while the first still sends, when the first fails, then the step shows the first amount and Try again sends that amount with the first Idempotency-Key", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    daniOwesMore();
+    await reload();
+    await press(settleButton("Dani"));
+    const reopened = dialogWords();
+
+    await answerDani(failed("internal"));
+    const failedStep = dialogWords();
+    await press(inDialog("Try again"));
+
+    expect(reopened).toContain("Mark $470.00 as received?");
+    expect(failedStep).toContain("Mark $416.50 as received?");
+    expect(failedStep).not.toContain("Mark $470.00 as received?");
+    expect(sentAmounts()).toEqual([-41650, -41650]);
+    const keys = callsTo(closeSettlement).map((one) => one.input.idempotencyKey);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("Given Dani's step was closed while it sent, when 409 `balance_changed` arrives, then the page's \"Couldn't complete settlement\" banner names Dani and another tech's open step is not touched", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    await press(settleButton("Mike"));
+    daniOwesMore();
+
+    await answerDani(failed("balance_changed", 409));
+
+    expect(
+      words(banner("Couldn't complete settlement") ?? document.createElement("div")),
+    ).toContain("Dani owes you");
+    expect(cells("Dani")[3]).toBe("+$470.00");
+    expect(dialogWords()).toContain("Mark $180.00 as received?");
+    expect(dialogWords()).not.toContain(CHANGED);
   });
 });
 

@@ -1,0 +1,84 @@
+import { isUuid } from "@jovi/shared";
+import { useParams } from "@tanstack/react-router";
+import { t } from "../../../i18n";
+import { useBusinesses } from "../../auth";
+import {
+  Banner,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  OfflineBanner,
+  viewAllBusiness,
+} from "../../ui";
+import { EstimateScreen } from "../components/EstimateScreen";
+import { type NotReadyState, useJobEstimate } from "../hooks/use-job-estimate";
+
+/** `/jobs/$jobId/estimate`: build, edit and follow a job's estimate (B334, light F16). */
+export function EstimatePage() {
+  const { jobId = "" } = useParams({ strict: false }) as { jobId?: string };
+  const businesses = useBusinesses();
+  const businessId = viewAllBusiness(businesses);
+  const actions = businessId === null ? [] : (businesses[businessId] ?? []);
+  if (businessId === null || !actions.includes("job.close")) {
+    return (
+      <EmptyState icon="user" title={t("estimates.noAccess")} body={t("estimates.noAccessBody")} />
+    );
+  }
+  if (!isUuid(jobId)) return <NoJob />;
+  return (
+    // Another job or business starts from nothing: no text, check or answer moves over.
+    <JobEstimate
+      key={`${businessId} ${jobId}`}
+      businessId={businessId}
+      jobId={jobId}
+      canSeeCustomer={actions.includes("customer.view")}
+    />
+  );
+}
+
+const NoJob = () => (
+  <EmptyState icon="briefcase" title={t("estimates.noJob")} body={t("estimates.noJobBody")} />
+);
+
+function NotReady({ state, onRetry }: { state: NotReadyState; onRetry: () => void }) {
+  if (state === "no_job") return <NoJob />;
+  if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
+  if (state === "failed") {
+    return <ErrorState title={t("estimates.loadFailed")} onRetry={onRetry} />;
+  }
+  return <LoadingState label={t("estimates.loading")} />;
+}
+
+function JobEstimate({
+  businessId,
+  jobId,
+  canSeeCustomer,
+}: {
+  businessId: string;
+  jobId: string;
+  canSeeCustomer: boolean;
+}) {
+  const { online, view, readAgain } = useJobEstimate(businessId, jobId, canSeeCustomer);
+  if (view.state !== "ready") return <NotReady state={view.state} onRetry={readAgain} />;
+  return (
+    <>
+      {online ? null : <OfflineBanner onRetry={readAgain} />}
+      {online && view.isStale ? (
+        <Banner
+          type="warning"
+          title={t("jobs.stale")}
+          body={t("estimates.staleBody")}
+          action={{ label: t("ui.error.retry"), onPress: readAgain }}
+        />
+      ) : null}
+      <EstimateScreen
+        businessId={businessId}
+        job={view.job}
+        held={view.held}
+        timeZone={view.timeZone}
+        email={view.email}
+        online={online}
+      />
+    </>
+  );
+}

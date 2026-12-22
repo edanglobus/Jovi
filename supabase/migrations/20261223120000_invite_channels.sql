@@ -13,7 +13,7 @@ insert into audit.columns (table_name, column_name, personal) values
   ('identity.invites', 'email', true),
   ('identity.invites', 'channel', false);
 
--- Same rule as identity.user_logins.email. Validated in 20261223090200.
+-- Same rule as identity.user_logins.email. Validated in 20261223120200.
 alter table identity.invites
   add constraint invites_email_check
     check (email = lower(btrim(email)) and email ~ '^[^@\s]+@[^@\s]+$') not valid,

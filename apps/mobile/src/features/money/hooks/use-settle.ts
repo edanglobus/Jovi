@@ -23,12 +23,14 @@ export function useSettle(businessId: string, techId: string) {
     ]);
   };
 
-  const open = () => {
+  const open = (tech: { techName: string | null; balanceCents: number }) => {
     setOutcome(null);
     setFlow(
       settleFlow({
         businessId,
         techId,
+        techName: tech.techName,
+        balanceCents: tech.balanceCents,
         call: (route, input) => api.call(route, input),
         newKey: randomUUID,
         reload,
@@ -47,7 +49,7 @@ export function useSettle(businessId: string, techId: string) {
     try {
       const result = await flow.confirm();
       setOutcome(result);
-      // Settled closes the dialog; a failure keeps it (and its key) for Try again.
+      // Settled or refused closes the dialog; a failure keeps it (and its key) for Try again.
       if (result.kind !== "failed") setFlow(null);
     } finally {
       // A throw (e.g. in the reload) must not leave Confirm stuck on sending.
@@ -55,5 +57,5 @@ export function useSettle(businessId: string, techId: string) {
     }
   };
 
-  return { isOpen: flow !== null, sending, outcome, open, cancel, confirm };
+  return { words: flow?.words ?? null, sending, outcome, open, cancel, confirm };
 }
