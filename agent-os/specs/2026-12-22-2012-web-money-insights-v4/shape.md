@@ -26,13 +26,13 @@ Part 1 builds after PR 686 (B345) is merged into `pre-develop` and this branch: 
 4. **Look back**: `GroupCard`, This month to `/insights` and History to `/insights/history`
 5. **Settlement history**: `DataTable`, one band, the 10 newest as today; a row opens it read only
 
-| Settle up table | Wide                                                 | Card (under 900 px)              |
-| --------------- | ---------------------------------------------------- | -------------------------------- |
-| Tech            | avatar and name, "Naomi (disputed)" as today         | `start`                          |
-| Status          | `Badge`: Owes you, You owe (warning, info), Settled  | `status`                         |
+| Settle up table | Wide                                                 | Card (under 900 px)               |
+| --------------- | ---------------------------------------------------- | --------------------------------- |
+| Tech            | avatar and name, "Naomi (disputed)" as today         | `start`                           |
+| Status          | `Badge`: Owes you, You owe (warning, info), Settled  | `status`                          |
 | Last settled    | "Dec 5, 2026" or "—"                                 | `note` "Last settled Dec 5, 2026" |
-| Balance         | end aligned, "+$416.50", "−$63.00", "$0.00" as today | `end`                            |
-| Button          | Settle up, when the balance is not 0                 | the same                         |
+| Balance         | end aligned, "+$416.50", "−$63.00", "$0.00" as today | `end`                             |
+| Button          | Settle up, when the balance is not 0                 | the same                          |
 
 History table: Tech, Closed ("Dec 5, 2026" over "14 lines"), Amount ("$416.50 received"). Card: name,
 amount, "Closed Dec 5, 2026 · 14 lines".
@@ -66,18 +66,18 @@ Idempotency-Key per confirm step, the clean start on a business change, the ques
 
 Same pages, numbers, order, links and words; only the look and these pieces change.
 
-| Today                                     | v4                                                                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Five tiles                                | `StatStrip`; its `line` gets `lineTone?` good or bad                                                       |
-| Highlights                                | `GroupCard` "Highlights", a `ListRow` each, with a See jobs link                                           |
-| Month menu                                | `Menu` with a secondary button; the shown month is marked (`MenuItem` gets `checked?`)                     |
-| Bar cards (job type, payment, source)     | `ChartCard` and `BarList` (new)                                                                            |
-| By technician                             | `ChartCard` and `BarList`, with an avatar                                                                  |
-| 6 months, weekday, hour                   | `ChartCard` and `ColumnChart` (new)                                                                        |
-| Technician payroll                        | `DataTable`; the API's total in its totals strip, not as a last row                                        |
-| History: chips and table                  | `Segmented` and `DataTable`; a row opens its month                                                         |
-| Compare: chips and three cards            | month menus, a Button, a ButtonLink; `GroupCard` with a `ListRow` per number (`amountTone?` good or bad)   |
-| Export to Excel, Export payroll           | secondary `Button`                                                                                         |
+| Today                                 | v4                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Five tiles                            | `StatStrip`; its `line` gets `lineTone?` good or bad                                                     |
+| Highlights                            | `GroupCard` "Highlights", a `ListRow` each, with a See jobs link                                         |
+| Month menu                            | `Menu` with a secondary button; the shown month is marked (`MenuItem` gets `checked?`)                   |
+| Bar cards (job type, payment, source) | `ChartCard` and `BarList` (new)                                                                          |
+| By technician                         | `ChartCard` and `BarList`, with an avatar                                                                |
+| 6 months, weekday, hour               | `ChartCard` and `ColumnChart` (new)                                                                      |
+| Technician payroll                    | `DataTable`; the API's total in its totals strip, not as a last row                                      |
+| History: chips and table              | `Segmented` and `DataTable`; a row opens its month                                                       |
+| Compare: chips and three cards        | month menus, a Button, a ButtonLink; `GroupCard` with a `ListRow` per number (`amountTone?` good or bad) |
+| Export to Excel, Export payroll       | secondary `Button`                                                                                       |
 
 New in `packages/ui/src/web`, each with a story: `ChartCard` (`title`, `line?`, `action?`, `children`; its
 head is also the payroll table's `header`), `BarList` (`rows` `{id, label, line?, avatar?, value, size,
