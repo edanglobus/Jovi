@@ -7,6 +7,7 @@ import {
   estimateSchema,
   MAX_CLOSE_CENTS,
   MAX_QUOTED_PRICE_CENTS,
+  TECH_CONTACT_HOURS,
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -683,6 +684,20 @@ describe("estimates: revise (new version)", () => {
     await refused(response, 409, "estimate_approved");
   });
 
+  it("Given version 1 approved while a version 2 draft exists, when version 2 is sent, edited or revised, then it answers 409 estimate_approved and the job's quoted price stays version 1's total", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await sent(s);
+    const next = await answer(await revise(s, s.owner, estimate.id), 201);
+    await decide(s, estimate.id, "approved");
+
+    await refused(await send(s, s.owner, next.id), 409, "estimate_approved");
+    await refused(await edit(s, s.owner, next.id, { lines: [] }), 409, "estimate_approved");
+    await refused(await revise(s, s.owner, next.id), 409, "estimate_approved");
+    expect((await answer(await read(s, s.owner, next.id))).status).toBe("draft");
+    const [job] = await db.admin`select quoted_price_cents from jobs.jobs where id = ${jobId}`;
+    expect(job?.quoted_price_cents).toBe(estimate.totalCents);
+  });
+
   it("Given version 1 when version 2 exists, when version 1 is revised, then it answers 409 not_newest", async () => {
     const s = await shop();
     const { estimate } = await sent(s);
@@ -749,6 +764,31 @@ describe("estimates: permissions", () => {
     expect(edited.note).toBe("Tomorrow");
     expect(mailed.status).toBe("sent");
     expect(next.version).toBe(2);
+  });
+
+  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech reads its estimate, then the note is null; inside the window and for the owner it shows", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await sent(s, { note: "Gate code 1234" });
+    await endJob(s, jobId, "done");
+
+    const inside = await answer(await read(s, s.ann, estimate.id));
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
+         where id = ${jobId}`;
+    });
+    const late = await answer(await read(s, s.ann, estimate.id));
+    const lateByJob = await answer(await readForJob(s, s.ann, jobId));
+    const owner = await answer(await read(s, s.owner, estimate.id));
+
+    expect([inside.note, late.note, lateByJob.note, owner.note]).toEqual([
+      "Gate code 1234",
+      null,
+      null,
+      "Gate code 1234",
+    ]);
+    expect(late.lines).toEqual(owner.lines);
   });
 
   it("Given a tech not assigned to the job, when they create or read its estimate or any version of it, then they get 404", async () => {

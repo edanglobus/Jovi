@@ -2,7 +2,7 @@
 -- The route lines are in apps/api/.../estimates.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(19);
 
 -- Fixtures, written as the database owner. Ann owns business A, Bob owns business B.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -247,6 +247,86 @@ select is(
   'Given an estimate of business B, when decide is called with business A, then it answers not_found'
 );
 
+-- One approved version per job
+
+-- Runs stmt as Ann through the API role; the answer's outcome, or the SQLSTATE.
+create function pg_temp.as_ann(stmt text) returns text language plpgsql as $$
+declare
+  result text;
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', '00000000-0000-0000-0000-0000000332a1', 'role', 'authenticated')::text, true);
+  set local role jovi_api;
+  execute stmt into result;
+  reset role;
+  return result::jsonb ->> 'outcome';
+exception when others then
+  reset role;
+  return sqlstate;
+end
+$$;
+
+-- Job 16: version 1 approved, version 2 a draft (made before the approve). Job 17: version 1
+-- approved, version 2 sent around the API. Versions 2 are estimates 46 and 47.
+do $$
+declare
+  n int;
+begin
+  if to_regclass('jobs.estimates') is null then return; end if;
+  foreach n in array array[16, 17] loop
+    perform pg_temp.seed(n);
+    perform pg_temp.mark_sent(n);
+    insert into jobs.estimates (id, business_id, job_id, number, version, previous_version_id, status,
+                                tax_basis_points, valid_days, subtotal_cents, tax_cents, total_cents, created_by)
+    values (pg_temp.est(n + 30), pg_temp.a(), pg_temp.job(n), 1000 + n, 2, pg_temp.est(n), 'draft',
+            0, 30, 100, 0, 100, '00000000-0000-0000-0000-0000000332a1');
+    insert into jobs.estimate_lines (business_id, estimate_id, position, text, quantity, unit_cents, total_cents)
+    values (pg_temp.a(), pg_temp.est(n + 30), 1, 'Cheaper', 1, 100, 100);
+  end loop;
+end
+$$;
+select pg_temp.decide(16, 'approved') as answer \gset
+select pg_temp.decide(17, 'approved') as answer \gset
+select pg_temp.mark_sent(47);
+select is(
+  array[pg_temp.as_ann(format('select jobs.send_estimate(%L, %L)::text', pg_temp.a(), pg_temp.est(46))),
+        pg_temp.as_ann(format('select jobs.edit_estimate(%L, %L, ''{"note": "x"}'')::text', pg_temp.a(), pg_temp.est(46))),
+        pg_temp.as_ann(format('select jobs.revise_estimate(%L, %L)::text', pg_temp.a(), pg_temp.est(46))),
+        pg_temp.q(format('select status from jobs.estimates where id = %L', pg_temp.est(46))),
+        pg_temp.state(16)],
+  array['estimate_approved', 'estimate_approved', 'estimate_approved', 'draft', 'approved true 9743'],
+  'Given version 1 approved and a version 2 draft, when version 2 is sent, edited or revised, then it answers estimate_approved and nothing changes'
+);
+select is(
+  array[pg_temp.outcome(pg_temp.decide(47, 'approved')), pg_temp.outcome(pg_temp.decide(47, 'declined')),
+        pg_temp.q(format('select status from jobs.estimates where id = %L', pg_temp.est(47))),
+        pg_temp.state(17), pg_temp.events(47)],
+  array['already_decided', 'already_decided', 'sent', 'approved true 9743', ''],
+  'Given version 1 approved and a version 2 sent around the API, when version 2 is decided, then it answers already_decided and the quoted price stays version 1''s total'
+);
+
+-- Bad lines
+
+create function pg_temp.create_with(lines text) returns text language sql as $$
+  select pg_temp.as_ann(format('select jobs.create_estimate(%L, %L, %L)::text', pg_temp.a(), pg_temp.job(18),
+                               jsonb_build_object('lines', lines::jsonb)))
+$$;
+select is(
+  array[pg_temp.create_with('{"text": "x"}'),
+        pg_temp.create_with('[{"text": "x", "quantity": "two", "unit_cents": 1}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1.5, "unit_cents": 1}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1, "unit_cents": 99999999999999999999999}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1000, "unit_cents": 1}]'),
+        pg_temp.create_with('[{"text": "x", "quantity": 1, "unit_cents": -1}]'),
+        pg_temp.create_with('[{"quantity": 1, "unit_cents": 1}]'),
+        pg_temp.create_with('["x"]'),
+        pg_temp.create_with((select jsonb_agg(jsonb_build_object('text', 'x', 'quantity', 1, 'unit_cents', 1))::text
+                               from generate_series(1, 51))),
+        (select count(*)::text from jobs.estimates where job_id = pg_temp.job(18))],
+  array['22023', '22023', '22023', '22023', '22023', '22023', '22023', '22023', '22023', '0'],
+  'Given lines that are not a list, hold a bad or out of range quantity or price, lack text or are more than 50, when an estimate is saved, then the database refuses it with 22023 before any sum and saves nothing'
+);
+
 -- Erase
 
 select pg_temp.try(format('select jobs.erase_customer_details(%L, %L)', pg_temp.a(),
@@ -255,12 +335,19 @@ select is(
   pg_temp.q(format(
     'select concat_ws('' | '', coalesce(e.note, ''null''), e.total_cents, l.text, l.total_cents)
        from jobs.estimates e join jobs.estimate_lines l on l.estimate_id = e.id where e.id = %L', pg_temp.est(15))),
-  'null | 9743 | Rekey cylinder | 9000',
-  'Given a customer is erased, when their jobs'' estimates are read, then the note is null and the lines and amounts stay'
+  'null | 9743 | erased | 9000',
+  'Given a customer is erased, when their jobs'' estimates are read, then the note is null, the line text is erased and the amounts stay'
 );
 select is(
   pg_temp.q(format('select note from jobs.estimates where id = %L', pg_temp.est(3))), 'Side door',
   'Given a customer is erased, when another customer''s estimate is read, then its note stays'
+);
+
+select is(
+  array[pg_temp.q(format('select text from jobs.estimate_lines where estimate_id = %L', pg_temp.est(3))),
+        pg_temp.try(format('update jobs.estimate_lines set text = ''erased'' where estimate_id = %L', pg_temp.est(1)))],
+  array['Rekey cylinder', '23514'],
+  'Given a customer is erased, when another customer''s estimate lines are read, then their text stays; outside the erase a sent line''s text still cannot change'
 );
 
 -- Permissions
@@ -322,6 +409,16 @@ select is(
       where table_name like '%estimate_lines' and business_id = pg_temp.a() and action like '%.update')],
   array['changed', 'changed'],
   'Given an estimate change, when it is saved, then audit.log has the row with the note and line text logged as "changed"'
+);
+
+-- Columns
+
+select is(
+  (select array_agg(column_name::text order by column_name) from information_schema.columns
+    where table_schema = 'jobs' and table_name = 'estimate_lines'
+      and column_name in ('created_at', 'updated_at', 'deleted_at')),
+  array['created_at', 'updated_at'],
+  'Given jobs.estimate_lines, when its columns are read, then it has created_at and updated_at and no deleted_at (draft lines are replaced whole, sent lines are frozen)'
 );
 
 select * from finish();
