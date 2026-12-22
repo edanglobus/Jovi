@@ -56,4 +56,19 @@ describe("@jovi/ui/web PasswordInput", () => {
 
     expect(send).not.toHaveBeenCalled();
   });
+
+  it("Given the password is shown, when its form is sent, then the field hides again", () => {
+    act(() =>
+      root.render(
+        <form onSubmit={(event) => event.preventDefault()}>
+          <PasswordInput label="Password" showLabel="Show" hideLabel="Hide" />
+        </form>,
+      ),
+    );
+    act(() => toggle().click());
+
+    act(() => host.querySelector("form")?.requestSubmit());
+
+    expect(input().type).toBe("password");
+  });
 });

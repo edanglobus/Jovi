@@ -1,5 +1,5 @@
 // Web PasswordInput (design v4 login): Input with Show and Hide. Words, not an eye: no guessing.
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Input, type InputProps } from "./Input";
 import { TextLink } from "./TextLink";
 
@@ -14,6 +14,13 @@ export function PasswordInput({ showLabel, hideLabel, id, ...props }: PasswordIn
   const ownId = useId();
   const inputId = id ?? ownId;
   const [shown, setShown] = useState(false);
+  // Sent or failed, the text hides again: it never stays readable on the screen.
+  useEffect(() => {
+    const form = (document.getElementById(inputId) as HTMLInputElement | null)?.form;
+    const hide = () => setShown(false);
+    form?.addEventListener("submit", hide);
+    return () => form?.removeEventListener("submit", hide);
+  }, [inputId]);
   return (
     <Input
       autoCapitalize="none"

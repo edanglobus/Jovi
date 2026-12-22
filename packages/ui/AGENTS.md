@@ -97,7 +97,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px). Lays out any `<form>` inside |
 | `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                        |
 | `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                             |
-| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `invalid?`, `disabled?`, `autoFocus?`                |
+| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                  |
 | `TextLink`      | `href` (a link) or `onClick` (a button), `align?`                                                   |
 | `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
 

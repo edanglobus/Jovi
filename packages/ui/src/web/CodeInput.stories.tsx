@@ -14,7 +14,13 @@ export const States: StoryObj = {
   render: () => (
     <div className="flex max-w-[400px] flex-col gap-6 bg-bg-surface p-6 font-sans">
       <CodeInput label="Code" length={6} value="4821" onChange={() => undefined} />
-      <CodeInput label="Wrong code" length={6} value="" onChange={() => undefined} invalid />
+      <CodeInput
+        label="Wrong code"
+        length={6}
+        value=""
+        onChange={() => undefined}
+        error="That code didn't work."
+      />
     </div>
   ),
 };

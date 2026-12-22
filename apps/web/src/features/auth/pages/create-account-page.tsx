@@ -17,7 +17,6 @@ export function CreateAccountPage() {
   if (step.step === "code") {
     return (
       <AuthPage
-        key="code"
         title={t("signUp.code.title")}
         subtitle={
           <>
@@ -34,7 +33,7 @@ export function CreateAccountPage() {
   const formStep: SignUpFormStep =
     step.step === "form" ? step : { step: "form", lines: {}, error: null };
   return (
-    <AuthPage key="form" title={t("signUp.title")} subtitle={t("signUp.subtitle")}>
+    <AuthPage title={t("signUp.title")} subtitle={t("signUp.subtitle")}>
       <SignUpFormFields step={formStep} signUp={signUp} />
       <FormNote align="center">
         {t("signUp.haveAccount")} <TextLink href={LOG_IN_PATH}>{t("signUp.logIn")}</TextLink>
@@ -111,7 +110,7 @@ function CodeForm({ step, signUp }: { step: SignUpCodeStep; signUp: CreateAccoun
         onChange={(typed) => signUp.changeCode(step, typed)}
         onResend={() => void signUp.resend(step)}
       />
-      <FormError error={step.error} />
+      <FormError error={step.codeError ? null : step.error} />
       <Button type="submit" size="xl" disabled={signUp.busy}>
         {t("signUp.code.submit")}
       </Button>

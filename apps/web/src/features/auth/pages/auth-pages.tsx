@@ -20,23 +20,22 @@ import { offersStayLoggedIn } from "../web-auth";
 export function LogInPage() {
   const logIn = useLogIn();
   const { step } = logIn;
-  // A key per step: a password shown on one step starts hidden on the next.
   if (step.step === "reset") {
     return (
-      <AuthPage key="reset" title={t("logIn.reset.title")} subtitle={t("logIn.reset.body")}>
+      <AuthPage title={t("logIn.reset.title")} subtitle={t("logIn.reset.body")}>
         <ResetForm step={step} logIn={logIn} />
       </AuthPage>
     );
   }
   if (step.step === "reset_code") {
     return (
-      <AuthPage key="code" title={t("logIn.reset.codeTitle")} subtitle={t("logIn.reset.codeBody")}>
+      <AuthPage title={t("logIn.reset.codeTitle")} subtitle={t("logIn.reset.codeBody")}>
         <ResetCodeForm step={step} logIn={logIn} />
       </AuthPage>
     );
   }
   return (
-    <AuthPage key="log-in" title={t("logIn.title")} subtitle={t("logIn.subtitle")}>
+    <AuthPage title={t("logIn.title")} subtitle={t("logIn.subtitle")}>
       {step.step === "password" ? <PasswordForm step={step} logIn={logIn} /> : null}
       <FormNote align="center">
         {t("logIn.newHere")}{" "}
@@ -140,7 +139,7 @@ function ResetCodeForm({ step, logIn }: { step: ResetCodeStep; logIn: LogIn }) {
         hint={t("logIn.newPassword.helper")}
         error={lineText(lineAt("password", step))}
       />
-      <FormError error={lineAt("form", step)} />
+      <FormError error={step.codeError ? null : lineAt("form", step)} />
       <Button type="submit" size="xl" disabled={logIn.busy}>
         {t("logIn.newPassword.save")}
       </Button>

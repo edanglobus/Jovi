@@ -634,14 +634,33 @@ describe("where a line shows (B449)", () => {
     expect(invalid("Password")).toBe(false);
   });
 
-  it("Given a limit or a lost connection, then the line shows above the button and no field is invalid", async () => {
-    await openLogIn({ auth: { logIn: { status: 429, code: "rate_limited" } } });
+  it.each([
+    ["a limit", { status: 429, code: "rate_limited" }, FEW_MINUTES],
+    ["a lost connection", "network", RETRY],
+  ] as [string, AuthAnswers["logIn"], RegExp][])(
+    "Given %s, then the line shows above the button and no field is invalid",
+    async (_case, logIn, line) => {
+      await openLogIn({ auth: { logIn } });
 
-    await logInWith(EMAIL, PASSWORD);
+      await logInWith(EMAIL, PASSWORD);
 
-    await vi.waitFor(() => expect(alertText()).toMatch(FEW_MINUTES));
-    expect(invalid("Password")).toBe(false);
-    expect(invalid("Email or username")).toBe(false);
+      await vi.waitFor(() => expect(alertText()).toMatch(line));
+      expect(host.querySelector('[role="alert"]')?.nextElementSibling).toBe(button("Log in"));
+      expect(invalid("Password")).toBe(false);
+      expect(invalid("Email or username")).toBe(false);
+    },
+  );
+
+  it("Given a wrong code, then the line shows under the code boxes", async () => {
+    await openLogIn();
+    await toCodeStep(EMAIL);
+
+    await saveNewPassword("000000", NEW_PASSWORD);
+
+    await vi.waitFor(() => expect(alertText()).not.toBe(""));
+    const id = codeInput()?.getAttribute("aria-describedby") ?? "";
+    expect(host.querySelector(`#${CSS.escape(id)}`)?.textContent).toBe(en["logIn.reset.wrongCode"]);
+    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
   });
 
   it("Given a new password that is too short, then the line shows under the new password", async () => {
@@ -670,6 +689,16 @@ describe("the new look (B449)", () => {
     expect(passwordCalls(LOG_IN)).toEqual([
       { name: EMAIL, password: PASSWORD, deviceId: DEVICE_ID },
     ]);
+  });
+
+  it("Given the next step opens, then the phone picture stays as it was, with no second fade in", async () => {
+    await openLogIn();
+    const picture = host.querySelector('img[loading="lazy"]');
+
+    await press("Forgot password?");
+
+    expect(picture).not.toBeNull();
+    expect(host.querySelector('img[loading="lazy"]')).toBe(picture);
   });
 
   it('Given the reset code step, then the title is "Check your email"', async () => {

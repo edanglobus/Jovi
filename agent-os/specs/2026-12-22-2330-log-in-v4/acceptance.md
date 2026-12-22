@@ -11,7 +11,9 @@ Each line becomes one test with the same words, but the "Real browser" lines, ch
 - [x] Given `PasswordInput`, when Show is pressed, then the text shows, the button says Hide, and the field keeps its value; pressed again, it hides
 - [x] Given Show in a form, when it is pressed, then the form is not sent
 - [x] Given `CodeInput length={6}` with "4821", then four boxes are filled, and one input takes typing, paste and the browser's code
-- [x] Given `CodeInput invalid`, then the input is `aria-invalid`
+- [x] Given `CodeInput` with an error, then the input is `aria-invalid` and described by the line, which is read out at once
+- [x] Given a code pasted with spaces, then all its digits arrive
+- [x] Given the password is shown, when its form is sent, then the field hides again
 - [x] Given `FormPage`, then the title is the page's one `h1`, and the `aside` is hidden under 900 px
 - [x] Given `PhonePreview`, then its picture has an empty alt and loads lazily
 - [x] Given `TextLink` with `href`, then it is a link; with `onClick` alone, then a button that never sends a form
@@ -23,6 +25,8 @@ Each line becomes one test with the same words, but the "Real browser" lines, ch
 - [x] Given a wrong password, then its line shows under the password field, that field is invalid, and the name field is not
 - [x] Given no name typed, when Log in is pressed, then the line shows under the name field
 - [x] Given a limit or a lost connection, then the line shows above the button and no field is invalid
+- [x] Given a wrong code, then the line shows under the code boxes
+- [x] Given the next step opens, then the phone picture stays as it was, with no second fade in
 - [x] Given the password is shown, when Log in is pressed, then what was typed is sent, as before
 - [x] Given the phone picture, then it adds no words a screen reader reads but the headline
 

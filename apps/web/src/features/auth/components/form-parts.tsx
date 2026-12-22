@@ -36,7 +36,7 @@ export function EmailCode({
   onChange,
   onResend,
 }: {
-  step: { digits: string; codeError: boolean };
+  step: { digits: string; codeError: boolean; error: TextKey | null };
   busy: boolean;
   /** Time left before a new code can be asked, null when it can. */
   wait: string | null;
@@ -50,7 +50,7 @@ export function EmailCode({
         length={SMS_CODE_LENGTH}
         value={step.digits}
         onChange={onChange}
-        invalid={step.codeError}
+        error={step.codeError ? lineText(step.error) : undefined}
         disabled={busy}
         autoFocus
       />
