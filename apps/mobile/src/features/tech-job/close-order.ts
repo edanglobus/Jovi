@@ -9,6 +9,7 @@ import {
   type ActionQueue,
   closeOrSave,
   type createActionRounds,
+  type JobLeft,
   pendingMove,
   pendingPhoto,
   type SendOutcome,
@@ -32,6 +33,7 @@ export interface CloseOrderDeps {
   /** The direct send of the close (api.call with the close key). */
   send: (body: CloseBody, key: string) => Promise<ApiResult<{ close: JobClose }>>;
   device: PhotoDevice | null;
+  jobLeft?: JobLeft;
 }
 
 export async function sendCloseInOrder(
@@ -57,6 +59,7 @@ export async function sendCloseInOrder(
     return { kind: saved ? "saved" : "offline" };
   }
   const answer = await deps.send(body, key);
+  if (answer.ok) await deps.jobLeft?.(businessId, jobId);
   return closeOrSave(answer, { key, businessId, jobId, body }, deps.queue);
 }
 

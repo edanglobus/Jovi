@@ -412,7 +412,8 @@ describe("POST /v1/customers/{customerId}/erase against the real database", () =
     };
     const first = await closeJob();
     expect(first.status, await first.clone().text()).toBe(200);
-    expect(await first.text()).toContain("Gate code 4411");
+    // The close already hides the customer from the tech (B433).
+    expect(await first.text()).not.toContain("Gate code 4411");
     expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
 
     const replay = await closeJob();

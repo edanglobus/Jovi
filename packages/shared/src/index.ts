@@ -104,7 +104,6 @@ export {
   PHONE_SEARCH_MIN_DIGITS,
   SMS_CODE_LENGTH,
   SMS_RESEND_SECONDS,
-  TECH_CONTACT_HOURS,
 } from "./constants/limits";
 export {
   type AppLocale,
@@ -197,7 +196,7 @@ export {
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
-export { ApiFailure, codeOf, valueOrThrow } from "./contract/api-failure";
+export { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "./contract/api-failure";
 export {
   type ApiClient,
   type ApiClientOptions,

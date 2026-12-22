@@ -9,7 +9,7 @@ import { ApiFailure, api, useSignedIn } from "../../auth";
 import { readSavedJobWork } from "../../my-schedule";
 import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
 import { jobWorkReadOptions } from "../job-details";
-import { keepHeld, showMovedJob } from "../moved-job";
+import { keepHeld, showMovedJob, workKey, workKeyFor } from "../moved-job";
 import { answerDenied, answerExplainer, type MovePlan, moveBody, planMove } from "../status-point";
 import { afterMove } from "../work";
 import { phoneLocation } from "./phone-location";
@@ -17,14 +17,6 @@ import { sendRound, useCloseOutbox } from "./use-close-outbox";
 
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
-
-/** The job's reads for every person: invalidate with it. */
-export const workKey = (businessId: string, jobId: string) => ["jobWork", businessId, jobId];
-/** One person's read of the job (a saved copy is theirs only): read and set with it. */
-export const workKeyFor = (userId: string | undefined, businessId: string, jobId: string) => [
-  ...workKey(businessId, jobId),
-  userId,
-];
 
 export function useJobWork(businessId: string, jobId: string) {
   const queryClient = useQueryClient();

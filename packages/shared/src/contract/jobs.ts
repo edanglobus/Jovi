@@ -300,7 +300,7 @@ export const closeJob = defineRoute({
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts, or close a taken job as customer canceled. Splits the money and writes the tech's ledger move",
+    "Close an arrived job with the money and parts, or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -1513,7 +1513,7 @@ export const DAY_HOURS = 24;
 
 /**
  * One row of the job list and search (F10). customerName and address are null when the caller
- * may not see them: no customer.view, and not their own job from taken to 24 h after close (8.6).
+ * may not see them: no customer.view, and not their own job from taken to close (8.6).
  */
 export const jobListItemSchema = z.object({
   id: z.uuid(),
@@ -1626,7 +1626,7 @@ export const searchJobs = defineRoute({
   path: "/v1/jobs/search",
   tag: "jobs",
   summary:
-    "The job list with search and filters, newest start first, across your businesses or one. Every job if you see all jobs in a business, else your own. All filters must match",
+    "The job list with search and filters, newest start first, across your businesses or one. Every job if you see all jobs in a business, else your own. All filters must match. A tech's own closed job shows no customer name or address",
   access: "signed_in",
   noBusinessCheck:
     "Reads across the caller's businesses; a businessId filter is checked, and the database scopes each business by the caller's live actions",

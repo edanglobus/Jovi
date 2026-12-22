@@ -227,9 +227,7 @@ const savedKeys = (storage: { values: Map<string, string> }) =>
   [...storage.values.keys()].filter((k) => k.startsWith(SAVED_READS_KEY_PREFIX));
 
 describe("age limit", () => {
-  // product-spec.md 8.6: a tech sees customer address and phone from accept until 24 h after
-  // close. A copy is saved only while the job is active, so it closes after the copy was saved:
-  // 24 h from saving is never later than 24 h from close.
+  // The longest life of a copy, from saving: a phone with no network can't hear about a cancel.
   it("Given the limit, when it is read, then it is 24 hours", () => {
     expect(SAVED_READS_MAX_AGE_MS).toBe(24 * HOUR);
   });
@@ -399,5 +397,166 @@ describe("cleared on the phone", () => {
 
     await clearSavedReadsExcept(storage, null);
     expect(savedKeys(storage)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0008-contact-ends-at-close (B433), "Phone".
+const both: MySchedule = {
+  ...schedule,
+  jobs: [row, { ...row, id: OTHER_JOB, address: "9 Elm St" }],
+};
+const without: MySchedule = { ...both, jobs: both.jobs.filter((one) => one.id !== JOB) };
+const gone = (code: string) => ({
+  ok: false as const,
+  status: 404,
+  error: { code, message: code },
+});
+
+/** A phone that holds the schedule with two jobs, both read once. */
+async function savedShop() {
+  const storage = memoryStorage();
+  const reads = createSavedReads(storage, ANN);
+  await readSchedule(async () => ok(both), reads);
+  await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+  await readJobWork(async () => ok(work(OTHER_JOB)), reads, KEY_PRO, OTHER_JOB);
+  return { storage, reads };
+}
+
+/** A read on its way: `answer` ends it. */
+function pending<T>() {
+  let answer: (result: ApiResult<T>) => void = () => undefined;
+  const result = new Promise<ApiResult<T>>((resolve) => {
+    answer = resolve;
+  });
+  return { fetch: () => result, answer: (value: T) => answer(ok(value)) };
+}
+
+const stored = (storage: { values: Map<string, string> }) => [...storage.values.values()].join();
+
+describe("a job leaves the phone", () => {
+  it("Given a saved job, when the API takes its close, then its schedule row and saved job leave the phone, and with no network neither shows", async () => {
+    const { storage, reads } = await savedShop();
+
+    await reads.leave(KEY_PRO, JOB);
+
+    const after = createSavedReads(storage, ANN);
+    expect(await readSchedule(async () => offline, after)).toEqual({ value: without, saved: true });
+    await expect(readJobWork(async () => offline, after, KEY_PRO, JOB)).rejects.toMatchObject({
+      code: "service_unavailable",
+    });
+    expect(stored(storage)).not.toContain(JOB);
+  });
+
+  it("Given a saved job, when its read answers `not_found`, `permission_denied` or `no_business`, then it leaves the copy and the page shows gone; other saved jobs stay", async () => {
+    for (const code of ["not_found", "permission_denied", "no_business"]) {
+      const { reads } = await savedShop();
+
+      const read = readJobWork(async () => gone(code), reads, KEY_PRO, JOB);
+
+      await expect(read).rejects.toMatchObject({ code });
+      expect(await reads.job(KEY_PRO, JOB)).toBeNull();
+      expect(await reads.schedule()).toEqual(without);
+      expect(await reads.job(KEY_PRO, OTHER_JOB)).toEqual(work(OTHER_JOB));
+    }
+  });
+
+  it("Given a saved job, when its read answers `internal_error` or finds no network, then the copy stays", async () => {
+    const { reads } = await savedShop();
+
+    const failed = readJobWork(async () => gone("internal_error"), reads, KEY_PRO, JOB);
+    await expect(failed).rejects.toMatchObject({ code: "internal_error" });
+    const noNetwork = await readJobWork(async () => offline, reads, KEY_PRO, JOB);
+
+    expect(noNetwork).toEqual({ value: work(), saved: true });
+    expect(await reads.schedule()).toEqual(both);
+  });
+
+  it("Given a saved schedule, when its read answers `permission_denied` or `no_business`, then the whole copy leaves the phone", async () => {
+    for (const code of ["permission_denied", "no_business"]) {
+      const { storage, reads } = await savedShop();
+
+      const read = readSchedule(async () => gone(code), reads);
+
+      await expect(read).rejects.toMatchObject({ code });
+      expect(await reads.schedule()).toBeNull();
+      expect(await reads.job(KEY_PRO, OTHER_JOB)).toBeNull();
+      expect([...storage.values.keys()]).toEqual([]);
+    }
+  });
+
+  it("Given a schedule or job read that started before the job left, when its answer comes after, then the job does not come back", async () => {
+    const { reads } = await savedShop();
+    const lateSchedule = pending<MySchedule>();
+    const lateJob = pending<JobWork>();
+    const scheduleRead = readSchedule(lateSchedule.fetch, reads);
+    const jobRead = readJobWork(lateJob.fetch, reads, KEY_PRO, JOB);
+    await reads.leave(KEY_PRO, JOB);
+
+    lateSchedule.answer(both);
+    await scheduleRead;
+    lateJob.answer(work());
+    await jobRead;
+
+    expect(await reads.schedule()).toEqual(without);
+    expect(await reads.job(KEY_PRO, JOB)).toBeNull();
+  });
+
+  it("Given two reads of one job, when the one that started first answers last, then the newer answer stays", async () => {
+    const { reads } = await savedShop();
+    const older = pending<JobWork>();
+    const newer = pending<JobWork>();
+    const onTheWay: JobWork = { ...work(), job: { ...job(JOB), status: "on_the_way" } };
+    const first = readJobWork(older.fetch, reads, KEY_PRO, JOB);
+    const second = readJobWork(newer.fetch, reads, KEY_PRO, JOB);
+
+    newer.answer(onTheWay);
+    await second;
+    older.answer(work());
+    await first;
+
+    expect(await reads.job(KEY_PRO, JOB)).toEqual(onTheWay);
+  });
+
+  it("Given a job that left and is given to the tech again, when a new read answers it, then it is saved", async () => {
+    const { reads } = await savedShop();
+    await reads.leave(KEY_PRO, JOB);
+
+    await readSchedule(async () => ok(both), reads);
+    await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+
+    expect(await reads.schedule()).toEqual(both);
+    expect(await reads.job(KEY_PRO, JOB)).toEqual(work());
+  });
+
+  it("Given two saves at the same time, then both are in the copy", async () => {
+    const reads = createSavedReads(memoryStorage(), ANN);
+    await readSchedule(async () => ok(both), reads);
+
+    await Promise.all([
+      readJobWork(async () => ok(work()), reads, KEY_PRO, JOB),
+      readJobWork(async () => ok(work(OTHER_JOB)), reads, KEY_PRO, OTHER_JOB),
+    ]);
+
+    expect(await reads.job(KEY_PRO, JOB)).toEqual(work());
+    expect(await reads.job(KEY_PRO, OTHER_JOB)).toEqual(work(OTHER_JOB));
+  });
+
+  it("Given the phone can't write when the job leaves, then the job still does not show while the app runs, and the next good change removes it", async () => {
+    const { storage, reads } = await savedShop();
+    const { setItem, removeItem } = storage;
+    const locked = async () => {
+      throw new Error("keychain locked");
+    };
+    storage.setItem = locked;
+    storage.removeItem = locked;
+
+    await reads.leave(KEY_PRO, JOB);
+    const whileLocked = [await reads.schedule(), await reads.job(KEY_PRO, JOB)];
+    storage.setItem = setItem;
+    storage.removeItem = removeItem;
+    await readJobWork(async () => ok(work(OTHER_JOB)), reads, KEY_PRO, OTHER_JOB);
+
+    expect(whileLocked).toEqual([without, null]);
+    expect(stored(storage)).not.toContain(JOB);
   });
 });

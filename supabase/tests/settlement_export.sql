@@ -7,7 +7,7 @@
 -- "customer_name", "amount_cents", "move_cents"}] closed newest first}.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 select has_function('analytics', 'settlement_export', array['uuid', 'uuid'],
   'analytics.settlement_export(business, settlement) exists');
@@ -88,10 +88,10 @@ language sql as $$
 $$;
 
 -- Ann's settlement s1 holds 3 moves on 2 jobs: c1 (Car lockout, $183.75, closed 3 days ago) with
--- its job move $73.50 and a correction of -$10.00, and c2 (Rekey, $40.00, closed an hour ago)
+-- its job move $73.50 and a correction of -$10.00, and c2 (Rekey, $40.00, closed a minute ago)
 -- with its job move $16.00. Dan's settlement s2 holds c3. Bob's settlement sb holds cb.
 select pg_temp.done('c1', '0a', 'e1', 'f1', 'a1', 18375, now() - interval '3 days');
-select pg_temp.done('c2', '0a', 'e2', 'f1', 'a1', 4000, now() - interval '1 hour');
+select pg_temp.done('c2', '0a', 'e2', 'f1', 'a1', 4000, now() - interval '1 minute');
 select pg_temp.done('c3', '0a', 'e1', 'f1', 'a3', 5000, now() - interval '2 days');
 select pg_temp.done('cb', '0b', 'e3', 'f3', 'b0', 2500, now() - interval '2 days');
 select pg_temp.move('d1', '0a', 'a1', 'c1', 'job', 7350, now() - interval '3 days');
@@ -183,8 +183,22 @@ select is(
   (select array_agg(coalesce(j ->> 'customer_name', '-') order by o)
      from jsonb_array_elements(analytics.settlement_export(pg_temp.id('0a'), pg_temp.id('51')) -> 'jobs')
           with ordinality t(j, o)),
-  array['Carla', '-'],
-  'given a tech''s own settled job closed 24 hours ago or more, when they export the settlement, then its customer is empty');
+  array['-', '-'],
+  'Given a tech''s own settlement with a job closed a minute ago, when they export it, then its customer is empty and the amounts are there');
+select is(
+  (select array_agg(format('%s %s', j ->> 'amount_cents', j ->> 'move_cents') order by o)
+     from jsonb_array_elements(analytics.settlement_export(pg_temp.id('0a'), pg_temp.id('51')) -> 'jobs')
+          with ordinality t(j, o)),
+  array['4000 1600', '18375 6350'],
+  'and the tech still gets the amounts of every job');
+select pg_temp.as_caller('a0');
+select is(
+  (select array_agg(j ->> 'customer_name' order by o)
+     from jsonb_array_elements(analytics.settlement_export(pg_temp.id('0a'), pg_temp.id('51')) -> 'jobs')
+          with ordinality t(j, o)),
+  array['Carla', 'Carla'],
+  'Given the owner exports the same settlement, then the customer names are there');
+select pg_temp.as_caller('a1');
 
 -- Other businesses.
 select pg_temp.as_caller('a0');

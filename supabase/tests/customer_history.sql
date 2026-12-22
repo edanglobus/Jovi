@@ -11,7 +11,7 @@
 -- last_job ({ start, job_type } of the newest live job in its business by start, or null), read
 -- through jobs.customer_last_job(business, ids).
 -- by_id answers { outcome: 'found', id, business_id, phone, name, last_address, job_count } or
--- { outcome: 'not_found' }. Dates are in 2031 (no clock needed) except the 24 hour window.
+-- { outcome: 'not_found' }. Dates are in 2031 (no clock needed) except the closed jobs around now().
 begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
@@ -122,11 +122,11 @@ select pg_temp.job('501', '5', 'accepted', '10', '1', '1 X St', '2031-11-01 10:0
 select pg_temp.finish('501', 1000);
 select pg_temp.job('601', '6', 'accepted', '10', '1', '1 Y St', '2031-11-02 10:00Z');
 select pg_temp.finish('601', 2000);
--- T: Tim's own jobs around now(): Zara closed 2 hours ago, Owen closed 25 hours ago.
+-- T: Tim's own jobs around now(): Zara closed a minute ago, Owen closed 25 hours ago.
 select pg_temp.cust('3', '1', '+15552223344', 'Zara Newman', '1 Fresh St', '2031-01-01 10:00Z', 1),
        pg_temp.cust('3', '2', '+15553334455', 'Old Owen', '1 Stale St', '2031-01-02 10:00Z', 1);
 select pg_temp.job('301', '3', 'accepted', '4', '1', '1 Fresh St', now() - interval '3 hours');
-select pg_temp.finish('301', 6000, now() - interval '2 hours');
+select pg_temp.finish('301', 6000, now() - interval '1 minute');
 select pg_temp.job('302', '3', 'accepted', '4', '2', '1 Stale St', now() - interval '26 hours');
 select pg_temp.finish('302', 6000, now() - interval '25 hours');
 
@@ -412,7 +412,7 @@ select is(
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '4'));
--- The tech's own jobs (B24 rules, kept for the card's history): Zara closed 2 h ago, Owen 25 h ago.
+-- The tech's own jobs (B24 rules, kept for the card's history): Zara closed a minute ago, Owen 25 h ago.
 select is(
   (select string_agg(coalesce(i ->> 'customer_name', 'null') || '/' || coalesce(i ->> 'address', 'null'), ',' order by i ->> 'address')
      from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), null, null, null, null, null, null,
@@ -420,8 +420,8 @@ select is(
     || '|' || (select bool_or(i ? 'phone' or i ? 'customer_phone')::text
                  from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), null, null, null, null, null,
                         null, null, null, null, null, null, null, 50) -> 'items') i),
-  'Zara Newman/1 Fresh St,null/null|false',
-  'Given a tech''s own job closed less than 24 hours ago, when they list their jobs, then it shows the customer name and address; closed 24 hours ago or more, then both are null and no phone is answered'
+  'null/null,null/null|false',
+  'Given a tech closed a job a minute ago, when they list their jobs, then the row shows with customer name and address null'
 );
 select is(
   (select count(*)::text from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), 'owen', null,
@@ -429,9 +429,15 @@ select is(
     || (select count(*)::text from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), '3334455', null,
           null, null, null, null, null, null, null, null, null, null, 50) -> 'items'))
     || (select count(*)::text from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), 'stale', null,
+          null, null, null, null, null, null, null, null, null, null, 50) -> 'items'))
+    || (select count(*)::text from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), 'zara', null,
+          null, null, null, null, null, null, null, null, null, null, 50) -> 'items'))
+    || (select count(*)::text from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), '2223344', null,
+          null, null, null, null, null, null, null, null, null, null, 50) -> 'items'))
+    || (select count(*)::text from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), 'fresh', null,
           null, null, null, null, null, null, null, null, null, null, 50) -> 'items')),
-  '000',
-  'Given a tech''s own job closed 24 hours ago or more, when they search its customer''s phone digits, name or address, then it is not found'
+  '000000',
+  'Given that job, when they search its customer''s name, phone digits, address or notes, then it is not found'
 );
 
 select * from finish();

@@ -5,14 +5,16 @@ import { randomUUID } from "expo-crypto";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { api } from "../../auth";
+import { api, useSignedIn } from "../../auth";
+import { leaveSavedReads } from "../../my-schedule";
 import { type HandBackChoice, type HandBackOutcome, handBackFlow } from "../hand-back";
 import { handBackToast } from "../hand-back-toast";
-import { workKey } from "./use-job-work";
+import { workKey } from "../moved-job";
 
 export function useHandBack(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const userId = useSignedIn()?.userId;
   const [outcome, setOutcome] = useState<HandBackOutcome | null>(null);
   const [sending, setSending] = useState(false);
   const flow = useRef<ReturnType<typeof handBackFlow> | null>(null);
@@ -21,6 +23,9 @@ export function useHandBack(businessId: string, jobId: string) {
     jobId,
     call: (route, input) => api.call(route, input),
     newKey: randomUUID,
+    jobLeft: async (...job) => {
+      if (userId) await leaveSavedReads(userId, ...job);
+    },
     reread: () => queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) }),
   });
 

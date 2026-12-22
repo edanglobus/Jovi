@@ -13,7 +13,7 @@ or when it is their own job and it is accepted, on the way or arrived. Nothing e
 `jobs.sees_customer(job jobs.jobs, see_customers uuid[]) returns boolean`, no grants. `see_customers` is
 `platform.my_business_ids_with('customer.view')`, read once by the caller, so a list doesn't check
 the permission per row. It reads the status, not `closed_at`: a closed job with no close time stays
-hidden. Migration `20261223150000_contact_ends_at_close.sql`; no table changes.
+hidden. Migration `20261223204000_contact_ends_at_close.sql`; no table changes.
 
 ## Every read
 
@@ -63,7 +63,8 @@ in the customer and the email address itself.
    (sent now or later from the queue), takes a hand back, or answers its read with a gone code
    (`not_found`, `permission_denied`, `no_business`). Today a closed job read only drops the saved job, and a
    404 drops nothing. `my-schedule` gives a door for it; `tech-job` calls it. `isGoneCode` moves to
-   `my-schedule` and is exported there, so the list is in one place
+   `@jovi/shared` (the `my-schedule` door loads screens, which the plain tests can't), so the list
+   is in one place
 2. **A gone code on the schedule read** (`permission_denied`, `no_business`) removes the whole copy
 3. **Order is by when a read started.** An answer whose read started before the job left, or before the
    newest saved answer, saves nothing over it. The order lives in memory: a restart ends every read
@@ -73,6 +74,10 @@ in the customer and the email address itself.
    lost network right after can't show the customer again
 6. **24 h stays only as the longest life of an offline copy**, counted from saving. New wording: "a
    phone with no network can't hear about a cancel, so a copy never lives longer than this"
+
+Names the tests use: `SavedReads.leave(businessId, jobId)`; `jobLeft(businessId, jobId)` in the deps of
+`sendCloseInOrder`, the senders of `createActionRounds` and `handBackFlow`; `dropHeldJob(client, queryKey)`
+in `tech-job/moved-job.ts`.
 
 ## Small choices made here (reversible)
 
