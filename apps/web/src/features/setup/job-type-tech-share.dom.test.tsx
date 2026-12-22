@@ -25,6 +25,9 @@ import {
   stubBrowser,
 } from "../../../test/auth.fake";
 import { en } from "../../i18n/en";
+// The first load of the whole router builds every page. Load it here, before a test's 5 s starts
+// (B362, B409); each test still gets its own fresh copy from loadPage.
+import "../../router";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -231,13 +234,35 @@ function stubRoutes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: Ans
 let host: HTMLElement;
 let root: Root;
 
-beforeEach(() => {
+/** This test's signal: aborted when it runs out of time. */
+let signal: AbortSignal;
+/** The step now running. A test that ran out of time still finishes it. */
+let running: Promise<unknown> = Promise.resolve();
+
+/**
+ * One step of a test. A test out of time starts no new step, and afterEach waits for the running
+ * one: two tests inside React's `act` at once break every test after them (B409).
+ */
+async function step<T>(work: () => PromiseLike<T>): Promise<T> {
+  signal.throwIfAborted();
+  const result = Promise.resolve(work());
+  running = result.catch(() => undefined);
+  return result;
+}
+
+const waitFor = (check: () => void) => step(() => vi.waitFor(check));
+
+beforeEach((test) => {
+  signal = test.signal;
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await running;
+  // Lets a test out of time reach its next step, and stop there, before the next test starts.
+  await new Promise((done) => setTimeout(done));
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
@@ -291,22 +316,24 @@ const pageLines = () =>
 async function fillRow(row: number, cell: 0 | 1 | 2, value: string) {
   const input = inputs(row)[cell];
   if (!input) throw new Error(`No input ${cell} in row ${row}`);
-  await act(async () => type(input, value));
+  await step(() => act(async () => type(input, value)));
 }
 
 async function fillShare(row: number, value: string) {
   const input = shareBox(row);
   if (!input) throw new Error(`No Tech share box in row ${row}`);
-  await act(async () => type(input, value));
+  await step(() => act(async () => type(input, value)));
 }
 
 async function press(target: HTMLElement | undefined, name: string) {
   if (!target) throw new Error(`No "${name}" on the page`);
-  await act(async () => {
-    if (target instanceof HTMLButtonElement && target.type === "submit" && target.form) {
-      target.form.requestSubmit(target);
-    } else target.click();
-  });
+  await step(() =>
+    act(async () => {
+      if (target instanceof HTMLButtonElement && target.type === "submit" && target.form) {
+        target.form.requestSubmit(target);
+      } else target.click();
+    }),
+  );
 }
 
 const pressContinue = () => press(button("Continue"), "Continue");
@@ -319,7 +346,9 @@ interface OpenOptions {
 }
 
 /** Signed in, on the real router (root gate, shell) at the step 2 path. */
-async function open(options: OpenOptions = {}) {
+const open = (options: OpenOptions = {}) => step(() => openPage(options));
+
+async function openPage(options: OpenOptions) {
   const browser = stubBrowser({
     businesses: (options.businesses ?? { [A]: OWNER_ACTIONS }) as never,
   });
@@ -388,19 +417,19 @@ async function open(options: OpenOptions = {}) {
 /** Open the step 2 page and wait for the job type rows. */
 async function openLoaded(options: OpenOptions = {}) {
   const page = await open(options);
-  await vi.waitFor(() => expect(rows().length).toBeGreaterThanOrEqual(LIVE.length));
+  await waitFor(() => expect(rows().length).toBeGreaterThanOrEqual(LIVE.length));
   return page;
 }
 
 /** Open the step 2 page and wait for the saved percents in the boxes ("Rekey" at 40%). */
 async function openWithShares(options: OpenOptions = {}) {
   const page = await openLoaded(options);
-  await vi.waitFor(() => expect(shareBox(1)?.value).toBe("40%"));
+  await waitFor(() => expect(shareBox(1)?.value).toBe("40%"));
   return page;
 }
 
 const atStep3 = (page: { pathname: () => string }) =>
-  vi.waitFor(() => expect(page.pathname()).toBe("/setup/invite"));
+  waitFor(() => expect(page.pathname()).toBe("/setup/invite"));
 
 const sentPercents = (page: { sets: () => { path: string; body: Record<string, unknown> }[] }) =>
   page.sets().map(({ path, body }) => ({ path, body }));
@@ -417,7 +446,7 @@ describe("column and read (B300)", () => {
     );
 
     expect(headers()).toContain(HEADER);
-    await vi.waitFor(() => expect(mainWords()).toContain(INFO));
+    await waitFor(() => expect(mainWords()).toContain(INFO));
     expect(info).toBeDefined();
     expect(table?.contains(info ?? null)).toBe(false);
     expect(
@@ -428,7 +457,7 @@ describe("column and read (B300)", () => {
   it('Given `listJobTypePercents` answers 40 for "Rekey" and null for the others, when the page shows, then the "Rekey" box holds `40%` with a Clear link, and the other boxes are empty with the placeholder "Tech\'s own" and no Clear', async () => {
     await openLoaded();
 
-    await vi.waitFor(() => expect(shareBox(1)?.value).toBe("40%"));
+    await waitFor(() => expect(shareBox(1)?.value).toBe("40%"));
 
     expect(clearOf(1)).toBeDefined();
     for (const row of [0, 2]) {
@@ -441,7 +470,7 @@ describe("column and read (B300)", () => {
   it("Given the page shows, then `GET /v1/job-types/percents` and `GET /v1/businesses/{businessId}/split` are asked with the page's business id", async () => {
     const page = await openLoaded();
 
-    await vi.waitFor(() => expect(page.splitReads()).toHaveLength(1));
+    await waitFor(() => expect(page.splitReads()).toHaveLength(1));
 
     expect(page.percentReads().map((call) => call.query)).toEqual([{ businessId: A }]);
     expect(page.splitReads().map((call) => call.path)).toEqual([`/v1/businesses/${A}/split`]);
@@ -450,19 +479,19 @@ describe("column and read (B300)", () => {
   it("Given the percents read fails, when the page shows, then the error state with a retry shows, and retry asks job types and percents again", async () => {
     const page = await open({ answers: { percents: [{ status: 503, code: "database_busy" }] } });
 
-    await vi.waitFor(() => expect(button("Try again")).toBeDefined());
+    await waitFor(() => expect(button("Try again")).toBeDefined());
     expect(rows()).toHaveLength(0);
     await press(button("Try again"), "Try again");
 
-    await vi.waitFor(() => expect(page.percentReads()).toHaveLength(2));
+    await waitFor(() => expect(page.percentReads()).toHaveLength(2));
     expect(page.lists()).toHaveLength(2);
   });
 
   it("Given the split read fails, when the page shows, then the info line shows without the default percent and the table still shows", async () => {
     const page = await open({ answers: { split: { status: 503, code: "database_busy" } } });
 
-    await vi.waitFor(() => expect(page.splitReads()).toHaveLength(1));
-    await vi.waitFor(() => expect(mainWords()).toContain("Tech share is optional."));
+    await waitFor(() => expect(page.splitReads()).toHaveLength(1));
+    await waitFor(() => expect(mainWords()).toContain("Tech share is optional."));
 
     expect(rows()).toHaveLength(LIVE.length);
     expect(headers()).toContain(HEADER);
@@ -629,8 +658,8 @@ describe("continue (B300)", () => {
 
     await pressContinue();
 
-    await vi.waitFor(() => expect(page.sets()).toHaveLength(1));
-    await vi.waitFor(() => expect(rowLine(0)).toContain(PERCENT_LINE));
+    await waitFor(() => expect(page.sets()).toHaveLength(1));
+    await waitFor(() => expect(rowLine(0)).toContain(PERCENT_LINE));
     expect(page.pathname()).toBe(PATH);
   });
 
@@ -650,7 +679,7 @@ describe("continue (B300)", () => {
 
       await pressContinue();
 
-      await vi.waitFor(() => expect(pageLines()).toMatch(RETRY));
+      await waitFor(() => expect(pageLines()).toMatch(RETRY));
       expect(page.sets().length).toBeGreaterThan(0);
       expect(page.pathname()).toBe(PATH);
       expect(values()).toEqual(typed);
@@ -666,7 +695,7 @@ describe("continue (B300)", () => {
     await fillShare(0, "45");
     await fillShare(2, "20");
     await pressContinue();
-    await vi.waitFor(() => expect(pageLines()).toMatch(RETRY));
+    await waitFor(() => expect(pageLines()).toMatch(RETRY));
 
     await pressContinue();
 

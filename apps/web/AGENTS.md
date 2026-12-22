@@ -54,17 +54,23 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
-- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom; toolbar with New job and the bell; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
+- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); toolbar with New job and the bell; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
   the drawer: name and main phone (editable), address (read only, one line), the Google review
   link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
   per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
   changed fields. Logic in `business-details.ts`, state in `hooks/`
-- `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
-  Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
-  each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
-  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks.
+- `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
+  business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
+  plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job
+  change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every 4 s (60 s
+  while live) while the tab is visible. `dashboard.ts` decides states, `today.ts` says every row in
+  words; the API orders the rows, never sort them here. Buttons of Needs you: Assign opens the
+  calendar's `AssignJob` on Today (`hooks/use-assigning.ts`), Review and Settle up are links
+  (`/jobs`, `moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
+  same business. A failed schedule is said in its card only; a held one that can't reload shows
+  the page's "Couldn't refresh" banner.
   New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
   `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
   "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`)
@@ -78,7 +84,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   only with `job.assign`): techs from `/v1/jobs/{id}/free-techs`, a dashed preview in the Day
   grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
   `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
-  `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`
+  `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
+  drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
 - `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
   debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
@@ -162,7 +169,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   amount, the API's split (`previewJobCorrection`), then `correctJobAmount` with the tech's note
   as reason (cut to 300, no note: the chip words), one key per ask and amount; success reads
   `moneyKey` and `["jobs"]` again. Logic in `accept.ts`, state in `hooks/use-accept.ts`. Word-free balance logic
-  (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
+  (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone.
+  `/money?settle=<techId>` opens that tech's confirm step and `?questions=open` the questions drawer
+  (B346, `url.ts`, `hooks/use-url-drawer.ts`), once per URL, after a read of this visit
+  has ended (`readEnded`: `!isFetching` is also true while a read is paused), sending nothing;
+  `&business=<id>` of another business, or not an id, opens nothing;
+  closing drops them
 - `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
   `212:10536`), opened by the toolbar's New job button (`AppShell` mounts it only while open) in
   the first business with `job.create`. Cards: Customer (Name + Phone with lookup under

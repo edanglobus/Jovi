@@ -1,5 +1,5 @@
 import type { Calendar } from "@jovi/shared";
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import { buttonStyle } from "../../ui";
 
 /** "All techs" or one tech's week. A native select styled as the design's button. */
@@ -23,7 +23,7 @@ export function TechFilter({
       <option value="">{t("calendar.allTechs")}</option>
       {techs.map((tech) => (
         <option key={tech.id} value={tech.id}>
-          {tech.name}
+          {personName(tech.name)}
         </option>
       ))}
     </select>

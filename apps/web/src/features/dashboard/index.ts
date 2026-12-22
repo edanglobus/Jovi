@@ -1,2 +1,2 @@
-// Dashboard feature: the owner's today board on the web (B100).
-export { DashboardPage, DashboardPanel } from "./pages/dashboard-page";
+// Dashboard feature: the owner's Today on the web (B100, v4 B346).
+export { DashboardPage } from "./pages/dashboard-page";

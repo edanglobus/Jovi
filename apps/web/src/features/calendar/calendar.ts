@@ -14,7 +14,7 @@ import {
   placeBlock,
   weekStart,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { type PageState, pageState, type QueryView } from "../ui";
 
 export {
@@ -42,7 +42,11 @@ export function dayColumns(calendar: Calendar): DayColumn[] {
   const of = (techId: string | null) => calendar.jobs.filter((job) => job.techId === techId);
   return [
     { techId: null, name: t("calendar.unassigned"), jobs: of(null) },
-    ...calendar.techs.map((tech) => ({ techId: tech.id, name: tech.name, jobs: of(tech.id) })),
+    ...calendar.techs.map((tech) => ({
+      techId: tech.id,
+      name: personName(tech.name),
+      jobs: of(tech.id),
+    })),
   ];
 }
 
@@ -140,7 +144,7 @@ export function weekBlockLine(calendar: Calendar, job: CalendarJob): string {
   const tech = calendar.techs.find((one) => one.id === job.techId);
   const { startMinute } = placeBlock(job, startDay(calendar, job), calendar.timeZone);
   return t("calendar.blockLine", {
-    who: tech?.name ?? t("calendar.unassigned"),
+    who: tech ? personName(tech.name) : t("calendar.unassigned"),
     time: shortTime(startMinute),
   });
 }

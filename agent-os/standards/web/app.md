@@ -56,7 +56,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Shell** (B99): owner pages hang on the pathless `shell` layout route (`routes/shell.tsx`,
   `AppShell` = `WebSidebar` + content); `/log-in` stays outside it, unknown URLs hit the `$`
   route (`NotFoundPage`). Sidebar sections are one list, `NAV_SECTIONS` in
-  `features/shell/nav.ts`, shown by action (display only). A new section page swaps one
+  `features/shell/nav.ts`, shown by action (display only). Log out sits in the user footer's menu
+  (B393). Under 900 px (`useNarrowWindow`) the sidebar starts collapsed (B402): check a new toolbar
+  or sidebar control at 390 px too. A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to its page
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
@@ -79,5 +81,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`.
   A test that opens the real router imports `router` at the top of the file too: its first load
   is slow and must not count in the first test's 5 s (B362)
+  A timed-out test runs on: don't let it overlap the next one inside React's `act`, or every later
+  test fails (`step()` in `features/setup/job-type-tech-share.dom.test.tsx`, B409)
   To test a limit, start next to it: each press draws the page again, and CI is about 5 times
   slower than a laptop
