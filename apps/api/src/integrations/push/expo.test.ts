@@ -9,6 +9,7 @@ import { createPushSender, type PushMessage, PushSendFailed } from "./index";
 const ACCESS_TOKEN = "expo-access-token-0123456789";
 const PHONE = "ExponentPushToken[phone-aaaaaaaa]";
 const TABLET = "ExpoPushToken[tablet-bbbbbbbb]";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const NOTIFICATION = "0193b6a0-7c00-7000-8000-0000000000d1";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -24,6 +25,7 @@ const config = () =>
 
 const message = (changes: Partial<PushMessage> = {}): PushMessage => ({
   userId: ANN,
+  businessId: BUSINESS,
   notificationId: NOTIFICATION,
   category: "job_offer",
   jobId: JOB,
@@ -103,7 +105,7 @@ describe("Expo push sender", () => {
     expect(calls).toEqual([]);
   });
 
-  it("Given a push with text, when it is sent, then each message has that title and body, sound default and data with notificationId, category and jobId", async () => {
+  it("Given a push with text, when it is sent, then each message has that title and body, sound default and data with notificationId, category, jobId, businessId and userId (B361)", async () => {
     const { sender, sentMessages } = setup();
 
     await sender.send(message());
@@ -114,7 +116,13 @@ describe("Expo push sender", () => {
         title: "New job offer",
         body: "Lockout · Brooklyn",
         sound: "default",
-        data: { notificationId: NOTIFICATION, category: "job_offer", jobId: JOB },
+      });
+      expect(sent.data).toEqual({
+        notificationId: NOTIFICATION,
+        category: "job_offer",
+        jobId: JOB,
+        businessId: BUSINESS,
+        userId: ANN,
       });
     }
   });
@@ -385,6 +393,50 @@ describe("Expo push sender keeps tickets", () => {
       expect(kept).toEqual(expected);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361), "The push (API)".
+describe("offer push buttons payload", () => {
+  const others = notificationCategories.filter((category) => category !== "job_offer");
+
+  it("Given a `job_offer` push, when it is sent, then each message has `categoryId` `job_offer`", async () => {
+    const { sender, sentMessages } = setup();
+
+    await sender.send(message());
+
+    expect(sentMessages().map((sent) => sent.categoryId)).toEqual(["job_offer", "job_offer"]);
+  });
+
+  it("Given a push of any other category, when it is sent, then it has no `categoryId`", async () => {
+    const { sender, sentMessages } = setup({ tokens: [PHONE] });
+
+    await sender.send(message());
+    for (const category of others) await sender.send(message({ category }));
+
+    // The offer first: without it this would also hold when no push has a categoryId.
+    expect(sentMessages(0)[0]).toHaveProperty("categoryId");
+    for (const [i] of others.entries()) {
+      expect(sentMessages(i + 1)[0]).not.toHaveProperty("categoryId");
+    }
+  });
+
+  it("Given any push, when it is sent, then `data` has `notificationId`, `category`, `jobId`, `businessId` and `userId`, and nothing else", async () => {
+    const { sender, sentMessages } = setup({ tokens: [PHONE] });
+
+    for (const category of notificationCategories) await sender.send(message({ category }));
+    await sender.send(message({ category: "evening_summary", jobId: null }));
+
+    const ids = { notificationId: NOTIFICATION, businessId: BUSINESS, userId: ANN };
+    const data = notificationCategories.map((_, i) => sentMessages(i)[0]?.data);
+    expect(data).toEqual(
+      notificationCategories.map((category) => ({ ...ids, category, jobId: JOB })),
+    );
+    expect(sentMessages(notificationCategories.length)[0]?.data).toEqual({
+      ...ids,
+      category: "evening_summary",
+      jobId: null,
+    });
+  });
 });
 
 describe("push channels", () => {

@@ -130,14 +130,18 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
 
   mountRoute(app, acceptOfferRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
-    const result = await deps.acceptOffer(caller.userId, body.businessId, params.jobId);
+    const result = await notMemberIsNotFound(() =>
+      deps.acceptOffer(caller.userId, body.businessId, params.jobId),
+    );
     if (!result.ok) throw toHttpError(result.error);
     return result.value;
   });
 
   mountRoute(app, declineOfferRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
-    const result = await deps.declineOffer(caller.userId, body.businessId, params.jobId);
+    const result = await notMemberIsNotFound(() =>
+      deps.declineOffer(caller.userId, body.businessId, params.jobId),
+    );
     if (!result.ok) throw toHttpError(result.error);
   });
 

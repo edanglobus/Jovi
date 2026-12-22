@@ -427,8 +427,22 @@ describe("sending job offers", () => {
 
     expect(response.status).toBe(201);
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: row(1).id, category: "job_offer", jobId: JOB, text },
-      { userId: DAN, notificationId: row(2).id, category: "job_offer", jobId: JOB, text },
+      {
+        userId: ANN,
+        businessId: BUSINESS,
+        notificationId: row(1).id,
+        category: "job_offer",
+        jobId: JOB,
+        text,
+      },
+      {
+        userId: DAN,
+        businessId: BUSINESS,
+        notificationId: row(2).id,
+        category: "job_offer",
+        jobId: JOB,
+        text,
+      },
     ]);
     const notify = db.calls.find((c) => c.text.includes("messaging.notify_offers"));
     expect(notify).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB] });
@@ -545,7 +559,14 @@ describe("sending job offers in quiet hours (B75)", () => {
 
     expect(response.status).toBe(201);
     expect(push.sent).toEqual([
-      { userId: DAN, notificationId: awake.id, category: "job_offer", jobId: JOB, text },
+      {
+        userId: DAN,
+        businessId: BUSINESS,
+        notificationId: awake.id,
+        category: "job_offer",
+        jobId: JOB,
+        text,
+      },
     ]);
     // notify_offers saves a center row for every picked tech; push false only skips the push.
     const saves = db.calls.filter((c) => c.text.includes("messaging.notify_offers"));

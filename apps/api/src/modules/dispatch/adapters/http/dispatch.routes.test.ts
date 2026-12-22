@@ -87,6 +87,8 @@ function assignAnswer(params: Params) {
 }
 
 function acceptAnswer(params: Params) {
+  // As dispatch.my_offer raises for a tech who may no longer accept in the business.
+  if (params[1] === REFUSED_JOB) throw dbRefused();
   if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
   if (caller(params) === DAN) return { outcome: "taken" };
   const customer = { name: "Carla", phone: "+15551112222" };
@@ -100,7 +102,10 @@ const answers: Record<string, (params: Params) => unknown> = {
   offer_view: (params) =>
     params[1] === NO_OFFER_JOB ? { outcome: "not_found" } : { outcome: "found", offer: offerView },
   accept_offer: acceptAnswer,
-  decline_offer: (params) => ({ outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" }),
+  decline_offer: (params) => {
+    if (params[1] === REFUSED_JOB) throw dbRefused();
+    return { outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" };
+  },
   // B115: Ann holds JOB; NO_OFFER_JOB is not hers; NOBODY_JOB is arrived.
   hand_back: (params) => {
     if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
@@ -355,6 +360,28 @@ describe("the tech's offer", () => {
     expect(first.status).toBe(204);
     expect(again.status).toBe(409);
     expect((await errorOf(again)).code).toBe("offer_answered");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361)
+describe("answers from the offer push", () => {
+  it("Given a tech who was disabled or removed, when they press Accept, then the API answers 404", async () => {
+    const { call } = setup();
+
+    // The token still names the business; the database reads the membership live and refuses.
+    const response = await call("POST", `/v1/jobs/${REFUSED_JOB}/accept`, "ann", inBusiness);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("Given a tech who was disabled or removed, when they press Can't, then the API answers 404", async () => {
+    const { call } = setup();
+
+    const response = await call("POST", `/v1/jobs/${REFUSED_JOB}/decline`, "ann", inBusiness);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
   });
 });
 
