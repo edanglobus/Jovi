@@ -101,8 +101,9 @@ These are hard requirements, each becomes an acceptance line:
   remover deletes there only the PDF of an invoice whose customer was erased, at exactly that path.
   People read a PDF with a link signed with their own token, checked by Storage RLS
 - **Invoice PDF for the fourth use (B454, approved by Edan on 2026-12-22, recorded on #714):** the
-  logo reader may also be used while the `documents.email_invoice` queue handler makes the invoice
-  PDF. No new key and no wider access: read-only, `logos` only, the business's own current logo.
+  logo reader may also be used while the documents module's `documents.email_invoice` queue handler
+  makes the invoice PDF. This is the only addition to the "only to the `/logo/{token}` route" rule
+  above; no other queue or request-path code gets it. No new key and no wider access: read-only, `logos` only, the business's own current logo.
   With no logo, or when it can't be read, the PDF shows the business name
 - Same answer and same work for known and unknown phone, email or username (B37, B42)
 - Hosted project: Auth signup off, anonymous off, phone and email providers off; a smoke test
