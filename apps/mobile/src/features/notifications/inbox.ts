@@ -2,6 +2,7 @@
 // The API decides who gets what; this only shows it. Spec: agent-os/specs/2026-12-14-2140-notification-center
 import {
   ApiFailure,
+  businessClock,
   type Cents,
   DEFAULT_LOCALE,
   EXPORT_KEEP_DAYS,
@@ -31,8 +32,7 @@ export interface InboxRow {
 }
 
 // "2026-12-14" for a time, as the phone's zone sees it.
-const dayOf = (at: Date, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone }).format(at);
+const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
 
 function dayBefore(day: string): string {
   const at = new Date(`${day}T12:00:00Z`);

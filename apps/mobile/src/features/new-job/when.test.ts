@@ -23,6 +23,15 @@ describe("business time picks", () => {
     expect(text).toContain("PST");
   });
 
+  it('Given a zone with no short name ("GMT+2"), when the picked time is shown, then the whole name shows', () => {
+    const text = whenRowText("2026-12-15T17:00:00.000Z", {
+      businessTimeZone: "Asia/Jerusalem",
+      deviceTimeZone: "America/New_York",
+    });
+
+    expect(text).toMatch(/7:00.* GMT\+2$/);
+  });
+
   it("Given the phone is in the business zone, when the row shows the pick, then no zone name is added", () => {
     const text = whenRowText("2026-12-15T17:00:00.000Z", {
       businessTimeZone: "America/New_York",
