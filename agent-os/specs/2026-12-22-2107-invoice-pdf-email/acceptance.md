@@ -18,7 +18,7 @@ business's name), F6, 8 and 8.6; roadmap V0 "Release basics"; Edan on #667 (2026
 - [x] Given names in Spanish, Polish, Vietnamese, Greek and Russian, when the PDF is built, then nothing is missing and the text can be read back from it
 - [x] Given a name in Hebrew, Arabic or Chinese or an emoji, when the PDF is built, then each such character is "?", missing counts them, and the log holds the count and never the text
 - [x] Given 50 lines of 200 letters and a note of 1000, when the PDF is built, then it has more than one page, every line and the total are in it, and it is under 1 MB
-- [x] Given a document that gives a file over 1 MB, when it is built, then the writer throws and nothing is saved
+- [x] Given a document that gives a file over 1 MB, when it is built, then the writer throws and nothing is saved; a file of exactly 1 MB is built
 - [x] Given the built API in a folder with only dist, when it starts, then /health answers and the PDF writer can build a file
 - [x] Given a font file is missing, when the server starts, then it fails at start
 
