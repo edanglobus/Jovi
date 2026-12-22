@@ -4,7 +4,7 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { encodeCursor } from "../../../../platform/cursor";
+import { encodeCursor, encodeCursorValue } from "../../../../platform/cursor";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -52,10 +52,15 @@ function setup() {
   return { table, db };
 }
 
+const START = "2026-12-14T19:00:00.123456+00:00";
+const forged = (moment: string, start: string) => encodeCursorValue([moment, 3, 0, start, JOB]);
+
 describe("POST /v1/jobs-table/search", () => {
   it.each([
     ["not ours", "not-ours"],
     ["JSON of another shape", Buffer.from('{"at":1}').toString("base64url")],
+    ["moment in year 0000", forged("0000-01-01T00:00:00Z", START)],
+    ["start with offset +23:59", forged(START, "2026-12-14T19:00:00+23:59")],
     ["one from searchJobs", encodeCursor("2026-12-14T19:00:00.123456+00:00", JOB)],
   ])(
     "Given a broken cursor, or one from `searchJobs` (%s), then the answer is 400 `validation_failed`",

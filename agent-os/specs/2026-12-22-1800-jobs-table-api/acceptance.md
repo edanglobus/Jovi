@@ -18,6 +18,7 @@ Sources: [UI] `specs/2026-12-22-0100-ui-shift-v4/shape.md` "Jobs table" and
 - [x] Given an arrived job that started before today, then `needsYou` is `not_closed`; one that started today is null
 - [x] Given a job on the way for less than 60 minutes that started before today, then `needsYou` is `not_closed`
 - [x] Given an accepted job from yesterday, then it is listed once, as `late`
+- [x] Given an accepted job from 23:50, when it is read at 00:02, then `needsYou` is null; at 00:05 it is `late`
 - [x] Given a done or canceled job, then `needsYou` is null
 - [x] Given 23:30 yesterday and 00:30 today in the business time zone, on the same UTC day, then only the first counts as an earlier day
 
@@ -57,6 +58,7 @@ Sources: [UI] `specs/2026-12-22-0100-ui-shift-v4/shape.md` "Jobs table" and
 - [x] Given a list longer than the limit, when every page is read by its cursor, then each job shows once and in order, also when two jobs start at the same moment
 - [x] Given a job that turns 15 minutes late after page one, when page two is read, then it stays in its first place and is not listed twice
 - [x] Given a broken cursor, or one from `searchJobs`, then the answer is 400 `validation_failed`
+- [x] Given a forged cursor with year 0000 or offset +23:59, here or in `searchJobs`, then the answer is 400 `validation_failed`
 - [x] Given no `businessId`, then the answer is 400 `validation_failed`
 
 ## Permissions
@@ -64,6 +66,7 @@ Sources: [UI] `specs/2026-12-22-0100-ui-shift-v4/shape.md` "Jobs table" and
 - [x] Given a tech without `job.view_all`, when they read the table, then the answer is 403 `permission_denied` and nothing about any job, their own too
 - [x] Given an owner of business A, when they ask for business B, then the answer is 404 `not_found`
 - [x] Given a person who owns A and is a tech in B, when they ask for B, then the answer is 403; asking for A never shows or counts a job of B
+- [x] Given a cursor from business A, when the owner of B uses it for B, then only jobs of B are listed and counted
 - [x] Given a caller who lost `job.view_all` after the token was issued, when they read the table, then the database refuses and the answer is 403
 - [x] Given `job.view_all` without `customer.view`, then on other people's jobs `customerName` and `address` are null and a search by customer name, phone, address or notes finds nothing
 - [x] Given `job.view_all` without `team.manage`, then `techPhone` is null

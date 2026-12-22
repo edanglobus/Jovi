@@ -733,8 +733,9 @@ describe("Jobs table: filters and pages", () => {
     const shop = await newShop();
     const { id: tech } = await newTech(shop, "Mike");
     const first = await addJob(shop, { status: "done", start: local(0, 1), tech });
-    // Both turn late 6 seconds from now: one is on page one, one is on page two.
-    const turnsLate = Date.now() + 6000;
+    // Both turn late 15 seconds from now, time enough for a slow runner to read page one before:
+    // one is on page one, one is on page two.
+    const turnsLate = Date.now() + 15_000;
     const start = turnsLate - 15 * MINUTE;
     const shown = await addJob(shop, { status: "accepted", start: new Date(start), tech });
     const next = await addJob(shop, { status: "accepted", start: new Date(start + 1), tech });
@@ -750,7 +751,7 @@ describe("Jobs table: filters and pages", () => {
     expect(ids(two)).toEqual([next, last]);
     // The control: a new page one does put both in Needs you.
     expect(ids(fresh)).toEqual([shown, next, first, last]);
-  });
+  }, 60_000);
 });
 
 describe("Jobs table: permissions", () => {
@@ -774,6 +775,20 @@ describe("Jobs table: permissions", () => {
       needsYouJobs: 1,
       allJobs: 1,
     });
+  });
+
+  it("Given a cursor from business A, when the owner of B uses it for B, then only jobs of B are listed and counted", async () => {
+    const a = await newShop();
+    const b = await newShop();
+    for (const hour of [8, 9, 10]) await addJob(a, { status: "new", start: local(1, hour) });
+    const own = await addJob(b, { status: "new", start: local(1, 11) });
+    const cursor = (await readTable(a, { limit: 1 })).nextCursor;
+    expect(cursor).not.toBeNull();
+
+    const page = await readTable(b, { cursor });
+
+    expect(ids(page)).toEqual([own]);
+    expect(page).toMatchObject({ totals: { jobs: 1 }, needsYouJobs: 1, allJobs: 1 });
   });
 
   it("Given a caller who lost `job.view_all` after the token was issued, when they read the table, then the database refuses and the answer is 403", async () => {

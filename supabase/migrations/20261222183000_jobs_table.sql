@@ -21,7 +21,8 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- Why a job needs the owner at the moment `at`, or null: the first reason that fits, in the order
--- of needsYouReasons (@jovi/shared). `day_start` is midnight today in the business time zone.
+-- of needsYouReasons (@jovi/shared). `day_start` is midnight today in the business time zone. An
+-- accepted job is never not_closed: it turns late.
 create function jobs.needs_you(
   status text, start timestamptz, status_changed_at timestamptz, at timestamptz,
   day_start timestamptz
@@ -31,7 +32,7 @@ language sql stable set search_path = '' as $$
     when jobs.late_since(needs_you.status, needs_you.start, needs_you.status_changed_at,
                          needs_you.at) is not null then 'late'
     when needs_you.status in ('new', 'offered') then 'no_tech'
-    when needs_you.status in ('accepted', 'on_the_way', 'arrived')
+    when needs_you.status in ('on_the_way', 'arrived')
          and needs_you.start < needs_you.day_start then 'not_closed'
   end
 $$;
@@ -260,10 +261,11 @@ begin
   day_start := today::timestamp at time zone zone;
 
   with found as materialized (
-    -- Every status: needs_you_jobs counts them all.
+    -- Every status: needs_you_jobs counts them all. Closed jobs, most rows, skip the slow call.
     select m.job, m.start, m.contact, (m.start at time zone zone)::date as day,
-           jobs.needs_you((m.job).status, m.start, (m.job).status_changed_at, moment, day_start)
-             as reason,
+           case when (m.job).status not in ('done', 'canceled')
+             then jobs.needs_you((m.job).status, m.start, (m.job).status_changed_at, moment,
+                                 day_start) end as reason,
            case (m.job).status when 'done' then coalesce((m.job).amount_cents, 0)
                                when 'canceled' then 0
                                else coalesce((m.job).quoted_price_cents, 0) end as cents

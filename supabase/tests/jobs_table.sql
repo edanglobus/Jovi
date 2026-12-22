@@ -2,14 +2,9 @@
 -- Spec: agent-os/specs/2026-12-22-1800-jobs-table-api
 -- Rows, groups, totals, pages, permissions and index use run through the real route in
 -- apps/api/src/modules/jobs/adapters/http/jobs-table.routes.db.test.ts.
--- Names the builder must match (shape.md "The rules"):
---   jobs.late_since(status text, start timestamptz, status_changed_at timestamptz, at timestamptz)
---   jobs.needs_you(status text, start timestamptz, status_changed_at timestamptz, at timestamptz,
---                  day_start timestamptz)
---   identity.member_phone(business uuid, person uuid), jobs.jobs_table(...)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 -- The moment is noon on 2031-03-05 in Chicago; that day began at 06:00Z.
 -- Times are minutes before the moment. Answers 'start', 'changed' or 'null'.
@@ -28,10 +23,9 @@ exception when undefined_function then
   return 'missing: ' || sqlerrm;
 end
 $$;
-create function pg_temp.needs(status text, start timestamptz, changed_ago integer default 5)
+create function pg_temp.needs(status text, start timestamptz, changed_ago integer default 5,
+                              at timestamptz default '2031-03-05 18:00Z')
 returns text language plpgsql as $$
-declare
-  at timestamptz := '2031-03-05 18:00Z';
 begin
   return coalesce(jobs.needs_you(status, start, at - make_interval(mins => changed_ago), at,
                                  '2031-03-05 06:00Z'::timestamptz), 'null');
@@ -120,6 +114,12 @@ select is(
   'Given an accepted job from yesterday, then needsYou is late, not not_closed'
 );
 select is(
+  pg_temp.needs('accepted', '2031-03-05 05:50Z', 200, '2031-03-05 06:02Z') || ','
+    || pg_temp.needs('accepted', '2031-03-05 05:50Z', 200, '2031-03-05 06:05Z'),
+  'null,late',
+  'Given an accepted job from 23:50, when it is read at 00:02, then needsYou is null; at 00:05 it is late'
+);
+select is(
   (select string_agg(pg_temp.needs(s, start, 300), ',')
      from unnest(array['done', 'canceled']) s,
           unnest(array['2031-03-04 18:00Z', '2031-03-05 16:00Z']::timestamptz[]) start),
@@ -127,7 +127,7 @@ select is(
   'Given a done or canceled job, then needsYou is null'
 );
 
--- Who may call what. By name, so the arguments of jobs.jobs_table stay the builder's choice.
+-- Who may call what. By name, so a new argument needs no change here.
 create function pg_temp.callers(fn text) returns text language sql as $$
   select case when count(p.oid) = 0 then 'missing'
               else coalesce(string_agg(distinct r, ',' order by r)
@@ -141,9 +141,10 @@ select is(
   'Given a signed-in person at the database, when they call jobs.jobs_table, then it is refused (only jovi_api may)'
 );
 select is(
-  pg_temp.callers('jobs.late_since') || ',' || pg_temp.callers('jobs.needs_you') || ',' || pg_temp.callers('identity.member_phone'),
-  'none,none,none',
-  'Given jovi_api or a signed-in person, when they call jobs.late_since, jobs.needs_you or identity.member_phone, then it is refused'
+  pg_temp.callers('jobs.late_since') || ',' || pg_temp.callers('jobs.needs_you') || ',' || pg_temp.callers('identity.member_phone')
+    || ',' || pg_temp.callers('jobs.list_row'),
+  'none,none,none,none',
+  'Given jovi_api or a signed-in person, when they call jobs.late_since, jobs.needs_you, identity.member_phone or jobs.list_row, then it is refused'
 );
 
 -- The shared filter function has no name in the spec: it is the jobs.* function that reads

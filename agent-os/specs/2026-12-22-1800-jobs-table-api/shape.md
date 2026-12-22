@@ -43,7 +43,7 @@ Pure functions in schema `jobs`, granted to no one, that take the moment as an a
 - `jobs.needs_you(status, start, status_changed_at, at, day_start)`: the first that fits
   1. `late`: `late_since` is not null
   2. `no_tech`: status `new` or `offered`
-  3. `not_closed`: `accepted`, `on_the_way` or `arrived`, and `start` is before `day_start`
+  3. `not_closed`: `on_the_way` or `arrived`, and `start` is before `day_start`
      (midnight today in the business time zone)
 
   Done and canceled give null. `start` is `jobs.job_start`, as in every list and the calendar.
@@ -56,7 +56,8 @@ Pure functions in schema `jobs`, granted to no one, that take the moment as an a
 - `groups` lists only the groups with a row on the page, each with its count over every page. A
   group cut by the page comes again on the next page with the same numbers
 - The cursor holds the last row's place in this order and the moment of page one, so a job does
-  not turn late between pages. It is opaque and checked like other cursors. It grants nothing: a
+  not turn late between pages. It is opaque and checked like other cursors
+  (times Postgres can't read are a 400). It grants nothing: a
   made-up one only moves the caller's own view
 
 ## Database
@@ -90,8 +91,10 @@ The customer's phone is never in the answer.
 ## Decisions (autopilot, small and reversible)
 
 - A new route, not new fields on `searchJobs`: other order, one business, and techs stay out
-- First reason wins, in the approved order. So a job from yesterday still accepted is `late`, and
-  `not_closed` is for jobs on the way or arrived
+- First reason wins, in the order late, no tech, not closed: the UX review's, shared with Today
+  (B375). The UI shift text and picture list no tech first; the later UX review wins
+- `not_closed` is only for jobs on the way or arrived. An accepted job from yesterday is `late`; one
+  from 23:50 read at 00:02 has no reason until it turns late at 00:05
 - `no_tech` is any open job with no tech, also one offered or planned for a later day
 - `techPhone` needs `team.manage`: the UX review changes nothing about who may see what
 - `quotedPriceCents` is null on done and canceled rows. A canceled job counts as a job and adds no

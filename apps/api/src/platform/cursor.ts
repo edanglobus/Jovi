@@ -2,7 +2,15 @@
 // The time stays the database's own text, so its microseconds survive the round trip.
 import { z } from "zod";
 
-const cursorShape = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
+/**
+ * A time inside a cursor. A forged one must not reach Postgres as a time it can't read (year 0000,
+ * an offset past 15:59) or answer a date outside four digits: both would be a 500.
+ */
+export const cursorTime = z.iso
+  .datetime({ offset: true })
+  .regex(/^(?!0|9999).*(Z|[+-](0\d|1[0-5]):\d\d)$/);
+
+const cursorShape = z.tuple([cursorTime, z.uuid()]);
 
 /** Any list's cursor: opaque text, checked against its shape when it comes back. */
 export const encodeCursorValue = (value: unknown) =>

@@ -2,15 +2,13 @@
 // Spec: agent-os/specs/2026-12-22-1800-jobs-table-api
 import { err, type JobsTablePage, type JobsTableSearch, ok, type Result } from "@jovi/shared";
 import { z } from "zod";
-import { decodeCursorValue, encodeCursorValue } from "../../../platform/cursor";
+import { cursorTime, decodeCursorValue, encodeCursorValue } from "../../../platform/cursor";
 import { filterValues } from "./filter-values";
 import type { JobsTableRepo } from "./ports";
 
-const time = z.iso.datetime({ offset: true });
-
 /** The last row shown and the moment of page one, so no job turns late between pages. */
 const cursorShape = z
-  .tuple([time, z.int().min(0).max(5), z.int32().min(0), time, z.uuid()])
+  .tuple([cursorTime, z.int().min(0).max(5), z.int32().min(0), cursorTime, z.uuid()])
   .transform(([moment, place, daysAgo, start, id]) => ({ moment, place, daysAgo, start, id }));
 
 export const searchJobsTable =
