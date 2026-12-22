@@ -186,13 +186,13 @@ interface OpenOptions {
 /** Opens the page on this tab. `logInAs`, `hold` and the rest drive it from outside. */
 async function openPage(options: OpenOptions = {}) {
   let person = ownerA;
-  let refuse = false;
+  let refuse: Owner | "all" | null = null;
   const holds: { owner: Owner; call: string; done: Promise<void> }[] = [];
   const calls: Call[] = [];
   const browser = stubBrowser({
     person: () => person,
     ...(options.tab ? { tab: options.tab } : {}),
-    webSession: { start: 200, logOut: options.logOutFails ? 503 : 204 },
+    webSession: { start: 200, refresh: 200, logOut: options.logOutFails ? 503 : 204 },
     ...(options.refreshDies ? { supabaseRefresh: 400 } : {}),
   });
   const other = browser.fetch.getMockImplementation();
@@ -210,7 +210,7 @@ async function openPage(options: OpenOptions = {}) {
     const call = `${(init?.method ?? "GET").toUpperCase()} ${new URL(url).pathname}`;
     calls.push({ owner, call });
     // Answered as it is when asked: a held answer is still the asker's.
-    const refused = refuse;
+    const refused = refuse === "all" || refuse === owner;
     await holds.find((one) => one.owner === owner && one.call === call)?.done;
     if (refused) return json(401, { error: { code: "unauthorized", message: "Sign in" } });
     const [method = "", path = ""] = call.split(" ");
@@ -249,9 +249,13 @@ async function openPage(options: OpenOptions = {}) {
       holds.push({ owner, call, done });
       return () => release();
     },
-    /** From now on the API answers 401. */
-    refuseToken() {
-      refuse = true;
+    /** From now on the API answers 401, to everyone or to one owner. */
+    refuseToken(owner: Owner | "all" = "all") {
+      refuse = owner;
+    },
+    /** Another tab logged this owner in remembered: the shared cookie is theirs. */
+    cookieIs(owner: Owner) {
+      person = owner;
     },
     goTo: (path: string) => router.navigate({ to: path }),
   };
@@ -359,10 +363,10 @@ afterEach(() => {
 });
 
 describe("When the saved reads go", () => {
-  it("Given a signed-in owner with saved reads, when they press Log out, then no saved read is left", async () => {
+  it("Given a signed-in owner with saved reads, when `logOut()` runs (no button for them yet), then no saved read is left", async () => {
     const { auth } = await ownerAWithReads();
 
-    // What the Log out button runs.
+    // What a Log out button runs.
     await auth.logOut();
     await atLogIn();
 
@@ -411,6 +415,27 @@ describe("When the saved reads go", () => {
     await logInAs(ownerB);
     await shows(ownerB.login);
     await shows(ownerB.customer);
+
+    expect(states).not.toContain("signed_out");
+    expect(page()).not.toBe(before);
+    expect(savedReads()).not.toContain(ownerA.login);
+    expect(savedReads()).not.toContain(ownerA.customer);
+    expect(calls.at(-1)?.owner).toBe(ownerB);
+    expect(shownText()).not.toContain(ownerA.login);
+  });
+
+  it("Given owner A remembered with a page open, when B logged in remembered in another tab and A's call answers 401, then the page is mounted again and reads as B", async () => {
+    const { calls, cookieIs, goTo, refuseToken, sessionStore } = await ownerAWithReads({
+      stayLoggedIn: true,
+    });
+    const before = page();
+    const states: string[] = [];
+    sessionStore.subscribe(() => states.push(sessionStore.state().status));
+    cookieIs(ownerB);
+    refuseToken(ownerA);
+
+    await goTo("/jobs");
+    await shows(ownerB.login);
 
     expect(states).not.toContain("signed_out");
     expect(page()).not.toBe(before);

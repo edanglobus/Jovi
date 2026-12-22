@@ -14,8 +14,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
   committed `public/config.json` is for local `vite preview` only
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
-  the tab's token; a 401 for that token signs out; an OK answer that lands after the session ended is dropped as
-  `session_ended` (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
+  the tab's token; a 401 for that token signs out; an answer that lands after the session ended is dropped as
+  `session_ended`; a step of a write outside `getApi()` (a file PUT) checks `getWebAuth().sessionRun` itself (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
   a new one, clears New job drafts and mounts the page again

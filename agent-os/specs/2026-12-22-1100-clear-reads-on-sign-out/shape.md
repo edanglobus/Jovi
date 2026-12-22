@@ -20,14 +20,19 @@ no one. The idea is the phone's `followSignedInRun` (B359).
 
 | Way                                                 | What the session store sees    | Ends the run |
 | --------------------------------------------------- | ------------------------------ | ------------ |
-| Log out button                                      | person, then no one            | yes          |
+| `logOut()` (see below)                              | person, then no one            | yes          |
 | 401 for the current token (tab or remembered)       | person, then no one            | yes          |
 | Log out in another tab (supabase-js tells all tabs) | person, then no one            | yes          |
 | The auth client drops the session (refresh ended)   | person, then no one            | yes          |
-| Another person, no gap (log in in another tab)      | person A, then B               | yes          |
+| Another person, no gap (log in here or another tab) | person A, then B               | yes          |
+| Remembered: A's refresh answers B (see Design)      | person A, then B               | yes          |
 | Token refresh, or "signed in" again on tab focus    | same person                    | no           |
 | Page open, log in                                   | loading or no one, then person | no           |
 | Log out that failed (remembered session stays)      | same person                    | no           |
+
+**Signed-in owners have no Log out button on the web today.** Only the "use the phone app" page has
+one. The tests call `logOut()` from the auth door, which is what a button runs. The button is its
+own backlog row.
 
 ## Design
 
@@ -41,12 +46,21 @@ no one. The idea is the phone's `followSignedInRun` (B359).
   not enough either: a mounted observer keeps the client it was made with
 - `AuthGate` picks by the page on screen (the router's matches), not the address: the address is
   `/log-in` a moment before the page is, and the shell mounted again would read with the tab's token
-- `src/api.ts`: `getApi().call` notes the run before it sends. An OK answer that comes back in a
-  later run is dropped as a failure (`session_ended`), and the retry after a remembered refresh is
-  not sent in a later run. One place stops late cache writes, late file downloads and the next step
-  of a write in many steps (which would carry the new person's token). The write already sent stands
-- `supabase-auth-client.ts`: `renew` and `renewAfter401` keep a refresh answer only if a remembered
-  session is still there, as the timed refresh already does. Today a late one signs the person back in
+- `src/api.ts`: `getApi().call` notes the run before it sends. Any answer that comes back in a
+  later run, OK or not, is dropped as a failure (`session_ended`), and the retry after a remembered
+  refresh is not sent in a later run. Refusals too: an export's `export_too_large` sends a next
+  step. A call that still waits for its token when the run ends goes out with no token, so the API
+  refuses it. The write already sent stands
+- Writes in many steps: `getApi()` stops the next step when the step before it went through it. Two
+  steps do not, and check the run themselves: the logo's file PUT to Storage
+  (`use-business-logo.ts`) and the token refresh in the business setup (`refresher` in
+  `web-auth.ts` answers false). Create job and offer, setup job types, export and mark read were
+  checked: every step of theirs goes through `getApi()`
+- `supabase-auth-client.ts` (remembered): each log in and end is a new run there too, counted, not
+  the person's id. A refresh answer from an earlier run is dropped, "ended" as well, so it never signs
+  a person back in or ends their new session, and the next person never joins it. An answer for
+  someone else in the same run is kept: the cookie is theirs now, so the tab becomes theirs. Their
+  cookie is not ended
 - `features/new-job/draft-store.ts`: the draft holds a customer's name, phone and address. Key
   becomes `jovi.newJob.<userId>.<businessId>`, and `clearDrafts(storage)` removes every
   `jovi.newJob.` key on end (wired in `session-end.tsx`). Both are needed: a session that dies while
@@ -59,6 +73,7 @@ no one. The idea is the phone's `followSignedInRun` (B359).
 | ---------------------------------------------------- | ------------------------------------------- |
 | New job draft (`sessionStorage`)                     | Covered above                               |
 | Page state: open drawers, filters, typed forms       | Covered by the remount                      |
+| Logo upload in steps (start, PUT, finish)            | Covered: run check after the PUT            |
 | Export runs (mutation cache) and their late download | Covered: new client, dropped answer         |
 | Live jobs channel                                    | Closed by the dashboard's unmount           |
 | Setup hold (`setup-hold.ts`)                         | Released by the setup page's unmount        |

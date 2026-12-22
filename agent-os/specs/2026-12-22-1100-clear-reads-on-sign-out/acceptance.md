@@ -4,10 +4,12 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 
 ## When the saved reads go
 
-- [ ] Given a signed-in owner with saved reads, when they press Log out, then no saved read is left [B390, PS security]
+- [ ] Given a signed-in owner with saved reads, when `logOut()` runs (no button for them yet), then no saved read is left [B390, PS security]
 - [ ] Given a signed-in owner with saved reads, when the API answers 401 for their current token, then no saved read is left [B390]
 - [ ] Given a signed-in owner with saved reads, when the auth client reports no session (log out in another tab, a dead refresh), then no saved read is left [B390]
 - [ ] Given owner A with a page open, when the session becomes owner B's with no signed-out step between, then no saved read of A is left and the page is mounted again and reads as B [B390]
+- [ ] Given owner A remembered with a page open, when B logged in remembered in another tab and A's call answers 401, then the page is mounted again and reads as B [B390]
+- [ ] Given owner A remembered and B logged in remembered in another tab, when A's call answers 401 or the timed refresh runs, then the tab becomes B's with no signed-out step, B's cookie is kept and refreshes go on [B390]
 - [ ] Given owner A logged out, when owner B logs in on the same tab, then the sidebar never shows A's name or business, also before B's reads answer [B390]
 - [ ] Given a signed-in owner, when their token is refreshed or the same person is reported again, then the saved reads stay and the page is not mounted again [B390]
 - [ ] Given a remembered session, when log out fails on the server, then the person stays signed in and the saved reads stay [B390]
@@ -17,10 +19,15 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 
 - [ ] Given a read on its way, when the session ends before it answers, then the answer is not in the next person's saved reads [B390]
 - [ ] Given a write on its way that saves its answer (`setQueryData`), when the session ends before it answers, then nothing is saved for the next person [B390]
-- [ ] Given an API call on its way, when the session ends before an OK answer, then the call answers a `session_ended` failure, also when the same person logged in again [B390]
+- [ ] Given an API call on its way, when the session ends before an answer, OK or a refusal, then the call answers a `session_ended` failure, also when the same person logged in again [B390]
 - [ ] Given an export on its way, when the session ends before it answers, then no file is downloaded [B390]
 - [ ] Given a read that failed and waits to try again, when the session ends, then it is not sent again [B390]
 - [ ] Given a remembered session and a 401 whose refresh is on its way, when the session ends first, then the call is not sent again and the person is not signed back in [B390]
+- [ ] Given a call that waits for its token, when the session becomes owner B's first, then nothing is sent in B's name and the call answers a `session_ended` failure [B390]
+- [ ] Given a logo file on its way to Storage, when the session ends before it is stored, then the finish is not sent in the next person's name [B390]
+- [ ] Given a token refresh between two steps of a write (business setup), when the session becomes someone else's first, then the next step is not sent [B390]
+- [ ] Given owner A's refresh is on its way, when A logs out and B logs in remembered and refreshes, then B asks their own refresh and A's old answer changes nothing [B390]
+- [ ] Given owner A's refresh after a 401 is on its way, when A logs out and in again before it answers ended, then A's new session stays [B390]
 
 ## New job draft
 
@@ -34,7 +41,8 @@ Each line becomes one test with the same words. Sources in brackets, see `shape.
 
 ## Out of scope
 
-- What another tab's supabase-js events do to this tab's own token. Today they change who the tab
+- A Log out button for signed-in owners. Needs its own item
+- What another tab's supabase-js events do to this tab's own token (box off). Today they change who the tab
   shows, while its `sessionStorage` token stays the old one: a log out elsewhere comes back on
   reload, and a log in as B elsewhere shows B over reads sent as A. Needs its own item
 - The server side of log out, and log out on every device (B44)

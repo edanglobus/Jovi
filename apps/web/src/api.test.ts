@@ -225,6 +225,61 @@ describe("web API client when the session ends (B390)", () => {
     expect(result).toMatchObject({ ok: false, error: { code: "session_ended" } });
   });
 
+  it("Given a call that waits for its token, when the session becomes owner B's first, then nothing is sent in B's name and the call answers a `session_ended` failure", async () => {
+    let person = { userId: "user-a", businesses: OWNER };
+    const { apiCalls } = stubBrowser({ person: () => person });
+    const { api, auth } = await loadPage(CONFIGURED);
+    const { authClient, sessionStore } = auth.getWebAuth();
+    await sessionStore.start();
+    await authClient.verifyCode(PHONE, CODE);
+    await vi.waitFor(() => expect(sessionStore.state().status).toBe("signed_in"));
+    const readSession = authClient.getSession.bind(authClient);
+    vi.spyOn(authClient, "getSession").mockImplementationOnce(async () => {
+      person = { userId: "user-b", businesses: OWNER };
+      await authClient.verifyCode(PHONE, CODE);
+      await vi.waitFor(() =>
+        expect(sessionStore.state()).toMatchObject({ session: { userId: "user-b" } }),
+      );
+      return readSession();
+    });
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, error: { code: "session_ended" } });
+    expect(apiCalls().filter((headers) => headers.has("authorization"))).toEqual([]);
+  });
+
+  it("Given an API call on its way, when the session ends before a refusal, then the call answers a `session_ended` failure, so no next step is sent on that refusal", async () => {
+    let end: () => Promise<void> = async () => undefined;
+    const browser = stubBrowser({ apiStatus: 422, duringApiCall: () => end() });
+    const { api, auth } = await loadPage(CONFIGURED);
+    const { authClient, sessionStore } = auth.getWebAuth();
+    await sessionStore.start();
+    await authClient.verifyCode(PHONE, CODE);
+    await vi.waitFor(() => expect(sessionStore.state().status).toBe("signed_in"));
+    end = () => auth.logOut();
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(browser.apiCalls()).toHaveLength(1);
+    expect(result).toMatchObject({ ok: false, error: { code: "session_ended" } });
+  });
+
+  it("Given a token refresh between two steps of a write (business setup), when the session becomes someone else's first, then the refresh answers false, so the next step is not sent", async () => {
+    let person = { userId: "user-a", businesses: OWNER };
+    stubBrowser({ person: () => person, webSession: { start: 200, refresh: 200 } });
+    const { auth } = await loadPage(STAY_LOGGED_IN);
+    const { authClient, refresher, sessionStore } = auth.getWebAuth();
+    await authClient.verifyCode(PHONE, CODE, { remember: true });
+    await sessionStore.start();
+    person = { userId: "user-b", businesses: OWNER };
+
+    const refreshed = await refresher.refreshSession();
+
+    expect(sessionStore.state()).toMatchObject({ session: { userId: "user-b" } });
+    expect(refreshed).toBe(false);
+  });
+
   it("Given an API call on its way, when only the token of the same person is refreshed, then the call answers as it came", async () => {
     let refresh: () => Promise<void> = async () => undefined;
     const { api, auth, sessionStore } = await signedIn(() => refresh());

@@ -420,6 +420,125 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
     expect((await web.authClient.getSession())?.userId).toBe("user-b");
   });
 
+  /** Owner A remembered here. `person` is whose cookie it is; `hold` keeps the next refresh out. */
+  async function rememberedA(refresh: number | number[] = 200) {
+    let person = { userId: "user-a", businesses: OWNER };
+    const { fetch, webSessionCalls } = stubBrowser({
+      person: () => person,
+      webSession: { start: 200, refresh },
+    });
+    const answer = fetch.getMockImplementation();
+    let held: Promise<void> | null = null;
+    fetch.mockImplementation(async (input, init) => {
+      if (!answer) throw new Error("No fetch to fall back to");
+      const now = await answer(input, init);
+      const wait = held;
+      if (String(input).endsWith(`${WEB_SESSION_PATH}/refresh`) && wait) {
+        held = null;
+        await wait;
+      }
+      return now;
+    });
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    const told: (string | null)[] = [];
+    web.authClient.onSessionChange((session) => told.push(session?.userId ?? null));
+    const callsTo = (path: string) =>
+      webSessionCalls().filter((call) => call.path === `${WEB_SESSION_PATH}${path}`).length;
+    return {
+      ...web,
+      told,
+      refreshes: () => callsTo("/refresh"),
+      logOuts: () => callsTo("/log-out"),
+      cookieIs(userId: string) {
+        person = { userId, businesses: OWNER };
+      },
+      hold() {
+        let release: () => void = () => undefined;
+        held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return () => release();
+      },
+      logIn: () => web.authClient.verifyCode(PHONE, CODE, { remember: true }),
+      userNow: async () => (await web.authClient.getSession())?.userId,
+    };
+  }
+
+  it("Given owner A remembered and B logged in remembered in another tab, when A's call answers 401, then the tab becomes B's with no signed-out step, B's cookie is kept and refreshes go on", async () => {
+    fakeClock();
+    const tab = await rememberedA();
+    tab.told.length = 0;
+    tab.cookieIs("user-b");
+
+    await tab.remembered.renewAfter401();
+    const user = await tab.userNow();
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+
+    expect(user).toBe("user-b");
+    expect(tab.told).not.toContain(null);
+    expect(tab.logOuts()).toBe(0);
+    expect(tab.refreshes()).toBeGreaterThanOrEqual(3);
+  });
+
+  it("Given owner A remembered and B logged in remembered in another tab, when the timed refresh runs, then the tab becomes B's and refreshes go on", async () => {
+    fakeClock();
+    const tab = await rememberedA();
+    tab.told.length = 0;
+    tab.cookieIs("user-b");
+
+    await vi.advanceTimersByTimeAsync(HOUR);
+    const user = await tab.userNow();
+    const first = tab.refreshes();
+    await vi.advanceTimersByTimeAsync(HOUR);
+
+    expect(user).toBe("user-b");
+    expect(tab.told).not.toContain(null);
+    expect(first).toBe(1);
+    expect(tab.refreshes()).toBe(2);
+  });
+
+  it("Given owner A's refresh is on its way, when A logs out and B logs in remembered and refreshes, then B asks their own refresh and A's old answer changes nothing", async () => {
+    const tab = await rememberedA();
+    const release = tab.hold();
+    const old = tab.refresher.refreshSession();
+    await vi.waitFor(() => expect(tab.refreshes()).toBe(1));
+    await tab.authClient.signOut();
+    tab.cookieIs("user-b");
+    await tab.logIn();
+
+    const releaseB = tab.hold();
+    const ofB = tab.refresher.refreshSession();
+    await vi.waitFor(() => expect(tab.refreshes()).toBe(2));
+    release();
+    const oldKept = await old;
+    // A's old answer must not forget B's refresh: a second ask joins it.
+    const joined = tab.refresher.refreshSession();
+    releaseB();
+
+    expect(oldKept).toBe(false);
+    expect(await Promise.all([ofB, joined])).toEqual([true, true]);
+    expect(tab.refreshes()).toBe(2);
+    expect(await tab.userNow()).toBe("user-b");
+  });
+
+  it("Given owner A's refresh after a 401 is on its way, when A logs out and in again before it answers ended, then A's new session stays", async () => {
+    const tab = await rememberedA(422);
+    const release = tab.hold();
+    const old = tab.remembered.renewAfter401();
+    await vi.waitFor(() => expect(tab.refreshes()).toBe(1));
+    await tab.authClient.signOut();
+    await tab.logIn();
+    const logOutsBefore = tab.logOuts();
+
+    release();
+    const retry = await old;
+
+    expect(retry).toBe(false);
+    expect(await tab.userNow()).toBe("user-a");
+    expect(tab.logOuts()).toBe(logOutsBefore);
+  });
+
   it("Given no Supabase in config, when the setup refreshes, then it fails closed", async () => {
     const refreshed = await noSessionRefresher.refreshSession();
 

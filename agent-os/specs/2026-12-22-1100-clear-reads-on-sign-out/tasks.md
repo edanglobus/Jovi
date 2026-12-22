@@ -12,6 +12,8 @@ Spec approved by: Edan (backlog row B390 from the PR 640 review, product spec se
 - [x] 5. The run check in `api.ts` (green)
 - [x] 6. Draft key with the user id, `clearDrafts` on end (green)
 - [x] 7. Docs: `apps/web/AGENTS.md` and `standards/web/app.md` (per-person state goes with the run)
-- [ ] 8. `pnpm verify` green, retro done, PR ready
+- [x] 8. Review fixes: B's cookie in A's tab, runs instead of people for late refreshes, the token
+      wait, refusals, the logo PUT and the setup refresh (failing test first for each)
+- [x] 9. `pnpm verify` green, retro done, PR ready
 
 Standards: `web/app.md`, `testing/tdd.md`, `global/naming.md`.
