@@ -74,6 +74,8 @@ module "api" {
     WEB_STAY_LOGGED_IN = var.api.web_stay_logged_in
     # Public https base of the API: email unsubscribe links point here (B125).
     PUBLIC_API_URL = var.api.public_api_url
+    # Where help-screen feedback is emailed (B327). Required with resend.
+    SUPPORT_EMAIL = var.api.support_email
 
     # Leaked-password check for new passwords (B132): free, no key, every cloud env.
     LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"

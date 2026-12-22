@@ -41,6 +41,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)       |
 | analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                              |
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
+| support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                       |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`

@@ -348,6 +348,19 @@ begin
   end if;
 end
 $$;
+-- support.feedback (B327): one feedback per member, the owner's too, so each sees their own row.
+-- Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('support.feedback') is not null then
+    execute $q$insert into support.feedback (business_id, user_id, text, screen, app_version, device)
+               select m.business_id, m.user_id, 'Hard to find', 'me/help', '1.4.0', 'iPhone'
+                 from identity.memberships m
+                where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 -- messaging.evening_summaries (B294): one sent day per business; no role reads it, only
 -- definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -689,7 +702,9 @@ select is(
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
-        'platform.take_rate_limits_wait(text[],text[],integer[],integer[])'],
+        'platform.take_rate_limits_wait(text[],text[],integer[],integer[])',
+        'support.feedback_email(uuid)', 'support.send_feedback(uuid,text,text,text,text)',
+        'support.sender_is_member(uuid)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.enqueue(uuid,text,jsonb,timestamp with time zone)` and `platform.take_rate_limits_wait(text[],text[],integer[],integer[])` (`take_rate_limits` now wraps it as security invoker)'
 );
 
@@ -816,9 +831,10 @@ select is(
   (select array(select t from unnest(tables) t
                  where t not in ('analytics.monthly_goals', 'dispatch.availability',
                                  'jobs.saved_filters', 'messaging.notifications',
-                                 'messaging.quiet_hours', 'messaging.settings'))
+                                 'messaging.quiet_hours', 'messaging.settings',
+                                 'support.feedback'))
      from owner_a_tables),
-  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability, goal and saved filters'
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability, goal, saved filters and feedback'
 );
 reset role;
 
@@ -833,7 +849,8 @@ select is(
   (select array(select t from unnest(tables) t
                  where t not in ('analytics.monthly_goals', 'dispatch.availability',
                                  'jobs.saved_filters', 'messaging.notifications',
-                                 'messaging.quiet_hours', 'messaging.settings'))
+                                 'messaging.quiet_hours', 'messaging.settings',
+                                 'support.feedback'))
      from owner_a_tables),
   'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'
 );
