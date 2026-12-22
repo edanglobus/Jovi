@@ -527,6 +527,8 @@ export const en = {
   "jobs.assign.choose": "Choose a tech",
   "jobs.assign.back": "Back",
   "jobs.assign.anyway": "Assign anyway",
+  "jobs.assign.lateFailed": "Couldn't assign {job}",
+  "jobs.assign.lateBusy": "The tech has another job then.",
   "jobs.cancel.open": "Cancel job",
   // Edit job (B273, design jobs-edit-job-drawer).
   "jobs.edit.open": "Edit job",
