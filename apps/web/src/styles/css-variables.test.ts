@@ -46,7 +46,7 @@ describe("toCssVariables", () => {
     expect(lines).toContain("--radius-full: 999px;");
   });
 
-  it("Given a text style, when toCssVariables runs, then it gives --text-<name>-font-size, -font-weight, and -line-height and -letter-spacing only when the style has them; --font-family and --font-mono come from typography", () => {
+  it("Given a text style, when toCssVariables runs, then it gives --text-<name>-font-size, -font-weight, and -line-height and -letter-spacing only when the style has them; --font-family is Inter then the system fallback, and there is no --font-mono", () => {
     const lines = rootLines(toCssVariables(tokens));
 
     expect(lines).toContain("--text-large-title-font-size: 34px;");
@@ -60,12 +60,8 @@ describe("toCssVariables", () => {
     expect(lines).toContain("--text-subhead-line-height: 18px;");
     expect(lines.some((line) => line.startsWith("--text-subhead-letter-spacing"))).toBe(false);
     expect(lines).toContain("--text-number-xl-font-size: 40px;");
-    expect(lines.find((line) => line.startsWith("--font-family:"))).toMatch(
-      /^--font-family: "?Geist"?;$/,
-    );
-    expect(lines.find((line) => line.startsWith("--font-mono:"))).toMatch(
-      /^--font-mono: "?Geist Mono"?;$/,
-    );
+    expect(lines).toContain('--font-family: "Inter", ui-sans-serif, system-ui, sans-serif;');
+    expect(lines.some((line) => line.startsWith("--font-mono"))).toBe(false);
   });
 
   it("Given the committed apps/web/src/styles/tokens.css, then it equals toCssVariables of the shared tokens exactly (run pnpm --filter @jovi/web tokens after a token change)", () => {
