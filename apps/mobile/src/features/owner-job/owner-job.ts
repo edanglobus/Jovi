@@ -5,6 +5,7 @@
 // B311: the Edit job button. Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
 import {
   type BusinessActions,
+  businessClock,
   type Cents,
   formatMoney,
   formatTime,
@@ -46,9 +47,7 @@ export interface OwnerJobView {
 
 /** The day of a time in the zone, as YYYY-MM-DD, to tell the business's today. */
 const dayOf = (at: string | Date, timeZone: string): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(
-    typeof at === "string" ? new Date(at) : at,
-  );
+  businessClock(new Date(at), timeZone).day;
 
 /** today: how a time on the business's today reads; any other day reads `Mon D time`. */
 function whenOf(

@@ -49,6 +49,9 @@ npx expo-doctor              # diagnose dependency and config issues
   (`eas build --profile development`)
 - Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
+- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
+  Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
+  and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits the session over several keys)
