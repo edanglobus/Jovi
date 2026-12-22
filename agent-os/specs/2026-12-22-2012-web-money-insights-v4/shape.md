@@ -108,3 +108,5 @@ Part 1: `apps/web/src/features/money`, `apps/web/src/i18n/en.ts`, `apps/web/src/
 `apps/web/AGENTS.md`. No tables.
 Part 2: `apps/web/src/features/insights`, `apps/web/src/i18n/en.ts`, `packages/ui/src/web`,
 `packages/ui/visual`, `packages/ui/AGENTS.md`, `apps/web/AGENTS.md`. No tables.
+
+Part 2 is built as B440 by autopilot run 091266ba.
