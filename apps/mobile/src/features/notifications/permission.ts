@@ -34,14 +34,24 @@ export function bannerFor(status: PermissionStatus): Banner | null {
 }
 
 /**
- * The explainer's two buttons: only "Turn on notifications" asks. Both close it (true).
- * onGranted runs when the phone says yes (B359: save the push token at once).
+ * The explainer's two buttons: only "Turn on notifications" asks. Both close it (true), also
+ * when the ask fails. onGranted starts when the phone says yes (B359: save the push token at
+ * once); the explainer never waits for it, so it must handle its own failures.
  */
 export async function explainerAnswer(
   answer: "turn_on" | "not_now",
   phone: PhonePermission,
   onGranted?: () => Promise<void>,
 ): Promise<boolean> {
-  if (answer === "turn_on" && (await phone.ask()) === "granted") await onGranted?.();
+  if (answer === "turn_on") {
+    try {
+      if ((await phone.ask()) === "granted") void onGranted?.();
+    } catch (error) {
+      console.warn(
+        "notification permission ask failed",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
+  }
   return true;
 }

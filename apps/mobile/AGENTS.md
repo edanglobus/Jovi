@@ -70,7 +70,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - Push goes through the `PushDevice` port in `features/notifications` (`expo-push-device.ts`,
   expo-notifications and expo-device; `fake-push-device.ts` in tests). Only the explainer asks
   the phone (F17); `usePushSignUp` in the tabs layout saves the token, kept in memory only and
-  never logged, and removes it in an `onBeforeSignOut` step (it needs the session; 3 s cap, B359)
+  never logged. `followSignedInRun` removes it in an `onBeforeSignOut` step (it needs the session;
+  3 s cap) and forgets it when the session ends: a 401 sign out runs no before step (B359)
 - Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)

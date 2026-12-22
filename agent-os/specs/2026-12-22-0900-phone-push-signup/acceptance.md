@@ -20,6 +20,9 @@ becomes one test with the same words (vitest, fake `PushDevice`, fake `register`
 - [ ] Given an app built before `expo-notifications` (no native module), when the permission or sign-up runs, then the permission is "can't tell" and nothing is asked, read or saved
 - [ ] Given the phone can't give a token, or the save fails or finds no network, when sign-up runs, then nothing throws and the next start tries again
 - [ ] Given a token, when sign-up saves it or fails, then the token is never logged and never written to device storage
+- [ ] Given a save on its way, when sign-up runs again before it ends (tabs open and app to the front), then one save is sent and both wait for it
+- [ ] Given the phone's ask fails, when the person taps "Turn on notifications", then the explainer still closes, nothing is saved and only the error's name is logged
+- [ ] Given the phone says yes and the save is slow, when the person taps "Turn on notifications", then the explainer closes without waiting for the save
 
 ## Remove the token on sign out
 
@@ -28,6 +31,17 @@ becomes one test with the same words (vitest, fake `PushDevice`, fake `register`
 - [ ] Given the remove fails, finds no network or takes more than 3 s, when the person signs out, then they are still signed out and the wipes still run
 - [ ] Given a before-sign-out step and a wipe step, when the person signs out, then the before step runs while the session is still signed in and the wipe after it
 - [ ] Given a person signed out, when another person logs in on the same phone, then the same token is saved again for them
+- [ ] Given a before-sign-out step that fails, when the person signs out, then they are still signed out, the wipes still run and only the error's name is logged
+- [ ] Given a save on its way, when the person signs out, then the save is awaited and its token removed before the session ends
+- [ ] Given a save and a remove that together take more than 3 s, when the person signs out, then the sign out waits 3 s in all and no remove is sent after that
+- [ ] Given sign out started, when sign-up runs or was still reading the token, then no new save is sent
+
+## The signed-in run ends
+
+- [ ] Given a saved token, when a 401 signs person A out (no before step) and person B logs in, then the token is saved again for B
+- [ ] Given a saved token, when the session turns into another person's or ends by itself, then the token is saved again; a refreshed session of the same person sends nothing
+- [ ] Given a save still on its way when the run ends, when person B logs in, then B gets their own save and the late one counts for no one
+- [ ] Given the sign out itself failed and the person stays signed in, when sign-up runs again, then the token is saved again
 
 ## iOS time-sensitive and app config
 

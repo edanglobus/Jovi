@@ -14,7 +14,15 @@ export function createSignOut(store: Pick<SessionStore, "signOut">) {
   };
   return {
     async signOut() {
-      await Promise.allSettled([...before].map((step) => step()));
+      const results = await Promise.allSettled([...before].map((step) => step()));
+      for (const result of results) {
+        if (result.status === "fulfilled") continue;
+        const error: unknown = result.reason;
+        console.warn(
+          "before sign out step failed",
+          error instanceof Error ? error.name : "unknown",
+        );
+      }
       try {
         await store.signOut();
       } finally {

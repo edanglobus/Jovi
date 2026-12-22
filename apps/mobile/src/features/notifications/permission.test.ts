@@ -61,6 +61,30 @@ describe("explainerAnswer", () => {
     expect(ask).not.toHaveBeenCalled();
     expect(closed).toBe(true);
   });
+
+  // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
+  it("Given the phone's ask fails, when the person taps \"Turn on notifications\", then the explainer still closes, nothing is saved and only the error's name is logged", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const phone = fakePermission();
+    phone.ask = () => Promise.reject(new TypeError("secret detail"));
+    const onGranted = vi.fn(async () => undefined);
+
+    const closed = await explainerAnswer("turn_on", phone, onGranted);
+
+    expect(closed).toBe(true);
+    expect(onGranted).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([["notification permission ask failed", "TypeError"]]);
+    warn.mockRestore();
+  });
+
+  it('Given the phone says yes and the save is slow, when the person taps "Turn on notifications", then the explainer closes without waiting for the save', async () => {
+    const onGranted = vi.fn(() => new Promise<void>(() => undefined));
+
+    const closed = await explainerAnswer("turn_on", fakePermission(), onGranted);
+
+    expect(onGranted).toHaveBeenCalledTimes(1);
+    expect(closed).toBe(true);
+  }, 1000);
 });
 
 describe("unavailablePermission", () => {

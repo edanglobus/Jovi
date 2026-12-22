@@ -64,6 +64,11 @@ imports the auth door, which pulls in React Native).
 - `beforeSignOut()`: the remembered token, if any, is removed while the session still holds a
   token, capped at 3 s; then it forgets it. A failure, offline or timeout never stops the sign
   out (the next person who logs in on this phone moves the token to them, B73)
+- One save at a time: overlapping `signUp()` calls share it. Once sign out starts no new save is
+  sent; one already sent is awaited, then removed, all inside the 3 s
+- `followSignedInRun`: the remembered token lives as long as the signed-in run. It is forgotten
+  when the session ends (also a 401, which skips the before steps), the person changes, or a
+  sign out finishes or fails
 - Never throws, never logs the token (a fixed line and the error's name at most), never keeps
   it on disk
 
@@ -75,7 +80,7 @@ Wiring: `hooks/use-push-sign-up.ts` builds it with `expoPushDevice` and `api`, r
 
 `features/auth/sign-out.ts` today runs feature steps after `store.signOut()`, when no token is
 left, so `removePushToken` would answer 401. Add `onBeforeSignOut(step)`: steps run before
-`store.signOut()`, all at once, each failure ignored, and the sign out happens anyway. The
+`store.signOut()`, all at once, each failure only warned about (the error's name), and the sign out happens anyway. The
 `onSignOut` steps (wipes) keep their place after it. A forced sign out after a 401
 (`signOutIfToken`) can't call the API: the token stays until the next log in moves it (B73 risk,
 accepted).

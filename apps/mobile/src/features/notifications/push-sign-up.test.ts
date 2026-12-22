@@ -1,7 +1,14 @@
 // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup (B359): the phone side of real push.
 // Plain TS with the fake PushDevice; register and remove stand in for api.call of
 // registerPushToken and removePushToken (they reject when the save fails or finds no network).
-import { pushChannels, registerPushToken } from "@jovi/shared";
+import {
+  type AuthClient,
+  type AuthSession,
+  createSessionStore,
+  pushChannels,
+  registerPushToken,
+  unconfiguredAuthClient,
+} from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type FakePushDevice, fakePushDevice, fakeToken } from "./fake-push-device";
 import { explainerAnswer } from "./permission";
@@ -14,6 +21,15 @@ const loadPort = () => import("./push-device");
 const saved = async (_token: string): Promise<void> => undefined;
 /** A call that never answers (slow network). */
 const never = (): void => undefined;
+
+/** A call that answers only when the test opens it. */
+function held() {
+  let open: () => void = never;
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { promise, open: () => open() };
+}
 
 function setUp(device: FakePushDevice = fakePushDevice(), timeoutMs = 3000) {
   const register = vi.fn(saved);
@@ -94,7 +110,12 @@ describe("Save the token", () => {
     const deps = setUp(fakePushDevice({ permission: "undetermined", answer: "granted" }));
     const pushSignUp = createPushSignUp(deps);
 
-    await explainerAnswer("turn_on", deps.device, () => pushSignUp.signUp());
+    let saving: Promise<void> | undefined;
+    await explainerAnswer("turn_on", deps.device, () => {
+      saving = pushSignUp.signUp();
+      return saving;
+    });
+    await saving;
 
     expect(deps.device.asked).toBe(1);
     expect(deps.register.mock.calls).toEqual([[fakeToken]]);
@@ -293,10 +314,226 @@ describe("Remove the token on sign out", () => {
     const pushSignUp = createPushSignUp(deps);
     await pushSignUp.signUp();
     await signOutWith(pushSignUp.beforeSignOut, []).signOut();
+    pushSignUp.endRun();
 
     await pushSignUp.signUp();
 
     expect(deps.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+  });
+});
+
+describe("Overlapping sign-ups", () => {
+  it("Given a save on its way, when sign-up runs again before it ends (tabs open and app to the front), then one save is sent and both wait for it", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const save = held();
+    deps.register.mockImplementation(() => save.promise);
+    const pushSignUp = createPushSignUp(deps);
+
+    const both = Promise.all([pushSignUp.signUp(), pushSignUp.signUp()]);
+    await vi.waitFor(() => expect(deps.register).toHaveBeenCalled());
+    const third = pushSignUp.signUp();
+    save.open();
+    await Promise.all([both, third]);
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+  });
+});
+
+describe("Sign out while a save is on its way", () => {
+  it("Given a save on its way, when the person signs out, then the save is awaited and its token removed before the session ends", async () => {
+    const { createPushSignUp } = await load();
+    const seen: string[] = [];
+    const deps = setUp();
+    const save = held();
+    deps.register.mockImplementation(async () => {
+      await save.promise;
+      seen.push("saved");
+    });
+    deps.remove.mockImplementation(async () => {
+      seen.push("removed");
+    });
+    const pushSignUp = createPushSignUp(deps);
+    void pushSignUp.signUp();
+    await vi.waitFor(() => expect(deps.register).toHaveBeenCalled());
+
+    const signingOut = pushSignUp.beforeSignOut().then(() => seen.push("session ended"));
+    save.open();
+    await signingOut;
+
+    expect(seen).toEqual(["saved", "removed", "session ended"]);
+  });
+
+  it("Given a save and a remove that together take more than 3 s, when the person signs out, then the sign out waits 3 s in all and no remove is sent after that", async () => {
+    const { createPushSignUp } = await load();
+    vi.useFakeTimers();
+    const slowRemove = setUp();
+    slowRemove.register.mockImplementation(() => new Promise((ok) => setTimeout(ok, 2000)));
+    slowRemove.remove.mockImplementation(() => new Promise<void>(never));
+    const slowSave = setUp();
+    const save = held();
+    slowSave.register.mockImplementation(() => save.promise);
+
+    for (const deps of [slowRemove, slowSave]) {
+      const pushSignUp = createPushSignUp(deps);
+      void pushSignUp.signUp();
+      await vi.advanceTimersByTimeAsync(0);
+      const ended = vi.fn();
+      void pushSignUp.beforeSignOut().then(ended);
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(ended).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalled();
+    }
+    save.open();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(slowRemove.remove.mock.calls).toEqual([[fakeToken]]);
+    expect(slowSave.remove).not.toHaveBeenCalled();
+  });
+
+  it("Given sign out started, when sign-up runs or was still reading the token, then no new save is sent", async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+    await pushSignUp.signUp();
+    const remove = held();
+    deps.remove.mockImplementation(() => remove.promise);
+    const reading = setUp();
+    const token = held();
+    reading.device.token = async () => {
+      await token.promise;
+      return fakeToken;
+    };
+    const stillReading = createPushSignUp(reading);
+
+    const signingOut = pushSignUp.beforeSignOut();
+    await pushSignUp.signUp();
+    remove.open();
+    await signingOut;
+    await pushSignUp.signUp();
+    const signingUp = stillReading.signUp();
+    await stillReading.beforeSignOut();
+    token.open();
+    await signingUp;
+
+    expect(deps.register).toHaveBeenCalledTimes(1);
+    expect(reading.register).not.toHaveBeenCalled();
+    expect(reading.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("The signed-in run ends", () => {
+  const personA = { accessToken: "a1", userId: "person-a" } as AuthSession;
+  const personB = { accessToken: "b1", userId: "person-b" } as AuthSession;
+
+  /** The app's wiring: a real session store, and the sign-out steps run as auth runs them. */
+  async function appWith(deps: ReturnType<typeof setUp>, endSession = saved.bind(null, "")) {
+    const { createPushSignUp, followSignedInRun } = await load();
+    let change: (session: AuthSession | null) => void = never;
+    const auth: AuthClient = {
+      ...unconfiguredAuthClient,
+      getSession: async () => null,
+      onSessionChange: (listener) => {
+        change = listener;
+        return never;
+      },
+      signOut: async () => undefined,
+    };
+    const session = createSessionStore(auth);
+    await session.start();
+    let before = saved.bind(null, "");
+    let after = saved.bind(null, "");
+    const pushSignUp = createPushSignUp(deps);
+    followSignedInRun(pushSignUp, {
+      session,
+      onBeforeSignOut: (step) => {
+        before = step;
+      },
+      onSignOut: (step) => {
+        after = step;
+      },
+    });
+    return {
+      pushSignUp,
+      session,
+      change: (next: AuthSession | null) => change(next),
+      async signOut() {
+        await before();
+        try {
+          await endSession();
+        } finally {
+          await after();
+        }
+      },
+    };
+  }
+
+  it("Given a saved token, when a 401 signs person A out (no before step) and person B logs in, then the token is saved again for B", async () => {
+    const deps = setUp();
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    await app.session.signOutIfToken(personA.accessToken);
+    app.change(personB);
+    await app.pushSignUp.signUp();
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+  });
+
+  it("Given a saved token, when the session turns into another person's or ends by itself, then the token is saved again; a refreshed session of the same person sends nothing", async () => {
+    const deps = setUp();
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    app.change({ ...personA, accessToken: "a2" });
+    await app.pushSignUp.signUp();
+    expect(deps.register).toHaveBeenCalledTimes(1);
+
+    app.change(personB);
+    await app.pushSignUp.signUp();
+    expect(deps.register).toHaveBeenCalledTimes(2);
+
+    app.change(null);
+    app.change(personB);
+    await app.pushSignUp.signUp();
+    expect(deps.register).toHaveBeenCalledTimes(3);
+  });
+
+  it("Given a save still on its way when the run ends, when person B logs in, then B gets their own save and the late one counts for no one", async () => {
+    const deps = setUp();
+    const late = held();
+    deps.register.mockImplementationOnce(() => late.promise);
+    const app = await appWith(deps);
+    app.change(personA);
+    const signingUp = app.pushSignUp.signUp();
+    await vi.waitFor(() => expect(deps.register).toHaveBeenCalledTimes(1));
+
+    app.change(null);
+    app.change(personB);
+    late.open();
+    await signingUp;
+    await app.pushSignUp.signUp();
+    await app.pushSignUp.signUp();
+
+    expect(deps.register).toHaveBeenCalledTimes(2);
+  });
+
+  it("Given the sign out itself failed and the person stays signed in, when sign-up runs again, then the token is saved again", async () => {
+    const deps = setUp();
+    const app = await appWith(deps, async () => {
+      throw new Error("no network");
+    });
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    await expect(app.signOut()).rejects.toThrow("no network");
+    await app.pushSignUp.signUp();
+
+    expect(deps.remove).toHaveBeenCalledTimes(1);
+    expect(deps.register).toHaveBeenCalledTimes(2);
   });
 });
 

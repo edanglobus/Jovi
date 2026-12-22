@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-0715-offline-moves (saved reads hold addresses and phones:
 // product-spec.md 8.6 "minimal phone cache wiped on sign-out", so sign out waits for the wipe)
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSignOut } from "./sign-out";
 
 describe("sign out", () => {
@@ -63,6 +63,7 @@ describe("sign out", () => {
   });
 
   it("Given a before-sign-out step that fails, when the person signs out, then they are still signed out and the wipes still run", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const seen: string[] = [];
     const { signOut, onSignOut, onBeforeSignOut } = createSignOut({
       signOut: async () => {
@@ -70,7 +71,7 @@ describe("sign out", () => {
       },
     });
     onBeforeSignOut(async () => {
-      throw new Error("no network");
+      throw new TypeError("no network");
     });
     onSignOut(async () => {
       seen.push("wiped");
@@ -79,5 +80,8 @@ describe("sign out", () => {
     await signOut();
 
     expect(seen).toEqual(["signed out", "wiped"]);
+    // Said, not silent: a fixed line and the error's name only.
+    expect(warn.mock.calls).toEqual([["before sign out step failed", "TypeError"]]);
+    warn.mockRestore();
   });
 });
