@@ -246,7 +246,7 @@ declare
   now_at timestamptz := now();
   person identity.users;
   reading jsonb;
-  kept_phone text;
+  kept_phones text[];
   closed uuid[] := '{}';
   business uuid;
   erased_count integer := 0;
@@ -319,7 +319,12 @@ begin
   end loop;
 
   -- Read before an erase step clears it: every invite to the person's phone is scrubbed below.
-  kept_phone := person.phone;
+  -- A B232 erase may have cleared the user's phone already, so the invites they used count too.
+  select coalesce(array_agg(distinct p.phone), '{}') into kept_phones
+    from (select person.phone as phone
+          union all
+          select i.phone from identity.invites i where i.used_by = caller) p
+   where p.phone is not null;
 
   -- The B232 erase in each business the person was ever in, unless an erase there already came
   -- at or after their last membership there ended (the owner erased them, B232). Already
@@ -360,7 +365,7 @@ begin
   update identity.invites i
      set name = null, phone = null,
          deleted_at = case when i.used_at is null then coalesce(i.deleted_at, now_at) else i.deleted_at end
-   where (i.used_by = caller or i.phone = kept_phone)
+   where (i.used_by = caller or i.phone = any (kept_phones))
      and (i.name is not null or i.phone is not null);
   delete from identity.user_logins l where l.user_id = caller;
   delete from identity.email_codes c where c.user_id = caller;
@@ -395,7 +400,8 @@ grant execute on function identity.delete_my_account() to jovi_api;
 -- An invite to a deleted account keeps no name or phone; an open invite still needs both.
 alter table identity.invites alter column name drop not null, alter column phone drop not null;
 alter table identity.invites add constraint invites_open_has_contact check (
-  used_at is not null or deleted_at is not null or (name is not null and phone is not null));
+  used_at is not null or deleted_at is not null or (name is not null and phone is not null))
+  not valid;
 
 -- An account delete of a person with no business has no business_id (as the own-login changes
 -- of B37). Validated in 20261222130100.

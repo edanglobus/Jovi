@@ -86,7 +86,8 @@ Runs as `auth.uid()`, in one transaction, in this order:
    password hash) deleted; the person's open email codes deleted; auth phone and phone identity
    gone (as B232); every `auth.sessions` and `auth.refresh_tokens` row of the person deleted;
    saved filters and notification settings of the person deleted; every invite to the person
-   (used by them, or to their phone, any business and state) keeps no name and no phone and
+   (used by them, or to their phone or the phone of an invite they used, so one a B232 erase
+   already cleared still counts; any business and state) keeps no name and no phone and
    none stays open (`identity.invites.name` and `phone` become nullable; an open invite still
    needs both)
 6. A person with no membership at all still deletes: steps 4 and 3 do nothing; one audit row

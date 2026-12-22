@@ -18,7 +18,7 @@
 -- sessions, filters, settings and her Lock Co membership were never cleaned.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 -- Ids end in 000323xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles 0003xx,
 -- customers and job types 0004xx, memberships 0005xx, sessions 0006xx, ledger 0007xx.
@@ -194,6 +194,14 @@ insert into identity.invites (business_id, phone, name, tech_percent, token_hash
   (pg_temp.bright(), '+15553230011', 'Dani', 40, sha256('dani-323-old'), now() - interval '20 days', pg_temp.avi(),
    null, null, now() - interval '26 days'),
   (pg_temp.key_pro(), '+15553230011', 'Dani', 35, sha256('dani-323-kp'), now() + interval '7 days', pg_temp.sam(),
+   null, null, null);
+-- Uma's phone is gone from her user row (B232), but the Lock Co invite she joined with still has it,
+-- and Key Pro invited that phone too.
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by,
+                              used_by, used_at, deleted_at) values
+  (pg_temp.lock_co(), '+15553230030', 'Uma', 30, sha256('uma-323-used'), now() - interval '20 days', pg_temp.leo(),
+   pg_temp.uma(), now() - interval '25 days', null),
+  (pg_temp.key_pro(), '+15553230030', 'Uma', 35, sha256('uma-323-kp'), now() + interval '7 days', pg_temp.sam(),
    null, null, null);
 -- What Uma left behind: an email code, a session, a saved filter and a notification setting.
 insert into identity.email_codes (purpose, address_hmac, ip_hmac, expires_at, user_id) values
@@ -711,6 +719,15 @@ select results_eq(
       from pg_temp.kept('uma') a$$,
   $$values ('deleted', true, '[]'::jsonb, 0, 0, 0, 0, 0, 1)$$,
   'Given Dani''s account is already deleted but her codes, sessions, filters, settings and a business she left were not cleaned, when she sends delete, then she gets her first deletedAt and all of them are cleaned'
+);
+
+select results_eq(
+  $$select string_agg(concat_ws(' ', i.name is null, i.phone is null, i.used_at is not null or i.deleted_at is not null), ', '
+                    order by i.token_hash)
+      from identity.invites i
+     where i.token_hash in (sha256('uma-323-used'), sha256('uma-323-kp'))$$,
+  $$values ('t t t, t t t')$$,
+  'Given Uma''s phone was already cleared by an erase (B232) and Key Pro invited her phone, when she deletes her account, then the invite she used and the Key Pro invite keep no name and no phone and none is still open'
 );
 
 select * from finish();
