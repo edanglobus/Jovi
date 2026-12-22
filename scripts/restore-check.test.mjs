@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
+// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
+// agent-os/specs/2026-12-22-1601-restore-reerase-people
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -42,6 +43,9 @@ function restored(over = {}) {
     ],
     // Listed (erased) customers in the copy: what each still holds, as counts only.
     erased: [],
+    // Listed member erases and deleted accounts in the copy (B357), counts only too.
+    erased_members: [],
+    deleted_accounts: [],
     ...over,
   };
 }
@@ -69,7 +73,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
-      "ok erased: 0 customers",
+      "ok erased: 0 customers, 0 members, 0 accounts",
     ]);
   });
 
@@ -168,7 +172,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
-      "ok erased: 0 customers",
+      "ok erased: 0 customers, 0 members, 0 accounts",
     ]);
     assert.doesNotMatch(out, /skip/i);
   });
@@ -293,6 +297,25 @@ function listed(customerId, { personal = 0, jobs = 0 } = {}) {
   };
 }
 
+/** A listed member erase in the copy: live memberships from before the erase. */
+function listedMember(userId, { memberships = 0 } = {}) {
+  return {
+    business_id: bizA,
+    user_id: userId,
+    live_memberships: memberships,
+  };
+}
+
+/** A listed deleted account in the copy: personal columns (name, phone, username, auth phone), logins and live memberships. */
+function listedAccount(userId, { personal = 0, logins = 0, memberships = 0 } = {}) {
+  return {
+    user_id: userId,
+    personal_columns: personal,
+    logins,
+    live_memberships: memberships,
+  };
+}
+
 describe("restore check: erased customers", () => {
   it("Given a copy where a listed customer still has a phone, name, email or last address, or a job with its address, when the check runs, then the erased check fails and names only counts and ids, never a value", async () => {
     const withPhone = "00000000-0000-0000-0000-0000000230f1";
@@ -319,27 +342,112 @@ describe("restore check: erased customers", () => {
     assert.doesNotMatch(lines[0], /["'@]/);
   });
 
-  it("Given a copy where every listed customer is clean, when the check runs, then it prints one ok line for erased with the count, zero included", async () => {
+  it("Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the three counts, zeros included", async () => {
     const three = ["01", "02", "03"].map((n) => listed(`00000000-0000-0000-0000-0000000230${n}`));
+    const two = ["11", "12"].map((n) => listedMember(`00000000-0000-0000-0000-0000003570${n}`));
+    const one = [listedAccount("00000000-0000-0000-0000-000035700021")];
 
-    const some = await check({ copy: restored({ erased: three }) });
-    const none = await check({ copy: restored({ erased: [] }) });
+    const some = await check({
+      copy: restored({ erased: three, erased_members: two, deleted_accounts: one }),
+    });
+    const none = await check({
+      copy: restored({ erased: [], erased_members: [], deleted_accounts: [] }),
+    });
 
     assert.equal(some.code, 0, some.out);
     assert.deepEqual(
       some.out.split("\n").filter((line) => /erased/.test(line)),
-      ["ok erased: 3 customers"],
+      ["ok erased: 3 customers, 2 members, 1 accounts"],
     );
     assert.equal(none.code, 0, none.out);
     assert.deepEqual(
       none.out.split("\n").filter((line) => /erased/.test(line)),
-      ["ok erased: 0 customers"],
+      ["ok erased: 0 customers, 0 members, 0 accounts"],
     );
+  });
+
+  it("Given a copy where a listed account still has a name, phone, username, login or live membership, or a listed member erase still has a live membership from before it, when the check runs, then the erased check fails and names only counts and ids, never a value", async () => {
+    const withName = "00000000-0000-0000-0000-000035700031";
+    const withLogin = "00000000-0000-0000-0000-000035700032";
+    const withMembership = "00000000-0000-0000-0000-000035700033";
+    const cleanAccount = "00000000-0000-0000-0000-000035700034";
+    const liveMember = "00000000-0000-0000-0000-000035700041";
+    const cleanMember = "00000000-0000-0000-0000-000035700042";
+    const rowValue = "+15553570011";
+
+    const { code, out } = await check({
+      copy: restored({
+        deleted_accounts: [
+          listedAccount(withName, { personal: 3 }),
+          listedAccount(withLogin, { logins: 1 }),
+          listedAccount(withMembership, { memberships: 1 }),
+          listedAccount(cleanAccount),
+        ],
+        erased_members: [listedMember(liveMember, { memberships: 1 }), listedMember(cleanMember)],
+      }),
+    });
+
+    assert.equal(code, 1);
+    const lines = out.split("\n").filter((line) => /^(ok|fail) erased\b/.test(line));
+    assert.equal(lines.length, 1, out);
+    assert.match(lines[0], /^fail erased: /);
+    for (const id of [withName, withLogin, withMembership, liveMember]) {
+      assert.ok(lines[0].includes(id), `${id} is not named`);
+    }
+    for (const id of [cleanAccount, cleanMember]) {
+      assert.ok(!lines[0].includes(id), `clean ${id} is named`);
+    }
+    assert.match(out, /^::error::fail erased: /m);
+    assert.ok(!out.includes(rowValue), "a row value was printed");
+    // Only ids, counts and plain words: no quoted text or @, as a value would bring.
+    assert.doesNotMatch(lines[0], /["'@]/);
+  });
+
+  it("Given a replay that deleted logins, filters or settings rows, when the row count check runs, then those tables may hold fewer rows and the two identity lists more, and every other table must match", async () => {
+    const man = manifest({
+      tables: {
+        ...manifest().tables,
+        "identity.users": 5,
+        "identity.user_logins": 3,
+        "jobs.saved_filters": 2,
+        "messaging.settings": 2,
+        "identity.erased_members": 1,
+        "identity.deleted_accounts": 0,
+      },
+    });
+    const replayed = {
+      ...man.tables,
+      "identity.user_logins": 2,
+      "jobs.saved_filters": 1,
+      "messaging.settings": 1,
+      "identity.erased_members": 2,
+      "identity.deleted_accounts": 1,
+    };
+
+    const fine = await check({ man, copy: restored({ tables: replayed }) });
+    const fewerUsers = await check({
+      man,
+      copy: restored({ tables: { ...replayed, "identity.users": 4 } }),
+    });
+    const moreLogins = await check({
+      man,
+      copy: restored({ tables: { ...replayed, "identity.user_logins": 4 } }),
+    });
+    const fewerListed = await check({
+      man,
+      copy: restored({ tables: { ...replayed, "identity.erased_members": 0 } }),
+    });
+
+    assert.equal(fine.code, 0, fine.out);
+    assert.match(fine.out, /^ok row counts$/m);
+    assert.match(fewerUsers.out, /^fail row counts\b.*identity\.users\b/m);
+    assert.match(moreLogins.out, /^fail row counts\b.*identity\.user_logins\b/m);
+    assert.match(fewerListed.out, /^fail row counts\b.*identity\.erased_members\b/m);
   });
 });
 
 describe("restore runbook", () => {
-  it("Given the runbook in `infra/README.md`, when it is read, then it says to export the newest list before any restore and to apply it and run the check before switching over", () => {
+  it("Given the runbook in `infra/README.md`, when it is read, then it says to export the newest lists folder before any restore and to apply it and run the check before switching over", () => {
     const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
 
     const start = readme.search(/^## Restore runbook/m);
@@ -349,8 +457,11 @@ describe("restore runbook", () => {
     const runbook = end < 0 ? rest : rest.slice(0, end);
     const at = (pattern) => runbook.search(pattern);
 
-    assert.match(runbook, /newest list/i);
+    assert.match(runbook, /newest lists folder/i);
     assert.match(runbook, /before any restore/i);
+    for (const file of ["erased_customers.csv", "erased_members.csv", "deleted_accounts.csv"]) {
+      assert.ok(runbook.includes(file), `the runbook does not name ${file}`);
+    }
     assert.ok(at(/erased\.sh export/) >= 0, "no `erased.sh export` step");
     assert.ok(at(/erased\.sh apply/) > at(/erased\.sh export/), "apply is not after export");
     assert.ok(

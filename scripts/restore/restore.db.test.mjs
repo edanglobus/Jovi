@@ -1,7 +1,8 @@
 // Restore end to end on a local Postgres: seed a source, dump, restore into a new database, check.
 // Run by `pnpm test:restore` (not part of `pnpm verify`, like `test:db`). Needs psql, pg_dump and
 // a Postgres superuser reachable with the usual PG* variables. Never skipped: no Postgres fails.
-// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
+// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
+// agent-os/specs/2026-12-22-1601-restore-reerase-people
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -103,8 +104,19 @@ function restoreWithLog(name, dir = dumpDir) {
 }
 
 const keyPro = "00000000-0000-0000-0000-00000001830a";
+const bobLocks = "00000000-0000-0000-0000-00000001830b";
 const eli = "00000000-0000-0000-0000-0000000183f3";
 const gina = "00000000-0000-0000-0000-0000000183f4";
+// Ray was erased by Key Pro and Una deleted her account before the dump (seed). Dan (Bob Locks)
+// is erased and Zoe deletes her account on the source after the dump.
+const ray = "00000000-0000-0000-0000-0000000183a2";
+const una = "00000000-0000-0000-0000-0000000183a3";
+const dan = "00000000-0000-0000-0000-0000000183b1";
+const zoe = "00000000-0000-0000-0000-0000000183b2";
+// Personal values of the people erased after the dump; none may reach a log.
+const peopleValues = /5550018311|5550018312|Zoe Zed|zoe\.b357|zoe-b357@example\.com|\bDan\b/;
+const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const utcTime = "\\d{4}-\\d{2}-\\d{2}[ T][0-9:.]+(\\+00(:00)?|Z)?";
 // Gina's personal values in the seed; none may reach a log after her erase.
 const ginaValues =
   /5551118304|Gina Hart|gina@example\.com|4 Oak St|Gina gate 7788|7GINA44|moved away/;
@@ -121,6 +133,37 @@ function eraseGinaOnSource() {
      commit;`,
   );
   assert.match(answer, /erased/);
+}
+
+let erasedOnSource = false;
+
+/**
+ * After the dump, once: the owner of Key Pro erases Gina, the owner of Bob Locks erases Dan, and
+ * Zoe deletes her account, on the source, the way the API calls them.
+ */
+function eraseOnSourceOnce() {
+  dump();
+  if (erasedOnSource) return;
+  eraseGinaOnSource();
+  const member = psql(
+    source,
+    `begin;
+     insert into identity.role_permissions (business_id, role_id, permission_key)
+       values ('${bobLocks}', '00000000-0000-0000-0000-0000000183bd', 'team.erase') on conflict do nothing;
+     select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000183b0","role":"authenticated"}', true);
+     select identity.erase_member('${bobLocks}', '${dan}') ->> 'outcome';
+     commit;`,
+  );
+  assert.match(member, /erased/);
+  const account = psql(
+    source,
+    `begin;
+     select set_config('request.jwt.claims', '{"sub":"${zoe}","role":"authenticated"}', true);
+     select identity.delete_my_account() ->> 'outcome';
+     commit;`,
+  );
+  assert.match(account, /deleted/);
+  erasedOnSource = true;
 }
 
 /** Runs erased.sh with the given args on database `db`. */
@@ -217,18 +260,17 @@ describe("restore end to end", () => {
     assert.equal(installed, "0");
   });
 
-  it("Given a dump taken before an erase and the newest list exported after it, when the dump is restored and the list applied, then the erased customer holds no personal data and the check passes", () => {
-    dump();
-    eraseGinaOnSource();
-    const newer = join(work, "dump-with-list");
+  it("Given a dump taken before an owner erase and an account delete, and the newest lists exported after them, when the dump is restored and the lists applied, then the person holds no personal data and the check passes", () => {
+    eraseOnSourceOnce();
+    const newer = join(work, "dump-with-lists");
     cpSync(dumpDir, newer, { recursive: true });
-    const exported = erased(["export", join(newer, "erased_customers.csv")], source);
+    const exported = erased(["export", newer], source);
     assert.equal(exported.code, 0, `erased.sh export failed: ${exported.out}`);
 
-    const { db: copy, out: restoreOut } = restoreWithLog("newer_list", newer);
+    const { db: copy, out: restoreOut } = restoreWithLog("newer_lists", newer);
     const { code, out } = check(copy, newer);
 
-    assert.match(restoreOut, /^re-erase: 1 erased again$/m);
+    assert.match(restoreOut, /^re-erase: 3 erased again$/m);
     assert.equal(
       psql(
         copy,
@@ -239,28 +281,37 @@ describe("restore end to end", () => {
     assert.equal(
       psql(
         copy,
-        `select concat_ws('|', address, notes, cancel_reason, custom_fields) from jobs.jobs where customer_id = '${gina}'`,
+        `select concat_ws('|', name, phone, username, (deleted_at is not null)::text,
+           (select count(*) from identity.memberships m where m.user_id = u.id and m.deleted_at is null),
+           (select count(*) from identity.user_logins l where l.user_id = u.id),
+           (select count(*) from auth.users a where a.id = u.id and a.phone is not null))
+           from identity.users u where u.id in ('${dan}', '${zoe}') order by u.id`,
       ),
-      "erased|{}",
+      "true|0|0|0\ntrue|0|0|0",
     );
     assert.equal(code, 0, out);
-    assert.match(out, /^ok erased: 2 customers$/m);
+    assert.match(out, /^ok erased: 2 customers, 2 members, 2 accounts$/m);
     assert.doesNotMatch(`${restoreOut}${out}`, ginaValues);
+    assert.doesNotMatch(`${restoreOut}${out}`, peopleValues);
   });
 
-  it("Given a restore without a newer list, when `restore.sh` ends, then it re-erased from the copy's own list and printed how many", () => {
-    const { db: copy, out } = restoreWithLog("own_list");
-    // Eli's data back in the copy, as if this copy were older than his erase.
+  it("Given a restore without newer lists, when `restore.sh` ends, then it re-erased from the copy's own lists and printed how many", () => {
+    const { db: copy, out } = restoreWithLog("own_lists");
+    // Eli's, Ray's and Una's data back in the copy, as if this copy were older than their erases.
     psql(
       copy,
-      `set session_replication_role = replica; update customers.customers set phone = '+15551118303', name = 'Eli Moss', last_address = '3 Bay St', deleted_at = null where id = '${eli}'`,
+      `set session_replication_role = replica;
+       update customers.customers set phone = '+15551118303', name = 'Eli Moss', last_address = '3 Bay St', deleted_at = null where id = '${eli}';
+       update identity.users set name = 'Ray Vee', phone = '+15550018302', deleted_at = null where id = '${ray}';
+       update identity.memberships set active = true, deleted_at = null where user_id = '${ray}';
+       update identity.users set name = 'Una Yu', phone = '+15550018303', username = 'una.b357', deleted_at = null where id = '${una}';`,
     );
 
     const again = erased(["apply", copy], "postgres");
 
     assert.match(out, /^re-erase: 0 erased again$/m);
     assert.equal(again.code, 0, again.out);
-    assert.match(again.out, /^re-erase: 1 erased again$/m);
+    assert.match(again.out, /^re-erase: 3 erased again$/m);
     assert.equal(
       psql(
         copy,
@@ -268,10 +319,22 @@ describe("restore end to end", () => {
       ),
       "true",
     );
-    assert.doesNotMatch(again.out, /5551118303|Eli Moss|3 Bay St/);
+    assert.equal(
+      psql(
+        copy,
+        `select concat_ws('|', name, phone, username, (deleted_at is not null)::text,
+           (select count(*) from identity.memberships m where m.user_id = u.id and m.deleted_at is null))
+           from identity.users u where u.id in ('${ray}', '${una}') order by u.id`,
+      ),
+      "true|0\ntrue|0",
+    );
+    assert.doesNotMatch(
+      again.out,
+      /5551118303|Eli Moss|3 Bay St|Ray Vee|5550018302|Una Yu|5550018303|una\.b357/,
+    );
   });
 
-  it("Given `erased.sh export`, when it reads the source, then its session is read-only and the file holds only business ids, customer ids and times", () => {
+  it("Given `erased.sh export <dir>`, when it reads the source, then its session is read-only and it writes erased_customers.csv, erased_members.csv and deleted_accounts.csv holding only ids and times", () => {
     // A psql shim that logs the session options each call gets, then runs the real psql.
     const realPsql = run("bash", ["-c", "command -v psql"]).out.trim();
     const shimBin = join(work, "shim-bin");
@@ -282,29 +345,43 @@ describe("restore end to end", () => {
       `#!/bin/sh\necho "PGOPTIONS=$PGOPTIONS" >> "${seen}"\nexec "${realPsql}" "$@"\n`,
     );
     chmodSync(join(shimBin, "psql"), 0o755);
-    const file = join(work, "export-check.csv");
+    const dir = join(work, "export-check");
+    mkdirSync(dir, { recursive: true });
 
-    const result = erased(["export", file], source, { PATH: `${shimBin}:${process.env.PATH}` });
+    const result = erased(["export", dir], source, { PATH: `${shimBin}:${process.env.PATH}` });
 
     assert.equal(result.code, 0, result.out);
     const calls = existsSync(seen) ? readFileSync(seen, "utf8").trim().split("\n") : [];
     assert.ok(calls.length > 0, "erased.sh export never ran psql");
     for (const call of calls) assert.match(call, /default_transaction_read_only=on/);
-    const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-    const rows = readFileSync(file, "utf8")
-      .split("\n")
-      .filter((line) => line && line !== "business_id,customer_id,erased_at");
-    assert.ok(rows.length >= 1, "no list row exported");
-    for (const row of rows) {
-      assert.match(
-        row,
-        new RegExp(`^${uuid},${uuid},\\d{4}-\\d{2}-\\d{2}[ T][0-9:.]+(\\+00(:00)?|Z)?$`),
+    const files = [
+      [
+        "erased_customers.csv",
+        "business_id,customer_id,erased_at",
+        `^${uuid},${uuid},${utcTime}$`,
+        `${keyPro},${eli},`,
+      ],
+      [
+        "erased_members.csv",
+        "business_id,user_id,erased_at",
+        `^${uuid},${uuid},${utcTime}$`,
+        `${keyPro},${ray},`,
+      ],
+      ["deleted_accounts.csv", "user_id,deleted_at", `^${uuid},${utcTime}$`, `${una},`],
+    ];
+    for (const [name, header, shape, seeded] of files) {
+      const path = join(dir, name);
+      assert.ok(existsSync(path), `${name} was not written`);
+      const [first, ...rows] = readFileSync(path, "utf8").split("\n").filter(Boolean);
+      assert.equal(first, header, `${name} header`);
+      assert.ok(rows.length >= 1, `no row in ${name}`);
+      for (const row of rows)
+        assert.match(row, new RegExp(shape), `${name} row is not only ids and times`);
+      assert.ok(
+        rows.some((row) => row.startsWith(seeded)),
+        `the seeded row is not in ${name}`,
       );
     }
-    assert.ok(
-      rows.some((row) => row.startsWith(`${keyPro},${eli},`)),
-      "Eli is not in the export",
-    );
   });
 
   it("Given no reachable Postgres, when `pnpm test:restore` runs, then it fails with a message naming the PG settings; nothing is skipped", () => {
