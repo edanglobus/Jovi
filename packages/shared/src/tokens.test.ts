@@ -4,10 +4,12 @@ import { legacy, tokens as v4Tokens } from "@jovi/tokens";
 import { describe, expect, it } from "vitest";
 import { colors, radius, space, textStyles, tokens, typography } from "./index";
 
-const font = "Geist";
+// B339: every style says Inter (was "Geist", never shipped); money numbers are tabular.
+const font = "Inter";
+const tabular = ["tabular-nums"];
 
 describe("shared design tokens", () => {
-  it("Given @jovi/shared, then it exports colors, space, radius, textStyles and typography with the Figma values of 2026-12-12", () => {
+  it("Given @jovi/shared, then it exports colors, space, radius, textStyles and typography with the Figma values of 2026-12-12, in Inter with tabular money numbers (B339)", () => {
     const tokens = { colors, space, radius, textStyles, typography };
 
     expect(tokens).toEqual({
@@ -53,10 +55,10 @@ describe("shared design tokens", () => {
         subhead: { fontFamily: font, fontSize: 14, lineHeight: 18, fontWeight: "500" },
         footnote: { fontFamily: font, fontSize: 13, fontWeight: "400" },
         caption: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "500" },
-        numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600" },
-        numberL: { fontFamily: font, fontSize: 24, fontWeight: "600" },
+        numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600", fontVariant: tabular },
+        numberL: { fontFamily: font, fontSize: 24, fontWeight: "600", fontVariant: tabular },
       },
-      typography: { fontFamily: "Geist", monoFamily: "Geist Mono", minSize: 12 },
+      typography: { fontFamily: "Inter", minSize: 12 },
     });
   });
 
