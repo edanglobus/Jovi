@@ -35,7 +35,9 @@ export function Segmented<T extends string>({
       aria-label={label}
       onValueChange={onValueChange ? (value) => onValueChange(value as T) : undefined}
       className={cn(
-        "box-border inline-flex flex-wrap gap-0.5 rounded-control bg-bg-selected p-0.5 font-sans",
+        // One line always: with no room it scrolls sideways, it never wraps. The ring is as wide as the
+        // padding, since a scrolling box cuts what is outside it.
+        "box-border inline-flex max-w-full gap-0.5 scroll-px-[3px] overflow-x-auto rounded-full border border-border-default bg-bg-surface p-[3px] font-sans [scrollbar-width:none]",
         className,
       )}
     >
@@ -44,9 +46,9 @@ export function Segmented<T extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            "box-border inline-flex h-8 cursor-pointer select-none items-center justify-center rounded-badge border border-transparent px-3 text-label text-text-secondary outline-none",
-            "hover:text-text-primary focus-visible:ring-4 focus-visible:ring-focus-ring data-disabled:cursor-default data-disabled:opacity-50",
-            "data-checked:border-border-default data-checked:bg-bg-surface data-checked:text-text-primary",
+            "box-border inline-flex h-8 shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-full border border-transparent px-3 text-label text-text-secondary outline-none",
+            "hover:text-text-primary focus-visible:ring-[3px] focus-visible:ring-focus-ring data-disabled:cursor-default data-disabled:opacity-50",
+            "data-checked:border-border-default data-checked:bg-bg-surface data-checked:text-text-primary data-checked:shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_12%,transparent)]",
           )}
         >
           {option.label}

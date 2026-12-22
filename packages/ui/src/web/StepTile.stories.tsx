@@ -59,6 +59,24 @@ export const Kinds: StoryObj = {
   ),
 };
 
+/** Under 600 px a done step is one line. */
+export const SmallScreen: StoryObj = {
+  tags: ["small-screen"],
+  render: () => (
+    <ol className="m-0 grid gap-3 bg-bg-surface p-4 font-sans">
+      <StepTile icon="users" mark="Done" title="Invite a tech" line="Send a join link" done />
+      <StepTile icon="plus" mark="Done" title="Create a job" line="Add the next call" done />
+      <StepTile
+        icon="wallet"
+        mark="Step 5"
+        title="Settle up"
+        line="Pay out or collect each week"
+        onOpen={noop}
+      />
+    </ol>
+  ),
+};
+
 export const Narrow: StoryObj = {
   render: () => (
     <ol className="m-0 grid w-[140px] gap-3 bg-bg-surface p-4 font-sans">

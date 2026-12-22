@@ -382,6 +382,7 @@ select results_eq(
   $$values ('identity.cancel_invite(uuid,uuid)', true, false, false, false, true),
            ('identity.pending_invites(uuid)', true, false, false, false, true),
            ('identity.resend_invite(uuid,uuid,bytea)', true, false, false, false, true),
+           ('identity.resend_invite(uuid,uuid,text,text,text,bytea)', true, false, false, false, true),
            ('identity.team_members(uuid)', true, false, false, false, true),
            ('jobs.open_job_counts(uuid)', false, false, false, false, true)$$,
   'Given the four new functions, when their grants are checked, then only `jovi_api` may run them, and the jobs open-count door is granted to no one'

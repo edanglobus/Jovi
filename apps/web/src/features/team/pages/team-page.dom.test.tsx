@@ -88,6 +88,8 @@ const invite = (parts: Partial<PendingInvite> = {}): PendingInvite => ({
   id: id(),
   name: "Rosa Lima",
   phone: "+19295550144",
+  email: null,
+  channel: null,
   techPercent: 35,
   // Midday UTC: Dec 15 in every US time zone.
   sentAt: "2026-12-15T18:00:00.000Z",
