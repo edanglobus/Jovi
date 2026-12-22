@@ -689,7 +689,8 @@ select is(
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
         'platform.take_rate_limits_wait(text[],text[],integer[],integer[])',
-        'support.feedback_email(uuid)', 'support.send_feedback(uuid,text,text,text,text)'],
+        'support.feedback_email(uuid)', 'support.send_feedback(uuid,text,text,text,text)',
+        'support.sender_is_member(uuid)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.enqueue(uuid,text,jsonb,timestamp with time zone)` and `platform.take_rate_limits_wait(text[],text[],integer[],integer[])` (`take_rate_limits` now wraps it as security invoker)'
 );
 

@@ -212,6 +212,10 @@ function setup({
     if (text.includes("save_idempotency_answer")) return keys.save(params);
     const outboxAnswer = events.answer(text, params);
     if (outboxAnswer) return outboxAnswer;
+    if (text.includes("sender_is_member")) {
+      const caller = db.calls.at(-1)?.userId ?? "";
+      return [{ member: liveMembers[String(params[0])]?.includes(caller) ?? false }];
+    }
     if (text.includes("send_feedback")) return support.send(db.calls.at(-1)?.userId ?? "", params);
     if (text.includes("feedback_email")) return support.email(params);
     return [];
@@ -374,6 +378,24 @@ describe("POST /v1/businesses/{businessId}/feedback: send", () => {
     expect(saved.map((f) => f.text)).toEqual(["Col one\tCol two"]);
   });
 
+  it("given a C1 control character (U+0080 to U+009F) in the text, screen or device, when it is sent, then the answer is 400 validation_failed and no row is saved", async () => {
+    const { send, saved } = setup();
+    const bodies = [
+      { ...good, text: "Next line \u0085 here" },
+      { ...good, text: "Escape \u009b31m red" },
+      { ...good, screen: "me/\u0080help" },
+      { ...good, device: "iPhone\u009f15" },
+    ];
+
+    const responses = await Promise.all(bodies.map((body, n) => send(body, { key: `k-c1-${n}` })));
+
+    for (const response of responses) {
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+    }
+    expect(saved).toHaveLength(0);
+  });
+
   it("given an app version with a space or a slash, when it is sent, then the answer is 400 validation_failed", async () => {
     const { send, saved } = setup();
 
@@ -425,6 +447,36 @@ describe("POST /v1/businesses/{businessId}/feedback: send", () => {
     expect((await errorOf(sixth)).code).toBe("rate_limited");
     expect(Number(sixth.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(saved).toHaveLength(5);
+  });
+
+  it("given a person sent 5 feedbacks to A in the last hour, when they retry the 5th with its key, then the answer is the first 201 and the retry spends no count", async () => {
+    const { send, saved } = setup();
+    const answers: Response[] = [];
+    for (let n = 0; n < 5; n += 1) answers.push(await send(good, { key: `k-retry-${n}` }));
+
+    const retry = await send(good, { key: "k-retry-4" });
+    const sixth = await send(good, { key: "k-retry-6" });
+
+    expect(retry.status).toBe(201);
+    expect(await retry.json()).toEqual(await answers[4]?.json());
+    expect(sixth.status).toBe(429);
+    expect(saved).toHaveLength(5);
+  });
+
+  it("given a person removed from A sends feedback many times, when the members of A then send 30, then all 30 are 201: a removed member spends no business count", async () => {
+    const { send, saved } = setup();
+    for (let n = 0; n < 5; n += 1) {
+      expect((await send(good, { token: "rae", key: `k-rae-${n}` })).status).toBe(404);
+    }
+
+    for (let person = 0; person < 6; person += 1) {
+      for (let n = 0; n < 5; n += 1) {
+        const response = await send(good, { token: `crew${person}`, key: `k-c-${person}-${n}` });
+        expect(response.status).toBe(201);
+      }
+    }
+
+    expect(saved.filter((f) => f.businessId === BUSINESS)).toHaveLength(30);
   });
 
   it("given business A got 30 feedbacks in the last day, when any member of A sends one more, then the answer is 429 rate_limited with Retry-After; a member of business B can still send to B", async () => {
@@ -627,7 +679,7 @@ describe("POST /v1/businesses/{businessId}/feedback: permissions", () => {
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(saved).toHaveLength(0);
-    expect(db.calls.filter((call) => call.text.includes("send_feedback"))).toHaveLength(1);
+    expect(db.calls.filter((call) => call.text.includes("sender_is_member"))).toHaveLength(1);
   });
 
   it("given no token, when feedback is sent, then the answer is 401", async () => {

@@ -54,6 +54,17 @@ $$;
 revoke execute on function identity.live_member_name(uuid, uuid)
   from public, anon, authenticated, service_role, jovi_api;
 
+-- As the caller: is the caller a live member of the business now? The API asks it before the
+-- Idempotency-Key and the rate limits, so a removed person spends no business count.
+create function support.sender_is_member(business uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null
+     and coalesce(sender_is_member.business = any (platform.my_business_ids()), false)
+$$;
+revoke execute on function support.sender_is_member(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function support.sender_is_member(uuid) to jovi_api;
+
 -- As the caller (jovi_api with the caller's claims). Membership is checked live, so a person
 -- removed after their token was issued gets not_found. Saves the row and its FeedbackSent event
 -- in one transaction. A text over the check fails with 23514 (the API checks it first).

@@ -1,10 +1,11 @@
-// Postgres side of FeedbackRepo: support.send_feedback and support.feedback_email (migration
-// 20261222131000), with the Idempotency-Key claimed in the send's own transaction.
+// Postgres side of FeedbackRepo: support.sender_is_member, support.send_feedback and
+// support.feedback_email (migration 20261222131000), with the Idempotency-Key claimed in the
+// send's own transaction.
 import { sentFeedbackSchema } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
-import type { FeedbackFacts, FeedbackRepo, SendOutcome } from "../../application/ports";
+import type { FeedbackFacts, FeedbackRepo, SendCheck, SendOutcome } from "../../application/ports";
 
 const utc = z.string().transform((at) => new Date(at).toISOString());
 
@@ -33,8 +34,35 @@ const emailAnswer = z.discriminatedUnion("outcome", [
 /** Thrown inside the transaction to roll it back, the key claim too. */
 class NotMember extends Error {}
 
+/** Thrown by `check` to roll back a new key's claim: the real claim is `send`'s. */
+class NewKey extends Error {}
+
+const firstAnswer = (answer: unknown) =>
+  z.object({ feedback: sentFeedbackSchema }).parse(answer).feedback;
+
 export function createSupportRepo(db: Db): FeedbackRepo {
   return {
+    check: async (userId, { businessId, key, requestHash }): Promise<SendCheck> => {
+      try {
+        return await db.asCaller(userId, async (query): Promise<SendCheck> => {
+          const [row] = await query<{ member: boolean }>(
+            "select support.sender_is_member($1) as member",
+            [businessId],
+          );
+          if (row?.member !== true) return { outcome: "not_found" };
+          const once = await onceOnly(query, { businessId, key, requestHash }, async () => {
+            throw new NewKey();
+          });
+          if (once.outcome === "repeat") {
+            return { outcome: "repeat", feedback: firstAnswer(once.answer) };
+          }
+          return { outcome: "reused" };
+        });
+      } catch (error) {
+        if (error instanceof NewKey) return { outcome: "new" };
+        throw error;
+      }
+    },
     send: async (userId, { businessId, input, key, requestHash }): Promise<SendOutcome> => {
       try {
         const once = await db.asCaller(userId, (query) =>
@@ -50,8 +78,7 @@ export function createSupportRepo(db: Db): FeedbackRepo {
         );
         if (once.outcome === "reused") return { outcome: "reused" };
         if (once.outcome === "first") return { outcome: "sent", feedback: once.value.feedback };
-        const first = z.object({ feedback: sentFeedbackSchema }).parse(once.answer);
-        return { outcome: "repeat", feedback: first.feedback };
+        return { outcome: "repeat", feedback: firstAnswer(once.answer) };
       } catch (error) {
         if (error instanceof NotMember) return { outcome: "not_found" };
         throw error;

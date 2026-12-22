@@ -7,7 +7,7 @@
 -- not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000003270' || s)::uuid
@@ -198,6 +198,27 @@ select is(
      from rae_after),
   '{"before": "sent", "after": {"outcome": "not_found"}, "rows": 3}'::jsonb,
   'Given a person removed from business A after their token was issued, when they send feedback to A, then support.send_feedback answers not_found (membership is checked live) and no row is saved'
+);
+
+-- support.sender_is_member as the current caller (the API asks it before any count is spent).
+create function pg_temp.is_member(business text) returns jsonb language sql as $$
+  select pg_temp.answer(format('select to_jsonb(support.sender_is_member(%L))', pg_temp.id(business)))
+$$;
+select pg_temp.as_api(pg_temp.id('a1'));
+create temp table member_dani on commit drop as select pg_temp.is_member('0a') as answer;
+select pg_temp.as_api(pg_temp.id('b0'));
+create temp table member_bob on commit drop as select pg_temp.is_member('0a') as answer;
+select pg_temp.as_api(pg_temp.id('a2'));
+create temp table member_rae on commit drop as select pg_temp.is_member('0a') as answer;
+select pg_temp.as_api(null);
+create temp table member_none on commit drop as select pg_temp.is_member('0a') as answer;
+reset role;
+select is(
+  jsonb_build_object('dani', (select answer from member_dani), 'bob', (select answer from member_bob),
+                     'rae', (select answer from member_rae), 'none', (select answer from member_none),
+                     'runners', pg_temp.runners('support.sender_is_member(uuid)')),
+  '{"dani": true, "bob": false, "rae": false, "none": false, "runners": ["jovi_api"]}'::jsonb,
+  'Given support.sender_is_member, when a live member, a member of another business, a removed member and no caller ask about A, then only the live member is true; only jovi_api may call it'
 );
 
 select pg_temp.as_user(pg_temp.id('a1'));

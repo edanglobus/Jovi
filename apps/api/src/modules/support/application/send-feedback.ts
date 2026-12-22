@@ -1,5 +1,7 @@
-// Send feedback (B327): any member of the business, from the help screen. Rate limited per person
-// and per business, then saved with its FeedbackSent event; the email goes after the commit.
+// Send feedback (B327): any member of the business, from the help screen. Order: live membership,
+// then the Idempotency-Key (a retry gets the first answer and spends no count), then the rate
+// limits per person and per business, then the row with its FeedbackSent event. The email goes
+// after the commit.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
 import type { FeedbackInput, SentFeedback } from "@jovi/shared";
 import { type RateLimits, retryAfterSeconds } from "../../../platform/rate-limit";
@@ -25,6 +27,17 @@ export const sendFeedback =
     input: FeedbackInput,
     once: { key: string; requestHash: string },
   ): Promise<SendFeedbackAnswer> => {
+    const checked = await feedback.check(userId, { businessId, ...once });
+    switch (checked.outcome) {
+      case "not_found":
+        return { ok: false, error: "not_found" };
+      case "reused":
+        return { ok: false, error: "idempotency_key_reused" };
+      case "repeat":
+        return { ok: true, value: checked.feedback };
+      case "new":
+        break;
+    }
     // Both or neither: a refused send spends no count.
     const full = await rateLimits.take([
       {

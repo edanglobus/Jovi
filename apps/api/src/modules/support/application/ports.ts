@@ -24,7 +24,22 @@ export interface FeedbackFacts {
   createdAt: string;
 }
 
+/** Before any count is spent: not a member now, a repeat of a saved send, the key reused, or new. */
+export type SendCheck =
+  | { outcome: "not_found" }
+  | { outcome: "repeat"; feedback: SentFeedback }
+  | { outcome: "reused" }
+  | { outcome: "new" };
+
 export interface FeedbackRepo {
+  /**
+   * Runs as the caller and saves nothing: live membership, then the Idempotency-Key. A new key's
+   * claim is rolled back, so `send` claims it for real.
+   */
+  check(
+    userId: string,
+    request: { businessId: string; key: string; requestHash: string },
+  ): Promise<SendCheck>;
   /** Runs as the caller, once per Idempotency-Key. The row and FeedbackSent commit together. */
   send(
     userId: string,
