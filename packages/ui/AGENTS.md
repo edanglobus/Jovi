@@ -29,13 +29,25 @@ layout only, no `className` (`src/native-props.ts`).
 | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `Button`    | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)       |
 | `Badge`     | `tone`, `children` (a string)                                                                            |
-| `Input`     | `label`, `hideLabel?`, `icon?`, `error?`, `disabled?`, `TextInput` props                                 |
+| `Input`     | `label`, `hideLabel?`, `icon?`, `hint?`, `error?`, `labelEnd?`, `end?`, `disabled?`, `TextInput` props   |
 | `Checkbox`  | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`  |
 | `Avatar`    | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)         |
 | `Segmented` | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic    |
 | `Card`      | `View` props; radius 24, padding 20                                                                      |
 | `GroupCard` | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                               |
 | `ListRow`   | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?` |
+
+Form pages (B450, `design/v4/login/phone-*.png`):
+
+| Name            | Props                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `WelcomePage`   | `logo`, `picture` (silent), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`          |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`         |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`; hides again when emptied                                  |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
+| `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
+| `FormNote`      | `tone?` error, `children` (a string)                                                               |
+| `Logo`          | `label`, `mark` (picture)                                                                          |
 
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`

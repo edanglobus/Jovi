@@ -1,0 +1,80 @@
+// Phone FormPage (design/v4/login, Figma 362:6067): a page with one form. Back and the logo at the
+// top, then the title and the fields. It scrolls when the keyboard takes the room.
+
+import { tokens } from "@jovi/tokens";
+import type { ReactNode } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { LINE_SHADOW } from "../shadows";
+import { Icon } from "./Icon";
+import type { PageInsets } from "./WelcomePage";
+
+export type FormPageProps = {
+  logo: ReactNode;
+  title: string;
+  subtitle?: string;
+  /** After the subtitle, e.g. an "Edit" link. */
+  subtitleEnd?: ReactNode;
+  onBack: () => void;
+  /** Back's words for a screen reader. */
+  backLabel: string;
+  children: ReactNode;
+  insets?: PageInsets;
+};
+
+const FILL = { flex: 1 };
+const HEADER = 24;
+const END = 32;
+
+export function FormPage({
+  logo,
+  title,
+  subtitle,
+  subtitleEnd,
+  onBack,
+  backLabel,
+  children,
+  insets = { top: 0, bottom: 0 },
+}: FormPageProps) {
+  return (
+    <View className="flex-1 bg-bg-surface">
+      <KeyboardAvoidingView style={FILL} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingTop: insets.top + HEADER,
+            paddingBottom: insets.bottom + END,
+          }}
+        >
+          <View className="flex-row items-center px-5">
+            <View className="flex-1 items-start">
+              <Pressable role="button" aria-label={backLabel} onPress={onBack}>
+                {({ pressed }) => (
+                  <View
+                    className={`size-11 items-center justify-center rounded-full border border-border-default ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
+                    style={LINE_SHADOW}
+                  >
+                    <Icon name="chevron-back" color={tokens.color.semantic.text.primary} />
+                  </View>
+                )}
+              </Pressable>
+            </View>
+            {logo}
+            <View className="flex-1" />
+          </View>
+          <View className="gap-1.5 px-6 pt-8">
+            <Text role="heading" className="font-sans text-heading-1 text-text-primary">
+              {title}
+            </Text>
+            <View className="flex-row flex-wrap gap-x-1.5">
+              {subtitle ? (
+                <Text className="font-sans text-body text-text-tertiary">{subtitle}</Text>
+              ) : null}
+              {subtitleEnd}
+            </View>
+          </View>
+          <View className="gap-5 px-6 pt-7">{children}</View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}

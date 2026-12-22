@@ -1,31 +1,27 @@
-import { LegacyButton as Button, colors, space, TextField, textStyles } from "@jovi/ui";
+import { Button, FormNote, Input, TextLink } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
+import { PasswordField } from "../components/form-parts";
+import { authSizes } from "../components/sizes";
 import { useLogIn } from "../hooks/use-log-in";
 
-/** Design: new-log-in-without-phone-code/log-in-log-in-default.png (L.2); wrong details from
- * onboarding-and-login-email-or-username-wrong-password.png without its SMS-era box (B44). */
+/** Design: design/v4/login/phone-log-in.png and phone-log-in-wrong-password.png (B450, B44) */
 export function LogInScreen() {
   const router = useRouter();
   const { view, change, submit } = useLogIn();
   const [name, password] = view.fields;
   if (!name || !password) return null;
+  // Wrong details: the line sits under the password and still never says which part was wrong.
+  const wrong = password.marked && !password.error ? view.message : null;
   return (
-    <AuthScreen>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {view.title}
-        </Text>
-        <Text style={styles.body}>{view.body}</Text>
-      </View>
-      <TextField
+    <AuthScreen title={view.title} subtitle={view.body}>
+      <Input
         label={name.label}
-        ltr
         value={name.value}
         onChangeText={(value) => change("name", value)}
-        error={name.error}
-        invalid={name.marked}
+        error={name.error ?? undefined}
         keyboardType="email-address"
         textContentType="username"
         autoComplete="username"
@@ -34,52 +30,40 @@ export function LogInScreen() {
         autoFocus
         returnKeyType="next"
       />
-      <View style={styles.passwordBlock}>
-        <TextField
-          label={password.label}
-          ltr
-          value={password.value}
-          onChangeText={(value) => change("password", value)}
-          error={password.error}
-          invalid={password.marked}
-          secureTextEntry
-          textContentType="password"
-          autoComplete="current-password"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-        />
-        {view.message ? (
-          <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.error}>
-            {view.message}
-          </Text>
-        ) : null}
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push(view.forgotPassword.href)}
-          style={styles.forgot}
-        >
-          <Text style={styles.link}>{view.forgotPassword.label}</Text>
-        </Pressable>
-      </View>
-      <Button
-        variant="accent"
-        label={view.button.label}
-        loading={view.button.sending}
-        onPress={() => void submit()}
+      <PasswordField
+        label={password.label}
+        value={password.value}
+        onChangeText={(value) => change("password", value)}
+        error={password.error ?? wrong ?? undefined}
+        textContentType="password"
+        autoComplete="current-password"
+        returnKeyType="go"
+        onSubmitEditing={() => void submit()}
+        labelEnd={
+          <TextLink role="link" onPress={() => router.push(view.forgotPassword.href)}>
+            {view.forgotPassword.label}
+          </TextLink>
+        }
       />
+      {view.message && !wrong ? <FormNote tone="error">{view.message}</FormNote> : null}
+      <Button loading={view.button.sending} onPress={() => void submit()}>
+        {view.button.label}
+      </Button>
+      <View style={styles.newHere}>
+        <FormNote>{t("auth.logIn.newHere")}</FormNote>
+        <TextLink role="link" onPress={() => router.replace("/create-account")}>
+          {t("auth.logIn.createAccount")}
+        </TextLink>
+      </View>
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  copy: { gap: space.sm },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  body: { ...textStyles.body, color: colors.inkMuted },
-  passwordBlock: { gap: space.lg },
-  error: { ...textStyles.footnote, color: colors.danger },
-  // 44 pt tap target (ui-and-design.md).
-  forgot: { alignSelf: "flex-end", minHeight: 44, justifyContent: "center" },
-  link: { ...textStyles.body, color: colors.accent },
+  newHere: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: authSizes.wordGap,
+  },
 });

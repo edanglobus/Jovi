@@ -1,8 +1,7 @@
-// Sizes of the login screens from the Figma frames (onboarding-and-login), named once here. No
-// token fits them: they are specific to these screens.
+// Sizes of the login screens from Figma 362:4799, named once here.
 export const authSizes = {
-  headerMark: 26,
-  headerMarkRadius: 7,
-  welcomeMark: 32,
-  welcomeMarkRadius: 8,
+  /** Between the code boxes and the lines under them. */
+  codeGap: 12,
+  /** Between "New here?" and its link. */
+  wordGap: 4,
 } as const;

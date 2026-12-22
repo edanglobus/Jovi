@@ -1,13 +1,13 @@
 import type { SignUpDetails } from "@jovi/shared";
-import { LegacyButton as Button, CodeBoxes, colors, space, textStyles } from "@jovi/ui";
+import { Button, TextLink } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
+import { CodeStep } from "../components/form-parts";
 import { emailLoginDraft } from "../email-login-draft";
 import { useEmailCode } from "../hooks/use-email-code";
 
-/** Design: new-log-in-without-phone-code/log-in-email-code-default.png (B132) */
+/** Design: design/v4/login/web-create-account-code.png on the phone (B450, B132) */
 export function EmailCodeScreen() {
   const router = useRouter();
   const draft = emailLoginDraft.read("sign_up");
@@ -27,55 +27,26 @@ function EmailCode({
 }) {
   const code = useEmailCode(details, sentAt);
   return (
-    <AuthScreen>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("auth.emailCode.title")}
-        </Text>
-        <Text style={styles.body}>
-          {t("auth.emailCode.sentTo", { email: details.email })}
-          <Text accessibilityRole="link" style={styles.link} onPress={onEdit}>
-            {t("auth.code.edit")}
-          </Text>
-        </Text>
-      </View>
-      <View style={styles.boxes}>
-        <CodeBoxes
-          digits={code.digits}
-          onChange={code.change}
-          hasError={code.error !== null}
-          editable={!code.busy}
-          accessibilityLabel={t("auth.code.label")}
-        />
-        {code.error ? (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>
-            {code.error}
-          </Text>
-        ) : null}
-      </View>
-      {code.wait ? (
-        <Text style={styles.body}>{t("auth.emailCode.resendIn", { time: code.wait })}</Text>
-      ) : (
-        <Text accessibilityRole="button" style={styles.link} onPress={() => void code.resend()}>
-          {t("auth.code.resend")}
-        </Text>
-      )}
-      <Button
-        variant="accent"
-        label={t("auth.emailCode.create")}
-        loading={code.busy}
-        disabled={!code.complete}
-        onPress={() => void code.submit()}
+    <AuthScreen
+      title={t("auth.emailCode.title")}
+      subtitle={t("auth.emailCode.sentTo", { email: details.email })}
+      subtitleEnd={
+        <TextLink role="link" onPress={onEdit}>
+          {t("auth.code.edit")}
+        </TextLink>
+      }
+    >
+      <CodeStep
+        digits={code.digits}
+        onChange={(typed) => void code.change(typed)}
+        error={code.error}
+        busy={code.busy}
+        resendIn={code.wait ? t("auth.emailCode.resendIn", { time: code.wait }) : null}
+        onResend={() => void code.resend()}
       />
+      <Button loading={code.busy} disabled={!code.complete} onPress={() => void code.submit()}>
+        {t("auth.emailCode.create")}
+      </Button>
     </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  copy: { gap: space.sm },
-  title: { ...textStyles.title1, color: colors.ink },
-  body: { ...textStyles.callout, color: colors.inkMuted },
-  link: { ...textStyles.callout, color: colors.accent },
-  boxes: { gap: space.sm },
-  error: { ...textStyles.footnote, color: colors.danger },
-});

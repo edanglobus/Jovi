@@ -9,3 +9,6 @@ export const RAISED_SHADOW = { boxShadow: `0px 1px 2px ${ink}14` };
 
 /** Fainter, under a white card or a secondary Button: ink at 5%. */
 export const LINE_SHADOW = { boxShadow: `0px 1px 2px ${ink}0D` };
+
+/** Under a sheet that floats over the page: ink at 20%, wide. */
+export const FLOAT_SHADOW = { boxShadow: `0px 12px 32px -8px ${ink}33` };
