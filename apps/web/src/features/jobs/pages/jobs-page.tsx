@@ -15,6 +15,7 @@ import { FilterDrawer } from "../components/FilterDrawer";
 import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { JobsToolbar } from "../components/JobsToolbar";
+import { LateAssigns } from "../components/LateAssigns";
 import { StateBanner } from "../components/StateBanner";
 import { filterChips } from "../filter-chips";
 import type { CancelView } from "../hooks/use-cancel";
@@ -128,34 +129,38 @@ export function JobsPanel(props: PanelProps) {
   });
   return (
     <>
-      {header}
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-lg)",
-          marginBlockEnd: "var(--space-lg)",
-        }}
-      >
-        <JobsToolbar
-          filters={props.filters}
-          needsYouJobs={shown?.needsYouJobs ?? 0}
-          search={props.search}
-          onFilters={props.onFilters}
-          onSearch={props.onSearch}
-          onOpenFilters={props.onOpenFilters}
-        />
-        <FilterChips
-          note={shown && shownText(shown)}
-          chips={chips}
-          clear={
-            chips.length > 0
-              ? { label: t("jobs.chip.clear"), onClear: props.onClearFilters }
-              : undefined
-          }
-        />
+      {/* Its own layer, so the banners stay under an open drawer. */}
+      <div style={{ isolation: "isolate" }}>
+        <LateAssigns late={props.choose?.late ?? []} />
+        {header}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-lg)",
+            marginBlockEnd: "var(--space-lg)",
+          }}
+        >
+          <JobsToolbar
+            filters={props.filters}
+            needsYouJobs={shown?.needsYouJobs ?? 0}
+            search={props.search}
+            onFilters={props.onFilters}
+            onSearch={props.onSearch}
+            onOpenFilters={props.onOpenFilters}
+          />
+          <FilterChips
+            note={shown && shownText(shown)}
+            chips={chips}
+            clear={
+              chips.length > 0
+                ? { label: t("jobs.chip.clear"), onClear: props.onClearFilters }
+                : undefined
+            }
+          />
+        </div>
+        <Body {...props} />
       </div>
-      <Body {...props} />
       <FilterDrawer
         open={props.filtersOpen}
         filters={props.filters}

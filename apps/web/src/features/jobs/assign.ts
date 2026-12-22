@@ -4,7 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 import type { FreeTech, FreeTechs, JobStatus } from "@jovi/shared";
 import { t } from "../../i18n";
-import { busyText as sharedBusy, mainButton as sharedButton } from "../ui";
+import { assignErrorReason, busyText as sharedBusy, mainButton as sharedButton } from "../ui";
 
 export {
   assignErrorReason,
@@ -22,6 +22,15 @@ export const chooseTechShown = (status: JobStatus, canAssign: boolean): boolean 
 /** "Pick a tech" (off) until a tech is picked, then "Assign to Dani". */
 export const mainButton = (pickedName: string | null): { label: string; disabled: boolean } =>
   sharedButton("assign", pickedName);
+
+/** An assign that failed after its list closed: names the job, never the tech (B443). */
+export const lateFailure = (
+  job: string,
+  code: string | null,
+): { title: string; reason: string } => ({
+  title: t("jobs.assign.lateFailed", { job }),
+  reason: code === "tech_busy" ? t("jobs.assign.lateBusy") : assignErrorReason(code),
+});
 
 /** The Tech busy check's buttons: pick another first, then assign anyway. */
 export const busyButtons = (): { main: string; anyway: string } => ({

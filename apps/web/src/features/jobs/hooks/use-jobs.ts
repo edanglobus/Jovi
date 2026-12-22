@@ -127,7 +127,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
   const resend = useResend(businessId, selectedId);
-  const choose = useChooseTech(businessId, selected?.id ?? null);
+  const choose = useChooseTech(businessId, selected ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.
   const canCancel = actions.includes("job.cancel");
   const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);

@@ -18,6 +18,7 @@ import {
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
+import { personName } from "../../i18n";
 import { cancelInput } from "./cancel";
 
 /** One page of the table (POST, so the search text stays out of URLs and logs). */
@@ -47,9 +48,13 @@ export { readCorrectionPreview, saveCorrection } from "../ui";
 export const resendTo = (businessId: string, jobId: string, techIds: string[]) =>
   getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds } });
 
-/** Who is free for the job's time (Choose a tech, B255). */
-export const readFreeTechs = async (businessId: string, jobId: string) =>
-  valueOrThrow(await getApi().call(getFreeTechs, { params: { jobId }, query: { businessId } }));
+/** Who is free for the job's time (Choose a tech, B255). The API names an erased person "". */
+export const readFreeTechs = async (businessId: string, jobId: string) => {
+  const free = valueOrThrow(
+    await getApi().call(getFreeTechs, { params: { jobId }, query: { businessId } }),
+  );
+  return { ...free, techs: free.techs.map((tech) => ({ ...tech, name: personName(tech.name) })) };
+};
 
 /** Gives a job not taken yet to the tech, no accept step (F2). `allowOverlap` only after Tech busy. */
 export const assignTech = async (

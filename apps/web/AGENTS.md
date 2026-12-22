@@ -123,7 +123,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
-  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price: the quote, else the job type's range from `priceRangeText`, B310;
+  `features/ui`, B263). An assign that fails after its list closed shows a banner on the page that
+  names the job (`LateAssigns`, B443), one per job. An open job, with `team.manage`, shows a Money card (Price: the quote, else the job type's range from `priceRangeText`, B310;
   Tech share `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
   `previewJobPercent` read keyed under `["jobs"]`; Change opens "Tech share for this job"
   (`ShareChoice` from `features/ui`, `PercentStepper`), the footer becomes Cancel + Save share
