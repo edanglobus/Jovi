@@ -43,31 +43,31 @@ Read from `design/v4/foundations.png` and `design/v4/components.png` by sampling
 component pixels (the PNG hex **labels** under the gray and status swatches are stale, from
 before Ledger v4.4; the swatch fills match `shape.md` and ADR 0022, so the fills win).
 
-| Group               | Values                                                                                                                                                           | Source                                                    |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| brand 25-800        | 25 `#F5F8FF`, 50 `#EFF4FF`, 100 `#D1E0FF`, 200 `#B2CCFF`, 300 `#84ADFF`, 500 `#2970FF`, 600 `#155EEF`, 700 `#004EEB`, 800 `#0040C1`                            | foundations.png swatches (fills = labels)                 |
-| gray 25-900         | 25 `#FBFAF8`, 50 `#F7F6F3`, 100 `#F1EFEA`, 200 `#E6E3DC`, 300 `#D6D2C9`, 400 `#9A9FA8`, 500 `#6F7682`, 600 `#5A6270`, 700 `#3B4350`, 800 `#1B2B40`, 900 `#0E1B2B` | foundations.png fills; 800 from the hover Primary button |
-| green               | 50 `#ECFDF3`, 500 `#12A36E`, 700 `#0B7A55`                                                                                                                      | foundations status; 700 = `money/positive` (ADR 0022)     |
-| orange              | 50 `#FFFAEB`, 500 `#D9822B`, 700 `#B54708`                                                                                                                      | foundations status; 700 = Badge warning dot               |
-| red                 | 50 `#FEF3F2`, 500 `#D14343`, 600 `#D92D20`, 700 `#B42318`                                                                                                       | foundations status; 600/700 = Destructive button / press  |
-| radius              | badge 6, control 8 (input), card 12 (card, menu, table), sheet 16 (dialog, sheet, phone list), phoneCard 24, full 9999 (buttons, avatars)                       | foundations.png "Radius", shape.md                        |
-| space               | `--spacing: 4px`; steps 4, 8, 12, 16, 20, 24, 32, 40, 48                                                                                                        | 4 px grid of v3 and the B337 spike (see Missing)         |
-| text (Inter)        | display 36/44 600 -2%, heading1 30/38 600 -2%, heading2 24/32 600 -1.5%, title 18/28 600, body 16/24 400, bodySmall 14/20 400, label 14/20 600, caption 12/18 500, largeTitle 34/41 700 -2% (phone) | foundations.png "Type", shape.md                          |
+| Group        | Values                                                                                                                                                                                              | Source                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| brand 25-800 | 25 `#F5F8FF`, 50 `#EFF4FF`, 100 `#D1E0FF`, 200 `#B2CCFF`, 300 `#84ADFF`, 500 `#2970FF`, 600 `#155EEF`, 700 `#004EEB`, 800 `#0040C1`                                                                 | foundations.png swatches (fills = labels)                |
+| gray 25-900  | 25 `#FBFAF8`, 50 `#F7F6F3`, 100 `#F1EFEA`, 200 `#E6E3DC`, 300 `#D6D2C9`, 400 `#9A9FA8`, 500 `#6F7682`, 600 `#5A6270`, 700 `#3B4350`, 800 `#1B2B40`, 900 `#0E1B2B`                                   | foundations.png fills; 800 from the hover Primary button |
+| green        | 50 `#ECFDF3`, 500 `#12A36E`, 700 `#0B7A55`                                                                                                                                                          | foundations status; 700 = `money/positive` (ADR 0022)    |
+| orange       | 50 `#FFFAEB`, 500 `#D9822B`, 700 `#B54708`                                                                                                                                                          | foundations status; 700 = Badge warning dot              |
+| red          | 50 `#FEF3F2`, 500 `#D14343`, 600 `#D92D20`, 700 `#B42318`                                                                                                                                           | foundations status; 600/700 = Destructive button / press |
+| radius       | badge 6, control 8 (input), card 12 (card, menu, table), sheet 16 (dialog, sheet, phone list), phoneCard 24, full 9999 (buttons, avatars)                                                           | foundations.png "Radius", shape.md                       |
+| space        | `--spacing: 4px`; steps 4, 8, 12, 16, 20, 24, 32, 40, 48                                                                                                                                            | 4 px grid of v3 and the B337 spike (see Missing)         |
+| text (Inter) | display 36/44 600 -2%, heading1 30/38 600 -2%, heading2 24/32 600 -1.5%, title 18/28 600, body 16/24 400, bodySmall 14/20 400, label 14/20 600, caption 12/18 500, largeTitle 34/41 700 -2% (phone) | foundations.png "Type", shape.md                         |
 
 Semantic (names follow `shape.md` where it gives them; others are repo choices):
 
-| Name                                                     | Value                                    |
-| -------------------------------------------------------- | ---------------------------------------- |
-| `bg/page`, `bg/surface`, `bg/hover`, `bg/selected`        | gray/50, white, gray/50, gray/100        |
-| `border/default`                                         | gray/200                                 |
-| `text/primary`, `text/secondary`, `text/tertiary`         | gray/900, gray/600, gray/500             |
-| `text/disabled`, `text/on-action`, `text/link`            | gray/400, white, brand/600               |
-| `action/primary`, `action/primary-hover`                  | gray/900, gray/800                       |
-| `action/destructive`, `action/destructive-pressed`        | red/600, red/700                         |
-| `focus/ring`                                             | brand/600 at 24% (`#155EEF3D`), 4 px     |
-| `money/positive`                                         | green/700                                |
+| Name                                                                                        | Value                                               |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `bg/page`, `bg/surface`, `bg/hover`, `bg/selected`                                          | gray/50, white, gray/50, gray/100                   |
+| `border/default`                                                                            | gray/200                                            |
+| `text/primary`, `text/secondary`, `text/tertiary`                                           | gray/900, gray/600, gray/500                        |
+| `text/disabled`, `text/on-action`, `text/link`                                              | gray/400, white, brand/600                          |
+| `action/primary`, `action/primary-hover`                                                    | gray/900, gray/800                                  |
+| `action/destructive`, `action/destructive-pressed`                                          | red/600, red/700                                    |
+| `focus/ring`                                                                                | brand/600 at 24% (`#155EEF3D`), 4 px                |
+| `money/positive`                                                                            | green/700                                           |
 | `status/success`, `status/warning`, `status/danger`, `status/info`, `status/neutral` (dots) | green/700, orange/700, red/700, brand/700, gray/700 |
-| `status/success-bg`, `status/warning-bg`, `status/danger-bg` | green/50, orange/50, red/50          |
+| `status/success-bg`, `status/warning-bg`, `status/danger-bg`                                | green/50, orange/50, red/50                         |
 
 Letter spacing is stored as `em` in the JSON (`-0.02em` in `theme.css`) and as px in
 `tokens.ts` (font size x em, so display -0.72), because React Native takes px.
