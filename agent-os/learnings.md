@@ -920,3 +920,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [mobile] (#646) a notifications test importing `auth/sign-out.ts` passed vitest but failed `pnpm boundaries` -> run `pnpm boundaries` on red tests too
 - 2026-12-22 [deps] (#646) `pnpm install` drops `libc:` lines from the lockfile because npm's short metadata has none -> restore pre-develop's lockfile and run `pnpm install --no-frozen-lockfile --config.minimum-release-age=1`
 - 2026-12-22 [agents] (#646, #648) `pnpm verify` timed out in one clone while another ran a load test -> never pair a load test with a verify; `TURBO_CONCURRENCY=1` helps
+- 2026-12-22 [infra] a manifest read before and after a dump fails on a live database (someone always writes) -> hold one snapshot (`pg_export_snapshot`) and read dump and manifest from it
+- 2026-12-22 [infra] code that lists our schemas from migration files goes stale in an image built earlier, and a new schema would silently miss its backup -> read the list from the database and leave out the Supabase ones
+- 2026-12-22 [infra] GCS keeps deleted objects 7 more days (soft delete) -> count it in every "at most N days" promise

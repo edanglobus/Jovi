@@ -64,13 +64,14 @@ Goal: a business never loses more than an hour of work, nor years of history.
 2. Append-only ledger: balances can always be rebuilt
 3. Audit log by Postgres trigger: fix a data-wrecking bug from the log without a full restore
 4. Supabase daily backup (Pro, 7 days; loses up to 24 h, no Storage files)
-5. Off-site copy: hourly `pg_dump` (Cloud Run Job) and nightly `rclone` photo sync to a GCS bucket
-   in `us-central1` with versioning and a 30-day retention lock; the writer can create, never
-   delete. Keep hourly 7 days, daily 90 days, monthly 7 years. Customer personal data stays at most
-   90 days in backups (Edan, issue #189, B231), and erased customers are erased again after any
-   restore (B230)
-6. Monthly automated restore test in GitHub Actions into a temporary Postgres; quarterly manual
-   full restore with timing
+5. Off-site copy (built, B182; `infra/README.md` Backups): hourly and daily dump, one before every
+   release, nightly files and weekly code to a GCS bucket in `us-central1` where nothing can be
+   deleted for 30 days; the jobs can create, never delete. Keep hourly 30 days, daily, release and
+   files 80 days, monthly 7 years. Customer personal data stays at most 90 days in backups (Edan,
+   issue #189, B231), so everyone is erased in the monthly copy; erased customers are erased again
+   after any restore (B230)
+6. Every daily and release backup is restored and checked before it is stored; monthly restore test of
+   dev's newest one in GitHub Actions; quarterly manual full restore with timing (B394)
 
 Prevention: migrations only via CI and PR, a check blocks DROP without explicit approval, no prod
 DB password on laptops, 2FA and two owners on Supabase, GCP and GitHub.

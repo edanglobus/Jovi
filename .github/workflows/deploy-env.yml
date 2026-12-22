@@ -17,6 +17,10 @@ on:
         description: An older version, tested without the login part
         type: boolean
         default: false
+      backup:
+        description: Back up the database first. A failed backup stops the release (B182)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -63,6 +67,10 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment)] }}
+      # A rollback changes no data and must work on a bad day, so it skips this.
+      - name: Back up the database
+        if: inputs.backup && !inputs.rollback
+        run: scripts/backup/release.sh "$PROJECT" "$REGION"
       # Changes only the image. Every other setting is Terraform's (modules/api-service).
       # No traffic yet: the new version is reached only on its own "next" url.
       - name: Deploy without traffic

@@ -31,4 +31,6 @@ api = {
 backup = {
   # Turn on only after the first restore test passes. Locking cannot be undone.
   lock_retention = false
+  # A prod release needs a fresh backup (deploy-env.yml). Same tag rule as in dev.tfvars.
+  image = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-c1dc1e76cc58a0d8"
 }

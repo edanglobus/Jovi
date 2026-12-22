@@ -1,4 +1,5 @@
-# Applies supabase/migrations to a hosted Supabase project, then runs the smoke check.
+# Backs up a hosted Supabase project (B182), applies supabase/migrations to it, then runs the smoke
+# check. No good backup, no migration.
 # Called by deploy.yml before each deploy to dev, so new code never meets an old database (B382).
 # Does nothing when no migration is new. Also by hand from the Actions tab.
 # Staging and prod join when those projects exist (infra/README.md).
@@ -23,8 +24,31 @@ permissions:
   contents: read
 
 jobs:
+  # Its own job: the Google login never sits next to the database secrets.
+  backup:
+    name: backup
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: ${{ vars[format('GCP_PROJECT_{0}', inputs.environment || 'dev')] }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment || 'dev')] }}
+      - name: Back up the database
+        run: scripts/backup/release.sh "$PROJECT" us-east1
+
   migrate:
     name: migrate
+    needs: backup
     # Only merged code reaches a real database, even when started by hand from another branch.
     # The `dev` environment's deployment branch rule (develop only) is the second lock.
     if: github.ref == 'refs/heads/develop'
