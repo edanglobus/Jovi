@@ -3,8 +3,9 @@
 Asked by Edan on 2026-12-22: "I want that also tech will have account like owner but they will just
 see him as employer/ contractor or something like that", then "In web". Later that day: "Yes i want
 that tech will also be able to run their stuff but that they wont steal customer from owners and
-stuff like that, in the end a tech can be also a employer". Status: **direction given, plan and
-screens waiting for Edan**. No code before he approves the screens (B417).
+stuff like that, in the end a tech can be also a employer". And: "Also make the abillity of the tech
+to create a job for the owner somehow. Let say it is a return customer to the tech". Status: **direction given, plan and
+screens waiting for Edan**. No code before he approves the screens (B422).
 
 How we read it: a tech signs in to the web app like an owner does and gets a real account there. The
 business that sends the jobs shows as the one they work for, and that business sees the tech as its
@@ -56,15 +57,15 @@ the customer.
 
 1. **Two separate customer lists.** A customer from an owner's job is a row of that owner's business.
    It never enters the tech's own list, search, suggestions or New job lookup
-2. **No way across.** My work has no copy, export, "save customer" or "new job for this customer"
+2. **No way across.** My work has no copy, export or "save customer"
 3. **Contact ends at close.** Phone, address, name and notes show from accept to close, then never
    (Edan, #206). The job page does this today. The job list, its search and export, estimate notes
-   and invoices still show name, address or notes for 24 h (`TECH_CONTACT_HOURS`): B428 fixes that,
+   and invoices still show name, address or notes for 24 h (`TECH_CONTACT_HOURS`): B433 fixes that,
    and it does not wait for the web
 4. **The customer keeps the owner's name.** Emails, receipts, estimates and invoices for the job go
    out in the owner's business name, as today
-5. **Same phone in the tech's own business** (B429). Edan chose on 2026-12-22: a quiet reminder,
-   "You met this customer on a job for Bright Home Services", and the tech can still save. The owner
+5. **Same phone in the tech's own business** (B434). Edan chose on 2026-12-22: a quiet reminder,
+   "You met this customer on a job for Bright Home Services", with a button "Add it for Bright Home Services" (see the next part), and the tech can still save. The owner
    is not told: that would show the tech has a business (#231) and be wrong when the tech knew the
    customer first. Match on phone only (buildings share an address), only against jobs this person
    closed in the last 12 months, so it tells the tech nothing about other customers
@@ -72,6 +73,34 @@ the customer.
 **What no app can stop**: a tech writing the number down, taking a screenshot, or the customer calling
 the tech from an earlier call. Calls through a business number would hide the real number; that needs
 a phone provider, so it is an idea for after V0, not in this plan.
+
+## A tech adds a job for an owner
+
+Edan, 2026-12-22: a returning customer calls the tech, so the tech writes the job (B435-B438). It also
+gives the tech an honest way to send that customer back to the owner. Defaults, all easy to change:
+
+- **Whose**: the job and the customer belong to the owner's business. One employer: the form names it.
+  Several, or an own business too: "Who is this job for?" is the first question, and nothing is picked
+  until the tech picks
+- **Who does it**: the tech who wrote it, accepted at once, no offer step, the usual split. An overlap
+  is allowed without a warning, as when a tech accepts one (#243). To pass it on, they give it back
+- **The owner** gets a notice (`job_added`) and sees "Added by Dani Reyes". They edit, change the tech,
+  set the share or cancel as on any job. The tech can't edit or cancel it: that stays the owner's
+- **Known customer**: same phone joins the owner's customer. The tech gets the same answer whether the
+  customer is new or known: no past jobs, no saved name or address filled in
+- **After close** the details hide as on any job, though the tech typed them. While it is open the tech
+  also sees the customer's email they typed (#310)
+- An owner setting "approve jobs my techs add" can come later. Not in this plan
+
+What clashes with the build today, and the answer:
+
+| Today                                                                                   | Change                                                                                  |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Spec 8.6: a tech can't create jobs. `job.create` also opens editing any job             | New narrow action `job.add_own` for techs; `job.create` stays the owner's               |
+| Create and assign are two calls, and assign needs `job.assign`                          | One new call does both in one transaction, only ever to the caller                      |
+| Saving a job overwrites the customer's saved name, last address and email               | From a tech: fills only what is empty. The job keeps what the tech typed                |
+| An open job for that phone answers `open_job_exists`, which tells the tech about others | A tech hears it only for a job they hold. Else it saves, and the owner's notice says so |
+| Address suggestions need `job.create`                                                   | `job.add_own` may use them too, same limits                                             |
 
 ## Words
 
@@ -81,7 +110,7 @@ a phone provider, so it is an idea for after V0, not in this plan.
   is wrong for a contractor
 - It is a label only: no pay, permission or tax effect, and the code role stays `technician`. The
   glossary says a tech is never called "employee": that stays the rule for the role and the code, and
-  B423 adds a glossary row for this label as the one exception (Edan asked for such a word)
+  B428 adds a glossary row for this label as the one exception (Edan asked for such a word)
 
 ## Signing up and invites
 
@@ -105,6 +134,6 @@ a phone provider, so it is an idea for after V0, not in this plan.
 
 ## New API
 
-The reminder (B429) and the label (B423). The label's shape to be fixed in its own spec: `relation: "contractor" | "employee"` on
+The reminder (B434), adding a job (B435, shape in its own spec) and the label (B428). The label's shape to be fixed in its own spec: `relation: "contractor" | "employee"` on
 the membership, `POST /v1/invites` takes it (optional), `listMembers` and `listMyBusinesses` answer
 it, and `team.manage` may change it.

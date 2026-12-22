@@ -1,8 +1,8 @@
 # Acceptance: Techs log in to the web too
 
-Each line becomes one test with the same words. Rows B417 (screens) to B429.
+Each line becomes one test with the same words. Rows B422 (screens) to B438.
 
-## Getting in (B418)
+## Getting in (B423)
 
 - [ ] Given a tech with no business of their own, when they log in on the web, then `/work` opens and
       "Use the Jovi phone app" never shows
@@ -16,39 +16,39 @@ Each line becomes one test with the same words. Rows B417 (screens) to B429.
       and other businesses stay
 - [ ] Given the next token refresh, then that business is gone from the sidebar card too
 
-## My work (B419)
+## My work (B424)
 
 - [ ] Given open offers from two businesses, then one list shows both with each business's name, and
       no address, phone, customer name or price
 - [ ] Given Accept is pressed, then the job moves to the schedule; a 409 `job_taken` says "Job taken"
 - [ ] Given no offers and no jobs, then one calm line shows
 
-## My jobs (B420)
+## My jobs (B425)
 
 - [ ] Given a person who owns A and is a tech in B, then the list holds only jobs they hold
 - [ ] Given an accepted job, when On my way is pressed, then `moveJobStatus` is sent with no location
 - [ ] Given a closed job, then the drawer shows no customer address or phone
 
-## My pay and My month (B421, B422)
+## My pay and My month (B426, B427)
 
 - [ ] Given two businesses, then each has its own balance and no total adds them
 - [ ] Given a person who owns A, then A is not in My pay
 - [ ] Given a settle-up, then it is read only
 - [ ] Given a month, then the numbers are the API's `own` scope for one named business
 
-## Contractor or employee (B423, B424)
+## Contractor or employee (B428, B429)
 
 - [ ] Given an invite with no choice, then the member is a contractor
 - [ ] Given the owner picks Employee, then the team list and the tech's own card say Employee
 - [ ] Given the label changes, then percents, balances and permissions stay the same
 
-## Joining and starting a business on the web (B425, B426)
+## Joining and starting a business on the web (B430, B431)
 
 - [ ] Given a new account picks Join a team and pastes a live invite link, then they land on `/work`
 - [ ] Given an old or wrong link, then a plain message says to ask the business for a new one
 - [ ] Given a tech starts their own business, then they own it and stay a tech in the others
 
-## An owner's customers stay the owner's (B428, B429)
+## An owner's customers stay the owner's (B433, B434)
 
 - [ ] Given a tech closed a job, when they list, search or export their jobs, or read its estimate or
       invoice, then no customer name, phone, address, email or notes show, from the moment of the close
@@ -56,9 +56,29 @@ Each line becomes one test with the same words. Rows B417 (screens) to B429.
       then nothing of B shows
 - [ ] Given My work, My jobs or a job drawer, then there is no export, copy or save customer action
 - [ ] Given a tech saves in A the phone of a customer whose job they closed for B in the last 12
-      months, then a reminder names B and Save still works
+      months, then a reminder names B with "Add it for B", and Save still works
 - [ ] Given the phone belongs to a customer of B whose job this person never held, then no reminder shows
 - [ ] Given a reminder was shown, then nothing in B says so
+
+## A tech adds a job for an owner (B435 to B438)
+
+- [ ] Given a tech of B, when they add a job for B, then it is B's job, accepted, held by that tech, with
+      the split the close would use for any of their jobs
+- [ ] Given the save works, then B's owner gets one `job_added` notice and the job says who added it
+- [ ] Given the same id is sent twice, then there is one job and one notice
+- [ ] Given a tech of B and C, or of B with their own business A, then the form asks who the job is for,
+      nothing is picked, and it can't be sent before they pick
+- [ ] Given a tech of B only, then the form names B and does not ask
+- [ ] Given the phone is B's customer, then the job joins that customer, the saved name, address and email
+      stay, and the answer is the same as for a new customer
+- [ ] Given another tech holds an open job for that phone, then the job saves, the tech is told nothing
+      and the owner's notice says the customer already has an open job
+- [ ] Given this tech holds an open job for that phone, then they are warned and may continue
+- [ ] Given a tech, when they try to give the new job to someone else, or edit or cancel it, then 403
+- [ ] Given a tech B turned off, or a person not in B, when they add a job for B, then it is refused and
+      nothing is saved
+- [ ] Given "Add it for B" on the reminder, then the form opens for B with what was typed, and nothing is
+      saved in A
 
 ## Permissions
 
