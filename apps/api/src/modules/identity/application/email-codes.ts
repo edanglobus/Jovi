@@ -13,6 +13,7 @@ import {
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
+import type { RateLimits } from "../../../platform/rate-limit";
 import { deviceHmacOf } from "./device-hmac";
 import type {
   CodeEmailSender,
@@ -42,6 +43,8 @@ export const EMAIL_CODES_PER_IP_PER_HOUR = 20;
 export const EMAIL_CODES_PER_DAY = 50;
 export const EMAIL_VERIFY_CALLS_PER_IP = 20;
 export const EMAIL_VERIFY_WINDOW_MS = 15 * 60 * 1000;
+/** Leaked checks before a code, per IP. Apart from the verify calls, so they never use those up. */
+export const PASSWORD_CHECKS_PER_IP = 20;
 /** The longest window is one day, so older rows are never read again. */
 export const EMAIL_CODE_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -50,6 +53,7 @@ const SENDER_NAME = PRODUCT_NAME;
 
 export type EmailLimit = "email_per_ip" | "email_per_address" | "email_daily" | "email_resend";
 export type RequestEmailCodeError = EmailLimit | "email_unavailable";
+export type SignUpCodeError = RequestEmailCodeError | "password_check_per_ip" | PasswordRejection;
 export type PasswordRejection = "password_too_short" | "password_too_long" | "password_leaked";
 export type EmailCodeVerifyError = "rate_limited" | "code_invalid" | PasswordRejection;
 
@@ -65,6 +69,7 @@ export interface EmailCodeDeps {
   attempts: LoginAttemptStore;
   newCode: () => string;
   padding: SendPadding;
+  rateLimits: RateLimits;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -247,9 +252,32 @@ export async function sendUnderLimits(
 }
 
 /**
+ * The password of a sign up, checked before its code goes out. Length costs nothing; each leaked
+ * lookup counts for the IP.
+ */
+async function passwordBeforeCode(
+  deps: Pick<EmailCodeDeps, "leakedPasswords" | "rateLimits">,
+  password: string,
+  ip: string,
+): Promise<PasswordRejection | "password_check_per_ip" | null> {
+  const broken = passwordRuleBroken(password);
+  if (broken) return broken;
+  const full = await deps.rateLimits.take([
+    {
+      name: "password_check_per_ip",
+      key: ip,
+      limit: PASSWORD_CHECKS_PER_IP,
+      windowMs: EMAIL_VERIFY_WINDOW_MS,
+    },
+  ]);
+  return full ? "password_check_per_ip" : checkNewPassword(deps.leakedPasswords, password);
+}
+
+/**
  * A sign up code to a free address; an address that already logs in, or that a removed person
  * had, gets a notice instead (the login email stays unique). Both send one email, so the time
- * taken says nothing about accounts (choice 3).
+ * taken says nothing about accounts (choice 3). A given password is checked first, before the
+ * address is looked up; `signUp` checks it again. Older apps give none.
  */
 export const requestSignUpCode =
   (deps: EmailCodeDeps) =>
@@ -257,7 +285,10 @@ export const requestSignUpCode =
     typedEmail: string,
     ip: string,
     scope?: RequestScope,
-  ): Promise<Result<void, RequestEmailCodeError>> => {
+    password?: string,
+  ): Promise<Result<void, SignUpCodeError>> => {
+    const refused = password === undefined ? null : await passwordBeforeCode(deps, password, ip);
+    if (refused) return err(refused);
     const email = normalEmail(typedEmail);
     const known = await deps.logins.emailTaken(email);
     return sendUnderLimits(

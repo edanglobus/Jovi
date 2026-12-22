@@ -23,6 +23,7 @@ import {
 import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 import {
   createSendPadding,
   EMAIL_SEND_GUESS_MS,
@@ -614,6 +615,87 @@ describe("Sign up (B132)", () => {
     ]);
   });
 
+  describe("Password before the code (2026-12-23-0030-password-before-code)", () => {
+    const CODES = "/auth/sign-up/codes";
+
+    it("Given a password under 10 characters, over 128 characters or on the leaked list, when a sign up code is asked, then the answer is 422 `password_rejected` with its reason, no email goes out and nothing counts against the code limits", async () => {
+      const { post, email, codes } = setup();
+      const cases = [
+        ["short-pw1", "too_short"],
+        ["x".repeat(129), "too_long"],
+        [LEAKED, "leaked"],
+      ] as const;
+
+      for (const [password, reason] of cases) {
+        const response = await post(CODES, { email: EMAIL, password });
+
+        expect(response.status).toBe(422);
+        expect(await errorOf(response)).toMatchObject({
+          code: "password_rejected",
+          details: [{ path: "password", message: reason }],
+        });
+      }
+      expect(email.sent).toEqual([]);
+      expect(codes.codes).toEqual([]);
+    });
+
+    it("Given a good password, when a sign up code is asked, then the code goes out, and the password is in no email, code row or log", async () => {
+      const { post, signUp, lastCode, email, codes, lines } = setup();
+
+      const response = await post(CODES, { email: EMAIL, password: PASSWORD });
+
+      expect(response.status).toBe(202);
+      expect(email.sent).toHaveLength(1);
+      expect(JSON.stringify([email.sent, codes.codes, lines])).not.toContain(PASSWORD);
+      expect((await signUp(lastCode())).status).toBe(201);
+    });
+
+    it("Given a leaked password, when a code is asked for a new and a known address, then both answers are the same", async () => {
+      const { post } = setup({ accounts: [{ userId: USER_ID, email: OTHER_EMAIL }] });
+
+      const fresh = await sameShape(await post(CODES, { email: EMAIL, password: LEAKED }));
+      const known = await sameShape(await post(CODES, { email: OTHER_EMAIL, password: LEAKED }));
+
+      expect(fresh).toMatchObject({ status: 422, code: "password_rejected" });
+      expect(known).toEqual(fresh);
+    });
+
+    it("Given no password (an older app), when a sign up code is asked, then the code goes out as before", async () => {
+      const { post, email } = setup();
+
+      expect((await post(CODES, { email: EMAIL })).status).toBe(202);
+      expect(email.sent).toHaveLength(1);
+    });
+
+    it("Given the leaked-password lookup fails, when a sign up code is asked, then the answer is 503 `auth_unavailable` and no email goes out", async () => {
+      const { post, leaked, email, codes } = setup();
+      leaked.state.down = true;
+
+      const response = await post(CODES, { email: EMAIL, password: PASSWORD });
+
+      expect(response.status).toBe(503);
+      expect((await errorOf(response)).code).toBe("auth_unavailable");
+      expect(email.sent).toEqual([]);
+      expect(codes.codes).toEqual([]);
+    });
+
+    it("Given 20 leaked checks from one IP in 15 minutes, when another code is asked with a password, then the answer is 429 `rate_limited` with no lookup, and a code already sent can still make the account", async () => {
+      const { post, signUp, lastCode, leaked } = setup();
+      await post(CODES, { email: EMAIL, password: PASSWORD });
+      for (let i = 0; i < 19; i++) await post(CODES, { email: EMAIL, password: LEAKED });
+      const lookups = vi.spyOn(leaked, "isLeaked");
+
+      const refused = await post(CODES, { email: EMAIL, password: LEAKED });
+      const elsewhere = await post(CODES, { email: EMAIL, password: LEAKED }, OTHER_IP);
+
+      expect(refused.status).toBe(429);
+      expect((await errorOf(refused)).code).toBe("rate_limited");
+      expect(elsewhere.status).toBe(422);
+      expect(lookups).toHaveBeenCalledTimes(1);
+      expect((await signUp(lastCode())).status).toBe(201);
+    });
+  });
+
   it("Given a password under 10 characters, over 128 characters or on the leaked list, when sign up is sent, then the answer is 422 `password_rejected` and no code try is spent", async () => {
     const { askSignUpCode, signUp, lastCode, codes } = setup();
     await askSignUpCode();
@@ -1077,6 +1159,7 @@ function timingSetup(sendMs: number) {
     sessions: createFakeSessionMinter(),
     hasher: createPasswordHasher(),
     leakedPasswords: { isLeaked: async () => false },
+    rateLimits: createMemoryRateLimits(),
     // Plain stand-ins: these tests time the sends, not the HMACs.
     hmac: Object.assign((kind: string, value: string) => `${kind}:${value}`, {
       same: (a: string, b: string) => a === b,
