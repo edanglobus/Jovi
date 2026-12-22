@@ -139,7 +139,7 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
 
 -- Jobs, written straight in their state. Bright Home: b1 done (Dani) | b2 done (Mike) | b3
 -- accepted (Dani, by offer) | b4 offered (Dani waiting) | b5 on the way (Hal) | b6 arrived (Ida)
--- | b7 done (Dani). Key Pro: c1 done (Kim). Lock Co: d1 done (Jordan).
+-- | b7 done (Dani); b5 and b6 are canceled after Hal's and Ida's calls. Key Pro: c1 done (Kim). Lock Co: d1 done (Jordan).
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, tech_id, address, urgent,
                        accepted_at, closed_at, closed_by, created_by)
   select pg_temp.job(j.n), j.business, j.customer, j.job_type, j.status, j.tech,
@@ -323,12 +323,14 @@ $$;
 
 -- Reads and refusals, before anyone settles.
 select pg_temp.keep('before', null);
+select pg_temp.keep('hal_read', pg_temp.read(pg_temp.hal()));
+select pg_temp.keep('ida_delete', pg_temp.delete(pg_temp.ida()));
+-- Hal's and Ida's started jobs end (canceled), else every Avi delete below is started_job.
+update jobs.jobs set status = 'canceled' where id in (pg_temp.job('b5'), pg_temp.job('b6'));
 select pg_temp.keep('avi_read', pg_temp.read(pg_temp.avi()));
 select pg_temp.keep('avi_early', pg_temp.delete(pg_temp.avi()));
 select pg_temp.keep('mike_read', pg_temp.read(pg_temp.mike()));
 select pg_temp.keep('mike_delete', pg_temp.delete(pg_temp.mike()));
-select pg_temp.keep('hal_read', pg_temp.read(pg_temp.hal()));
-select pg_temp.keep('ida_delete', pg_temp.delete(pg_temp.ida()));
 select pg_temp.keep('sam_read', pg_temp.read(pg_temp.sam()));
 select pg_temp.keep('jordan_read', pg_temp.read(pg_temp.jordan()));
 
@@ -477,7 +479,7 @@ select results_eq(
            a.money = b.money
       from after_dani a, before_dani b$$,
   $$values ('deleted', pg_temp.bright() || ' ' || pg_temp.dani() || ' t t', 0, true)$$,
-  'Given Dani deleted her account, when audit.log is read, then each business she was in has an account.delete row with her id as actor and no personal values, and the ledger rows are unchanged'
+  'Given Dani deleted her account, when audit.log is read, then each business she was in, except one her owner already erased her from, has an account.delete row with her id as actor and no personal values, and the ledger rows are unchanged'
 );
 
 select results_eq(
@@ -548,7 +550,7 @@ select results_eq(
            (select count(*)::int from identity.erased_members x
              where x.business_id = pg_temp.key_pro() and x.user_id = pg_temp.erin())$$,
   $$values ('deleted', true, 0, 1)$$,
-  'Given the owner erased Dani in Bright Home before, when Dani deletes her account, then Bright Home is not erased again and her erase time there stays'
+  'Given the owner erased Dani in Bright Home before, when Dani deletes her account, then Bright Home is not erased again, gets no account.delete row, and her erase time there stays'
 );
 
 -- Sole owner: the business closes
@@ -687,7 +689,7 @@ select results_eq(
 select results_eq(
   $$select (pg_temp.kept('dani')).answer ->> 'outcome',
            (select count(*)::int from identity.invites i
-             where i.phone = '+15553230011' or i.used_by = pg_temp.dani() or i.name = 'Dani'),
+             where i.phone = '+15553230011' or i.name = 'Dani'),
            (select string_agg(concat_ws(' ', i.name is null, i.phone is null, i.deleted_at is not null or i.used_at is not null),
                               ', ' order by i.token_hash)
               from identity.invites i

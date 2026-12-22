@@ -3690,8 +3690,9 @@ paths:
       operationId: getAccountDeletion
       summary:
         "What deleting the caller's account does: each live business by name then id, whether it
-        closes with the account, the open balances and started jobs that block the delete.
-        Businesses the caller left are not listed and never block"
+        closes with the account, the open balances and started jobs that block the delete. A
+        business the caller left is listed only when a job of theirs there is still on the way or
+        arrived (it blocks); its balances are not shown"
       tags:
         - identity
       security:
@@ -3722,8 +3723,8 @@ paths:
                         closes:
                           type: boolean
                           description:
-                            "The caller is the sole owner (no other active member holds business.manage): the
-                            business closes with the account and every member loses access"
+                            "The caller is the sole active owner (no other active member holds business.manage):
+                            the business closes with the account and every member loses access"
                         balances:
                           type: array
                           items:
@@ -3757,7 +3758,9 @@ paths:
                           type: integer
                           minimum: 0
                           maximum: 9007199254740991
-                          description: The caller's own jobs here on the way or arrived
+                          description:
+                            "Jobs here on the way or arrived that block: every tech's when the business closes,
+                            else only the caller's own"
                       required:
                         - businessId
                         - name
@@ -3853,7 +3856,8 @@ paths:
             getAccountDeletion). Nothing changed
 
 
-            started_job: The caller has a job on the way or arrived. Nothing changed
+            started_job: The caller has a job on the way or arrived, or a business that would close
+            has one (see getAccountDeletion). Nothing changed
           content:
             application/json:
               schema:

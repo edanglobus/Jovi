@@ -148,18 +148,21 @@ revoke execute on function identity.erase_member(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function identity.erase_member(uuid, uuid) to jovi_api;
 
--- What deleting the person's account does, per live business (a live membership, active or
--- turned off, in a live business), by name then id. A business they left is not listed and
--- never blocks. closes: they hold business.manage there and no other active member does (the
--- B116 last_manager rule). balances: open balances that block, every tech's when it closes,
--- else only their own. started_jobs: their own jobs there on the way or arrived.
+-- What deleting the person's account does, per business it touches, by name then id. Listed: each
+-- live business with a live membership (active or turned off), and each live business the person
+-- left where a job of theirs is still on the way or arrived (the delete refuses it, so the read
+-- shows it: one rule for both). closes: they are active there with business.manage and no other
+-- active member holds it (the B116 last_manager rule; a turned off owner is no co-owner).
+-- balances: open balances that block, every tech's when it closes, else only their own (none in
+-- a business they left). started_jobs: jobs on the way or arrived, every tech's when it closes
+-- (a closed business would strand them; default while needs-edan #623 is open), else their own.
 -- Answers {can_delete, businesses: [{business_id, name, closes, balances: [{tech_id,
 -- tech_name, balance_cents}], started_jobs}]}. Granted to no one: the two definers below.
 create function identity.account_deletion(person uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with live as (
     select b.id, b.name,
-           bool_or(exists (
+           bool_or(m.active and exists (
              select 1 from identity.role_permissions rp
               where rp.business_id = m.business_id and rp.role_id = m.role_id
                 and rp.permission_key = 'business.manage' and rp.deleted_at is null)) as manages
@@ -167,6 +170,16 @@ language sql stable security definer set search_path = '' as $$
       join identity.businesses b on b.id = m.business_id and b.deleted_at is null
      where m.user_id = account_deletion.person and m.deleted_at is null
      group by b.id, b.name
+  ), listed as (
+    select l.id, l.name, l.manages from live l
+    union all
+    select b.id, b.name, false
+      from identity.businesses b
+     where b.deleted_at is null
+       and b.id in (select j.business_id from jobs.jobs j
+                     where j.tech_id = account_deletion.person
+                       and j.status in ('on_the_way', 'arrived') and j.deleted_at is null)
+       and b.id not in (select l.id from live l)
   ), shown as (
     select l.id, l.name,
            l.manages and not exists (
@@ -178,8 +191,9 @@ language sql stable security definer set search_path = '' as $$
                 and rp.role_id = m.role_id and rp.permission_key = 'business.manage'
                 and rp.deleted_at is null
               where m.business_id = l.id and m.user_id <> account_deletion.person
-                and m.active and m.deleted_at is null) as closes
-      from live l
+                and m.active and m.deleted_at is null) as closes,
+           l.id in (select v.id from live v) as is_member
+      from listed l
   ), answered as (
     select s.id, s.name, s.closes,
            coalesce((select jsonb_agg(jsonb_build_object(
@@ -187,10 +201,11 @@ language sql stable security definer set search_path = '' as $$
                               'tech_name', identity.member_name(s.id, t.tech_id),
                               'balance_cents', t.cents) order by t.tech_id)
                        from ledger.tech_balances(s.id) t
-                      where t.cents <> 0 and (s.closes or t.tech_id = account_deletion.person)),
+                      where s.is_member and t.cents <> 0
+                        and (s.closes or t.tech_id = account_deletion.person)),
                     '[]'::jsonb) as balances,
            (select count(*)::int from jobs.jobs j
-             where j.business_id = s.id and j.tech_id = account_deletion.person
+             where j.business_id = s.id and (s.closes or j.tech_id = account_deletion.person)
                and j.status in ('on_the_way', 'arrived') and j.deleted_at is null) as started_jobs
       from shown s
   )
@@ -235,6 +250,7 @@ declare
   closed uuid[] := '{}';
   business uuid;
   erased_count integer := 0;
+  already boolean;
 begin
   if caller is null then
     raise exception 'sign in first' using errcode = 'insufficient_privilege';
@@ -250,23 +266,34 @@ begin
   perform 1 from identity.memberships m where m.user_id = caller order by m.id for update;
 
   select u.* into person from identity.users u where u.id = caller for update;
-  if found and person.deleted_at is not null then
-    return jsonb_build_object('outcome', 'deleted', 'deleted_at', person.deleted_at,
-                              'closed_business_ids', '[]'::jsonb);
-  end if;
+  -- Already deleted (a retry, or the B232 erase in their last business): no checks and nothing
+  -- closes, but the cleanup below still runs; each step writes nothing when already clean.
+  already := person.deleted_at is not null;
 
-  -- Checks, nothing written on refusal. A started job anywhere blocks, as the B232 erase
-  -- refuses one, even in a business the person left.
-  reading := identity.account_deletion(caller);
-  if exists (select 1 from jobs.jobs j
-               join identity.businesses b on b.id = j.business_id and b.deleted_at is null
-              where j.tech_id = caller and j.status in ('on_the_way', 'arrived')
-                and j.deleted_at is null) then
-    return jsonb_build_object('outcome', 'started_job');
-  end if;
-  if exists (select 1 from jsonb_array_elements(reading -> 'businesses') b
-              where b -> 'balances' <> '[]'::jsonb) then
-    return jsonb_build_object('outcome', 'open_balance');
+  -- Jobs that could start or close while this runs (and so add a started job or a ledger line
+  -- after the read): the caller's own, and every such job in a business they manage.
+  perform 1 from jobs.jobs j
+   where j.deleted_at is null and j.status in ('accepted', 'on_the_way', 'arrived')
+     and (j.tech_id = caller or j.business_id in (
+           select m.business_id from identity.memberships m
+             join identity.role_permissions rp on rp.business_id = m.business_id
+              and rp.role_id = m.role_id and rp.permission_key = 'business.manage'
+              and rp.deleted_at is null
+            where m.user_id = caller and m.active and m.deleted_at is null))
+   order by j.id for update of j;
+
+  -- Checks, nothing written on refusal. One rule with the read: a business blocks when it
+  -- shows a started job or a balance there.
+  if not already then
+    reading := identity.account_deletion(caller);
+    if exists (select 1 from jsonb_array_elements(reading -> 'businesses') b
+                where (b ->> 'started_jobs')::int > 0) then
+      return jsonb_build_object('outcome', 'started_job');
+    end if;
+    if exists (select 1 from jsonb_array_elements(reading -> 'businesses') b
+                where b -> 'balances' <> '[]'::jsonb) then
+      return jsonb_build_object('outcome', 'open_balance');
+    end if;
   end if;
 
   -- Each business the caller is the sole owner of closes: every member loses access at once
@@ -274,7 +301,7 @@ begin
   -- business is left.
   select coalesce(array_agg((b ->> 'business_id')::uuid order by b ->> 'business_id'), '{}')
     into closed
-    from jsonb_array_elements(reading -> 'businesses') b
+    from jsonb_array_elements(coalesce(reading -> 'businesses', '[]')) b
    where (b ->> 'closes')::boolean;
   foreach business in array closed loop
     update identity.businesses b set deleted_at = now_at where b.id = business;
@@ -291,25 +318,25 @@ begin
               where m.business_id = business and m.user_id <> caller) o;
   end loop;
 
-  -- Read before an erase step clears it: open invites to the person's phone go in every
-  -- business erased below (erase_member_data reads the phone, cleared by the last one).
+  -- Read before an erase step clears it: every invite to the person's phone is scrubbed below.
   kept_phone := person.phone;
 
   -- The B232 erase in each business the person was ever in, unless an erase there already came
-  -- at or after their last membership there ended (the owner erased them, B232).
+  -- at or after their last membership there ended (the owner erased them, B232). Already
+  -- deleted: only businesses they left, never one with a started job of theirs (B232 refuses it).
   for business in
     select m.business_id from identity.memberships m
      where m.user_id = caller
      group by m.business_id
-    having bool_or(m.deleted_at is null)
-        or coalesce((select max(x.erased_at) from identity.erased_members x
-                      where x.business_id = m.business_id and x.user_id = caller), '-infinity')
-           < max(m.deleted_at)
+    having (bool_or(m.deleted_at is null) and not already
+            or coalesce((select max(x.erased_at) from identity.erased_members x
+                          where x.business_id = m.business_id and x.user_id = caller), '-infinity')
+               < max(m.deleted_at) and not bool_or(m.deleted_at is null))
+       and not exists (select 1 from jobs.jobs j
+                        where j.business_id = m.business_id and j.tech_id = caller
+                          and j.status in ('on_the_way', 'arrived') and j.deleted_at is null)
      order by m.business_id
   loop
-    update identity.invites i set deleted_at = now_at
-     where i.business_id = business and i.phone = kept_phone
-       and i.deleted_at is null and i.used_at is null;
     perform identity.erase_member_data(business, caller, now_at);
     -- The person as actor, ids only (ADR 0011).
     perform audit.record(business, caller, 'account.delete', 'identity.erased_members', caller,
@@ -317,22 +344,38 @@ begin
     erased_count := erased_count + 1;
   end loop;
 
-  -- Identity, everywhere. The row stays: money, jobs and audit point at it.
+  -- Identity, everywhere. The row stays: money, jobs and audit point at it. Each step writes
+  -- only when something is left, so a retry writes nothing.
   if person.id is null then
     insert into identity.users (id, deleted_at) values (caller, now_at);
   else
     update identity.users u
        set deleted_at = coalesce(u.deleted_at, now_at), name = null, phone = null, username = null
-     where u.id = caller;
+     where u.id = caller
+       and (u.deleted_at is null or u.name is not null or u.phone is not null
+            or u.username is not null);
   end if;
+  -- Every invite to the person, any business and state (used, replaced, canceled, or open from
+  -- a business they never joined): no name or phone stays and none stays open.
+  update identity.invites i
+     set name = null, phone = null,
+         deleted_at = case when i.used_at is null then coalesce(i.deleted_at, now_at) else i.deleted_at end
+   where (i.used_by = caller or i.phone = kept_phone)
+     and (i.name is not null or i.phone is not null);
   delete from identity.user_logins l where l.user_id = caller;
   delete from identity.email_codes c where c.user_id = caller;
-  update auth.users a set phone = null, phone_confirmed_at = null where a.id = caller;
+  update auth.users a set phone = null, phone_confirmed_at = null
+   where a.id = caller and (a.phone is not null or a.phone_confirmed_at is not null);
   delete from auth.identities i where i.user_id = caller and i.provider = 'phone';
   delete from auth.sessions s where s.user_id = caller;
   delete from auth.refresh_tokens t where t.user_id = caller::text;
   delete from jobs.saved_filters f where f.user_id = caller;
   delete from messaging.settings s where s.user_id = caller;
+
+  if already then
+    return jsonb_build_object('outcome', 'deleted', 'deleted_at', person.deleted_at,
+                              'closed_business_ids', '[]'::jsonb);
+  end if;
 
   if erased_count = 0 then
     -- No business to write it in: the own-login kind of row (actor = row, no values).
@@ -348,6 +391,11 @@ $$;
 revoke execute on function identity.delete_my_account()
   from public, anon, authenticated, service_role;
 grant execute on function identity.delete_my_account() to jovi_api;
+
+-- An invite to a deleted account keeps no name or phone; an open invite still needs both.
+alter table identity.invites alter column name drop not null, alter column phone drop not null;
+alter table identity.invites add constraint invites_open_has_contact check (
+  used_at is not null or deleted_at is not null or (name is not null and phone is not null));
 
 -- An account delete of a person with no business has no business_id (as the own-login changes
 -- of B37). Validated in 20261222130100.

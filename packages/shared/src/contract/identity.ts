@@ -1140,21 +1140,26 @@ export const accountDeletionBalanceSchema = z.object({
     ),
 });
 
-/** One business the caller is a live member of (active or turned off), and what the delete does there. */
+/** One business the delete touches (a live membership, or a business left with a started job), and what it does there. */
 export const accountDeletionBusinessSchema = z.object({
   businessId: z.uuid(),
   name: z.string(),
   closes: z
     .boolean()
     .describe(
-      "The caller is the sole owner (no other active member holds business.manage): the business closes with the account and every member loses access",
+      "The caller is the sole active owner (no other active member holds business.manage): the business closes with the account and every member loses access",
     ),
   balances: z
     .array(accountDeletionBalanceSchema)
     .describe(
       "Open balances that block: every tech's when the business closes, else only the caller's own",
     ),
-  startedJobs: z.int().min(0).describe("The caller's own jobs here on the way or arrived"),
+  startedJobs: z
+    .int()
+    .min(0)
+    .describe(
+      "Jobs here on the way or arrived that block: every tech's when the business closes, else only the caller's own",
+    ),
 });
 
 export type AccountDeletionBusiness = z.infer<typeof accountDeletionBusinessSchema>;
@@ -1172,10 +1177,10 @@ export const getAccountDeletion = defineRoute({
   path: "/v1/me/account-deletion",
   tag: "identity",
   summary:
-    "What deleting the caller's account does: each live business by name then id, whether it closes with the account, the open balances and started jobs that block the delete. Businesses the caller left are not listed and never block",
+    "What deleting the caller's account does: each live business by name then id, whether it closes with the account, the open balances and started jobs that block the delete. A business the caller left is listed only when a job of theirs there is still on the way or arrived (it blocks); its balances are not shown",
   access: "signed_in",
   noBusinessCheck:
-    "The caller's own account across their businesses; the database reads only the caller's live memberships",
+    "The caller's own account across their businesses; the database reads only the caller's memberships and own jobs",
   response: { status: 200, schema: accountDeletionSchema },
   errors: [databaseBusy],
 });
@@ -1208,7 +1213,7 @@ export const deleteMyAccount = defineRoute({
     {
       status: 409,
       code: "started_job",
-      when: "The caller has a job on the way or arrived. Nothing changed",
+      when: "The caller has a job on the way or arrived, or a business that would close has one (see getAccountDeletion). Nothing changed",
     },
     databaseBusy,
   ],
