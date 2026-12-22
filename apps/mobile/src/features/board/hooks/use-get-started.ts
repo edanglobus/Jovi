@@ -16,17 +16,23 @@ export function useGetStarted(businessId: string) {
     getStartedOptions(api, businessId, { focused, appActive, businesses }),
   );
   const [flow] = useState(() => hideFlow({ api, client, businessId }));
+  const [hiding, setHiding] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
   const hide = async () => {
+    setHiding(true);
     const outcome = await flow.press();
-    if (outcome.kind !== "busy") setFailed(outcome.kind === "failed" ? outcome.line : null);
+    if (outcome.kind === "busy") return;
+    setHiding(false);
+    setFailed(outcome.kind === "failed" ? outcome.line : null);
   };
 
   return {
     card: getStartedView({ data, errorCode: codeOf(error) }, businessId, businesses),
     /** "Couldn't hide this. Try again." */
     failed,
+    /** Hide is on its way. */
+    hiding,
     hide: () => void hide(),
   };
 }

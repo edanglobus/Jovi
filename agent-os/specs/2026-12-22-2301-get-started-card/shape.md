@@ -42,8 +42,8 @@ a progress bar, the 5 steps in the API's order, and Hide (web) or an X named "Hi
   4 s: steps change a few times in all. Other steps are done on other pages, so coming back reads again
 - **Phone**: read when Today gets the focus or the app comes back to the front, and every 60 s while in front
 - **It stops asking** when `show` is false (a done step never goes back and Hide is kept, #625) and
-  after a 403 or 404. A new visit asks once: per business, a visit ends when the web page or the phone app is
-  opened again (the phone keeps Today mounted between tabs)
+  after a 403 or 404. A new visit asks once: a visit lasts until the card unmounts or the business changes
+  (leaving Today on the web; the phone keeps Today mounted between tabs)
 - **Start skips a step the person can't open** and goes to the next one they can, so there is always a way on
 - **Hide waits for the answer**, then the card goes. No confirm, as drawn. A read already on its way is
   canceled first, so it can't bring the card back. A failure keeps the card with one line and Hide on.
@@ -63,7 +63,8 @@ a progress bar, the 5 steps in the API's order, and Hide (web) or an X named "Hi
 - `packages/shared/src/get-started.ts`: `getStartedNext(steps, canOpen)` (key or null) and `showsMinutes(steps)`,
   used by both apps. Words stay in each app's `i18n`
 - `packages/ui`: `ProgressBar` (`label`, `value`, `max`) and the step, `StepTile` (web) and `StepRow` (phone),
-  with stories: apps can't use classes. Icon `circle-check` in the name map
+  with stories: apps can't use classes. Icon `circle-check` in the name map.
+  `IconButton` gets the `bare` look (no box) and `busy` for the phone's X
 - `apps/web/src/features/dashboard`: `get-started.ts` (words, links), `hooks/use-get-started.ts`,
   `components/GetStartedCard.tsx`; `dashboard-page.tsx` only mounts it
 - `apps/mobile/src/features/board`: the same three files; `OwnerBoards.tsx` only mounts it, so B352 can

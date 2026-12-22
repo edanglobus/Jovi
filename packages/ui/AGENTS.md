@@ -25,19 +25,19 @@ from `@jovi/shared`.
 The web's names, variants and sizes, React Native's events. Native props pass through, `style` for
 layout only, no `className` (`src/native-props.ts`).
 
-| Name        | Props                                                                                                    |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)       |
-| `Badge`     | `tone`, `children` (a string)                                                                            |
-| `Input`     | `label`, `hideLabel?`, `icon?`, `hint?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput` |
-| `Checkbox`  | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`  |
-| `Avatar`    | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)         |
-| `Segmented` | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic    |
-| `Card`      | `View` props; radius 24, padding 20                                                                      |
-| `GroupCard` | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                               |
+| Name          | Props                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)              |
+| `Badge`       | `tone`, `children` (a string)                                                                                   |
+| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`        |
+| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`         |
+| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                |
+| `Segmented`   | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic           |
+| `Card`        | `View` props; radius 24, padding 20                                                                             |
+| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                      |
 | `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                      |
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330) |
-| `ListRow`   | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?` |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`        |
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 

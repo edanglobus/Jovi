@@ -198,6 +198,16 @@ describe("get started card on the phone", () => {
     expect(stepOf(view, "settle_up").opens).not.toBeNull();
   });
 
+  it("Given the first open step can't be opened by this person, then Start is on the next one they can open", () => {
+    const view = viewOf(checklist(TWO_DONE), without("job.create"));
+
+    const starts = view.steps.filter((one) => one.start !== null);
+
+    expect(starts.map((one) => one.key)).toEqual(["close_job"]);
+    expect(starts[0]?.start?.label).toMatch(/Start.*Close your first job/);
+    expect(starts[0]?.opens).toBe("/jobs");
+  });
+
   it("Given steps done out of order (a job but no invite), then Start is on the first open one", () => {
     const view = viewOf(checklist(["job_types_and_split", "create_job"]));
 
@@ -303,6 +313,16 @@ describe("get started on the phone: Hide", () => {
 
     expect(second).toEqual({ kind: "busy" });
     expect(callsOf("hideGetStarted")).toHaveLength(1);
+  });
+
+  it("Given Hide is on its way, then its button says busy until the answer", () => {
+    const hook = read("./hooks/use-get-started.ts");
+
+    // A second press changes nothing: only the press that was sent ends the busy state.
+    expect(hook).toMatch(
+      /setHiding\(true\);\s*const outcome = await flow\.press\(\);\s*if \(outcome\.kind === "busy"\) return;\s*setHiding\(false\);/,
+    );
+    expect(read("./components/GetStartedCard.tsx")).toMatch(/<IconButton[^>]*busy=\{hiding\}/);
   });
 
   it.each(["Hide fails", "the person is offline"])(

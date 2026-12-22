@@ -110,8 +110,8 @@ export function GetStartedCard({
         <ol
           style={{
             display: "grid",
-            // All five side by side when the card is wide, fewer in a row when not.
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 176px), 1fr))",
+            // All five in a row from a 1280 px window (with a 15 px scrollbar too), fewer when narrower.
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))",
             gap: "var(--space-md)",
             margin: 0,
             padding: 0,

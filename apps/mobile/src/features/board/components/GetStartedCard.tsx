@@ -1,11 +1,20 @@
 // The new owner's checklist over a business's board (B330, design/v4/v0-release/phone-get-started.png).
-import { Button, Card, colors, Icon, ProgressBar, StepRow, space, textStyles } from "@jovi/ui";
+import {
+  Button,
+  Card,
+  colors,
+  IconButton,
+  ProgressBar,
+  StepRow,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { type Href, router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useGetStarted } from "../hooks/use-get-started";
 
 export function GetStartedCard({ businessId }: { businessId: string }) {
-  const { card, failed, hide } = useGetStarted(businessId);
+  const { card, failed, hiding, hide } = useGetStarted(businessId);
   if (!card) return null;
   return (
     <Card>
@@ -16,14 +25,16 @@ export function GetStartedCard({ businessId }: { businessId: string }) {
           </Text>
           <Text style={styles.line}>{card.line}</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={card.hideLabel}
-          onPress={hide}
-          style={({ pressed }) => [styles.hide, pressed && styles.pressed]}
-        >
-          <Icon name="x" color={colors.inkMuted} />
-        </Pressable>
+        <View style={styles.hide}>
+          <IconButton
+            icon="x"
+            look="bare"
+            size={44}
+            accessibilityLabel={card.hideLabel}
+            busy={hiding}
+            onPress={hide}
+          />
+        </View>
       </View>
       {failed ? (
         <Text accessibilityRole="alert" style={styles.failed}>
@@ -59,16 +70,8 @@ const styles = StyleSheet.create({
   words: { flex: 1, gap: space.xs },
   title: { ...textStyles.headline, color: colors.ink },
   line: { ...textStyles.callout, color: colors.inkMuted },
-  // 44 by 44, its icon in line with the rows' ends.
-  hide: {
-    width: 44,
-    height: 44,
-    marginTop: -space.sm,
-    marginEnd: -space.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: { opacity: 0.5 },
+  // Its icon in line with the title and the rows' ends.
+  hide: { marginTop: -space.sm, marginEnd: -space.md },
   failed: { ...textStyles.callout, color: colors.danger, marginTop: space.sm },
   bar: { marginTop: space.md, marginBottom: space.sm },
 });
