@@ -7,15 +7,15 @@ no new look, no new words, no API route, no table.
 
 Today: one script, 1,512 kB (438 kB gzip) plus 7.8 kB CSS, on every page. What is in it:
 
-| Part                                                | gzip, about |
-| --------------------------------------------------- | ----------- |
-| All of `src/features`                               | 97 kB       |
-| react-dom                                           | 64 kB       |
-| Base UI and its helpers (shell menus, sheets)       | 54 kB       |
-| supabase-js (auth 23, realtime 17, the rest 19)     | 59 kB       |
-| `@jovi/shared` contract and zod                     | 60 kB       |
-| TanStack (router 25, query 12, table 9)             | 46 kB       |
-| i18n words 17, `@jovi/ui/web` 11, tailwind-merge 9  | 37 kB       |
+| Part                                               | gzip, about |
+| -------------------------------------------------- | ----------- |
+| All of `src/features`                              | 97 kB       |
+| react-dom                                          | 64 kB       |
+| Base UI and its helpers (shell menus, sheets)      | 54 kB       |
+| supabase-js (auth 23, realtime 17, the rest 19)    | 59 kB       |
+| `@jovi/shared` contract and zod                    | 60 kB       |
+| TanStack (router 25, query 12, table 9)            | 46 kB       |
+| i18n words 17, `@jovi/ui/web` 11, tailwind-merge 9 | 37 kB       |
 
 Tried in a throwaway copy, first-load script:
 
