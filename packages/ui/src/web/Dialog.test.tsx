@@ -48,6 +48,19 @@ describe("@jovi/ui/web Dialog", () => {
     alert.done();
   });
 
+  it('Given an icon, then its tile keeps its round shape in a short window (it never shrinks); given iconTone="danger", then the tile and icon are red', () => {
+    const plain = mount(<Dialog open title="Tech busy" icon="warning" />);
+    const tile = () => document.querySelector('[role="dialog"] > [aria-hidden="true"]');
+    expect(tile()?.className).toContain("shrink-0");
+    expect(tile()?.className).toContain("bg-bg-selected");
+    plain.done();
+
+    const danger = mount(<Dialog open title="Delete it?" icon="x" iconTone="danger" />);
+    expect(tile()?.className).toContain("bg-status-danger-bg");
+    expect(tile()?.className).toContain("text-status-danger");
+    danger.done();
+  });
+
   it("Given a short or zoomed window, then the card is at most the window's height and scrolls, so the footer buttons stay reachable", () => {
     const view = mount(<Dialog open title="Invite a tech" footer={<Button>Send invite</Button>} />);
     const card = document.querySelector<HTMLElement>('[role="dialog"]');

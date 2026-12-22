@@ -226,11 +226,11 @@ afterEach(() => {
 });
 
 describe("settings page and the Business details drawer", () => {
-  it('Given an owner on Settings, when the page shows, then it shows "Settings", "Your business, team access and log in" and a Business details button', async () => {
+  it('Given an owner on Settings, when the page shows, then it shows "Settings", "Your business, your team and your own account." and a Business details button', async () => {
     await show();
 
     expect(shown()).toContain("Settings");
-    expect(shown()).toContain("Your business, team access and log in");
+    expect(shown()).toContain("Your business, your team and your own account.");
     expect(shown()).not.toContain("Coming soon");
     expect(named(document, "Business details")).toBeDefined();
   });
@@ -383,5 +383,26 @@ describe("settings page and the Business details drawer", () => {
 
     expect(dialog()).toBeNull();
     expect(callsOf("updateBusinessDetails")).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (Find it). Every line above still
+// holds: Business details works as before.
+describe("settings tabs (B324)", () => {
+  /** A tab by its name: a link or a `role="tab"`. */
+  const tab = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>('a, [role="tab"]')].find(
+      (one) => words(one) === name,
+    );
+  const isPicked = (one: HTMLElement | undefined) =>
+    one?.getAttribute("aria-current") === "page" || one?.getAttribute("aria-selected") === "true";
+
+  it("Given `/settings`, when it opens, then the Business tab is picked and Business details works as before", async () => {
+    await openDrawer();
+
+    expect(isPicked(tab("Business"))).toBe(true);
+    expect(isPicked(tab("My account"))).toBe(false);
+    expect(tab("My account")?.getAttribute("href")).toBe("/settings/account");
+    expect(field("Business name").value).toBe("Bright Home Services");
   });
 });

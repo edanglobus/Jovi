@@ -54,6 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="change-username" />
           <Stack.Screen name="change-email" />
           <Stack.Screen name="change-email-code" />
+          <Stack.Screen name="delete-account" options={{ presentation: "modal" }} />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

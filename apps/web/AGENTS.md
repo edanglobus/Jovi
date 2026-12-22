@@ -69,7 +69,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the drawer: name and main phone (editable), address (read only, one line), the Google review
   link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
   per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
-  changed fields. Logic in `business-details.ts`, state in `hooks/`
+  changed fields. Logic in `business-details.ts`, state in `hooks/`. The tabs are one list,
+  `settings-tabs.ts` (a new tab is one line there and a route). `/settings/account` (B324): login
+  rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
+  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
   business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job
@@ -152,7 +155,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
-  canceled jobs by `monthBounds`, downloaded by `download.ts`; `hooks/use-export.ts`, shared
+  canceled jobs by `monthBounds`, downloaded by `downloadFile` (`features/ui`); `hooks/use-export.ts`, shared
   with History, runs one at a time per business: runs live in the mutation cache keyed
   `["insights", "export", businessId]`, so a business change or remount keeps them running and
   shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
