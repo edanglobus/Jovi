@@ -3,7 +3,7 @@
 // failures show the Assign error banner and read the list again. Words come from assign.ts.
 import { codeOf, type FreeTech, type FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { assignTech, readFreeTechs } from "../api";
 import { failureView } from "../assign";
 
@@ -36,7 +36,7 @@ type Send = { businessId: string; jobId: string; techId: string; allowOverlap: b
 
 export function useChooseTech(businessId: string | null, jobId: string | null): ChooseTechView {
   const client = useQueryClient();
-  // The job the list is open for; another job (or none) closes it.
+  // The job the list is open for.
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,22 +63,34 @@ export function useChooseTech(businessId: string | null, jobId: string | null): 
     reset();
   };
 
-  // Set at once, before React shows the call as pending: two quick presses send one call.
-  const inFlight = useRef(false);
+  // Another job in the drawer, or none, closes the list: a later click on the row shows the job.
+  if (openFor !== null && openFor !== jobId) back();
+
+  // An answer can come after the list opened for another job: it acts only on its own job's list.
+  const listJob = useRef<string | null>(null);
+  useEffect(() => {
+    listJob.current = open ? jobId : null;
+  }, [open, jobId]);
+
+  // The jobs with a call on its way. Set at once, before React shows the call as pending: two
+  // quick presses send one call.
+  const inFlight = useRef(new Set<string>());
   const assign = useMutation({
     mutationFn: (send: Send) =>
       assignTech(send.businessId, send.jobId, send.techId, send.allowOverlap),
-    onSettled: () => {
-      inFlight.current = false;
+    onSettled: (_answer, _error, send) => {
+      inFlight.current.delete(send.jobId);
     },
     onSuccess: (_answer, send) => {
-      if (send.jobId === jobId) back();
+      if (send.jobId === listJob.current) back();
       void client.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (error, send) => {
       const code = codeOf(error);
-      if (send.jobId !== jobId) return;
+      if (send.jobId !== listJob.current) return;
       if (code === "tech_busy" && !send.allowOverlap) {
+        // The check is about the tech that was sent, also when another one was picked since.
+        setPickedId(send.techId);
         setBusy(true);
         return;
       }
@@ -91,13 +103,12 @@ export function useChooseTech(businessId: string | null, jobId: string | null): 
   });
 
   const fire = (send: Send) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (inFlight.current.has(send.jobId)) return;
+    inFlight.current.add(send.jobId);
     assign.mutate(send);
   };
 
   const openList = (id: string) => {
-    assign.reset();
     reset();
     setOpenFor(id);
   };
@@ -117,7 +128,7 @@ export function useChooseTech(businessId: string | null, jobId: string | null): 
       setFailure(null);
       fire(send);
     }),
-    sending: assign.isPending,
+    sending: assign.isPending && assign.variables.jobId === jobId,
     onOpen: () => {
       if (jobId !== null) openList(jobId);
     },

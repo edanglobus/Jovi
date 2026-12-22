@@ -193,7 +193,7 @@ const inDialog = (name: string) => {
   return panel ? named(panel, name) : undefined;
 };
 const searchBox = () =>
-  host.querySelector<HTMLInputElement>('input[placeholder="Search jobs, customers, or addresses"]');
+  host.querySelector<HTMLInputElement>('input[placeholder="Search jobs, customers, phone"]');
 const rowOf = (text: string) =>
   [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].find((row) =>
     words(row).includes(text),

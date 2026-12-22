@@ -8,7 +8,7 @@ Data: `searchJobsTable` (B371, `../2026-12-22-1800-jobs-table-api/`). Table: `Da
 ## The page, top to bottom
 
 1. **Header**: "Jobs", "What needs you first, then day by day." New job stays in the shell's toolbar
-2. **Toolbar**: views (`Segmented`), search (`Input`, 250 ms as today), "Filters" (opens today's
+2. **Toolbar**: views (`Segmented`), search (`Input`, "Search jobs, customers, phone" as in the picture; 250 ms and rules as today), "Filters" (opens today's
    Filter jobs drawer). It wraps when narrow
 3. **Filter row**: "Showing 8 of 128 jobs" (`totals.jobs` of `allJobs`), one chip per active filter,
    "Clear all"
@@ -57,7 +57,9 @@ correction stay in it. Mark paid is B373.
   and Today's Review button (B346) counts on them being here. "Last 7 days" joins the Date choices:
   today and the 6 days before
 - **Show older jobs** reads the next page by cursor and adds it under the rows. At the end of the
-  Last 7 days (the picture) it drops that date filter and keeps the other ones; that first ask has a
+  Last 7 days (the picture) it drops only the start of that filter and keeps its end, tonight's
+  midnight: the API lists the days ahead before earlier days, so without an end 25 jobs ahead would
+  hide the older ones. The chip then reads "Up to today"; its x shows every day. That first ask has a
   `limit` of the rows held plus 25 (100 at most), so the list doesn't shrink. Other dates just end
 - **Clear all** does what Clear filters does today: chips, view, search text and Insights drill. It
   shows when there is a chip. The view and the search text are not chips: their own control shows them
@@ -65,7 +67,10 @@ correction stay in it. Mark paid is B373.
   as today. A job that leaves the list (assigned in the Needs you view) closes its drawer, as today
 - `needsYou` and the groups come from the API. The app only counts minutes for the words, with `useNow`
 - A late job from yesterday reads "Mon, Dec 21, 1 day late": the day it starts, then how late
-- The note says "from this week", "from this month", "from last month" for the other Date choices
+- The note says "from this week", "from this month", "from last month" for the other Date choices. While a new
+  choice loads it keeps the words of the rows still on screen
+- The Choose a tech list belongs to one job: another job in the drawer, or closing it, ends the list,
+  and a late assign answer acts only on its own job's list
 - A drawer opened by the mouse gives the focus back to that row's open button (the keyboard way in).
   With another job picked while it is open, to that job's row
 - The view ids are `all`, `needs_you`, `moving` and `canceled`

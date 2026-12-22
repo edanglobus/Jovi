@@ -48,6 +48,10 @@ are in the business time zone. Tests: `features/jobs` (node and dom), `packages/
 - [x] Given a `no_tech` job and `job.assign`, then the row has Assign tech, named "Assign tech to Kevin Brooks"; when pressed, then the job drawer opens on the Choose a tech list for that job and nothing is sent
 - [x] Given that list, when a tech is picked and assigned, then `assignJob` is sent once, the busy check works as before and the jobs are read again
 - [x] Given that list, when Back is pressed, then the job shows in the drawer
+- [x] Given the Choose a tech list, when the drawer closes, another row is clicked or the job leaves the table, then a later click on the row shows the job
+- [x] Given an assign on job A is waiting and the list is open for job B, when A's answer comes (done, busy or failed), then B's list, its pick and its words stay
+- [x] Given an assign on job A is waiting, when a tech is assigned to job B, then B's call is sent once and its own answer counts
+- [x] Given another tech is picked while an assign is waiting, when the answer is busy, then the check is about the tech that was sent
 - [x] Given a `late` or `not_closed` job with `techPhone`, then the row has "Call Carlos", a `tel:` link to it, and a click on it does not open the job; given no `techPhone`, then no button
 - [x] Given a job with `needsYou` null, then the row has no button; no row has Mark paid
 
@@ -62,7 +66,9 @@ are in the business time zone. Tests: `features/jobs` (node and dom), `packages/
 
 - [x] Given `nextCursor`, when Show older jobs is pressed, then it asks once with that cursor, the rows join under the held ones, the open job stays open, and the note reads "40 of 40 jobs"
 - [x] Given a date filter, then the note reads "8 of 8 jobs from the last 7 days" (this week, this month, last month)
-- [x] Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip goes, the other filters stay, and it asks page one with a `limit` of the rows held plus 25, 100 at most
+- [x] Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip reads "Up to today", the other filters stay, and it asks page one from no start to the same end, with a `limit` of the rows held plus 25, 100 at most
+- [x] Given 30 jobs in the days ahead, when Show older jobs is pressed past Last 7 days, then the held rows stay, the older ones follow, no job ahead shows, and the note reads "10 of 10 jobs up to today"
+- [x] Given a new date filter is loading, then the note keeps the words of the rows it is under
 - [x] Given no `nextCursor` and no Last 7 days, then the button does not show
 - [x] Given older jobs are loading, or a new filter's first answer is, then a press does nothing
 - [x] Given older jobs fail to load, then the held rows stay under a banner, and Try again asks for the same page; given 403 or 404, then no held job shows
@@ -92,7 +98,7 @@ are in the business time zone. Tests: `features/jobs` (node and dom), `packages/
 ## Old lines this replaces (`2026-12-15-0030-web-jobs-table`)
 
 The test writer changes only these: the table columns and count line, the views Needs dispatch and Paid,
-the Status and Technician chips, paging back and ahead (also B158's "pages ahead and back"). Every other old test stays
+the Status and Technician chips, the search placeholder (now "Search jobs, customers, phone"), paging back and ahead (also B158's "pages ahead and back"). Every other old test stays
 
 ## Out of scope
 

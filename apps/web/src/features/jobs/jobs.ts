@@ -41,6 +41,8 @@ export const jobTechName = (job: Pick<JobListItem, "techId" | "techName">): stri
 export type QuickView = "all" | "needs_you" | "moving" | "canceled";
 export type StatusChoice = "open" | "done" | "canceled";
 export type DatePreset = "last_7_days" | "this_week" | "this_month" | "last_month";
+/** A preset, or Last 7 days without its start: what Show older jobs asks once those days end. */
+export type DateFilter = DatePreset | "up_to_today";
 
 export const QUICK_VIEWS: readonly QuickView[] = ["all", "needs_you", "moving", "canceled"];
 export const STATUS_CHOICES: readonly StatusChoice[] = ["open", "done", "canceled"];
@@ -71,7 +73,7 @@ const CHOICE_STATUSES: Record<StatusChoice, JobStatus[]> = {
 export type JobFilters = {
   view: QuickView | null;
   status: StatusChoice | null;
-  date: DatePreset | null;
+  date: DateFilter | null;
   techIds: string[];
   payments: PaymentMethod[];
 };
@@ -98,7 +100,7 @@ export const withStatus = (filters: JobFilters, status: StatusChoice): JobFilter
     : { ...filters, view: null, status };
 
 /** One date preset at a time; picking it again turns it off. */
-export const withDate = (filters: JobFilters, date: DatePreset | null): JobFilters => ({
+export const withDate = (filters: JobFilters, date: DateFilter | null): JobFilters => ({
   ...filters,
   date: filters.date === date ? null : date,
 });
@@ -154,6 +156,13 @@ export function dateRange(
   return { from: utc(days.from), to: utc(days.to) };
 }
 
+/** The times a date filter asks. The API lists the days ahead before earlier ones, so older jobs
+ * keep the end of Last 7 days: they follow right after it. */
+function dateBody(date: DateFilter, now: Date, timeZone: string): { from?: string; to: string } {
+  if (date !== "up_to_today") return dateRange(date, now, timeZone);
+  return { to: dateRange("last_7_days", now, timeZone).to };
+}
+
 /** The search body: only the parts that are on, so the route sees no empty filter. */
 export function searchBody(ask: {
   businessId: string;
@@ -178,7 +187,7 @@ export function searchBody(ask: {
     ...(statuses && { statuses }),
     ...(filters.techIds.length > 0 && { techIds: filters.techIds }),
     ...(filters.payments.length > 0 && { paymentMethods: filters.payments }),
-    ...(filters.date && dateRange(filters.date, ask.now, ask.timeZone)),
+    ...(filters.date && dateBody(filters.date, ask.now, ask.timeZone)),
     ...(ask.drill && drillBody(ask.drill, ask.timeZone)),
   };
 }

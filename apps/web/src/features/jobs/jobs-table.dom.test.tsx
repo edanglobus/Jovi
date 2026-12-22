@@ -13,11 +13,11 @@ import {
   CARLOS_PHONE,
   canceledJob,
   cell,
-  DANI,
   designJobs,
   dialog,
   doneJob,
   failed,
+  freeTechs,
   grace,
   host,
   inDialog,
@@ -43,6 +43,7 @@ import {
   setWindowWidth,
   shown,
   tearDown,
+  techButton,
   wait,
   words,
 } from "../../../test/jobs-page.fake";
@@ -322,30 +323,6 @@ describe("web Jobs v4 rows", () => {
 });
 
 describe("web Jobs v4 row buttons", () => {
-  const freeTechs = () =>
-    ok({
-      jobId: kevin().id,
-      timeZone: "America/Chicago",
-      start: "2026-12-22T21:00:00.000Z",
-      minutes: 60,
-      techs: [
-        { id: DANI, name: "Dani" },
-        { id: MIKE, name: "Mike" },
-      ].map((tech) => ({
-        ...tech,
-        current: false,
-        overlapMinutes: 0,
-        freeFrom: null,
-        freeUntil: null,
-        jobsThatDay: 0,
-        clashes: [],
-      })),
-    });
-  const techButton = (name: string) =>
-    [...(dialog()?.querySelectorAll<HTMLElement>("button[aria-pressed]") ?? [])].find((one) =>
-      words(one).startsWith(name),
-    );
-
   /** Presses Assign tech on Kevin's row. */
   async function openAssign() {
     const one = kevin();

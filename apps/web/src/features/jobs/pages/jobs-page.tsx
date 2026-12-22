@@ -27,7 +27,7 @@ import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
 import type { ResendView } from "../hooks/use-resend";
-import { filtersOn, type JobFilters, type JobsPageState } from "../jobs";
+import { type DateFilter, filtersOn, type JobFilters, type JobsPageState } from "../jobs";
 import { shownText } from "../table";
 
 type PanelProps = {
@@ -36,6 +36,8 @@ type PanelProps = {
   timeZone: string;
   techs: { id: string; name: string }[];
   filters: JobFilters;
+  /** The date filter of the rows on screen: the last one while a new one loads. */
+  shownDate: DateFilter | null;
   search: string;
   /** B266: the This month drill's chip words ("Cash · November 2026"), null without a drill. */
   drillChip: string | null;
@@ -91,7 +93,7 @@ function Body(props: PanelProps) {
         <JobsTable
           page={page}
           timeZone={props.timeZone}
-          date={props.filters.date}
+          date={props.shownDate}
           selectedId={props.selectedId}
           canAssign={props.canAssign}
           onSelect={props.onSelect}

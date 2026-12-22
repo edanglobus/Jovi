@@ -45,6 +45,8 @@ vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
 const PLAIN = { businessId: A, limit: 25 };
+/** The midnight that ends Dec 22 in Chicago. */
+const TODAY_END = "2026-12-23T06:00:00.000Z";
 const older = () => button("Show older jobs");
 const cursorAsks = () => api.asked.filter((body) => "cursor" in body);
 
@@ -86,7 +88,7 @@ describe("web Jobs v4 Show older jobs", () => {
     }
   });
 
-  it("Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip goes, the other filters stay, and it asks page one with a `limit` of the rows held plus 25, 100 at most", async () => {
+  it('Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip reads "Up to today", the other filters stay, and it asks page one from no start to the same end, with a `limit` of the rows held plus 25, 100 at most', async () => {
     const pressWith = async (held: number) => {
       const jobs = manyJobs(held);
       api.table = () => page(jobs);
@@ -97,13 +99,61 @@ describe("web Jobs v4 Show older jobs", () => {
     };
 
     const eight = await pressWith(8);
-    const chips = [button("Remove Last 7 days"), button("Remove Dani")];
+    const names = ["Last 7 days", "Up to today", "Dani"];
+    const chips = names.map((name) => button(`Remove ${name}`) !== undefined);
     const eighty = await pressWith(80);
 
-    expect(eight).toEqual({ ...PLAIN, techIds: [DANI], limit: 33 });
-    expect(chips[0]).toBeUndefined();
-    expect(chips[1]).toBeDefined();
-    expect(eighty).toEqual({ ...PLAIN, techIds: [DANI], limit: 100 });
+    expect(eight).toEqual({ ...PLAIN, techIds: [DANI], to: TODAY_END, limit: 33 });
+    expect(chips).toEqual([false, true, true]);
+    expect(eighty).toEqual({ ...PLAIN, techIds: [DANI], to: TODAY_END, limit: 100 });
+  });
+
+  it('Given 30 jobs in the days ahead, when Show older jobs is pressed past Last 7 days, then the held rows stay, the older ones follow, no job ahead shows, and the note reads "10 of 10 jobs up to today"', async () => {
+    const ahead = manyJobs(30, 100).map((one) => ({ ...one, start: "2026-12-28T15:00:00.000Z" }));
+    const held = manyJobs(8);
+    const past = manyJobs(2, 9).map((one) => ({ ...one, start: "2026-12-01T15:00:00.000Z" }));
+    // The API's order: today, the days ahead, then earlier days.
+    api.table = ({ from, to, limit }) => {
+      const found = [...held, ...ahead, ...past].filter(
+        ({ start }) => (!from || start >= String(from)) && (!to || start < String(to)),
+      );
+      return page(found.slice(0, Number(limit)), { totals: { jobs: found.length } });
+    };
+    await open(<JobsPage />);
+    await filterBy("Last 7 days");
+    const before = rows().length;
+
+    await press(older());
+
+    const names = rows().map((row) => words(row).match(/Customer \d+/)?.[0]);
+    expect(before).toBe(8);
+    expect(names).toEqual(Array.from({ length: 10 }, (_, i) => `Customer ${i + 1}`));
+    expect(shown()).toContain("10 of 10 jobs up to today");
+    expect(older()).toBeUndefined();
+  });
+
+  it("Given a new date filter is loading, then the note keeps the words of the rows it is under", async () => {
+    const jobs = manyJobs(8);
+    api.table = () => page(jobs);
+    await open(<JobsPage />);
+    await filterBy("Last 7 days");
+    let answer: (value: unknown) => void = () => undefined;
+    api.table = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+
+    await filterBy("This month");
+    const loading = shown();
+    answer(page(jobs));
+    await settle();
+    const loaded = shown();
+    api.table = never;
+    await press(button("Remove This month"));
+
+    expect(loading).toContain("8 of 8 jobs from the last 7 days");
+    expect(loaded).toContain("8 of 8 jobs from this month");
+    expect(shown()).toContain("8 of 8 jobs from this month");
   });
 
   it("Given no `nextCursor` and no Last 7 days, then the button does not show", async () => {
@@ -173,13 +223,17 @@ describe("web Jobs v4 Show older jobs", () => {
     await filterBy("Last 7 days");
 
     await press(older());
-    const after = { rows: rows().length, banner: shown().includes("Couldn't refresh") };
+    const after = {
+      rows: rows().length,
+      banner: shown().includes("Couldn't refresh"),
+      note: shown().includes("8 of 8 jobs from the last 7 days"),
+    };
     api.asked.length = 0;
     api.table = () => page(manyJobs(33));
     await press(button("Try again"));
 
-    expect(after).toEqual({ rows: 8, banner: true });
-    expect(api.asked).toEqual([{ ...PLAIN, limit: 33 }]);
+    expect(after).toEqual({ rows: 8, banner: true, note: true });
+    expect(api.asked).toEqual([{ ...PLAIN, to: TODAY_END, limit: 33 }]);
     expect(rows()).toHaveLength(33);
   });
 
@@ -275,7 +329,7 @@ describe("web Jobs v4 states", () => {
     expect(withDate.clear).toBeDefined();
     expect(withDate.older).toBeDefined();
     expect(host.querySelector("table")).toBeNull();
-    expect(lastAsk()).toEqual(PLAIN);
+    expect(lastAsk()).toEqual({ ...PLAIN, to: TODAY_END });
   });
 });
 

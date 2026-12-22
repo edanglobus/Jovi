@@ -365,7 +365,7 @@ export const en = {
   "jobs.view.moving": "In progress",
   "jobs.view.canceled": "Canceled",
   "jobs.views": "Views",
-  "jobs.search": "Search jobs, customers, or addresses",
+  "jobs.search": "Search jobs, customers, phone",
   "jobs.openFilters": "Filters",
   "jobs.shown": {
     one: "Showing {shown} of {count} job",
@@ -379,6 +379,7 @@ export const en = {
   "jobs.group.tech": "Technician",
   "jobs.group.payment": "Payment",
   "jobs.date.last_7_days": "Last 7 days",
+  "jobs.date.up_to_today": "Up to today",
   "jobs.date.this_week": "This week",
   "jobs.date.this_month": "This month",
   "jobs.date.last_month": "Last month",
@@ -436,6 +437,10 @@ export const en = {
   "jobs.held.last_7_days": {
     one: "{held} of {count} job from the last 7 days",
     other: "{held} of {count} jobs from the last 7 days",
+  },
+  "jobs.held.up_to_today": {
+    one: "{held} of {count} job up to today",
+    other: "{held} of {count} jobs up to today",
   },
   "jobs.held.this_week": {
     one: "{held} of {count} job from this week",

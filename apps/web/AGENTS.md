@@ -92,7 +92,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`filter-chips.ts`), the table in bands and a job drawer from the row. `searchJobsTable` orders,
   groups and counts; `table.ts` says it in words (minutes move with `useNow`, no new ask).
   `hooks/use-jobs-pages.ts`: 25 a page, Show older jobs adds the next page by cursor; past Last 7
-  days it drops that filter and asks page one with the rows held plus 25 (100 at most). A row's
+  days it drops only the filter's start (`up_to_today`, as days ahead come before earlier ones) and
+  asks page one with the rows held plus 25 (100 at most). A row's
   button: Assign tech opens the drawer on Choose a tech, Call is a `tel:` link. `/v1/calendar`
   (`days` 1) once for time zone and tech names.
   Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`

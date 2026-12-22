@@ -96,8 +96,7 @@ describe("searchBody", () => {
 
 describe("dateRange", () => {
   it("Given the presets, then they are Last 7 days (B345), This week, This month and Last month (no Today)", () => {
-    expect(DATE_PRESETS).toHaveLength(4);
-    expect(DATE_PRESETS).toEqual(expect.arrayContaining(["this_week", "this_month", "last_month"]));
+    expect(DATE_PRESETS).toEqual(["last_7_days", "this_week", "this_month", "last_month"]);
   });
 
   it("Given 11 PM Monday in Chicago (Tuesday in UTC), when This week is asked, then it is Chicago's week from Monday Dec 14", () => {

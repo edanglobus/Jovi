@@ -104,9 +104,9 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     q,
     drill: askedDrill,
     firstLimit,
-    // Last 7 days has no more pages: drop only that filter and keep the open job.
+    // Last 7 days has no more pages: drop only its start and keep the open job.
     onPastDate: (limit) => {
-      setFilters((all) => ({ ...all, date: null }));
+      setFilters((all) => ({ ...all, date: "up_to_today" }));
       setFirstLimit(limit);
     },
   });
@@ -127,7 +127,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
   const resend = useResend(businessId, selectedId);
-  const choose = useChooseTech(businessId, selectedId);
+  const choose = useChooseTech(businessId, selected?.id ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.
   const canCancel = actions.includes("job.cancel");
   const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
@@ -148,6 +148,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   };
   return {
     page: list.page,
+    shownDate: list.shownDate,
     state: list.state,
     older: list.older,
     // Rows show only once the zone is known; the fallback is never used to show a date.

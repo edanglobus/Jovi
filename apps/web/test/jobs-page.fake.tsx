@@ -325,6 +325,32 @@ export const inDialog = (name: string) => {
   return panel ? named(panel, name) : undefined;
 };
 
+/** The answer of `getFreeTechs`: Dani and Mike are free all day. */
+export const freeTechs = ({ params }: Input) =>
+  ok({
+    jobId: params?.jobId,
+    timeZone: CHICAGO,
+    start: "2026-12-22T21:00:00.000Z",
+    minutes: 60,
+    techs: [
+      { id: DANI, name: "Dani" },
+      { id: MIKE, name: "Mike" },
+    ].map((tech) => ({
+      ...tech,
+      current: false,
+      overlapMinutes: 0,
+      freeFrom: null,
+      freeUntil: null,
+      jobsThatDay: 0,
+      clashes: [],
+    })),
+  });
+/** A tech in the Choose a tech list; undefined when the drawer shows the job. */
+export const techButton = (name: string) =>
+  [...(dialog()?.querySelectorAll<HTMLElement>("button[aria-pressed]") ?? [])].find((one) =>
+    words(one).startsWith(name),
+  );
+
 export const views = () => [...host.querySelectorAll<HTMLElement>('[role="radio"]')];
 export const view = (name: string) => views().find((one) => words(one).startsWith(name));
 export const pickedView = () =>
@@ -367,7 +393,7 @@ export async function pressEscape() {
 }
 
 export const searchBox = () =>
-  host.querySelector<HTMLInputElement>('input[placeholder="Search jobs, customers, or addresses"]');
+  host.querySelector<HTMLInputElement>('input[placeholder="Search jobs, customers, phone"]');
 
 export function type(text: string) {
   const input = searchBox();

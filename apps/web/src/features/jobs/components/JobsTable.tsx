@@ -13,7 +13,7 @@ import {
 import { useMemo } from "react";
 import { t } from "../../../i18n";
 import { oneLine, useNow } from "../../ui";
-import type { DatePreset } from "../jobs";
+import type { DateFilter } from "../jobs";
 import {
   amountText,
   bandsOf,
@@ -108,8 +108,8 @@ export function JobsTable({
 }: {
   page: JobsTablePage;
   timeZone: string;
-  /** The date filter, for the words of the note. */
-  date: DatePreset | null;
+  /** The date filter these rows were asked with, for the words of the note. */
+  date: DateFilter | null;
   selectedId: string | null;
   canAssign: boolean;
   onSelect: (id: string) => void;

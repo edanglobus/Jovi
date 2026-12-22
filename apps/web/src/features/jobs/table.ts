@@ -22,7 +22,7 @@ import type {
   DataTableTotals,
 } from "@jovi/ui/web";
 import { personName, type TextKey, t } from "../../i18n";
-import { type DatePreset, jobTechName, jobTitle } from "./jobs";
+import { type DateFilter, jobTechName, jobTitle } from "./jobs";
 
 const DOT = " · ";
 const MINUTE_MS = 60_000;
@@ -96,7 +96,7 @@ export const shownText = (page: JobsTablePage): string =>
   t("jobs.shown", { shown: page.totals.jobs, count: page.allJobs });
 
 /** "8 of 8 jobs from the last 7 days" */
-export const heldText = (page: JobsTablePage, date: DatePreset | null): string =>
+export const heldText = (page: JobsTablePage, date: DateFilter | null): string =>
   t(date ? `jobs.held.${date}` : "jobs.held", {
     held: page.items.length,
     count: page.totals.jobs,

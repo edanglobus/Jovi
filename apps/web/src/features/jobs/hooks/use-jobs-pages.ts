@@ -1,11 +1,12 @@
 // The Jobs table's reads (B345): one ask per change of the filters, then older jobs by cursor under
-// the rows. Past Last 7 days, older jobs are the same list without its date filter.
+// the rows. Past Last 7 days, older jobs are the same list without the start of its date filter.
 import { codeOf, type JobsTablePage, type JobsTableSearch } from "@jovi/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { type JobsDrill, type useBusinessDay, useOnline } from "../../ui";
 import { readJobs } from "../api";
 import {
+  type DateFilter,
   JOBS_PAGE_SIZE,
   type JobFilters,
   type JobsPageState,
@@ -24,16 +25,29 @@ type Ask = {
   drill: JobsDrill | null;
   /** Rows of page one after `onPastDate`; null asks a usual page. */
   firstLimit: number | null;
-  /** Older jobs past Last 7 days: drop the date filter and ask page one with this many rows. */
+  /** Older jobs past Last 7 days: drop the filter's start and ask page one with this many rows. */
   onPastDate: (limit: number) => void;
 };
 
 export interface JobsPages {
   page: JobsTablePage | undefined;
+  /** The date filter `page` was asked with: not yet the new one while its answer is awaited. */
+  shownDate: DateFilter | null;
   state: JobsPageState;
   /** Show older jobs; null when there are none. */
   older: { onLoad: () => void; loading: boolean } | null;
   retry: () => void;
+}
+
+/** The date filter of the rows on screen: the new one once its own rows are read. */
+function useShownDate(
+  asked: DateFilter | null,
+  query: { data: unknown; isPlaceholderData: boolean },
+): DateFilter | null {
+  const isRead = query.data !== undefined && !query.isPlaceholderData;
+  const [shown, setShown] = useState(asked);
+  if (isRead && shown !== asked) setShown(asked);
+  return isRead ? asked : shown;
 }
 
 export function useJobsPages(ask: Ask): JobsPages {
@@ -77,6 +91,8 @@ export function useJobsPages(ask: Ask): JobsPages {
   const read = useMemo(() => onePage(query.data?.pages ?? []), [query.data]);
   const page = read ?? (firstLimit === null ? undefined : held);
 
+  const shownDate = useShownDate(ask.filters.date, query);
+
   const state: JobsPageState =
     businessId === null
       ? "no_access"
@@ -108,6 +124,7 @@ export function useJobsPages(ask: Ask): JobsPages {
 
   return {
     page,
+    shownDate,
     state,
     older: page && (hasMore || pastDate || loadingPastDate) ? { onLoad, loading } : null,
     retry: () => {
