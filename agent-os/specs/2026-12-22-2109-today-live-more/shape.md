@@ -11,11 +11,11 @@ already watches the business's `jobs.board_changes` row and asks `/v1/board` aga
 
 **1. Three more tables signal**, only on what the board answer (`jobs.board_at`, `jobs.today_at`) reads:
 
-| Table                  | Read by the board as                       | Signal on                                                       | Not on                                                |
-| ---------------------- | ------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------- |
-| `dispatch.job_offers`  | `offered_to`: open offers of a job         | insert, delete, an open offer closed or a closed one opened     | sent again (`sent_at`), one closed answer to another  |
-| `identity.memberships` | the tech list and names, who can accept    | insert, delete, `active`, `deleted_at` or `role_id` changed     | `tech_percent`                                        |
-| `identity.businesses`  | the day (`time_zone`) and `settle_up_on`   | `time_zone` or `settle_up_weekday` changed                      | name, phone, address, Google place, default percent   |
+| Table                  | Read by the board as                     | Signal on                                                   | Not on                                               |
+| ---------------------- | ---------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------- |
+| `dispatch.job_offers`  | `offered_to`: open offers of a job       | insert, delete, an open offer closed or a closed one opened | sent again (`sent_at`), one closed answer to another |
+| `identity.memberships` | the tech list and names, who can accept  | insert, delete, `active`, `deleted_at` or `role_id` changed | `tech_percent`                                       |
+| `identity.businesses`  | the day (`time_zone`) and `settle_up_on` | `time_zone` or `settle_up_weekday` changed                  | name, phone, address, Google place, default percent  |
 
 `identity.businesses` has `id`, not `business_id`, so it gets its own small trigger function,
 `jobs.signal_business_change()`. The other two use `jobs.signal_board_change()`.
