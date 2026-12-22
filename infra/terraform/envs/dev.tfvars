@@ -4,8 +4,9 @@ branch                   = "develop"
 project_id               = "jovi-dev-q4k5"
 github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "cxcaxtzurlhtmxhpzeub"
-# The API's Cloud Run URL also serves the owner web (B107, ADR 0021).
-site_url = "https://jovi-api-ef5wxkjlcq-ue.a.run.app"
+# Our own address (B129). The API also serves the owner web there (B107, ADR 0021).
+custom_domain = "dev.servlex.app"
+site_url      = "https://dev.servlex.app"
 # Public by design (it ships in the apps); the same value is in the EAS envs and GitHub env dev.
 supabase_publishable_key = "sb_publishable_1vohAxUs5HVwCaV_w6tvoA_glwUpsdt"
 # Free Supabase org: it picks the size itself and refuses an explicit one (402 entitlement_required).
@@ -20,7 +21,11 @@ api = {
   sms_provider        = "fake"
   deletion_protection = false
   # The web's API base and email links (B125). Same origin as the web (ADR 0021).
-  public_api_url = "https://jovi-api-ef5wxkjlcq-ue.a.run.app"
+  public_api_url = "https://dev.servlex.app"
+  # Real email from our own subdomain (B129). Customer emails show the business's name instead.
+  email_provider = "resend"
+  email_from     = "Servlex <hello@mail.dev.servlex.app>"
+  support_email  = "support@servlex.app"
   # 2 x max_instances x this must fit the pooler client limit (platform/config.test.ts checks).
   db_max_connections = 5
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
@@ -32,8 +37,8 @@ api = {
     SUPABASE_SECRET_KEY        = "supabase-secret-key"
     EMAIL_LINK_SECRET          = "email-link-secret"
     GOOGLE_MAPS_API_KEY        = "google-maps-api-key"
+    EMAIL_API_KEY              = "email-api-key"
     # SENTRY_DSN        = "sentry-dsn"        (no value yet)
-    # EMAIL_API_KEY     = "email-api-key"     (B129 adds the value)
     # EXPO_ACCESS_TOKEN = "expo-access-token" (B326 adds the value)
   }
 }
