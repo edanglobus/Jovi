@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Vic sees every
 -- job but no customer.
@@ -105,6 +105,11 @@ select is(
 -- The owner
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000003600a0');
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000036000a', '00000000-0000-0000-0000-0000003600c3') -> 'job' -> 'custom_field_list',
+  '[]'::jsonb,
+  'Given a job with no custom fields, when the owner reads the job detail, then the list is empty'
+);
 select is(
   jobs.job_detail('00000000-0000-0000-0000-00000036000a', '00000000-0000-0000-0000-0000003600c1') -> 'job' -> 'custom_field_list',
   '[{"key": "make", "label": "Car make", "value": "Honda"},

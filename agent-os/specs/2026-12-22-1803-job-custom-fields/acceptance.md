@@ -1,7 +1,7 @@
 # Acceptance: Job answers name the custom fields (B367)
 
 Each line becomes one test with the same words. Source: `../2026-12-22-0900-ux-review/acceptance.md`,
-section "Job answers name the custom fields (B367)", approved by Edan on 2026-12-22.
+section "Job answers name the custom fields (B367)" (approval: see `tasks.md`).
 
 ## The list
 

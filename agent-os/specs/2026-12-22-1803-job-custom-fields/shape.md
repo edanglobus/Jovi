@@ -14,6 +14,7 @@ access checks.
 
 ## Decisions
 
+- A job saved offline by an older phone app has no list: that copy is dropped and read again online
 - No field type in the answer: `value` is already text, a number or a boolean, and a choice is saved
   as its own text. A boolean shows as Yes or No; the clients need nothing more to format it
 - `false` is an answer, so it is listed. A field with no value is not
