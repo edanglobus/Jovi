@@ -35,7 +35,7 @@ interface Current {
   isEmptied?: boolean;
 }
 /** The small card in place of the app: Log out is on its way, or failed and can be tried again. */
-export type LogOutCard = "leaving" | "failed" | null;
+export type LogOutCardState = "leaving" | "failed" | null;
 interface NewSession extends AuthSession {
   refreshToken: string;
 }
@@ -259,7 +259,7 @@ export function createSessionOwner(deps: {
       });
     }
     await opening;
-    return current?.session ?? null;
+    return shown();
   }
 
   const openTab = (session: AuthSession): AuthSession => {
@@ -276,7 +276,7 @@ export function createSessionOwner(deps: {
       };
     },
     /** `onChange` tells when it changed. */
-    logOutCard(): LogOutCard {
+    logOutCard(): LogOutCardState {
       if (!current?.isEmptied) return null;
       return leaving?.run === run ? "leaving" : "failed";
     },
@@ -309,8 +309,8 @@ export function createSessionOwner(deps: {
           if (!found) return null;
           return remember ? await acceptRemembered(found) : acceptTab(found);
         } finally {
-          // Failed: the last person's new token goes back to the tab, unless they left.
-          tab.release(asked === run);
+          // Failed: the last person's new token goes back to the tab, unless they left or were emptied.
+          tab.release(asked === run && !current?.isEmptied);
           if (current?.keptIn !== "cookie") await client.resumeAutoRefresh();
         }
       });

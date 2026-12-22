@@ -1097,6 +1097,22 @@ async function answer401(servers: SessionServers, tab: Tab) {
   await settle();
 }
 
+/** The next call is answered as of now, but the answer lands when the function runs. */
+function holdNextApiAnswer(): () => void {
+  const answer = globalThis.fetch;
+  let release: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (...call: Parameters<typeof fetch>) => {
+    vi.stubGlobal("fetch", answer);
+    const response = await answer(...call);
+    await wait;
+    return response;
+  });
+  return release;
+}
+
 describe("A dead session takes the data away, not the retry (B442)", () => {
   it("Given a session pressed with the flag whose log out failed, when a 401 lands, then the tab's session is ended at Supabase [SR 1, row 45]", async () => {
     const { servers, tab, inTab } = await pressedWithFlag();
@@ -1158,6 +1174,31 @@ describe("A dead session takes the data away, not the retry (B442)", () => {
       expect(servers.calls("log-out")).toHaveLength(2);
     },
   );
+
+  it("Given a session pressed with the flag, a call with A's old token and B's log in on their way and A's new token held back, when the call's 401 lands and then B's log in fails, then no token is stored and the card stays [SR 1, row 55]", async () => {
+    const { servers, tab } = await pressedWithFlag();
+    servers.refuseAtApi(A);
+    const land401 = holdNextApiAnswer();
+    const calling = tab.callApi();
+    await settle();
+    servers.fail("supabase other", 503);
+    const failLogIn = servers.hold("supabase other");
+    const loggingIn = tab.logIn(B, BOX_OFF);
+    await settle();
+    await tab.refresh();
+    expect(servers.calls("supabase refresh")).toHaveLength(1);
+    land401();
+    await calling;
+    expect(tab.stored(), "emptied by the 401").not.toContain("refresh-token-");
+
+    failLogIn();
+
+    expect(await loggingIn).toBe(false);
+    await settle();
+    expect(tab.stored()).not.toContain("refresh-token-");
+    expect(tab.shows()).not.toBe(A.userId);
+    expect(await tab.logOut(), "the retry").toBe("failed");
+  });
 });
 
 describe("A reload after a press never opens the person from the cookie (B442)", () => {

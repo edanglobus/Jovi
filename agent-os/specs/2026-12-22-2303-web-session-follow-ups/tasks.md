@@ -16,6 +16,6 @@ B394/B396, and product spec security. The small card (SR 1) is the autopilot run
 - [x] 5. Web: change 2, the owner's state, the card and `session-end.tsx` (green); look at it at 390 px too
 - [x] 6. API: the count in `endOlder` (green)
 - [x] 7. Docs: `standards/web/app.md`, the flag's two values and what a 401 does after a press
-- [ ] 8. `code-reviewer`, `spec-verifier`, `security-reviewer`, `pnpm verify` green, retro done, PR ready
+- [x] 8. `code-reviewer`, `spec-verifier`, `security-reviewer`, `pnpm verify` green, retro done, PR ready
 
 Standards: `web/app.md`, `global/logging.md`, `global/security.md`, `testing/tdd.md`, `global/naming.md`.

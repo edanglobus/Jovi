@@ -18,7 +18,7 @@ import {
 import type { LiveJobs } from "./live-jobs";
 import {
   createSessionOwner,
-  type LogOutCard,
+  type LogOutCardState,
   type OwnerClient,
   type SessionOwner,
 } from "./session-owner";
@@ -76,7 +76,7 @@ export const noRememberedSession: RememberedSession = {
 
 /** The small card in place of the app (B442), for React's useSyncExternalStore. */
 export interface LogOutCardStore {
-  state(): LogOutCard;
+  state(): LogOutCardState;
   subscribe(listener: () => void): () => void;
 }
 

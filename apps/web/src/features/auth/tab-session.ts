@@ -87,7 +87,7 @@ export function createTabSession(savedKey: string, clientKey: string) {
       clearSession();
       if (!isPressed()) tabStorage.removeItem(LEFT_OVER);
     },
-    /** A log in that the cookie keeps: nothing of the tab's own is left. */
+    /** Also the flag: the cookie keeps the log in, or a log out ended all there was. */
     clearAll() {
       clearSession();
       tabStorage.removeItem(LEFT_OVER);

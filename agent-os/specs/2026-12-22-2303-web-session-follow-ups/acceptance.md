@@ -26,6 +26,7 @@ servers and tabs fakes; the lines about the page go in `session-end.dom.test.tsx
 - [x] Given that small card, when Log out is pressed and it works, then the log in page shows, also after a reload; when it fails again, then the card stays [B442, B118, rows 43, 45, 46]
 - [x] Given a session pressed with the flag whose log out is on its way, when a 401 lands and then the log out works, then the log in page shows, also after a reload [B442, row 44]
 - [x] Given that small card, when a late token of supabase-js for that person arrives, then no one is signed in, no token is stored and the card stays [SR 1, row 55]
+- [x] Given a session pressed with the flag, a call with A's old token and B's log in on their way and A's new token held back, when the call's 401 lands and then B's log in fails, then no token is stored and the card stays [SR 1, row 55]
 - [x] Given a tab whose log out failed and then worked, when the person logs in again with the box off and a 401 lands, then the log in page shows, with no retry line [B118, row 50]
 
 ## A reload after a press never opens the person from the cookie
