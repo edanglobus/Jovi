@@ -1,7 +1,15 @@
 // Tech share sheet for a job type (design 252:9341): each tech's own share or a custom whole
 // percent (ShareChoices), and Save share. Words and rules come from ../job-types.ts; the reads,
 // the pick and the save from ../hooks/use-job-types.ts.
-import { Button, colors, radius, ShareChoices, StateCard, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  radius,
+  ShareChoices,
+  StateCard,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useJobTypeShare } from "../hooks/use-job-types";

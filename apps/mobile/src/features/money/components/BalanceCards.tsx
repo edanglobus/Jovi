@@ -2,7 +2,7 @@
 // own balance in each business (F5, ADR 0010). Business names wait on B80. The lines behind the
 // number sit under it (B91).
 import { formatMoney } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

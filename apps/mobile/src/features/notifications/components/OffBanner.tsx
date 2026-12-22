@@ -1,6 +1,6 @@
 // "Notifications are off" (link to the phone's settings) or "Turn on notifications" (the
 // explainer), from the phone's permission. Nothing when allowed or unknown.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

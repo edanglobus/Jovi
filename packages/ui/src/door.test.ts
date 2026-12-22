@@ -1,7 +1,11 @@
 // B349: what the phone door @jovi/ui gives out, and what it must not load.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as phone from "./index";
+import * as web from "./web";
+
+vi.mock("./haptic", () => ({ haptic: vi.fn() }));
 
 const here = new URL(".", import.meta.url).pathname;
 const door = join(here, "index.ts");
@@ -14,7 +18,7 @@ function importsOf(file: string): string[] {
   );
 }
 
-/** Every package the door reaches through its own files. */
+/** Every package the door reaches through its own files (`seen` gets the files). */
 function packagesFrom(file: string, seen = new Set<string>()): Set<string> {
   const packages = new Set<string>();
   if (seen.has(file)) return packages;
@@ -53,5 +57,35 @@ describe("@jovi/ui door", () => {
     expect(readFileSync(door, "utf8")).not.toContain("usePressScale");
     expect(packages).toContain("react-native");
     expect(packages.filter((name) => /reanimated|worklets/.test(name))).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-22-2011-phone-primitives (B350).
+  it("Given Button, Badge, Input, Checkbox, Avatar, Segmented, Card, GroupCard and ListRow, then @jovi/ui and @jovi/ui/web both export them", () => {
+    const names = [
+      "Button",
+      "Badge",
+      "Input",
+      "Checkbox",
+      "Avatar",
+      "Segmented",
+      "Card",
+      "GroupCard",
+      "ListRow",
+    ];
+
+    const missing = (door: object) => names.filter((name) => !(name in door));
+
+    expect(missing(web), "@jovi/ui/web").toEqual([]);
+    expect(missing(phone), "@jovi/ui").toEqual([]);
+  });
+
+  it("Given packages/ui/src/index.ts, then nothing it reaches imports Reanimated, Worklets or tailwind-merge", () => {
+    const files = new Set<string>();
+
+    const packages = [...packagesFrom(door, files)];
+
+    // The press is behind the door now, so this looks at it too.
+    expect([...files]).toContain(join(here, "motion/use-press-scale.ts"));
+    expect(packages.filter((name) => /reanimated|worklets|tailwind-merge/.test(name))).toEqual([]);
   });
 });

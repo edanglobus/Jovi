@@ -121,3 +121,37 @@ export const config = withUniwindConfig({}, { cssEntryFile: "styles.css" });
   assert.notEqual(source.status, 0, `lint should fail\n${source.out}`);
   assert.equal(count(source.out, VENDOR), 1, source.out);
 });
+
+// Spec: agent-os/specs/2026-12-22-2011-phone-primitives (left from B349's review).
+const phoneImports = `import * as Haptics from "expo-haptics";
+import { useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+
+export const used = [Haptics, useSharedValue, scheduleOnRN];
+`;
+
+test("given expo-haptics, react-native-reanimated or react-native-worklets imported in apps/mobile/src or apps/web/src, when lint runs, then it fails; in packages/ui/src it passes", () => {
+  for (const path of ["apps/mobile/src", "apps/web/src"]) {
+    const { status, out } = lint(path, phoneImports, "fence.ts");
+    assert.notEqual(status, 0, `${path}: lint should fail\n${out}`);
+    assert.equal(count(out, VENDOR), 3, `${path}: ${out}`);
+  }
+
+  const ui = lint("packages/ui/src", phoneImports, "fence.ts");
+  assert.equal(ui.status, 0, ui.out);
+});
+
+test("given style={[styles.x, { padding: 4 }]} or style={() => [styles.x, { padding: 4 }]} in apps/mobile/src, when lint runs, then it warns (exit 0); style={[styles.x, styles.y]} does not warn", () => {
+  const box = (style) => `export const Box = () => <Pressable style={${style}} />;\n`;
+
+  for (const style of ["[styles.x, { padding: 4 }]", "() => [styles.x, { padding: 4 }]"]) {
+    const { status, out } = lint("apps/mobile/src", box(style));
+    assert.equal(status, 0, out);
+    assert.equal(times(out, PHONE_INLINE), 1, `${style}\n${out}`);
+    assert.match(out, /warn/i);
+  }
+
+  const named = lint("apps/mobile/src", box("[styles.x, styles.y]"));
+  assert.equal(named.status, 0, named.out);
+  assert.equal(times(named.out, PHONE_INLINE), 0, named.out);
+});

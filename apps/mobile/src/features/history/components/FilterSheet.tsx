@@ -1,7 +1,15 @@
 // Filter jobs / Sheet (design search-and-filters-shared), the groups that need no new data:
 // Status and Payment. "Show N jobs" counts the picked filters; Show applies them.
 import type { JobStatus, PaymentMethod } from "@jovi/shared";
-import { Button, type Choice, ChoiceChips, colors, radius, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  type Choice,
+  ChoiceChips,
+  colors,
+  radius,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {

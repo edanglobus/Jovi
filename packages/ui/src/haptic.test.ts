@@ -1,6 +1,7 @@
 // B349: haptic(kind) through the phone door, with a fake expo and expo-haptics.
 import Module from "node:module";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { haptic } from "./index";
 
 const phone = vi.hoisted(() => ({
   hasModule: true,
@@ -47,14 +48,7 @@ const onUnhandled = (reason: unknown) => unhandled.push(reason);
 /** Long enough for a lazy load, the play and Node's unhandled rejection event. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-async function phoneDoor() {
-  const door = await import("./index");
-  expect(door.haptic, "@jovi/ui exports haptic").toBeTypeOf("function");
-  return door;
-}
-
 beforeEach(() => {
-  vi.resetModules();
   Object.assign(phone, { hasModule: true, refuses: false, loads: 0, tries: 0, played: [] });
   unhandled.length = 0;
   process.on("unhandledRejection", onUnhandled);
@@ -67,11 +61,8 @@ afterEach(() => {
   loader._load = realLoad;
 });
 
-// Every test loads the whole door again (`resetModules`): over 5 s on a busy machine.
-describe("haptic", { timeout: 30_000 }, () => {
+describe("haptic", () => {
   it('Given haptic("success"), haptic("warning") and haptic("error"), then the phone plays the notification haptic of the same name', async () => {
-    const { haptic } = await phoneDoor();
-
     for (const kind of ["success", "warning", "error"] as const) {
       haptic(kind);
       await settle();
@@ -85,8 +76,6 @@ describe("haptic", { timeout: 30_000 }, () => {
   });
 
   it('Given haptic("tick"), then the phone plays the selection haptic', async () => {
-    const { haptic } = await phoneDoor();
-
     haptic("tick");
     await settle();
 
@@ -95,8 +84,6 @@ describe("haptic", { timeout: 30_000 }, () => {
 
   it('Given a build without the haptics native module, when haptic("success") runs, then nothing plays, nothing throws and expo-haptics is not loaded', async () => {
     phone.hasModule = false;
-    const { haptic } = await phoneDoor();
-
     expect(() => haptic("success")).not.toThrow();
     await settle();
 
@@ -107,8 +94,6 @@ describe("haptic", { timeout: 30_000 }, () => {
 
   it("Given the phone refuses a haptic (the call rejects), then haptic throws nothing and leaves no unhandled rejection", async () => {
     phone.refuses = true;
-    const { haptic } = await phoneDoor();
-
     expect(() => haptic("success")).not.toThrow();
     expect(() => haptic("tick")).not.toThrow();
     await settle();

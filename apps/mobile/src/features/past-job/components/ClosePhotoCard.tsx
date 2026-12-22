@@ -1,5 +1,5 @@
 // Close photo card (designs 268:9504 photo, 268:9584 did not load). Words in ../past-job.ts.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ClosePhotoCard as Card } from "../past-job";
 

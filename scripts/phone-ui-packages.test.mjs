@@ -25,6 +25,53 @@ const UI_OPTIONAL_PEERS = [
   "expo-haptics",
   "expo",
 ];
+const APP_NATIVE = [
+  "@expo-google-fonts/inter",
+  "@react-native-community/datetimepicker",
+  "@react-native/metro-config",
+  "expo",
+  "expo-constants",
+  "expo-crypto",
+  "expo-dev-client",
+  "expo-device",
+  "expo-file-system",
+  "expo-font",
+  "expo-haptics",
+  "expo-image-manipulator",
+  "expo-image-picker",
+  "expo-linking",
+  "expo-location",
+  "expo-notifications",
+  "expo-router",
+  "expo-secure-store",
+  "expo-sharing",
+  "expo-status-bar",
+  "react-native",
+  "react-native-reanimated",
+  "react-native-safe-area-context",
+  "react-native-screens",
+  "react-native-svg",
+  "react-native-worklets",
+];
+const UI_NATIVE = [
+  "@react-native/metro-config",
+  "expo",
+  "expo-haptics",
+  "react-native",
+  "react-native-reanimated",
+  "react-native-svg",
+  "react-native-web",
+  "react-native-worklets",
+];
+const APP_PLUGINS = [
+  "expo-router",
+  "expo-secure-store",
+  "expo-font",
+  "expo-image-picker",
+  "@react-native-community/datetimepicker",
+  "expo-location",
+  "expo-notifications",
+];
 const PHONE_ONLY = /^(react-native|@react-native|expo|@expo|uniwind)(?![a-z])/;
 
 /** Every version of a package in the lockfile's `packages:` list. */
@@ -84,5 +131,24 @@ describe("phone UI packages", () => {
       [],
     );
     assert.doesNotMatch(importer, /react-native|expo|uniwind/);
+  });
+
+  // Spec: agent-os/specs/2026-12-22-2011-phone-primitives (B350 needs no new development build).
+  it("given package.json of the app and of @jovi/ui, app.json and eas.json, then no native package is added", () => {
+    const nativeOf = (path) => {
+      const { dependencies, devDependencies, peerDependencies } = readJson(path);
+      return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies })
+        .filter((name) =>
+          /^(expo|react-native|@react-native|@expo|@rn-primitives)(?![a-z])/.test(name),
+        )
+        .sort();
+    };
+    const plugins = readJson("apps/mobile/app.json").expo.plugins.map((item) => [item].flat()[0]);
+
+    // A new name here needs a new development build: add it on purpose.
+    assert.deepEqual(nativeOf("apps/mobile/package.json"), APP_NATIVE);
+    assert.deepEqual(nativeOf("packages/ui/package.json"), UI_NATIVE);
+    assert.deepEqual(plugins, APP_PLUGINS);
+    assert.doesNotMatch(JSON.stringify(readJson("apps/mobile/eas.json")), /plugin|native/i);
   });
 });

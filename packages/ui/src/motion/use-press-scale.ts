@@ -1,25 +1,27 @@
-import {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  type WithSpringConfig,
-  withSpring,
-} from "react-native-reanimated";
+import { useEffect, useState } from "react";
+import { Animated, Easing } from "react-native";
+import { isMotionReduced, watchReducedMotion } from "./reduced-motion";
 
-/** The phone twin of the web's PRESS_SPRING: 350 ms and a little past its end. */
-const PRESS_SPRING: WithSpringConfig = {
-  duration: 350,
-  dampingRatio: 0.75,
-  reduceMotion: ReduceMotion.System,
-};
+const PRESSED = 0.97;
 
-/** 97% while pressed. `style` goes on an `Animated.View`, the two handlers on the `Pressable`. */
+/** The web's PRESS_SPRING (`web/layer.ts`): 350 ms and a little past its end. */
+const PRESS_SPRING = { duration: 350, easing: Easing.bezier(0.22, 1.3, 0.36, 1) };
+
+/**
+ * 97% while pressed; stays at 100% under reduced motion. `style` goes on an `Animated.View`, the two
+ * handlers on the `Pressable`. React Native's own Animated: Reanimated is too big for one press.
+ */
 export function usePressScale() {
-  const scale = useSharedValue(1);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(watchReducedMotion, []);
+
+  const moveTo = (toValue: number) => {
+    if (isMotionReduced()) scale.setValue(1);
+    else Animated.timing(scale, { ...PRESS_SPRING, toValue, useNativeDriver: true }).start();
+  };
   return {
-    style,
-    onPressIn: () => scale.set(withSpring(0.97, PRESS_SPRING)),
-    onPressOut: () => scale.set(withSpring(1, PRESS_SPRING)),
+    style: { transform: [{ scale }] },
+    onPressIn: () => moveTo(PRESSED),
+    onPressOut: () => moveTo(1),
   };
 }

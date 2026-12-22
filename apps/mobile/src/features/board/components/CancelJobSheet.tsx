@@ -2,7 +2,15 @@
 // from states-job-flow). The choice and note live only while this sheet is open: the parent
 // keys it by job, so a new sheet starts empty. Rules in ../cancel.ts and ../hooks/use-cancel-job.
 import type { BoardJob } from "@jovi/shared";
-import { Button, colors, radius, StateCard, space, TextField, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  radius,
+  StateCard,
+  space,
+  TextField,
+  textStyles,
+} from "@jovi/ui";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

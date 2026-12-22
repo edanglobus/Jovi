@@ -1,0 +1,50 @@
+// Phone ListRow: tones, starts and ends, and a long title at 320 (design/v4/ux-review/phone-owner-today.png).
+import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { View } from "react-native";
+import { space } from "../tokens";
+import { Badge } from "./Badge";
+import { Button } from "./Button";
+import { GroupCard } from "./GroupCard";
+import { ListRow } from "./ListRow";
+
+const meta: Meta = {
+  title: "Phone/ListRow",
+  parameters: {
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=334-3648",
+  },
+};
+export default meta;
+
+const noop = () => undefined;
+const assign = (
+  <Button size="sm" variant="secondary" onPress={noop}>
+    Assign
+  </Button>
+);
+
+export const Kinds: StoryObj = {
+  render: () => (
+    <GroupCard>
+      <ListRow title="2 jobs not closed" line="From yesterday" onPress={noop} />
+      <ListRow title="Kevin Brooks" line="No tech yet" tone="warning" end={assign} onPress={noop} />
+      <ListRow title="James Carter" line="41 min late" tone="error" amount="$180.00" />
+      <ListRow avatar="Dana Rosen" title="Dana Rosen" line="On the way" onPress={noop} />
+      <ListRow icon="settings" title="Settings" onPress={noop} />
+      <ListRow title="Linda Park" end={<Badge tone="success">Done</Badge>} />
+    </GroupCard>
+  ),
+};
+
+export const Narrow: StoryObj = {
+  render: () => (
+    <View style={{ width: 320, gap: space.lg }}>
+      <GroupCard>
+        <ListRow
+          title="Sarah Miller, smart lock install and rekey"
+          amount="$1,240.00"
+          end={assign}
+        />
+      </GroupCard>
+    </View>
+  ),
+};

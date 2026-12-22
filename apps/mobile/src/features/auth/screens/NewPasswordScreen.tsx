@@ -1,4 +1,4 @@
-import { Button, CodeBoxes, colors, space, TextField, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, CodeBoxes, colors, space, TextField, textStyles } from "@jovi/ui";
 import { Redirect } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";

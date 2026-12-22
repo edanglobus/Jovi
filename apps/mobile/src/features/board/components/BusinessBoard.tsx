@@ -2,7 +2,7 @@
 // closed today with the day's revenue. Empty, loading, failed and offline states included.
 // In progress and Later today jobs open Job actions, then the cancel reason sheet (B220).
 import { type BoardJob, type Cents, formatMoney } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";

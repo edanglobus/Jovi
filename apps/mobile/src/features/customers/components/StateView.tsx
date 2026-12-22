@@ -1,6 +1,6 @@
 // Loading, failed and offline for the customers list and card (no customer-specific design:
 // the shared list states, as on My schedule).
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { CustomersState } from "../customers";

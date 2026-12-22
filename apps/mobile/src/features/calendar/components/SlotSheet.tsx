@@ -1,7 +1,7 @@
 // The sheet after a tap on an empty slot (design owner-companion-calendar, New calendar slot /
 // Empty slot). Words from ../slot.ts. Stays in this feature until a second screen needs a sheet
 // (then @jovi/ui, reuse.md).
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { type Slot, slotSheet } from "../slot";
