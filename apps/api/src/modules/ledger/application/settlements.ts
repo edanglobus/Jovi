@@ -3,13 +3,16 @@ import { err, ok, type Result, type Settlement } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
 import type { SettlementsRepo } from "./ports";
 
-export type CloseSettlementError = "nothing_to_settle" | "idempotency_key_reused";
+export type CloseSettlementError =
+  | "nothing_to_settle"
+  | "balance_changed"
+  | "idempotency_key_reused";
 
 export const closeSettlement =
   ({ settlements }: { settlements: SettlementsRepo }) =>
   async (
     userId: string,
-    input: { businessId: string; techId: string },
+    input: { businessId: string; techId: string; seenBalanceCents?: number | undefined },
     once: { key: string; requestHash: string },
   ): Promise<Result<{ settlement: Settlement }, CloseSettlementError>> => {
     const closed = await settlements.close(userId, { ...input, ...once });
@@ -18,7 +21,8 @@ export const closeSettlement =
       case "repeat":
         return ok({ settlement: closed.settlement });
       case "nothing_to_settle":
-        return err("nothing_to_settle");
+      case "balance_changed":
+        return err(closed.outcome);
       case "reused":
         return err("idempotency_key_reused");
     }

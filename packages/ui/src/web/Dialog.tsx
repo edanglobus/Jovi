@@ -84,7 +84,7 @@ export function Dialog({
               ) : null}
             </div>
             {children}
-            {footer ? <div className="flex justify-end gap-2">{footer}</div> : null}
+            {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
           </Parts.Popup>
         </Parts.Viewport>
       </Parts.Portal>

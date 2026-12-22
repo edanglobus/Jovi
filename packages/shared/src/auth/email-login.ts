@@ -22,7 +22,7 @@ export interface SessionAdopter {
 
 type Api = Pick<ApiClient, "call">;
 
-export type SignUpFieldProblem = "required" | "invalid" | "too_short" | "too_long";
+export type SignUpFieldProblem = "required" | "invalid" | "too_short" | "too_long" | "leaked";
 
 export interface SignUpForm {
   name: string;
@@ -79,7 +79,18 @@ function askResult(answer: AskAnswer, now: Date): AskCodeResult {
   return { kind: "failed" };
 }
 
-/** Checks the form, then asks for the sign up code. The answer is the same for every address. */
+const PASSWORD_REASONS = ["too_short", "too_long", "leaked"] as const;
+
+/** Why the API turned the password down, or null when it did not. */
+function rejectedPassword(answer: AskAnswer): (typeof PASSWORD_REASONS)[number] | null {
+  if (answer.ok || answer.error.code !== "password_rejected") return null;
+  return PASSWORD_REASONS.find((r) => r === answer.error.details?.[0]?.message) ?? "leaked";
+}
+
+/**
+ * Checks the form, then asks for the sign up code. The password goes along, so a leaked one is
+ * marked on the form and no code is sent. The answer is the same for every address.
+ */
 export async function askSignUpCode(
   api: Api,
   form: SignUpForm,
@@ -87,7 +98,11 @@ export async function askSignUpCode(
 ): Promise<AskCodeResult | { kind: "invalid"; problems: SignUpProblems }> {
   const problems = checkSignUpForm(form);
   if (Object.keys(problems).length > 0) return { kind: "invalid", problems };
-  const answer = await api.call(sendSignUpCode, { body: { email: form.email } });
+  const answer = await api.call(sendSignUpCode, {
+    body: { email: form.email, password: form.password },
+  });
+  const rejected = rejectedPassword(answer);
+  if (rejected) return { kind: "invalid", problems: { password: rejected } };
   return askResult(answer, now);
 }
 
@@ -117,8 +132,6 @@ export type FinishResult =
   | { kind: "limited" }
   | { kind: "failed" };
 
-const PASSWORD_REASONS = ["too_short", "too_long", "leaked"] as const;
-
 /** Turns the confirm answer into what the screen shows; a session is handed to Supabase. */
 async function finish(adopter: SessionAdopter, answer: AskAnswer): Promise<FinishResult> {
   if (answer.ok) {
@@ -131,13 +144,11 @@ async function finish(adopter: SessionAdopter, answer: AskAnswer): Promise<Finis
     });
     return kept ? { kind: "signed_in" } : { kind: "failed" };
   }
-  const { code, details } = answer.error;
+  const { code } = answer.error;
   if (code === "code_invalid") return { kind: "wrong_code" };
   if (code === "rate_limited") return { kind: "limited" };
-  if (code === "password_rejected") {
-    const reason = PASSWORD_REASONS.find((r) => r === details?.[0]?.message) ?? "leaked";
-    return { kind: "password", problem: reason };
-  }
+  const rejected = rejectedPassword(answer);
+  if (rejected) return { kind: "password", problem: rejected };
   return { kind: "failed" };
 }
 

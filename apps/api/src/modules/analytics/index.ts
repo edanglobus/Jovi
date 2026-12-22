@@ -11,6 +11,7 @@ import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createExportAuditRepo } from "./adapters/db/export-audit.repo";
 import { createGetStartedRepo } from "./adapters/db/get-started.repo";
 import { createMonthNumbersRepo } from "./adapters/db/month.repo";
+import { createOwnerInsightsRepo } from "./adapters/db/owner-insights.repo";
 import { createSavedExportsRepo } from "./adapters/db/saved-exports.repo";
 import { createSettleUpsRepo } from "./adapters/db/settle-ups.repo";
 import { createTechPayRepo } from "./adapters/db/tech-pay.repo";
@@ -21,6 +22,7 @@ import { mountExportCompareRoutes } from "./adapters/http/export-compare.routes"
 import { mountExportQueueRoutes } from "./adapters/http/export-queue.routes";
 import { mountGetStartedRoutes } from "./adapters/http/get-started.routes";
 import { mountInsightsRoutes } from "./adapters/http/insights.routes";
+import { mountOwnerInsightsRoutes } from "./adapters/http/owner-insights.routes";
 import { mountSettleUpRoutes } from "./adapters/http/settle-ups.routes";
 import { mountTechPayRoutes } from "./adapters/http/tech-pay.routes";
 import { createExportFileWriter, createExportLinkSigner } from "./adapters/storage/export-files";
@@ -33,6 +35,7 @@ import { getExport } from "./application/get-export";
 import { getMonthBreakdowns } from "./application/get-month-breakdowns";
 import { getMonthByArea } from "./application/get-month-by-area";
 import { getMonthInsights } from "./application/get-month-insights";
+import { getOwnerInsights } from "./application/get-owner-insights";
 import { getSettleUp } from "./application/get-settle-up";
 import { getGetStarted, hideGetStarted } from "./application/get-started";
 import { getTechPay } from "./application/get-tech-pay";
@@ -49,6 +52,7 @@ export {
   mountExportRoutes,
   mountGetStartedRoutes,
   mountInsightsRoutes,
+  mountOwnerInsightsRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
 };
@@ -80,6 +84,7 @@ export function createAnalyticsModule(deps: {
     getMonthInsights: getMonthInsights({ months }),
     getMonthBreakdowns: getMonthBreakdowns({ breakdowns: createMonthBreakdownsRepo(deps.db) }),
     getMonthByArea: getMonthByArea({ areas: createMonthByAreaRepo(deps.db) }),
+    getOwnerInsights: getOwnerInsights({ ownerSums: createOwnerInsightsRepo(deps.db) }),
     exportJobs: exportJobs(jobsFile),
     queueJobsExport: queueJobsExport({ searchJobs: deps.searchJobs, exports }),
     getExport: getExport({ exports, signer: createExportLinkSigner(deps.storage) }),

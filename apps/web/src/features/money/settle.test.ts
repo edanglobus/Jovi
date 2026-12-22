@@ -36,6 +36,8 @@ function setup(answers: Answer[]) {
   const flow = settleFlow({
     businessId: A,
     techId: dani,
+    techName: "Dani",
+    balanceCents: -41650,
     call: async (route, input) => {
       sent.push({ routeId: route.id, body: input.body, key: input.idempotencyKey });
       return answers.shift() ?? settled;
@@ -79,7 +81,11 @@ describe("settle flow", () => {
 
     expect(outcome).toEqual({ kind: "settled" });
     expect(sent).toEqual([
-      { routeId: closeSettlement.id, body: { businessId: A, techId: dani }, key: "key-1" },
+      {
+        routeId: closeSettlement.id,
+        body: { businessId: A, techId: dani, seenBalanceCents: -41650 },
+        key: "key-1",
+      },
     ]);
     expect(reloads()).toBe(1);
   });

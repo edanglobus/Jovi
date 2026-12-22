@@ -10,6 +10,8 @@ permissions. No React, no Node-only APIs, no I/O.
   `canUseOwnerWeb`. No vendor: each app has its own Supabase adapter. Tests use `auth-client.fake.ts`
   `delete-account-steps.ts` and `my-data-steps.ts` (B324): Delete my account and Download my data,
   the same steps on web and phone; a message is a key, the words are each app's
+- `src/estimate-form.ts` (B334): an estimate as typed text, its check into the request body or problem codes by
+  field, and `estimateActions`. For web and phone; it never adds up money
 - `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,
   `nowLine`, `shiftDay`, `statusLook`. Days by the business time zone, never the device's
 - `src/ids.ts`: `uuidv7` and `isUuidV7` (B184), the one maker of new record ids on the phone; `isUuid` (B292) checks any version, any case.

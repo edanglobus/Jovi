@@ -2959,7 +2959,8 @@ paths:
       summary:
         Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a
         'you already have an account' email instead. The same answer either way. A new code replaces
-        the address's earlier ones
+        the address's earlier ones. With a password, its rules come first, so a refused one sends no
+        code
       tags:
         - identity
       security: []
@@ -2973,6 +2974,13 @@ paths:
                 email:
                   description: Trimmed and saved lower case
                   type: string
+                password:
+                  description:
+                    The password the account will get, only checked here, never kept. Older apps leave it
+                    out
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
               required:
                 - email
       responses:
@@ -3007,6 +3015,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "password_rejected: The password is under 10 or over 128 characters, or on the leaked
+            list. No code is sent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
             resend_too_soon: A code of this kind was asked for this address or name less than 30
@@ -3014,7 +3030,7 @@ paths:
 
 
             rate_limited: 5 sign up codes to this address or 20 from this IP in the last hour, or
-            the daily cap for everyone
+            the daily cap for everyone; or 20 leaked-password checks from this IP in 15 minutes
           content:
             application/json:
               schema:
@@ -3029,6 +3045,9 @@ paths:
           description: >-
             email_unavailable: The email could not be sent. The code still counts against the
             limits; ask again after 30 seconds
+
+
+            auth_unavailable: The leaked-password check could not be reached. No code is sent; retry
 
 
             database_busy: The database took too long. Nothing was saved; retry
@@ -16909,6 +16928,13 @@ paths:
                   type: string
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                seenBalanceCents:
+                  description:
+                    The balance the person saw and confirmed, signed as in listBalances. Always send it;
+                    without it (older apps) the live balance is settled unchecked
+                  type: integer
+                  minimum: -9007199254740991
+                  maximum: 9007199254740991
               required:
                 - businessId
                 - techId
@@ -17005,6 +17031,10 @@ paths:
           description: >-
             idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
             a new key per action
+
+
+            balance_changed: The live balance is not seenBalanceCents. Nothing was settled: read it
+            again
 
 
             nothing_to_settle: The tech has no entries left to settle
@@ -19838,6 +19868,1237 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/owner:
+    get:
+      operationId: getOwnerInsights
+      summary:
+        "The Insights page of one business, or of one tech in it (techId): what was charged, kept,
+        paid to techs and spent on parts, against the same days of the month before, with job types,
+        techs, areas, busy hours, canceled jobs and what booked jobs should add"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: analytics.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+        - name: techId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  isRunning:
+                    type: boolean
+                  throughDay:
+                    type: integer
+                    minimum: 1
+                    maximum: 31
+                  tech:
+                    anyOf:
+                      - type: object
+                        properties:
+                          techId:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          name:
+                            type:
+                              - string
+                              - "null"
+                          techPercent:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 100
+                              - type: "null"
+                        required:
+                          - techId
+                          - name
+                          - techPercent
+                        additionalProperties: false
+                      - type: "null"
+                  numbers:
+                    type: object
+                    properties:
+                      chargedCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      keptCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      techPayCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      partsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      jobsDone:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      jobsCanceled:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      averageCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      cancelRateBasisPoints:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                    required:
+                      - chargedCents
+                      - keptCents
+                      - techPayCents
+                      - partsCents
+                      - jobsDone
+                      - jobsCanceled
+                      - averageCents
+                      - cancelRateBasisPoints
+                    additionalProperties: false
+                  before:
+                    anyOf:
+                      - type: object
+                        properties:
+                          month:
+                            type: string
+                            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                          throughDay:
+                            type: integer
+                            minimum: 1
+                            maximum: 31
+                          numbers:
+                            type: object
+                            properties:
+                              chargedCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              keptCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              techPayCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              partsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              jobsDone:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              jobsCanceled:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              averageCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              cancelRateBasisPoints:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                            required:
+                              - chargedCents
+                              - keptCents
+                              - techPayCents
+                              - partsCents
+                              - jobsDone
+                              - jobsCanceled
+                              - averageCents
+                              - cancelRateBasisPoints
+                            additionalProperties: false
+                        required:
+                          - month
+                          - throughDay
+                          - numbers
+                        additionalProperties: false
+                      - type: "null"
+                  expected:
+                    anyOf:
+                      - type: object
+                        properties:
+                          keptCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          jobsAdded:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          jobsWithoutPrice:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                        required:
+                          - keptCents
+                          - jobsAdded
+                          - jobsWithoutPrice
+                        additionalProperties: false
+                      - type: "null"
+                  keptByDay:
+                    type: object
+                    properties:
+                      month:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - keptCents
+                          additionalProperties: false
+                      booked:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - keptCents
+                          additionalProperties: false
+                      before:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - keptCents
+                          additionalProperties: false
+                    required:
+                      - month
+                      - booked
+                      - before
+                    additionalProperties: false
+                  whereMoneyWent:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: kept_share
+                              keptBasisPoints:
+                                type: integer
+                                minimum: 1
+                                maximum: 10000
+                            required:
+                              - kind
+                              - keptBasisPoints
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: nothing_kept
+                            required:
+                              - kind
+                            additionalProperties: false
+                      months:
+                        minItems: 6
+                        maxItems: 6
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            chargedCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            techPayCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            partsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            jobsCanceled:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            averageCents:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            cancelRateBasisPoints:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            month:
+                              type: string
+                              pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                          required:
+                            - chargedCents
+                            - keptCents
+                            - techPayCents
+                            - partsCents
+                            - jobsDone
+                            - jobsCanceled
+                            - averageCents
+                            - cancelRateBasisPoints
+                            - month
+                          additionalProperties: false
+                      bestMonth:
+                        anyOf:
+                          - type: string
+                            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                          - type: "null"
+                    required:
+                      - title
+                      - months
+                      - bestMonth
+                    additionalProperties: false
+                  jobTypes:
+                    type: object
+                    properties:
+                      title:
+                        anyOf:
+                          - oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_kept_and_best_per_job
+                                  mostKeptId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  bestPerJobId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  timesTenths:
+                                    type: integer
+                                    minimum: 11
+                                    maximum: 9007199254740991
+                                required:
+                                  - kind
+                                  - mostKeptId
+                                  - bestPerJobId
+                                  - timesTenths
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_kept
+                                  mostKeptId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                required:
+                                  - kind
+                                  - mostKeptId
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          - type: "null"
+                      mostDoneIds:
+                        maxItems: 2
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            jobTypeId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            keptPerJobCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            isBestPerJob:
+                              type: boolean
+                          required:
+                            - jobTypeId
+                            - name
+                            - jobsDone
+                            - keptCents
+                            - keptPerJobCents
+                            - isBestPerJob
+                          additionalProperties: false
+                    required:
+                      - title
+                      - mostDoneIds
+                      - rows
+                    additionalProperties: false
+                  techs:
+                    anyOf:
+                      - type: object
+                        properties:
+                          title:
+                            oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_charged
+                                  techId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  biggestAverageTechId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                required:
+                                  - kind
+                                  - techId
+                                  - biggestAverageTechId
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: one_tech
+                                  techId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                required:
+                                  - kind
+                                  - techId
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          rows:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                chargedCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                keptCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                techPayCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                partsCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                jobsDone:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                jobsCanceled:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                averageCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                cancelRateBasisPoints:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                name:
+                                  type:
+                                    - string
+                                    - "null"
+                                best:
+                                  type: array
+                                  items:
+                                    type: string
+                                    enum:
+                                      - jobs
+                                      - average
+                                      - canceled
+                                      - kept
+                              required:
+                                - chargedCents
+                                - keptCents
+                                - techPayCents
+                                - partsCents
+                                - jobsDone
+                                - jobsCanceled
+                                - averageCents
+                                - cancelRateBasisPoints
+                                - techId
+                                - name
+                                - best
+                              additionalProperties: false
+                        required:
+                          - title
+                          - rows
+                        additionalProperties: false
+                      - type: "null"
+                  nextToTechs:
+                    anyOf:
+                      - type: object
+                        properties:
+                          team:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  techs:
+                                    type: integer
+                                    minimum: 2
+                                    maximum: 9007199254740991
+                                  jobsDoneTenths:
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  jobsCanceledTenths:
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  averageCents:
+                                    anyOf:
+                                      - type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                      - type: "null"
+                                  jobs:
+                                    type: string
+                                    enum:
+                                      - more
+                                      - same
+                                      - fewer
+                                  bill:
+                                    anyOf:
+                                      - type: string
+                                        enum:
+                                          - bigger
+                                          - same
+                                          - smaller
+                                      - type: "null"
+                                required:
+                                  - techs
+                                  - jobsDoneTenths
+                                  - jobsCanceledTenths
+                                  - averageCents
+                                  - jobs
+                                  - bill
+                                additionalProperties: false
+                              - type: "null"
+                          sameJob:
+                            type: object
+                            properties:
+                              title:
+                                oneOf:
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        enum:
+                                          - charges_more
+                                          - charges_less
+                                      jobTypeId:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                      differenceCents:
+                                        type: integer
+                                        minimum: 1
+                                        maximum: 9007199254740991
+                                    required:
+                                      - kind
+                                      - jobTypeId
+                                      - differenceCents
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: same_price
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: not_enough_jobs
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: no_jobs
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                              rows:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    jobTypeId:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    name:
+                                      type: string
+                                    jobsDone:
+                                      type: integer
+                                      minimum: 1
+                                      maximum: 9007199254740991
+                                    averageCents:
+                                      type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    othersAverageCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                    isTooFew:
+                                      type: boolean
+                                  required:
+                                    - jobTypeId
+                                    - name
+                                    - jobsDone
+                                    - averageCents
+                                    - othersAverageCents
+                                    - isTooFew
+                                  additionalProperties: false
+                            required:
+                              - title
+                              - rows
+                            additionalProperties: false
+                        required:
+                          - team
+                          - sameJob
+                        additionalProperties: false
+                      - type: "null"
+                  busyHours:
+                    type: object
+                    properties:
+                      fromMonth:
+                        type: string
+                        pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: busiest
+                              weekday:
+                                type: integer
+                                minimum: 0
+                                maximum: 6
+                              fromHour:
+                                type: integer
+                                minimum: 0
+                                maximum: 20
+                              toHour:
+                                type: integer
+                                minimum: 4
+                                maximum: 24
+                              jobs:
+                                type: integer
+                                minimum: 3
+                                maximum: 9007199254740991
+                              jobsInMonth:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                            required:
+                              - kind
+                              - weekday
+                              - fromHour
+                              - toHour
+                              - jobs
+                              - jobsInMonth
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: not_enough_jobs
+                            required:
+                              - kind
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: no_jobs
+                            required:
+                              - kind
+                            additionalProperties: false
+                      blocks:
+                        minItems: 84
+                        maxItems: 84
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            weekday:
+                              type: integer
+                              minimum: 0
+                              maximum: 6
+                            startHour:
+                              type: integer
+                              minimum: 0
+                              maximum: 23
+                            jobs:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - weekday
+                            - startHour
+                            - jobs
+                          additionalProperties: false
+                    required:
+                      - fromMonth
+                      - title
+                      - blocks
+                    additionalProperties: false
+                  gotAway:
+                    type: object
+                    properties:
+                      jobs:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      quotedCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      jobsWithoutPrice:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      byReason:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            reason:
+                              type: string
+                              enum:
+                                - customer_canceled
+                                - found_someone_else
+                                - customer_not_there
+                                - price_too_high
+                                - other
+                            jobs:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            quotedCents:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            jobsWithoutPrice:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - reason
+                            - jobs
+                            - quotedCents
+                            - jobsWithoutPrice
+                          additionalProperties: false
+                    required:
+                      - jobs
+                      - quotedCents
+                      - jobsWithoutPrice
+                      - byReason
+                    additionalProperties: false
+                  areas:
+                    type: object
+                    properties:
+                      title:
+                        anyOf:
+                          - oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: most_kept
+                                  area:
+                                    type: string
+                                  keptCents:
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                required:
+                                  - kind
+                                  - area
+                                  - keptCents
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          - type: "null"
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            area:
+                              type:
+                                - string
+                                - "null"
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            chargedCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            keptPerJobCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - area
+                            - jobsDone
+                            - chargedCents
+                            - keptCents
+                            - keptPerJobCents
+                          additionalProperties: false
+                    required:
+                      - title
+                      - rows
+                    additionalProperties: false
+                  leadSources:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: most_jobs
+                              leadSource:
+                                type: string
+                                enum:
+                                  - google
+                                  - yelp
+                                  - repeat
+                                  - referral
+                                  - other
+                              jobs:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - kind
+                              - leadSource
+                              - jobs
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: not_enough_jobs
+                            required:
+                              - kind
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: no_jobs
+                            required:
+                              - kind
+                            additionalProperties: false
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            leadSource:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - google
+                                    - yelp
+                                    - repeat
+                                    - referral
+                                    - other
+                                - type: "null"
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            chargedCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - leadSource
+                            - jobsDone
+                            - chargedCents
+                          additionalProperties: false
+                    required:
+                      - title
+                      - rows
+                    additionalProperties: false
+                  payments:
+                    type: object
+                    properties:
+                      paidToTechsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      paidToBusinessCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            method:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - cash
+                                    - card
+                                    - check
+                                    - zelle
+                                    - venmo
+                                - type: "null"
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            chargedCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - method
+                            - jobsDone
+                            - chargedCents
+                          additionalProperties: false
+                    required:
+                      - paidToTechsCents
+                      - paidToBusinessCents
+                      - rows
+                    additionalProperties: false
+                  firstJobs:
+                    anyOf:
+                      - type: object
+                        properties:
+                          jobsDone:
+                            type: integer
+                            minimum: 0
+                            maximum: 9
+                          jobsToGo:
+                            type: integer
+                            minimum: 1
+                            maximum: 10
+                          chargedCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          keptCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          mostKeptJobId:
+                            anyOf:
+                              - type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              - type: "null"
+                          jobs:
+                            maxItems: 9
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                jobId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                jobTypeName:
+                                  type: string
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                techName:
+                                  type:
+                                    - string
+                                    - "null"
+                                closedAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                keptCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - jobId
+                                - jobTypeName
+                                - techId
+                                - techName
+                                - closedAt
+                                - keptCents
+                              additionalProperties: false
+                        required:
+                          - jobsDone
+                          - jobsToGo
+                          - chargedCents
+                          - keptCents
+                          - mostKeptJobId
+                          - jobs
+                        additionalProperties: false
+                      - type: "null"
+                required:
+                  - timeZone
+                  - month
+                  - isRunning
+                  - throughDay
+                  - tech
+                  - numbers
+                  - before
+                  - expected
+                  - keptByDay
+                  - whereMoneyWent
+                  - jobTypes
+                  - techs
+                  - nextToTechs
+                  - busyHours
+                  - gotAway
+                  - areas
+                  - leadSources
+                  - payments
+                  - firstJobs
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: businessId, month or techId is wrong, or month is after the
+            business's current month (path month)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks analytics.view_all
+
+
+            permission_denied: The caller may not see every analytics (no analytics.view_all),
+            checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or the tech never was; the same answer
+            for a tech of another business"
           content:
             application/json:
               schema:
