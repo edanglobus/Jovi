@@ -5,7 +5,8 @@ Spec approved by: Edan (UI shift v4 spec, derived by autopilot) on 2026-12-22
 
 - [x] 1. Save spec documentation (no contract change, no table)
 - [x] 2. Red: `scripts/perf/*.test.mjs` for bundle size, LCP summary, run settings, request
-      blocking, baseline shape, compare, spike report shape, PR file list
+      blocking, baseline shape, compare, spike report shape (the PR file list is a
+      review-time check by the `spec-verifier`, not a test)
 - [x] 3. Green: `scripts/perf/` (bundle, lcp, compare, run), root scripts `perf:web` and
       `perf:compare`, Playwright 1.66.0 borrowed from `packages/ui` (no lockfile change), `scripts/perf/*.test.mjs` in
       `test:scripts`, `scripts/perf/out/` in `.gitignore`

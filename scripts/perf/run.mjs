@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { manualPhoneMetric } from "./baseline.mjs";
 import { measureBundle } from "./bundle.mjs";
@@ -34,7 +34,7 @@ function serve(folder) {
   const server = createServer((req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
     let file = join(folder, path);
-    if (!file.startsWith(folder) || !existsSync(file) || statSync(file).isDirectory()) {
+    if (!file.startsWith(folder + sep) || !existsSync(file) || statSync(file).isDirectory()) {
       file = join(folder, "index.html");
     }
     res.setHeader("content-type", types[extname(file)] ?? "application/octet-stream");
@@ -48,6 +48,9 @@ function serve(folder) {
 
 /** One cold load of the page under the mobile throttle; the last LCP entry in ms, or null. */
 async function loadOnce(browser, url, origin, guard) {
+  // Cold loads only: a shared context would keep cache and storage between loads
+  if (!lcpSettings.freshContextPerLoad)
+    throw new Error("lcpSettings.freshContextPerLoad must be true");
   const context = await browser.newContext({
     viewport: lcpSettings.viewport,
     storageState: lcpSettings.storageState,
@@ -86,17 +89,20 @@ async function loadOnce(browser, url, origin, guard) {
 
 async function screenshot(browser, origin, shot, folder) {
   const context = await browser.newContext({ viewport: shot.viewport, deviceScaleFactor: 1 });
-  const guard = createRequestGuard(origin);
-  const page = await context.newPage();
-  await page.route("**/*", (route) => guard.handle(route));
-  await page.goto(`${origin}${shot.path}`, { waitUntil: "networkidle" });
-  await page.screenshot({ path: join(folder, shot.file) });
-  await context.close();
+  try {
+    const guard = createRequestGuard(origin);
+    const page = await context.newPage();
+    await page.route("**/*", (route) => guard.handle(route));
+    await page.goto(`${origin}${shot.path}`, { waitUntil: "networkidle" });
+    await page.screenshot({ path: join(folder, shot.file) });
+  } finally {
+    await context.close();
+  }
 }
 
 async function main(args) {
   const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
-  if (!chromiumPath || !existsSync(chromiumPath)) {
+  if (!chromiumPath || !existsSync(chromiumPath) || !statSync(chromiumPath).isFile()) {
     console.error(
       "Set PLAYWRIGHT_CHROMIUM_PATH to a Chromium binary (the run never downloads a browser).",
     );

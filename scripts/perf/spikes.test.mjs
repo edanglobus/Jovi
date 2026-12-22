@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -132,20 +131,5 @@ describe("spike report", () => {
       assert.match(section, /UIAppFonts/);
       assert.match(section, /Inter[^\n]*\.(ttf|otf)/);
     }
-  });
-
-  it("given this PR, when its files are listed, then none is under apps/mobile, apps/web/src or packages/ui (spike code stays in the throwaway copy)", () => {
-    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
-
-    const committed = git("diff", "--name-only", "origin/pre-develop...HEAD").split("\n");
-    const working = git("status", "--porcelain", "--untracked-files=all")
-      .split("\n")
-      .map((line) => line.slice(3));
-    const files = [...committed, ...working].filter(Boolean);
-
-    const inApps = files.filter((file) =>
-      /^(apps\/mobile\/|apps\/web\/src\/|packages\/ui\/)/.test(file),
-    );
-    assert.deepEqual(inApps, []);
   });
 });

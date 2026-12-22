@@ -36,6 +36,9 @@ describe("baseline file", () => {
         rttMs: baseline.throttle.rttMs,
         downKbps: baseline.throttle.downKbps,
         upKbps: baseline.throttle.upKbps,
+        cache: baseline.throttle.cache,
+        loads: baseline.throttle.loads,
+        path: baseline.throttle.path,
       },
       {
         viewport: { width: 390, height: 844 },
@@ -43,6 +46,9 @@ describe("baseline file", () => {
         rttMs: 150,
         downKbps: 1600,
         upKbps: 750,
+        cache: false,
+        loads: 5,
+        path: "/login",
       },
     );
   });

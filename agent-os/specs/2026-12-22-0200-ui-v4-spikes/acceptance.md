@@ -41,7 +41,7 @@ or the spike and are recorded in `spike-report.md` or `baseline.json`, which a t
 - [ ] Given a `fail` verdict for Uniwind or `theme.css`, when the report is read, then it says B349-B354 use the `tokens.ts` + `StyleSheet` fallback and no row is blocked
 - [ ] Given the four sheet options (Expo Router `formSheet`, `@gorhom/bottom-sheet` 5, TrueSheet, `@expo/ui` BottomSheet), when the report is read, then each has peer deps on RN 0.88 + Reanimated 4, whether it bundles in the export, detents + grabber, Cancel on the left, and new dependency count, and one option is named the pick (run)
 - [ ] Given Inter files in the `expo-font` config plugin of the throwaway copy, when `expo prebuild --no-install --clean` runs, then the Inter verdict is `pass` only if Android `assets/fonts` holds them and iOS `Info.plist` `UIAppFonts` lists them (run)
-- [ ] Given this PR, when its files are listed, then none is under `apps/mobile`, `apps/web/src` or `packages/ui` (spike code stays in the throwaway copy)
+- [ ] Given this PR, when its files are listed, then none is under `apps/mobile`, `apps/web/src` or `packages/ui` (spike code stays in the throwaway copy) (review-time: the `spec-verifier` checks it on this PR against the PR body's file list; not in `pnpm test`, since a git diff against `origin/pre-develop` breaks later branches and CI's shallow checkout)
 
 ## Screenshots
 
