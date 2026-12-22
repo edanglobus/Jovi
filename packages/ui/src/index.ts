@@ -30,6 +30,7 @@ export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListR
 export { Logo, type LogoProps } from "./components/Logo";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
+export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented";
 export {
   type ShareChoice,
@@ -37,6 +38,7 @@ export {
   type ShareChoicesProps,
 } from "./components/ShareChoices";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
+export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";

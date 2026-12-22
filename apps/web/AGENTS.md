@@ -81,7 +81,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the page's "Couldn't refresh" banner.
   New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
   `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
-  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`)
+  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`).
+  Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
+  (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
+  shows. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
+  card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and

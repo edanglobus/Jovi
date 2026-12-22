@@ -1,9 +1,10 @@
 // Today for someone who sees every job: one board per such business (ADR 0010), then anything
 // else Today shows for them (a tech's offers from another business).
 import { space } from "@jovi/ui";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { BusinessBoard } from "./BusinessBoard";
+import { GetStartedCard } from "./GetStartedCard";
 
 export function OwnerBoards({
   businessIds,
@@ -15,7 +16,10 @@ export function OwnerBoards({
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       {businessIds.map((id) => (
-        <BusinessBoard key={id} businessId={id} />
+        <Fragment key={id}>
+          <GetStartedCard businessId={id} />
+          <BusinessBoard businessId={id} />
+        </Fragment>
       ))}
       {children}
     </ScrollView>
