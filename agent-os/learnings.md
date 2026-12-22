@@ -920,3 +920,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [mobile] (#646) a notifications test importing `auth/sign-out.ts` passed vitest but failed `pnpm boundaries` -> run `pnpm boundaries` on red tests too
 - 2026-12-22 [deps] (#646) `pnpm install` drops `libc:` lines from the lockfile because npm's short metadata has none -> restore pre-develop's lockfile and run `pnpm install --no-frozen-lockfile --config.minimum-release-age=1`
 - 2026-12-22 [agents] (#646, #648) `pnpm verify` timed out in one clone while another ran a load test -> never pair a load test with a verify; `TURBO_CONCURRENCY=1` helps
+- 2026-12-22 [mobile] (#658) `router.push` from the root layout at a cold start can be undone by the `index` redirect -> wait until `usePathname()` is not "/" and the session is signed in, then push
+- 2026-12-22 [api] (#658) a member disabled since their token was made makes the database raise 42501, a 403, where the contract says 404 -> wrap the call in `notMemberIsNotFound` in the route, `assertCan` outside
+- 2026-12-22 [api] (#658) `business-places.routes.test.ts` ("Places answers 403") fails now and then: it checks the log has no "403", and a random `requestId` can hold it -> use a fixed request id in that test
+- 2026-12-22 [ui] (#662) `--update-snapshots=all` on a local machine also rewrote 13 phone baselines and shifted text with no code change -> keep only the stories you changed, and render the old code locally as a control
