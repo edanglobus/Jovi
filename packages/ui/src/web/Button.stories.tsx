@@ -1,10 +1,12 @@
-// Web Button: every variant, size and state (design/v4/components.png, Figma 287:36).
+// Web Button: every variant, size and state (design/v4/components.png, Figma 287:448).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { Button, type ButtonSize, type ButtonVariant } from "./Button";
 
 const meta: Meta = {
   title: "Web/Button",
-  parameters: { design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=287-36" },
+  parameters: {
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=287-448",
+  },
 };
 export default meta;
 
@@ -13,9 +15,9 @@ const SIZES: ButtonSize[] = ["sm", "md", "xl"];
 
 // Hover and pressed drawn with their classes, so the screenshot shows them without a mouse.
 const HOVER: Record<ButtonVariant, string> = {
-  primary: "bg-action-primary-hover",
-  secondary: "bg-bg-hover border-border-strong",
-  tertiary: "bg-bg-selected",
+  primary: "bg-bg-selected",
+  secondary: "bg-bg-selected",
+  tertiary: "bg-bg-brand-subtle",
   destructive: "bg-action-destructive-pressed",
 };
 const STATES = ["Default", "Hover", "Pressed", "Focus", "Disabled"] as const;

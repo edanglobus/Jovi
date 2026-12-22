@@ -68,13 +68,16 @@ function toHttpError(error: DispatchError): Error {
   }
 }
 
-/** The database's live check said no (removed since the token): same as no offer. */
+/**
+ * The database's live check said no (removed since the token): same as no offer. The cause puts
+ * its code in the log, so a broken grant (42501 too) does not look like a gone offer.
+ */
 async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof AppError && error.code === "permission_denied") {
-      throw notFound("not_found", "Not found");
+      throw notFound("not_found", "Not found", error.cause ?? error);
     }
     throw error;
   }
@@ -130,14 +133,18 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
 
   mountRoute(app, acceptOfferRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
-    const result = await deps.acceptOffer(caller.userId, body.businessId, params.jobId);
+    const result = await notMemberIsNotFound(() =>
+      deps.acceptOffer(caller.userId, body.businessId, params.jobId),
+    );
     if (!result.ok) throw toHttpError(result.error);
     return result.value;
   });
 
   mountRoute(app, declineOfferRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
-    const result = await deps.declineOffer(caller.userId, body.businessId, params.jobId);
+    const result = await notMemberIsNotFound(() =>
+      deps.declineOffer(caller.userId, body.businessId, params.jobId),
+    );
     if (!result.ok) throw toHttpError(result.error);
   });
 

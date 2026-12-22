@@ -49,3 +49,23 @@ export function createSessionStore(auth: AuthClient) {
 }
 
 export type SessionStore = ReturnType<typeof createSessionStore>;
+
+/**
+ * Runs `leave` each time the signed-in person is gone, however the session ended (sign out, a 401,
+ * another person signs in). A refreshed session is the same person. Answers how to stop.
+ */
+export function onPersonLeaves(
+  session: Pick<SessionStore, "state" | "subscribe">,
+  leave: () => void,
+): () => void {
+  const personNow = () => {
+    const state = session.state();
+    return state.status === "signed_in" ? state.session.userId : null;
+  };
+  let person = personNow();
+  return session.subscribe(() => {
+    const before = person;
+    person = personNow();
+    if (before !== null && before !== person) leave();
+  });
+}

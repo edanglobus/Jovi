@@ -13,14 +13,17 @@ import { useOffer } from "../hooks/use-offer";
 import { useOfferDistance } from "../hooks/use-offer-distance";
 import { type OfferCard, offerCard, offerMeta, offlineText } from "../offer";
 import { jobRoute } from "../routes";
-import { screenState } from "../screen-state";
 
 /** The tech's own zone: the business zone is not on the device yet (shape.md). */
 const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 
 export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const { offer, errorCode, accept, pass, answer } = useOffer(businessId, jobId);
-  const miles = useOfferDistance(businessId, jobId, offer.data?.state === "open");
+  const { offer, state, accept, pass, answer } = useOffer(businessId, jobId);
+  const miles = useOfferDistance(
+    businessId,
+    jobId,
+    state === "ready" && offer.data?.state === "open",
+  );
 
   if (answer?.kind === "taken" || answer?.kind === "gone") {
     const taken = answer.kind === "taken";
@@ -31,11 +34,6 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
       />
     );
   }
-  const state = screenState({
-    isPending: offer.isPending,
-    hasData: offer.data !== undefined,
-    errorCode,
-  });
   if (state === "gone") return <Message title={t("techJob.gone")} />;
   if (state !== "ready" || !offer.data) {
     return (

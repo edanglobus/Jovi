@@ -4,6 +4,7 @@ import type { NotificationCategory } from "@jovi/shared";
 /** Tapping opens the job (F17). text null: the app picks the words from the category. */
 export interface PushMessage {
   userId: string;
+  businessId: string;
   notificationId: string;
   category: NotificationCategory;
   jobId: string | null;

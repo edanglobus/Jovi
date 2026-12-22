@@ -920,3 +920,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [mobile] (#646) a notifications test importing `auth/sign-out.ts` passed vitest but failed `pnpm boundaries` -> run `pnpm boundaries` on red tests too
 - 2026-12-22 [deps] (#646) `pnpm install` drops `libc:` lines from the lockfile because npm's short metadata has none -> restore pre-develop's lockfile and run `pnpm install --no-frozen-lockfile --config.minimum-release-age=1`
 - 2026-12-22 [agents] (#646, #648) `pnpm verify` timed out in one clone while another ran a load test -> never pair a load test with a verify; `TURBO_CONCURRENCY=1` helps
+- 2026-12-22 [mobile] (#658) `router.push` from the root layout at a cold start can be undone by the `index` redirect -> wait until `usePathname()` is not "/" and the session is signed in, then push
+- 2026-12-22 [api] (#658) a member disabled since their token was made makes the database raise 42501, a 403, where the contract says 404 -> wrap the call in `notMemberIsNotFound` in the route, `assertCan` outside
+- 2026-12-22 [api] (#658) `business-places.routes.test.ts` ("Places answers 403") fails now and then: it checks the log has no "403", and a random `requestId` can hold it -> use a fixed request id in that test
+- 2026-12-22 [ui] (#662) `--update-snapshots=all` on a local machine also rewrote 13 phone baselines and shifted text with no code change -> keep only the stories you changed, and render the old code locally as a control
+- 2026-12-22 [web] (#659) the router's `location` is already the next page while the old page is still on screen, so a guard that reads it mounted the signed-out shell for a moment -> pick by `state.matches`
+- 2026-12-22 [web] (#659) after a log out in another tab this tab's `sessionStorage` token still works, so clearing the query client is not enough -> mount no owner page while signed out, and test with a token that still answers
+- 2026-12-22 [web] (#659) a refresh on its way can outlive the person who asked -> compare the run (a count of log ins and ends), not the person; a page open is a request on its way too
+- 2026-12-22 [web] (#659) a write in steps can leave `getApi()` between them (file PUT, token refresh) -> check `sessionRun` after that step, or the next one carries the next person's token
+- 2026-12-22 [web] (#659) dropping a late answer in JS does not stop its `Set-Cookie` -> test cookie sessions with a last-write-wins cookie jar, then a refresh and a reload (B396)
+- 2026-12-22 [agents] (#659) a third fix for the same auth race brought a new fault -> when a fix round finds an older fault, give it its own row and design it whole

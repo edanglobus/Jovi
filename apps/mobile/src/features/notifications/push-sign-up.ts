@@ -2,7 +2,15 @@
 // Only reads the permission: the explainer is the one place that asks (F17). The token stays in
 // memory only and is never logged.
 // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
-import { type PushChannel, pushChannels, type SessionStore } from "@jovi/shared";
+import {
+  offerPushActions,
+  offerPushCategory,
+  onPersonLeaves,
+  type PushChannel,
+  pushChannels,
+  type SessionStore,
+} from "@jovi/shared";
+import { t } from "../../i18n";
 import type { PushDevice } from "./push-device";
 
 export interface PushSignUpDeps {
@@ -16,8 +24,11 @@ export interface PushSignUpDeps {
 }
 
 // No logger in the app yet: a fixed line and the error's name, never the token.
-const warn = (line: string, error: unknown) =>
+export const warn = (line: string, error: unknown) =>
   console.warn(line, error instanceof Error ? error.name : "unknown");
+
+/** Both offer buttons answer in the app, on an unlocked phone (B361). */
+const answers = { opensApp: true, needsUnlock: true };
 
 /** Longest wait for each step of a sign-up, so a stuck one never blocks the next try. */
 const STEP_TIMEOUT_MS = 10_000;
@@ -117,7 +128,7 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
   }
 
   return {
-    /** Android needs the channels before any token (Android 13). */
+    /** Android needs the channels before any token (Android 13). Also sets the offer buttons (B361). */
     async channels(): Promise<void> {
       try {
         for (const [id, channel] of Object.entries(pushChannels)) {
@@ -125,6 +136,14 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
         }
       } catch (error) {
         warn("push channels failed", error);
+      }
+      try {
+        await device.setButtons(offerPushCategory, [
+          { id: offerPushActions.accept, label: t("notifications.offerAccept"), ...answers },
+          { id: offerPushActions.decline, label: t("notifications.offerCant"), ...answers },
+        ]);
+      } catch (error) {
+        warn("push buttons failed", error);
       }
     },
     /** Saves the token once per signed-in run, when the phone allows it. */
@@ -166,17 +185,7 @@ export function followSignedInRun(
     onSignOut: (step: () => Promise<void>) => void;
   },
 ): void {
-  const personNow = () => {
-    const state = auth.session.state();
-    return state.status === "signed_in" ? state.session.userId : null;
-  };
-  let person = personNow();
-  auth.session.subscribe(() => {
-    const next = personNow();
-    if (next === person) return;
-    person = next;
-    pushSignUp.endRun();
-  });
+  onPersonLeaves(auth.session, pushSignUp.endRun);
   auth.onBeforeSignOut(pushSignUp.beforeSignOut);
   auth.onSignOut(async () => pushSignUp.endRun());
 }

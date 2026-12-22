@@ -14,6 +14,7 @@ const required = {
 
 const message = {
   userId: "0193b6a0-7c00-7000-8000-0000000000a1",
+  businessId: "0193b6a0-7c00-7000-8000-00000000000a",
   notificationId: "0193b6a0-7c00-7000-8000-0000000000d1",
   category: "job_offer",
   jobId: "0193b6a0-7c00-7000-8000-0000000000c1",

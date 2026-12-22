@@ -42,4 +42,13 @@ describe("contrast pairs (AA, CI)", () => {
     expect(has("status/danger", "bg/surface", "text")).toBe(true);
     expect(checkContrast(contrastPairs, semantic)).toEqual([]);
   });
+
+  it("Given the contrast pairs, then they hold text/link on bg/brand-subtle, and every pair meets WCAG AA", () => {
+    expect(contrastPairs).toContainEqual({
+      foreground: "text/link",
+      background: "bg/brand-subtle",
+      kind: "text",
+    });
+    expect(checkContrast(contrastPairs, semantic)).toEqual([]);
+  });
 });
