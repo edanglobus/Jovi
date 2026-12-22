@@ -45,4 +45,9 @@ export {
   type WelcomeWay,
   welcomeWays,
 } from "./login";
-export { createSessionStore, type SessionState, type SessionStore } from "./session";
+export {
+  createSessionStore,
+  onPersonLeaves,
+  type SessionState,
+  type SessionStore,
+} from "./session";

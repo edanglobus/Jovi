@@ -42,8 +42,11 @@ vi.mock("../../../api", () => ({
     },
   }),
 }));
-const auth = vi.hoisted(() => ({ businesses: {} as Record<string, readonly string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+const auth = vi.hoisted(() => ({ businesses: {} as Record<string, readonly string[]>, run: 0 }));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  getWebAuth: () => ({ sessionRun: { current: () => auth.run } }),
+}));
 
 const business = (): BusinessDetails => ({
   id: A,
@@ -308,6 +311,21 @@ describe("Logo card in Business details (B148)", () => {
     storage.release();
     await settle();
     expect(words(logoCard())).not.toContain("Uploading...");
+  });
+
+  // B390: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (Answers still on their way)
+  it("Given a logo file on its way to Storage, when the session ends before it is stored, then the finish is not sent in the next person's name", async () => {
+    storage.hold = true;
+    await show();
+    await openDrawer();
+    await pick(png("new-logo.png", 90 * KB));
+
+    auth.run += 1;
+    storage.release();
+    await settle();
+
+    expect(storage.puts).toHaveLength(1);
+    expect(callsOf("finishBusinessLogo")).toEqual([]);
   });
 
   it('Given a logo, when the owner picks a 6.4 MB PNG named bright-home-logo.png, then no request is sent, the drop zone turns red with "bright-home-logo.png is 6.4 MB. Pick a PNG or JPG under 2 MB." and the old logo stays', async () => {

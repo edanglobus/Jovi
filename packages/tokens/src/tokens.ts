@@ -59,7 +59,8 @@ export const tokens = {
         "page": "#F7F6F3",
         "surface": "#FFFFFF",
         "hover": "#F7F6F3",
-        "selected": "#F1EFEA"
+        "selected": "#F1EFEA",
+        "brandSubtle": "#F5F8FF"
       },
       "border": {
         "default": "#E6E3DC",

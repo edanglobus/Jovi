@@ -85,6 +85,7 @@ export interface NotificationsRepo {
 export interface PushPort {
   send(message: {
     userId: string;
+    businessId: string;
     notificationId: string;
     category: NotificationCategory;
     jobId: string | null;

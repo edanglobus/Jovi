@@ -10,7 +10,11 @@ import { UsePhoneAppPage } from "../pages/auth-pages";
  */
 export function AuthGate({ children, setUp }: { children: ReactNode; setUp: ReactNode }) {
   const page = useWebPage();
-  const path = useRouterState({ select: (state) => state.location.pathname });
+  // The page on screen, not the address: that one is already the next page while this one still
+  // shows, and would mount an owner page signed out for a moment, reads and all (B390).
+  const path = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
   const gate = gateFor(page, path);
   if (gate === "wait") return null;
   if (gate === "set_up") return setUp;

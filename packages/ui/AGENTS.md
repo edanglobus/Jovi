@@ -33,6 +33,9 @@ Same names and props on the phone (B350). Each takes its native element's props 
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?`, `defaultValue?`, `onValueChange?`     |
 | `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                               |
 
+- `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
+  (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
+  `bg/selected` (tertiary `bg/brand-subtle`); press scales to 97% on `PRESS_SPRING` (`layer.ts`)
 - No preflight: each primitive sets its own `m-0`, `box-border`, `font-sans`, border reset
 - The theme starts from `--*: initial`, so stock Tailwind scales are gone: `font-semibold`,
   `shadow-sm` make no CSS. Use `font-[600]` or a token, and look at the screenshot
@@ -59,7 +62,8 @@ string, `packages/ui` never calls `t()`.
 | `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                  |
 | `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                                       |
 
-- Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`)
+- Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
+  the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
   box: it scrolls sideways on narrow windows, and the sticky header sticks inside that box, so
   give the card a height (`className="max-h-..."`) when the header must stay in view

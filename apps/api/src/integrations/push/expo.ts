@@ -1,5 +1,5 @@
 // Expo push adapter (B73). Tests pass a fake fetch; nothing here may log a token, title or body.
-import { pushChannelOf } from "@jovi/shared";
+import { offerPushCategory, pushChannelOf } from "@jovi/shared";
 import type { Logger } from "../../platform/logger";
 import {
   type PushDevices,
@@ -28,9 +28,12 @@ function reasonFor(status: number): PushFailReason {
   return "unavailable";
 }
 
-/** One Expo message per token. job_offer breaks through Focus on iOS (F17). */
+/**
+ * One Expo message per token. job_offer breaks through Focus on iOS (F17) and has the Accept and
+ * Can't buttons (B361); `data` holds the ids a button press needs, never text.
+ */
 function messagesFor(message: PushMessage, tokens: string[]) {
-  const offer = message.category === "job_offer";
+  const offer = message.category === offerPushCategory;
   return tokens.map((to) => ({
     to,
     title: message.text?.title ?? categoryWords[message.category],
@@ -39,7 +42,10 @@ function messagesFor(message: PushMessage, tokens: string[]) {
       notificationId: message.notificationId,
       category: message.category,
       jobId: message.jobId,
+      businessId: message.businessId,
+      userId: message.userId,
     },
+    ...(offer ? { categoryId: offerPushCategory } : {}),
     sound: "default",
     channelId: pushChannelOf[message.category],
     priority: offer ? "high" : "default",
