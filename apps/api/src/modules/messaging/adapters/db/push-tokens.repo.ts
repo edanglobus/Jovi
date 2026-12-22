@@ -1,5 +1,6 @@
 // Postgres side of push tokens: messaging.* functions (migration 20261222150000, B73).
-// Save and remove run as the caller; tokensOf and forget as the system (sending has no caller).
+// Save and remove run as the caller; tokensOf, forget and keepTickets (B360) as the system
+// (sending has no caller).
 import { z } from "zod";
 import type { PushDevices } from "../../../../integrations/push";
 import type { Db } from "../../../../platform/db";
@@ -34,6 +35,14 @@ export function createPushDevices(db: Db): PushDevices {
     forget: (tokens) =>
       db.asSystem(async (query) => {
         await query("select messaging.forget_push_tokens($1)", [tokens]);
+      }),
+    // jsonb [{ id, token }]: the SQL finds each token's row and the notification's business.
+    keepTickets: (notificationId, tickets) =>
+      db.asSystem(async (query) => {
+        await query("select messaging.keep_push_tickets($1, $2::jsonb)", [
+          notificationId,
+          JSON.stringify(tickets.map(({ ticketId, token }) => ({ id: ticketId, token }))),
+        ]);
       }),
   };
 }

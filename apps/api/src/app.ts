@@ -5,7 +5,12 @@ import { createSessionMinter, type SessionMinter } from "./integrations/auth-ses
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
 import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
 import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
-import { createFakePushSender, type PushSender } from "./integrations/push";
+import {
+  createFakePushReceipts,
+  createFakePushSender,
+  type PushReceipts,
+  type PushSender,
+} from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
 import {
@@ -102,6 +107,8 @@ export interface AppDeps {
   db?: Db;
   /** Not set: the fake keeps pushes in memory (server.ts picks the adapter from config). */
   push?: PushSender;
+  /** B360: Expo receipts of kept push tickets; not set, the fake (reads none). */
+  pushReceipts?: PushReceipts;
   /** Not set: the fake keeps emails in memory (server.ts picks the adapter from config). */
   email?: EmailSender;
   /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
@@ -304,6 +311,7 @@ export function createApp(deps: AppDeps) {
   const messaging = createMessagingModule({
     db,
     push,
+    pushReceipts: outsideTransaction("pushReceipts", deps.pushReceipts ?? createFakePushReceipts()),
     email,
     logger: deps.logger,
     errorReporter: deps.errorReporter,

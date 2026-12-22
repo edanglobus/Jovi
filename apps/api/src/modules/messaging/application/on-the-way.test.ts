@@ -147,6 +147,7 @@ function setup({
     logger,
     errorReporter: reporter,
     emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
+    pushReceipts: { read: async () => new Map() },
     email,
     logoUrl,
   } as Parameters<typeof createMessagingModule>[0]);

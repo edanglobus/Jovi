@@ -64,6 +64,8 @@ function tokenDb(answer: (text: string) => unknown[] | undefined = () => undefin
       for (const token of tokens as string[]) owners.delete(token);
       return null;
     },
+    // B360: the ok tickets of a push are kept for the receipts read.
+    keep_push_tickets: () => null,
   };
   const db = createFakeDb((text, params) => {
     const own = answer(text);
@@ -109,7 +111,11 @@ function setup() {
       to.push(...sent.map((m) => m.to));
       return new Response(JSON.stringify({ data: sent.map(() => ({ status: "ok", id: "t" })) }));
     }) as typeof globalThis.fetch;
-    const sender = createPushSender(expoConfig(), { devices: createPushDevices(db), fetch });
+    const sender = createPushSender(expoConfig(), {
+      devices: createPushDevices(db),
+      logger: createLogger("fatal"),
+      fetch,
+    });
     await sender.send({
       userId,
       notificationId: NOTIFICATION,
@@ -134,7 +140,10 @@ describe("save and remove a push token", () => {
     expect(await response.text()).toBe("");
     expect(db.calls[0]).toMatchObject({ userId: ANN, params: [PHONE] });
     expect(await pushedTo(ANN)).toEqual([PHONE]);
-    expect(db.calls.at(-1)).toMatchObject({ userId: "system", params: [ANN] });
+    expect(db.calls.find((call) => call.text.includes("push_tokens_of"))).toMatchObject({
+      userId: "system",
+      params: [ANN],
+    });
   });
 
   it("Given a person saved a token, when they remove it, then the answer is 204 and their pushes no longer go to it", async () => {
@@ -267,7 +276,12 @@ describe("a failed push during an offer", () => {
     const reporter = createFakeErrorReporter();
     const messaging = createMessagingModule({
       db,
-      push: createPushSender(expoConfig(), { devices: createPushDevices(db), fetch }),
+      push: createPushSender(expoConfig(), {
+        devices: createPushDevices(db),
+        logger: createLogger("fatal"),
+        fetch,
+      }),
+      pushReceipts: { read: async () => new Map() },
       email: createFakeEmailSender(),
       logger: createLogger("fatal"),
       errorReporter: reporter,

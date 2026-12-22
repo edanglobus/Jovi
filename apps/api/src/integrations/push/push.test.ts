@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-0900-notifications
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../platform/config";
+import { createLogger } from "../../platform/logger";
 import { createFakePushSender } from "./fake";
 import { createPushSender, type PushMessage } from "./index";
 
@@ -59,9 +60,10 @@ describe("push sender", () => {
     const devices = {
       tokensOf: async () => ["ExponentPushToken[aaaaaaaaaaaa]"],
       forget: async () => undefined,
+      keepTickets: async () => undefined,
     };
 
-    await createPushSender(config, { devices, fetch }).send(message);
+    await createPushSender(config, { devices, logger: createLogger("fatal"), fetch }).send(message);
 
     expect(urls).toEqual(["https://exp.host/--/api/v2/push/send"]);
   });

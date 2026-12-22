@@ -481,7 +481,9 @@ select results_eq(
            (select string_agg(concat_ws(' ', l.business_id, l.actor_user_id, l.before is null, l.after is null), ', ')
               from pg_temp.new_audit('dani_read', 'dani') l where l.action = 'account.delete'),
            (select count(*)::int from pg_temp.new_audit('dani_read', 'dani') l
-             where concat(l.before::text, ' ', l.after::text) ~* any (array[
+             -- Clock times go first, or a timestamp like 12:00:41.32 reads as a GPS leak.
+             where regexp_replace(concat(l.before::text, ' ', l.after::text),
+                     '[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?', '', 'g') ~* any (array[
                '41\.32', '73\.32', '40\.66', 'fake-323', 'Dani', '555323', 'dani\.b', 'b323@example',
                'argon2', 'secret note', 'B323 filter'])),
            a.money = b.money

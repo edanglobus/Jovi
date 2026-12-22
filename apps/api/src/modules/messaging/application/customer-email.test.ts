@@ -60,6 +60,7 @@ function setup(
   const messaging = createMessagingModule({
     db,
     push: { send: async () => undefined },
+    pushReceipts: { read: async () => new Map() },
     email: { send: async () => ({}) },
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
