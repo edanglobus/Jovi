@@ -1,4 +1,4 @@
-// The money page's state (open drawer, Settle up menu) and its queries: balances, each tech's
+// The money page's state (open drawer) and its queries: balances, each tech's
 // settlements for the history, the open tech's lines a page at a time, the open settlement and
 // the open fix requests (B196) and their Accept and pay (B241).
 // Asked again on window focus and on Try again (TanStack Query); no polling.
@@ -9,7 +9,7 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useOnline } from "../../ui";
 import { mayAccept } from "../accept";
 import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
-import { type MoneyState, maySettle, moneyBusiness, moneyState } from "../money";
+import { type MoneyState, mayLookBack, maySettle, moneyBusiness, moneyState } from "../money";
 import { disputedIds } from "../questions";
 import { readEnded } from "./read-ended";
 import { useAccept } from "./use-accept";
@@ -120,14 +120,12 @@ export function useMoney(url?: MoneyUrl) {
   const online = useOnline();
   const day = useBusinessDay(businessId);
   const [selected, setSelected] = useState<Selected>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const settle = useSettle(businessId);
   // A new business starts clean, set during render so nothing of A shows while B loads.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setSelected(null);
-    setMenuOpen(false);
     settle.reset();
   }
 
@@ -168,7 +166,6 @@ export function useMoney(url?: MoneyUrl) {
     dropUrl();
   };
   const settleUp = (id: string) => {
-    setMenuOpen(false);
     setSelected({ kind: "tech", techId: id });
     settle.open(id);
   };
@@ -210,11 +207,10 @@ export function useMoney(url?: MoneyUrl) {
     accept,
     disputed: disputedIds(questions.asks ?? []),
     canSettle,
+    canLookBack: mayLookBack(businesses, businessId),
     // Offline (or the API unreachable) nothing can be sent. Stale too: closeSettlement settles
     // the live balance, which may differ from the held one shown.
     canSend: online && state !== "offline" && state !== "stale",
-    menuOpen,
-    onMenu: (open: boolean) => setMenuOpen(open),
     onSelectTech: (id: string) => {
       settle.reset();
       setSelected({ kind: "tech", techId: id });

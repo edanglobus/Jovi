@@ -131,11 +131,21 @@ const inDialog = (name: string) => button(name, dialog() ?? document.createEleme
 const askBlocks = () => [...(dialog()?.querySelectorAll("[data-ask]") ?? [])].map(words);
 const questionsLine = () =>
   buttons().find((one) => /^(\d+\+?|1) questions? from (a )?technicians?$/.test(words(one)));
+// What a cell reads, without what is hidden from screen readers (an avatar's initials).
+const read = (cell: Element) => {
+  const copy = cell.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return words(copy);
+};
+// The first row of that tech: the balances come before the history. Band rows have no <td>.
 const tableRow = (name: string) =>
-  [...document.querySelectorAll("tbody tr")].find((one) => words(one).startsWith(name));
+  [...document.querySelectorAll("tbody tr")].find((one) => {
+    const cell = one.querySelector("td");
+    return cell !== null && read(cell).startsWith(name);
+  });
 const firstCell = (name: string) => {
   const cell = tableRow(name)?.querySelector("td");
-  return cell ? words(cell) : "";
+  return cell ? read(cell) : "";
 };
 const isAbove = (first: Element | null | undefined, second: Element | null | undefined) =>
   Boolean(
