@@ -339,6 +339,7 @@ export {
   pendingInviteSchema,
   previewInvite,
   refreshWebSession,
+  requestAccountDeletionCode,
   requestEmailChange,
   requestPasswordReset,
   resendInvite,

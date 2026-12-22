@@ -159,7 +159,7 @@ function eraseOnSourceOnce() {
     source,
     `begin;
      select set_config('request.jwt.claims', '{"sub":"${zoe}","role":"authenticated"}', true);
-     select identity.delete_my_account() ->> 'outcome';
+     select identity.delete_my_account(true) ->> 'outcome';
      commit;`,
   );
   assert.match(account, /deleted/);

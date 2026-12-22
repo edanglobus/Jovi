@@ -172,6 +172,9 @@
   (B363): a lock on a missing row waits for nothing. A new personal value
   of a person (invites included) must join `erase_member_data` or `identity.erase_account_data`
   (the identity-wide steps, granted to no one; the delete runs it)
+- Emailed code before the delete (B391): `jovi_api` runs only `identity.delete_my_account(code_ok)`.
+  The API checks the `account_delete` code in the same transaction; anything but true answers
+  `code_invalid`, unless the account is already deleted. `delete_my_account()` is granted to no one
 - Re-erase people after restore (B357): the delete lists the account in
   `identity.deleted_accounts` (id and time, no business, append-only, RLS on, no grant).
   `platform.re_erase()` replays customers, then `identity.erased_members` in time order through
