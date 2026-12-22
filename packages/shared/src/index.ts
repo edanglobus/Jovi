@@ -214,6 +214,7 @@ export {
   getAvailability,
   getOffer,
   handBackJob,
+  listMyOffers,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,

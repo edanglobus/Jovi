@@ -5,6 +5,7 @@ import {
   declineOffer as declineOfferRoute,
   getAvailability as getAvailabilityRoute,
   getOffer as getOfferRoute,
+  listMyOffers as listMyOffersRoute,
   measureOfferDistance as measureOfferDistanceRoute,
   sendOffers as sendOffersRoute,
   setAvailability as setAvailabilityRoute,
@@ -27,6 +28,7 @@ import type {
   DispatchError,
   declineOffer,
   getOffer,
+  listMyOffers,
   sendOffers,
 } from "../../application/offers";
 
@@ -34,6 +36,7 @@ export interface DispatchRouteDeps {
   sendOffers: ReturnType<typeof sendOffers>;
   assignJob: ReturnType<typeof assignJob>;
   getOffer: ReturnType<typeof getOffer>;
+  listMyOffers: ReturnType<typeof listMyOffers>;
   measureOfferDistance: ReturnType<typeof measureOfferDistance>;
   acceptOffer: ReturnType<typeof acceptOffer>;
   declineOffer: ReturnType<typeof declineOffer>;
@@ -113,6 +116,11 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     const result = await deps.getOffer(caller.userId, query.businessId, params.jobId);
     if (!result.ok) throw toHttpError(result.error);
     return result.value;
+  });
+
+  // No business check: the database keeps only businesses where the caller accepts jobs now.
+  mountRoute(app, listMyOffersRoute, async ({ caller }) => {
+    return deps.listMyOffers(caller.userId);
   });
 
   // B62: the phone's point comes in the body and is never logged; only miles go back.
