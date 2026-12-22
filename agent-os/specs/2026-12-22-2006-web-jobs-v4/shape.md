@@ -14,38 +14,38 @@ Data: `searchJobsTable` (B371, `../2026-12-22-1800-jobs-table-api/`). Table: `Da
    "Clear all"
 4. **Table**: totals strip, group bands, rows, footer note and "Show older jobs". Under 900 px: cards
 
-| View        | Asks                                                 |
-| ----------- | ---------------------------------------------------- |
-| All jobs    | nothing                                              |
-| Needs you 3 | `needsYou: true`; the number is `needsYouJobs`       |
-| In progress | `statuses` accepted, on the way, arrived, as today   |
-| Canceled    | `statuses` canceled                                  |
+| View        | Asks                                               |
+| ----------- | -------------------------------------------------- |
+| All jobs    | nothing                                            |
+| Needs you 3 | `needsYou: true`; the number is `needsYouJobs`     |
+| In progress | `statuses` accepted, on the way, arrived, as today |
+| Canceled    | `statuses` canceled                                |
 
 Needs dispatch goes (its jobs are in Needs you). Paid goes (Status Done in the Filters drawer).
 
 ## What a row says
 
-| Part             | Words                                                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Customer and job | "Kevin Brooks", "Car key · 88 Elm St". No customer name: "Car key · #1042", then the address if there is one      |
-| When             | "3:00 PM", then "Today" or "Sat, Dec 19" (with the year when it is not this one)                                   |
-| When, late       | red "Today, 40 min late", counted from `lateSince`: "2 h 5 min late" from an hour, "1 day late" from 24 hours     |
-| When, no tech    | a job later today in Needs you: "Today, in 50 min", "Today, in 2 h 5 min"                                         |
-| Tech             | avatar and name; "Removed person" as today; open with no tech "No tech yet"; closed with none "—"                 |
+| Part             | Words                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customer and job | "Kevin Brooks", "Car key · 88 Elm St". No customer name: "Car key · #1042", then the address if there is one                                          |
+| When             | "3:00 PM", then "Today" or "Sat, Dec 19" (with the year when it is not this one)                                                                      |
+| When, late       | red "Today, 40 min late", counted from `lateSince`: "2 h 5 min late" from an hour, "1 day late" from 24 hours                                         |
+| When, no tech    | a job later today in Needs you: "Today, in 50 min", "Today, in 2 h 5 min"                                                                             |
+| Tech             | avatar and name; "Removed person" as today; open with no tech "No tech yet"; closed with none "—"                                                     |
 | Status           | Needs a tech (new, offered: warning), Accepted (neutral), On the way, Arrived (info), Done (success), Canceled (error). An urgent job adds "· Urgent" |
-| Amount           | open: quote, "Quote", or "—" with none. Done: amount, "Paid" (B371: done counts as paid). Canceled: "No charge"     |
+| Amount           | open: quote, "Quote", or "—" with none. Done: amount, "Paid" (B371: done counts as paid). Canceled: "No charge"                                       |
 
 Bands: "Needs you", "Rest of today" ("Today" when no Needs you band shows), "Tomorrow", "Yesterday",
 else the date. Each ends with "3 jobs · $565.00" from the API's `groups`.
 
 ## Row buttons: the existing flow each one uses
 
-| `needsYou`   | Button      | What a press does                                                                                                                 | Shows only with                 |
-| ------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `no_tech`    | Assign tech | Opens today's job drawer on its Choose a tech list (B255, `use-choose-tech.ts`: free techs, `assignJob`, Tech busy). Sends nothing | `job.assign`                    |
-| `late`       | Call Carlos | A `tel:` link (`callUrl`) to `techPhone`                                                                                          | `techPhone` (API: `team.manage`) |
-| `not_closed` | Call Carlos | The same: the web can't close a job for a tech, so asking the tech is the way                                                      | `techPhone`                     |
-| none         | no button   |                                                                                                                                   |                                 |
+| `needsYou`   | Button      | What a press does                                                                                                                  | Shows only with                  |
+| ------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `no_tech`    | Assign tech | Opens today's job drawer on its Choose a tech list (B255, `use-choose-tech.ts`: free techs, `assignJob`, Tech busy). Sends nothing | `job.assign`                     |
+| `late`       | Call Carlos | A `tel:` link (`callUrl`) to `techPhone`                                                                                           | `techPhone` (API: `team.manage`) |
+| `not_closed` | Call Carlos | The same: the web can't close a job for a tech, so asking the tech is the way                                                      | `techPhone`                      |
+| none         | no button   |                                                                                                                                    |                                  |
 
 A click on the row opens today's job drawer (`JobDrawer`), unchanged. Resend, cancel, edit, share and
 correction stay in it. Mark paid is B373.
