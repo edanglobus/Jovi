@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates. Route tests on a real database: the money,
 // numbers and frozen copy live in SQL, so a fake repo would only test itself.
+// Decided by hand (B385): agent-os/specs/2026-12-22-2100-estimate-by-hand
 import { randomUUID } from "node:crypto";
 import {
   type ApiError,
@@ -11,7 +12,7 @@ import {
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { inOrderAtJobRow, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -48,7 +49,8 @@ const call = (who: Person, method: string, path: string, body?: unknown, key?: s
 async function person(app?: App): Promise<Person> {
   const userId = await db.signUp(nextPhone());
   const { bearer } = await db.tokenFor(userId);
-  return { userId, bearer, app: app ?? db.app({ db: db.openDb(2) }) };
+  // One shared pool: a pool per person runs Postgres out of connections (100) in this long file.
+  return { userId, bearer, app: app ?? db.app() };
 }
 
 async function expectStatus(response: Response, status: number) {
@@ -845,5 +847,543 @@ describe("estimates: permissions", () => {
     const answers = await everyRoute(s, s.ann, jobId, estimate.id);
 
     for (const response of answers) await refused(response, 404, "not_found");
+  });
+});
+
+/** The owner marks it by hand; the total is the example lines' with tax 825 unless given. */
+const byHand = (s: Shop, who: Person, id: string, body: object = {}, key: string = randomUUID()) =>
+  call(
+    who,
+    "POST",
+    `/v1/estimates/${id}/decide`,
+    {
+      businessId: s.businessId,
+      decision: "approved",
+      how: "phone",
+      totalCents: 46_981,
+      ...body,
+    },
+    key,
+  );
+
+const quotedPrice = async (jobId: string) => {
+  const [job] = await db.admin<{ quoted_price_cents: number | null }[]>`
+    select quoted_price_cents from jobs.jobs where id = ${jobId}`;
+  return job?.quoted_price_cents;
+};
+
+/** The estimate events of the business, oldest first. */
+const estimateEvents = async (s: Shop, name = "EstimateDecided") => [
+  ...(await db.admin`
+    select business_id, payload from platform.outbox
+     where name = ${name} and business_id = ${s.businessId} order by occurred_at, id`),
+];
+
+/** All a refused decision must leave alone: every version, the job's price, the events. */
+const stateOf = async (s: Shop, jobId: string) => ({
+  versions: [
+    ...(await db.admin`select * from jobs.estimates where job_id = ${jobId} order by version`),
+  ],
+  quotedPriceCents: await quotedPrice(jobId),
+  events: await estimateEvents(s),
+});
+
+/** A draft with the example lines on a job quoted at 30000, whose customer has no email. */
+async function phoneDraft(s: Shop) {
+  const jobId = await newJob(s, { email: null, quotedPriceCents: 30_000 });
+  const estimate = await answer(
+    await create(s, s.owner, jobId, { lines: exampleLines, taxBasisPoints: 825 }),
+    201,
+  );
+  return { jobId, estimate };
+}
+
+/** Sent on a job quoted at 30000. */
+async function quotedSent(s: Shop) {
+  const jobId = await newJob(s, { quotedPriceCents: 30_000 });
+  const made = await answer(
+    await create(s, s.owner, jobId, { lines: exampleLines, taxBasisPoints: 825 }),
+    201,
+  );
+  return { jobId, estimate: await answer(await send(s, s.owner, made.id)) };
+}
+
+/** Version 1 sent and a version 2 draft with the same total. */
+async function twoVersions(s: Shop) {
+  const { jobId, estimate: first } = await quotedSent(s);
+  const second = await answer(await revise(s, s.owner, first.id), 201);
+  return { jobId, first, second };
+}
+
+const expectNow = (time: string | null) =>
+  expect(Math.abs(Date.parse(time ?? "") - Date.now())).toBeLessThan(10_000);
+
+const decisions = ["approved", "declined"] as const;
+
+describe("estimates by hand: approve and decline", () => {
+  it("Given a sent estimate of total 46981 on a job with quoted price 30000, when the owner approves it by hand with how phone, then it answers 200 with status approved, decidedAt now, decidedHow phone, decidedBy the owner, and the job's quoted price is 46981", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+
+    const response = await byHand(s, s.owner, estimate.id, { how: "phone" });
+
+    const after = await answer(response);
+    expect(after).toMatchObject({
+      id: estimate.id,
+      status: "approved",
+      totalCents: 46_981,
+      decidedHow: "phone",
+      decidedBy: s.owner.userId,
+      sentAt: estimate.sentAt,
+    });
+    expectNow(after.decidedAt);
+    expect(await quotedPrice(jobId)).toBe(46_981);
+    expect(await answer(await read(s, s.owner, estimate.id))).toEqual(after);
+  });
+
+  it("Given a sent estimate, when the owner declines it by hand with how in_person, then it is declined with decidedAt, decidedHow in_person and decidedBy, and the job's quoted price does not change", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+
+    const response = await byHand(s, s.owner, estimate.id, {
+      decision: "declined",
+      how: "in_person",
+    });
+
+    const after = await answer(response);
+    expect(after).toMatchObject({
+      status: "declined",
+      decidedHow: "in_person",
+      decidedBy: s.owner.userId,
+    });
+    expectNow(after.decidedAt);
+    expect(await quotedPrice(jobId)).toBe(30_000);
+  });
+
+  it("Given a draft with lines on a job whose customer has no email, when the owner approves it by hand, then it is approved, sentAt and validUntil are null, and the job's quoted price is its total", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await phoneDraft(s);
+
+    const response = await byHand(s, s.owner, estimate.id);
+
+    expect(await answer(response)).toMatchObject({
+      status: "approved",
+      sentAt: null,
+      validUntil: null,
+      lines: estimate.lines,
+    });
+    expect(await quotedPrice(jobId)).toBe(46_981);
+  });
+
+  it("Given a draft with lines, when the owner declines it by hand, then it is declined with sentAt null, and it can be revised into a new draft", async () => {
+    const s = await shop();
+    const { estimate } = await phoneDraft(s);
+
+    const response = await byHand(s, s.owner, estimate.id, { decision: "declined" });
+
+    expect(await answer(response)).toMatchObject({ status: "declined", sentAt: null });
+    expect(await answer(await revise(s, s.owner, estimate.id), 201)).toMatchObject({
+      status: "draft",
+      version: 2,
+      previousVersionId: estimate.id,
+      lines: estimate.lines,
+      decidedAt: null,
+      decidedHow: null,
+      decidedBy: null,
+    });
+  });
+
+  it("Given a draft with no lines, when the owner approves or declines it by hand, then it answers 422 no_lines and it stays a draft", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await draft(s, { lines: [] });
+    const before = await stateOf(s, jobId);
+
+    for (const decision of decisions) {
+      const response = await byHand(s, s.owner, estimate.id, { decision, totalCents: 0 });
+
+      await refused(response, 422, "no_lines");
+      expect(await stateOf(s, jobId)).toEqual(before);
+    }
+    expect(estimate.status).toBe("draft");
+  });
+
+  it("Given an estimate past validUntil, when the owner approves it by hand, then it is approved and the job's quoted price is its total", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+    await expire(estimate.id);
+
+    const response = await byHand(s, s.owner, estimate.id);
+
+    expect((await answer(response)).status).toBe("approved");
+    expect(await quotedPrice(jobId)).toBe(46_981);
+  });
+
+  it("Given a replaced estimate, when the owner approves it by hand, then it answers 409 estimate_replaced and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, first, second } = await twoVersions(s);
+    await answer(await send(s, s.owner, second.id));
+    const before = await stateOf(s, jobId);
+
+    const response = await byHand(s, s.owner, first.id);
+
+    await refused(response, 409, "estimate_replaced");
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given version 1 sent and a version 2 draft, when the owner approves or declines version 2 by hand, then version 1 becomes replaced", async () => {
+    const s = await shop();
+
+    for (const decision of decisions) {
+      const { first, second } = await twoVersions(s);
+
+      const response = await byHand(s, s.owner, second.id, { decision });
+
+      expect((await answer(response)).status).toBe(decision);
+      expect((await answer(await read(s, s.owner, first.id))).status).toBe("replaced");
+    }
+  });
+
+  it("Given a done or canceled job, when the owner decides its estimate by hand, then it answers 409 job_closed and nothing changes; a deleted job answers 404", async () => {
+    const s = await shop();
+    const cases = [
+      { end: "done", status: 409, code: "job_closed" },
+      { end: "canceled", status: 409, code: "job_closed" },
+      { end: "deleted", status: 404, code: "not_found" },
+    ] as const;
+
+    for (const { end, status, code } of cases) {
+      for (const made of [await phoneDraft(s), await quotedSent(s)]) {
+        await endJob(s, made.jobId, end);
+        const before = await stateOf(s, made.jobId);
+
+        for (const decision of decisions) {
+          const response = await byHand(s, s.owner, made.estimate.id, { decision });
+
+          await refused(response, status, code);
+          expect(await stateOf(s, made.jobId)).toEqual(before);
+        }
+      }
+    }
+  });
+
+  it("Given a draft whose total changed after the owner opened it, when the owner approves it with the old totalCents, then it answers 409 total_changed and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await phoneDraft(s);
+    await assign(s, jobId);
+    await answer(await edit(s, s.ann, estimate.id, { taxBasisPoints: 0 }));
+    const before = await stateOf(s, jobId);
+
+    const response = await byHand(s, s.owner, estimate.id, { totalCents: estimate.totalCents });
+
+    await refused(response, 409, "total_changed");
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given a how or a decision outside the lists, or no totalCents, when it is sent, then it answers 400 validation_failed", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+    const before = await stateOf(s, jobId);
+    const bad: object[] = [
+      { how: "email_link" },
+      { how: "fax" },
+      { how: undefined },
+      { decision: "replaced" },
+      { decision: undefined },
+      { totalCents: undefined },
+    ];
+
+    for (const body of bad) {
+      const response = await byHand(s, s.owner, estimate.id, body);
+
+      await refused(response, 400, "validation_failed");
+    }
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+});
+
+describe("estimates by hand: decided once", () => {
+  it("Given an estimate approved by hand, when the owner approves it again with a new key and another how, then it answers 200 with the first decidedAt, decidedHow and decidedBy, and no second event is written", async () => {
+    const s = await shop();
+    const { estimate } = await quotedSent(s);
+    const first = await answer(await byHand(s, s.owner, estimate.id, { how: "phone" }));
+
+    const again = await byHand(s, s.owner, estimate.id, { how: "message" });
+
+    expect(await answer(again)).toEqual(first);
+    expect(first).toMatchObject({ decidedHow: "phone", decidedBy: s.owner.userId });
+    expect(await estimateEvents(s)).toHaveLength(1);
+  });
+
+  it("Given an estimate the customer approved by the email link, when the owner approves it by hand, then it answers 200 with decidedHow email_link and decidedBy null", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+    await decide(s, estimate.id, "approved");
+    const before = await stateOf(s, jobId);
+
+    const response = await byHand(s, s.owner, estimate.id);
+
+    expect(await answer(response)).toMatchObject({
+      status: "approved",
+      decidedHow: "email_link",
+      decidedBy: null,
+    });
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given an approved estimate, when the owner declines it by hand, or a declined one is approved by hand, then it answers 409 already_decided and nothing changes", async () => {
+    const s = await shop();
+    const cases = [
+      { first: "approved", second: "declined" },
+      { first: "declined", second: "approved" },
+    ];
+
+    for (const { first, second } of cases) {
+      const { jobId, estimate } = await quotedSent(s);
+      await answer(await byHand(s, s.owner, estimate.id, { decision: first }));
+      const before = await stateOf(s, jobId);
+
+      const response = await byHand(s, s.owner, estimate.id, { decision: second });
+
+      await refused(response, 409, "already_decided");
+      expect(await stateOf(s, jobId)).toEqual(before);
+    }
+  });
+
+  it("Given version 1 approved while a version 2 draft exists, when the owner decides version 2 by hand, then it answers 409 already_decided and the quoted price stays version 1's total", async () => {
+    const s = await shop();
+    const { jobId, first, second } = await twoVersions(s);
+    const cheaper = await answer(await edit(s, s.owner, second.id, { taxBasisPoints: 0 }));
+    await decide(s, first.id, "approved");
+    const before = await stateOf(s, jobId);
+
+    for (const decision of decisions) {
+      const response = await byHand(s, s.owner, second.id, {
+        decision,
+        totalCents: cheaper.totalCents,
+      });
+
+      await refused(response, 409, "already_decided");
+    }
+    expect(await stateOf(s, jobId)).toEqual(before);
+    expect(before.quotedPriceCents).toBe(first.totalCents);
+  });
+
+  it("Given a decide by hand, when it comes again with the same Idempotency-Key, then it answers the first answer; the same key with another body answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const { estimate } = await quotedSent(s);
+    const key = randomUUID();
+    const first = await answer(await byHand(s, s.owner, estimate.id, {}, key));
+
+    const same = await byHand(s, s.owner, estimate.id, {}, key);
+    const otherBody = await byHand(s, s.owner, estimate.id, { how: "message" }, key);
+
+    expect(await answer(same)).toEqual(first);
+    await refused(otherBody, 409, "idempotency_key_reused");
+    expect(await estimateEvents(s)).toHaveLength(1);
+  });
+
+  it("Given an approve by hand and a decline by the link at the same moment, when both run, then one is saved, the other answers already_decided, and one event is written", async () => {
+    const s = await shop();
+    const linkDb = db.openDb(1);
+    // The approve page's call (no route yet, B333), as the API role with no caller.
+    const declineByLink = async (estimateId: string) => {
+      const [row] = await linkDb.asSystem((query) =>
+        query<{ outcome: string }>(
+          "select jobs.decide_estimate($1, $2, 'declined') ->> 'outcome' as outcome",
+          [s.businessId, estimateId],
+        ),
+      );
+      return Response.json(row);
+    };
+    const outcomeOf = async (response?: Response) =>
+      ((await (response as Response).json()) as { outcome: string }).outcome;
+    const handWins = await quotedSent(s);
+    const linkWins = await quotedSent(s);
+
+    const [hand, lateLink] = await inOrderAtJobRow(db.admin, handWins.jobId, [
+      () => byHand(s, s.owner, handWins.estimate.id),
+      () => declineByLink(handWins.estimate.id),
+    ]);
+    const [link, lateHand] = await inOrderAtJobRow(db.admin, linkWins.jobId, [
+      () => declineByLink(linkWins.estimate.id),
+      () => byHand(s, s.owner, linkWins.estimate.id),
+    ]);
+
+    expect((await answer(hand as Response)).status).toBe("approved");
+    expect(await outcomeOf(lateLink)).toBe("already_decided");
+    expect(await outcomeOf(link)).toBe("decided");
+    await refused(lateHand as Response, 409, "already_decided");
+    expect((await estimateEvents(s)).map((event) => event.payload)).toEqual([
+      { estimateId: handWins.estimate.id, decision: "approved" },
+      { estimateId: linkWins.estimate.id, decision: "declined" },
+    ]);
+    expect(await quotedPrice(handWins.jobId)).toBe(46_981);
+    expect(await quotedPrice(linkWins.jobId)).toBe(30_000);
+  });
+});
+
+describe("estimates by hand: frozen after", () => {
+  it("Given a draft approved by hand, when it is edited, sent or revised, then it answers 409 (estimate_frozen, estimate_frozen, estimate_approved) and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await draft(s);
+    await answer(await byHand(s, s.owner, estimate.id));
+    const before = await stateOf(s, jobId);
+
+    const edited = await edit(s, s.owner, estimate.id, { note: "Changed", lines: [] });
+    const mailed = await send(s, s.owner, estimate.id);
+    const next = await revise(s, s.owner, estimate.id);
+
+    await refused(edited, 409, "estimate_frozen");
+    await refused(mailed, 409, "estimate_frozen");
+    await refused(next, 409, "estimate_approved");
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+});
+
+describe("estimates by hand: event and records", () => {
+  it("Given an approve or a decline by hand, when it commits, then one EstimateDecided outbox row with payload exactly {estimateId, decision} is written in the same transaction, and no EstimateSent", async () => {
+    const s = await shop();
+    // The event cannot be written: the decision must not stand on its own.
+    const broken = await phoneDraft(s);
+    const before = await stateOf(s, broken.jobId);
+    await db.admin.unsafe(`
+      create function platform.refuse_estimate_decided() returns trigger language plpgsql as
+        $$ begin raise exception 'no event'; end $$;
+      create trigger refuse_estimate_decided before insert on platform.outbox for each row
+        when (new.name = 'EstimateDecided') execute function platform.refuse_estimate_decided();`);
+    const failed = await byHand(s, s.owner, broken.estimate.id);
+    await db.admin.unsafe(`
+      drop trigger refuse_estimate_decided on platform.outbox;
+      drop function platform.refuse_estimate_decided();`);
+    const afterFailed = await stateOf(s, broken.jobId);
+
+    for (const decision of decisions) {
+      const { estimate } = await phoneDraft(s);
+      const eventsBefore = await estimateEvents(s);
+
+      await answer(await byHand(s, s.owner, estimate.id, { decision }));
+
+      expect((await estimateEvents(s)).slice(eventsBefore.length)).toEqual([
+        { business_id: s.businessId, payload: { estimateId: estimate.id, decision } },
+      ]);
+    }
+    expect(failed.status).toBe(500);
+    expect(afterFailed).toEqual(before);
+    expect(await estimateEvents(s, "EstimateSent")).toEqual([]);
+  });
+
+  it("Given an undecided estimate, when any estimate route answers it, then decidedHow and decidedBy are null", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+
+    const made = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    const answers = [
+      made,
+      await answer(await edit(s, s.owner, made.id, { note: "Tomorrow" })),
+      await answer(await readForJob(s, s.owner, jobId)),
+      await answer(await send(s, s.owner, made.id)),
+      await answer(await read(s, s.owner, made.id)),
+      await answer(await revise(s, s.owner, made.id), 201),
+    ];
+
+    for (const estimate of answers) {
+      expect(estimate).toMatchObject({ decidedAt: null, decidedHow: null, decidedBy: null });
+    }
+  });
+
+  it("Given a send answer stored before this change, when the same Idempotency-Key comes again, then it answers the first answer with decidedHow and decidedBy null", async () => {
+    const s = await shop();
+    const { estimate } = await draft(s);
+    const key = randomUUID();
+    const first = await answer(await send(s, s.owner, estimate.id, key));
+    await db.admin`
+      update platform.idempotency_keys
+         set answer = answer #- '{estimate,decidedHow}' #- '{estimate,decidedBy}'
+       where business_id = ${s.businessId} and key = ${key}`;
+
+    const again = await send(s, s.owner, estimate.id, key);
+
+    expect(await answer(again)).toEqual({ ...first, decidedHow: null, decidedBy: null });
+  });
+});
+
+describe("estimates by hand: permissions", () => {
+  /** Gives Ann's role exactly these keys of the two, and her a token that says so. */
+  async function annWithOnly(s: Shop, key: "job.view_all" | "job.close"): Promise<Person> {
+    await db.admin`
+      delete from identity.role_permissions p using identity.memberships m
+       where m.user_id = ${s.ann.userId} and m.business_id = ${s.businessId}
+         and p.role_id = m.role_id and p.permission_key in ('job.view_all', 'job.close')`;
+    await db.admin`
+      insert into identity.role_permissions (business_id, role_id, permission_key)
+      select m.business_id, m.role_id, ${key} from identity.memberships m
+       where m.user_id = ${s.ann.userId} and m.business_id = ${s.businessId}`;
+    return { ...s.ann, bearer: (await db.tokenFor(s.ann.userId)).bearer };
+  }
+
+  it("Given a tech assigned to the job, when they decide its estimate by hand, then they get 403 permission_denied and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+    await assign(s, jobId);
+    const before = await stateOf(s, jobId);
+
+    for (const decision of decisions) {
+      const response = await byHand(s, s.ann, estimate.id, { decision });
+
+      await refused(response, 403, "permission_denied");
+    }
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given a person whose role has only one of job.view_all and job.close, when they decide an estimate by hand, then they get 403 and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await quotedSent(s);
+    await assign(s, jobId);
+    const before = await stateOf(s, jobId);
+
+    for (const key of ["job.view_all", "job.close"] as const) {
+      const ann = await annWithOnly(s, key);
+
+      const response = await byHand(s, ann, estimate.id);
+
+      await refused(response, 403, "permission_denied");
+    }
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given an owner whose rights were taken away after their token was issued, when they decide an estimate by hand, then the database refuses it: 403 as a member without the rights, 404 when removed", async () => {
+    for (const lost of ["job.view_all", "job.close"]) {
+      const s = await shop();
+      const { jobId, estimate } = await quotedSent(s);
+      const before = await stateOf(s, jobId);
+      await db.admin`
+        delete from identity.role_permissions p using identity.memberships m
+         where m.user_id = ${s.owner.userId} and m.business_id = ${s.businessId}
+           and p.role_id = m.role_id and p.permission_key = ${lost}`;
+
+      const without = await byHand(s, s.owner, estimate.id);
+      await db.admin`
+        update identity.memberships set active = false
+         where user_id = ${s.owner.userId} and business_id = ${s.businessId}`;
+      const removed = await byHand(s, s.owner, estimate.id);
+
+      await refused(without, 403, "permission_denied");
+      await refused(removed, 404, "not_found");
+      expect(await stateOf(s, jobId)).toEqual(before);
+    }
+  });
+
+  it("Given an owner of business A, when they decide business B's estimate by hand, naming either business, then they get 404", async () => {
+    const a = await shop();
+    const b = await shop();
+    const { jobId, estimate } = await quotedSent(b);
+    const before = await stateOf(b, jobId);
+
+    const answers = [await byHand(a, a.owner, estimate.id), await byHand(b, a.owner, estimate.id)];
+
+    for (const response of answers) await refused(response, 404, "not_found");
+    expect(await stateOf(b, jobId)).toEqual(before);
+    // Its own owner can: the 404s are about the business, not a missing route or estimate.
+    expect((await answer(await byHand(b, b.owner, estimate.id))).status).toBe("approved");
   });
 });

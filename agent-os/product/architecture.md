@@ -45,7 +45,8 @@ agent-os/              Product, standards, specs, decisions, learnings
 | documents | invoices: lines, number, versions, paid by hand  | InvoiceSent (outbox; its email and PDF listener is B335 slice 2)                                   |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
-quoted price. Events `EstimateSent`, `EstimateDecided` (outbox; listeners in B333).
+quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
+draft never sent. Events `EstimateSent`, `EstimateDecided` (outbox; listeners in B333).
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `trade-packs`

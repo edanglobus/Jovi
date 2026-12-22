@@ -84,6 +84,18 @@ export const estimateLineSchema = z.object({
   totalCents: z.int().describe("quantity x unitCents"),
 });
 
+/** What a decision can be: by the customer's email link, or marked by hand (B385). */
+export const estimateDecisions = ["approved", "declined"] as const;
+export type EstimateDecision = (typeof estimateDecisions)[number];
+
+/** How the customer told the business, when a person marks the decision by hand. */
+export const handDecisionWays = ["phone", "in_person", "message"] as const;
+export type HandDecisionWay = (typeof handDecisionWays)[number];
+
+/** How a decision was made: the customer's own email link, or one of the ways by hand. */
+export const estimateDecidedHow = ["email_link", ...handDecisionWays] as const;
+export type EstimateDecidedHow = (typeof estimateDecidedHow)[number];
+
 export const estimateSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
@@ -103,32 +115,16 @@ export const estimateSchema = z.object({
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
   validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null while a draft"),
-  decidedAt: z.iso.datetime().nullable().describe("When the customer approved or declined"),
-});
-export type Estimate = z.infer<typeof estimateSchema>;
-
-const estimateAnswer = z.object({ estimate: estimateSchema });
-
-/** What a decision can be: by the customer's email link, or marked by hand (B385). */
-export const estimateDecisions = ["approved", "declined"] as const;
-export type EstimateDecision = (typeof estimateDecisions)[number];
-
-/** How the customer told the business, when a person marks the decision by hand. */
-export const handDecisionWays = ["phone", "in_person", "message"] as const;
-export type HandDecisionWay = (typeof handDecisionWays)[number];
-
-/** How a decision was made: the customer's own email link, or one of the ways by hand. */
-export const estimateDecidedHow = ["email_link", ...handDecisionWays] as const;
-export type EstimateDecidedHow = (typeof estimateDecidedHow)[number];
-
-/** Who decided and how. B385's red step moves these into estimateSchema, so every answer has them. */
-const decisionFields = {
+  decidedAt: z.iso.datetime().nullable().describe("When it was approved or declined"),
   decidedHow: z.enum(estimateDecidedHow).nullable().describe("null until it is decided"),
   decidedBy: z
     .uuid()
     .nullable()
     .describe("The person who marked it by hand; null for the email link or until decided"),
-};
+});
+export type Estimate = z.infer<typeof estimateSchema>;
+
+const estimateAnswer = z.object({ estimate: estimateSchema });
 
 const notFound = {
   status: 404,
@@ -287,7 +283,6 @@ export const reviseEstimate = defineRoute({
   ],
 });
 
-// Not in estimateRoutes yet: the red step adds it (the drift test refuses a route not served).
 // Spec: agent-os/specs/2026-12-22-2100-estimate-by-hand
 export const decideEstimateByHand = defineRoute({
   id: "decideEstimateByHand",
@@ -310,10 +305,7 @@ export const decideEstimateByHand = defineRoute({
       .max(estimateLimits.maxCents)
       .describe("The total the person saw and the customer answered to"),
   }),
-  response: {
-    status: 200,
-    schema: z.object({ estimate: estimateSchema.extend(decisionFields) }),
-  },
+  response: { status: 200, schema: estimateAnswer },
   errors: [
     notFound,
     jobClosed,
@@ -343,4 +335,5 @@ export const estimateRoutes = [
   editEstimate,
   sendEstimate,
   reviseEstimate,
+  decideEstimateByHand,
 ] as const;

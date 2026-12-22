@@ -48,6 +48,9 @@ the backlog row. No change after approval stays (#633, question 2). Parent spec:
 
 ## Database (`supabase/migrations/20261223000000_estimate_by_hand.sql`)
 
+The new key's index is in `20261223000100`, the new constraints are validated in
+`20261223000200` (`standards/database/migrations.md`: each in its own file).
+
 - `jobs.estimates` gets `decided_how text` and `decided_by uuid` (references `identity.users`, with
   an index). When is the `decided_at` it has. Rows already decided get `decided_how = 'email_link'`
 - Checks: `decided_how` is in the list and set exactly when `decided_at` is; `decided_by` is set

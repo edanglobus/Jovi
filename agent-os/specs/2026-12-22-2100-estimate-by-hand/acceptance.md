@@ -40,6 +40,7 @@ product spec 8.6 (deny by default).
 - [ ] Given an approve or a decline by hand, when it commits, then one EstimateDecided outbox row with payload exactly {estimateId, decision} is written in the same transaction, and no EstimateSent
 - [ ] Given a decision by hand, when it is saved, then audit.log has the row with the owner as the actor and the new status, decided_how and decided_by
 - [ ] Given a decision by the email link, when it is saved, then decided_how is email_link and decided_by is null
+- [ ] Given estimates decided before this change, when the migration runs, then they get decided_how email_link and no decided_by, and undecided ones get neither
 - [ ] Given an undecided estimate, when any estimate route answers it, then decidedHow and decidedBy are null
 - [ ] Given a send answer stored before this change, when the same Idempotency-Key comes again, then it answers the first answer with decidedHow and decidedBy null
 - [ ] Given a job whose estimate was approved by hand, when its invoice is created with no lines, then it copies that estimate's lines, rate and number

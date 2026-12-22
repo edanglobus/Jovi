@@ -1,7 +1,14 @@
 // Postgres side of EstimatesRepo: jobs.create_estimate, job_estimate, estimate, edit_estimate,
-// send_estimate, revise_estimate and decide_estimate (migration 20261222140000), with the
-// Idempotency-Key claimed in the write's own transaction.
-import { type Estimate, estimateSchema, estimateStatuses } from "@jovi/shared";
+// send_estimate, revise_estimate (migration 20261222140000), decide_estimate and
+// decide_estimate_by_hand (20261223000000), with the Idempotency-Key claimed in the write's own
+// transaction.
+import {
+  type Estimate,
+  estimateDecidedHow,
+  estimateDecisions,
+  estimateSchema,
+  estimateStatuses,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
@@ -43,6 +50,8 @@ const estimateRow = z
     sent_at: utcTime.nullable(),
     valid_until: utcTime.nullable(),
     decided_at: utcTime.nullable(),
+    decided_how: z.enum(estimateDecidedHow).nullable(),
+    decided_by: z.uuid().nullable(),
   })
   .transform(
     (e): Estimate => ({
@@ -70,11 +79,13 @@ const estimateRow = z
       sentAt: e.sent_at,
       validUntil: e.valid_until,
       decidedAt: e.decided_at,
+      decidedHow: e.decided_how,
+      decidedBy: e.decided_by,
     }),
   );
 
 /** What the write functions answer when they saved: the outcome names the write. */
-const saved = new Set(["created", "edited", "sent", "revised"]);
+const saved = new Set(["created", "edited", "sent", "revised", "decided"]);
 const writeOutcome = z.object({ outcome: z.string() });
 const writeAnswer = z.object({ estimate: estimateRow });
 
@@ -88,7 +99,7 @@ const decideAnswer = z.discriminatedUnion("outcome", [
     .object({
       outcome: z.literal("decided"),
       estimate_id: z.uuid(),
-      decision: z.enum(["approved", "declined"]),
+      decision: z.enum(estimateDecisions),
       decided_at: utcTime,
     })
     .transform(
@@ -111,8 +122,14 @@ const decideAnswer = z.discriminatedUnion("outcome", [
   }),
 ]);
 
-/** A stored answer is already in the API's shape. */
-const storedAnswer = z.object({ estimate: estimateSchema });
+/** A stored answer is already in the API's shape. One from before B385 lacks the last two. */
+const { decidedHow, decidedBy } = estimateSchema.shape;
+const storedAnswer = z.object({
+  estimate: estimateSchema.extend({
+    decidedHow: decidedHow.default(null),
+    decidedBy: decidedBy.default(null),
+  }),
+});
 
 /** The changes in the database's snake case; keys the person left out stay out. */
 const changesJson = (changes: EstimateChanges) =>
@@ -230,6 +247,17 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
         { businessId, key, requestHash },
         "select jobs.revise_estimate($1, $2) as answer",
         [businessId, estimateId],
+      ),
+    decideByHand: (
+      userId,
+      { businessId, estimateId, decision, how, totalCents, key, requestHash },
+    ) =>
+      once(
+        db,
+        userId,
+        { businessId, key, requestHash },
+        "select jobs.decide_estimate_by_hand($1, $2, $3, $4, $5) as answer",
+        [businessId, estimateId, decision, how, totalCents],
       ),
     decide: async (businessId, estimateId, decision) => {
       const [row] = await db.asSystem((query) =>

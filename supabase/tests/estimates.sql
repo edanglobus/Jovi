@@ -1,8 +1,9 @@
 -- B332 acceptance: estimates in the database. Spec: agent-os/specs/2026-12-22-1400-estimates
+-- B385 (decided by hand) is at the end. Spec: agent-os/specs/2026-12-22-2100-estimate-by-hand
 -- The route lines are in apps/api/.../estimates.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(26);
 
 -- Fixtures, written as the database owner. Ann owns business A, Bob owns business B.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -419,6 +420,135 @@ select is(
       and column_name in ('created_at', 'updated_at', 'deleted_at')),
   array['created_at', 'updated_at'],
   'Given jobs.estimate_lines, when its columns are read, then it has created_at and updated_at and no deleted_at (draft lines are replaced whole, sent lines are frozen)'
+);
+
+-- Decided by hand (B385) ----------------------------------------------------------------------------
+
+-- Estimates 20-25 on jobs 20-25 of business A: drafts, except 25 (sent). Job 23's customer is
+-- erased below.
+insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
+  ('00000000-0000-0000-0000-0000000332f4', '00000000-0000-0000-0000-00000033200a', '+15551115555', 'Hana', '4 Main St', 1);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, quoted_price_cents)
+  select pg_temp.job(n), pg_temp.a(),
+         case when n = 23 then '00000000-0000-0000-0000-0000000332f4' else '00000000-0000-0000-0000-0000000332f1' end::uuid,
+         '00000000-0000-0000-0000-0000000332e1', '1 Main St', '00000000-0000-0000-0000-0000000332a1', 30000
+    from generate_series(20, 25) n;
+select pg_temp.seed(n) from generate_series(20, 25) n;
+select pg_temp.mark_sent(25);
+
+-- Ann (the owner) decides estimate n by hand; the outcome, or the SQLSTATE.
+create function pg_temp.by_hand(n int, decision text, how text) returns text language sql as $$
+  select pg_temp.as_ann(format('select jobs.decide_estimate_by_hand(%L, %L, %L, %L, 9743)::text',
+                               pg_temp.a(), pg_temp.est(n), decision, how))
+$$;
+-- Runs `update jobs.estimates set <changes>` on estimate n; 'ok' or the SQLSTATE.
+create function pg_temp.change(n int, changes text) returns text language sql as $$
+  select pg_temp.try(format('update jobs.estimates set %s where id = %L', changes, pg_temp.est(n)))
+$$;
+-- How and by whom estimate n was decided, 'null' for none.
+create function pg_temp.decided(n int) returns text language sql as $$
+  select pg_temp.q(format(
+    'select concat_ws('' '', status, coalesce(decided_how, ''null''), coalesce(decided_by::text, ''null''))
+       from jobs.estimates where id = %L', pg_temp.est(n)))
+$$;
+
+select pg_temp.by_hand(20, 'approved', 'phone') as by_hand_20 \gset
+select pg_temp.decide(20, 'approved') as link_20 \gset
+select is(
+  array[:'by_hand_20', pg_temp.outcome(:'link_20'),
+        (:'link_20' = pg_temp.q(format(
+          'select jsonb_build_object(''outcome'', ''decided'', ''estimate_id'', id, ''decision'', ''approved'',
+                                     ''decided_at'', decided_at)::text
+             from jobs.estimates where id = %L', pg_temp.est(20))))::text,
+        pg_temp.outcome(pg_temp.decide(20, 'declined')), pg_temp.state(20), pg_temp.decided(20),
+        pg_temp.events(20)],
+  array['decided', 'decided', 'true', 'already_decided', 'approved true 9743',
+        'approved phone 00000000-0000-0000-0000-0000000332a1',
+        jsonb_build_object('estimateId', pg_temp.est(20), 'decision', 'approved')::text],
+  'Given an estimate approved by hand, when the email link approves it, then jobs.decide_estimate answers the first decision; when the link declines it, then it answers already_decided'
+);
+
+select pg_temp.by_hand(21, 'approved', 'phone') as by_hand_21 \gset
+-- Each write keeps the sums right, so only the frozen rule can refuse it.
+select is(
+  array[:'by_hand_21',
+        pg_temp.try(format('update jobs.estimate_lines set text = ''y'' where estimate_id = %L', pg_temp.est(21))),
+        pg_temp.try(format('delete from jobs.estimate_lines where estimate_id = %L', pg_temp.est(21))),
+        pg_temp.change(21, 'tax_basis_points = 0, tax_cents = 0, total_cents = 9000'),
+        pg_temp.change(21, 'note = ''y'''),
+        pg_temp.change(21, 'valid_days = 1'),
+        pg_temp.change(21, 'subtotal_cents = 0, tax_cents = 0, total_cents = 0'),
+        pg_temp.change(21, 'decided_at = now() - interval ''1 day'''),
+        pg_temp.change(21, 'decided_how = ''message'''),
+        pg_temp.change(21, 'decided_by = ''00000000-0000-0000-0000-0000000332b1''')],
+  array['decided'] || array_fill('23514'::text, array[9]),
+  'Given a draft approved by hand, when a direct database write changes its lines, rate, note, valid days, total, decided_at, decided_how or decided_by, then the database refuses it'
+);
+
+-- The last write is the allowed one, so the refusals before it are about what they changed.
+select is(
+  array[
+    pg_temp.change(22, 'status = ''approved'', decided_at = now(), decided_how = ''phone'''),
+    pg_temp.change(22, 'status = ''approved'', decided_at = now(), decided_how = ''email_link'''),
+    pg_temp.change(22, 'status = ''approved'', decided_at = now(), decided_how = ''phone'',
+                        decided_by = ''00000000-0000-0000-0000-0000000332a1'',
+                        subtotal_cents = 0, tax_cents = 0, total_cents = 0'),
+    pg_temp.change(22, 'status = ''approved'', decided_at = now(), decided_how = ''phone'',
+                        decided_by = ''00000000-0000-0000-0000-0000000332a1'', note = ''y'''),
+    pg_temp.change(22, 'status = ''approved'', decided_at = now(), decided_how = ''phone'',
+                        decided_by = ''00000000-0000-0000-0000-0000000332a1''')],
+  array['23514', '23514', '23514', '23514', 'ok'],
+  'Given a draft, when a direct database write moves it to approved with no decided_by, or changes its total or note in the same update, then the database refuses it'
+);
+
+select pg_temp.by_hand(23, 'approved', 'in_person') as by_hand_23 \gset
+select pg_temp.try(format('select jobs.erase_customer_details(%L, %L)', pg_temp.a(),
+                          '00000000-0000-0000-0000-0000000332f4')) as erase_23 \gset
+select is(
+  array[:'by_hand_23', :'erase_23',
+        pg_temp.q(format(
+          'select concat_ws('' | '', coalesce(e.note, ''null''), e.total_cents, l.text, l.total_cents, e.sent_at)
+             from jobs.estimates e join jobs.estimate_lines l on l.estimate_id = e.id where e.id = %L', pg_temp.est(23))),
+        pg_temp.decided(23)],
+  array['decided', 'ok', 'null | 9743 | erased | 9000', 'approved in_person 00000000-0000-0000-0000-0000000332a1'],
+  'Given a customer is erased, when an estimate decided by hand without a send is read, then its note is null, its line text is erased and the amounts, decidedHow and decidedBy stay'
+);
+
+select pg_temp.by_hand(24, 'declined', 'message') as by_hand_24 \gset
+select is(
+  array[:'by_hand_24',
+        (select string_agg(concat_ws(' ', actor_user_id, after ->> 'status', after ->> 'decided_how',
+                                     after ->> 'decided_by'), ';')
+           from audit.log
+          where table_name = 'jobs.estimates' and row_id = pg_temp.est(24) and action like '%.update')],
+  array['decided', '00000000-0000-0000-0000-0000000332a1 declined message 00000000-0000-0000-0000-0000000332a1'],
+  'Given a decision by hand, when it is saved, then audit.log has the row with the owner as the actor and the new status, decided_how and decided_by'
+);
+
+select pg_temp.decide(25, 'approved') as link_25 \gset
+select is(
+  array[pg_temp.outcome(:'link_25'), pg_temp.decided(25)],
+  array['decided', 'approved email_link null'],
+  'Given a decision by the email link, when it is saved, then decided_how is email_link and decided_by is null'
+);
+
+-- The helper is found by what it does (it alone writes the event), not by its name.
+select is(
+  array[
+    (select string_agg(concat_ws(' ', has_function_privilege('jovi_api', p.oid, 'execute'),
+                                 has_function_privilege('authenticated', p.oid, 'execute'),
+                                 has_function_privilege('anon', p.oid, 'execute'),
+                                 has_function_privilege('service_role', p.oid, 'execute')), ';')
+       from pg_proc p
+      where p.pronamespace = 'jobs'::regnamespace and p.proname = 'decide_estimate_by_hand'),
+    (select string_agg(concat_ws(' ', has_function_privilege('jovi_api', p.oid, 'execute'),
+                                 has_function_privilege('authenticated', p.oid, 'execute'),
+                                 has_function_privilege('anon', p.oid, 'execute'),
+                                 has_function_privilege('service_role', p.oid, 'execute')), ';')
+       from pg_proc p
+      where p.pronamespace = 'jobs'::regnamespace and p.prosrc like '%''EstimateDecided''%')],
+  array['t f f f', 'f f f f'],
+  'Given roles authenticated, anon and service_role, when they call jobs.decide_estimate_by_hand, then they are refused; only jovi_api may call it, and the shared write helper is granted to no one'
 );
 
 select * from finish();
