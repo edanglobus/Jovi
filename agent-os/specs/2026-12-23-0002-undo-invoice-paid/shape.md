@@ -69,6 +69,11 @@ another PDF for the same version, and a retry with another body under one email 
   (member, `job.close`, own-job rule, job row lock; null is not_found), then
   `job.change_amount_after_close` live (42501), then reads the invoice again. Answers undone |
   not_found | invoice_not_paid
+- New `documents.undone_invoice(business, invoice_id)` for `jovi_api`: the read of a repeated undo.
+  `documents.invoice` and then `job.change_amount_after_close` live, so a person who lost the right
+  gets 403 on the repeat too (as B407)
+- The three constraints are added `not valid` and validated in `20261223100200`; the index of
+  `paid_undone_by` is in `20261223100100` (`standards/database/migrations.md`)
 - `resend_invoice` replaced: answers `sent_as_paid` when it is `sent` and has `sent_paid_with`.
   `invoice_to_email` replaced: `paid_with` from the helper. Copy both from `20261223070000`
 

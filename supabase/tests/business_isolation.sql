@@ -689,6 +689,7 @@ select is(
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
         'documents.send_invoice(uuid,uuid,text)', 'documents.undo_invoice_paid(uuid,uuid)',
+        'documents.undone_invoice(uuid,uuid)',
         'files.close_photo(uuid,uuid)',
         'files.finish_logo(uuid,uuid)',
         'files.finish_upload(uuid,uuid)',

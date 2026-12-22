@@ -1,6 +1,7 @@
 -- B421: the owner can undo a paid mark made by mistake: the invoice is sent (unpaid) again. The row
 -- keeps who and when; audit.log keeps the paid mark. No ledger row, email or event.
 -- Replaces documents.keep_invoice_frozen, resend_invoice and invoice_to_email.
+-- The foreign key's index is in 20261223100100, the constraints are validated in 20261223100200.
 -- Spec: agent-os/specs/2026-12-23-0002-undo-invoice-paid
 
 -- paid_undone_at and paid_undone_by: the last undo, kept when it is marked paid again.
@@ -8,13 +9,16 @@
 -- payment_method. The PDF of that version says it, so it must not be lost.
 alter table documents.invoices
   add column paid_undone_at timestamptz,
-  add column paid_undone_by uuid references identity.users (id),
-  add column sent_paid_with text
-    check (sent_paid_with in ('cash', 'card', 'check', 'zelle', 'venmo')),
-  add constraint invoices_paid_undone
-    check ((paid_undone_at is null) = (paid_undone_by is null)
-           and (sent_paid_with is null or paid_undone_at is not null));
-create index invoices_paid_undone_by on documents.invoices (paid_undone_by);
+  add column paid_undone_by uuid,
+  add column sent_paid_with text;
+alter table documents.invoices
+  add constraint invoices_paid_undone_by_user foreign key (paid_undone_by)
+    references identity.users (id) not valid,
+  add constraint invoices_sent_paid_with check (
+    sent_paid_with in ('cash', 'card', 'check', 'zelle', 'venmo')) not valid,
+  add constraint invoices_paid_undone check (
+    (paid_undone_at is null) = (paid_undone_by is null)
+    and (sent_paid_with is null or paid_undone_at is not null)) not valid;
 insert into audit.columns (table_name, column_name, personal) values
   ('documents.invoices', 'paid_undone_at', false),
   ('documents.invoices', 'paid_undone_by', false),
@@ -98,6 +102,22 @@ begin
 end
 $$;
 
+-- The fresh read behind a repeated undo (same Idempotency-Key), with the undo's rights as they are
+-- now: documents.invoice's, and job.change_amount_after_close (42501). Answers found | not_found.
+create function documents.undone_invoice(business uuid, invoice_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  answer jsonb := documents.invoice(undone_invoice.business, undone_invoice.invoice_id);
+begin
+  if answer ->> 'outcome' = 'found'
+     and not platform.can(undone_invoice.business, 'job.change_amount_after_close') then
+    raise exception 'only someone who changes amounts after close can read an undo again'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return answer;
+end
+$$;
+
 -- Same as 20261223070000, and an invoice that went out paid and was undone answers sent_as_paid:
 -- the email would say money is due with a PDF that says paid.
 create or replace function documents.resend_invoice(business uuid, invoice_id uuid) returns jsonb
@@ -170,6 +190,7 @@ $$;
 
 -- Default privileges revoke only from public: name every role.
 revoke execute on function documents.went_out_paid_with(documents.invoices),
-  documents.undo_invoice_paid(uuid, uuid)
+  documents.undo_invoice_paid(uuid, uuid), documents.undone_invoice(uuid, uuid)
   from public, anon, authenticated, service_role, jovi_api;
-grant execute on function documents.undo_invoice_paid(uuid, uuid) to jovi_api;
+grant execute on function documents.undo_invoice_paid(uuid, uuid),
+  documents.undone_invoice(uuid, uuid) to jovi_api;

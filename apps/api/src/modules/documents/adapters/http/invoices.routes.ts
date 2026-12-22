@@ -1,5 +1,6 @@
 // HTTP side of invoices (B335, light F16). Who may close (price) a job may bill it: the token
-// says job.close here, the database checks it and the own-job rule live.
+// says job.close here, the database checks it and the own-job rule live. Undoing a paid mark also
+// needs job.change_amount_after_close.
 // Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
 // 2026-12-23-0002-undo-invoice-paid
 import {

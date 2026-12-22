@@ -48,6 +48,7 @@ standards `api/http-contract.md`, `database/audit-and-delete.md`.
 
 - [x] Given a tech assigned to the job, when they undo a paid mark, also their own, then they get 403 permission_denied and it stays paid
 - [x] Given an owner whose rights were taken away after their token was issued, when they undo a paid mark, then a tech now gets 403 and a removed person 404, and it stays paid
+- [x] Given an owner whose rights were taken away after an undo, when the undo comes again with the same Idempotency-Key, then a tech now gets 403 and a removed person 404
 - [x] Given an owner of business A, when they undo a paid mark of business B's invoice, then they get 404 and it stays paid
 - [x] Given roles authenticated, anon and service_role, when they call documents.undo_invoice_paid, then they are refused; no role but the owner of the function may call documents.went_out_paid_with
 

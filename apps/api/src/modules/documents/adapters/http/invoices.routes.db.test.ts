@@ -1,5 +1,6 @@
-// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-23-0002-undo-invoice-paid. Route tests on a real database: the money,
-// numbers and frozen copy live in SQL, so a fake repo would only test itself.
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-23-0002-undo-invoice-paid
+// Route tests on a real database: the money, numbers and frozen copy live in SQL, so a fake repo
+// would only test itself.
 import { randomUUID } from "node:crypto";
 import {
   type ApiError,
@@ -336,6 +337,29 @@ async function lastUndo(invoiceId: string) {
     select paid_undone_by as by, paid_undone_at as at from documents.invoices
      where id = ${invoiceId}`;
   return { by: row?.by ?? null, at: row?.at ?? null };
+}
+
+/** The owner becomes a tech of this job, so only a missing right can refuse them, not the own-job rule. */
+async function ownerNowTechOf(s: Shop, jobId: string) {
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`update jobs.jobs set tech_id = ${s.owner.userId} where id = ${jobId}`;
+    await tx`
+      update identity.memberships m set role_id = ann.role_id
+        from identity.memberships ann
+       where m.business_id = ${s.businessId} and m.user_id = ${s.owner.userId}
+         and ann.business_id = m.business_id and ann.user_id = ${s.ann.userId}`;
+  });
+}
+
+/** The owner is removed from the business. */
+async function ownerNowRemoved(s: Shop) {
+  await db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`
+      update identity.memberships set active = false
+       where business_id = ${s.businessId} and user_id = ${s.owner.userId}`;
+  });
 }
 
 /** The job, every ledger row and every balance: what a paid mark must never touch. */
@@ -1381,29 +1405,31 @@ describe("invoices: undo paid, permissions", () => {
     const s = await shop();
     const { jobId, invoice } = await sent(s);
     await answer(await pay(s, s.owner, invoice.id));
-    // The job is theirs, so only the missing right can refuse them as a tech.
-    await db.admin.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`update jobs.jobs set tech_id = ${s.owner.userId} where id = ${jobId}`;
-      await tx`
-        update identity.memberships m set role_id = ann.role_id
-          from identity.memberships ann
-         where m.business_id = ${s.businessId} and m.user_id = ${s.owner.userId}
-           and ann.business_id = m.business_id and ann.user_id = ${s.ann.userId}`;
-    });
+    await ownerNowTechOf(s, jobId);
 
     const asTech = await undo(s, s.owner, invoice.id);
-    await db.admin.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`
-        update identity.memberships set active = false
-         where business_id = ${s.businessId} and user_id = ${s.owner.userId}`;
-    });
+    await ownerNowRemoved(s);
     const removed = await undo(s, s.owner, invoice.id);
 
     await refused(asTech, 403, "permission_denied");
     await refused(removed, 404, "not_found");
     expect(await statusOf(invoice.id)).toBe("paid");
+  });
+
+  it("Given an owner whose rights were taken away after an undo, when the undo comes again with the same Idempotency-Key, then a tech now gets 403 and a removed person 404", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await sent(s);
+    await answer(await pay(s, s.owner, invoice.id));
+    const key = randomUUID();
+    await answer(await undo(s, s.owner, invoice.id, key));
+    await ownerNowTechOf(s, jobId);
+
+    const asTech = await undo(s, s.owner, invoice.id, key);
+    await ownerNowRemoved(s);
+    const removed = await undo(s, s.owner, invoice.id, key);
+
+    await refused(asTech, 403, "permission_denied");
+    await refused(removed, 404, "not_found");
   });
 
   it("Given an owner of business A, when they undo a paid mark of business B's invoice, then they get 404 and it stays paid", async () => {
