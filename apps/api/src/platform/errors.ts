@@ -97,8 +97,8 @@ export class AppError extends Error {
 }
 
 /** Short helpers so call sites read like sentences: throw notFound("job_not_found", "...") */
-export const notFound = (code: string, message: string) =>
-  new AppError({ kind: "not_found", code, message });
+export const notFound = (code: string, message: string, cause?: unknown) =>
+  new AppError({ kind: "not_found", code, message, cause });
 export const forbidden = (code: string, message: string) =>
   new AppError({ kind: "forbidden", code, message });
 /** One answer for "you may not": the API's own check and the database's live check (42501). */

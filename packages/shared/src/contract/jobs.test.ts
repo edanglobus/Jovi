@@ -22,11 +22,13 @@ import {
   listJobTypes,
   MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
+  needsYouReasons,
   paymentMethods,
   previewJobCorrection,
   previewJobPercent,
   resolveAddress,
   searchJobs,
+  searchJobsTable,
   suggestAddresses,
 } from "../index";
 import { buildOpenApi } from "./openapi";
@@ -506,6 +508,32 @@ describe("getJobDetail contract (B198)", () => {
     expect(noReason).toBe(false);
     expect(giveBackReads).toEqual([]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-22-1803-job-custom-fields (B367)
+describe("custom field list contract (B367)", () => {
+  it.each([
+    ["getJobWork", getJobWork.response.schema],
+    ["the job detail", getJobDetail.response.schema.shape.job],
+  ])(
+    "Given a job with custom fields, when %s is parsed, then the list needs key, label and value (text, number or yes/no) and drops the rest",
+    (_name, answer) => {
+      const list = answer.shape.customFieldList;
+      const filled = [
+        { key: "car_make", label: "Car make", value: "Honda" },
+        { key: "year", label: "Year", value: 2019 },
+        { key: "all_keys_lost", label: "All keys lost", value: false },
+      ];
+
+      const parsed = list.parse(filled.map((field) => ({ ...field, required: true })));
+      const noLabel = list.safeParse([{ key: "year", value: 2019 }]).success;
+      const noValue = list.safeParse([{ key: "year", label: "Year", value: null }]).success;
+
+      expect(parsed).toEqual(filled);
+      expect(noLabel).toBe(false);
+      expect(noValue).toBe(false);
+    },
+  );
 });
 
 describe("getBoard contract", () => {
@@ -1016,5 +1044,29 @@ describe("getJobDetail contract (B310)", () => {
     expect(halfMissing).toBe(false);
     expect(notWhole).toBe(false);
     expect(notNumber).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+describe("searchJobsTable contract (B371)", () => {
+  it("Given the API routes, when they are listed, then the jobs table is POST /v1/jobs-table/search for job.view_all", () => {
+    const listed = apiRoutes.filter((route) => route.id === "searchJobsTable");
+
+    expect(listed).toEqual([searchJobsTable]);
+    expect([searchJobsTable.method, searchJobsTable.path, searchJobsTable.access]).toEqual([
+      "post",
+      "/v1/jobs-table/search",
+      "job.view_all",
+    ]);
+  });
+
+  it("Given no businessId, when the body is parsed, then it fails on businessId", () => {
+    const result = searchJobsTable.body.safeParse({});
+
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["businessId"]);
+  });
+
+  it("Given a job that needs you for more than one reason, when the reasons are read, then late comes first, then no tech, then not closed", () => {
+    expect(needsYouReasons).toEqual(["late", "no_tech", "not_closed"]);
   });
 });

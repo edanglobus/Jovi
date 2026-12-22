@@ -3,8 +3,9 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient, getHealth, type PhoneE164 } from "../index";
+import type { AuthSession } from "./auth-client";
 import { createFakeAuthClient } from "./auth-client.fake";
-import { createSessionStore } from "./session";
+import { createSessionStore, onPersonLeaves } from "./session";
 
 describe("session", () => {
   it("Given no saved session, when the app opens, then the person is signed out", async () => {
@@ -83,5 +84,34 @@ describe("session", () => {
     await store.start();
     await expect(store.signOut()).rejects.toThrow();
     expect(store.state().status).toBe("signed_out");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361)
+describe("onPersonLeaves", () => {
+  it("Given a signed-in person, when the session refreshes, another person signs in and they sign out, then it runs once for each person who left", async () => {
+    let change: (session: AuthSession | null) => void = () => undefined;
+    const store = createSessionStore({
+      ...createFakeAuthClient(),
+      onSessionChange: (listener) => {
+        change = listener;
+        return () => undefined;
+      },
+    });
+    const leave = vi.fn();
+    const stop = onPersonLeaves(store, leave);
+    await store.start();
+
+    change({ accessToken: "a1", userId: "ann" });
+    change({ accessToken: "a2", userId: "ann" });
+    expect(leave).not.toHaveBeenCalled();
+    change({ accessToken: "d1", userId: "dan" });
+    expect(leave).toHaveBeenCalledTimes(1);
+    change(null);
+    expect(leave).toHaveBeenCalledTimes(2);
+    stop();
+    change({ accessToken: "a3", userId: "ann" });
+    change(null);
+    expect(leave).toHaveBeenCalledTimes(2);
   });
 });

@@ -68,7 +68,14 @@ export const pushSaved =
     const { notificationId, userId, jobId, category } = notificationSaved.parse(event.payload);
     try {
       const text = category === "export_ready" ? { ...EXPORT_READY_PUSH_TEXT } : null;
-      await push.send({ userId, notificationId, category, jobId, text });
+      await push.send({
+        userId,
+        businessId: event.businessId,
+        notificationId,
+        category,
+        jobId,
+        text,
+      });
     } catch (error) {
       logger.error("push failed", { error, eventName: event.name, notificationId });
       errorReporter.capture(error, { eventName: event.name, notificationId });
@@ -89,6 +96,7 @@ export async function pushAll(
     try {
       await push.send({
         userId,
+        businessId: notification.businessId,
         notificationId: notification.id,
         category: notification.category,
         jobId: notification.jobId,

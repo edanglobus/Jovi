@@ -143,6 +143,7 @@ describe("POST /v1/jobs/{jobId}/pull-back", () => {
       {
         userId: ANN,
         notificationId: NOTIFICATION,
+        businessId: BUSINESS,
         category: "job_changed",
         jobId: TAKEN_JOB,
         text: null,

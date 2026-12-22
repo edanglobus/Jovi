@@ -6,6 +6,7 @@ import { dispatchRoutes } from "./dispatch";
 import { estimateRoutes } from "./estimates";
 import { filePages, fileRoutes } from "./files";
 import { identityRoutes } from "./identity";
+import { invoiceRoutes } from "./invoices";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
 import { messagingPages, messagingRoutes } from "./messaging";
@@ -34,6 +35,7 @@ export const apiRoutes = [
   ...analyticsRoutes,
   ...fileRoutes,
   ...supportRoutes,
+  ...invoiceRoutes,
 ] as const;
 
 // Pages answer HTML, so they are not in apiRoutes or openapi.yaml (contract/page.ts, B125).

@@ -1,10 +1,11 @@
-# Monthly restore test: dump dev, restore it into a throwaway Postgres, check it against the
-# manifest. A backup nobody restored is a guess (infrastructure.md#backups, layer 6).
-# Scheduled runs use `main`, but `dev` secrets only go to `develop` (infra/README.md), so the
+# Monthly restore test: take the newest backup from dev's backup bucket (B182), restore it into a
+# throwaway Postgres, check it against its manifest. Fails when the newest is over 26 hours old.
+# A backup nobody restored is a guess (infrastructure.md#backups, layer 6).
+# Scheduled runs use `main`, but Google trusts only `develop` for dev (infra/README.md), so the
 # `start` job only dispatches this workflow on `develop`. The schedule fires once this file is on
 # `main`; until then start it by hand on `develop`.
 # The dump holds personal data: never an artifact, never cached, never printed, always deleted.
-# Spec: agent-os/specs/2026-12-15-1110-restore-test
+# Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-22-1935-off-site-backups
 name: Restore test
 
 on:
@@ -13,12 +14,14 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "scripts/backup/**"
       - "scripts/restore/**"
       - "scripts/restore-check*"
       - ".github/workflows/restore-test.yml"
   push:
     branches: [develop]
     paths:
+      - "scripts/backup/**"
       - "scripts/restore/**"
       - "scripts/restore-check*"
       - ".github/workflows/restore-test.yml"
@@ -52,6 +55,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      id-token: write
     env:
       # The source's major version; keep the service image below the same.
       PG_MAJOR: "17"
@@ -65,7 +69,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      # No git token left on disk in the job that holds the dev url.
+      # No git token left on disk in the job that holds dev's data.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -87,15 +91,19 @@ jobs:
           echo "restore Postgres server_version $server_version"
           case "$(pg_dump --version)" in *" $PG_MAJOR."*) ;; *) echo "::error::pg_dump is not $PG_MAJOR"; exit 1 ;; esac
           case "$server_version" in "$PG_MAJOR".*) ;; *) echo "::error::restore Postgres is not $PG_MAJOR"; exit 1 ;; esac
-      # The only step with the dev url. Read-only: dump.sh opens every session read-only and
-      # fails when the source's major version is not PG_MAJOR.
-      - name: Dump dev
+      # An identity that can only read this bucket, from this environment and branch.
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: backup-reader@${{ vars.GCP_PROJECT_dev }}.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+      - name: Get the newest backup
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then echo "::error::Set DATABASE_URL in GitHub environment 'dev'"; exit 1; fi
-          node -e 'const p = decodeURIComponent(new URL(process.env.DATABASE_URL).password); if (p) process.stdout.write(`::add-mask::${p}\n`)'
-          scripts/restore/dump.sh "$RUNNER_TEMP/restore-dump"
+          BACKUP_BUCKET: ${{ vars.GCP_PROJECT_dev }}-backups
+          GCS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node scripts/backup/fetch.mjs "$RUNNER_TEMP/restore-dump"
       - name: Restore into the throwaway Postgres
         env:
           PGHOST: localhost
@@ -108,7 +116,7 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
           PGDATABASE: restored
-        run: node scripts/restore-check.mjs check "$RUNNER_TEMP/restore-dump/manifest.json"
+        run: node scripts/restore-check.mjs check "$RUNNER_TEMP/restore-dump/manifest.json" --stored
       - name: Delete the dump
         if: always()
         run: rm -rf "$RUNNER_TEMP/restore-dump"

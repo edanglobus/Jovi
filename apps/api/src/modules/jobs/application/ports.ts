@@ -19,6 +19,8 @@ import type {
   JobListItem,
   JobPercent,
   JobSearchPage,
+  JobsTablePage,
+  JobsTableRow,
   JobType,
   JobTypePercent,
   JobWork,
@@ -421,9 +423,8 @@ export interface JobTypePercents {
   ): Promise<SetJobTypePercentOutcome>;
 }
 
-/** Filters of one job search page, as the database takes them (spec 2026-12-14-2130-search-filters). */
-export interface JobSearchRequest {
-  businessId: string | null;
+/** The job filters, as the database takes them (spec 2026-12-14-2130-search-filters). */
+export interface JobFilterValues {
   term: string | null;
   statuses: string[] | null;
   techIds: string[] | null;
@@ -441,6 +442,10 @@ export interface JobSearchRequest {
   /** Done jobs closed in [doneFrom, doneTo). */
   doneFrom: string | null;
   doneTo: string | null;
+}
+
+export interface JobSearchRequest extends JobFilterValues {
+  businessId: string | null;
   /** The last job shown, by (start, id); null for the first page. */
   after: { at: string; id: string } | null;
   rows: number;
@@ -455,6 +460,36 @@ export interface JobSearchRows {
 export interface JobSearchRepo {
   /** Jobs the caller sees in their businesses (or one), newest start first, and totals. */
   search(userId: string, request: JobSearchRequest): Promise<JobSearchRows>;
+}
+
+/** Where a row stands in the Jobs table (jobs.jobs_table; spec 2026-12-22-1800-jobs-table-api). */
+export interface JobsTablePlace {
+  /** Which part of the table, 0 to 5: late, no tech, not closed, today, days ahead, earlier. */
+  place: number;
+  /** Earlier days only, else 0. */
+  daysAgo: number;
+  /** The start as the database wrote it, so microseconds survive. */
+  start: string;
+  id: string;
+}
+
+export interface JobsTableRequest extends JobFilterValues {
+  businessId: string;
+  needsYou: boolean;
+  /** The last row shown and the moment of page one; null for the first page. */
+  after: (JobsTablePlace & { moment: string }) | null;
+  rows: number;
+}
+
+export interface JobsTableRows extends Omit<JobsTablePage, "items" | "nextCursor"> {
+  items: { at: JobsTablePlace; item: JobsTableRow }[];
+  /** When page one was read: late and needs you are as of then. */
+  moment: string;
+}
+
+export interface JobsTableRepo {
+  /** One business's jobs in table order, with groups and totals. Needs job.view_all, else 42501. */
+  read(userId: string, request: JobsTableRequest): Promise<JobsTableRows>;
 }
 
 /** Why an address lookup failed; the vendor's words never leave the adapter (ADR 0019). */

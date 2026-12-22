@@ -154,6 +154,7 @@ describe("POST /v1/jobs/{jobId}/cancel", () => {
       {
         userId: ANN,
         notificationId: NOTIFICATION,
+        businessId: BUSINESS,
         category: "job_changed",
         jobId: TAKEN_JOB,
         text: null,

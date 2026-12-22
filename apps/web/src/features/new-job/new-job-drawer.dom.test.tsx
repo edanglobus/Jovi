@@ -43,7 +43,8 @@ vi.mock("../../api", () => ({
     },
   }),
 }));
-vi.mock("../auth", () => ({ useBusinesses: () => ({}) }));
+const auth = vi.hoisted(() => ({ userId: "user-a" as string | null }));
+vi.mock("../auth", () => ({ useBusinesses: () => ({}), useUserId: () => auth.userId }));
 
 const acType: JobType = {
   id: AC,
@@ -224,6 +225,7 @@ beforeEach(() => {
   world.offers = () => ({ ok: true, value: { job: {}, offers: [{}] } });
   world.split = () => ({ ok: true, value: { split: { businessId: A, defaultTechPercent: 35 } } });
   sessionStorage.clear();
+  auth.userId = "user-a";
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement("div");
   document.body.append(host);
@@ -260,9 +262,13 @@ describe("Opening", () => {
       "phone",
       "customerEmail",
       "address",
+      "aptNote",
       "jobTypeId",
       "quotedPriceCents",
       "when",
+      "urgent",
+      "leadSource",
+      "notes",
       "who",
     ]);
     for (const word of [
@@ -274,12 +280,15 @@ describe("Opening", () => {
       "Job type",
       "Price",
       "When",
+      "Apt, gate, parking",
+      "Urgent",
+      "Where did they find you?",
+      "Notes for the tech",
     ]) {
       expect(clean(drawer())).toContain(word);
     }
     expect(buttonIn(drawer(), "Cancel")).toBeDefined();
     expect(buttonIn(drawer(), "Create job")).toBeDefined();
-    expect(clean(drawer())).not.toContain("Where did they find you?");
   });
 });
 
@@ -910,7 +919,7 @@ describe("Length chips (B272)", () => {
 
     it("Given a draft saved in the tab before this change (no length), when the drawer opens, then the draft loads with the job type's length", async () => {
       sessionStorage.setItem(
-        `jovi.newJob.${A}`,
+        `jovi.newJob.${auth.userId}.${A}`,
         JSON.stringify({
           id: "0193b6a0-7c00-7000-8000-0000000000f9",
           phone: "(718) 555-0142",
@@ -976,7 +985,7 @@ describe("UUIDv7 job ids (B287)", () => {
 
   it("Given a draft saved in the tab with a v4 job id, when the drawer opens and Create job is pressed, then `createJob` gets that same v4 id", async () => {
     sessionStorage.setItem(
-      `jovi.newJob.${A}`,
+      `jovi.newJob.${auth.userId}.${A}`,
       JSON.stringify({
         id: V4,
         phone: "(718) 555-0142",
@@ -1017,5 +1026,207 @@ describe("UUIDv7 job ids (B287)", () => {
     expect(isUuidV7(String(jobId))).toBe(true);
     expect(isUuidV7(String(token))).toBe(false);
     expect(token).not.toBe(jobId);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (New job draft)
+describe("The draft is its writer's (B390)", () => {
+  /** The page closed and opened again: a new root and new reads on the same tab storage. */
+  function reopenPage() {
+    act(() => root.unmount());
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    root = createRoot(host);
+  }
+  const typed = (name: string) => (input(name) as HTMLInputElement | null)?.value;
+
+  it("Given a draft left by owner A in a tab whose session died while the page was closed, when owner B of the same business opens New job, then the form is empty", async () => {
+    await openDrawer();
+    await type("customerName", "Maria Lopez");
+    await type("phone", "7185550142");
+    await type("address", "412 7th Ave");
+    reopenPage();
+    auth.userId = "user-b";
+
+    await openDrawer();
+
+    expect(typed("customerName")).toBe("");
+    expect(typed("phone")).toBe("");
+    expect(typed("address")).toBe("");
+  });
+
+  it("Given a draft saved under the old key with no person, when an owner opens New job, then the form is empty", async () => {
+    await openDrawer();
+    await type("address", "412 7th Ave");
+    const key = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)).find(
+      (one) => one?.startsWith("jovi.newJob."),
+    );
+    const saved = sessionStorage.getItem(key ?? "") ?? "";
+    reopenPage();
+    sessionStorage.clear();
+    sessionStorage.setItem(`jovi.newJob.${A}`, saved);
+
+    await openDrawer();
+
+    expect(saved).toContain("412 7th Ave");
+    expect(typed("address")).toBe("");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1300-web-new-job-fields (B366).
+// Assumed markup: `data-field` aptNote, urgent, leadSource, notes; `<input name="aptNote">`,
+// `<input type="checkbox" name="urgent">`, `<input name="notes">`; lead sources are
+// `<button aria-pressed>` chips; problems are `[data-error="address"]` and `[data-error="notes"]`.
+describe("Web New job gets the phone's missing fields (B366)", () => {
+  const sources = () => drawer()?.querySelector<HTMLElement>('[data-field="leadSource"]') ?? null;
+  const sourceChips = () => [...(sources()?.querySelectorAll("button") ?? [])];
+  const pickedSources = () =>
+    sourceChips()
+      .filter((one) => one.getAttribute("aria-pressed") === "true")
+      .map(clean);
+  const urgentBox = () => drawer()?.querySelector<HTMLInputElement>('input[name="urgent"]') ?? null;
+  const shownValue = (name: string) => input(name)?.value;
+
+  /** A whole job with a type that has no fields of its own. */
+  async function fillPlainJob() {
+    await type("phone", "(718) 555-0142");
+    await type("address", "412 7th Ave");
+    await choose("jobTypeId", DRAIN);
+  }
+
+  it('Given the New job drawer, when it opens, then the Customer card ends with "Apt, gate, parking" after Address, the Job card has Urgent (off), "Where did they find you?" (none chosen) and "Notes for the tech" after When, in that order, and Who gets it stays the last card', async () => {
+    await openDrawer();
+
+    const cards = [...(drawer()?.querySelectorAll("section") ?? [])];
+    const fieldsOf = (title: string) =>
+      [
+        ...(cards
+          .find((card) => clean(card.querySelector("h3")) === title)
+          ?.querySelectorAll("[data-field]") ?? []),
+      ].map((one) => one.getAttribute("data-field"));
+
+    expect(fieldsOf("Customer").slice(-2)).toEqual(["address", "aptNote"]);
+    expect(fieldsOf("Job").slice(-4)).toEqual(["when", "urgent", "leadSource", "notes"]);
+    expect(clean(cards.at(-1)?.querySelector("h3"))).toBe("Who gets it");
+    expect(clean(drawer())).toContain("Apt, gate, parking");
+    expect(input("aptNote")?.getAttribute("placeholder")).toBe("Apt 4B · buzz 4B · street parking");
+    expect(urgentBox()?.type).toBe("checkbox");
+    expect(urgentBox()?.checked).toBe(false);
+    expect(clean(drawer()?.querySelector('[data-field="urgent"]'))).toContain(
+      "Techs see a red Urgent tag",
+    );
+    expect(clean(sources())).toContain("Where did they find you?");
+    expect(pickedSources()).toEqual([]);
+    expect(clean(drawer()?.querySelector('[data-field="notes"]'))).toContain("Notes for the tech");
+  });
+
+  it('Given "Where did they find you?", when it shows, then its choices are Google, Yelp, Repeat, Referral and Other; pressing one chooses only it, and pressing it again clears it', async () => {
+    await openDrawer();
+
+    const choices = sourceChips().map(clean);
+    await press(buttonIn(sources(), "Google"));
+    await press(buttonIn(sources(), "Yelp"));
+    const chosen = pickedSources();
+    await press(buttonIn(sources(), "Yelp"));
+    const cleared = pickedSources();
+
+    expect(choices).toEqual(["Google", "Yelp", "Repeat", "Referral", "Other"]);
+    expect(chosen).toEqual(["Yelp"]);
+    expect(cleared).toEqual([]);
+  });
+
+  it('Given all four are filled, when Create job is pressed, then `createJob` gets `urgent` true, the `notes`, the `leadSource`, and `address` as "412 7th Ave · Apt 4B"', async () => {
+    await openDrawer();
+    await fillPlainJob();
+
+    await type("aptNote", "Apt 4B");
+    await press(urgentBox());
+    await press(buttonIn(sources(), "Referral"));
+    await type("notes", "Dog in the yard");
+    await press(buttonIn(drawer(), "Create job"));
+
+    expect(bodyOf("createJob")).toMatchObject({
+      urgent: true,
+      notes: "Dog in the yard",
+      leadSource: "referral",
+      address: "412 7th Ave · Apt 4B",
+    });
+  });
+
+  it('Given an apt note and no address, when Create job is pressed, then no request is sent and Address shows "Required"', async () => {
+    await openDrawer();
+    await type("phone", "7185550142");
+    await choose("jobTypeId", DRAIN);
+
+    await type("aptNote", "Apt 4B");
+    await press(buttonIn(drawer(), "Create job"));
+
+    expect(asked("createJob")).toHaveLength(0);
+    expect(errorOf("address")).toBe("Required");
+  });
+
+  it("Given the API refuses `address` or `notes` (400 `validation_failed`), when the answer comes back, then its message shows under Address or under Notes for the tech", async () => {
+    world.create = () =>
+      failed("validation_failed", [
+        { path: "address", message: "Address too long" },
+        { path: "notes", message: "Notes too long" },
+      ]);
+    await openDrawer();
+    await fillPlainJob();
+    await type("notes", "Dog in the yard");
+
+    await press(buttonIn(drawer(), "Create job"));
+
+    expect(errorOf("address")).toBe("Address too long");
+    expect(errorOf("notes")).toBe("Notes too long");
+    expect(clean(drawer()?.querySelector('[data-field="notes"] [data-error="notes"]'))).toBe(
+      "Notes too long",
+    );
+  });
+
+  it("Given a draft with the four fields filled, when the drawer is closed and opened again, then they show as they were", async () => {
+    await openDrawer();
+    await type("aptNote", "Apt 4B");
+    await press(urgentBox());
+    await press(buttonIn(sources(), "Yelp"));
+    await type("notes", "Dog in the yard");
+
+    await press(buttonIn(drawer(), "Cancel"));
+    await press(buttonIn(host, "New job"));
+
+    expect(shownValue("aptNote")).toBe("Apt 4B");
+    expect(urgentBox()?.checked).toBe(true);
+    expect(pickedSources()).toEqual(["Yelp"]);
+    expect(shownValue("notes")).toBe("Dog in the yard");
+  });
+
+  it("Given a draft saved before these fields, when the drawer opens, then what was typed shows, with Urgent off and the other three empty", async () => {
+    sessionStorage.setItem(
+      `jovi.newJob.user-a.${A}`,
+      JSON.stringify({
+        id: "0193b6a0-7c00-7000-8000-0000000000f1",
+        phone: "7185550142",
+        customerName: "Maria Lopez",
+        email: "",
+        address: "412 7th Ave",
+        jobTypeId: DRAIN,
+        durationMinutes: null,
+        customFields: {},
+        price: "150",
+        when: "now",
+        scheduledAt: null,
+        picked: null,
+        who: "free",
+      }),
+    );
+
+    await openDrawer();
+
+    expect(shownValue("phone")).toBe("7185550142");
+    expect(shownValue("address")).toBe("412 7th Ave");
+    expect(shownValue("price")).toBe("150");
+    expect(shownValue("aptNote")).toBe("");
+    expect(urgentBox()?.checked).toBe(false);
+    expect(pickedSources()).toEqual([]);
+    expect(shownValue("notes")).toBe("");
   });
 });

@@ -39,7 +39,11 @@ import {
 } from "./application/business-details";
 import { suggestBusinessPlaces } from "./application/business-places";
 import { createBusiness } from "./application/create-business";
-import { deleteMyAccount, getAccountDeletion } from "./application/delete-account";
+import {
+  deleteMyAccount,
+  getAccountDeletion,
+  requestAccountDeletionCode,
+} from "./application/delete-account";
 import {
   confirmPasswordReset,
   createSendPadding,
@@ -173,6 +177,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     hashToken: hashInviteToken,
   };
   const details = { businesses: createBusinessDetailsRepo(deps.db) };
+  const account = { account: createAccountRepo(deps.db) };
   const percents = { percents: createSplitPercentsRepo(deps.db) };
   return {
     getBusinessDetails: getBusinessDetails(details),
@@ -196,8 +201,9 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     listPastMembers: listPastMembers({ members: createMembersRepo(deps.db) }),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
-    getAccountDeletion: getAccountDeletion({ account: createAccountRepo(deps.db) }),
-    deleteMyAccount: deleteMyAccount({ account: createAccountRepo(deps.db) }),
+    getAccountDeletion: getAccountDeletion(account),
+    requestAccountDeletionCode: requestAccountDeletionCode(emailCodes),
+    deleteMyAccount: deleteMyAccount({ ...emailCodes, ...account }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
     getBusinessSplit: getBusinessSplit(percents),

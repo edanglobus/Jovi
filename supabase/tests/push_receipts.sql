@@ -431,7 +431,7 @@ select pg_temp.ticket('b360-dee', '01', 'c71', interval '5 minutes');
 create temp table dee_before as
   select pg_temp.yes($$select exists (select 1 from messaging.push_tickets where id = 'b360-dee')$$)
     as kept;
-select count(pg_temp.state_as('jovi_api', pg_temp.id('a07'), 'select identity.delete_my_account()'));
+select count(pg_temp.state_as('jovi_api', pg_temp.id('a07'), 'select identity.delete_my_account(true)'));
 select ok(
   (select kept from dee_before)
   and pg_temp.yes($$

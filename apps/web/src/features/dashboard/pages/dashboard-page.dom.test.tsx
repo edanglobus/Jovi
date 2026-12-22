@@ -46,6 +46,7 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("../../auth", () => ({
   useBusinesses: () => session.businesses,
+  useUserId: () => "user-1",
   getWebAuth: () => ({ liveJobs: session.liveJobs }),
 }));
 

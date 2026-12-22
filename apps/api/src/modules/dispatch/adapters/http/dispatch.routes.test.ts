@@ -30,6 +30,8 @@ const callers: Record<string, Caller> = {
     userId: "0193b6a0-7c00-7000-8000-0000000000a5",
     businesses: { [BUSINESS]: ["job.view_all"] },
   },
+  // Removed from the only business, and the token was made after that (B361).
+  nobody: { userId: "0193b6a0-7c00-7000-8000-0000000000a7", businesses: {} },
 };
 
 const jobAnswer = (status: string, techId: string | null) => ({
@@ -87,6 +89,8 @@ function assignAnswer(params: Params) {
 }
 
 function acceptAnswer(params: Params) {
+  // As dispatch.my_offer raises for a tech who may no longer accept in the business.
+  if (params[1] === REFUSED_JOB) throw dbRefused();
   if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
   if (caller(params) === DAN) return { outcome: "taken" };
   const customer = { name: "Carla", phone: "+15551112222" };
@@ -100,7 +104,10 @@ const answers: Record<string, (params: Params) => unknown> = {
   offer_view: (params) =>
     params[1] === NO_OFFER_JOB ? { outcome: "not_found" } : { outcome: "found", offer: offerView },
   accept_offer: acceptAnswer,
-  decline_offer: (params) => ({ outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" }),
+  decline_offer: (params) => {
+    if (params[1] === REFUSED_JOB) throw dbRefused();
+    return { outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" };
+  },
   // B115: Ann holds JOB; NO_OFFER_JOB is not hers; NOBODY_JOB is arrived.
   hand_back: (params) => {
     if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
@@ -121,7 +128,7 @@ function answerRow(text: string, params: Params) {
 
 const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e9";
 
-function setup({ deliveryFails = false } = {}) {
+function setup({ deliveryFails = false, lines = [] as string[] } = {}) {
   // The outbox (B76): add_event keeps the row, claim_events hands it out once, or fails.
   const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
@@ -146,7 +153,7 @@ function setup({ deliveryFails = false } = {}) {
   });
   // The fake can't see the session's caller, so the tests pass it as an extra param.
   const app = createApp({
-    logger: createLogger("fatal"),
+    logger: createLogger("warn", {}, (line) => lines.push(line)),
     errorReporter: createFakeErrorReporter(),
     verifyToken: async (token) => {
       const found = callers[token];
@@ -355,6 +362,57 @@ describe("the tech's offer", () => {
     expect(first.status).toBe(204);
     expect(again.status).toBe(409);
     expect((await errorOf(again)).code).toBe("offer_answered");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361)
+describe("answers from the offer push", () => {
+  it("Given a tech who was disabled or removed, when they press Accept, then the API answers 404", async () => {
+    const { call } = setup();
+
+    // The token still names the business; the database reads the membership live and refuses.
+    const response = await call("POST", `/v1/jobs/${REFUSED_JOB}/accept`, "ann", inBusiness);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("Given a tech who was disabled or removed, when they press Can't, then the API answers 404", async () => {
+    const { call } = setup();
+
+    const response = await call("POST", `/v1/jobs/${REFUSED_JOB}/decline`, "ann", inBusiness);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it.each(["accept", "decline"])(
+    "Given a removed tech whose new token has no business, when they %s, then the route gate answers 403 no_business and the database is not asked",
+    async (answer) => {
+      const { call, db } = setup();
+
+      const response = await call("POST", `/v1/jobs/${JOB}/${answer}`, "nobody", inBusiness);
+
+      // The phone shows it as an offer that is no longer open (tech-job/offer-press.test.ts).
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("no_business");
+      expect(db.calls).toEqual([]);
+    },
+  );
+
+  it("Given the database refuses an answer, when the API turns it into a 404, then the log line names the database's no, so a broken grant does not look like a gone offer", async () => {
+    const lines: string[] = [];
+    const { call } = setup({ lines });
+
+    await call("POST", `/v1/jobs/${REFUSED_JOB}/accept`, "ann", inBusiness);
+    await call("POST", `/v1/jobs/${NO_OFFER_JOB}/accept`, "ann", inBusiness);
+
+    const [refused, gone] = lines
+      .map((line) => JSON.parse(line))
+      .filter((line) => line.message === "expected error");
+    expect(refused).toMatchObject({ code: "not_found", causeCode: "42501" });
+    expect(gone).toMatchObject({ code: "not_found" });
+    expect(gone).not.toHaveProperty("causeCode");
   });
 });
 

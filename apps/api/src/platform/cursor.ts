@@ -2,19 +2,36 @@
 // The time stays the database's own text, so its microseconds survive the round trip.
 import { z } from "zod";
 
-const cursorShape = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
+/**
+ * A time inside a cursor. A forged one must not reach Postgres as a time it can't read (year 0000,
+ * an offset past 15:59) or answer a date outside four digits: both would be a 500.
+ */
+export const cursorTime = z.iso
+  .datetime({ offset: true })
+  .regex(/^(?!0|9999).*(Z|[+-](0\d|1[0-5]):\d\d)$/);
 
-export const encodeCursor = (at: string, id: string) =>
-  Buffer.from(JSON.stringify([at, id])).toString("base64url");
+const cursorShape = z.tuple([cursorTime, z.uuid()]);
 
-/** The row a page starts after, or null when the cursor is not one we made. */
-export function decodeCursor(cursor: string): { at: string; id: string } | null {
+/** Any list's cursor: opaque text, checked against its shape when it comes back. */
+export const encodeCursorValue = (value: unknown) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+
+/** What the cursor holds, or null when it is not one we made. */
+export function decodeCursorValue<T>(cursor: string, shape: z.ZodType<T>): T | null {
   try {
-    const parsed = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    return parsed.success ? { at: parsed.data[0], id: parsed.data[1] } : null;
+    const text = Buffer.from(cursor, "base64url").toString();
+    return shape.safeParse(JSON.parse(text)).data ?? null;
   } catch {
     return null;
   }
+}
+
+export const encodeCursor = (at: string, id: string) => encodeCursorValue([at, id]);
+
+/** The row a page starts after, or null when the cursor is not one we made. */
+export function decodeCursor(cursor: string): { at: string; id: string } | null {
+  const parsed = decodeCursorValue(cursor, cursorShape);
+  return parsed && { at: parsed[0], id: parsed[1] };
 }
 
 /**

@@ -455,20 +455,33 @@ describe("tech share change", () => {
     expect(stepper()).toBe("35%");
   });
 
-  it("Given Custom at 40%, when the owner presses + or −, then it moves by one and stops at 0 and 100", async () => {
+  it("Given Custom at 40%, when the owner presses + or −, then it moves by one", async () => {
     api.jobPercent = 40;
     await openChange();
 
     await step("Raise share");
     const up = stepper();
     await step("Lower share");
-    const back = stepper();
-    await step("Raise share", 70);
-    const top = stepper();
-    await step("Lower share", 110);
 
-    expect([up, back, top, stepper()]).toEqual(["41%", "40%", "100%", "0%"]);
+    expect([up, stepper()]).toEqual(["41%", "40%"]);
   });
+
+  // Starts next to each limit: every press draws the page again, and walking there from 40% took
+  // over 3 s on a busy CI machine.
+  it.each([
+    { saved: 97, press: "Raise share", limit: "100%" },
+    { saved: 3, press: "Lower share", limit: "0%" },
+  ] as const)(
+    "Given Custom at $saved%, when the owner presses $press five times, then it stops at $limit",
+    async ({ saved, press: name, limit }) => {
+      api.jobPercent = saved;
+      await openChange();
+
+      await step(name, 5);
+
+      expect(stepper()).toBe(limit);
+    },
+  );
 
   it("Given Business default picked, when the card shows, then the stepper does nothing", async () => {
     await openChange();

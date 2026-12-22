@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, revise, and the customer's decision). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, revise, and the customer's decision). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -25,6 +25,7 @@ import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
+import { createJobsTableRepo } from "./adapters/db/jobs-table.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
@@ -62,6 +63,7 @@ import { previewJobPercent } from "./application/preview-job-percent";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
+import { searchJobsTable } from "./application/search-jobs-table";
 import { setJobPercent } from "./application/set-job-percent";
 import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
@@ -116,6 +118,7 @@ export function createJobsModule(deps: {
     getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),
     getMySchedule: getMySchedule({ schedules: createMyScheduleRepo(deps.db) }),
     searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
+    searchJobsTable: searchJobsTable({ tables: createJobsTableRepo(deps.db) }),
     listSavedFilters: listSavedFilters({ savedFilters }),
     saveFilters: saveFilters({ savedFilters }),
     suggestAddresses: suggestAddresses({ addresses, rights }),

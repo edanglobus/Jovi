@@ -1,9 +1,10 @@
 // Test fake of the PushDevice port (B359): no native code. Records every call; tests set the
 // permission, whether it is a real phone, and the token or the error token() throws.
-// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
+// B361: keeps the buttons set, and tests press them with press() or `kept`.
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-22-1130-offer-push-buttons
 import type { PushChannel } from "@jovi/shared";
 import type { PermissionStatus } from "./permission";
-import type { PushDevice } from "./push-device";
+import type { PushButton, PushDevice, PushResponse } from "./push-device";
 
 type Importance = "max" | "high" | "default";
 
@@ -18,11 +19,21 @@ export interface FakePushDevice extends PushDevice {
   channels: { id: PushChannel; name: string; importance: Importance }[];
   asked: number;
   tokenReads: number;
+  buttons: { category: string; buttons: readonly PushButton[] }[];
+  /** The error setButtons() throws, or null. */
+  buttonsFail: Error | null;
+  /** The press that started the app, kept by the phone until clearResponse(). */
+  kept: PushResponse | null;
+  dismissed: string[];
+  cleared: number;
+  /** A press reaches the listeners while the app runs. */
+  press(response: PushResponse): void;
 }
 
 export const fakeToken = "ExponentPushToken[abcdefghij0123456789]";
 
 export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDevice {
+  const listeners = new Set<(response: PushResponse) => void>();
   const fake: FakePushDevice = {
     permission: "granted",
     answer: "granted",
@@ -32,6 +43,11 @@ export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDev
     channels: [],
     asked: 0,
     tokenReads: 0,
+    buttons: [],
+    buttonsFail: null,
+    kept: null,
+    dismissed: [],
+    cleared: 0,
     ...start,
     async status() {
       fake.calls.push("status");
@@ -56,6 +72,29 @@ export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDev
       fake.tokenReads += 1;
       if (fake.give instanceof Error) throw fake.give;
       return fake.give;
+    },
+    async setButtons(category, buttons) {
+      fake.calls.push(`setButtons:${category}`);
+      if (fake.buttonsFail !== null) throw fake.buttonsFail;
+      fake.buttons.push({ category, buttons });
+    },
+    onResponse(listener) {
+      fake.calls.push("onResponse");
+      listeners.add(listener);
+      if (fake.kept !== null) listener(fake.kept);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async clearResponse() {
+      fake.cleared += 1;
+      fake.kept = null;
+    },
+    async dismiss(id) {
+      fake.dismissed.push(id);
+    },
+    press(response) {
+      for (const listener of [...listeners]) listener(response);
     },
   };
   return fake;

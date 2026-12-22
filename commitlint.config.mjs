@@ -28,6 +28,7 @@ export default {
         "messaging",
         "analytics",
         "support",
+        "documents",
         "release",
       ],
     ],

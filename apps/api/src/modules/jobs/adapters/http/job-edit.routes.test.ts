@@ -211,6 +211,7 @@ describe("PATCH /v1/jobs/{jobId}", () => {
       {
         userId: ANN,
         notificationId: NOTIFICATION,
+        businessId: BUSINESS,
         category: "job_changed",
         jobId: ACCEPTED_JOB,
         text: null,

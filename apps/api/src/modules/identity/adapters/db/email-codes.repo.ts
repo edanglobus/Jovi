@@ -16,7 +16,7 @@ const count = z.union([z.number(), z.string()]).transform(Number);
 const codeRow = z
   .object({
     id: z.string(),
-    purpose: z.enum(["sign_up", "password_reset", "email_change"]),
+    purpose: z.enum(["sign_up", "password_reset", "email_change", "account_delete"]),
     user_id: z.string().nullable(),
     address_hmac: z.string(),
     ip_hmac: z.string(),
@@ -91,7 +91,8 @@ function sendTx(query: Query): EmailSendTx {
   };
 }
 
-function verifyTx(
+/** Also run by account.repo.ts, inside the delete's own transaction (B391). */
+export function verifyTx(
   query: Query,
   purpose: string,
   addressHmac: string,
