@@ -1,5 +1,5 @@
-// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000 and
-// 20261223070000), with the Idempotency-Key claimed in the write's own transaction.
+// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
+// 20261223070000 and 20261223100000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -106,7 +106,7 @@ const invoiceRow = z
 
 const dbAnswer = z.union([
   z.object({
-    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "resent"]),
+    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "undone", "resent"]),
     invoice: invoiceRow,
   }),
   z.object({ outcome: z.enum(invoiceRefusals) }),
@@ -281,6 +281,11 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
         businessId,
         invoiceId,
         paymentMethod,
+      ]),
+    undoPaid: (userId, { businessId, invoiceId }, once) =>
+      callOnce(userId, { businessId, ...once }, "documents.undo_invoice_paid($1, $2)", [
+        businessId,
+        invoiceId,
       ]),
     resend: (userId, { businessId, invoiceId }, once) =>
       callOnce(

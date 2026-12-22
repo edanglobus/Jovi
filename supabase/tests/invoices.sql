@@ -305,7 +305,7 @@ select is(
         and has_table_privilege('jovi_api', c.oid, 'select, insert, update, delete')),
     (select string_agg(has_function_privilege('jovi_api', p.oid, 'execute')::text, ' ') from pg_proc p
       where p.pronamespace = 'jobs'::regnamespace and p.proname = 'invoice_job')],
-  array['create_invoice edit_invoice invoice invoice_pdf invoice_to_email job_invoice pay_invoice resend_invoice revise_invoice send_invoice', '0', 'false'],
+  array['create_invoice edit_invoice invoice invoice_pdf invoice_to_email job_invoice pay_invoice resend_invoice revise_invoice send_invoice undo_invoice_paid', '0', 'false'],
   'Given the documents schema, when the grants of jovi_api are checked, then jovi_api may only call the invoice functions'
 );
 

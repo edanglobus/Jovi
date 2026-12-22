@@ -1,6 +1,7 @@
 // HTTP side of invoices (B335, light F16). Who may close (price) a job may bill it: the token
 // says job.close here, the database checks it and the own-job rule live.
-// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
+// 2026-12-23-0002-undo-invoice-paid
 import {
   createInvoice,
   editInvoice,
@@ -11,6 +12,7 @@ import {
   resendInvoice,
   reviseInvoice,
   sendInvoice,
+  undoInvoicePaid,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { AppError, conflict, notFound } from "../../../../platform/errors";
@@ -38,6 +40,9 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
   invoice_paid: () => conflict("invoice_paid", "This invoice is paid already"),
   invoice_draft: () => conflict("invoice_draft", "This invoice is still a draft"),
   invoice_replaced: () => conflict("invoice_replaced", "A newer version was sent. Use that one"),
+  invoice_not_paid: () => conflict("invoice_not_paid", "This invoice is not marked paid"),
+  sent_as_paid: () =>
+    conflict("sent_as_paid", "This invoice was sent as paid. Make a new version to send it"),
   not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
   pdf_not_ready: () =>
     conflict("pdf_not_ready", "The PDF is still being made. Try again in a moment"),
@@ -107,6 +112,12 @@ export function mountInvoiceRoutes(
     assertCan(caller, body.businessId, "job.close");
     const once = { key, requestHash: requestHash(payInvoice.id, { params, body }) };
     return answer(invoices.pay(caller.userId, { ...body, ...params }, once));
+  });
+
+  mountRoute(app, undoInvoicePaid, ({ caller, params, body, idempotencyKey: key }) => {
+    assertCan(caller, body.businessId, "job.change_amount_after_close");
+    const once = { key, requestHash: requestHash(undoInvoicePaid.id, { params, body }) };
+    return answer(invoices.undoPaid(caller.userId, { ...body, ...params }, once));
   });
 
   mountRoute(app, resendInvoice, ({ caller, params, body, idempotencyKey: key }) => {

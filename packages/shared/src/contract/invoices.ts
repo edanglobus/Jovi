@@ -262,7 +262,6 @@ export const payInvoice = defineRoute({
   ],
 });
 
-// Not in invoiceRoutes until the API serves it.
 // Spec: agent-os/specs/2026-12-23-0002-undo-invoice-paid
 export const undoInvoicePaid = defineRoute({
   id: "undoInvoicePaid",
@@ -361,6 +360,7 @@ export const invoiceRoutes = [
   sendInvoice,
   reviseInvoice,
   payInvoice,
+  undoInvoicePaid,
   resendInvoice,
   getInvoicePdf,
 ] as const;
