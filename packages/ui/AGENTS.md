@@ -3,6 +3,22 @@
 Shared React Native components for the Jovi design system. It re-exports the design tokens
 from `@jovi/shared`.
 
+## Phone door `@jovi/ui` (`src/`, B349)
+
+- Classes through Uniwind (free) and the v4 theme: `src/styles.css`, exported as `@jovi/ui/styles.css`,
+  is the one stylesheet the app imports. It scans `src` without `web/`, tests and stories, so a class
+  in the app does nothing (lint error there). `apps/mobile/metro.config.js` points at it
+- `src/uniwind-types.d.ts` gives React Native's components `className`. Metro and Storybook rewrite
+  it: commit it, never edit it (left out of Biome)
+- `haptic(kind)` (`success`, `warning`, `error`, `tick`): never throws or waits, silent in a build
+  without the native module
+- `src/motion/use-press-scale.ts`: 97% while pressed, off under reduced motion. `style` goes on an
+  `Animated.View`, the handlers on the `Pressable` in it. Not exported: a door that reaches
+  Reanimated loads it at app start (B350 does, after a new development build)
+- Storybook: `uniwind/vite` and the worklets Babel plugin in `main.ts` (without it a press does
+  nothing), `.storybook/phone.css` also scans `src/foundations`. Story classes elsewhere make no CSS
+- The packages here and in `apps/mobile` have the same exact versions (`scripts/phone-ui-packages.test.mjs`)
+
 ## Web door `@jovi/ui/web` (`src/web/`, ADR 0022, B341)
 
 - The owner web's UI: Tailwind v4 + shadcn on Base UI (+ TanStack Table, Lucide later), restyled

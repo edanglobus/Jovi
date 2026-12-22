@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { defineConfig } from "vitest/config";
 
-// The web door, the shared icon name map and the phone Icon have unit tests. Phone components
+// Both doors, the shared icon name map, haptic and the phone Icon have unit tests. Phone components
 // render through react-native-web (as in Storybook); the rest are checked by Storybook screenshots.
 const require = createRequire(import.meta.url);
 
@@ -39,6 +39,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      "src/*.test.ts",
       "src/web/**/*.test.{ts,tsx}",
       "src/icons/**/*.test.ts",
       "src/components/Icon.test.tsx",
