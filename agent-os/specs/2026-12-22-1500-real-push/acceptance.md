@@ -15,6 +15,7 @@ and `2026-12-18-2232-offer-push-area` (see `shape.md`). Each line becomes one te
 - [ ] Given a token that is not `ExponentPushToken[...]` or `ExpoPushToken[...]` (or a missing or too long one), when it is saved or removed, then the answer is 400 `validation_failed` and nothing is saved
 - [ ] Given a person with no business (no membership), when they save a token, then the answer is 204 (a token is not business data)
 - [ ] Given a person deleted their account, when the delete commits, then their push tokens are gone
+- [ ] Given a person deleted their account, when a token is saved with their claims, then it is refused and nothing is saved
 
 ## Send through Expo
 
@@ -39,6 +40,8 @@ and `2026-12-18-2232-offer-push-area` (see `shape.md`). Each line becomes one te
 - [ ] Given any role (owner, tech, manager) in business A or B, when they save or remove their own token, then it works the same: the token is theirs, not the business's
 - [ ] Given the `jovi_api` role or a signed-in person, when they read or write `messaging.push_tokens` directly, then it is refused (no grant, RLS on, no policy)
 - [ ] Given a signed-in person, when they call `messaging.push_tokens_of` or `messaging.forget_push_tokens`, then it is refused (no-caller functions, `jovi_api` via `asSystem` only)
+- [ ] Given `jovi_api` with a caller's claims, when it calls `messaging.push_tokens_of` or `messaging.forget_push_tokens`, then it is refused and nothing changes
+- [ ] Given `messaging.push_tokens`, when its foreign key to `identity.users` is read, then it is `on delete restrict`; `push_tokens_of` reads through `push_tokens_user_updated` (hot query plans)
 
 ## Out of scope
 

@@ -4,7 +4,7 @@
 -- as jovi_api with no claims. Helpers catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(14);
 
 grant usage on schema extensions to jovi_api, authenticated;
 
@@ -166,6 +166,14 @@ select ok(
   'Given a person deleted their account, when the delete commits, then their push tokens are gone'
 );
 
+select ok(
+  pg_temp.save(pg_temp.dee(), pg_temp.token('dee-after')) = '42501'
+  and pg_temp.yes($$
+    select not exists (select 1 from messaging.push_tokens where user_id = pg_temp.dee())
+  $$),
+  'Given a person deleted their account, when a token is saved with their claims, then it is refused and nothing is saved'
+);
+
 select is(
   array[pg_temp.state_as('jovi_api', null,
           format('select messaging.forget_push_tokens(array[%L])', pg_temp.token('tablet'))),
@@ -200,6 +208,25 @@ select ok(
   and pg_temp.state_as('authenticated', pg_temp.ann(),
         format('select messaging.forget_push_tokens(array[%L])', pg_temp.token('phone'))) = '42501',
   'Given a signed-in person, when they call messaging.push_tokens_of or messaging.forget_push_tokens, then it is refused'
+);
+
+select ok(
+  pg_temp.state_as('jovi_api', pg_temp.ann(),
+    format('select messaging.push_tokens_of(%L)', pg_temp.ben())) = '42501'
+  and pg_temp.state_as('jovi_api', pg_temp.ann(),
+    format('select messaging.forget_push_tokens(array[%L])', pg_temp.token('phone'))) = '42501'
+  and pg_temp.tokens_of(pg_temp.ben()) = array[pg_temp.token('phone')],
+  'Given jovi_api with a caller''s claims, when it calls messaging.push_tokens_of or messaging.forget_push_tokens, then it is refused (asSystem only) and nothing changes'
+);
+
+select ok(
+  pg_temp.yes($$
+    select c.confdeltype = 'r'
+      from pg_constraint c
+     where c.conrelid = 'messaging.push_tokens'::regclass and c.contype = 'f'
+       and c.confrelid = 'identity.users'::regclass
+  $$),
+  'Given messaging.push_tokens, when its foreign key to identity.users is read, then it is on delete restrict'
 );
 
 select * from finish();

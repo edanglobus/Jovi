@@ -48,4 +48,7 @@
   only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201
   `messaging.alert_stuck_job`, from the stuck alert queue item; B73 `messaging.push_tokens_of`
   and `messaging.forget_push_tokens`, from the push sender)
+- A no-caller function that reads or deletes a person's data refuses (42501) when
+  `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
+  `jovi_api` with claims
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review

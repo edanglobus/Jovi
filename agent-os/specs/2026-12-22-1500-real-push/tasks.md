@@ -9,7 +9,7 @@ Autopilot decisions to confirm (needs-edan, not blocking): channel names and gro
 per person. Phone side, Expo receipts and offer buttons: Out of scope (new rows).
 
 - [x] 1. Save spec documentation; contract `registerPushToken`, `removePushToken`, `pushTokenSchema`, `pushChannels`, `pushChannelOf`
-- [ ] 2. Red: add both routes to `messagingRoutes`, `pnpm contract`; route tests, push adapter tests (fake `fetch`), config tests, pgTAP (table rules, functions, grants, account delete trigger)
+- [x] 2. Red: add both routes to `messagingRoutes`, `pnpm contract`; route tests, push adapter tests (fake `fetch`), config tests, pgTAP (table rules, functions, grants, account delete trigger)
 - [x] 3. Migration `20261222150000_push_tokens.sql`: table, RLS, functions, trigger
 - [x] 4. `EXPO_ACCESS_TOKEN` in `platform/config.ts` and `.env.example`
 - [x] 5. `integrations/push`: `PushDevices` port, `expo.ts`, `words.ts`, `index.ts` picks it

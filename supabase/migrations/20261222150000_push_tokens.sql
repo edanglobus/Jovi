@@ -5,7 +5,7 @@
 -- No soft delete and no audit: nothing to restore, the phone sends its token again on start.
 create table messaging.push_tokens (
   id uuid primary key default platform.uuid_v7(),
-  user_id uuid not null references identity.users (id),
+  user_id uuid not null references identity.users (id) on delete restrict,
   -- Never logged. The contract checks the shape; the length check guards a direct call.
   token text not null unique check (length(token) between 1 and 250),
   created_at timestamptz not null default now(),
@@ -20,7 +20,7 @@ alter table messaging.push_tokens enable row level security;
 revoke all on messaging.push_tokens from public, anon, authenticated, service_role;
 
 -- Saves the caller's token, or moves it to the caller (same phone, new log in), then keeps the
--- caller's 10 newest.
+-- caller's 10 newest. A deleted account is refused: its tokens are gone and stay gone.
 create function messaging.register_push_token(token text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -28,6 +28,9 @@ declare
 begin
   if caller is null then
     raise exception 'sign in first' using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (select 1 from identity.users u where u.id = caller and u.deleted_at is null) then
+    raise exception 'account deleted' using errcode = 'insufficient_privilege';
   end if;
   insert into messaging.push_tokens (user_id, token)
   values (caller, register_push_token.token)
@@ -56,19 +59,31 @@ begin
 end
 $$;
 
--- No caller: the API sends pushes as the system (db.asSystem). None for a deleted account.
+-- No caller: the API sends pushes as the system (db.asSystem); a caller's claims are refused.
+-- None for a deleted account. Plan checked in supabase/tests/hot_query_plans.sql.
 create function messaging.push_tokens_of(person uuid) returns text[]
-language sql stable security definer set search_path = '' as $$
-  select coalesce(array_agg(p.token order by p.updated_at desc, p.id desc), '{}')
-    from messaging.push_tokens p
-    join identity.users u on u.id = p.user_id and u.deleted_at is null
-   where p.user_id = push_tokens_of.person
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null then
+    raise exception 'system only' using errcode = 'insufficient_privilege';
+  end if;
+  return (
+    select coalesce(array_agg(p.token order by p.updated_at desc, p.id desc), '{}')
+      from messaging.push_tokens p
+      join identity.users u on u.id = p.user_id and u.deleted_at is null
+     where p.user_id = push_tokens_of.person);
+end
 $$;
 
--- No caller: Expo said these phones are gone (DeviceNotRegistered).
+-- No caller (asSystem only): Expo said these phones are gone (DeviceNotRegistered).
 create function messaging.forget_push_tokens(tokens text[]) returns void
-language sql security definer set search_path = '' as $$
-  delete from messaging.push_tokens p where p.token = any (forget_push_tokens.tokens)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null then
+    raise exception 'system only' using errcode = 'insufficient_privilege';
+  end if;
+  delete from messaging.push_tokens p where p.token = any (forget_push_tokens.tokens);
+end
 $$;
 
 revoke execute on function messaging.register_push_token(text),

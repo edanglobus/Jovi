@@ -97,6 +97,21 @@ newest on `pre-develop` is `20261222133000`; check again before the build commit
 - 10 tokens per person; a token moves to whoever registered it last
 - Expo receipts (the second, delayed check) are not read yet: only the send ticket's
   `DeviceNotRegistered`. A row for receipts
+- Any other ticket error, or fewer tickets than tokens, fails the push `unavailable` (after the
+  gone tokens are forgotten); the ticket's message is never kept
+
+## Risks
+
+- A known token can be moved to another signed-in person (register moves it to the last
+  caller). One phone, one person: the worst case is that the first person stops getting pushes
+  on that phone (DoS only, no data shown). Accepted; tokens are never logged or shown
+
+## Follow-up rows (added by the run's bookkeeping, listed here so they are not lost)
+
+- Phone side: register the token on log in and app start, remove on log out, create the
+  Android channels from `pushChannels`
+- Expo receipts (the delayed check)
+- Accept / Can't buttons on the offer push
 
 ## Touches
 
