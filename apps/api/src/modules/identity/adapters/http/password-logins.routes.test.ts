@@ -4,6 +4,7 @@
 // password" 8 to 11, the `email_change` confirm line, Phone rules line 3; shape.md "B37 build").
 // Lines that need the real database (sessions, audit rows, stored HMACs) are in
 // password-logins.routes.db.test.ts and supabase/tests/password_login.sql.
+// B411 lines on the email change and the shared IP cap: agent-os/specs/2026-12-22-2104-email-code-caps
 //
 // What these tests need from the build (written red first):
 // - AppDeps `loginAttempts` (the lockout store) and `reservedNamesHmacSecret`
@@ -912,6 +913,86 @@ describe("Emailed codes and phone rules (B37)", () => {
     expect(byTyped).toEqual(byPhone);
     expect(byDigits).toEqual(byPhone);
     expect(byEmail.status).toBe(200);
+  });
+});
+
+describe("Code limits per purpose (B411)", () => {
+  const FREE = "free@example.com";
+
+  it("Given 5 sign up codes went to a free address in the last hour, when Dani asks to change her login email to it, then she gets 202 and the code goes out", async () => {
+    const { person, send, askEmailChange, email } = setup();
+    const dani = await person("dani@example.com");
+    for (let i = 0; i < 5; i++) {
+      at(NOW + i * 31_000);
+      const asked = await send(
+        "POST",
+        "/auth/sign-up/codes",
+        { email: FREE },
+        { ip: `8.4.11.${i}` },
+      );
+      expect(asked.status).toBe(202);
+    }
+    at(NOW + 5 * 31_000);
+    const sentBefore = email.sent.length;
+
+    const response = await askEmailChange(dani, FREE);
+
+    expect(response.status, await response.clone().text()).toBe(202);
+    const sent = email.sent.slice(sentBefore);
+    expect(sent.map((m) => m.to)).toEqual([FREE]);
+    expect(sent[0]?.text).toMatch(/code to make this your login email is \d{6}\b/);
+  });
+
+  it("Given 5 email change codes went to one address in the last hour, when a 6th is asked, then the answer is 429 rate_limited and no email goes out", async () => {
+    const { person, askEmailChange, email } = setup();
+    const dani = await person("dani@example.com");
+    for (let i = 0; i < 5; i++) {
+      at(NOW + i * 31_000);
+      expect((await askEmailChange(dani, FREE)).status).toBe(202);
+    }
+    at(NOW + 5 * 31_000);
+    const sentBefore = email.sent.length;
+
+    const response = await askEmailChange(dani, FREE);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(email.sent).toHaveLength(sentBefore);
+  });
+
+  it("Given 20 code requests of different purposes from one IP in the last hour, when that IP asks for one more of any purpose, then the answer is 429 rate_limited", async () => {
+    const { person, send, askEmailChange, codes } = setup();
+    const dani = await person("dani@example.com");
+    // askEmailChange sends from this IP too.
+    const ip = "1.2.3.4";
+    const askSignUp = (address: string) =>
+      send("POST", "/auth/sign-up/codes", { email: address }, { ip });
+    const askReset = (name: string) => send("POST", "/auth/password-resets", { name }, { ip });
+    const askDelete = () =>
+      send("POST", "/v1/me/delete/codes", undefined, { ip, token: dani.token });
+    // 31 seconds apart, and only 4 delete codes: just the IP cap can refuse one more of any purpose.
+    const statuses = [(await askSignUp("extra@example.com")).status];
+    for (let i = 0; i < 5; i++) {
+      at(NOW + i * 31_000);
+      statuses.push((await askSignUp(`new${i}@example.com`)).status);
+      statuses.push((await askReset(`unknown${i}@example.com`)).status);
+      statuses.push((await askEmailChange(dani, `change${i}@example.com`)).status);
+      if (i < 4) statuses.push((await askDelete()).status);
+    }
+    at(NOW + 5 * 31_000);
+    const stored = codes.codes.length;
+
+    const oneMore = [
+      await askSignUp("last-new@example.com"),
+      await askReset("last-unknown@example.com"),
+      await askEmailChange(dani, "last-change@example.com"),
+      await askDelete(),
+    ];
+
+    expect(statuses).toEqual(Array(20).fill(202));
+    expect(oneMore.map((r) => r.status)).toEqual([429, 429, 429, 429]);
+    for (const refused of oneMore) expect((await errorOf(refused)).code).toBe("rate_limited");
+    expect(codes.codes).toHaveLength(stored);
   });
 });
 

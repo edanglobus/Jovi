@@ -75,3 +75,83 @@ test("given style={{ padding: 4 }} in apps/web/src, when lint runs, then it warn
   assert.equal(named.status, 0, named.out);
   assert.equal(count(named.out, INLINE), 0, named.out);
 });
+
+// The phone part of the fence (B349): classes are only scanned in packages/ui.
+const PHONE_INLINE = /StyleSheet[^\n]*@jovi\/ui|@jovi\/ui[^\n]*StyleSheet/g;
+const PHONE_CLASS = /class[^\n]*only[^\n]*packages\/ui/gi;
+const times = (out, pattern) => [...out.matchAll(pattern)].length;
+
+test("given style={{ padding: 4 }} in apps/mobile/src, when lint runs, then it warns (exit 0) and says to use StyleSheet or a @jovi/ui component; style={styles.x} does not warn", () => {
+  const inline = lint(
+    "apps/mobile/src",
+    "export const Box = () => <View style={{ padding: 4 }} />;\n",
+  );
+  const named = lint("apps/mobile/src", "export const Box = () => <View style={styles.x} />;\n");
+
+  assert.equal(inline.status, 0, inline.out);
+  assert.equal(times(inline.out, PHONE_INLINE), 1, inline.out);
+  assert.match(inline.out, /warn/i);
+  assert.equal(count(inline.out, INLINE), 0, `the web's message on the phone\n${inline.out}`);
+  assert.equal(named.status, 0, named.out);
+  assert.equal(times(named.out, PHONE_INLINE), 0, named.out);
+});
+
+test('given className="p-4" in apps/mobile/src, when lint runs, then it is an error that says classes work only in packages/ui; the same in packages/ui/src passes', () => {
+  const code = 'export const Box = () => <View className="p-4" />;\n';
+
+  const app = lint("apps/mobile/src", code);
+  const ui = lint("packages/ui/src", code);
+
+  assert.notEqual(app.status, 0, `lint should fail\n${app.out}`);
+  assert.equal(times(app.out, PHONE_CLASS), 1, app.out);
+  assert.equal(ui.status, 0, ui.out);
+});
+
+test("given apps/mobile/metro.config.js importing uniwind/metro, when lint runs, then it passes; the same import in apps/mobile/src still fails", () => {
+  // `import`, not `require`: Biome's noRestrictedImports does not look at `require`.
+  const code = `import { withUniwindConfig } from "uniwind/metro";
+
+export const config = withUniwindConfig({}, { cssEntryFile: "styles.css" });
+`;
+
+  const config = lint("apps/mobile", code, "metro.config.js");
+  const source = lint("apps/mobile/src", code, "fence.js");
+
+  assert.equal(config.status, 0, config.out);
+  assert.notEqual(source.status, 0, `lint should fail\n${source.out}`);
+  assert.equal(count(source.out, VENDOR), 1, source.out);
+});
+
+// Spec: agent-os/specs/2026-12-22-2011-phone-primitives (left from B349's review).
+const phoneImports = `import * as Haptics from "expo-haptics";
+import { useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+
+export const used = [Haptics, useSharedValue, scheduleOnRN];
+`;
+
+test("given expo-haptics, react-native-reanimated or react-native-worklets imported in apps/mobile/src or apps/web/src, when lint runs, then it fails; in packages/ui/src it passes", () => {
+  for (const path of ["apps/mobile/src", "apps/web/src"]) {
+    const { status, out } = lint(path, phoneImports, "fence.ts");
+    assert.notEqual(status, 0, `${path}: lint should fail\n${out}`);
+    assert.equal(count(out, VENDOR), 3, `${path}: ${out}`);
+  }
+
+  const ui = lint("packages/ui/src", phoneImports, "fence.ts");
+  assert.equal(ui.status, 0, ui.out);
+});
+
+test("given style={[styles.x, { padding: 4 }]} or style={() => [styles.x, { padding: 4 }]} in apps/mobile/src, when lint runs, then it warns (exit 0); style={[styles.x, styles.y]} does not warn", () => {
+  const box = (style) => `export const Box = () => <Pressable style={${style}} />;\n`;
+
+  for (const style of ["[styles.x, { padding: 4 }]", "() => [styles.x, { padding: 4 }]"]) {
+    const { status, out } = lint("apps/mobile/src", box(style));
+    assert.equal(status, 0, out);
+    assert.equal(times(out, PHONE_INLINE), 1, `${style}\n${out}`);
+    assert.match(out, /warn/i);
+  }
+
+  const named = lint("apps/mobile/src", box("[styles.x, styles.y]"));
+  assert.equal(named.status, 0, named.out);
+  assert.equal(times(named.out, PHONE_INLINE), 0, named.out);
+});

@@ -194,7 +194,7 @@ describe("Removed people on the real database (B132 review)", () => {
     await signUp(to);
     const userId = minter.minted.at(-1) ?? "";
     await db.admin`update identity.users set deleted_at = now() where id = ${userId}`;
-    // Past the 30 s resend wait, which counts every code to this address.
+    // Past the 30 s resend wait of the first sign up code.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 31_000);
 
@@ -232,7 +232,7 @@ describe("Forgot password on the real database (B132 review)", () => {
     const to = "reset@example.com";
     await signUp(to);
     const userId = minter.minted.at(-1) ?? "";
-    // Past the 30 s resend wait, which counts every code to this address.
+    // The sign up is older, as in real use. The resend wait is per purpose (B411).
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 31_000);
 

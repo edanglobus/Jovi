@@ -474,7 +474,7 @@ select results_eq(
            (select count(*)::int from auth.users where id = pg_temp.ghost()),
            pg_temp.audit_naming(pg_temp.ghost())$$,
   $$values (true, 0, 0, 0)$$,
-  'Given a listed account whose user row is not in the copy, when re-erase runs, then nothing fails and nothing changes'
+  'Given a listed account whose user row and auth login are not in the copy, when re-erase runs, then nothing fails and nothing changes'
 );
 
 select results_eq(

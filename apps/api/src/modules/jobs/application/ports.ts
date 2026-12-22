@@ -10,9 +10,11 @@ import type {
   Customer,
   CustomFields,
   Estimate,
+  EstimateDecision,
   EstimateLineInput,
   FieldDefinition,
   FreeTechs,
+  HandDecisionWay,
   Job,
   JobClose,
   JobDetail,
@@ -247,8 +249,14 @@ export interface CloseRequest {
   customerEmail?: string | undefined;
 }
 
+export interface CloseAnswer {
+  job: Job;
+  close: JobClose;
+}
+
+/** A `repeat` wrote nothing: its answer is the closed job as it is now (B407). */
 export type CloseOutcome =
-  | { outcome: "closed" | "repeat"; answer: { job: Job; close: JobClose } }
+  | { outcome: "closed" | "repeat"; answer: CloseAnswer }
   | { outcome: "not_found" | "illegal" | "reused" };
 
 export interface JobCloseRepo {
@@ -288,9 +296,7 @@ export interface CorrectRequest {
   requestHash: string;
 }
 
-export interface CorrectAnswer {
-  job: Job;
-  close: JobClose;
+export interface CorrectAnswer extends CloseAnswer {
   correctionCents: Cents;
 }
 
@@ -581,10 +587,10 @@ export type EstimateOutcome<Refusal extends string> =
   | { outcome: "done"; estimate: Estimate }
   | { outcome: Refusal | "not_found" | "job_closed" };
 
-/** Idempotent writes also answer a repeat (the first answer) or a reused key. */
-export type OnceEstimateOutcome<Refusal extends string> =
-  | EstimateOutcome<Refusal>
-  | { outcome: "idempotency_key_reused" };
+/** Idempotent writes also answer a repeat (the estimate as it is now) or a reused key. */
+export type OnceEstimateOutcome<Refusal extends string> = EstimateOutcome<
+  Refusal | "idempotency_key_reused"
+>;
 
 export type CreateEstimateRefusal = "estimate_exists" | "total_too_large";
 export type EditEstimateRefusal = "estimate_frozen" | "estimate_approved" | "total_too_large";
@@ -595,7 +601,18 @@ export type SendEstimateRefusal =
   | "no_customer_email";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
-export type EstimateDecision = "approved" | "declined";
+export type DecideByHandRefusal =
+  | "already_decided"
+  | "estimate_replaced"
+  | "no_lines"
+  | "total_changed";
+
+/** A decision marked by hand: what the customer said, how, and the total they answered to. */
+export interface HandDecision {
+  decision: EstimateDecision;
+  how: HandDecisionWay;
+  totalCents: number;
+}
 
 /** What the approve page's decision did (B333). The same decision again answers the same. */
 export type DecideEstimateOutcome =
@@ -630,6 +647,11 @@ export interface EstimatesRepo {
     userId: string,
     request: { businessId: string; estimateId: string } & OnceRequest,
   ): Promise<OnceEstimateOutcome<ReviseEstimateRefusal>>;
+  /** The caller tells what the customer said (B385); the database also checks job.view_all. */
+  decideByHand(
+    userId: string,
+    request: { businessId: string; estimateId: string } & HandDecision & OnceRequest,
+  ): Promise<OnceEstimateOutcome<DecideByHandRefusal>>;
   /** With no caller: the approve page, after the API checked the link token (B333). */
   decide(
     businessId: string,

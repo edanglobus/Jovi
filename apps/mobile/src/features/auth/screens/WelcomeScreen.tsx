@@ -1,4 +1,4 @@
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { config } from "../../../config";

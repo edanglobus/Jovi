@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 // agent-os/specs/2026-12-22-1601-restore-reerase-people,
-// agent-os/specs/2026-12-22-1806-restore-closed-businesses
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses,
+// agent-os/specs/2026-12-22-2105-restore-login-wiped
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -308,12 +309,18 @@ function listed(customerId, { personal = 0, jobs = 0 } = {}) {
   };
 }
 
-/** A listed member erase in the copy: live memberships from before the erase. */
-function listedMember(userId, { memberships = 0 } = {}) {
+/**
+ * A listed member erase in the copy: live memberships from before the erase, and what is left of a
+ * login the erase wiped (B412): personal columns (name, phone, username, auth phone) and logins. The
+ * query answers 0 for both when login_wiped is not true or a newer membership keeps the login.
+ */
+function listedMember(userId, { memberships = 0, personal = 0, logins = 0 } = {}) {
   return {
     business_id: bizA,
     user_id: userId,
     live_memberships: memberships,
+    personal_columns: personal,
+    logins,
   };
 }
 
@@ -597,7 +604,46 @@ describe("restore check: closed businesses", () => {
   });
 });
 
+describe("restore check: login wiped", () => {
+  it("Given a row with login_wiped true and a copy where the person still has a name, phone, username, email login or auth phone, when the check runs, then the erased check fails and names only ids and counts", async () => {
+    const withColumns = "00000000-0000-0000-0000-000041200001";
+    const withLogin = "00000000-0000-0000-0000-000041200002";
+    const clean = "00000000-0000-0000-0000-000041200003";
+
+    const { code, out } = await check({
+      copy: restored({
+        erased_members: [
+          listedMember(withColumns, { personal: 4 }),
+          listedMember(withLogin, { logins: 1 }),
+          listedMember(clean),
+        ],
+      }),
+    });
+
+    assert.equal(code, 1, out);
+    const line = out.split("\n").find((text) => /^fail erased: /.test(text)) ?? "";
+    assert.match(line, new RegExp(`member ${withColumns} of business ${bizA} [^;]*\\b4\\b`));
+    assert.match(line, new RegExp(`member ${withLogin} of business ${bizA} [^;]*\\b1\\b`));
+    assert.ok(!line.includes(clean), "a clean member is named");
+    // Only ids, counts and plain words: no quoted text or @, as a value would bring.
+    assert.doesNotMatch(line, /["'@]/);
+  });
+});
+
 describe("restore runbook", () => {
+  it("Given the runbook in `infra/README.md`, when it is read, then it says what login_wiped means and how to fill in a row without an answer", () => {
+    const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
+
+    const runbook = readme.split(/^## /m).find((part) => part.startsWith("Restore runbook")) ?? "";
+    const about = runbook.slice(Math.max(runbook.indexOf("login_wiped"), 0));
+
+    assert.match(runbook, /login_wiped/);
+    assert.match(about, /`t`[^.]*\blogin\b/);
+    assert.match(about, /`f`/);
+    assert.match(about, /\bfill/i);
+    assert.match(runbook, /erased_members\.csv/);
+  });
+
   it("Given the runbook in `infra/README.md`, when it is read, then it names closed_businesses.csv, says to migrate the copy first, how to keep a reopened business open, and to run the backfill once after the deploy", () => {
     const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
 

@@ -3,7 +3,7 @@
 // Design: design/mobile/new-technician-life-and-notifications/earnings-settle-up-dispute-a-line.png
 import { MAX_FIX_NOTE_CHARS } from "@jovi/shared";
 import {
-  Button,
+  LegacyButton as Button,
   ChoiceChips,
   colors,
   IconButton,

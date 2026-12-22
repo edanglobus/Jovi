@@ -1,5 +1,5 @@
 // Opens New job from Today, only for people who may create jobs (the API checks again).
-import { Button } from "@jovi/ui";
+import { LegacyButton as Button } from "@jovi/ui";
 import { router } from "expo-router";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";

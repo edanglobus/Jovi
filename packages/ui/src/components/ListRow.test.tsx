@@ -1,0 +1,78 @@
+// @vitest-environment happy-dom
+// Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
+import { describe, expect, it, vi } from "vitest";
+import { mount, press, readAloud } from "../../testing/phone";
+import { Button, ListRow } from "../index";
+
+vi.mock("../haptic", () => ({ haptic: vi.fn() }));
+
+const CHEVRON = ".lucide-chevron-right";
+
+// Text comes from a value, as with `t()`: lint refuses raw text outside a <Text>.
+const ASSIGN = "Assign";
+
+describe("@jovi/ui ListRow", () => {
+  it("Given a ListRow with onPress and no end, then the whole row is one button named by its title and line, it shows a chevron, and a press runs onPress once", () => {
+    const onPress = vi.fn();
+    const view = mount(<ListRow title="Dani" line="Free until 1:30 PM" onPress={onPress} />);
+    const row = view.one("button");
+
+    press(row);
+
+    expect(row.textContent).toBe(view.host.textContent);
+    expect(readAloud(row)).toMatch(/^Dani\b.*\bFree until 1:30 PM$/);
+    expect(row.querySelector(CHEVRON)).not.toBeNull();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  it("Given a ListRow with onPress and a Button as end, then they are two buttons, neither inside the other, and pressing one does not run the other", () => {
+    const open = vi.fn();
+    const assign = vi.fn();
+    const view = mount(
+      <ListRow
+        title="Kevin Brooks"
+        onPress={open}
+        end={
+          <Button size="sm" onPress={assign}>
+            {ASSIGN}
+          </Button>
+        }
+      />,
+    );
+    const buttons = view.all("button");
+    const [row, end] = buttons as [HTMLElement, HTMLElement];
+
+    expect(buttons.map(readAloud)).toEqual(["Kevin Brooks", "Assign"]);
+    expect(row.contains(end) || end.contains(row)).toBe(false);
+    expect(view.host.querySelector(CHEVRON)).toBeNull();
+
+    press(row);
+    expect([open.mock.calls.length, assign.mock.calls.length]).toEqual([1, 0]);
+    press(end);
+    expect([open.mock.calls.length, assign.mock.calls.length]).toEqual([1, 1]);
+    view.done();
+  });
+
+  it("Given a ListRow without onPress, then it is not a button and has no chevron", () => {
+    const view = mount(<ListRow title="Kevin Brooks" line="3:00 PM" />);
+
+    const buttons = view.host.querySelectorAll('[role="button"], button, [tabindex="0"]');
+
+    expect(view.host.textContent).toBe("Kevin Brooks3:00 PM");
+    expect(buttons).toHaveLength(0);
+    expect(view.host.querySelector(CHEVRON)).toBeNull();
+    view.done();
+  });
+
+  it("Given avatar, then the name is read once", () => {
+    const view = mount(<ListRow avatar="Dana Rosen" title="Dana Rosen" line="On the way" />);
+
+    const read = readAloud(view.host);
+
+    expect(view.host.textContent).toContain("DR");
+    expect(read.match(/Dana Rosen/g)).toHaveLength(1);
+    expect(read).not.toMatch(/\bDR\b/);
+    view.done();
+  });
+});

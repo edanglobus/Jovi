@@ -1,4 +1,4 @@
-// The money page's state (open drawer, Settle up menu) and its queries: balances, each tech's
+// The money page's state (open drawer) and its queries: balances, each tech's
 // settlements for the history, the open tech's lines a page at a time, the open settlement and
 // the open fix requests (B196) and their Accept and pay (B241).
 // Asked again on window focus and on Try again (TanStack Query); no polling.
@@ -9,7 +9,7 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useOnline } from "../../ui";
 import { mayAccept } from "../accept";
 import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
-import { type MoneyState, maySettle, moneyBusiness, moneyState } from "../money";
+import { type MoneyState, mayLookBack, maySettle, moneyBusiness, moneyState } from "../money";
 import { disputedIds } from "../questions";
 import { readEnded } from "./read-ended";
 import { useAccept } from "./use-accept";
@@ -120,14 +120,12 @@ export function useMoney(url?: MoneyUrl) {
   const online = useOnline();
   const day = useBusinessDay(businessId);
   const [selected, setSelected] = useState<Selected>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const settle = useSettle(businessId);
   // A new business starts clean, set during render so nothing of A shows while B loads.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setSelected(null);
-    setMenuOpen(false);
     settle.reset();
   }
 
@@ -153,6 +151,11 @@ export function useMoney(url?: MoneyUrl) {
   // After a 403 or 404 held balances must not show, nor anything read with them.
   const shown = state === "error" || state === "no_access" ? undefined : balances;
 
+  // Settled after all: cleared, not hidden, so new money owed doesn't bring the old failure back.
+  if (shown?.some((one) => one.techId === settle.missed && one.balanceCents === 0)) {
+    settle.clearMissed();
+  }
+
   const history = useHistory(businessId, shown);
   const techId = selected?.kind === "tech" ? selected.techId : null;
   const lines = useLines(businessId, techId);
@@ -165,10 +168,9 @@ export function useMoney(url?: MoneyUrl) {
     setSelected(null);
     settle.reset();
     accept.reset();
-    dropUrl();
+    urlDrawer.onClosed();
   };
   const settleUp = (id: string) => {
-    setMenuOpen(false);
     setSelected({ kind: "tech", techId: id });
     settle.open(id);
   };
@@ -178,12 +180,13 @@ export function useMoney(url?: MoneyUrl) {
     accept.reset();
   };
   const openQuestions = () => {
+    urlDrawer.onOpened();
     showQuestions();
     questions.onRefresh();
   };
   // Display only: the API decides who may close a week.
   const canSettle = maySettle(businesses, businessId);
-  const dropUrl = useUrlDrawer(url, {
+  const urlDrawer = useUrlDrawer(url, {
     businessId,
     // With a date zone and after this visit's own read: held data may be of before a settle-up.
     ready:
@@ -210,17 +213,21 @@ export function useMoney(url?: MoneyUrl) {
     accept,
     disputed: disputedIds(questions.asks ?? []),
     canSettle,
+    canLookBack: mayLookBack(businesses, businessId),
     // Offline (or the API unreachable) nothing can be sent. Stale too: closeSettlement settles
     // the live balance, which may differ from the held one shown.
     canSend: online && state !== "offline" && state !== "stale",
-    menuOpen,
-    onMenu: (open: boolean) => setMenuOpen(open),
     onSelectTech: (id: string) => {
+      urlDrawer.onOpened();
       settle.reset();
       setSelected({ kind: "tech", techId: id });
     },
-    onSettleUp: settleUp,
+    onSettleUp: (id: string) => {
+      urlDrawer.onOpened();
+      settleUp(id);
+    },
     onSelectSettlement: (id: string) => {
+      urlDrawer.onOpened();
       settle.reset();
       setSelected({ kind: "settlement", settlementId: id });
     },

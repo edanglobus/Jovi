@@ -13,7 +13,7 @@ WORKDIR /app
 COPY scripts/backup/code.mjs scripts/backup/db.mjs scripts/backup/download.mjs \
   scripts/backup/each.mjs \
   scripts/backup/entrypoint.sh scripts/backup/files.mjs scripts/backup/gcs.mjs \
-  scripts/backup/marks.mjs scripts/backup/names.mjs scripts/backup/
+  scripts/backup/login.mjs scripts/backup/marks.mjs scripts/backup/names.mjs scripts/backup/
 COPY scripts/db-smoke.mjs scripts/restore-check.mjs scripts/
 COPY scripts/db/supabase-stub.sql scripts/db/
 COPY scripts/restore/dump.sh scripts/restore/erased.sh scripts/restore/restore.sh scripts/restore/

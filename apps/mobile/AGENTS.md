@@ -17,7 +17,7 @@ Before writing code that touches an Expo, EAS or React Native API:
 - `src/app/`: routes only (Expo Router). `_layout.tsx` files define navigators. A route renders a
   screen from a feature, nothing more
 - `src/features/<f>/`: screens, hooks, API calls of one feature. `index.ts` is the door
-- UI from `@jovi/ui` only. Types and schemas from `@jovi/shared`
+- UI from `@jovi/ui` only, no `className` here (lint): classes work only in `packages/ui`. Types and schemas from `@jovi/shared`
 - `src/i18n/`: every word on screen, `t("key")` (`standards/global/constants-and-text.md`);
   `personName(name)` for a row with a person id and a null name ("Removed person", B283)
 - Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
@@ -38,6 +38,13 @@ npx expo-doctor              # diagnose dependency and config issues
 - Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
   one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
   file on iOS and Android and a new build
+- `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
+  first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
+  No `babel.config.js`: Expo's preset adds the worklets plugin
+- Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
+  a version change, or the first screen that loads them (none yet: B350's press uses React Native's
+  `Animated`), needs a new development build
+- Buttons: today's screens import `LegacyButton as Button`; a screen moved to v4 imports `Button`
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
 - Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the

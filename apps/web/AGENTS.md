@@ -14,7 +14,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
   committed `public/config.json` is for local `vite preview` only
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
-  the tab's token; a 401 for that token signs out; an answer that lands after the session ended is dropped as
+  the tab's token; a 401 for that token ends this tab's session only (never `endWebSession`, B394); an answer that lands after the session ended is dropped as
   `session_ended`; a step of a write outside `getApi()` (a file PUT) checks `getWebAuth().sessionRun` itself (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
@@ -22,7 +22,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
   code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
-  B118; the Vite dev server forwards that path to the API), the device id sent with each log in
+  B118; the Vite dev server forwards that path to the API). `session-owner.ts` (B396) alone says who is
+  signed in and writes the tab's session (`tab-session.ts`): each log in and end is a new run, and an
+  answer from another run is dropped. Never call `supabase.auth.signOut()` or write the session elsewhere.
+  `logOut()` ends the person of the press; a failure keeps them only if the browser may still remember
+  them (`jovi.web-session-left`). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
   (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
@@ -86,10 +90,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
   `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
   drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
-- `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
-  debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
-  (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
-  `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
+- `src/features/jobs/`: `/jobs`, every job of the business (B101, v4 B345, design/v4/jobs-table.png):
+  views (`Segmented`), search (250 ms debounce, `q` only from 2 characters, in the POST body,
+  never the URL), Filter jobs drawer (Date, Status, Technician, Payment), a chip per filter
+  (`filter-chips.ts`), the table in bands and a job drawer from the row. `searchJobsTable` orders,
+  groups and counts; `table.ts` says it in words (minutes move with `useNow`, no new ask).
+  `hooks/use-jobs-pages.ts`: 25 a page, Show older jobs adds the next page by cursor; past Last 7
+  days it drops only the filter's start (`up_to_today`, as days ahead come before earlier ones) and
+  asks page one with the rows held plus 25 (100 at most). A row's
+  button: Assign tech opens the drawer on Choose a tech, Call is a `tel:` link. `/v1/calendar`
+  (`days` 1) once for time zone and tech names.
   Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`
   (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed), with a Job
   card between them when the job has custom fields (B370, `customFieldText`); the phone is a plain
@@ -116,11 +126,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`setJobPercent`, null = Business default); a 409 or 404 closes it with a banner and reads
   `["jobs"]` again. Logic in `jobs.ts`, `detail.ts`,
   `correction.ts` (amount, "before → after", errors and calls from `features/ui/correction.ts`,
-  B241), `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
+  B241), `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks (not in the door).
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
-  drawer pick of the same filter, and words one accent chip; ×, Clear filters or a business
+  drawer pick of the same filter, and words one chip; ×, Clear all or a business
   change go to `/jobs`
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
@@ -155,11 +165,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no chips or table.
   No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
-- `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
-  a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
-  with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one
-  Idempotency-Key per confirm step, `settle.ts`), Settle up menu, and the history from one
-  `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
+- `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347): Techs owe you / You owe
+  (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
+  `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
+  history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.
+  Both are `DataTable`s with one band, cards under 900 px. A row opens the tech drawer with open
+  lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one Idempotency-Key
+  per confirm step, `settle.ts`); its Settle up button opens the same drawer on the confirm step,
+  sends nothing, and does nothing while offline or stale (`canSend`). A late answer changes only its
+  own tech's step in its own business (`use-settle.ts`); a failure with no open step is the page's
+  banner. Every query sits under
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
   questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer

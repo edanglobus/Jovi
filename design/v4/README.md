@@ -16,5 +16,7 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules, frame ids and struc
 `ux-review/` has the approved Today, Job, Close, New job and Money screens. They win over the same
 screens in `screens-ledger.png`.
 
+`tech-accounts/` has the approved screens for techs: adding a job for an owner, and techs on the web.
+
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
 runs, older folders here still show the v3 look; B355 re-exports everything with `design-sync`.

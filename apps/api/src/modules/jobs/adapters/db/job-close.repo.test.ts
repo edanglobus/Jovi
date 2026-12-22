@@ -89,13 +89,15 @@ const write: CloseWrite = {
   },
 };
 
-/** Answers each function the repo calls; `view` and `closed` are the close functions' answers. */
-function setup(answers: { claim?: unknown; view?: unknown; closed?: unknown }) {
+/** Answers each function the repo calls; `view` and `closed` are the close functions' answers,
+ * `again` the fresh read of a repeat. */
+function setup(answers: { claim?: unknown; view?: unknown; closed?: unknown; again?: unknown }) {
   return createFakeDb((text) => {
     if (text.includes("claim_idempotency_key"))
       return [{ claim: answers.claim ?? { outcome: "new" } }];
     if (text.includes("close_view")) return [{ answer: answers.view }];
     if (text.includes("close_job")) return [{ answer: answers.closed }];
+    if (text.includes("closed_job")) return [{ answer: answers.again }];
     return [{}];
   });
 }
@@ -183,19 +185,42 @@ describe("job close repo", () => {
     });
   });
 
-  it("given a key answered before, when it comes again, then the first answer comes back without reading the job", async () => {
-    const first = { job: { ...savedJob }, close: mappedClose };
-    const db = setup({ claim: { outcome: "repeat", answer: { ...first, job: jobCamel() } } });
-    const answer = await createJobCloseRepo(db, quiet).close(ANN, request, () => write);
+  // Spec: agent-os/specs/2026-12-22-2106-repeat-write-rights (B407) replaced "the first answer
+  // comes back without reading the job".
+  it("given a key answered before, when it comes again, then the job is read again as the caller and that read is the answer, not the stored one", async () => {
+    const stored = { job: { ...jobCamel(), address: "Old address" }, close: mappedClose };
+    const db = setup({
+      claim: { outcome: "repeat", answer: stored },
+      again: { outcome: "found", job: savedJob, close: savedClose },
+    });
+    let decided = false;
 
-    expect(db.calls).toHaveLength(1);
+    const answer = await createJobCloseRepo(db, quiet).close(ANN, request, () => {
+      decided = true;
+      return write;
+    });
+
     expect(answer).toEqual({ outcome: "repeat", answer: { job: jobCamel(), close: mappedClose } });
+    expect(decided).toBe(false);
+    expect(db.calls.map((call) => call.text.match(/(\w+\.\w+)\(/)?.[1])).toEqual([
+      "platform.claim_idempotency_key",
+      "jobs.closed_job",
+    ]);
+    expect(db.calls[1]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });
   });
 
   it.each([
     ["the key is reused", { claim: { outcome: "reused" } }, "reused"],
     ["the job is not found", { view: { outcome: "not_found" } }, "not_found"],
     ["the job can't close", { view: { outcome: "illegal" } }, "illegal"],
+    [
+      "the key is repeated by someone who may not see the job now",
+      {
+        claim: { outcome: "repeat", answer: { job: jobCamel(), close: mappedClose } },
+        again: { outcome: "not_found" },
+      },
+      "not_found",
+    ],
   ])(
     "given %s, when it closes, then nothing is saved and the outcome says why",
     async (_case, answers, outcome) => {

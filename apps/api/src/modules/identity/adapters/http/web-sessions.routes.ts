@@ -1,6 +1,6 @@
 // HTTP side of the remembered web session (B118, spec 2026-12-15-0135-web-stay-logged-in). Public,
-// outside /v1. The refresh token lives only in the HttpOnly `__Host-` cookie; it and the bearer
-// never go in a log line, error or answer body.
+// outside /v1. The refresh token lives only in its session's HttpOnly cookie
+// (`web-session-cookies.ts`); it and the bearer never go in a log line, error or answer body.
 import {
   endWebSession as endWebSessionRoute,
   refreshWebSession as refreshWebSessionRoute,
@@ -9,7 +9,6 @@ import {
   type WebAccess,
 } from "@jovi/shared";
 import type { Context, Hono, MiddlewareHandler } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
 import { AppError, rateLimited } from "../../../../platform/errors";
 import {
   type AppEnv,
@@ -19,7 +18,8 @@ import {
   type TokenVerifier,
 } from "../../../../platform/http";
 import { limiter, type RateLimits } from "../../../../platform/rate-limit";
-import type { CookieChange, WebSessionResult, WebSessions } from "../../application/web-sessions";
+import type { WebSessionResult, WebSessions } from "../../application/web-sessions";
+import { webSessionCookies } from "./web-session-cookies";
 
 export interface WebSessionRouteDeps {
   webSessions: WebSessions;
@@ -29,35 +29,23 @@ export interface WebSessionRouteDeps {
   rateLimits: RateLimits;
 }
 
-/** With the "host" prefix the name is `__Host-jovi_web_session`: Secure, Path=/, no Domain. */
-const COOKIE = "jovi_web_session";
 const LIMIT = { name: "web_session_per_ip", limit: 30, windowMs: 10 * 60 * 1000 };
 
 const sessionInvalid = () =>
   new AppError({ kind: "unprocessable", code: "session_invalid", message: "Log in again" });
 
-function writeCookie(c: Context<AppEnv>, change: CookieChange) {
-  const [token, maxAge] = change === "clear" ? ["", 0] : [change.token, change.maxAgeSeconds];
-  setCookie(c, COOKIE, token, {
-    prefix: "host",
-    httpOnly: true,
-    secure: true,
-    sameSite: "Strict",
-    path: "/",
-    maxAge,
-  });
-}
+type Cookies = ReturnType<typeof webSessionCookies>;
 
-/** Sets or clears the cookie as the use case says, then throws on anything but success. */
-function answer(c: Context<AppEnv>, result: WebSessionResult) {
-  if (result.cookie) writeCookie(c, result.cookie);
+/** Writes the cookies as the use case says, then throws on anything but success. */
+function answer(cookies: Cookies, result: WebSessionResult) {
+  cookies.save(result.cookies);
   if (result.kind === "failed") throw result.error;
   if (result.kind === "ended") throw sessionInvalid();
 }
 
 /** Start and refresh: the access token for memory, never the refresh token. */
-function access(c: Context<AppEnv>, result: WebSessionResult): WebAccess {
-  answer(c, result);
+function access(cookies: Cookies, result: WebSessionResult): WebAccess {
+  answer(cookies, result);
   if (result.kind !== "signed_in") throw sessionInvalid();
   return result.access;
 }
@@ -102,14 +90,17 @@ export function mountWebSessionRoutes(app: Hono<AppEnv>, deps: WebSessionRouteDe
 
   mountRoute(app, startWebSessionRoute, async ({ body, c }) => {
     const caller = await readBearer(c, deps.verifyToken);
-    return access(c, await deps.webSessions.start(caller, body.refreshToken));
+    const sent = webSessionCookies(c);
+    return access(sent, await deps.webSessions.start(caller, body.refreshToken, sent.cookies));
   });
 
   mountRoute(app, refreshWebSessionRoute, async ({ c }) => {
-    return access(c, await deps.webSessions.refresh(getCookie(c, COOKIE, "host")));
+    const sent = webSessionCookies(c);
+    return access(sent, await deps.webSessions.refresh(sent.cookies));
   });
 
-  mountRoute(app, endWebSessionRoute, async ({ c }) => {
-    answer(c, await deps.webSessions.logOut(getCookie(c, COOKIE, "host")));
+  mountRoute(app, endWebSessionRoute, async ({ body, c }) => {
+    const sent = webSessionCookies(c);
+    answer(sent, await deps.webSessions.logOut(sent.cookies, body.userId));
   });
 }

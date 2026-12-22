@@ -37,7 +37,7 @@ interface WebAuth {
   /** One person's time signed in (B390): what they left on the page goes when it ends. */
   sessionRun: SessionRun;
   liveJobs: LiveJobs;
-  /** "Stay logged in for 30 days" (B118): the API client's one refresh after a 401. */
+  /** What the API client does after a 401: one refresh when remembered (B118), else the end. */
   remembered: RememberedSession;
 }
 
@@ -93,14 +93,11 @@ export function pageFor(state: SessionState): WebPage {
   return noBusiness ? "set_up" : "use_phone_app";
 }
 
-/** Throws when a remembered session could not be ended on the server: the person stays signed in. */
-export async function logOut(): Promise<void> {
-  const { authClient, remembered, sessionStore } = getWebAuth();
-  // Remembered: end it first, outside the store, whose signOut clears the state even when the
-  // client throws. Once ended the store's own signOut only clears the (empty) tab session.
-  if (remembered.isOn()) await authClient.signOut();
-  await sessionStore.signOut();
-}
+/**
+ * The Log out button. Throws when the browser may still remember the person and the server could
+ * not end that: they stay signed in. The session store hears the end from the auth client.
+ */
+export const logOut = (): Promise<void> => getWebAuth().authClient.signOut();
 
 /** The API with no token, for the public log in and reset routes (B134). Read config each call. */
 export const publicApi = (): Pick<ApiClient, "call"> =>

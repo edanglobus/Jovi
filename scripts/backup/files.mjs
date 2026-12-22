@@ -20,15 +20,21 @@ select coalesce(json_agg(json_build_object('bucket', bucket_id, 'path', name,
   from storage.objects
  where bucket_id not in ('exports', 'imports') and name not like '%/.emptyFolderPlaceholder'`;
 
-/** Reads the file list from the database the PG* env vars point at, in a read-only transaction. */
-async function listFiles() {
+/**
+ * Reads the file list from the database the PG* env vars point at, in a read-only transaction.
+ * With row_security off, a login that may not see every row gets an error, not an empty list.
+ */
+export async function listFiles(env = process.env) {
   try {
     const { stdout } = await promisify(execFile)(
       "psql",
-      ["-qAtX", "-v", "ON_ERROR_STOP=1", "-c", "begin read only", "-c", LIST, "-c", "commit"],
-      {
-        maxBuffer: 512 * 1024 * 1024,
-      },
+      [
+        "-qAtX",
+        ...["-v", "ON_ERROR_STOP=1"],
+        ...["-c", "begin read only", "-c", "set local row_security = off"],
+        ...["-c", LIST, "-c", "commit"],
+      ],
+      { env, maxBuffer: 512 * 1024 * 1024 },
     );
     return JSON.parse(stdout);
   } catch {

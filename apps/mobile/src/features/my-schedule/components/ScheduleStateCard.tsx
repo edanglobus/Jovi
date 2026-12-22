@@ -1,6 +1,6 @@
 // Loading, empty, failed and offline (design states-today: My schedule / Empty, Loading, Error, Offline).
 // The card itself is StateCard from @jovi/ui; this file picks the schedule's words.
-import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 

@@ -6,7 +6,8 @@
 # Usage: scripts/restore/restore.sh <dump dir> <db name>
 # Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 # agent-os/specs/2026-12-22-1601-restore-reerase-people,
-# agent-os/specs/2026-12-22-1806-restore-closed-businesses
+# agent-os/specs/2026-12-22-1806-restore-closed-businesses,
+# agent-os/specs/2026-12-22-2105-restore-login-wiped
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

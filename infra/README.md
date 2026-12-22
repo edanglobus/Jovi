@@ -14,14 +14,14 @@ infra/terraform/
 
 ## What each environment gets
 
-| Piece                   | Resource                                                                   |
-| ----------------------- | -------------------------------------------------------------------------- |
-| API                     | Cloud Run `jovi-api` (us-east1, scale to zero, max instances capped)       |
-| Images                  | One shared registry `jovi-api` in the prod project (see Deploy below)      |
-| Secrets                 | Secret Manager containers; values added by a person, never in code         |
-| Database, auth, storage | Supabase project `jovi-<env>` (us-east-1), phone login settings            |
-| Backups                 | GCS bucket in us-central1 with a 30-day delete stop, five create-only jobs |
-| CI access               | Workload Identity Federation (no JSON keys), bound to env + branch         |
+| Piece                   | Resource                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| API                     | Cloud Run `jovi-api` (us-east1, scale to zero, max instances capped)         |
+| Images                  | One shared registry `jovi-api` in the prod project (see Deploy below)        |
+| Secrets                 | Secret Manager containers; values added by a person, never in code           |
+| Database, auth, storage | Supabase project `jovi-<env>` (us-east-1), phone login settings              |
+| Backups                 | GCS bucket in us-central1 with a 30-day delete stop, create-only backup jobs |
+| CI access               | Workload Identity Federation (no JSON keys), bound to env + branch           |
 
 ## Flow
 
@@ -229,6 +229,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 | `backup-files`    | 04:37              | `files/`: photos, receipts, logos, until 75 days after the mark    |
 | `backup-marks`    | 07:07              | marks the copies on the list in `marks/` (30 days)                 |
 | `backup-code`     | Sunday 05:52       | `code/` 180 days, dev's bucket only                                |
+| `backup-login`    | by hand            | stores nothing: makes the read-only login (below)                  |
 
 - `daily` and `release` are restored and checked inside the job before they are stored
 - **Cost** grows with what is downloaded from Supabase: each database backup is the whole database.
@@ -255,6 +256,41 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
   token
 - Run one by hand: `gcloud run jobs execute backup-daily --region=us-east1 --project=<project> --wait`
 
+### The backups' own login (B405)
+
+`jovi_backup` can read the whole database and has no right to write to our data (`backup-login` logs
+what it checked). Its password is made by Terraform (secret
+`backup-db-password`); nobody needs to see it. Until the switch below, the jobs log in as the owner.
+Once per environment, dev first, after the Infra apply made the job:
+
+1. Right after that apply run `backup-files` once by hand (command above): the apply also gave it a new
+   image. It must pass before you go on
+2. Make and check the login:
+   `gcloud run jobs execute backup-login --region=us-east1 --project=<project> --wait`
+3. It fails: nothing changed for the backups. Send the line that starts with `::error::backup login`:
+   `gcloud logging read 'resource.labels.job_name="backup-login"' --project=<project> --limit=20 --format='value(textPayload)'`
+4. It passes: a PR sets `read_only_login = true` in `envs/<env>.tfvars`. After its apply run `backup-daily`
+   and `backup-files` once by hand (command above)
+
+- **Undo**: set `read_only_login = false` and apply. The jobs are the owner again
+- **New password**: raise `backup.login_password_version`, apply, then run `backup-login` at once. With the
+  switch on, every backup (and so every release) fails in between
+- **Leaked password**: set a new one as above. That does not end open sessions or cron jobs, so then run
+  this in the Supabase SQL editor, and `backup-login` once more (it fails while a cron job is left):
+
+  ```sql
+  select pg_terminate_backend(pid) from pg_stat_activity where usename = 'jovi_backup';
+  -- Only its owner may remove a cron job, so become it for a moment.
+  grant jovi_backup to postgres;
+  set role jovi_backup;
+  select cron.unschedule(jobid) from cron.job where username = current_user;
+  reset role;
+  revoke jovi_backup from postgres;
+  ```
+
+- **Restored into a new project**: a backup holds no database logins. Run `backup-login` there before
+  the next backup
+
 ## Restore test (`restore-test.yml`)
 
 Monthly (1st, 06:17 UTC) the `start` job dispatches the workflow on `develop`; the `restore` job
@@ -274,7 +310,7 @@ For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A bac
 customers erased, members erased (B232), accounts deleted (B323) and businesses closed with their
 sole owner's account (B386) after it was taken; the lists inside the backup
 (`platform.erased_customers`, `identity.erased_members`, `identity.deleted_accounts`,
-`identity.closed_businesses`, ids and times only) are as old as the backup. So:
+`identity.closed_businesses`, ids, times and one yes or no) are as old as the backup. So:
 
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
@@ -299,6 +335,17 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
    delete from identity.closed_businesses where business_id = '<id>';
    alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
+
+   `login_wiped` in `erased_members.csv` (B412) says if that erase also took the person's login
+   (name, phone, username, email login, auth phone): `t` when it took the login, as it was their
+   last business; `f` when they kept it for another one. The replay follows it, not the copy. Apply
+   stops, with nothing changed, on a row the copy does not have when this is empty (an older erase
+   the export could not settle) or when the column is missing (a folder from before B412: export
+   again if the source still answers, else add `,login_wiped` to the first line and a value to each
+   row). It names the user and business ids. To fill in a row, look the person up in the newest
+   database you have: a membership in another open business, not removed at `erased_at` (turned off
+   counts too), then `f`, else `t`. Use a plain text editor (a spreadsheet changes the times),
+   then run apply again
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
    to `manifest.json` (without a member or account in it, a table with fewer rows than the

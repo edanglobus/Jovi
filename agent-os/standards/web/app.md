@@ -35,6 +35,12 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   token lives only in the API's HttpOnly `__Host-` cookie (`/auth/web-session/*` on the web's own
   origin) and the access token only in memory; the box shows only with `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on`. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
   only `features/auth/supabase-auth-client.ts` imports supabase-js
+- **One session owner** (B394, B396): only `features/auth/session-owner.ts` says who is signed in and
+  writes the tab's session. A call that can answer late carries the run it was asked in, and its
+  answer is dropped once that run is over. The API keeps one cookie per session (the name holds the
+  session id), so a late `Set-Cookie` never touches the next person's
+- **`sessionStorage` flag** `jovi.web-session-left` ("1", no id, no secret): this browser may still
+  remember a session. While it is up a log out that fails keeps the person signed in to try again
 - **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
@@ -43,7 +49,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   (`device-storage.ts`, `device-id.ts`), sent with each log in (B262). No secret, no personal
   data, never logged. Sessions, tokens and drafts never go to `localStorage`
 - **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
-  client, so it carries the session) tells a page a job changed; the page only asks the API
+  client, so it carries the session) tells a page its board changed; the page only asks the API
   again (TanStack `invalidateQueries`), never reads the row. Never publish a table with personal
   columns (Realtime sends whole rows, ADR 0011): publish a signal table like
   `jobs.board_changes` (business id + time, bumped by a trigger), with RLS deciding who gets it.

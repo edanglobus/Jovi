@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 import {
   createEstimate as createEstimateRoute,
+  decideEstimateByHand as decideEstimateByHandRoute,
   editEstimate as editEstimateRoute,
   getEstimate as getEstimateRoute,
   getJobEstimate as getJobEstimateRoute,
@@ -15,6 +16,7 @@ import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import { requestHash } from "../../../../platform/idempotency";
 import type {
   createEstimate,
+  decideEstimateByHand,
   editEstimate,
   getEstimate,
   getJobEstimate,
@@ -29,6 +31,7 @@ export interface EstimateRouteDeps {
   editEstimate: ReturnType<typeof editEstimate>;
   sendEstimate: ReturnType<typeof sendEstimate>;
   reviseEstimate: ReturnType<typeof reviseEstimate>;
+  decideEstimateByHand: ReturnType<typeof decideEstimateByHand>;
 }
 
 const unprocessable = (code: string, message: string) =>
@@ -41,10 +44,17 @@ const refusals: Record<string, () => AppError> = {
   estimate_exists: () =>
     conflict("estimate_exists", "This job already has an estimate. Open it instead"),
   estimate_frozen: () =>
-    conflict("estimate_frozen", "Once sent, this estimate can't be changed. Make a new version"),
+    conflict("estimate_frozen", "Only a draft can be changed or sent. This estimate isn't one"),
   estimate_draft: () => conflict("estimate_draft", "This estimate is a draft: edit it instead"),
-  estimate_approved: () => conflict("estimate_approved", "The customer approved it already"),
+  estimate_approved: () =>
+    conflict("estimate_approved", "A version of this estimate is approved already"),
   not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
+  already_decided: () =>
+    conflict("already_decided", "This estimate, or another version of it, was decided already"),
+  estimate_replaced: () =>
+    conflict("estimate_replaced", "A newer version took its place: decide that one"),
+  total_changed: () =>
+    conflict("total_changed", "The total changed. Check it with the customer and try again"),
   idempotency_key_reused: () =>
     conflict(
       "idempotency_key_reused",
@@ -52,7 +62,7 @@ const refusals: Record<string, () => AppError> = {
     ),
   total_too_large: () =>
     unprocessable("total_too_large", "The total with tax is above the highest job price"),
-  no_lines: () => unprocessable("no_lines", "Add a line before sending"),
+  no_lines: () => unprocessable("no_lines", "Add a line first"),
   no_customer_email: () =>
     unprocessable("no_customer_email", "Add the customer's email before sending"),
 };
@@ -116,6 +126,20 @@ export function mountEstimateRoutes(app: Hono<AppEnv>, deps: EstimateRouteDeps) 
       caller.userId,
       { businessId: body.businessId, estimateId: params.estimateId },
       { key: idempotencyKey, requestHash: requestHash(reviseEstimateRoute.id, { params, body }) },
+    );
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, decideEstimateByHandRoute, async ({ caller, params, body, idempotencyKey }) => {
+    assertCan(caller, body.businessId, "job.view_all");
+    const result = await deps.decideEstimateByHand(
+      caller.userId,
+      { ...body, estimateId: params.estimateId },
+      {
+        key: idempotencyKey,
+        requestHash: requestHash(decideEstimateByHandRoute.id, { params, body }),
+      },
     );
     if (result.ok) return { estimate: result.value };
     throw refused(result.error);

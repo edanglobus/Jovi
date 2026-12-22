@@ -26,26 +26,33 @@ const sessionEnded: ApiResult<never> = {
 export function getApi(): ApiClient {
   if (!api) {
     const { sessionStore, sessionRun, remembered } = getWebAuth();
-    const client = createWebApi({
-      baseUrl: getConfig().EXPO_PUBLIC_API_URL,
-      getAccessToken: async () => {
-        const run = sessionRun.current();
-        const token = await sessionStore.accessToken();
-        return sessionRun.current() === run ? token : null;
-      },
-      onUnauthorized: (sentToken) => {
-        if (!remembered.isOn()) void sessionStore.signOutIfToken(sentToken);
-      },
-    });
+    const baseUrl = getConfig().EXPO_PUBLIC_API_URL;
     const call: ApiClient["call"] = async (route, input) => {
       const run = sessionRun.current();
       const isOver = () => sessionRun.current() !== run;
+      let refusedToken: string | null = null;
+      // One per call, so a 401 is known by the token that this call sent.
+      const client = createWebApi({
+        baseUrl,
+        getAccessToken: async () => {
+          const token = await sessionStore.accessToken();
+          return isOver() ? null : token;
+        },
+        onUnauthorized: (sentToken) => {
+          refusedToken = sentToken;
+        },
+      });
       const send = async () => {
         const answer = await client.call(route, input);
         return isOver() ? sessionEnded : answer;
       };
       const first = await send();
-      if (first.ok || first.status !== 401 || isOver() || !remembered.isOn()) return first;
+      if (first.ok || first.status !== 401 || isOver()) return first;
+      if (!remembered.isOn()) {
+        // After `send`: the call that ended the session still answers its 401.
+        remembered.endAfter401(refusedToken);
+        return first;
+      }
       const renewed = await remembered.renewAfter401();
       if (isOver()) return sessionEnded;
       return renewed ? send() : first;

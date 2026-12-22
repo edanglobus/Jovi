@@ -1,6 +1,5 @@
-// The jobs table's page state (filters, search text, page, open job) and its two queries: the
-// search, asked again on each change, and the calendar day, read once for time zone and techs.
-import { codeOf, type JobSearch } from "@jovi/shared";
+// The jobs table's page state (filters, search text, open job) and its queries: the table by pages
+// (use-jobs-pages.ts) and the calendar day, read once for time zone and techs.
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useBusinesses, useUserId } from "../../auth";
@@ -9,12 +8,11 @@ import {
   jobsDrillHref,
   useBusinessDay,
   useDebouncedSearch,
-  useOnline,
   viewAllBusiness,
 } from "../../ui";
-import { jobTypesQuery, readJobs } from "../api";
+import { jobTypesQuery } from "../api";
 import { drillChip } from "../drill";
-import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
+import { type JobFilters, NO_FILTERS } from "../jobs";
 import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
 import { useClosePhoto } from "./use-close-photo";
@@ -22,6 +20,7 @@ import { useCorrection } from "./use-correction";
 import { useEditJob } from "./use-edit-job";
 import { useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
+import { useJobsPages } from "./use-jobs-pages";
 import { useResend } from "./use-resend";
 
 /** The chip of a This month drill (B266): its words, from the page's techs and job types. */
@@ -74,17 +73,16 @@ function useAskedDrill(
 export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void = () => undefined) {
   const businesses = useBusinesses();
   const businessId = viewAllBusiness(businesses);
-  const online = useOnline();
   const day = useBusinessDay(businessId);
   const { timeZone, techs } = day;
   const [filters, setFilters] = useState<JobFilters>(NO_FILTERS);
   const [search, setSearch] = useState("");
-  // The cursor of each page asked so far; page one has none. Any change goes back to page one.
-  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+  // Set once older jobs were asked for past Last 7 days: how many rows page one then brings.
+  const [firstLimit, setFirstLimit] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Page one also closes the open row: it may not be on the new page.
   const toPageOne = useCallback(() => {
-    setCursors([undefined]);
+    setFirstLimit(null);
     setSelectedId(null);
   }, []);
   const { asked: q, setAsked } = useDebouncedSearch(search, toPageOne);
@@ -98,51 +96,23 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     toPageOne();
   }
   const askedDrill = useAskedDrill(businessId, drill, onDropDrill, toPageOne);
-  const cursor = cursors.at(-1);
-  const body =
-    businessId === null || timeZone === null
-      ? null
-      : searchBody({
-          businessId,
-          filters,
-          q,
-          cursor,
-          now: new Date(),
-          timeZone,
-          drill: askedDrill,
-        });
   const drillName = useDrillChip(businessId, askedDrill, techs);
-
-  const query = useQuery({
-    queryKey: ["jobs", "search", body],
-    queryFn: () => readJobs(body as NonNullable<typeof body>),
-    enabled: body !== null,
-    staleTime: 0,
-    // The held page stays while the next one loads, but never another business's rows.
-    // Customer addresses leave memory with the page (gcTime 0).
-    placeholderData: (previous, previousQuery) =>
-      (previousQuery?.queryKey[2] as JobSearch | null | undefined)?.businessId === businessId
-        ? previous
-        : undefined,
-    gcTime: 0,
+  const list = useJobsPages({
+    businessId,
+    day,
+    filters,
+    q,
+    drill: askedDrill,
+    firstLimit,
+    // Last 7 days has no more pages: drop only its start and keep the open job.
+    onPastDate: (limit) => {
+      setFilters((all) => ({ ...all, date: "up_to_today" }));
+      setFirstLimit(limit);
+    },
   });
 
-  const state: JobsPageState =
-    businessId === null
-      ? "no_access"
-      : jobsState(
-          {
-            isPending: query.isPending,
-            hasData: query.data !== undefined,
-            isEmpty: query.data !== undefined && query.data.items.length === 0,
-            errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
-            online,
-          },
-          day.zone,
-        );
-
   const detail = useJobDetail(businessId, selectedId);
-  const selected = query.data?.items.find((job) => job.id === selectedId);
+  const selected = list.page?.items.find((job) => job.id === selectedId);
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);
@@ -157,7 +127,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
   const resend = useResend(businessId, selectedId);
-  const choose = useChooseTech(businessId, selectedId);
+  const choose = useChooseTech(businessId, selected?.id ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.
   const canCancel = actions.includes("job.cancel");
   const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
@@ -177,15 +147,16 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     toPageOne();
   };
   return {
-    page: query.data,
-    state,
+    page: list.page,
+    shownDate: list.shownDate,
+    state: list.state,
+    older: list.older,
     // Rows show only once the zone is known; the fallback is never used to show a date.
     timeZone: timeZone ?? "UTC",
     techs,
     filters,
     search,
     drillChip: drillName,
-    pageNumber: cursors.length,
     selectedId,
     detail,
     correction,
@@ -210,19 +181,11 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     onDropDrill,
     onSelect: setSelectedId,
     onCloseJob: () => setSelectedId(null),
-    onBack: () => {
-      setSelectedId(null);
-      setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all));
+    /** Assign tech in a row: today's job drawer, on its Choose a tech list. */
+    onAssign: (jobId: string) => {
+      setSelectedId(jobId);
+      choose.onOpenFor(jobId);
     },
-    onAhead: () => {
-      const nextCursor = query.data?.nextCursor;
-      if (!nextCursor) return;
-      setSelectedId(null);
-      setCursors((all) => [...all, nextCursor]);
-    },
-    onRetry: () => {
-      if (day.zone === "failed") day.retry();
-      else void query.refetch();
-    },
+    onRetry: list.retry,
   };
 }

@@ -1,10 +1,16 @@
 // Postgres side of EstimatesRepo: jobs.create_estimate, job_estimate, estimate, edit_estimate,
-// send_estimate, revise_estimate and decide_estimate (migration 20261222140000), with the
-// Idempotency-Key claimed in the write's own transaction.
-import { type Estimate, estimateSchema, estimateStatuses } from "@jovi/shared";
+// send_estimate, revise_estimate (migration 20261222140000), decide_estimate and
+// decide_estimate_by_hand (20261223000000), with the Idempotency-Key claimed in the write's own
+// transaction.
+import {
+  type Estimate,
+  estimateDecidedHow,
+  estimateDecisions,
+  estimateStatuses,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
+import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import type {
   DecideEstimateOutcome,
   EditEstimateRefusal,
@@ -43,6 +49,8 @@ const estimateRow = z
     sent_at: utcTime.nullable(),
     valid_until: utcTime.nullable(),
     decided_at: utcTime.nullable(),
+    decided_how: z.enum(estimateDecidedHow).nullable(),
+    decided_by: z.uuid().nullable(),
   })
   .transform(
     (e): Estimate => ({
@@ -70,11 +78,13 @@ const estimateRow = z
       sentAt: e.sent_at,
       validUntil: e.valid_until,
       decidedAt: e.decided_at,
+      decidedHow: e.decided_how,
+      decidedBy: e.decided_by,
     }),
   );
 
 /** What the write functions answer when they saved: the outcome names the write. */
-const saved = new Set(["created", "edited", "sent", "revised"]);
+const saved = new Set(["created", "edited", "sent", "revised", "decided"]);
 const writeOutcome = z.object({ outcome: z.string() });
 const writeAnswer = z.object({ estimate: estimateRow });
 
@@ -83,12 +93,17 @@ const readAnswer = z.union([
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
+const foundEstimate = (answer: unknown) => {
+  const read = readAnswer.parse(answer);
+  return read.outcome === "found" ? read.estimate : null;
+};
+
 const decideAnswer = z.discriminatedUnion("outcome", [
   z
     .object({
       outcome: z.literal("decided"),
       estimate_id: z.uuid(),
-      decision: z.enum(["approved", "declined"]),
+      decision: z.enum(estimateDecisions),
       decided_at: utcTime,
     })
     .transform(
@@ -111,8 +126,8 @@ const decideAnswer = z.discriminatedUnion("outcome", [
   }),
 ]);
 
-/** A stored answer is already in the API's shape. */
-const storedAnswer = z.object({ estimate: estimateSchema });
+/** What a repeat needs of the first answer. */
+const storedAnswer = z.object({ estimate: z.object({ id: z.uuid() }) });
 
 /** The changes in the database's snake case; keys the person left out stay out. */
 const changesJson = (changes: EstimateChanges) =>
@@ -129,13 +144,6 @@ const changesJson = (changes: EstimateChanges) =>
     ...(changes.note !== undefined && { note: changes.note }),
   });
 
-/** Thrown inside the transaction to roll it back, the key claim too. */
-class Refused extends Error {
-  constructor(readonly outcome: string) {
-    super(outcome);
-  }
-}
-
 /** Runs one write function; a refusal throws, so nothing it did (or the key) is kept. */
 async function write(query: Query, sql: string, params: unknown[]) {
   const [row] = await query<{ answer: unknown }>(sql, params);
@@ -144,8 +152,14 @@ async function write(query: Query, sql: string, params: unknown[]) {
   return writeAnswer.parse(row?.answer).estimate;
 }
 
-const isRefusedByDb = (error: unknown) =>
-  typeof error === "object" && error !== null && "code" in error && error.code === "42501";
+/** The estimate as the caller may see it now. */
+async function readById(query: Query, businessId: string, estimateId: string) {
+  const [row] = await query<{ answer: unknown }>("select jobs.estimate($1, $2) as answer", [
+    businessId,
+    estimateId,
+  ]);
+  return foundEstimate(row?.answer);
+}
 
 async function once<R extends string>(
   db: Db,
@@ -154,35 +168,24 @@ async function once<R extends string>(
   sql: string,
   params: unknown[],
 ): Promise<OnceEstimateOutcome<R>> {
-  try {
-    const done = await db.asCaller(userId, async (query) => {
-      let claimed = false;
-      try {
-        return await onceOnly(query, scope, async () => {
-          claimed = true;
-          return { estimate: await write(query, sql, params) };
-        });
-      } catch (error) {
-        // The key claim refuses (42501) only a caller who is not a member now, e.g. removed
-        // after their token was issued: that is not_found, like every other estimate call.
-        if (!claimed && isRefusedByDb(error)) throw new Refused("not_found");
-        throw error;
-      }
-    });
-    if (done.outcome === "reused") return { outcome: "idempotency_key_reused" };
-    if (done.outcome === "first") return { outcome: "done", estimate: done.value.estimate };
-    return { outcome: "done", estimate: storedAnswer.parse(done.answer).estimate };
-  } catch (error) {
-    if (error instanceof Refused) return { outcome: error.outcome as R };
-    throw error;
-  }
+  const done = await onceAsCaller<{ estimate: Estimate }, R>(db, userId, scope, {
+    work: async (query) => ({ estimate: await write(query, sql, params) }),
+    readAgain: async (query, stored) => {
+      const { id } = storedAnswer.parse(stored).estimate;
+      const estimate = await readById(query, scope.businessId, id);
+      if (!estimate) throw new Refused("not_found");
+      return { estimate };
+    },
+  });
+  return done.ok
+    ? { outcome: "done", estimate: done.value.value.estimate }
+    : { outcome: done.error };
 }
 
 export function createEstimatesRepo(db: Db): EstimatesRepo {
   const read = async (userId: string, sql: string, params: unknown[]) => {
     const [row] = await db.asCaller(userId, (query) => query<{ answer: unknown }>(sql, params));
-    const answer = readAnswer.parse(row?.answer);
-    return answer.outcome === "found" ? answer.estimate : null;
+    return foundEstimate(row?.answer);
   };
   return {
     create: (userId, { businessId, jobId, changes, key, requestHash }) =>
@@ -197,7 +200,7 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
     forJob: (userId, businessId, jobId) =>
       read(userId, "select jobs.job_estimate($1, $2) as answer", [businessId, jobId]),
     byId: (userId, businessId, estimateId) =>
-      read(userId, "select jobs.estimate($1, $2) as answer", [businessId, estimateId]),
+      db.asCaller(userId, (query) => readById(query, businessId, estimateId)),
     edit: async (userId, { businessId, estimateId, changes }) => {
       try {
         const estimate = await db.asCaller(userId, (query) =>
@@ -210,7 +213,7 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
         return { outcome: "done", estimate };
       } catch (error) {
         if (error instanceof Refused) {
-          return { outcome: error.outcome } as EstimateOutcome<EditEstimateRefusal>;
+          return { outcome: error.code } as EstimateOutcome<EditEstimateRefusal>;
         }
         throw error;
       }
@@ -230,6 +233,17 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
         { businessId, key, requestHash },
         "select jobs.revise_estimate($1, $2) as answer",
         [businessId, estimateId],
+      ),
+    decideByHand: (
+      userId,
+      { businessId, estimateId, decision, how, totalCents, key, requestHash },
+    ) =>
+      once(
+        db,
+        userId,
+        { businessId, key, requestHash },
+        "select jobs.decide_estimate_by_hand($1, $2, $3, $4, $5) as answer",
+        [businessId, estimateId, decision, how, totalCents],
       ),
     decide: async (businessId, estimateId, decision) => {
       const [row] = await db.asSystem((query) =>

@@ -2,7 +2,7 @@
 // states-today and states-search-and-filters). The screen picks the words; this draws them.
 import { StyleSheet, Text, View } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
-import { Button, type ButtonVariant } from "./Button";
+import { LegacyButton as Button, type LegacyButtonVariant } from "./LegacyButton";
 
 export type StateCardTone = "neutral" | "danger" | "warning";
 
@@ -11,7 +11,7 @@ export interface StateCardProps {
   title: string;
   /** No body (loading): the title shows muted. */
   body?: string | null;
-  action?: { label: string; onPress: () => void; variant?: ButtonVariant } | null;
+  action?: { label: string; onPress: () => void; variant?: LegacyButtonVariant } | null;
   /** Inside a scroll under other content: no full-height layout. */
   inline?: boolean;
 }

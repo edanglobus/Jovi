@@ -1,5 +1,5 @@
 // A full-screen message with a way back to Today (no header on these screens).
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

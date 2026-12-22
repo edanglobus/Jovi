@@ -4,7 +4,7 @@
 // offline shows the Job status Offline card (design technician-state-coverage) and the next step
 // from its status (B94). A job the owner canceled shows the canceled view (B244).
 import { activeJobStatuses, callUrl } from "@jovi/shared";
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";

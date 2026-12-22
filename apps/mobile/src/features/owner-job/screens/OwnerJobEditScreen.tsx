@@ -2,7 +2,16 @@
 // length. The job type card opens the Job type sheet (B311, design 252:9008). What shows and what
 // is sent is decided in ../edit-job.ts; the save in ../hooks/use-edit-job.ts.
 import { businessClock } from "@jovi/shared";
-import { Button, colors, Dialog, Icon, radius, StateCard, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  colors,
+  Dialog,
+  Icon,
+  radius,
+  StateCard,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
