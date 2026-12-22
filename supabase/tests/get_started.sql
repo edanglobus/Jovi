@@ -13,7 +13,7 @@
 -- a day ago; what is done later through doors or plain writes leaves audit rows now.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(30);
 
 grant usage on schema extensions to jovi_api;
 
@@ -212,6 +212,13 @@ create temp table pack as select '[
 grant select on pack to jovi_api;
 select pg_temp.as_caller(pg_temp.id('101'));
 select identity.create_business(pg_temp.id('a01'), 'Fresh Locks', 'America/New_York', 35::smallint);
+-- Signup a minute ago: the pack load below (its own request) is then later than created_at, so
+-- only its trade_pack skip keeps the step not done. One transaction has one now().
+select pg_temp.as_owner();
+set local session_replication_role = replica;
+update identity.businesses set created_at = now() - interval '1 minute' where id = pg_temp.id('a01');
+set local session_replication_role = origin;
+select pg_temp.as_caller(pg_temp.id('101'));
 select jobs.load_trade_pack(pg_temp.id('a01'), 'locksmith', (select job_types from pack));
 select pg_temp.as_owner();
 
@@ -269,6 +276,35 @@ select results_eq(
            (pg_temp.want(false, true, false, false, false, false)),
            (pg_temp.want(false, true, false, false, false, false))$$,
   'Given the owner made an invite, when they read get started, then `invite_tech` is done, also after the invite expired, was used or was replaced'
+);
+
+-- a13: a tech joins by invite; a disabled tech rejoins at a new percent. a14: a tech member, no invite.
+select pg_temp.old_business(n) from unnest(array['13', '14']) n;
+select pg_temp.person('213', 'Nia');
+select pg_temp.member('13', '313', 'technician');
+set local session_replication_role = replica;
+update identity.memberships set active = false
+ where business_id = pg_temp.id('a13') and user_id = pg_temp.id('313');
+set local session_replication_role = origin;
+create temp table joins as
+  select pg_temp.invite('13', '+15553291301', now() + interval '1 day') as fresh,
+         pg_temp.invite('13', '+15553291302', now() + interval '1 day') as back;
+update identity.invites set tech_percent = 40 where id = (select back from joins);
+select pg_temp.call_as(who, format('select identity.join_invite(%L::bytea)', i.token_hash))
+  from (values ('213', (select fresh from joins)), ('313', (select back from joins))) v(who, invite)
+  join identity.invites i on i.id = v.invite;
+select pg_temp.member('14', '214', 'technician');
+select results_eq(
+  $$select (select tech_percent from identity.memberships
+             where business_id = pg_temp.id('a13') and user_id = pg_temp.id('313') and active),
+           pg_temp.step(pg_temp.read('113', 'a13'), 'job_types_and_split')$$,
+  $$values (40::smallint, false)$$,
+  'Given a tech joins by invite or a disabled tech rejoins at a new percent, when the owner reads get started, then `job_types_and_split` is not done (a join is not a split save)'
+);
+select is(
+  pg_temp.read('114', 'a14'),
+  pg_temp.want(false, true, false, false, false, false),
+  'Given a tech is a member and no invite was ever made, when the owner reads get started, then `invite_tech` is done'
 );
 
 -- Jobs: a0b one job canceled, a0c one job deleted.

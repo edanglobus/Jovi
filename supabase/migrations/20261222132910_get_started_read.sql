@@ -29,7 +29,8 @@ $$;
 
 -- job_types_saved: after signup a job type was added, edited, archived or got a percent. The
 -- trade pack load (an insert with trade_pack) is part of signup, even as its own request.
--- create_job: a job was ever made. close_job: a job is or was done (a later change keeps it).
+-- create_job: a job was ever made. close_job: a job is done. done is final (jobs.is_legal_move)
+-- and jobs are only soft deleted, so a done job stays counted.
 create function jobs.get_started_signals(business uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -45,11 +46,7 @@ language sql stable security definer set search_path = '' as $$
       exists (select 1 from jobs.jobs j where j.business_id = get_started_signals.business),
     'close_job',
       exists (select 1 from jobs.jobs j
-               where j.business_id = get_started_signals.business and j.status = 'done')
-      or exists (select 1 from audit.log l
-                  where l.business_id = get_started_signals.business
-                    and l.table_name = 'jobs.jobs'
-                    and l.after ->> 'status' = 'done'))
+               where j.business_id = get_started_signals.business and j.status = 'done'))
 $$;
 
 -- settle_up: a settlement was ever closed.
@@ -124,6 +121,7 @@ begin
   end if;
   insert into analytics.get_started (business_id, hidden_at, hidden_by)
   values (hide_get_started.business, now(), auth.uid())
+  -- Nothing soft deletes or unhides a row, so a kept row is always a live hide.
   on conflict (business_id) do nothing;
   return analytics.get_started(hide_get_started.business);
 end

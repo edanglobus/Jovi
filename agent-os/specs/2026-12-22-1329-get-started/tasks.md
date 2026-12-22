@@ -12,4 +12,4 @@ show again after Hide, "checked" without a save, Hide per person.
 - [x] 3. Migration: `analytics.get_started` table, RLS, audit trigger and columns
 - [x] 4. Migration: the 3 signal doors, `analytics.get_started`, `analytics.hide_get_started`
 - [x] 5. Analytics module: port methods, Postgres adapter, use cases, routes mounted
-- [ ] 6. `pnpm verify` green, reviews, retro, PR ready
+- [x] 6. `pnpm verify` green, reviews, retro, PR ready

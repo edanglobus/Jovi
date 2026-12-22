@@ -33,7 +33,7 @@ tests and runs `pnpm contract`.
 | `job_types_and_split` | after signup someone saved a job type (add, edit, archive, its tech percent) or a split (business default or a tech's percent): an `audit.log` row later than the business's `created_at` |
 | `invite_tech`         | an invite was ever made (open, used, expired or replaced), or a tech is or was a member                                                                                                   |
 | `create_job`          | a job was ever created (canceled or deleted ones count)                                                                                                                                   |
-| `close_job`           | a job was ever closed as done (status `done`, a later change or delete keeps it counted)                                                                                                  |
+| `close_job`           | a job was ever closed as done (status `done` is final and jobs are only soft deleted, so it stays counted)                                                                                |
 | `settle_up`           | a settlement was ever closed (`ledger.settlements`)                                                                                                                                       |
 
 "Ever" on purpose: a done step never goes back to not done (deleting the only job keeps
@@ -53,6 +53,9 @@ tests and runs `pnpm contract`.
   `analytics.hide_get_started(business_id)` inserts it; hiding again keeps the first `hidden_at`
   and writes no audit row. No row means not hidden
 - **Steps come from data, never stored**: nothing is ticked or cached; each GET reads them
+- **Audit probes**: `job_types_and_split` reads `audit.log` by `(business_id, occurred_at)`
+  (the existing index), fine for one owner read. Revisit (a narrower index or a stored flag)
+  before B330 calls it on every home load; no new index now
 - **Who**: `business.manage` (the owner today). A tech or dispatcher gets 403
 - **Migrations**: `20261222132900_get_started.sql` (table) and `20261222132910_get_started_read.sql`
   (doors and functions). Open PRs had no migration on 2026-12-22 (checked #617-#622); newest on
