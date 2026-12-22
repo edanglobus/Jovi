@@ -45,9 +45,11 @@ Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`)
   One Primary per view. Figma: Button set 287:448, states card 312:2473
 - **Tables (web)**: white card, radius 12, header row 44 on `gray/50` with 12/500 labels, rows 64
   with two lines (title + gray detail), checkbox column, avatar initials, right-aligned money,
-  hairline row lines, hover `gray/50`, selected `gray/100`, footer "Page 1 of N" + Previous/Next
+  hairline row lines, hover `gray/50`, selected `gray/100`. Active filters show as a
+  row of Filter chips (component 321:2513: white pill, 1 px line, label + x) under the toolbar,
+  led by "Showing N of M jobs" and ended by a blue "Clear all", footer "Page 1 of N" + Previous/Next
 - **Phone**: large title, inset grouped lists (radius 16), one hero card for the next job,
-  floating white tab bar (Today, Jobs, Money, Me) plus a round New job button, sticky white action
+  floating white tab bar (active tab sits on a soft blue `brand/50` pill, blue icon and label) (Today, Jobs, Money, Me) plus a round New job button, sticky white action
   bar for the main action, sheets with a grabber and Cancel on the left
 - **Icons**: Lucide (`lucide-react`, `lucide-react-native`), 20 px in web controls, 22-24 on
   the phone, 2 px stroke, behind one `Icon` component with a name map
