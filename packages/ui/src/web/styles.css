@@ -9,4 +9,4 @@
 /* Only the door's own files make classes: no scan of the app (its words would make junk
    classes), and Vite skips node_modules, where the workspace link lives. */
 @source "./";
-@source not "./**/*.test.ts";
+@source not "./**/*.test.{ts,tsx}";

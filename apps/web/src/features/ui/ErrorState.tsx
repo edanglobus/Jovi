@@ -1,6 +1,6 @@
+import { Icon } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { Button } from "./Button";
-import { Icon } from "./Icon";
 import { iconTile, text } from "./styles";
 
 /**
@@ -47,7 +47,7 @@ export function ErrorState({
           borderRadius: "var(--radius-md)",
         }}
       >
-        <Icon name="alert" size={28} />
+        <Icon name="warning" size={28} />
       </div>
       <h2 style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>
         {title ?? t("ui.error.title")}

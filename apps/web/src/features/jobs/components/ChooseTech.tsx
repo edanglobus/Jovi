@@ -115,7 +115,7 @@ export function TechBusyCheck({ choose }: { choose: ChooseTechView }) {
   const words = busyText(picked, list.free);
   const buttons = busyButtons();
   return (
-    <Dialog title={words.title} onClose={choose.onPickAnother} icon={<Icon name="alert" />}>
+    <Dialog title={words.title} onClose={choose.onPickAnother} icon={<Icon name="warning" />}>
       <p style={{ ...text("body"), ...muted, margin: 0 }}>{words.body}</p>
       <Button onPress={choose.onPickAnother}>{buttons.main}</Button>
       <button

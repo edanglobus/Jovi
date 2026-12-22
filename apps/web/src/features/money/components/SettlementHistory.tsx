@@ -80,7 +80,7 @@ export function SettlementHistory({
                   {row.amount}
                 </span>
                 <span style={{ display: "flex", color: "var(--color-ink-muted)" }}>
-                  <Icon name="chevron-right" size={16} />
+                  <Icon name="chevron-forward" size={16} />
                 </span>
               </button>
             </li>
