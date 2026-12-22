@@ -2,7 +2,8 @@
 // sent copy is frozen; a fix is a new version with the same number. Paid is marked by hand: no
 // card is charged and the ledger never changes here. A sent invoice is
 // emailed to the customer as a PDF.
-// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
+// 2026-12-23-0002-undo-invoice-paid
 import { z } from "zod";
 import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
 import { businessAddressSchema } from "./identity";
@@ -51,7 +52,10 @@ export const invoiceSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
-  paidAt: z.iso.datetime().nullable().describe("When a person marked it paid"),
+  paidAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("When a person marked it paid; null again after undoInvoicePaid"),
   paymentMethod: z.enum(paymentMethods).nullable(),
 });
 export type Invoice = z.infer<typeof invoiceSchema>;
@@ -258,6 +262,31 @@ export const payInvoice = defineRoute({
   ],
 });
 
+// Not in invoiceRoutes until the API serves it.
+// Spec: agent-os/specs/2026-12-23-0002-undo-invoice-paid
+export const undoInvoicePaid = defineRoute({
+  id: "undoInvoicePaid",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/undo-paid",
+  tag: "documents",
+  summary:
+    "Undo a paid mark made by mistake: the invoice is sent (unpaid) again and can be revised or marked paid again. Saves who and when; the paid mark stays in the audit log. Emails nobody, and changes no split, balance or job amount",
+  // The owner's right to fix money after the fact; a tech may mark paid but not undo it.
+  access: "job.change_amount_after_close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness,
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [
+    notFound,
+    {
+      status: 409,
+      code: "invoice_not_paid",
+      when: "This version is not paid: a draft, unpaid, replaced, or undone already",
+    },
+  ],
+});
+
 /** How long a link to an invoice's PDF works. Short: the file holds the customer's address. */
 export const INVOICE_PDF_LINK_SECONDS = 60;
 
@@ -278,6 +307,11 @@ export const resendInvoice = defineRoute({
     notFoundOrErased,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: resend that one" },
+    {
+      status: 409,
+      code: "sent_as_paid",
+      when: "It went out marked paid and that was undone (undoInvoicePaid): its PDF still says paid. Make a new version",
+    },
     tooManyEmails,
   ],
 });
