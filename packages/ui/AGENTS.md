@@ -106,6 +106,8 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                     |
 | `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                           |
 
+- `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
+  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 
 ## Icons (B340)

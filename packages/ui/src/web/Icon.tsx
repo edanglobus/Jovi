@@ -14,6 +14,7 @@ import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import List from "lucide-react/icons/list";
+import Menu from "lucide-react/icons/menu";
 import Minus from "lucide-react/icons/minus";
 import Plus from "lucide-react/icons/plus";
 import Search from "lucide-react/icons/search";
@@ -58,6 +59,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   undo: Undo2,
   more: Ellipsis,
   briefcase: Briefcase,
+  menu: Menu,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */
