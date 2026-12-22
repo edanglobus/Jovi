@@ -49,7 +49,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   (`device-storage.ts`, `device-id.ts`), sent with each log in (B262). No secret, no personal
   data, never logged. Sessions, tokens and drafts never go to `localStorage`
 - **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
-  client, so it carries the session) tells a page a job changed; the page only asks the API
+  client, so it carries the session) tells a page its board changed; the page only asks the API
   again (TanStack `invalidateQueries`), never reads the row. Never publish a table with personal
   columns (Realtime sends whole rows, ADR 0011): publish a signal table like
   `jobs.board_changes` (business id + time, bumped by a trigger), with RLS deciding who gets it.
