@@ -26,8 +26,9 @@ Row B337 of the UI shift v4 (umbrella spec `2026-12-22-0100-ui-shift-v4`, ADR 00
    - `pnpm perf:web`: builds nothing itself; reads `apps/web/dist` (after
      `pnpm --filter @jovi/web build`) for bundle size, serves it on localhost, loads `/login`
      in Chromium 5 times for LCP, takes the screenshots. Chromium only from
-     `PLAYWRIGHT_CHROMIUM_PATH` (never `playwright install`), through `playwright-core` pinned to
-     the repo's Playwright (1.66.0), a root devDependency
+     `PLAYWRIGHT_CHROMIUM_PATH` (never `playwright install`), through the repo's pinned Playwright
+     (1.66.0), borrowed from `packages/ui` (a root `playwright-core` devDependency made pnpm
+     10.28 rewrite unrelated lockfile lines, so the build dropped it)
    - Fixed throttle, the Lighthouse mobile preset: 390x844, 4x CPU slowdown, 150 ms RTT,
      1.6 Mbps down, 750 kbps up, cache off, a fresh context per load
    - `--save` writes `scripts/perf/baseline.json`; `pnpm perf:compare <run.json>` checks a new
