@@ -1,0 +1,137 @@
+// The estimate's API calls through the web's typed client. A failure throws its error code; a read
+// the API refuses answers null, so what was held stops showing at once.
+import {
+  type ApiResult,
+  type CallInput,
+  createEstimate,
+  decideEstimateByHand,
+  type Estimate,
+  type EstimateFormBody,
+  editEstimate,
+  getCustomer,
+  getEstimate,
+  getJobDetail,
+  getJobEstimate,
+  type JobDetail,
+  reviseEstimate,
+  sendEstimate,
+  valueOrThrow,
+} from "@jovi/shared";
+import { getApi } from "../../api";
+import type { HeldEstimate } from "./estimates";
+
+const isRefused = <T>(answer: ApiResult<T>, codes = ["not_found", "forbidden"]): boolean =>
+  !answer.ok && codes.includes(answer.error.code);
+
+/** The job the estimate is for; null when it is gone or not theirs. */
+async function readJob(businessId: string, jobId: string): Promise<JobDetail | null> {
+  const answer = await getApi().call(getJobDetail, { params: { jobId }, query: { businessId } });
+  return isRefused(answer) ? null : valueOrThrow(answer).job;
+}
+
+/** The newest version, and the one a draft fixes: that one may be approved meanwhile. */
+async function readEstimate(businessId: string, jobId: string): Promise<HeldEstimate | null> {
+  const query = { businessId };
+  const answer = await getApi().call(getJobEstimate, { params: { jobId }, query });
+  if (isRefused(answer, ["not_found"])) return { newest: null, previous: null };
+  if (isRefused(answer)) return null;
+  const newest = valueOrThrow(answer).estimate;
+  if (newest.status !== "draft" || newest.previousVersionId === null) {
+    return { newest, previous: null };
+  }
+  const params = { estimateId: newest.previousVersionId };
+  const { estimate } = valueOrThrow(await getApi().call(getEstimate, { params, query }));
+  return { newest, previous: estimate };
+}
+
+const readEmail = async (businessId: string, customerId: string): Promise<string | null> =>
+  valueOrThrow(await getApi().call(getCustomer, { params: { customerId }, query: { businessId } }))
+    .customer.email;
+
+// Contact and note leave memory with the page or drawer.
+const NOT_KEPT = { staleTime: 0, gcTime: 0 } as const;
+
+export const jobQuery = (businessId: string, jobId: string) => ({
+  queryKey: ["jobs", "estimate-job", businessId, jobId] as const,
+  queryFn: () => readJob(businessId, jobId),
+  ...NOT_KEPT,
+});
+
+/** The page and the drawer's card read the same one. */
+export const estimateQuery = (businessId: string, jobId: string) => ({
+  queryKey: ["jobs", "estimate", businessId, jobId] as const,
+  queryFn: () => readEstimate(businessId, jobId),
+  ...NOT_KEPT,
+});
+
+export const emailQuery = (businessId: string, customerId: string) => ({
+  queryKey: ["jobs", "estimate-email", businessId, customerId] as const,
+  queryFn: () => readEmail(businessId, customerId),
+  retry: false,
+  ...NOT_KEPT,
+});
+
+export const createDraft = async (
+  businessId: string,
+  jobId: string,
+  body: EstimateFormBody,
+  idempotencyKey: string,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(createEstimate, {
+      params: { jobId },
+      body: { businessId, ...body },
+      idempotencyKey,
+    }),
+  ).estimate;
+
+export const editDraft = async (
+  businessId: string,
+  estimateId: string,
+  body: EstimateFormBody,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(editEstimate, { params: { estimateId }, body: { businessId, ...body } }),
+  ).estimate;
+
+export const markSent = async (
+  businessId: string,
+  estimateId: string,
+  idempotencyKey: string,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(sendEstimate, {
+      params: { estimateId },
+      body: { businessId },
+      idempotencyKey,
+    }),
+  ).estimate;
+
+export const newVersion = async (
+  businessId: string,
+  estimateId: string,
+  idempotencyKey: string,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(reviseEstimate, {
+      params: { estimateId },
+      body: { businessId },
+      idempotencyKey,
+    }),
+  ).estimate;
+
+export type HandDecision = Omit<CallInput<typeof decideEstimateByHand>["body"], "businessId">;
+
+export const decideByHand = async (
+  businessId: string,
+  estimateId: string,
+  decision: HandDecision,
+  idempotencyKey: string,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(decideEstimateByHand, {
+      params: { estimateId },
+      body: { businessId, ...decision },
+      idempotencyKey,
+    }),
+  ).estimate;
