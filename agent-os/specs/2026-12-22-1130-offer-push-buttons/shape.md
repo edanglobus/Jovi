@@ -50,9 +50,12 @@ Yes, the payload changes. `integrations/push/expo.ts`:
   to). Only ids, as today; no new text
 
 `PushMessage` and messaging's `PushPort` get `businessId`; `pushAll` takes it from the saved
-notification, `pushSaved` from the event. No route, contract route, table or migration changes.
+notification, `pushSaved` from the event. No contract route, table or migration changes. The accept
+and decline routes change in one way: a tech disabled or removed since their token was made got 403
+(the database refuses, 42501) and now gets the 404 the contract lists (`notMemberIsNotFound`).
 `@jovi/shared` (`contract/messaging.ts`) gets the names both sides use: `offerPushCategory`
-(`"job_offer"`) and `offerPushActions` (`accept`, `decline`).
+(`"job_offer"`) and `offerPushActions` (`accept`, `decline`); `auth/session.ts` gets
+`onPersonLeaves`, moved out of B359's `followSignedInRun`.
 
 ## Phone
 
@@ -83,9 +86,11 @@ not cleared (B389).
 `/offer/[jobId]`, and `useOffer` takes it and calls the same `accept` or `pass` as the buttons on
 screen, without reading the offer first (fewer steps, and the API's own "Job taken" shows). The
 answer is **never** a route param: a link like `jovi://offer/...` must not be able to accept a job.
-`afterAccept` gets a null job type then, so the job screen loads its own data.
+`afterAccept` gets a null job type then, so the job screen loads its own data. A held press is
+dropped when the session ends or the person changes, so it never goes out as someone else.
 
-**Wiring**: one hook in the root layout, because a press can arrive signed out.
+**Wiring**: one hook in the root layout, because a press can arrive signed out. It opens the offer
+once `index` has sent the person to Today, else that redirect would replace the offer.
 
 ## What the person sees (existing screens and words only)
 
@@ -115,7 +120,8 @@ again (`job.accept`). Nothing logs the ids, the text or the token; at most the e
 
 ## Touches
 
-`apps/api/src/integrations/push`, `apps/api/src/modules/messaging`,
+`apps/api/src/integrations/push`, `apps/api/src/modules/messaging`, `apps/api/src/modules/dispatch`,
+`packages/shared/src/auth`,
 `packages/shared/src/contract/messaging.ts`, `packages/shared/src/index.ts`,
 `apps/mobile/src/features/notifications`, `apps/mobile/src/features/tech-job`,
 `apps/mobile/src/app/_layout.tsx`, `apps/mobile/src/i18n/en.ts`, `apps/mobile/AGENTS.md`. No tables.

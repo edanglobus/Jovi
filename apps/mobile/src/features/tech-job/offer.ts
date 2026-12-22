@@ -169,7 +169,7 @@ export function offerRows(notifications: readonly Notification[]): OfferRow[] {
 
 export interface AcceptStep {
   outcome: AcceptOutcome;
-  /** What the job screen shows at once: the answer holds the job and who to call. */
+  /** What the job screen shows at once. Null: it loads its own data. */
   work: JobWork | null;
   /** "job": replace the offer screen with the job screen. */
   open: "job" | null;
@@ -177,10 +177,12 @@ export interface AcceptStep {
 
 export function afterAccept(
   result: ApiResult<{ job: Job; customer: JobContact }>,
-  jobType: OfferView["jobType"],
+  /** Null: accepted from the push, so the offer was not read (B361). */
+  jobType: OfferView["jobType"] | null,
 ): AcceptStep {
   const outcome = acceptOutcome(result);
   if (!result.ok) return { outcome, work: null, open: null };
+  if (jobType === null) return { outcome, work: null, open: "job" };
   // The accept answer has no email: null until the work view is read (B133).
   const customer = { ...result.value.customer, email: null };
   return { outcome, work: { ...result.value, customer, jobType }, open: "job" };

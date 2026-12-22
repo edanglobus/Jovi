@@ -1,0 +1,381 @@
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361): a press waits in memory, the
+// offer screen takes it and sends the same Accept or Pass as its own buttons. Plain TS with the
+// real API client over a fake fetch; `router` stands in for expo-router.
+import {
+  type AuthSession,
+  acceptOffer,
+  createApiClient,
+  createSessionStore,
+  onPersonLeaves,
+  unconfiguredAuthClient,
+} from "@jovi/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorMessage, t } from "../../i18n";
+import { offlineText } from "./offer";
+import { jobRoute } from "./routes";
+
+// Loaded per test, so each test fails on its own while the module is missing.
+const load = () => import("./offer-press");
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const TOKEN = "ann-access-token";
+const API = "https://api.jovi.invalid";
+
+const won = {
+  job: {
+    id: JOB,
+    businessId: BUSINESS,
+    customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+    jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+    status: "accepted",
+    techId: ANN,
+    address: "412 7th Ave, Brooklyn",
+    scheduledAt: null,
+    urgent: true,
+    quotedPriceCents: null,
+    leadSource: null,
+    notes: null,
+    customFields: {},
+    createdAt: "2026-12-14T03:00:00.000Z",
+    number: 1001,
+    stuck: false,
+    durationMinutes: 60,
+  },
+  customer: { name: "Maria", phone: "+15551112222" },
+};
+
+type Answer = { status: number; body?: unknown } | Error;
+const refused = (status: number, code: string, message = "No"): Answer => ({
+  status,
+  body: { error: { code, message } },
+});
+const noNetwork = new TypeError("Network request failed");
+
+/** The offer screen of one job after a push button press, or opened with no press. */
+async function openOffer({
+  press,
+  answer,
+  screenBehind = true,
+}: {
+  press: "accept" | "decline" | null;
+  answer: Answer;
+  screenBehind?: boolean;
+}) {
+  const { createPressHold, offerFlow } = await load();
+  const requests: { url: string; body: unknown; token: string | null }[] = [];
+  let next = answer;
+  const session = createSessionStore({
+    ...unconfiguredAuthClient,
+    getSession: async () => ({ accessToken: TOKEN, userId: ANN }),
+  });
+  await session.start();
+  const api = createApiClient({
+    baseUrl: API,
+    fetch: async (url, init) => {
+      requests.push({
+        url,
+        body: JSON.parse(init.body ?? "null"),
+        token: init.headers.get("authorization"),
+      });
+      const now = next;
+      if (now instanceof Error) throw now;
+      return { ok: now.status < 400, status: now.status, json: async () => now.body };
+    },
+    getAccessToken: () => session.accessToken(),
+    onUnauthorized: (token) => {
+      void session.signOutIfToken(token);
+    },
+    newId: () => "0193b6a0-7c00-7000-8000-0000000000ee",
+  });
+  const hold = createPressHold();
+  if (press !== null) hold.put({ businessId: BUSINESS, jobId: JOB, answer: press });
+  const router = { canGoBack: vi.fn(() => screenBehind), back: vi.fn(), replace: vi.fn() };
+  const reread = vi.fn();
+  /** One mount of the screen; the hold lives as long as the app. */
+  const mount = () =>
+    offerFlow({
+      businessId: BUSINESS,
+      jobId: JOB,
+      hold,
+      call: api.call,
+      router,
+      reread,
+      saveWork: vi.fn(),
+    });
+  return {
+    flow: mount(),
+    mount,
+    requests,
+    router,
+    reread,
+    session,
+    answerNext: (later: Answer) => {
+      next = later;
+    },
+  };
+}
+
+const acceptUrl = `${API}/v1/jobs/${JOB}/accept`;
+const declineUrl = `${API}/v1/jobs/${JOB}/decline`;
+const body = { businessId: BUSINESS };
+
+/** The screen draws again, is left and opened again: a sent press must not go out twice. */
+async function showAgain(offer: Awaited<ReturnType<typeof openOffer>>) {
+  await offer.flow.sendPress();
+  await offer.mount().sendPress();
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Accept", () => {
+  it("Given an open offer, when the tech presses Accept, then `acceptOffer` is called once with the push's job and business, and the job screen opens", async () => {
+    expect(acceptOffer.response.schema.safeParse(won).success).toBe(true);
+    const offer = await openOffer({ press: "accept", answer: { status: 200, body: won } });
+
+    const outcome = await offer.flow.sendPress();
+    await showAgain(offer);
+
+    expect(outcome).toEqual({ kind: "accepted" });
+    // One request in all: the offer is not read first.
+    expect(offer.requests).toEqual([{ url: acceptUrl, body, token: `Bearer ${TOKEN}` }]);
+    expect(offer.router.replace.mock.calls).toEqual([[jobRoute(BUSINESS, JOB)]]);
+  });
+
+  it('Given someone else was first (409 `job_taken`), when the tech presses Accept, then "Job taken" shows and no job screen opens', async () => {
+    const offer = await openOffer({ press: "accept", answer: refused(409, "job_taken") });
+
+    const outcome = await offer.flow.sendPress();
+
+    expect(outcome).toEqual({ kind: "taken" });
+    expect(t("techJob.taken")).toBe("Job taken");
+    expect(offer.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('Given the job was canceled or the offer declined (404), when the tech presses Accept, then "This offer is no longer open" shows', async () => {
+    const offer = await openOffer({ press: "accept", answer: refused(404, "not_found") });
+
+    const outcome = await offer.flow.sendPress();
+
+    expect(outcome).toEqual({ kind: "gone" });
+    expect(t("techJob.gone")).toBe("This offer is no longer open");
+    expect(offer.router.replace).not.toHaveBeenCalled();
+  });
+
+  it("Given no network, when the tech presses Accept, then the no-connection words show, and nothing is sent later when the network is back", async () => {
+    const offer = await openOffer({ press: "accept", answer: noNetwork });
+
+    const outcome = await offer.flow.sendPress();
+    offer.answerNext({ status: 200, body: won });
+    await showAgain(offer);
+
+    expect(offlineText(outcome)).toBe("techJob.acceptOffline");
+    expect(offer.requests).toHaveLength(1);
+    expect(offer.router.replace).not.toHaveBeenCalled();
+  });
+
+  it("Given any other failure, when the tech presses Accept, then the offer shows with the error text and both buttons, and no retry goes out by itself", async () => {
+    const offer = await openOffer({
+      press: "accept",
+      answer: refused(500, "some_new_code", "Something broke"),
+    });
+
+    const outcome = await offer.flow.sendPress();
+    await showAgain(offer);
+    const afterPress = offer.requests.length;
+    // Both buttons still work, by hand.
+    await offer.flow.accept(null);
+    await offer.flow.pass();
+
+    // "failed" keeps the offer card up, with this text over Pass and Accept job.
+    expect(outcome).toEqual({
+      kind: "failed",
+      error: { code: "some_new_code", message: "Something broke" },
+    });
+    expect(errorMessage({ code: "some_new_code", message: "Something broke" })).toBe(
+      "Something broke",
+    );
+    expect(afterPress).toBe(1);
+    expect(offer.requests.map((one) => one.url)).toEqual([acceptUrl, acceptUrl, declineUrl]);
+    expect(offer.router.replace).not.toHaveBeenCalled();
+    expect(offer.router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("Can't", () => {
+  it("Given an open offer, when the tech presses Can't, then `declineOffer` is called once, the offers list is read again and the person goes back, or to Today when there is no screen behind", async () => {
+    const behind = await openOffer({ press: "decline", answer: { status: 204 } });
+    const alone = await openOffer({
+      press: "decline",
+      answer: { status: 204 },
+      screenBehind: false,
+    });
+
+    for (const offer of [behind, alone]) {
+      await offer.flow.sendPress();
+      await showAgain(offer);
+    }
+
+    for (const offer of [behind, alone]) {
+      expect(offer.requests).toEqual([{ url: declineUrl, body, token: `Bearer ${TOKEN}` }]);
+      expect(offer.reread).toHaveBeenCalledTimes(1);
+    }
+    expect(behind.router.back).toHaveBeenCalledTimes(1);
+    expect(behind.router.replace).not.toHaveBeenCalled();
+    expect(alone.router.back).not.toHaveBeenCalled();
+    expect(alone.router.replace.mock.calls).toEqual([["/today"]]);
+  });
+
+  it.each([
+    [409, "offer_answered"],
+    [404, "not_found"],
+  ])(
+    "Given the offer was already answered, taken or canceled (409 `offer_answered` or 404), when the tech presses Can't, then it ends the same way with no error (%i %s)",
+    async (status, code) => {
+      const offer = await openOffer({ press: "decline", answer: refused(status, code) });
+
+      const outcome = await offer.flow.sendPress();
+
+      expect(outcome).toEqual({ kind: "done" });
+      expect(offer.reread).toHaveBeenCalledTimes(1);
+      expect(offer.router.back).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("Given no network, when the tech presses Can't, then the no-connection words show and nothing is sent later", async () => {
+    const offer = await openOffer({ press: "decline", answer: noNetwork });
+
+    const outcome = await offer.flow.sendPress();
+    offer.answerNext({ status: 204 });
+    await showAgain(offer);
+
+    expect(offlineText(outcome)).toBe("techJob.offline");
+    expect(offer.requests).toHaveLength(1);
+    expect(offer.router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("Who and when", () => {
+  it("Given a link or route to `/offer/[jobId]` with any extra params, when it opens, then no answer is sent", async () => {
+    const offer = await openOffer({ press: null, answer: { status: 200, body: won } });
+
+    const outcome = await offer.flow.sendPress();
+
+    expect(outcome).toBeNull();
+    expect(offer.requests).toEqual([]);
+    // The route reads these two params only, so an extra one can't reach the screen.
+    const route = readSource("app/offer/[jobId].tsx");
+    expect(route).toContain("const { jobId, businessId } = useLocalSearchParams");
+    expect(route.match(/useLocalSearchParams<([^>]*)>/)?.[1]).toBe(
+      "{ jobId: string; businessId: string }",
+    );
+    expect(readSource("features/tech-job/hooks/use-offer.ts")).not.toContain("SearchParams");
+    expect(readSource("features/tech-job/screens/OfferScreen.tsx")).not.toContain("SearchParams");
+  });
+});
+
+describe("While a press is sent", () => {
+  it.each([
+    ["on its way", true, null, true],
+    ["accepted", true, { kind: "accepted" }, true],
+    ["no network", true, { kind: "accept_offline" }, false],
+    ["no network on Can't", true, { kind: "offline" }, false],
+    ["another failure", true, { kind: "failed", error: { code: "x", message: "x" } }, false],
+    ["no press", false, null, false],
+  ] as const)(
+    "Given a press (%s), when the screen draws, then it shows the offer only when the person must answer again",
+    async (_, fromPress, answer, decides) => {
+      const { pressDecides } = await load();
+
+      expect(pressDecides(fromPress, answer)).toBe(decides);
+    },
+  );
+});
+
+describe("Permissions", () => {
+  it("Given a press held for one person, when the session ends or another person signs in, then it is never sent", async () => {
+    const { createPressHold } = await load();
+    const ann = { accessToken: TOKEN, userId: ANN };
+    const dan = { accessToken: "d1", userId: "0193b6a0-7c00-7000-8000-0000000000a3" };
+    for (const next of [null, dan]) {
+      let change: (session: AuthSession | null) => void = () => undefined;
+      const session = createSessionStore({
+        ...unconfiguredAuthClient,
+        getSession: async () => ann,
+        onSessionChange: (listener) => {
+          change = listener;
+          return () => undefined;
+        },
+      });
+      const hold = createPressHold();
+      onPersonLeaves(session, hold.clear);
+      await session.start();
+      hold.put({ businessId: BUSINESS, jobId: JOB, answer: "accept" });
+
+      change({ ...ann, accessToken: "ann-token-2" });
+      const afterRefresh = hold.has(BUSINESS, JOB);
+      change(next);
+
+      expect(afterRefresh).toBe(true);
+      expect(hold.take(BUSINESS, JOB)).toBeNull();
+    }
+  });
+
+  it('Given a tech who was disabled or removed, when they press Accept, then the API answers 404 and "This offer is no longer open" shows', async () => {
+    // The API's 404 is tested in dispatch.routes.test.ts ("accept from the offer push").
+    const offer = await openOffer({ press: "accept", answer: refused(404, "not_found") });
+
+    const outcome = await offer.flow.sendPress();
+    await showAgain(offer);
+
+    expect(outcome).toEqual({ kind: "gone" });
+    expect(t("techJob.gone")).toBe("This offer is no longer open");
+    expect(offer.requests).toHaveLength(1);
+  });
+
+  it("Given a 401, when a press is sent, then the person is signed out and the press is not sent again", async () => {
+    const offer = await openOffer({ press: "accept", answer: refused(401, "not_signed_in") });
+
+    await offer.flow.sendPress();
+    await vi.waitFor(() => expect(offer.session.state()).toEqual({ status: "signed_out" }));
+    offer.answerNext({ status: 200, body: won });
+    await showAgain(offer);
+
+    expect(offer.requests).toHaveLength(1);
+    expect(offer.router.replace).not.toHaveBeenCalled();
+  });
+
+  it("Given a press, when it is handled or fails, then no id, push text or token is logged", async () => {
+    const said: string[] = [];
+    for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        said.push(...args.map((arg) => (arg instanceof Error ? arg.message : String(arg))));
+      });
+    }
+    const secrets = [JOB, BUSINESS, ANN, TOKEN, "Maria", "412 7th Ave"];
+    const answers: Answer[] = [
+      { status: 200, body: won },
+      new TypeError(`failed ${secrets.join(" ")}`),
+      refused(500, "internal_error", secrets.join(" ")),
+    ];
+
+    for (const answer of answers) {
+      const offer = await openOffer({ press: "accept", answer });
+      await offer.flow.sendPress();
+      expect(offer.requests).toHaveLength(1);
+    }
+
+    for (const secret of secrets) expect(said.join("\n")).not.toContain(secret);
+  });
+});
+
+// The app has no @types/node (React Native types only), so type just the fs call we use.
+function readSource(path: string): string {
+  const fs = (
+    globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+  ).process.getBuiltinModule("node:fs") as { readFileSync(path: URL, encoding: "utf8"): string };
+  return fs.readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+}
