@@ -71,6 +71,46 @@ describe("Android channels", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361)
+describe("Offer push buttons", () => {
+  it('Given a signed-in person, when sign-up runs, then the category `job_offer` is set with "Accept" then "Can\'t", both opening the app and both asking to unlock', async () => {
+    const { createPushSignUp } = await load();
+    const deps = setUp();
+    const pushSignUp = createPushSignUp(deps);
+
+    await pushSignUp.channels();
+    await pushSignUp.signUp();
+
+    expect(deps.device.buttons).toEqual([
+      {
+        category: "job_offer",
+        buttons: [
+          { id: "accept", label: "Accept", opensApp: true, needsUnlock: true },
+          { id: "decline", label: "Can't", opensApp: true, needsUnlock: true },
+        ],
+      },
+    ]);
+  });
+
+  it("Given setting the buttons fails, when sign-up runs, then the token is still saved and only the error's name is logged", async () => {
+    const { createPushSignUp } = await load();
+    const warn = vi.spyOn(console, "warn").mockImplementation(never);
+    const deps = setUp(
+      fakePushDevice({ buttonsFail: new TypeError("no category module for job_offer") }),
+    );
+    const pushSignUp = createPushSignUp(deps);
+
+    await expect(pushSignUp.channels()).resolves.toBeUndefined();
+    await pushSignUp.signUp();
+
+    expect(deps.device.calls).toContain("setButtons:job_offer");
+    expect(deps.device.channels).toHaveLength(Object.keys(pushChannels).length);
+    expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+    expect(warn.mock.calls).toEqual([[expect.any(String), "TypeError"]]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("no category module");
+  });
+});
+
 describe("Save the token", () => {
   it("Given a signed-in person and the phone allows notifications, when the tabs open (app start or right after log in), then the phone's Expo token is saved once with registerPushToken", async () => {
     const { createPushSignUp } = await load();

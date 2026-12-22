@@ -856,6 +856,9 @@ export const en = {
   "insights.dayBar": "{day}: {amount}",
   "insights.byJobType": "Earnings by job type",
   "notifications.title": "Notifications",
+  // The two buttons on the job offer push (B361, F2's words)
+  "notifications.offerAccept": "Accept",
+  "notifications.offerCant": "Can't",
   "notifications.settingsTitle": "Notification settings",
   "notifications.back": "Back",
   "notifications.unread": "{count} unread",

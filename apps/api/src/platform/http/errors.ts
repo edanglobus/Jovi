@@ -40,6 +40,12 @@ function toBody(error: AppError, requestId: string): ApiError {
   };
 }
 
+/** Code only: a cause's message may hold database words or personal data. */
+const causeCode = (cause: unknown) =>
+  cause instanceof Error && "code" in cause && typeof cause.code === "string"
+    ? { causeCode: cause.code }
+    : {};
+
 /** One place where errors become HTTP responses, logs and error-tracker events. */
 export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv> {
   return (thrown, c: Context<AppEnv>) => {
@@ -53,6 +59,7 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
         code: error.code,
         route,
         ...(error.limit ? { limit: error.limit } : {}),
+        ...causeCode(error.cause),
       });
     } else if (error.reported) {
       // Logged as an error where it happened; one constant line here so every 5xx leaves a trace.

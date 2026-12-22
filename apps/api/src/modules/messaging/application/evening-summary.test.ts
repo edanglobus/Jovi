@@ -158,6 +158,7 @@ describe("evening summary handler", () => {
     expect(pushed).toEqual([
       {
         userId: OLIVE,
+        businessId: BUSINESS,
         notificationId: OLIVE_ROW,
         category: "evening_summary",
         jobId: null,

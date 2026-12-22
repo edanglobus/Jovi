@@ -100,3 +100,57 @@ test("web-menu keys: Enter opens on the first item, arrows move, Escape closes a
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Open job" })).toBeFocused();
 });
+
+// Web/Button "Variants" draws each variant in sm, md and xl, so its "Default" buttons come in
+// threes: the first of each three is that variant's sm.
+const VARIANTS = ["primary", "secondary", "tertiary", "destructive"] as const;
+const restingButton = (page: Page, variant: (typeof VARIANTS)[number]) =>
+  page.getByRole("button", { name: "Default", exact: true }).nth(VARIANTS.indexOf(variant) * 3);
+
+test("web-button keys: given reduced motion, then a pressed button does not scale or animate and still shows its pressed fill", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "web-button--variants");
+  const fills = {
+    primary: "rgb(241, 239, 234)", // bg/selected
+    secondary: "rgb(241, 239, 234)",
+    tertiary: "rgb(245, 248, 255)", // bg/brand-subtle
+  };
+
+  for (const variant of ["primary", "secondary", "tertiary"] as const) {
+    const button = restingButton(page, variant);
+    await button.focus();
+    // Holding Space presses without a mouse, so the fill cannot come from hover.
+    await page.keyboard.down("Space");
+    const look = await button.evaluate((node) => {
+      const { scale, transitionProperty, backgroundColor } = getComputedStyle(node);
+      return { pressed: node.matches(":active"), scale, transitionProperty, backgroundColor };
+    });
+    await page.keyboard.up("Space");
+
+    expect(look.pressed, variant).toBe(true);
+    expect(["none", "1"], variant).toContain(look.scale);
+    expect(look.transitionProperty, variant).toBe("none");
+    expect(look.backgroundColor, variant).toBe(fills[variant]);
+  }
+});
+
+test("web-button keys: given Tab to a primary button, then it has the 4 px focus/ring around its ink border; given a mouse click, then no ring", async ({
+  page,
+}) => {
+  const ring = /rgba\(21, 94, 239, 0\.2\d*\) 0px 0px 0px 4px/;
+  await open(page, "web-button--variants");
+  const button = restingButton(page, "primary");
+
+  await button.click();
+  await expect(button).toBeFocused();
+  await expect(button).not.toHaveCSS("box-shadow", ring);
+
+  // A fresh page: the browser remembers whether the last focus came from a mouse.
+  await open(page, "web-button--variants");
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS("box-shadow", ring);
+  await expect(button).toHaveCSS("border-top-color", "rgb(14, 27, 43)"); // text/primary
+});

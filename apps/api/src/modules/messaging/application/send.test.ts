@@ -191,6 +191,20 @@ describe("offer push text", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361): the offer routes need both ids.
+describe("offer push ids", () => {
+  it("Given an offer sent to two techs, when the pushes go out, then each carries the job's business and its own tech's id", async () => {
+    const { messaging, pushed } = setup();
+
+    await messaging.notifyOffers(event);
+
+    expect(pushed).toMatchObject([
+      { userId: ANN, businessId: BUSINESS, jobId: JOB, category: "job_offer" },
+      { userId: DAN, businessId: BUSINESS, jobId: JOB, category: "job_offer" },
+    ]);
+  });
+});
+
 // Spec: agent-os/specs/2026-12-15-0724-offer-alert-cron
 const NOTE = "0193b6a0-7c00-7000-8000-0000000000f1";
 const saved = (payload: Record<string, unknown>) => ({
@@ -247,7 +261,14 @@ describe("NotificationSaved", () => {
     await bus.publish(saved(goodPayload));
 
     expect(pushed).toEqual([
-      { userId: OLIVE, notificationId: NOTE, category: "job_not_taken", jobId: JOB, text: null },
+      {
+        userId: OLIVE,
+        businessId: BUSINESS,
+        notificationId: NOTE,
+        category: "job_not_taken",
+        jobId: JOB,
+        text: null,
+      },
     ]);
   });
 
@@ -334,6 +355,7 @@ describe("export_ready push text", () => {
     expect(pushed).toEqual([
       {
         userId: OLIVE,
+        businessId: BUSINESS,
         notificationId: NOTE,
         category: "export_ready",
         jobId: null,

@@ -258,7 +258,7 @@ describe("business card and user footer", () => {
 });
 
 describe("toolbar", () => {
-  it('Given a business gives `job.create`, then the toolbar shows a Primary "New job" button that opens the New job drawer; none gives it, then no button', async () => {
+  it('Given a business gives `job.create`, then the toolbar\'s "New job" is the white Primary (`bg-bg-surface`, `border-text-primary`) and still opens the New job drawer; none gives it, then no button', async () => {
     await mount("/");
     const newJob = buttonNamed(main(), "New job");
     const inSidebar = buttonNamed(nav(), "New job");
@@ -270,7 +270,10 @@ describe("toolbar", () => {
     await mount("/", { [A]: OWNER_ALL.filter((action) => action !== "job.create") });
 
     expect(newJob).toBeDefined();
-    expect(newJob?.className).toContain("bg-action-primary");
+    expect([...(newJob?.classList ?? [])]).toEqual(
+      expect.arrayContaining(["bg-bg-surface", "border-text-primary"]),
+    );
+    expect(newJob?.className).not.toContain("bg-action-primary");
     expect(inSidebar).toBeUndefined();
     expect(drawer).not.toBeNull();
     expect(words(drawer)).toContain("New job");

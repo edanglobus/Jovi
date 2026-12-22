@@ -193,6 +193,15 @@ describe("afterAccept", () => {
       open: null,
     });
   });
+
+  // Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361)
+  it("Given an accept from the push (the offer was not read, so no job type), when it answers, then the job screen opens and loads its own data", () => {
+    const customer = { name: "Maria", phone: "+15551112222" };
+
+    const step = afterAccept({ ok: true, value: { job, customer } }, null);
+
+    expect(step).toEqual({ outcome: { kind: "accepted" }, work: null, open: "job" });
+  });
 });
 
 describe("afterDecline", () => {
