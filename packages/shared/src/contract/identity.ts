@@ -1444,6 +1444,8 @@ export const identityRoutes = [
   getMyLogin,
   listMyBusinesses,
   changePassword,
+  getAccountDeletion,
+  deleteMyAccount,
   requestEmailChange,
   confirmEmailChange,
   setUsername,

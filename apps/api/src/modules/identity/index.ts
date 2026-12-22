@@ -11,6 +11,7 @@ import { newEmailCode } from "./adapters/crypto/email-code";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
 import { createPasswordHasher } from "./adapters/crypto/password-hasher";
+import { createAccountRepo } from "./adapters/db/account.repo";
 import {
   createBusinessDetailsRepo,
   createBusinessManageCheck,
@@ -38,6 +39,7 @@ import {
 } from "./application/business-details";
 import { suggestBusinessPlaces } from "./application/business-places";
 import { createBusiness } from "./application/create-business";
+import { deleteMyAccount, getAccountDeletion } from "./application/delete-account";
 import {
   confirmPasswordReset,
   createSendPadding,
@@ -194,6 +196,8 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     listPastMembers: listPastMembers({ members: createMembersRepo(deps.db) }),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
+    getAccountDeletion: getAccountDeletion({ account: createAccountRepo(deps.db) }),
+    deleteMyAccount: deleteMyAccount({ account: createAccountRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
     getBusinessSplit: getBusinessSplit(percents),
