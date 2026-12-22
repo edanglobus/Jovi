@@ -56,7 +56,9 @@ amount, "Closed Dec 5, 2026 · 14 lines".
   When every read failed, the card holds the banner with Try again
 - **A Confirm that answers late** (its drawer was closed while it sent) changes only its own tech's step,
   never another's. If it failed, a banner on the page says "Couldn't complete settlement" with that tech and
-  Settle up. After a business change nothing is said: the balance is still there when the owner comes back
+  Settle up. It goes for good once that tech's balance reads $0.00. There is one banner: a second tech's late
+  failure replaces the first one's. After a business change nothing is said: the balance is still there when
+  the owner comes back
 - **The person wins over the URL**: once they open any drawer, a link's drawer still waiting for its read
   doesn't open
 - **Drawers keep their look**: tech, old settlement, questions, Accept and pay. B374 redesigns every web drawer

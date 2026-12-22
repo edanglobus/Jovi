@@ -29,10 +29,10 @@ function StateBanner({ view }: { view: MoneyView }) {
   );
 }
 
-/** A Confirm that failed after its step was closed. Gone once that tech owes nothing. */
+/** A Confirm that failed after its step was closed. `useMoney` clears it at $0.00. */
 function MissedSettleUp({ view }: { view: MoneyView }) {
   const tech = view.balances?.find((one) => one.techId === view.settle.missed);
-  if (!tech || tech.balanceCents === 0) return null;
+  if (!tech) return null;
   return (
     <Banner
       type="error"

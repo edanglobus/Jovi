@@ -151,6 +151,11 @@ export function useMoney(url?: MoneyUrl) {
   // After a 403 or 404 held balances must not show, nor anything read with them.
   const shown = state === "error" || state === "no_access" ? undefined : balances;
 
+  // Settled after all: cleared, not hidden, so new money owed doesn't bring the old failure back.
+  if (shown?.some((one) => one.techId === settle.missed && one.balanceCents === 0)) {
+    settle.clearMissed();
+  }
+
   const history = useHistory(businessId, shown);
   const techId = selected?.kind === "tech" ? selected.techId : null;
   const lines = useLines(businessId, techId);

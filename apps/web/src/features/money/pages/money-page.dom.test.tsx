@@ -628,6 +628,24 @@ describe("money page settle up answers late", () => {
     expect(banner("Couldn't complete settlement")).toBeUndefined();
   });
 
+  it("Given the banner for Dani, when his balance reads $0.00 and later he owes again, then the banner doesn't come back", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    await answerDani(failed("internal"));
+    const before = banner("Couldn't complete settlement");
+
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
+    await reload();
+    const atZero = banner("Couldn't complete settlement");
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", -5000), ...WEEK.slice(1)] });
+    await reload();
+
+    expect(before).toBeDefined();
+    expect(atZero).toBeUndefined();
+    expect(settleButton("Dani")).not.toBeNull();
+    expect(banner("Couldn't complete settlement")).toBeUndefined();
+  });
+
   it("Given Dani's step was opened again while the first still sends, when that one settles, then no step for $0.00 is left", async () => {
     await open();
     const answerDani = await leaveDaniSending();

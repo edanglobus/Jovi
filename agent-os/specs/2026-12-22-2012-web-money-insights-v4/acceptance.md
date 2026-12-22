@@ -24,6 +24,7 @@ $63.00, Sara is even.
 - [x] Given offline, or a failed reload with "Couldn't refresh", when Settle up is pressed, then nothing opens and nothing is sent
 - [x] Given Dani's Confirm still sends and Mike's step is open, when Dani's answer comes (settled, already settled or failed), then Mike's step stays as it was
 - [x] Given Dani's step was closed while it sent, when it fails, then a banner on the page says so, names Dani, and its Settle up opens his step again
+- [x] Given the banner for Dani, when his balance reads $0.00 and later he owes again, then the banner doesn't come back
 - [x] Given Dani's step was opened again while the first still sends, when that one settles, then no step for $0.00 is left
 - [x] Given the business changed while Dani's Confirm sent, when it answers, then nothing of it shows and the new business's step stays
 - [x] Given a click on a row, or Enter on its open button, then the tech drawer opens with the open lines and the row is marked

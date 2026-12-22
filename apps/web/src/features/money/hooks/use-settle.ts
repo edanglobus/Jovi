@@ -53,9 +53,11 @@ function afterAnswer(now: State, sent: Step, outcome: SettleOutcome): State {
   return { ...now, step: null, note };
 }
 
-export function useSettle(
-  businessId: string | null,
-): SettleView & { /** Tech id of a failure no open step can show. */ missed: string | null } {
+export function useSettle(businessId: string | null): SettleView & {
+  /** Tech id of a failure no open step can show. */
+  missed: string | null;
+  clearMissed: () => void;
+} {
   const queryClient = useQueryClient();
   const [state, setState] = useState<State>({ businessId, step: null, note: null, missed: null });
   const [sending, setSending] = useState(false);
@@ -110,6 +112,7 @@ export function useSettle(
     sending,
     note,
     missed,
+    clearMissed: () => setState((now) => ({ ...now, missed: null })),
     open,
     cancel: () => setState((now) => ({ ...now, step: null })),
     confirm: () => {
