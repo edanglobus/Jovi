@@ -15,13 +15,13 @@ New pieces in `packages/ui/src/web/` (text props only, exported from the door, o
 The app can't style with classes (the door's `styles.css` scans only `packages/ui/src/web`), so
 the shell's layout lives in these pieces, not in app inline styles.
 
-| Name          | Props                                                                                       | Look (Ledger v4.4)                                                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name          | Props                                                                                       | Look (Ledger v4.4)                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (the app's router link element) | 36 high, radius 8, icon 20 + 14/500 label; active `bg/selected`, `text/primary`, `aria-current="page"`; hover `bg/hover`; collapsed: icon only, named by `label` |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?`, `top`, `children` (items), `bottom`              | Full height, sticky, white, 1 px end line (about 264 wide, 72 collapsed); top (logo, card), items, bottom pinned (Settings, user)                        |
-| `SidebarCard` | `name`, `detail?`, `trailing?`, `collapsed?`, `bordered?`                                   | Avatar sm (initials, tint from `name`), name 13/600, detail 12 `text/secondary`; bordered card radius 12 for the business, plain for the user footer      |
-| `Logo`        | `label` ("jovi")                                                                            | Brand square with the first letter, word 18/600 ink (brand blue only here, as the umbrella spec says)                                                    |
-| `PageHeader`  | `title`, `subtitle?`, `actions?`                                                            | `<h1>` 30/38 600 -2%, subtitle 14 `text/secondary`, actions in a row at the end, top aligned                                                             |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?`, `top`, `children` (items), `bottom`              | Full height, sticky, white, 1 px end line (about 264 wide, 72 collapsed); top (logo, card), items, bottom pinned (Settings, user)                                |
+| `SidebarCard` | `name`, `detail?`, `trailing?`, `collapsed?`, `bordered?`                                   | Avatar sm (initials, tint from `name`), name 13/600, detail 12 `text/secondary`; bordered card radius 12 for the business, plain for the user footer             |
+| `Logo`        | `label` ("jovi")                                                                            | Brand square with the first letter, word 18/600 ink (brand blue only here, as the umbrella spec says)                                                            |
+| `PageHeader`  | `title`, `subtitle?`, `actions?`                                                            | `<h1>` 30/38 600 -2%, subtitle 14 `text/secondary`, actions in a row at the end, top aligned                                                                     |
 
 In `apps/web/src/features/shell/`:
 
