@@ -283,7 +283,7 @@ export const reviseEstimate = defineRoute({
   ],
 });
 
-// Spec: agent-os/specs/2026-12-22-2100-estimate-by-hand
+// Specs: agent-os/specs/2026-12-22-2100-estimate-by-hand, 2026-12-23-0003-estimate-seen-version
 export const decideEstimateByHand = defineRoute({
   id: "decideEstimateByHand",
   method: "post",
@@ -304,6 +304,14 @@ export const decideEstimateByHand = defineRoute({
       .min(0)
       .max(estimateLimits.maxCents)
       .describe("The total the person saw and the customer answered to"),
+    // Exactly what the answers hold (milliseconds). Postgres has no year 0.
+    updatedAt: z.iso
+      .datetime({ precision: 3 })
+      .refine((value) => !value.startsWith("0000"), "No year 0")
+      .optional()
+      .describe(
+        "The estimate's updatedAt as the person saw it, unchanged. The app always sends it; left out, only the total is checked",
+      ),
   }),
   response: { status: 200, schema: estimateAnswer },
   errors: [
@@ -323,6 +331,11 @@ export const decideEstimateByHand = defineRoute({
       status: 409,
       code: "total_changed",
       when: "The estimate's total is not totalCents: read it again",
+    },
+    {
+      status: 409,
+      code: "estimate_changed",
+      when: "The total is the same, but the estimate changed after updatedAt: read it again",
     },
     { status: 422, code: "no_lines", when: "The estimate has no lines" },
   ],
