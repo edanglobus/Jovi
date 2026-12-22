@@ -1,0 +1,45 @@
+{
+  "measuredAt": "2026-12-22T00:06:16.149Z",
+  "commit": "bc2236bb",
+  "chromium": "159.0.8154.112",
+  "throttle": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "cpuSlowdown": 4,
+    "rttMs": 150,
+    "downKbps": 1600,
+    "upKbps": 750,
+    "cache": false,
+    "loads": 5,
+    "path": "/login",
+    "method": "devtools"
+  },
+  "web": {
+    "jsRawBytes": 1104581,
+    "jsGzipBytes": 305340,
+    "cssRawBytes": 1874,
+    "cssGzipBytes": 669,
+    "fontBytes": 0,
+    "fileCount": 2,
+    "lcpMs": {
+      "median": 6560,
+      "min": 6524,
+      "max": 7036,
+      "count": 5
+    },
+    "lcpReadingsMs": [7036, 6524, 6636, 6560, 6528],
+    "blockedRequests": 0
+  },
+  "phone": {
+    "coldStartMs": {
+      "value": null,
+      "how": "manual"
+    },
+    "jobListFps": {
+      "value": null,
+      "how": "manual"
+    }
+  }
+}

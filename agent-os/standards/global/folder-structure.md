@@ -10,7 +10,8 @@ infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
 design/                     Figma exports: mobile/<section>/, web/<section>/, components/, workflow/, brand/, v4/, INDEX.md, manifest.json
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
 scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness,
-                            load/ for the k6 load test, restore/ for the monthly restore test
+                            load/ for the k6 load test, restore/ for the monthly restore test,
+                            perf/ for the web and phone performance baseline
 .claude/  .github/          agent and CI config
 ```
 
