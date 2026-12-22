@@ -411,6 +411,7 @@ conflict). New rows go at the bottom of this table.
 | B403 | Alert Edan by email when a backup job fails or no backup came for 3 hours; the Terraform apply identity first needs a right to manage alerts (bootstrap, run by Edan)                                           | Infra        | B182               | blocked | Needs a bootstrap apply on Edan's PC. Before the pilot                             |
 | B404 | Practice a full restore into a new Supabase project with a clock: migrations, data, logins, files, then the check; write the steps in the runbook                                                               | Infra        | B182               | blocked | Needs a spare Supabase project. Before the pilot                                   |
 | B405 | Backup jobs log in to the database with a read-only role instead of the owner (`pg_read_all_data`, `bypassrls`); first check Supabase lets it read `auth` and `storage`                                         | Security     | B182               | ready   | Before the pilot                                                                   |
+| B406 | Supabase point-in-time recovery on prod (about $100 a month for 7 days) instead of a full database backup every 6 hours, at 100 GB of backup download a month (Supabase Usage) or 20 businesses                 | Infra        | B182               | blocked | Trigger not reached                                                                |
 
 Rules for editing this file:
 

@@ -39,7 +39,9 @@ api = {
 }
 
 backup = {
+  # Test data only: the daily backup is enough.
+  database_schedule = ""
   # The tag is the hash of the image's source files: node scripts/backup/image.mjs --write
-  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-b810fb561fc4ef37"
+  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-9c64509cda269884"
   code_repository = "https://github.com/edanglobus/Jovi.git"
 }

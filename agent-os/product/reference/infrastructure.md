@@ -58,16 +58,19 @@ Do not store every GPS point; if live tracking comes, keep only the last positio
 
 ## Backups
 
-Goal: a business never loses more than an hour of work, nor years of history.
+Goal: a business never loses more than 6 hours of work (Edan, 2026-12-22; less with PITR,
+B406), nor years of history.
 
 1. Soft delete with 30-day restore in the app (accidental delete)
 2. Append-only ledger: balances can always be rebuilt
 3. Audit log by Postgres trigger: fix a data-wrecking bug from the log without a full restore
 4. Supabase daily backup (Pro, 7 days; loses up to 24 h, no Storage files)
-5. Off-site copy (built, B182; `infra/README.md` Backups): hourly and daily dump, one before every
+5. Off-site copy (built, B182; `infra/README.md` Backups): a dump every 6 hours (prod) and daily, one
+   before every
    release, nightly files and weekly code to a GCS bucket in `us-central1` where nothing can be
-   deleted for 30 days; the jobs can create, never delete. Keep hourly 30 days, daily, release and
-   files 80 days, monthly 7 years. Customer personal data stays at most 90 days in backups (Edan,
+   deleted for 30 days; the jobs can create, never delete. Keep the 6-hourly ones 30 days, daily and
+   release 80 days, monthly 7 years, one cold copy of a photo until 80 days after it is
+   deleted. Customer personal data stays at most 90 days in backups (Edan,
    issue #189, B231), so everyone is erased in the monthly copy; erased customers are erased again
    after any restore (B230)
 6. Every daily and release backup is restored and checked before it is stored; monthly restore test of
@@ -79,8 +82,8 @@ DB password on laptops, 2FA and two owners on Supabase, GCP and GitHub.
 | Stage  | RPO             | RTO | Adds                                     | Backup cost / month |
 | ------ | --------------- | --- | ---------------------------------------- | ------------------- |
 | Dev    | n/a             | n/a | weekly manual dump, schema in git        | $0                  |
-| Pilot  | 1 h             | 4 h | layers 1-6                               | <$1                 |
-| Growth | 1 h, then 2 min | 2 h | Supabase PITR (7 d) at ~$1,500 MRR       | ~$1, then ~$100     |
+| Pilot  | 6 h             | 4 h | layers 1-6                               | <$1                 |
+| Growth | 6 h, then 2 min | 2 h | Supabase PITR (7 d), when: B406          | ~$1, then ~$100     |
 | Scale  | 2 min           | 1 h | PITR 14 d, read replica, quarterly drill | ~$200-250           |
 
 Restoring in Supabase takes the project offline, so restore to a new project first and check.

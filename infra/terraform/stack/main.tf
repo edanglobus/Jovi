@@ -110,6 +110,7 @@ module "backup" {
   supabase_url               = module.supabase.api_url
   supabase_secret_key_secret = module.secrets.ids["supabase-secret-key"]
   code_repository            = var.backup.code_repository
+  database_schedule          = var.backup.database_schedule
   deployer_email             = module.api.deployer_email
   # The restore test runs in GitHub on dev data only. Prod backups are tested inside prod: the
   # daily job restores its own.

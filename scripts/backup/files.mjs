@@ -1,14 +1,15 @@
-// Nightly copy of Supabase Storage (job photos, receipts, logos) into this month's folder of the
-// backup bucket. Each month starts a new full set, so a live file always has a copy and a deleted
-// one ages out with its folder (B231). Paths hold ids; logs hold counts only.
-// Spec: agent-os/specs/2026-12-22-1935-off-site-backups
+// Nightly copy of Supabase Storage (job photos, receipts, logos) into the backup bucket: one copy of
+// each version of a file. When the file is gone its copy gets a mark, and the bucket deletes it 80
+// days after the mark (B231). Paths hold ids; logs hold counts only.
+// Spec: agent-os/specs/2026-12-22-1935-off-site-backups, agent-os/specs/2026-12-22-1230-backup-costs
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createBucket } from "./gcs.mjs";
-import { monthOf } from "./names.mjs";
 
 const AT_ONCE = 4;
+// An empty list with this many unmarked copies is a fault, not a clean-up.
+const SUSPICIOUS = 100;
 // Made to expire within days, so no copy.
 const LIST = `
 select coalesce(json_agg(json_build_object('bucket', bucket_id, 'path', name,
@@ -46,38 +47,57 @@ function storageReader({ url, secretKey }) {
   };
 }
 
-export const fileName = (at, file) =>
-  `files/${monthOf(at)}/${file.bucket}/${file.path}@${file.changed}`;
+const PREFIX = "files/";
+const nameOf = (file) => `${PREFIX}${file.bucket}/${file.path}@${file.changed}`;
 
-/** Copies what this month's folder doesn't have yet. Throws at the end when some failed. */
-export async function copyFiles({ list, read, bucket, now = new Date(), log }) {
-  const files = await list();
-  const have = new Set(await bucket.list(`files/${monthOf(now)}/`));
-  const missing = files.filter((file) => !have.has(fileName(now, file)));
+/** Runs `work` on each item, a few at once. Answers the items that failed. */
+async function forEach(items, work) {
   const failed = [];
-  const queue = [...missing];
-  let copied = 0;
+  const queue = [...items];
   const worker = async () => {
-    for (let file = queue.shift(); file; file = queue.shift()) {
-      try {
-        const body = await read(file);
-        if (!body) throw new Error("not readable");
-        await bucket.put(fileName(now, file), body, file.type ?? undefined);
-        copied += 1;
-      } catch {
-        failed.push(file);
-      }
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      await work(item).catch(() => failed.push(item));
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  return failed;
+}
 
+/** Copies what has no copy yet and marks copies whose file is gone. Throws at the end if some failed. */
+export async function copyFiles({ list, read, bucket, now = new Date(), log }) {
+  const files = await list();
+  const copies = await bucket.entries(PREFIX);
+  const have = new Set(copies.map(({ name }) => name));
+  const missing = files.filter((file) => !have.has(nameOf(file)));
+  const failed = await forEach(missing, async (file) => {
+    const body = await read(file);
+    if (!body) throw new Error("not readable");
+    await bucket.put(nameOf(file), body, {
+      contentType: file.type ?? undefined,
+      storageClass: "COLDLINE",
+    });
+  });
   // Deleted or replaced while we copied is fine: a replaced one is copied tomorrow.
-  const live = failed.length ? new Set((await list()).map((file) => fileName(now, file))) : null;
-  const lost = failed.filter((file) => live?.has(fileName(now, file))).length;
+  const live = failed.length ? new Set((await list()).map(nameOf)) : null;
+  const lost = failed.filter((file) => live?.has(nameOf(file))).length;
+
+  const names = new Set(files.map(nameOf));
+  const gone = copies.filter(({ name, customTime }) => !names.has(name) && !customTime);
+  if (!files.length && gone.length >= SUSPICIOUS) {
+    throw new Error(`the file list is empty but ${gone.length} copies exist`);
+  }
+  // A mark can't be taken off, so a file that is there again gets a later one each night.
+  const back = copies.filter(({ name, customTime }) => names.has(name) && customTime);
+  const unmarked = await forEach([...gone, ...back], ({ name }) => bucket.mark(name, now));
+
   log(
-    `files: ${files.length} in Storage, ${copied} copied, ${files.length - missing.length} already there, ${failed.length - lost} gone meanwhile, ${lost} failed`,
+    `files: ${files.length} in Storage, ${missing.length - failed.length} copied, ${files.length - missing.length} already there, ${failed.length - lost} gone meanwhile, ${lost} failed; ${gone.length} marked as gone, ${back.length} back, ${unmarked.length} not marked`,
   );
-  if (lost) throw new Error(`${lost} files were not copied`);
+  const problems = [
+    lost && `${lost} files were not copied`,
+    unmarked.length && `${unmarked.length} copies were not marked`,
+  ].filter(Boolean);
+  if (problems.length) throw new Error(problems.join(", "));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

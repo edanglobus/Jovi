@@ -30,14 +30,25 @@ variable "keep_days" {
   description = "Delete objects under each prefix after this many days."
   type        = map(number)
   default = {
-    hourly = 30 # retention keeps them 30 days anyway
+    frequent = 30 # retention keeps them 30 days anyway
     # Customer data stays 90 days at most (B231): 80, plus 7 days soft delete, plus a late clean-up.
     daily   = 80
     release = 80
-    files   = 80
     monthly = 2555 # 7 years; everyone in it is erased
     code    = 180
   }
+}
+
+variable "keep_gone_files_days" {
+  description = "Delete the copy of a photo or receipt this many days after its file is gone (B231)."
+  type        = number
+  default     = 80
+}
+
+variable "database_schedule" {
+  description = "When the regular database backup runs (cron, UTC). Each run downloads the whole database (B406). Empty: only the daily one."
+  type        = string
+  default     = ""
 }
 
 variable "database" {

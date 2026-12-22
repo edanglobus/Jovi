@@ -14,10 +14,6 @@ locals {
   # /tmp is memory in Cloud Run: it holds the dump and, for daily and release, the restored copy.
   jobs = var.backup_image == "" ? {} : merge(
     {
-      hourly = {
-        schedule = "7 * * * *", identity = "db", memory = "1Gi"
-        env      = local.database_env, secrets = local.database_secrets
-      }
       daily = {
         schedule = "22 3 * * *", identity = "db", memory = "2Gi"
         env      = local.database_env, secrets = local.database_secrets
@@ -31,6 +27,12 @@ locals {
         schedule = "37 4 * * *", identity = "files", memory = "1Gi"
         env      = merge(local.database_env, { SUPABASE_URL = var.supabase_url })
         secrets  = merge(local.database_secrets, { SUPABASE_SECRET_KEY = var.supabase_secret_key_secret })
+      }
+    },
+    var.database_schedule == "" ? {} : {
+      frequent = {
+        schedule = var.database_schedule, identity = "db", memory = "1Gi"
+        env      = local.database_env, secrets = local.database_secrets
       }
     },
     var.code_repository == "" ? {} : {
@@ -81,6 +83,20 @@ data "google_iam_policy" "bucket" {
   binding {
     role    = "roles/storage.legacyBucketOwner"
     members = ["projectOwner:${var.project_id}"]
+  }
+
+  # The files job marks copies of files that are gone. This role reads and edits, but can't delete
+  # or replace.
+  dynamic "binding" {
+    for_each = contains(keys(local.jobs), "files") ? [1] : []
+    content {
+      role    = "roles/storage.legacyObjectOwner"
+      members = [google_service_account.job["files"].member]
+      condition {
+        title      = "files-only"
+        expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.backups.name}/objects/files/\")"
+      }
+    }
   }
 
   # Read backups: the owner (a person, for a real restore) and the restore test.

@@ -244,15 +244,15 @@ describe("database backup end to end", () => {
   });
 
   it("Given any run, when its log is read, then it holds no password, key, url or row value", async () => {
-    const hourly = await backup("hourly");
+    const frequent = await backup("frequent");
     gcs.next.push({ status: 403 });
-    const refused = await backup("hourly");
+    const refused = await backup("frequent");
 
-    assert.equal(hourly.code, 0, hourly.out);
-    assert.match(hourly.out, /backup: stored hourly\/\S+ \(\d+ kB, read back\)/);
+    assert.equal(frequent.code, 0, frequent.out);
+    assert.match(frequent.out, /backup: stored frequent\/\S+ \(\d+ kB, read back\)/);
     assert.equal(refused.code, 1);
-    assert.match(refused.out, /::error::backup hourly: storage put: status 403/);
-    for (const { out } of [hourly, refused]) {
+    assert.match(refused.out, /::error::backup frequent: storage put: status 403/);
+    for (const { out } of [frequent, refused]) {
       assert.doesNotMatch(out, /hunter2|127\.0\.0\.1|secret detail/);
       assert.doesNotMatch(out, personal);
     }

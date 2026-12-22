@@ -2,7 +2,7 @@
 // (keep_days in infra/terraform/modules/backup).
 
 /** Kinds that hold the whole database with personal data, so a real restore can use them. */
-export const FULL_KINDS = ["hourly", "daily", "release"];
+export const FULL_KINDS = ["frequent", "daily", "release"];
 
 /** 20261222T093015Z: sorts by time and has no colons (Windows can save it). */
 const stamp = (at) => at.toISOString().replace(/[-:]|\.\d+/g, "");

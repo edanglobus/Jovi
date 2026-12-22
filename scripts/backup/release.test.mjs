@@ -122,7 +122,7 @@ describe("release gate", () => {
     );
   });
 
-  it("Given the Terraform module, when it is read, then backup jobs can create and list but not read, change or delete objects, and only the files job gets the Storage key", () => {
+  it("Given the Terraform module, when it is read, then backup jobs can create and list but not delete objects, and only the files job gets the Storage key", () => {
     const jobs = read("infra/terraform/modules/backup/jobs.tf");
 
     const access = Object.fromEntries(
@@ -131,7 +131,9 @@ describe("release gate", () => {
         m[2],
       ]),
     );
-    const withJobs = Object.keys(access).filter((role) => access[role].includes("account.job"));
+    const withJobs = Object.keys(access).filter((role) =>
+      access[role].includes("values(google_service_account.job)"),
+    );
     assert.deepEqual(withJobs, ["objectCreator", "legacyBucketReader"]);
     // Authoritative, so Google's default "project viewers may read objects" is gone.
     assert.match(jobs, /resource "google_storage_bucket_iam_policy" "backups"/);
@@ -139,5 +141,39 @@ describe("release gate", () => {
     assert.doesNotMatch(access.objectViewer, /projectViewer|projectEditor/);
     assert.equal(jobs.match(/SUPABASE_SECRET_KEY/g).length, 1);
     assert.match(jobs, /files-storage-key = \{ identity = "files"/);
+  });
+
+  it("Given the Terraform module, when it is read, then only the files job may edit objects, only under `files/`, and only marked files are deleted", () => {
+    const jobs = read("infra/terraform/modules/backup/jobs.tf");
+    const edit = jobs.match(/role += "roles\/storage\.legacyObjectOwner"[\s\S]+?\n {4}}\n {2}}/g);
+
+    assert.equal(edit?.length, 1);
+    assert.match(edit[0], /members = \[google_service_account\.job\["files"\]\.member\]/);
+    assert.match(edit[0], /resource\.name\.startsWith\(.*\/objects\/files\/.*\)/);
+    // These could delete or replace a backup.
+    assert.doesNotMatch(jobs, /roles\/storage\.(objectAdmin|objectUser|admin|legacyBucketWriter)/);
+    const keep = read("infra/terraform/modules/backup/variables.tf").match(
+      /"keep_days"[\s\S]+?\n}\n/,
+    )[0];
+    assert.doesNotMatch(keep, /files/);
+    const bucket = read("infra/terraform/modules/backup/main.tf");
+    assert.match(
+      bucket,
+      /days_since_custom_time = var\.keep_gone_files_days\n\s+matches_prefix += \["files\/"\]/,
+    );
+  });
+
+  it("Given an environment's database schedule, when it is read, then only the frequent job follows it, dev has none and prod runs every 6 hours", () => {
+    const jobs = read("infra/terraform/modules/backup/jobs.tf");
+    const stack = read("infra/terraform/stack/main.tf");
+
+    assert.match(jobs, /frequent = \{\n\s+schedule = var\.database_schedule,/);
+    assert.match(jobs, /var\.database_schedule == "" \? \{\} : \{\n\s+frequent = /);
+    assert.match(read("infra/terraform/envs/dev.tfvars"), /database_schedule\s+= ""/);
+    assert.match(
+      read("infra/terraform/envs/prod.tfvars"),
+      /database_schedule\s+= "7 \*\/6 \* \* \*"/,
+    );
+    assert.match(stack, /database_schedule\s+= var\.backup\.database_schedule/);
   });
 });

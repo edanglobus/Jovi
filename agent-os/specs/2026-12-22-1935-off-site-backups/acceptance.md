@@ -24,7 +24,7 @@ Each line becomes one test with the same words.
 
 ## Files (`scripts/backup/files.test.mjs`)
 
-- [x] Given files in Storage, when the nightly copy runs, then only the ones not yet in this month's folder are copied
+- [x] Given files in Storage, when the nightly copy runs, then only versions without a copy are copied, in any month (changed by `2026-12-22-1230-backup-costs`)
 - [x] Given `exports` and `imports`, when files are listed, then they are left out (made to expire)
 - [x] Given one file that can't be read, when the copy runs, then the others are copied, the run fails, and the log has counts only
 - [x] Given a file deleted while the copy runs, when it can't be read, then it is skipped and the run passes
@@ -50,7 +50,7 @@ Each line becomes one test with the same words.
 
 ## Permissions
 
-- [x] Given the Terraform module, when it is read, then backup jobs can create and list but not read, change or delete objects, and only the files job gets the Storage key
+- [x] Given the Terraform module, when it is read, then backup jobs can create and list but not delete objects, and only the files job gets the Storage key
 
 ## Out of scope
 

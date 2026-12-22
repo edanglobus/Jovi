@@ -1,4 +1,4 @@
-// Backs up the database: `node scripts/backup/db.mjs hourly|daily|release`.
+// Backs up the database: `node scripts/backup/db.mjs frequent|daily|release`.
 // Source: the PG* env vars (or DATABASE_URL). `daily` and `release` first restore their own archive
 // into the throwaway Postgres in COPY_PGHOST, COPY_PGPORT and COPY_PGUSER and check it: a backup
 // that doesn't restore is never stored. The month's first `daily` also makes the long-term copy, with
@@ -122,7 +122,7 @@ function restoreAndCheck(dir, database) {
 }
 
 async function store(bucket, name, archive, note) {
-  await bucket.put(name, archive, "application/gzip");
+  await bucket.put(name, archive, { contentType: "application/gzip" });
   log(`backup: stored ${name} (${Math.ceil(statSync(archive).size / 1024)} kB, ${note})`);
 }
 
@@ -148,7 +148,7 @@ async function storeMonthly({ bucket, work, database, name, source }) {
 export async function backup(kind, { bucket = createBucket(), now = new Date() } = {}) {
   const work = mkdtempSync(join(tmpdir(), "jovi-backup-"));
   const database = `jovi_backup_${process.pid}`;
-  const checked = kind !== "hourly";
+  const checked = kind !== "frequent";
   try {
     const dump = join(work, "dump");
     script("dump", ["bash", "scripts/restore/dump.sh", dump], process.env);

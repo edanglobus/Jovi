@@ -72,4 +72,25 @@ describe("backup storage client", () => {
 
     assert.deepEqual(await open().list("x/"), ["x/1", "x/2", "x/3", "x/4", "x/5"]);
   });
+
+  it("Given a storage class, when a file is stored, then the object gets that class", async () => {
+    await open().put("files/a", file, { storageClass: "COLDLINE" });
+    await open().put("daily/a", file);
+
+    assert.equal(gcs.about.get("files/a").storageClass, "COLDLINE");
+    assert.equal(gcs.calls.at(-1).query.storageClass, undefined);
+  });
+
+  it("Given a mark, when an object is marked, then only its custom time changes and the list shows it", async () => {
+    await open().put("files/a b@1", file);
+    await open().put("files/c@1", file);
+
+    await open().mark("files/a b@1", new Date("2026-12-22T04:37:00Z"));
+
+    assert.deepEqual(await open().entries("files/"), [
+      { name: "files/a b@1", customTime: "2026-12-22T04:37:00.000Z" },
+      { name: "files/c@1", customTime: undefined },
+    ]);
+    assert.equal(gcs.objects.get("files/a b@1").toString(), "hello");
+  });
 });
