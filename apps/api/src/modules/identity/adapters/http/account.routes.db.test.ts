@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-22-1600-delete-account-race (acceptance, all lines) and
 // 2026-12-22-1801-first-business-lock (B363, the describe on a person with no user row).
-// Races run on two connections in forced order: the gate holds the person's identity.users row.
+// Races run on two connections in forced order: the gate holds the row the first call runs into
+// (the person's identity.users row; auth.users or identity.permissions when there is none yet).
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -63,6 +64,17 @@ async function personWithNoUserRow(): Promise<Person> {
     values (${userId}, ${phone.replace("+", "")}, now())`;
   const { bearer } = await db.tokenFor(userId);
   return { userId, phone, bearer, app: db.app({ db: db.openDb(2) }) };
+}
+
+/** One user row, marked deleted, with nothing personal left on it or on the login. */
+async function expectErased(who: Person) {
+  const rows = await db.admin`
+    select u.deleted_at is not null as deleted, u.phone, u.name, u.username, a.phone as login_phone
+    from identity.users u join auth.users a on a.id = u.id
+    where u.id = ${who.userId}`;
+  expect(rows).toEqual([
+    { deleted: true, phone: null, name: null, username: null, login_phone: null },
+  ]);
 }
 
 type Calls = Parameters<typeof inOrderAtRow>[2];
@@ -249,6 +261,7 @@ describe("A person with no user row yet", () => {
     const memberships = await membershipsOf(noa.userId, businessId);
     expect(memberships).toHaveLength(1);
     expect(memberships[0]?.ended).toBe(true);
+    await expectErased(noa);
   });
 
   it("Given Noa creates her first business and deletes her account at the same time, when the delete comes first, then the delete gets 200 with no closed business and the create gets 409 phone_not_verified, and no business or membership is made", async () => {
@@ -263,6 +276,7 @@ describe("A person with no user row yet", () => {
     expect(await codeOf(created as Response)).toBe("phone_not_verified");
     expect(await db.admin`select id from identity.businesses where id = ${businessId}`).toEqual([]);
     expect(await membershipsOf(noa.userId, businessId)).toEqual([]);
+    await expectErased(noa);
   });
 
   it("Given Noa taps Delete my account twice at the same time, when both run, then both get 200 with the same deletedAt", async () => {
@@ -274,22 +288,25 @@ describe("A person with no user row yet", () => {
     expect(second?.status, await second?.clone().text()).toBe(200);
     const { deletedAt } = (await (first as Response).json()) as { deletedAt: string };
     expect(await second?.json()).toEqual({ deletedAt, closedBusinessIds: [] });
+    await expectErased(noa);
   });
 
   it("Given Noa opens an invite to Bright Home while her account delete is still running, when both finish, then the join gets 404 invite_not_found, the delete gets 200, and she has no membership there", async () => {
     const shop = await brightHome();
     const noa = await personWithNoUserRow();
     const token = await inviteOf(shop, noa);
+    let deleting: Promise<Response> | undefined;
     let joined: Response | undefined;
 
-    // The join finds no user row, so it answers at once and never waits for the delete.
-    const [deleted] = await inOrderAtLoginRow(noa, [
-      async () => {
-        const deleting = remove(noa)();
-        joined = await join(noa, token)();
-        return deleting;
-      },
-    ]);
+    // The join finds no user row, so it answers while the gate still holds the delete.
+    await db.admin.begin(async (tx) => {
+      const [me] = await tx`select pg_backend_pid() as pid`;
+      await tx`select 1 from auth.users where id = ${noa.userId} for no key update`;
+      deleting = Promise.resolve(remove(noa)());
+      await untilWaiting(db.admin, me?.pid as number, 1);
+      joined = await join(noa, token)();
+    });
+    const deleted = await deleting;
 
     expect(deleted?.status, await deleted?.clone().text()).toBe(200);
     expect(joined?.status, await joined?.clone().text()).toBe(404);
