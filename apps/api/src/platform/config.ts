@@ -33,6 +33,8 @@ const configFields = z.object({
   PUBLIC_API_URL: optionalEnv(
     baseUrlSchema.refine((url) => url.startsWith("https://"), "Must be an https url"),
   ),
+  // Where help-screen feedback is emailed (B327). One plain address: it is a To address.
+  SUPPORT_EMAIL: optionalEnv(z.email("Must be a@b.c")),
   // /docs and /openapi.json. Off unless "on" (local dev sets it in .env).
   API_DOCS: optionalEnv(z.enum(["on", "off"])),
   // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
@@ -97,6 +99,7 @@ const configSchema = configFields.superRefine((config, ctx) => {
     "EMAIL_FROM",
     "EMAIL_LINK_SECRET",
     "PUBLIC_API_URL",
+    "SUPPORT_EMAIL",
   ] as const) {
     if (!config[key])
       ctx.addIssue({ code: "custom", path: [key], message: "Required with resend" });
@@ -160,6 +163,7 @@ export const configSummary = (config: Config) => ({
   email: config.EMAIL_PROVIDER,
   emailLinkSecret: Boolean(config.EMAIL_LINK_SECRET),
   publicApiUrl: Boolean(config.PUBLIC_API_URL),
+  supportEmail: Boolean(config.SUPPORT_EMAIL),
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
   web: Boolean(config.WEB_DIR),
   pooler: poolerMode(config.DATABASE_URL),

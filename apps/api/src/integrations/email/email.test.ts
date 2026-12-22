@@ -288,6 +288,8 @@ describe("createEmailSender", () => {
       // Required with resend since B125 (unsubscribe links).
       EMAIL_LINK_SECRET: "link-secret-0123456789abcdef-0123456789",
       PUBLIC_API_URL: "https://api.example.com",
+      // Required with resend since B327 (feedback to support).
+      SUPPORT_EMAIL: "support@jovi.test",
     });
 
     await createEmailSender(config, { fetch }).send(message);
