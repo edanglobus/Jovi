@@ -408,6 +408,16 @@ describe("POST /v1/me/delete/codes", () => {
     expect(message?.subject).not.toMatch(/\d/);
   });
 
+  it("Given the account deletion email, when it is read, then it says never to share the code and that a business where she is the only owner closes too", async () => {
+    const { codeFor, email } = setup({});
+
+    await codeFor("dani");
+
+    const [message] = email.sent;
+    expect(message?.text).toContain("Never share this code.");
+    expect(message?.text).toContain("A business where you are the only owner closes too.");
+  });
+
   it("Given Dani asked for a code less than 30 seconds ago, when she asks again, then she gets 429 resend_too_soon and no email goes out", async () => {
     const { codeFor, askCode, email } = setup({});
     await codeFor("dani");

@@ -10,4 +10,4 @@ of B132. Small choices are recorded in `shape.md`, Decisions.
 - [x] 2. Red: `deleteMyAccount` body and errors, new route in `identityRoutes`, `pnpm contract`;
       pgTAP, route, application and db tests; existing callers move to `delete_my_account(true)`
 - [x] 3. Green: migrations, shared code check, repo, application, routes, door
-- [ ] 4. `pnpm verify` green, reviews, retro, PR ready
+- [x] 4. `pnpm verify` green, reviews, retro, PR ready

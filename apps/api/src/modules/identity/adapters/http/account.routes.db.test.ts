@@ -691,6 +691,35 @@ describe("The emailed code on saved rows", () => {
     expect(await codeRowsOf(dani)).toEqual([{ wrong_tries: 0, used_at: null }]);
   });
 
+  it("Given Dani has a live password reset code and a live account deletion code, when each is used for the other, then both are refused as code_invalid, her account stays and her password is not changed", async () => {
+    const dani = await person();
+    const asked = await post(dani.app, dani.bearer, "/auth/password-resets", { name: dani.email });
+    expect(asked.status, await asked.clone().text()).toBe(202);
+    const resetCode = dani.sent.at(-1)?.text.match(/\b(\d{6})\b/)?.[1] ?? "no code sent";
+    // Past the 30 s resend wait, which all purposes share.
+    await db.admin`
+      update identity.email_codes set created_at = created_at - interval '1 minute'`;
+    const deleteCode = await codeFor(dani);
+
+    const deleted = await removeWith(dani, resetCode)();
+    const reset = await post(dani.app, dani.bearer, "/auth/password-resets/confirm", {
+      name: dani.email,
+      code: deleteCode,
+      password: "red-truck-locks-77",
+    });
+
+    for (const refused of [deleted, reset]) {
+      expect(refused.status, await refused.clone().text()).toBe(422);
+      expect(await codeOf(refused)).toBe("code_invalid");
+    }
+    expect(await isDeleted(dani)).toBe(false);
+    const [login] = await db.admin`
+      select password_hash from identity.user_logins where user_id = ${dani.userId}`;
+    expect(login?.password_hash).toBeNull();
+    // The delete code was live all along: only its purpose refused the reset.
+    expect((await removeWith(dani, deleteCode)()).status).toBe(200);
+  });
+
   it("Given Mike got an account deletion code, when Dani deletes her account with it, then she gets 422 code_invalid, both accounts stay and Mike's code still works for him", async () => {
     const mike = await person();
     const dani = await person();

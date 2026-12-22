@@ -10,6 +10,7 @@ function lines pgTAP `supabase/tests/delete_my_account.sql`.
 
 - [x] Given Dani is logged in, when she asks for an account deletion code, then she gets 202 with resendAfterSeconds 30 and expiresInSeconds 600 and one email with a 6-digit code goes to her login email
 - [x] Given the account deletion email, when it is read, then it says the code deletes the account and what to do if she did not ask, and the subject has no code
+- [x] Given the account deletion email, when it is read, then it says never to share the code and that a business where she is the only owner closes too
 - [x] Given Dani asked for a code, when the database is read, then the row has purpose account_delete, her user id and only HMACs of the address, IP and code
 - [x] Given Dani asked for a code less than 30 seconds ago, when she asks again, then she gets 429 resend_too_soon and no email goes out
 - [x] Given 5 codes of any purpose went to Dani's address in the last hour, when she asks for an account deletion code, then she gets 429 rate_limited and no email goes out
@@ -28,6 +29,7 @@ function lines pgTAP `supabase/tests/delete_my_account.sql`.
 - [x] Given Dani's code row is marked used, when she deletes her account with it, then she gets 422 code_invalid
 - [x] Given Dani has a password reset code and an email change code, when she deletes her account with either, then she gets 422 code_invalid
 - [x] Given Dani got an account deletion code, when it is used to reset her password, then it is refused as code_invalid
+- [x] Given Dani has a live password reset code and a live account deletion code, when each is used for the other, then both are refused as code_invalid, her account stays and her password is not changed
 - [x] Given Dani got a code and then changed her login email, when she deletes her account with it, then she gets 422 code_invalid
 - [x] Given 20 verify calls from this IP in 15 minutes, when Dani deletes her account with the right code, then she gets 429 rate_limited and nothing changes
 

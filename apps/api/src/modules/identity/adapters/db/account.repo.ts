@@ -1,5 +1,6 @@
 // Postgres side of AccountRepo: identity.my_account_deletion and identity.delete_my_account
-// (migrations 20261222130000, B323, and 20261222201000, B391). The caller is auth.uid(): only their own account.
+// (migrations 20261222130000, B323, and 20261222201000, B391). The caller is auth.uid(): only
+// their own account.
 import type { AccountDeletion } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";

@@ -138,7 +138,7 @@ const emails = {
   }),
   account_delete: (code: string) => ({
     subject: "Your Jovi code",
-    text: `Your Jovi code to delete your account is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, someone may be logged in as you: change your password.`,
+    text: `Your Jovi code to delete your account is ${code}. It expires in ${minutes} minutes. Never share this code.\n\nA business where you are the only owner closes too.\n\nIf you did not ask for it, someone may be logged in as you: change your password.`,
   }),
   alreadyAnAccount: () => ({
     subject: "Your Jovi account",

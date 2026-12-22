@@ -69,7 +69,16 @@ changing it alone would leave the branch red.
 - **No enumeration**: the address is always the caller's own, and `code_invalid` never says why
 - **The email says what it is for** and what to do if it was not you: "Your Jovi code to delete
   your account is ... If you did not ask for it, someone may be logged in as you: change your
-  password." The subject holds no code
+  password." It also says "Never share this code" and that a business where you are the only
+  owner closes too, so a person tricked into reading it out sees what is at stake. The subject
+  holds no code
+- **The login email is read just before the delete's transaction, not locked in it.** If an email
+  change commits in those few milliseconds, a right code sent to the old address still deletes.
+  Accepted: it takes the person's own session and a live code. A lock would need one more
+  definer function on `identity.user_logins` for almost no gain
+- **`delete_my_account()` is revoked from `jovi_api` in the same release**, not one later: until
+  the new API version runs, the old one's `/v1/me/delete` is refused and deletes nothing (it fails
+  closed), and no app or web code calls it yet. Left granted, it would be a door without the code
 - **Making `code` required on `/v1` is not a break in practice**: no app or web code calls
   `/v1/me/delete` (B324 is not built, checked 2026-12-22)
 
