@@ -560,8 +560,12 @@ select results_eq(
            (select count(*)::int from audit.log where id not in (select id from audit_after_first))$$,
   $$values ('3', '0', 0)$$,
   'Given a copy with an erased customer, an erased member and a deleted account to replay, when re-erase runs, then it answers 3, and a second run answers 0 and writes no audit row'
+
 );
 
+-- Tess (Key Pro) gets one identity.users row in Key Pro. Nora is in no business, so the users
+-- trigger has no business to write in and the own-login kind of row holds no values (as the
+-- live delete): no row for her, and none of her values anywhere.
 select results_eq(
   $$select count(*)::int,
            coalesce(bool_and(l.changed_columns @> array['name', 'phone', 'username']), false),
@@ -579,7 +583,7 @@ select results_eq(
      where l.table_name = 'identity.users' and l.row_id in (pg_temp.nora(), pg_temp.tess())
        and l.changed_columns @> array['name']
        and l.id not in (select id from audit_before_runs)$$,
-  $$values (2, true, true, 0)$$,
+  $$values (1, true, true, 0)$$,
   'Given a re-erase of a person, when the audit log is read, then the changed personal columns show "changed" and no audit row holds an old value'
 );
 

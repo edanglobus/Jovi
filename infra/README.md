@@ -203,16 +203,18 @@ again`) and the check's `erased` line proves they hold no personal data.
 
 ## Restore runbook
 
-For any real restore (Supabase dashboard or a `pg_dump` file, B230). A backup holds customers
-that were erased after it was taken; the list of erased customers (`platform.erased_customers`,
-ids and times only) inside the backup is as old as the backup. So:
+For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A backup holds
+customers erased, members erased (B232) and accounts deleted (B323) after it was taken; the lists
+inside the backup (`platform.erased_customers`, `identity.erased_members`,
+`identity.deleted_accounts`, ids and times only) are as old as the backup. So:
 
-1. Before any restore, export the newest list: from the database being replaced if it still
-   answers, else from the newest backup. `scripts/restore/erased.sh export erased_customers.csv`
-   (read-only session, PG* env or `DATABASE_URL`)
+1. Before any restore, export the newest lists folder: from the database being replaced if it
+   still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
+   `erased_customers.csv`, `erased_members.csv` and `deleted_accounts.csv` (read-only session,
+   PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one
-3. Apply the list and erase again: `scripts/restore/erased.sh apply <db name> erased_customers.csv`
-   (as the database owner; prints `re-erase: <n> erased again`)
+3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
+   database owner; prints `re-erase: <n> erased again`)
 4. Run the check: `node scripts/restore-check.mjs check <manifest.json>` (with a manifest from
    `dump.sh`); its `erased` line must be ok
 5. Only then switch over the API and app to the restored database
