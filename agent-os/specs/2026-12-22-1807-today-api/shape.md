@@ -35,6 +35,8 @@ New fields:
 ## Decisions (autopilot, small and reversible)
 
 - Extend `getBoard`, not a second route: same screen, same right, same live signal (B122)
+- The live signal covers jobs only. Questions, settle-ups and who takes jobs now refresh on the
+  next load; a signal for them is a follow-up row
 - The API folds jobs not closed into one row, as both pictures do, so web and phone show the same
   rows and the same count. Every other reason is one row per job, ask or tech
 - The order is the UX review's rule: late before no tech. The phone picture shows no tech first
@@ -56,15 +58,15 @@ New fields:
 ## Permissions
 
 `job.view_all`, checked live, as today. Phones only with `team.manage`. `question` and `balance`
-rows and `totals.techsOweCents` only with `balance.view_all`, the right that shows every tech's balance;
-without it the rows are missing and the total is null. Customer names as on the board (`customer.view`).
+rows and `totals.techsOweCents` only with `balance.view_all` and `balance.view_own`, both as
+`ledger.balances` asks; without one the rows are missing, the total is null and the rest still shows. Customer names as on the board (`customer.view`).
 
 ## Database
 
 `supabase/migrations/20261222230000_today_api.sql`, functions only. `jobs.today_at(business, at)`
 takes the moment, like `jobs.board_at`; `jobs.board` answers both. Open jobs are read once through
 `jobs_business_open`, today's through `jobs_business_start`. New doors, granted to no one:
-`ledger.open_balances` (on top of `ledger.balances`), `ledger.open_questions`,
+`ledger.open_balances` (the sum of `ledger.balances` in one pass, a test holds them equal), `ledger.open_questions`,
 `identity.settle_up_weekday`, `dispatch.is_available`.
 
 ## Touches

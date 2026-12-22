@@ -1255,7 +1255,9 @@ export const getBoard = defineRoute({
       needsYou: z
         .array(todayItemSchema)
         .max(MAX_NEEDS_YOU)
-        .describe("Late, no tech, not closed, question, balance; inside each the oldest first"),
+        .describe(
+          "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
+        ),
       needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
       techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
       totals: z

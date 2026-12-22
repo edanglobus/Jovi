@@ -9,24 +9,26 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- Door for jobs: each tech whose balance is not zero, with the jobs not settled yet and the last
--- settle-up. ledger.balances holds the balance rule and checks the caller's right to it.
+-- settle-up. The same balance as ledger.balances, in one pass over the entries: the owner's home
+-- reads it on every load. The caller checks the right to it.
 create function ledger.open_balances(business uuid) returns table (
   tech_id uuid, tech_name text, balance_cents bigint, jobs integer, settled_at timestamptz
 )
 language sql stable set search_path = '' as $$
-  select b.tech_id, b.tech_name, b.balance_cents,
-         (select count(distinct e.job_id)::integer from ledger.entries e
-           where e.business_id = open_balances.business and e.tech_id = b.tech_id
-             and not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id)),
+  select e.tech_id, identity.member_name(open_balances.business, e.tech_id), sum(e.cents)::bigint,
+         count(distinct e.job_id)::integer,
          (select max(s.closed_at) from ledger.settlements s
-           where s.business_id = open_balances.business and s.tech_id = b.tech_id)
-    from jsonb_to_recordset(ledger.balances(open_balances.business))
-           as b(tech_id uuid, tech_name text, balance_cents bigint)
-   where b.balance_cents <> 0
+           where s.business_id = open_balances.business and s.tech_id = e.tech_id)
+    from ledger.entries e
+   where e.business_id = open_balances.business
+     and not exists (select 1 from ledger.settlement_entries se
+                      where se.business_id = open_balances.business and se.entry_id = e.id)
+   group by e.tech_id
+  having sum(e.cents) <> 0
 $$;
 
--- Door for jobs: techs' asks on a line that wait for the owner. The caller checks
--- balance.view_all first, as ledger.fix_requests_page does.
+-- Door for jobs: techs' asks on a line that wait for the owner. The caller checks the right to
+-- them, as ledger.fix_requests_page does.
 create function ledger.open_questions(business uuid) returns table (
   id uuid, job_id uuid, tech_name text, asked_at timestamptz
 )
@@ -49,11 +51,13 @@ declare
   days_to_settle integer :=
     (identity.settle_up_weekday(today_at.business) - extract(dow from day)::integer + 7) % 7;
   see_phones boolean := platform.can(today_at.business, 'team.manage');
-  see_balances boolean := platform.can(today_at.business, 'balance.view_all');
+  -- Both, as ledger.balances and ledger.fix_requests_page ask. Without one the rest still shows.
+  see_balances boolean := platform.can(today_at.business, 'balance.view_own')
+    and platform.can(today_at.business, 'balance.view_all');
   owed jsonb := '[]';
   answer jsonb;
 begin
-  -- Read once, and only with the right: ledger.balances refuses a caller with none.
+  -- Read once: the rows and the total both use it.
   if see_balances then
     select coalesce(jsonb_agg(to_jsonb(b)), '[]') into owed
       from ledger.open_balances(today_at.business) b;

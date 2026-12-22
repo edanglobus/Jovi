@@ -10200,7 +10200,7 @@ paths:
                             - settledAt
                           additionalProperties: false
                           description: Only on the settle-up day. Settle up. Only with balance.view_all
-                    description: Late, no tech, not closed, question, balance; inside each the oldest first
+                    description: Late, no tech, not closed, question, balance; the oldest first, balances by tech name
                   needsYouCount:
                     type: integer
                     minimum: 0

@@ -27,6 +27,7 @@ line becomes one test. "Today" is `getBoard`; times are in the business time zon
 ## The day
 
 - [x] Given jobs that start today, then totals count them, the done and the in progress ones, and add what is booked; canceled, deleted and other days' jobs are left out
+- [x] Given open and settled entries, then the balances are those of `ledger.balances`, and the read uses an index (`hot_query_plans.sql`)
 - [x] Given balances, then `techsOweCents` adds only what techs owe
 - [x] Given a settle-up weekday, then its next date is today on that day, else the next one
 
@@ -34,8 +35,11 @@ line becomes one test. "Today" is `getBoard`; times are in the business time zon
 
 - [x] Given no `team.manage`, then every phone is null
 - [x] Given no `balance.view_all`, then no question or balance is listed and `techsOweCents` is null
+- [x] Given `balance.view_all` without `balance.view_own`, then the rest of the board still shows, with no question or balance
+- [x] Given only one of `team.manage` and `balance.view_all`, then only what that one shows is there
+- [x] Given an erased tech with a balance and an open question, then both rows show with no name, and no phone
 - [x] Given another business's jobs, techs, questions and balances, then none show
-- [x] Given the new functions, when the API role calls them itself, then it is refused
+- [x] Given the new functions, when the API role or any app role calls them itself, then it is refused
 - [x] Given a real database, when an owner reads `GET /v1/board`, then the new fields come with the old ones
 
 ## Out of scope

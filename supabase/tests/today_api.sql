@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-22-1807-today-api
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(33);
 
 create function pg_temp.u(short text) returns uuid language sql immutable as
   $$ select ('00000000-0000-0000-0000-000000375' || lpad(short, 3, '0'))::uuid $$;
@@ -212,11 +212,65 @@ select ok((select pg_temp.reasons(t) = 'late e1, question e1, balance b1'
              from (select pg_temp.today('0b0', '00b', '2026-12-18 17:00Z') as t) b),
   'Given another business''s jobs, techs, questions and balances, then none show');
 select is((select count(*)::integer from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             cross join unnest(array['jovi_api', 'anon', 'authenticated', 'service_role']) app(role)
             where (n.nspname, p.proname) in (('jobs', 'today_at'), ('ledger', 'open_balances'),
                     ('ledger', 'open_questions'), ('identity', 'settle_up_weekday'),
                     ('dispatch', 'is_available'))
-              and not has_function_privilege('jovi_api', p.oid, 'execute')), 5,
-  'Given the new functions, when the API role calls them itself, then it is refused');
+              and not has_function_privilege(app.role, p.oid, 'execute')), 20,
+  'Given the new functions, when the API role or any app role calls them itself, then it is refused');
+
+-- One right at a time: Hal gets just these on top of job.view_all.
+create function pg_temp.hal_with(actions text[]) returns jsonb language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  delete from identity.role_permissions
+   where role_id = pg_temp.u('1a8') and permission_key <> 'job.view_all';
+  insert into identity.role_permissions (business_id, role_id, permission_key)
+    select pg_temp.u('00a'), pg_temp.u('1a8'), a from unnest(actions) a;
+  set local session_replication_role = origin;
+  return pg_temp.today('0a8', '00a', '2026-12-18 17:00Z');
+end
+$$;
+select ok((select pg_temp.reasons(t) = 'late c7, no_tech c3, not_closed c6'
+              and t #> '{totals,techs_owe_cents}' = 'null' and jsonb_array_length(t -> 'techs') = 5
+             from (select pg_temp.hal_with('{balance.view_all}') as t) h),
+  'Given `balance.view_all` without `balance.view_own`, then the rest of the board still shows, with no question or balance');
+select ok((select pg_temp.reasons(t) = 'late c7, no_tech c3, not_closed c6, question c8, balance a1, balance a2'
+              and t #> '{totals,techs_owe_cents}' = '31000' and pg_temp.tech(t, 'Ann') -> 'phone' = 'null'
+              and pg_temp.row_of(t, 'late', 'c7') -> 'tech_phone' = 'null'
+             from (select pg_temp.hal_with('{balance.view_all,balance.view_own}') as t) h),
+  'Given the balance rights and no `team.manage`, then questions and balances show and phones do not');
+select ok((select pg_temp.reasons(t) = 'late c7, no_tech c3, not_closed c6'
+              and t #> '{totals,techs_owe_cents}' = 'null' and pg_temp.tech(t, 'Ann') ->> 'phone' = '+15553750011'
+              and pg_temp.row_of(t, 'late', 'c7') ->> 'tech_phone' = '+15553750015'
+             from (select pg_temp.hal_with('{team.manage}') as t) h),
+  'Given `team.manage` and no balance rights, then phones show and questions and balances do not');
+
+set local session_replication_role = replica;
+update jobs.jobs set status = 'arrived', status_changed_at = '2026-12-18 16:00Z' where id = pg_temp.u('0e1');
+-- Ben is erased with his balance, his open question and a job he was on the way to.
+update identity.memberships set deleted_at = now() where user_id = pg_temp.u('0a2');
+insert into identity.erased_members (business_id, user_id, erased_at)
+  values (pg_temp.u('00a'), pg_temp.u('0a2'), now());
+set local session_replication_role = origin;
+select ok((select pg_temp.tech(t, 'Bea') #>> '{now,job,id}' = pg_temp.u('0e1')::text
+              and t #>> '{totals,in_progress}' = '1'
+             from (select pg_temp.today('0b0', '00b', '2026-12-18 17:00Z') as t) b),
+  'Given a tech who arrived today, then that job is now and counts as in progress');
+select ok((select pg_temp.row_of(t, 'balance', 'a2') -> 'tech_name' = 'null'
+              and pg_temp.row_of(t, 'balance', 'a2') ->> 'balance_cents' = '-31000'
+              and pg_temp.row_of(t, 'question', 'c8') -> 'tech_name' = 'null'
+              and pg_temp.row_of(t, 'late', 'c2') -> 'tech_phone' = 'null'
+              and t::text !~ 'Ben|5553750012'
+             from (select pg_temp.today('0a0', '00a', '2026-12-18 17:40Z') as t) c),
+  'Given an erased tech with a balance and an open question, then both rows show with no name, and no phone');
+-- Signed in as Olive: ledger.balances checks the caller.
+select is((select jsonb_agg(jsonb_build_object('tech_id', b.tech_id, 'tech_name', b.tech_name,
+                                               'balance_cents', b.balance_cents) order by b.tech_id)
+             from ledger.open_balances(pg_temp.u('00a')) b),
+  (select jsonb_agg(x order by x ->> 'tech_id') from jsonb_array_elements(ledger.balances(pg_temp.u('00a'))) x
+    where x ->> 'balance_cents' <> '0'),
+  'Given open and settled entries, then the balances are those of `ledger.balances`');
 
 -- Past the cap.
 set local session_replication_role = replica;
