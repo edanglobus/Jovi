@@ -13,7 +13,7 @@ export default defineConfig({
         "src/server.ts",
         "src/**/index.ts",
         "src/**/port.ts",
-        // Runs only under `pnpm test:db`.
+        // Test helpers, most run only under `pnpm test:db`.
         "src/platform/testing/**",
       ],
       thresholds: { lines: 80, branches: 80, functions: 80, statements: 80 },

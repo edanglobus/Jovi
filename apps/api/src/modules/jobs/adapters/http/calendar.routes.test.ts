@@ -8,6 +8,7 @@ import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { errorTextWithoutId } from "../../../../platform/testing";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -17,6 +18,9 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const TAKEN_JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const OPEN_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+
+/** Holds "12000" and "9500", as a random request id sometimes does. */
+const REQUEST_ID = "0193b6a0-7c00-4000-8000-000120009500";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all", "job.assign"] } },
@@ -78,7 +82,9 @@ function setup(refuse = false, extraJobs: Record<string, unknown>[] = []) {
     db,
   });
   const get = (query: string, token = "olive") =>
-    app.request(`/v1/calendar?${query}`, { headers: { authorization: `Bearer ${token}` } });
+    app.request(`/v1/calendar?${query}`, {
+      headers: { authorization: `Bearer ${token}`, "x-request-id": REQUEST_ID },
+    });
   return { get, db };
 }
 
@@ -245,7 +251,7 @@ describe("GET /v1/calendar price and offer count (B264)", () => {
     const response = await get(`businessId=${BUSINESS}&from=2026-12-14`, "mike");
 
     expect(response.status).toBe(403);
-    const text = await response.text();
+    const text = await errorTextWithoutId(response, REQUEST_ID);
     expect(JSON.parse(text).error.code).toBe("permission_denied");
     expect(text).not.toMatch(/quotedPriceCents|offeredTo|12000|9500/);
     expect(db.calls).toHaveLength(0);
@@ -257,7 +263,7 @@ describe("GET /v1/calendar price and offer count (B264)", () => {
     const response = await get(`businessId=${BUSINESS}&from=2026-12-14`, "bob");
 
     expect(response.status).toBe(404);
-    const text = await response.text();
+    const text = await errorTextWithoutId(response, REQUEST_ID);
     expect(JSON.parse(text).error.code).toBe("not_found");
     expect(text).not.toMatch(/quotedPriceCents|offeredTo|12000|9500/);
     expect(db.calls).toHaveLength(0);
