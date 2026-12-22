@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(33);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -319,6 +319,17 @@ begin
                                         '00000000-0000-0000-0000-00000000000b')
                   and m.user_id in ('00000000-0000-0000-0000-0000000000a1',
                                     '00000000-0000-0000-0000-0000000000b1')$q$;
+  end if;
+end
+$$;
+-- identity.closed_businesses (B386): one close per business (an id and a time only); no role
+-- reads it, only the database owner. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('identity.closed_businesses') is not null then
+    execute $q$insert into identity.closed_businesses (business_id, closed_at) values
+                 ('00000000-0000-0000-0000-00000000000a', now()),
+                 ('00000000-0000-0000-0000-00000000000b', now())$q$;
   end if;
 end
 $$;
@@ -859,6 +870,13 @@ select is(
      from isolation_test.rows_seen() s where s.tbl = 'identity.erased_members'),
   array[true],
   'Given businesses A and B each with an erased member, when the isolation test reads the list as A, then it is refused and no row of B is seen'
+);
+-- B386: the list of closed businesses is checked by name too (one null row: refused, no B row).
+select is(
+  (select array_agg(s.n is null order by 1)
+     from isolation_test.rows_seen() s where s.tbl = 'identity.closed_businesses'),
+  array[true],
+  'Given businesses A and B each on the closed list, when the isolation test reads the list as A, then it is refused and no row of B is seen'
 );
 -- B173: saved exports are checked by name too (one null row: refused).
 select is(

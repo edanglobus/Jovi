@@ -23,7 +23,8 @@
   email, password hash and codes before any business; same rules, definer functions only), and
   `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
-  of erased customers) and `identity.erased_members` (B232, techs an owner erased): RLS on, no policy, no table grant to any role; only the database owner
+  of erased customers), `identity.erased_members` (B232, techs an owner erased) and
+  `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner

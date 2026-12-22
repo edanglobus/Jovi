@@ -40,6 +40,8 @@ select is(
       -- B357: the list of deleted accounts is signal-like too (ids and a time, append-only; no
       -- business_id, so this line only names it); no audit trigger.
       and (n.nspname, c.relname) <> ('identity', 'deleted_accounts')
+      -- B386: the list of closed businesses is signal-like too (an id and a time, append-only).
+      and (n.nspname, c.relname) <> ('identity', 'closed_businesses')
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
                          and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),

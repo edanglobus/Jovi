@@ -271,14 +271,15 @@ again`) and the check's `erased` line proves they hold no personal data.
 ## Restore runbook
 
 For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A backup holds
-customers erased, members erased (B232) and accounts deleted (B323) after it was taken; the lists
-inside the backup (`platform.erased_customers`, `identity.erased_members`,
-`identity.deleted_accounts`, ids and times only) are as old as the backup. So:
+customers erased, members erased (B232), accounts deleted (B323) and businesses closed with their
+sole owner's account (B386) after it was taken; the lists inside the backup
+(`platform.erased_customers`, `identity.erased_members`, `identity.deleted_accounts`,
+`identity.closed_businesses`, ids and times only) are as old as the backup. So:
 
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
-   `erased_customers.csv`, `erased_members.csv` and `deleted_accounts.csv` (read-only session,
-   PG* env or `DATABASE_URL`)
+   `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv` and `closed_businesses.csv`
+   (read-only session, PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one. A bucket backup: download it with
    your own login (`gcloud storage cp gs://<project>-backups/daily/<file> .`) and unpack it:
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
@@ -286,12 +287,25 @@ inside the backup (`platform.erased_customers`, `identity.erased_members`,
    not practiced yet (B404). Files: `files/<bucket>/<path>@<changed at>`, put back without the
    `@...`. Only copies without a custom time: the others were deleted or replaced. If Storage itself
    lost files, look first at when the marks were made
-3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
-   database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
+3. First run the pending migrations on the copy (`supabase db push`): a backup from before B386 has
+   no `identity.closed_businesses`, so apply fails. Then apply the lists, erase and close again:
+   `scripts/restore/erased.sh apply <db name> <dir>` (as the database owner; prints
+   `re-erase: <n> erased again` and writes the count of each kind to `<dir>/re_erase_count`). It
+   closes every listed business. One reopened by hand must come off the list: when you reopen it,
+   and in the copy and `closed_businesses.csv` before apply. As the database owner (the list is
+   append-only):
+   `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
+   delete from identity.closed_businesses where business_id = '<id>';
+   alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
-   `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next to
-   `manifest.json` (without it, a table with fewer rows than the manifest fails); its `erased` line must be ok
+   `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
+   to `manifest.json` (without a member or account in it, a table with fewer rows than the
+   manifest fails); its `erased` line must be ok. New tables from the migrations of step 3 are not in
+   the manifest: only those may fail
 5. Only then switch over the API and app to the restored database
+
+Once after B386 is deployed, run `select identity.backfill_closed_businesses()` as the database
+owner: a delete in flight during the migration can miss its backfill. Safe to run again.
 
 ## Leaving Supabase (exit plan)
 
