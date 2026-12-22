@@ -171,18 +171,25 @@ export function useMoney(url?: MoneyUrl) {
     setSelected({ kind: "tech", techId: id });
     settle.open(id);
   };
-  const openQuestions = () => {
+  const showQuestions = () => {
     settle.reset();
     setSelected({ kind: "questions" });
     accept.reset();
+  };
+  const openQuestions = () => {
+    showQuestions();
     questions.onRefresh();
   };
   // Display only: the API decides who may close a week.
   const canSettle = maySettle(businesses, businessId);
   const dropUrl = useUrlDrawer(url, {
-    // Only over fresh data with a date zone, as a press on the page.
-    ready: state === "ready" || state === "empty",
-    onQuestions: openQuestions,
+    businessId,
+    // With a date zone and after this visit's own read: held data may be of before a settle-up.
+    ready:
+      (state === "ready" || state === "empty") &&
+      !(url?.search.settle ? query.isFetching : questions.loading),
+    // Just read, so not asked again as a press does.
+    onQuestions: showQuestions,
     onSettle: (id) => {
       const owes = shown?.some((one) => one.techId === id && one.balanceCents !== 0);
       if (owes && canSettle) settleUp(id);

@@ -95,15 +95,24 @@ export function dashboardView(input: {
 export type ScheduleView =
   | { show: "loading" }
   | { show: "failed" }
-  | { show: "ready"; calendar: Calendar };
+  /** `stale`: the last reload failed. */
+  | { show: "ready"; calendar: Calendar; stale: boolean };
 
 export function scheduleView(query: {
   data: Calendar | undefined;
   errorCode: string | null;
 }): ScheduleView {
-  if (query.data && !lostAccess(query.errorCode)) return { show: "ready", calendar: query.data };
+  if (query.data && !lostAccess(query.errorCode)) {
+    return { show: "ready", calendar: query.data, stale: query.errorCode !== null };
+  }
   return { show: query.errorCode === null ? "loading" : "failed" };
 }
+
+/** The banner over the page: a held schedule that couldn't reload counts as stale too. */
+export const bannerState = (state: DashboardState, schedule: ScheduleView): DashboardState =>
+  (state === "ready" || state === "empty") && schedule.show === "ready" && schedule.stale
+    ? "stale"
+    : state;
 
 /** Kept here for the dashboard's own callers; lives in features/ui with useNow. */
 export { msToNextMinute };

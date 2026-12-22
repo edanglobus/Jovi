@@ -34,7 +34,9 @@ The API gives the rows and their order; the page never sorts or drops one.
 - **`/jobs` for not closed**: no URL opens one job, and the row can be many jobs. B345 puts Needs
   you first there. The jobs folder belongs to PR 683, so nothing changes in it here
 - **Money opens by URL**: two search values on the `/money` route, as `/customers?customer=` does
-  (B255). They only open what a click there opens; nothing is sent. Closing drops them. Links show
+  (B255). They only open what a click there opens; nothing is sent. They wait for Money's fresh read,
+  never the held one. The link also carries `business=<id>`; Money showing another one opens nothing.
+  Closing drops them. Links show
   only when Money's business (first with `balance.view_all`) is the one Today shows
 - **Schedule** is `getCalendar` for the board's day (as B375 decided), joined by job id with the
   board for the customer's name and the done amount. An open job shows its quoted price; none set, no price.
@@ -63,6 +65,13 @@ The page hides Assign without `job.assign` and Settle up without `settlement.man
   Month show, when Calendar has the week and Insights the month? Until then: no switch
 - Jobs not closed: the web can't close a job for a tech. Should Review let the owner close it there?
   Until then it opens Jobs
+
+## Out of scope
+
+- v0-acceptance F7's Closed list: jobs canceled today, and jobs of another day closed today, have no
+  row on web Today, by the approved picture. They stay on Jobs
+- A job of today closed on an earlier day shows no amount: the board carries only today's closed jobs
+- The list in `acceptance.md`
 
 ## Touches
 

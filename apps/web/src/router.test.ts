@@ -205,7 +205,9 @@ describe("router /money search (B346)", () => {
   it("Given `settle` with a value that is not a uuid, then it is dropped; a uuid and `questions=open` are kept", () => {
     expect(validate({ settle: TECH })).toEqual({ settle: TECH });
     expect(validate({ questions: "open" })).toEqual({ questions: "open" });
+    expect(validate({ settle: TECH, business: TECH })).toEqual({ settle: TECH, business: TECH });
     expect(validate({ settle: "dani" })).toEqual({});
+    expect(validate({ settle: TECH, business: "mine" })).toEqual({ settle: TECH });
     expect(validate({ settle: 7, questions: "all" })).toEqual({});
   });
 });

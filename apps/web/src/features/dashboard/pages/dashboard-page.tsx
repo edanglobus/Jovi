@@ -15,6 +15,7 @@ import {
 import { NeedsYou } from "../components/NeedsYou";
 import { Schedule } from "../components/Schedule";
 import { YourTechs } from "../components/YourTechs";
+import { bannerState } from "../dashboard";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
 import { dayStats, greeting, jobDay, subtitle } from "../today";
@@ -73,8 +74,10 @@ function NoBoard({ data }: { data: DashboardData }) {
 
 /** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */
 function StateBanner({ data }: { data: DashboardData }) {
-  if (data.state === "offline") return <OfflineBanner onRetry={data.retry} />;
-  if (data.state !== "stale") return null;
+  // The new owner home shows no schedule, so a failed one is not said there.
+  const state = data.newOwner ? data.state : bannerState(data.state, data.schedule);
+  if (state === "offline") return <OfflineBanner onRetry={data.retry} />;
+  if (state !== "stale") return null;
   return (
     <Banner
       type="warning"

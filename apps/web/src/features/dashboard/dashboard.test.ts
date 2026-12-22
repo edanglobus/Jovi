@@ -61,7 +61,7 @@ describe("dashboard states", () => {
     expect(state).toBe("loading");
   });
 
-  it('Given the board failed to load, when the dashboard shows, then "Dashboard couldn\'t load" shows with Try again, and Try again asks again', () => {
+  it('Given the board failed to load, when the dashboard shows, then "Today couldn\'t load" shows with Try again, and Try again asks again', () => {
     const state = dashboardState(query({ hasData: false, errorCode: "internal" }));
 
     expect(state).toBe("error");

@@ -220,6 +220,7 @@ export const en = {
   "dashboard.needsYou.fromYesterday": "From yesterday",
   "dashboard.needsYou.fromDay": "From {day}",
   "dashboard.needsYou.review": "Review",
+  "dashboard.needsYou.buttonFor": "{button}: {title}",
   "dashboard.needsYou.question": "{name} has a question",
   "dashboard.needsYou.techOwes": "{name} owes {amount}",
   "dashboard.needsYou.youOwe": "You owe {name} {amount}",

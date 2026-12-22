@@ -14,10 +14,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MoneyPage } from ".";
+import { moneyKey } from "./api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER = "0193b6a0-7c00-7000-8000-00000000000b";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
 const SARA = "0193b6a0-7c00-7000-8000-0000000000a4";
 const STRANGER = "0193b6a0-7c00-7000-8000-0000000000a9";
@@ -34,11 +36,25 @@ vi.mock("../../api", () => ({
     },
   }),
 }));
-vi.mock("../auth", () => ({
-  useBusinesses: () => ({ [A]: ["balance.view_own", "balance.view_all", "settlement.manage"] }),
-}));
+const OWNER = ["balance.view_own", "balance.view_all", "settlement.manage"];
+const session = vi.hoisted(() => ({ actions: [] as string[] }));
+vi.mock("../auth", () => ({ useBusinesses: () => ({ [A]: session.actions }) }));
 
 const ok = (value: unknown) => ({ ok: true, value });
+
+const firstAsk = () => ({
+  id: "0193b6a0-7c00-7000-8000-000000000401",
+  businessId: A,
+  jobId: "0193b6a0-7c00-7000-8000-0000000003a1",
+  jobNumber: 1842,
+  jobTypeName: "Lockout",
+  techId: DANI,
+  techName: "Dani",
+  reason: "wrong_price",
+  note: null,
+  state: "open",
+  createdAt: "2026-12-21T18:00:00.000Z",
+});
 
 let host: HTMLElement;
 let root: Root;
@@ -97,6 +113,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-22T16:00:00Z"));
   api.calls.length = 0;
+  session.actions = OWNER;
   api.answers = {
     getCalendar: () => ok({ timeZone: "America/Chicago", from: "2026-12-22", days: 1, techs: [] }),
     listBalances: () =>
@@ -110,21 +127,7 @@ beforeEach(() => {
     listSettlements: () => ok({ items: [], nextCursor: null }),
     listFixRequests: () =>
       ok({
-        items: [
-          {
-            id: "0193b6a0-7c00-7000-8000-000000000401",
-            businessId: A,
-            jobId: "0193b6a0-7c00-7000-8000-0000000003a1",
-            jobNumber: 1842,
-            jobTypeName: "Lockout",
-            techId: DANI,
-            techName: "Dani",
-            reason: "wrong_price",
-            note: null,
-            state: "open",
-            createdAt: "2026-12-21T18:00:00.000Z",
-          },
-        ],
+        items: [firstAsk()],
         nextCursor: null,
       }),
   };
@@ -172,6 +175,88 @@ describe("money opens by URL", () => {
     expect(words(host)).toContain("Sara");
     expect(api.calls).not.toContain("closeSettlement");
   });
+
+  it.each([
+    ["even", 0],
+    ["another amount", -5000],
+  ])(
+    "Given balances held from before (%s), when `settle` opens, then the confirm step waits for the fresh read and shows its amount",
+    async (_case, heldCents) => {
+      const key = [...moneyKey(A), "balances"];
+      client.setQueryData(key, {
+        balances: [{ techId: DANI, techName: "Dani", balanceCents: heldCents }],
+      });
+      const fresh = api.answers.listBalances?.();
+      let answerNow: (value: unknown) => void = () => undefined;
+      api.answers.listBalances = () =>
+        new Promise((resolve) => {
+          answerNow = resolve;
+        });
+
+      await open(`/money?settle=${DANI}`);
+      const early = dialog();
+      await act(async () => answerNow(fresh));
+      await settle();
+
+      expect(early).toBeNull();
+      expect(confirmButton()).toBeDefined();
+      expect(words(dialog())).toContain("$310.00");
+      expect(words(dialog())).not.toContain("$50.00");
+    },
+  );
+
+  it("Given questions held from before, when `questions=open` opens, then the drawer ends on the fresh ones", async () => {
+    const held = { ...firstAsk(), id: STRANGER, techName: "Sara" };
+    client.setQueryData([...moneyKey(A), "questions"], {
+      pages: [{ items: [held], nextCursor: null }],
+      pageParams: [undefined],
+    });
+
+    const fresh = api.answers.listFixRequests?.();
+    let answerNow: (value: unknown) => void = () => undefined;
+    api.answers.listFixRequests = () =>
+      new Promise((resolve) => {
+        answerNow = resolve;
+      });
+
+    await open("/money?questions=open");
+    const early = words(dialog());
+    await act(async () => answerNow(fresh));
+    await settle();
+
+    expect(early).not.toContain("Sara");
+    expect(words(dialog()?.querySelector("h2"))).toBe("Question from Dani");
+  });
+
+  it("Given no `settlement.manage`, when `/money?settle=<techId>` opens, then nothing opens and nothing is sent", async () => {
+    session.actions = OWNER.filter((one) => one !== "settlement.manage");
+
+    await open(`/money?settle=${DANI}`);
+
+    expect(words(host)).toContain("Dani");
+    expect(dialog()).toBeNull();
+    expect(api.calls).not.toContain("closeSettlement");
+  });
+
+  it.each([
+    ["settle", `/money?settle=${DANI}`],
+    ["questions", "/money?questions=open"],
+  ])(
+    "Given a URL that names a business (%s), then it opens only when Money shows that business",
+    async (_value, url) => {
+      await open(`${url}&business=${OTHER}`);
+      const other = dialog();
+      const page = words(host);
+      act(() => root.unmount());
+      root = createRoot(host);
+
+      await open(`${url}&business=${A}`);
+
+      expect(page).toContain("Dani");
+      expect(other).toBeNull();
+      expect(dialog()).not.toBeNull();
+    },
+  );
 
   it.each([
     ["settle", `/money?settle=${DANI}`],

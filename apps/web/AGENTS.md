@@ -68,8 +68,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   while live) while the tab is visible. `dashboard.ts` decides states, `today.ts` says every row in
   words; the API orders the rows, never sort them here. Buttons of Needs you: Assign opens the
   calendar's `AssignJob` on Today (`hooks/use-assigning.ts`), Review and Settle up are links
-  (`/jobs`, `/money?questions=open`, `/money?settle=<techId>`), Money ones only when Money shows the
-  same business. A failed schedule is said in its card only.
+  (`/jobs`, `moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
+  same business. A failed schedule is said in its card only; a held one that can't reload shows
+  the page's "Couldn't refresh" banner.
   New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
   `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
   "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`)
@@ -168,7 +169,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `moneyKey` and `["jobs"]` again. Logic in `accept.ts`, state in `hooks/use-accept.ts`. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone.
   `/money?settle=<techId>` opens that tech's confirm step and `?questions=open` the questions drawer
-  (B346, `url.ts`, `hooks/use-url-drawer.ts`), once per URL and sending nothing; closing drops them
+  (B346, `url.ts`, `hooks/use-url-drawer.ts`), once per URL, after a fresh read (held
+  balances may be old), sending nothing; `&business=<id>` of another business opens nothing;
+  closing drops them
 - `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
   `212:10536`), opened by the toolbar's New job button (`AppShell` mounts it only while open) in
   the first business with `job.create`. Cards: Customer (Name + Phone with lookup under

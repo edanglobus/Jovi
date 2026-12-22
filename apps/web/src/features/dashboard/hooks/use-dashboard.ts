@@ -76,8 +76,7 @@ export function useDashboard() {
   };
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   // Money picks its own business; its links help only when that is the one shown here.
-  const money =
-    businessId !== null && viewAllBusiness(businesses, "balance.view_all") === businessId;
+  const money = viewAllBusiness(businesses, "balance.view_all") === businessId ? businessId : null;
   return {
     businessId,
     board: board.data,
@@ -88,7 +87,7 @@ export function useDashboard() {
     can: {
       assign: actions.includes("job.assign"),
       money,
-      settle: money && actions.includes("settlement.manage"),
+      settle: actions.includes("settlement.manage"),
     },
     retry: () => {
       void board.refetch();

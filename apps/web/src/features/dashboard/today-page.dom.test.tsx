@@ -232,6 +232,8 @@ function calendarOf(from: string): Result {
       { id: CARLOS, name: "Carlos" },
       { id: DANI, name: "Dani" },
       { id: MIKE, name: "Mike" },
+      // An erased tech with a job that day: the real API answers an empty name.
+      { id: GONE, name: "" },
     ],
     jobs: world.days[from] ?? [],
   };
@@ -529,6 +531,31 @@ describe("today needs you", () => {
     }
   });
 
+  it("Given rows with the same button, then each button's name also has its row's title", async () => {
+    world.board = () => ok(needing([noTechItem(), notClosedItem(), questionItem(), balanceItem()]));
+
+    await open();
+
+    expect(controls(card(NEEDS)).map(nameOf)).toEqual([
+      "Assign: Kevin Brooks · Car key",
+      "Review: 2 jobs not closed",
+      "Review: Dani has a question",
+      "Settle up: Dani owes $310.00",
+    ]);
+  });
+
+  it('Given a removed tech, then Needs you and Your techs say "Removed person"', async () => {
+    const late = lateItem("+15551112222");
+    if (late.reason === "late") late.job.techName = "";
+    world.board = () =>
+      ok(today({ needsYou: [late], needsYouCount: 1, techs: [todayTech(GONE, "")] }));
+
+    await open();
+
+    expect(words(card(NEEDS))).toContain("Removed person is 41 min late");
+    expect(words(card(TECHS))).toContain("Removed person");
+  });
+
   it('Given a late job, then the line says who and how long ("Mike is 41 min late") and Call is a `tel:` link; given no phone, then the row has no button', async () => {
     world.board = () => ok(needing([lateItem("+15551112222")]));
     await open();
@@ -739,7 +766,7 @@ describe("today needs you", () => {
 
     const review = control(row(NEEDS, "Dani has a question"), "Review");
     expect(review?.tagName).toBe("A");
-    expect(hrefOf(review)).toBe("/money?questions=open");
+    expect(hrefOf(review)).toBe(`/money?questions=open&business=${A}`);
   });
 
   it('Given a balance below zero, then the row says "Dani owes $310.00"; above zero, "You owe Dani $310.00"; with jobs since the last settle-up, or no date when there was none', async () => {
@@ -766,7 +793,7 @@ describe("today needs you", () => {
 
     const settleUp = control(row(NEEDS, "Dani owes"), "Settle up");
     expect(settleUp?.tagName).toBe("A");
-    expect(hrefOf(settleUp)).toBe(`/money?settle=${DANI}`);
+    expect(hrefOf(settleUp)).toBe(`/money?settle=${DANI}&business=${A}`);
     expect(callsOf("closeSettlement")).toEqual([]);
   });
 
@@ -1161,6 +1188,24 @@ describe("today states and layout", () => {
 
       expect(pageWords()).not.toContain("Couldn't refresh");
       expect(words(card(NEEDS))).toContain("Nothing needs you right now");
+    });
+
+    it("a failed reload of the schedule alone keeps the page and the held day under the stale banner", async () => {
+      await open();
+      world.calendar = () => failed("internal");
+
+      act(() => live.change());
+      await settle();
+
+      expect(pageWords()).toContain("Couldn't refresh");
+      expect(words(row(NEEDS, "Kevin Brooks"))).toContain("3:00 PM");
+      expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
+
+      world.calendar = null;
+      await press(control(host, "Try again"));
+
+      expect(pageWords()).not.toContain("Couldn't refresh");
+      expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
     });
 
     it.each(["permission_denied", "not_found"])(

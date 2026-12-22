@@ -1,15 +1,15 @@
 import { type Board, callUrl, type TodayItem } from "@jovi/shared";
 import { Button, ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { MONEY_QUESTIONS_HREF, moneySettleHref } from "../../money";
+import { moneyQuestionsHref, moneySettleHref } from "../../money";
 import { AppLink } from "../../ui";
 import { needText } from "../today";
 
 /** Which buttons the person gets. Display only: the API decides. */
 export interface NeedsYouRights {
   assign: boolean;
-  /** Money shows the same business, so its questions can open. */
-  money: boolean;
+  /** The business Money shows, when it is this one, so its questions can open; else null. */
+  money: string | null;
   settle: boolean;
 }
 
@@ -18,12 +18,13 @@ type NoTechItem = Extract<TodayItem, { reason: "no_tech" }>;
 const keyOf = (item: TodayItem) =>
   `${item.reason}-${item.reason === "balance" ? item.techId : item.job.id}`;
 
-function LinkTo({ href, label }: { href: string; label: string }) {
+function LinkTo({ href, label, name }: { href: string; label: string; name: string }) {
   return (
     <ButtonLink
       href={href}
       variant="secondary"
       size="sm"
+      aria-label={name}
       render={<AppLink href={href}>{label}</AppLink>}
     >
       {label}
@@ -34,13 +35,22 @@ function LinkTo({ href, label }: { href: string; label: string }) {
 /** The row's one button, or none when the person can't do it. */
 function NeedButton({
   item,
+  title,
   can,
   onAssign,
 }: {
   item: TodayItem;
+  /** The row's title, in the button's name: rows repeat the same button. */
+  title: string;
   can: NeedsYouRights;
   onAssign: (item: NoTechItem) => void;
 }) {
+  const named = (button: string) => ({
+    label: button,
+    name: t("dashboard.needsYou.buttonFor", { button, title }),
+  });
+  const assign = named(t("dashboard.needsYou.assign"));
+  const review = named(t("dashboard.needsYou.review"));
   switch (item.reason) {
     case "late":
       return item.techPhone ? (
@@ -50,19 +60,20 @@ function NeedButton({
       ) : null;
     case "no_tech":
       return can.assign ? (
-        <Button size="sm" onClick={() => onAssign(item)}>
-          {t("dashboard.needsYou.assign")}
+        <Button size="sm" aria-label={assign.name} onClick={() => onAssign(item)}>
+          {assign.label}
         </Button>
       ) : null;
     case "not_closed":
-      return <LinkTo href="/jobs" label={t("dashboard.needsYou.review")} />;
+      return <LinkTo href="/jobs" {...review} />;
     case "question":
-      return can.money ? (
-        <LinkTo href={MONEY_QUESTIONS_HREF} label={t("dashboard.needsYou.review")} />
-      ) : null;
+      return can.money ? <LinkTo href={moneyQuestionsHref(can.money)} {...review} /> : null;
     case "balance":
-      return can.settle ? (
-        <LinkTo href={moneySettleHref(item.techId)} label={t("dashboard.needsYou.settleUp")} />
+      return can.money && can.settle ? (
+        <LinkTo
+          href={moneySettleHref(can.money, item.techId)}
+          {...named(t("dashboard.needsYou.settleUp"))}
+        />
       ) : null;
   }
 }
@@ -91,7 +102,7 @@ export function NeedsYou({
             title={title}
             line={line}
             tone={urgent ? "warning" : "neutral"}
-            end={<NeedButton item={item} can={can} onAssign={onAssign} />}
+            end={<NeedButton item={item} title={title} can={can} onAssign={onAssign} />}
           />
         );
       })}

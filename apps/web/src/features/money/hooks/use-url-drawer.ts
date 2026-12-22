@@ -11,18 +11,25 @@ export type MoneyUrl = {
 /** Returns what closing a drawer calls: it drops the URL's values, so nothing opens again. */
 export function useUrlDrawer(
   url: MoneyUrl | undefined,
-  page: { ready: boolean; onQuestions: () => void; onSettle: (techId: string) => void },
+  page: {
+    businessId: string | null;
+    ready: boolean;
+    onQuestions: () => void;
+    onSettle: (techId: string) => void;
+  },
 ): () => void {
-  const { settle, questions } = url?.search ?? {};
+  const { business, settle, questions } = url?.search ?? {};
   const asked = settle ?? questions ?? null;
   const [handled, setHandled] = useState<string | null>(null);
   useEffect(() => {
     if (asked === handled || (asked !== null && !page.ready)) return;
     // Handled even when nothing opens (an even tech): a later read must not open it by surprise.
     setHandled(asked);
+    // A link made for another business opens nothing here.
+    if (business && business !== page.businessId) return;
     if (settle) page.onSettle(settle);
     else if (questions) page.onQuestions();
-  }, [asked, handled, page, settle, questions]);
+  }, [asked, handled, page, business, settle, questions]);
   return () => {
     if (asked !== null) url?.onDrop();
   };

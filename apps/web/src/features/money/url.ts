@@ -3,6 +3,8 @@
 import { isUuid } from "@jovi/shared";
 
 export type MoneySearch = {
+  /** The business the link was made for; Money showing another one opens nothing. */
+  business?: string;
   /** The tech whose Settle up confirm step opens. */
   settle?: string;
   /** Opens the questions drawer. */
@@ -10,11 +12,15 @@ export type MoneySearch = {
 };
 
 export function moneySearch(search: Record<string, unknown>): MoneySearch {
+  const { business, settle } = search;
   return {
-    ...(typeof search.settle === "string" && isUuid(search.settle) && { settle: search.settle }),
+    ...(typeof business === "string" && isUuid(business) && { business }),
+    ...(typeof settle === "string" && isUuid(settle) && { settle }),
     ...(search.questions === "open" && { questions: "open" as const }),
   };
 }
 
-export const MONEY_QUESTIONS_HREF = "/money?questions=open";
-export const moneySettleHref = (techId: string): string => `/money?settle=${techId}`;
+export const moneyQuestionsHref = (businessId: string): string =>
+  `/money?questions=open&business=${businessId}`;
+export const moneySettleHref = (businessId: string, techId: string): string =>
+  `/money?settle=${techId}&business=${businessId}`;
