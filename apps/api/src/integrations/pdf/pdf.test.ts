@@ -1,8 +1,8 @@
 // The real PDF writer, through the port. Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 import { inflateSync } from "node:zlib";
+import PDFDocument from "pdfkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPdfWriter, type PdfDocument } from "./index";
-import { PDF_MAX_BYTES } from "./port";
 
 // Reads back what pdfkit writes: inflates the pages and maps the glyphs back by ToUnicode.
 type Objects = Map<string, string>;
@@ -109,6 +109,7 @@ const document = (parts: Partial<PdfDocument> = {}): PdfDocument => ({
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("PDF writer", () => {
@@ -182,24 +183,29 @@ describe("PDF writer", () => {
     expect(built.bytes.byteLength).toBeLessThan(1024 * 1024);
   });
 
-  it("Given a document that gives a file over 1 MB, when it is built, then the writer throws", async () => {
-    let seed = 1;
-    const random = (below: number) => {
-      seed = (seed * 48_271) % 2_147_483_647;
-      return seed % below;
+  it("Given a document that gives a file over 1 MB, when it is built, then the writer throws; at 1 MB exactly it does not", async () => {
+    // Laying out a real 1 MB invoice takes minutes in CI, so the real file gets filler bytes in
+    // front, in the stream the writer counts. The writer is the app's own, with its own limit.
+    const limit = 1024 * 1024;
+    const writer = createPdfWriter();
+    const own = (await writer.write(document())).bytes.byteLength;
+    const end = PDFDocument.prototype.end;
+    const writeWithSize = (size: number) => {
+      vi.spyOn(PDFDocument.prototype, "end").mockImplementationOnce(function (
+        this: InstanceType<typeof PDFDocument>,
+      ) {
+        // Two parts at different times, each under the limit: the writer has to add them up.
+        const half = Math.floor((size - own) / 2);
+        this.push(Buffer.alloc(half));
+        setImmediate(() => {
+          this.push(Buffer.alloc(size - own - half));
+          end.call(this);
+        });
+      });
+      return writer.write(document());
     };
-    const letter = () => String.fromCharCode(97 + random(26));
-    // pdfkit lays out each new word once: words that repeat take seconds, all new ones two minutes.
-    const words = Array.from({ length: 300 }, () => Array.from({ length: 7 }, letter).join(""));
-    const lines = Array.from({ length: 4000 }, () => ({
-      text: Array.from({ length: 25 }, () => words[random(words.length)]).join(" "),
-      quantity: "1",
-      unit: "$1.00",
-      total: "$1.00",
-    }));
 
-    const built = createPdfWriter().write(document({ lines }));
-
-    await expect(built).rejects.toThrow(`over ${PDF_MAX_BYTES} bytes`);
-  }, 120_000);
+    expect((await writeWithSize(limit)).bytes.byteLength).toBe(limit);
+    await expect(writeWithSize(limit + 1)).rejects.toThrow(`over ${limit} bytes`);
+  });
 });
