@@ -13,7 +13,7 @@ Each line becomes one test with the same words.
 
 ## Shared step
 
-- [x] Given a valid form, when Email me a code is tapped, then the code is asked with the email and the password
+- [x] Given a valid form, when Email me a code is tapped, then the code is asked with the email and the password, and the code screen gets the trimmed details
 - [x] Given the API turns the password down, when a code is asked, then the password field is marked with the reason
 
 ## Web
@@ -22,6 +22,8 @@ Each line becomes one test with the same words.
 - [x] Given the password is turned down on resend, then the form shows again with the password line
 
 ## Phone
+
+Tested as the words each answer gives; the hooks only pass them on.
 
 - [x] Given a leaked password, when Create account marks it, then its line says to choose another
 - [x] Given the password is turned down on resend, then the code screen shows the password line

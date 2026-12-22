@@ -668,7 +668,7 @@ describe("Sign up (B132)", () => {
     });
 
     it("Given the leaked-password lookup fails, when a sign up code is asked, then the answer is 503 `auth_unavailable` and no email goes out", async () => {
-      const { post, leaked, email, codes } = setup();
+      const { post, leaked, email, codes, lines } = setup();
       leaked.state.down = true;
 
       const response = await post(CODES, { email: EMAIL, password: PASSWORD });
@@ -677,6 +677,7 @@ describe("Sign up (B132)", () => {
       expect((await errorOf(response)).code).toBe("auth_unavailable");
       expect(email.sent).toEqual([]);
       expect(codes.codes).toEqual([]);
+      expect(JSON.stringify(lines)).not.toContain(PASSWORD);
     });
 
     it("Given 20 leaked checks from one IP in 15 minutes, when another code is asked with a password, then the answer is 429 `rate_limited` with no lookup, and a code already sent can still make the account", async () => {
