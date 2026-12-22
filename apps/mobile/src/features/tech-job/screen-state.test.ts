@@ -37,6 +37,10 @@ describe("screenState", () => {
     );
   });
 
+  it("Given a refetch answered 403 no_business (removed from the only business) while old data is held, when the screen shows, then it is gone", () => {
+    expect(screenState({ isPending: false, hasData: true, errorCode: "no_business" })).toBe("gone");
+  });
+
   it("Given a refetch failed offline while data is held, when the screen shows, then the held job stays", () => {
     expect(screenState({ isPending: false, hasData: true, errorCode: "service_unavailable" })).toBe(
       "ready",

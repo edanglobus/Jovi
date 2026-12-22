@@ -118,6 +118,7 @@ function setup() {
     });
     await sender.send({
       userId,
+      businessId: BUSINESS,
       notificationId: NOTIFICATION,
       category: "job_offer",
       jobId: JOB,

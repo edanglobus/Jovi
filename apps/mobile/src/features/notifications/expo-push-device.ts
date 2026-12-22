@@ -1,7 +1,7 @@
 // The expo adapter of the PushDevice port (B359): expo-notifications for the permission, Android
-// channels and the Expo push token, expo-device to skip simulators. Not unit tested (vitest is
-// pure TS). Native modules load lazily: an app built before expo-notifications has none and gets
-// unavailablePushDevice, so it keeps working.
+// channels, the Expo push token and the push buttons (B361), expo-device to skip simulators. Not
+// unit tested (vitest is pure TS). Native modules load lazily: an app built before
+// expo-notifications has none and gets unavailablePushDevice, so it keeps working.
 // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
 import { requireOptionalNativeModule } from "expo";
 import type * as ExpoConstants from "expo-constants";
@@ -38,6 +38,31 @@ function adapter(): PushDevice {
       const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
       return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
     },
+    async setButtons(category, buttons) {
+      await Notifications.setNotificationCategoryAsync(
+        category,
+        buttons.map(({ id, label, opensApp, needsUnlock }) => ({
+          identifier: id,
+          buttonTitle: label,
+          options: { opensAppToForeground: opensApp, isAuthenticationRequired: needsUnlock },
+        })),
+      );
+    },
+    onResponse(listener) {
+      const read = ({ actionIdentifier, notification }: ExpoNotifications.NotificationResponse) =>
+        listener({
+          id: notification.request.identifier,
+          action: actionIdentifier,
+          data: notification.request.content.data,
+        });
+      const subscription = Notifications.addNotificationResponseReceivedListener(read);
+      // The press that started the app came before this listener: the phone keeps it.
+      const kept = Notifications.getLastNotificationResponse();
+      if (kept) read(kept);
+      return () => subscription.remove();
+    },
+    clearResponse: async () => Notifications.clearLastNotificationResponse(),
+    dismiss: (id) => Notifications.dismissNotificationAsync(id),
   };
 }
 

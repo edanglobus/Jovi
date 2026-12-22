@@ -243,6 +243,12 @@ export const pushChannelOf = {
   export_ready: "updates",
 } as const satisfies Record<NotificationCategory, PushChannel>;
 
+/** B361: only a job offer push has buttons. Expo's category id: no ":" or "-" in it. */
+export const offerPushCategory = "job_offer" satisfies NotificationCategory;
+/** The offer push's buttons, by the ids a press comes back with. */
+export const offerPushActions = { accept: "accept", decline: "decline" } as const;
+export type OfferPushAction = (typeof offerPushActions)[keyof typeof offerPushActions];
+
 /** An Expo push token as the phone gets it. Never logged. */
 export const pushTokenSchema = z
   .string()

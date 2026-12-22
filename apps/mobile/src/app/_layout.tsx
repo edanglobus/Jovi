@@ -6,13 +6,16 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
 import { useShellScreen } from "../features/auth";
+import { useOfferPresses } from "../features/notifications";
 import { QueryProvider } from "../features/shell";
+import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
 
 // Signed out: only the sign-in screens exist. Signed in: only the tabs. A guard that turns off
 // sends the person to `index`, which picks the right side.
 export default function RootLayout() {
   const screen = useShellScreen();
+  useOfferPresses(useOpenOffer(screen === "tabs"));
   if (screen === "loading") return <View style={styles.loading} />;
   return (
     <QueryProvider>
