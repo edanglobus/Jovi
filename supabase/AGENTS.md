@@ -181,7 +181,12 @@
   `identity.re_erase_member` (skips a rejoin after the erase, writes nothing when clean), then
   deleted accounts through `identity.re_erase_account` (`erase_account_data` plus
   `erase_member_data` in each live membership); both granted to no one. `erased.sh export <dir>`
-  and `apply <db> <dir>` carry the three lists as CSVs
+  and `apply <db> <dir>` carry the lists as CSVs
+- Close again after restore (B386): `delete_my_account` closes through `identity.close_business`,
+  which lists the business in `identity.closed_businesses` (id and time, append-only, RLS on, no
+  grant). `platform.re_erase_counts()` replays closes and member erases together in time order and
+  answers each kind apart (`platform.re_erase()` is the sum); all granted to no one. A new way to
+  close a business goes through `close_business`; an undo must take it off the replay
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

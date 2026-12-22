@@ -215,20 +215,23 @@ again`) and the check's `erased` line proves they hold no personal data.
 ## Restore runbook
 
 For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A backup holds
-customers erased, members erased (B232) and accounts deleted (B323) after it was taken; the lists
-inside the backup (`platform.erased_customers`, `identity.erased_members`,
-`identity.deleted_accounts`, ids and times only) are as old as the backup. So:
+customers erased, members erased (B232), accounts deleted (B323) and businesses closed with their
+sole owner's account (B386) after it was taken; the lists inside the backup
+(`platform.erased_customers`, `identity.erased_members`, `identity.deleted_accounts`,
+`identity.closed_businesses`, ids and times only) are as old as the backup. So:
 
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
-   `erased_customers.csv`, `erased_members.csv` and `deleted_accounts.csv` (read-only session,
-   PG* env or `DATABASE_URL`)
+   `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv` and `closed_businesses.csv`
+   (read-only session, PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one
-3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
-   database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
+3. Apply the lists, erase and close again: `scripts/restore/erased.sh apply <db name> <dir>` (as
+   the database owner; prints `re-erase: <n> erased again` and writes the count of each kind to
+   `<dir>/re_erase_count`)
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json`. It reads `re_erase_count` next to
-   `manifest.json` (without it, a table with fewer rows than the manifest fails); its `erased` line must be ok
+   `manifest.json` (without a member, account or business in it, a table with fewer rows than the
+   manifest fails); its `erased` line must be ok
 5. Only then switch over the API and app to the restored database
 
 ## Leaving Supabase (exit plan)

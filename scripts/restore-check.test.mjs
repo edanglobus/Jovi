@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
-// agent-os/specs/2026-12-22-1601-restore-reerase-people
+// agent-os/specs/2026-12-22-1601-restore-reerase-people,
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -46,6 +47,8 @@ function restored(over = {}) {
     // Listed member erases and deleted accounts in the copy (B357), counts only too.
     erased_members: [],
     deleted_accounts: [],
+    // Listed closed businesses in the copy (B386).
+    closed_businesses: [],
     ...over,
   };
 }
@@ -74,7 +77,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
-      "ok erased: 0 customers, 0 members, 0 accounts",
+      "ok erased: 0 customers, 0 members, 0 accounts, 0 businesses",
     ]);
   });
 
@@ -173,7 +176,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
-      "ok erased: 0 customers, 0 members, 0 accounts",
+      "ok erased: 0 customers, 0 members, 0 accounts, 0 businesses",
     ]);
     assert.doesNotMatch(out, /skip/i);
   });
@@ -343,13 +346,18 @@ describe("restore check: erased customers", () => {
     assert.doesNotMatch(lines[0], /["'@]/);
   });
 
-  it("Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the three counts, zeros included", async () => {
+  it("Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the four counts, zeros included", async () => {
     const three = ["01", "02", "03"].map((n) => listed(`00000000-0000-0000-0000-0000000230${n}`));
     const two = ["11", "12"].map((n) => listedMember(`00000000-0000-0000-0000-0000003570${n}`));
     const one = [listedAccount("00000000-0000-0000-0000-000035700021")];
 
     const some = await check({
-      copy: restored({ erased: three, erased_members: two, deleted_accounts: one }),
+      copy: restored({
+        erased: three,
+        erased_members: two,
+        deleted_accounts: one,
+        closed_businesses: [{ business_id: bizA, still_open: false }],
+      }),
     });
     const none = await check({
       copy: restored({ erased: [], erased_members: [], deleted_accounts: [] }),
@@ -358,12 +366,12 @@ describe("restore check: erased customers", () => {
     assert.equal(some.code, 0, some.out);
     assert.deepEqual(
       some.out.split("\n").filter((line) => /erased/.test(line)),
-      ["ok erased: 3 customers, 2 members, 1 accounts"],
+      ["ok erased: 3 customers, 2 members, 1 accounts, 1 businesses"],
     );
     assert.equal(none.code, 0, none.out);
     assert.deepEqual(
       none.out.split("\n").filter((line) => /erased/.test(line)),
-      ["ok erased: 0 customers, 0 members, 0 accounts"],
+      ["ok erased: 0 customers, 0 members, 0 accounts, 0 businesses"],
     );
   });
 
@@ -481,19 +489,59 @@ describe("restore check: erased customers", () => {
     }
   });
 
-  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from restore.sh sits next to the manifest, then the check reads it; with none, the count is 0", async () => {
+  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from erased.sh sits next to the manifest, then it counts members, accounts and businesses, never customers; missing or not in the four counts form is 0", async () => {
     const { reErasedNextTo } = await restoreCheck();
     const dir = mkdtempSync(join(tmpdir(), "restore-check-"));
     try {
       const manifestPath = join(dir, "manifest.json");
       assert.equal(reErasedNextTo(manifestPath), 0);
-      writeFileSync(join(dir, "re_erase_count"), "3\n");
-      assert.equal(reErasedNextTo(manifestPath), 3);
-      writeFileSync(join(dir, "re_erase_count"), "three\n");
-      assert.equal(reErasedNextTo(manifestPath), 0);
+      for (const [text, people] of [
+        ["customers=9 members=1 accounts=2 businesses=3\n", 6],
+        ["customers=0 members=0 accounts=0 businesses=1\n", 1],
+        ["customers=3 members=0 accounts=0 businesses=0\n", 0],
+        ["3\n", 0],
+        ["customers=1 members=x accounts=1 businesses=1\n", 0],
+      ]) {
+        writeFileSync(join(dir, "re_erase_count"), text);
+        assert.equal(reErasedNextTo(manifestPath), people, text);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("restore check: closed businesses", () => {
+  it("Given a copy where a listed business is still open, when the check runs, then the erased check fails and names only its id", async () => {
+    const { code, out } = await check({
+      copy: restored({
+        closed_businesses: [
+          { business_id: bizA, still_open: true },
+          { business_id: bizB, still_open: false },
+        ],
+      }),
+    });
+
+    assert.equal(code, 1);
+    assert.match(out, new RegExp(`^fail erased: business ${bizA} is still open$`, "m"));
+    assert.ok(!out.includes(bizB), "a closed business is named");
+  });
+
+  it("Given a clean copy, when the check runs, then `identity.closed_businesses` may hold more rows than the manifest, never fewer", async () => {
+    const man = manifest({ tables: { "identity.closed_businesses": 1 } });
+
+    const more = await check({
+      man,
+      copy: restored({ tables: { "identity.closed_businesses": 2 } }),
+    });
+    const fewer = await check({
+      man,
+      copy: restored({ tables: { "identity.closed_businesses": 0 } }),
+      reErased: 1,
+    });
+
+    assert.equal(more.code, 0, more.out);
+    assert.match(fewer.out, /^fail row counts\b.*identity\.closed_businesses\b/m);
   });
 });
 
@@ -510,7 +558,12 @@ describe("restore runbook", () => {
 
     assert.match(runbook, /newest lists folder/i);
     assert.match(runbook, /before any restore/i);
-    for (const file of ["erased_customers.csv", "erased_members.csv", "deleted_accounts.csv"]) {
+    for (const file of [
+      "erased_customers.csv",
+      "erased_members.csv",
+      "deleted_accounts.csv",
+      "closed_businesses.csv",
+    ]) {
       assert.ok(runbook.includes(file), `the runbook does not name ${file}`);
     }
     assert.ok(at(/erased\.sh export/) >= 0, "no `erased.sh export` step");
