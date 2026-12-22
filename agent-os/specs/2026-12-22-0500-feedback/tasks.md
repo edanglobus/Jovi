@@ -10,12 +10,12 @@ that would need a new product choice are in "Out of scope" and the needs-edan is
 
 - [x] 1. Save spec documentation and the contract (`packages/shared/src/contract/support.ts`)
 - [ ] 2. Red (`test-writer`): spread `supportRoutes` into `apiRoutes`, `pnpm contract`, stage
-     `apps/api/openapi.yaml`; failing tests for every acceptance line (route, use cases with
-     fakes, config, pgTAP `supabase/tests/feedback.sql`)
+      `apps/api/openapi.yaml`; failing tests for every acceptance line (route, use cases with
+      fakes, config, pgTAP `supabase/tests/feedback.sql`)
 - [ ] 3. Config: `SUPPORT_EMAIL` in the schema, `.env.example`, Terraform stack, `configSummary`
 - [ ] 4. Migration `<ts>_feedback.sql`: schema `support`, table, RLS, `send_feedback`,
-     `feedback_email`; version after the newest on `pre-develop` and open PRs
+      `feedback_email`; version after the newest on `pre-develop` and open PRs
 - [ ] 5. Module `apps/api/src/modules/support`: send use case, rate limits, route, repo,
-     `FeedbackSent` listener, wired in `app.ts`
+      `FeedbackSent` listener, wired in `app.ts`
 - [ ] 6. Docs: `architecture.md` row (done in the spec commit), permission matrix row
 - [ ] 7. `pnpm verify` green, reviews, retro, PR ready
