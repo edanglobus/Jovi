@@ -1,8 +1,8 @@
 # 0023 Techs use the web app too
 
-Status: proposed
+Status: accepted (Edan, 2026-12-22); built after the pilot
 Date: 2026-12-22
-Supersedes part of: 0016 (the "owners only" line), once accepted
+Supersedes part of: 0016 (the "owners only" line)
 
 ## Context
 

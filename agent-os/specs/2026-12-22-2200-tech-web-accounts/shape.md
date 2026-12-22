@@ -4,8 +4,15 @@ Asked by Edan on 2026-12-22: "I want that also tech will have account like owner
 see him as employer/ contractor or something like that", then "In web". Later that day: "Yes i want
 that tech will also be able to run their stuff but that they wont steal customer from owners and
 stuff like that, in the end a tech can be also a employer". And: "Also make the abillity of the tech
-to create a job for the owner somehow. Let say it is a return customer to the tech". Status: **direction given, plan and
-screens waiting for Edan**. No code before he approves the screens (B422).
+to create a job for the owner somehow. Let say it is a return customer to the tech". Status: **screens
+approved by Edan on 2026-12-22** ("Yes noce" to screens 1 to 12; 13 to 16, the wrong business case,
+were drawn right after for his question and shown to him).
+
+**First release**: a tech adds a job for a business they work for, from the phone (B435, B436), with the
+wrong-business protections (B439), "Added by" for the owner (B438) and customer details hidden at
+close (B433). **After the pilot**: techs on the web, the label, and a tech's own business in the pick
+(all other rows). This split is our default, told to Edan; he can still change it. Until then a person who also owns a business keeps the
+owner's New job on "+" as today, and the pick lists only businesses they work for.
 
 How we read it: a tech signs in to the web app like an owner does and gets a real account there. The
 business that sends the jobs shows as the one they work for, and that business sees the tech as its
@@ -17,7 +24,7 @@ contractor (or employee).
 - The API already answers a tech for their own things: offers, schedule, jobs, balance, settle-ups,
   month. Checked in `packages/shared/src/contract` on 2026-12-22
 - The web is what stops them: `pageFor` sends anyone without `job.view_all` to "Use the Jovi phone
-  app" (ADR 0016, "Owners only"). ADR 0023 proposes to change that line
+  app" (ADR 0016, "Owners only"). ADR 0023 changes that line
 - A new tech who signs up on the web lands in business setup, with no way to join a team there
 
 ## What a tech sees on the web
@@ -148,7 +155,7 @@ What clashes with the build today, and the answer:
 
 ## Small choices made here (reversible)
 
-1. After the v4 owner pages, without holding the pilot. Which rows are V0 waits for Edan (tasks, 9)
+1. The tech web comes after the pilot, where techs use the phone
 2. Own business is opt-in, not made for every tech: empty businesses would confuse and count as users
 3. The phone changes only by the label and a link to start a business (setup is on the web)
 4. Work pages live under `/work`, so a link means the same for an owner, a tech and a person who is both

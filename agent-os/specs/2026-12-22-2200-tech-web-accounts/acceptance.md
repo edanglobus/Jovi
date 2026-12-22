@@ -66,7 +66,7 @@ Each line becomes one test with the same words. Rows B422 (screens) to B439.
       the split the close would use for any of their jobs
 - [ ] Given the save works, then B's owner gets one `job_added` notice and the job says who added it
 - [ ] Given the same id is sent twice, then there is one job and one notice
-- [ ] Given a tech of B and C, or of B with their own business A, then the form asks who the job is for,
+- [ ] Given a tech of B and C (after the pilot also of B with their own business A), then the form asks who the job is for,
       nothing is picked, and it can't be sent before they pick
 - [ ] Given a tech of B only, then the form names B and does not ask
 - [ ] Given the phone is B's customer, then the job joins that customer, the saved name, address and email
