@@ -29,7 +29,10 @@ export interface PushDevice extends PhonePermission {
   /** false on a simulator or emulator: no Expo token there. */
   isRealPhone(): boolean;
   /** Android only (no-op elsewhere): create or update one channel. */
-  setChannel(id: PushChannel, channel: { name: string; importance: "max" | "high" | "default" }): Promise<void>;
+  setChannel(
+    id: PushChannel,
+    channel: { name: string; importance: "max" | "high" | "default" },
+  ): Promise<void>;
   /** This install's Expo push token (`ExponentPushToken[...]`). Throws when the phone can't get one. */
   token(): Promise<string>;
 }
