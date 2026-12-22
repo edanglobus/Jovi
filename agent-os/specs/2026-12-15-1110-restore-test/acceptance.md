@@ -65,3 +65,8 @@ layer 6, `reference/product-spec.md` ("monthly automated restore test").
   migrations instead would keep it right when a migration adds a role
 - The first real run is by hand on `develop` after merge (`gh workflow run restore-test.yml
   --ref develop`); the schedule only fires once the file is on `main`
+
+## Changed by B182 (`../2026-12-22-1935-off-site-backups`)
+
+The restore job reads the newest bucket backup; it no longer sees dev's `DATABASE_URL` or dumps dev.
+Read-only is said in each transaction instead of `PGOPTIONS`.

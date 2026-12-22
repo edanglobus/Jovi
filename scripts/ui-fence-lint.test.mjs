@@ -1,49 +1,14 @@
 // The UI lint fence (B341, ADR 0022): apps use @jovi/ui or @jovi/ui/web, never a vendor UI
 // package or a raw hex color; inline style on the web warns until B355 makes it an error.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
+import { lintInCopy } from "./lint/lint-in-copy.mjs";
 
 const VENDOR = "use @jovi/ui or @jovi/ui/web";
 const HEX = "Raw hex color";
 const INLINE = "move it to a class";
 
-// Biome skips plugins on stdin, so the code goes into a short-lived file under the real folder
-// (the rules are on by path in biome.json).
-const FIXTURE = "ui-fence-fixture-";
-
-function isAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
-  }
-}
-
-function lint(folder, code, name = "fence.tsx") {
-  // A killed run may leave a fixture behind: clear those of dead runs only.
-  for (const entry of readdirSync(folder)) {
-    if (!entry.startsWith(FIXTURE)) continue;
-    const pid = Number(entry.slice(FIXTURE.length));
-    if (pid !== process.pid && isAlive(pid)) continue;
-    rmSync(join(folder, entry), { recursive: true, force: true });
-  }
-  const dir = join(folder, `${FIXTURE}${process.pid}`);
-  mkdirSync(dir, { recursive: true });
-  try {
-    const file = join(dir, name);
-    writeFileSync(file, code);
-    const run = spawnSync("pnpm", ["exec", "biome", "lint", "--max-diagnostics=50", file], {
-      encoding: "utf8",
-    });
-    return { status: run.status, out: `${run.stdout}${run.stderr}` };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+const lint = (folder, code, name = "fence.tsx") => lintInCopy(folder, name, code);
 
 const count = (out, text) => out.split(text).length - 1;
 
