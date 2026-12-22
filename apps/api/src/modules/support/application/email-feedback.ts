@@ -2,6 +2,7 @@
 // The send never waits for it: the outbox delivers after the commit and retries.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
 import { z } from "zod";
+import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { EmailPort, FeedbackFacts, FeedbackRepo } from "./ports";
@@ -16,14 +17,9 @@ export interface FeedbackSent {
 
 const payloadSchema = z.object({ feedbackId: z.uuid() });
 
-/**
- * The provider's answer when a retry can't fix it, else undefined (the listener rethrows so the
- * outbox retries). Same rule as messaging's notRetriedReason; checked by shape.
- */
-const notRetriedReason = (error: unknown): string | undefined => {
-  const reason = (error as { reason?: unknown } | null)?.reason;
-  return reason === "rejected" || reason === "not_allowed" ? reason : undefined;
-};
+/** The subject is a header: CR or LF would start a new header line, so control runs become one space. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
+const oneLine = (value: string) => value.replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ").trim();
 
 /** Text only: the feedback is the person's raw words, so nothing they type becomes markup. */
 export const feedbackEmailText = (facts: FeedbackFacts) =>
@@ -73,7 +69,7 @@ export const emailFeedback =
     try {
       await email.send({
         to: supportEmail,
-        subject: `Jovi feedback: ${facts.businessName}`,
+        subject: `Jovi feedback: ${oneLine(facts.businessName)}`,
         text: feedbackEmailText(facts),
         idempotencyKey: `feedback-${feedbackId}`,
       });

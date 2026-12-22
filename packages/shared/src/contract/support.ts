@@ -12,12 +12,12 @@ export const feedbackLimits = {
   deviceMaxChars: 120,
 } as const;
 
-// Control characters would break the email's lines or hide text. The feedback text may hold
-// new lines and tabs; the short fields hold none.
+// Control characters (C0, DEL and C1) would break the email's lines or hide text. The feedback
+// text may hold new lines and tabs; the short fields hold none.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const controlExceptLines = /[\u0000-\u0008\u000B-\u001F\u007F]/;
+const controlExceptLines = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const anyControl = /[\u0000-\u001F\u007F]/;
+const anyControl = /[\u0000-\u001F\u007F-\u009F]/;
 
 const shortField = (max: number) =>
   z

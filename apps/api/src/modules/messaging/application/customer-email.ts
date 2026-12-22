@@ -53,14 +53,8 @@ function htmlHeader(name: string, logo: string) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td><img src="${escapeHtml(logo)}" alt="" width="48" height="48" style="display:block;border-radius:8px"></td><td style="padding-left:12px;font-weight:600">${escapeHtml(name)}</td></tr></table>`;
 }
 
-/**
- * The provider's answer when a retry can't fix it (EmailSendFailed reasons rejected and
- * not_allowed, checked by shape), else undefined: the listener rethrows so the outbox retries.
- */
-export function notRetriedReason(error: unknown): string | undefined {
-  const reason = (error as { reason?: unknown } | null)?.reason;
-  return reason === "rejected" || reason === "not_allowed" ? reason : undefined;
-}
+// Moved to platform (B327) so every email listener shares one retry rule.
+export { notRetriedReason } from "../../../platform/email-failure";
 
 /** The business facts a customer email needs (from the caller's context or a listener's read). */
 export interface EmailBusiness {
