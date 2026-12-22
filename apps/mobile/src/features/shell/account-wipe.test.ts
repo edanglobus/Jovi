@@ -422,6 +422,35 @@ describe("The mark on the phone (B324)", () => {
     },
   );
 
+  it('Given a mark "sent" and the session looked ended for a moment, when the same token comes back, then the mark stays "sent", nothing is wiped after 7 days, and a refresh made with the send proves nothing', async () => {
+    const { device, app } = await sentWithToken();
+    await app.signIn(null);
+    const left = await app.markOf(DANI);
+
+    await app.signIn(DANI, tokenMadeAt(T0 - 50 * MINUTE));
+    const back = await app.markOf(DANI);
+    await app.signIn(DANI, tokenMadeAt(T0));
+    const refreshed = await app.markOf(DANI);
+    app.close();
+    device.wait(8 * DAY);
+    const next = await device.start(DANI, undefined, tokenMadeAt(T0));
+
+    const stillSent = { userId: DANI, state: "sent", tokenEndsAt: ENDS, leftAt: null };
+    expect(left?.leftAt).toBe(T0);
+    expect(back).toEqual(stillSent);
+    expect(refreshed).toEqual(stillSent);
+    expect(next.wiped).toEqual([]);
+  });
+
+  it('Given a mark "sent" and the session ended, when that person logs in again with a new token, then the mark goes', async () => {
+    const { app } = await sentWithToken();
+    await app.signIn(null);
+
+    await app.signIn(DANI, tokenMadeAt(T0 + MINUTE));
+
+    expect(await app.markOf(DANI)).toBeNull();
+  });
+
   it.each(["the token of the send", "the new token"])(
     'Given a mark "sent", when %s can\'t be read, then the mark stays "sent"',
     async (which) => {
@@ -522,6 +551,44 @@ describe("The mark on the phone (B324)", () => {
 });
 
 describe("The wipe (B324)", () => {
+  it("Given the wipe worked and the mark is gone, then the account still counts as deleted until the app closes, and no one else's does", async () => {
+    const device = phone();
+    const app = await device.start(DANI);
+    const before = await app.isDeleted(DANI);
+    await app.markSent(DANI);
+    const sent = await app.isDeleted(DANI);
+    await app.markAnswer(DANI, "delete", deleted);
+    await app.wipe(DANI);
+
+    expect([before, sent]).toEqual([false, false]);
+    expect(await app.markOf(DANI)).toBeNull();
+    expect(await app.isDeleted(DANI)).toBe(true);
+    expect(await app.isDeleted(MIKE)).toBe(false);
+  });
+
+  it("Given a wipe owed from before, when the app start ran it with that person still signed in, then the account counts as deleted", async () => {
+    const { app, device } = await sentWithNoAnswer();
+    await app.markAnswer(DANI, "code", fail(409, "no_login_email"));
+    app.close();
+
+    const next = await device.start(DANI);
+
+    expect(next.wiped).toEqual([DANI]);
+    expect(await next.markOf(DANI)).toBeNull();
+    expect(await next.isDeleted(DANI)).toBe(true);
+  });
+
+  it("Given the 200 landed and the phone's storage is locked, then the account counts as deleted all the same", async () => {
+    const device = phone();
+    const app = await device.start(DANI);
+    await app.markSent(DANI);
+    device.lockKeychain();
+
+    await app.markAnswer(DANI, "delete", deleted).catch(() => undefined);
+
+    expect(await app.isDeleted(DANI)).toBe(true);
+  });
+
   it("Given the delete answers 200, then every step runs with this person's id, also when one fails", async () => {
     const app = await phone().start(DANI, async () => {
       throw new Error("keychain locked");

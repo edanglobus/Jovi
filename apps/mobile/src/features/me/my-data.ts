@@ -9,6 +9,7 @@ import {
   type SessionState,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import type { AccountWipe } from "../shell";
 import { isSignedInAs } from "./same-person";
 
 export interface YourDataRow {
@@ -67,8 +68,7 @@ export function createMyData(deps: {
     /** Removes this person's own folder. */
     remove(userId: string): Promise<void>;
   };
-  /** The mark of a delete on this phone (shell/account-wipe.ts). */
-  markOf(userId: string): Promise<{ state: "sent" | "deleted" } | null>;
+  accountWipe: Pick<AccountWipe, "isDeleted">;
   newId: () => string;
 }) {
   const isSamePerson = () => isSignedInAs(deps.session, deps.userId);
@@ -79,9 +79,9 @@ export function createMyData(deps: {
     isSamePerson,
     async save({ fileBase64, mimeType }) {
       const uri = await deps.files.write(deps.userId, t("me.data.fileName"), fileBase64);
-      // The wipe may have run while the file was written: it must not stay behind.
-      const mark = await deps.markOf(deps.userId).catch(() => null);
-      if (isSamePerson() && mark?.state !== "deleted") await deps.files.share(uri, mimeType);
+      // The wipe may be over, with the log out still to come: the file must not stay behind.
+      const isDeleted = await deps.accountWipe.isDeleted(deps.userId);
+      if (isSamePerson() && !isDeleted) await deps.files.share(uri, mimeType);
       else await deps.files.remove(deps.userId);
     },
   });

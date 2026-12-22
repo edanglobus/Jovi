@@ -67,6 +67,8 @@ export function createAccountWipe({
   const steps = new Set<WipeStep>();
   /** The mark as it was before the send on its way, by user id (null: none). */
   const beforeSend = new Map<string, AccountDeleteMark | null>();
+  /** Accounts known to be deleted, until the app closes: the wipe takes the mark, then comes log out. */
+  const gone = new Set<string>();
   let chain: Promise<unknown> = Promise.resolve();
 
   const readMarks = async () => parseMarks(await storage.getItem(ACCOUNT_DELETE_KEY));
@@ -76,6 +78,7 @@ export function createAccountWipe({
     const run = chain.then(async () => {
       const marks = await readMarks();
       const after = next(marks);
+      for (const mark of after) if (mark.state === "deleted") gone.add(mark.userId);
       if (JSON.stringify(after) === JSON.stringify(marks)) return;
       if (after.length === 0) await storage.removeItem(ACCOUNT_DELETE_KEY);
       else await storage.setItem(ACCOUNT_DELETE_KEY, JSON.stringify(after));
@@ -106,6 +109,8 @@ export function createAccountWipe({
     const before = beforeSend.get(userId) ?? null;
     beforeSend.delete(userId);
     if (answer.ok) {
+      // Before the storage: a locked keychain does not bring the account back.
+      gone.add(userId);
       const mark = (await markOf(userId)) ?? { userId, tokenEndsAt: null, leftAt: null };
       return put(userId, { ...mark, state: "deleted" });
     }
@@ -146,6 +151,9 @@ export function createAccountWipe({
     clearTimeout(timer);
   }
 
+  const isTokenOfSend = (mark: AccountDeleteMark, accessToken: string) =>
+    mark.tokenEndsAt !== null && tokenEndsAt(accessToken) === mark.tokenEndsAt;
+
   /** The mark once we know who is signed in now; null when that proves the account alive. */
   function seen(mark: AccountDeleteMark, state: SessionState): AccountDeleteMark | null {
     if (mark.state === "deleted") return mark;
@@ -154,8 +162,11 @@ export function createAccountWipe({
       const isKnown = mark.leftAt !== null && mark.leftAt <= now();
       return isKnown ? mark : { ...mark, leftAt: now() };
     }
+    const { accessToken } = state.session;
+    // The session only looked ended: the token of the send is back, and it proves nothing.
+    if (isTokenOfSend(mark, accessToken)) return { ...mark, leftAt: null };
     // They logged in again, or their session was refreshed after the delete.
-    const madeAt = tokenMadeAt(state.session.accessToken);
+    const madeAt = tokenMadeAt(accessToken);
     const isNewer =
       madeAt !== null && mark.tokenEndsAt !== null && madeAt >= mark.tokenEndsAt + TOKEN_PROOF_MS;
     return mark.leftAt !== null || isNewer ? null : mark;
@@ -197,6 +208,11 @@ export function createAccountWipe({
       await (call === "delete" ? afterDelete(userId, answer) : afterCode(userId, answer));
     },
     markOf,
+    /** The account is gone, also once its wipe took the mark away and the log out is still to come. */
+    async isDeleted(userId: string): Promise<boolean> {
+      const mark = await markOf(userId).catch(() => null);
+      return gone.has(userId) || mark?.state === "deleted";
+    },
     wipe,
     /** Follows who is signed in; at app start it also runs the wipes that are owed. */
     watch() {

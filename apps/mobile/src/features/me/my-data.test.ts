@@ -120,14 +120,15 @@ function setUp({ businesses, jobs = 12 }: { businesses: BusinessActions; jobs?: 
     share: vi.fn(async (_uri: string, _mimeType: string) => undefined),
     remove: vi.fn(async (_userId: string) => undefined),
   };
-  let mark: "sent" | "deleted" | null = null;
+  /** As shell/account-wipe.ts: "sent" is not deleted, and "deleted" outlives the wipe of the mark. */
+  let known: "sent" | "deleted" | null = null;
   const data = createMyData({
     api,
     userId: DANI,
     session: { state: () => state },
     businesses,
     files,
-    markOf: async (userId) => (mark && userId === DANI ? { state: mark } : null),
+    accountWipe: { isDeleted: async (userId) => userId === DANI && known === "deleted" },
     newId: () => {
       made += 1;
       return `0193b6a0-7c00-7000-8000-${String(made).padStart(12, "0")}`;
@@ -150,8 +151,8 @@ function setUp({ businesses, jobs = 12 }: { businesses: BusinessActions; jobs?: 
         ? { status: "signed_in", session: { accessToken: `token-${userId}`, userId } }
         : { status: "signed_out" };
     },
-    setMark: (next: typeof mark) => {
-      mark = next;
+    setAccount: (next: typeof known) => {
+      known = next;
     },
     text: () => data.view().lines.join("\n"),
   };
@@ -299,10 +300,10 @@ describe("Download first (B324)", () => {
   ])(
     "Given Dani's file is being written, when %s before it is done, then the file is removed and no share sheet opens",
     async (_, what) => {
-      const { data, files, signIn, setMark } = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
+      const { data, files, signIn, setAccount } = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
       files.write.mockImplementationOnce(async () => {
         if (what === "mike") signIn(MIKE);
-        else setMark("deleted");
+        else setAccount("deleted");
         return "file:///cache/my-data/dani/jovi-jobs.xlsx";
       });
 
@@ -313,9 +314,26 @@ describe("Download first (B324)", () => {
     },
   );
 
+  it("Given the delete answered 200 and the wipe ended, when the export lands before the log out, then the file is removed and no share sheet opens", async () => {
+    const { data, files, bodies, holdExport, setAccount } = setUp({
+      businesses: { [BRIGHT_HOME]: TECH },
+    });
+    const release = holdExport();
+    const downloading = data.download();
+    await vi.waitFor(() => expect(bodies(exportJobs.id)).toHaveLength(1));
+    setAccount("deleted");
+
+    release();
+    await downloading;
+
+    expect(files.write).toHaveBeenCalledTimes(1);
+    expect(files.remove.mock.calls).toEqual([[DANI]]);
+    expect(files.share).not.toHaveBeenCalled();
+  });
+
   it("Given a delete with no answer yet, when the file is written, then it is shared as always", async () => {
-    const { data, files, setMark } = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
-    setMark("sent");
+    const { data, files, setAccount } = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
+    setAccount("sent");
 
     await data.download();
 

@@ -87,6 +87,7 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 - [ ] [P] Given the delete answers 200, then waiting and refused actions and kept photos of this person are gone before the log out, and another person's stay
 - [ ] [P] Given the delete answered 200, when the wipe fails or takes over 5 seconds, then the person is still logged out
 - [ ] [P] Given the export file was shared, when the wipe runs, then it is gone from the app's cache
+- [ ] [P] Given an export written after the wipe ended and before the log out, then it is not shared and is removed from the cache
 - [ ] [P] Given an action is saved after the code was sent, when delete is pressed, then the warning shows again before anything is sent
 
 ## The mark on the phone (after a crash, a lost answer or a failed wipe)
@@ -98,7 +99,7 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 - [ ] [P] Given a mark "deleted", when the app starts, then that person's saved actions, photos and export file are wiped and no one else's
 - [ ] [P] Given a mark "sent", when a code request answers 202, then the mark goes; when it answers `no_login_email`, then the mark is "deleted" and Log out wipes first
 - [ ] [P] Given a mark "sent", when the session ends, then nothing is wiped yet, the saved closes stay, and no one else sees or sends them
-- [ ] [P] Given a mark "sent" and the session ended, when the same person logs in again, then the mark goes and their saved closes are sent
+- [ ] [P] Given a mark "sent" and the session ended, when the same person logs in again, then the mark goes and their saved closes are sent; the same token coming back (the phone could not read the session for a moment) is no new log in, and the mark stays
 - [ ] [P] Given a mark "sent" and the session ended 7 days ago or more, when the app starts, then they are wiped as for "deleted"; 1 minute under 7 days, they stay
 - [ ] [P] Given a mark "sent", when the app starts with that person still signed in, then nothing is wiped
 - [ ] [P] Given a mark "sent", when that person's token was made 5 minutes or more after the end of the token of the send (server times: also with the phone's clock 20 minutes behind or 3 days ahead, and also seen at app start), then the mark goes and nothing is wiped; an older token, or one of the two that can't be read, changes nothing
@@ -109,7 +110,7 @@ Where: [S] shared steps, [W] web DOM test, [P] phone plain TS test. [S] holds fo
 
 - [ ] [S] Given any step, when it calls the API, then no user id, email or business id is sent with the read, the code or the delete
 - [ ] [W] [P] Given Dani is a tech, when delete opens, then only her own balance shows
-- [ ] [W] Given Dani logs in on the web, then she still sees "Use the Jovi phone app"
+- [ ] [W] Given Dani logs in on the web, then she still sees "Use the Servlex phone app"
 - [ ] [W] [P] Given any step or failure, then no log line, URL or saved value holds the code or the email
 
 ## Look

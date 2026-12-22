@@ -103,10 +103,16 @@ or code. It says that a wipe may be owed after a lost answer, a crash or a faile
   it. If the same person logs in again, the account is alive: the mark goes and the closes are sent. If
   not, the first app start 7 days after the session ended wipes it. An app killed before it saw the end
   has no `leftAt`: the next start with that person not signed in sets it to now. A `leftAt` still to come
-  (the clock was set back) is set to now too, or the work would stay for longer
+  (the clock was set back) is set to now too, or the work would stay for longer. The 7 days run on the
+  phone's clock: one set ahead wipes earlier, one set back later. Accepted: no server time is at hand
+  once the person is signed out, and the wipe is only of a delete that the person did send
+- **The same token back** (its `exp` is `tokenEndsAt`) after the session looked ended is no new log in: the
+  mark stays, without the end of the session
 - The wipe removes both saved lists (`QUEUE_KEY_PREFIX`, `OUTBOX_KEY_PREFIX`), the person's whole kept photo
   folder and their export folder in the cache. It goes through the live queue if there is one, or a round
   still running would write the list back. Over 5 s it no longer holds the log out; the mark stays
+- The app remembers until it closes that an account is deleted, also when the wipe took the mark away. So
+  an export that lands between the wipe and the log out is removed, not shared
 
 ## Decisions (autopilot)
 

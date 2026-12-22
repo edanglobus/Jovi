@@ -15,7 +15,7 @@ export function useMyData() {
       session: sessionStore,
       businesses: signedIn?.businesses ?? {},
       files: { ...personFiles, share: shareDevice.share },
-      markOf: accountWipe.markOf,
+      accountWipe,
       newId: randomUUID,
     }),
   );
