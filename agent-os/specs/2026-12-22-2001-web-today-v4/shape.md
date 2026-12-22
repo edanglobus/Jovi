@@ -15,13 +15,13 @@ picture `design/v4/ux-review/web-today.png` (Figma 334:3648). Data: `GET /v1/boa
 
 The API gives the rows and their order; the page never sorts or drops one.
 
-| Reason       | Title, then line                                                              | Button                                                                                        |
-| ------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `late`       | "James Carter · Rekey", "Mike is 41 min late"                                 | Call Mike: `tel:` link. No phone, no button                                                   |
-| `no_tech`    | "Kevin Brooks · Car key", "3:00 PM · no tech yet"                             | Assign: the calendar's Assign drawer, opened on Today (its Tech busy check too). `job.assign` |
-| `not_closed` | "2 jobs not closed", "From yesterday · Mike"                                  | Review: link to `/jobs`                                                                       |
-| `question`   | "Dani has a question", "Sarah Miller · Lockout"                               | Review: `/money?questions=open`, the questions drawer that exists                             |
-| `balance`    | "Dani owes $310.00" or "You owe Dani $310.00", "6 jobs since Fri, Dec 18"      | Settle up: `/money?settle=<techId>`, the confirm step that exists. `settlement.manage`        |
+| Reason       | Title, then line                                                          | Button                                                                                        |
+| ------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `late`       | "James Carter · Rekey", "Mike is 41 min late"                             | Call Mike: `tel:` link. No phone, no button                                                   |
+| `no_tech`    | "Kevin Brooks · Car key", "3:00 PM · no tech yet"                         | Assign: the calendar's Assign drawer, opened on Today (its Tech busy check too). `job.assign` |
+| `not_closed` | "2 jobs not closed", "From yesterday · Mike"                              | Review: link to `/jobs`                                                                       |
+| `question`   | "Dani has a question", "Sarah Miller · Lockout"                           | Review: `/money?questions=open`, the questions drawer that exists                             |
+| `balance`    | "Dani owes $310.00" or "You owe Dani $310.00", "6 jobs since Fri, Dec 18" | Settle up: `/money?settle=<techId>`, the confirm step that exists. `settlement.manage`        |
 
 ## Decisions (autopilot, small and reversible)
 
