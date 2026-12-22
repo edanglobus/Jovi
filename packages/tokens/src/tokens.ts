@@ -52,7 +52,8 @@ export const tokens = {
         "quaternary": "#6F7682",
         "disabled": "#9A9FA8",
         "onAction": "#FFFFFF",
-        "link": "#155EEF"
+        "link": "#155EEF",
+        "placeholder": "#9A9FA8"
       },
       "bg": {
         "page": "#F7F6F3",
@@ -61,7 +62,9 @@ export const tokens = {
         "selected": "#F1EFEA"
       },
       "border": {
-        "default": "#E6E3DC"
+        "default": "#E6E3DC",
+        "strong": "#D6D2C9",
+        "brand": "#84ADFF"
       },
       "action": {
         "primary": "#0E1B2B",
@@ -83,7 +86,12 @@ export const tokens = {
         "neutral": "#3B4350",
         "successBg": "#ECFDF3",
         "warningBg": "#FFFAEB",
-        "dangerBg": "#FEF3F2"
+        "dangerBg": "#FEF3F2",
+        "infoBg": "#EFF4FF"
+      },
+      "fg": {
+        "brand": "#155EEF",
+        "icon": "#6F7682"
       }
     }
   },

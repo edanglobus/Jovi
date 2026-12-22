@@ -27,4 +27,12 @@ export const contrastPairs: readonly ContrastPair[] = [
   ...["success", "warning", "danger", "info", "neutral"].flatMap((status) =>
     nonText(`status/${status}`, ["bg/surface", "bg/page"]),
   ),
+  // B342 web primitives: avatar tints (neutral is text/secondary on bg/selected, above),
+  // the checked box and its check, the input's error line.
+  ...["success", "warning", "info"].flatMap((tone) =>
+    text(`status/${tone}`, [`status/${tone}-bg`]),
+  ),
+  ...nonText("fg/brand", ["bg/surface"]),
+  ...nonText("text/on-action", ["fg/brand"]),
+  ...text("status/danger", ["bg/surface"]),
 ];

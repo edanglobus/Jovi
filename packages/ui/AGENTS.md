@@ -18,6 +18,30 @@ from `@jovi/shared`.
 - `pnpm --filter @jovi/ui test` runs the web door's vitest tests and the phone `Icon` test, which
   renders through react-native-web (`vitest.config.ts` aliases `react-native` and picks `.web.js`)
 
+## Web primitives (B342, Figma 287:36)
+
+Same names and props on the phone (B350). Each takes its native element's props too, plus
+`className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
+
+| Name        | Props                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------- |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`             |
+| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                   |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `error?`                                                            |
+| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`               |
+| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                         |
+| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?`, `defaultValue?`, `onValueChange?` |
+| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                           |
+
+- No preflight: each primitive sets its own `m-0`, `box-border`, `font-sans`, border reset
+- The theme starts from `--*: initial`, so stock Tailwind scales are gone: `font-semibold`,
+  `shadow-sm` make no CSS. Use `font-[600]` or a token, and look at the screenshot
+- Checkbox is a native `<button>` with a sibling `<label for>`: an enclosing label made Base UI
+  toggle twice. Keyboard checked in a real browser (Space, arrows), not only in happy-dom
+- Stories: `src/web/<Name>.stories.tsx`, title `Web/<Name>`; Storybook adds `@tailwindcss/vite`
+  and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
+  the phone stories on `iphone`
+
 ## Icons (B340)
 
 - One name map, `src/icons/names.ts` (plain TypeScript, the only folder both doors import): name
