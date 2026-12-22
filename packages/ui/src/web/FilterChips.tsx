@@ -22,6 +22,8 @@ export type FilterChipsProps = {
 };
 
 export function FilterChips({ note, chips, clear }: FilterChipsProps) {
+  // Nothing filtered, nothing to say: no empty row above the list.
+  if (!note && chips.length === 0 && !clear) return null;
   return (
     // min-h-9: the row keeps its height when "Clear all" comes and goes.
     <div className="m-0 box-border flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-2 font-sans">

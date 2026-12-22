@@ -59,7 +59,7 @@ Sources: backlog B334, B332 and B385 specs, #633, product spec F16 (light in V0)
 ## Decided by hand
 
 - [x] Given a draft with lines, a sent or an expired estimate, when Mark approved is pressed, then the check shows the total, says it becomes the job's price and can't be undone, and Confirm is off until By phone, In person or By message is picked
-- [x] Given the check is confirmed, when it is sent, then `decideEstimateByHand` holds the decision, the way picked and the `totalCents` that the check showed, and one Idempotency-Key
+- [x] Given the check is confirmed, when it is sent, then `decideEstimateByHand` holds the decision, the way picked, the `totalCents` and the `updatedAt` (B417) of the estimate that the check showed, and one Idempotency-Key
 - [x] Given an approval, when it answers, then the page shows Approved, the day and how, and the job drawer shows the new price
 - [x] Given Mark declined is confirmed, when it answers, then the page shows Declined with the day and how, and offers Make a new version
 

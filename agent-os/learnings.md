@@ -1017,3 +1017,28 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [web] `useMutation`'s `isPending` and `variables` know only the last call -> for one waiting state per row give it a `mutationKey` and read `useMutationState` with `status: "pending"`
 - 2026-12-22 [testing] With 5 builders on 4 CPUs `pnpm verify` fails on 5 s timeouts, in another test each time -> read the error, run that file alone, then `TURBO_CONCURRENCY=1 pnpm verify`
 - 2026-12-22 [mobile] The app crashed at start on the first real iPhone: Hermes has no `Intl.PluralRules` or `Intl.Locale`, but Node does, so every test and the CI bundle passed -> the phone's tests now run with only Hermes's `Intl` and scan the source; a passing bundle does not show that the app starts
+- 2026-12-22 [testing] The API reads the web build's `index.html` once at start, so after `pnpm --filter @jovi/web build` the browser still got the old page and the pictures looked unchanged -> restart the API after a web build, and check the script name in the page
+- 2026-12-22 [web] A hook inside a shared part such as `PageHeader` breaks pages tested with `expand` (it calls components as plain functions) -> read context with its `Consumer` and put effects in a small child
+- 2026-12-22 [web] (#709) a sticky box with several banners let the table's rows show through the gaps -> give the sticky box the page background, and look at it with two banners on a scrolled page
+- 2026-12-22 [web] (#709) `useMutation`'s `isPending` and `variables` know only the last call -> for one waiting state per row give it a `mutationKey` and read `useMutationState` with `status: "pending"`
+- 2026-12-22 [testing] (#709) with 5 builders on 4 CPUs `pnpm verify` fails on 5 s timeouts, in another test each time -> read the error, run that file alone, then `TURBO_CONCURRENCY=1 pnpm verify`
+- 2026-12-22 [web] (#711) a query that must stop for the rest of a visit (hidden card, 403) -> `enabled` as a function of `query.state` plus `gcTime: 0`: `invalidateQueries` skips it, and the next visit asks once
+- 2026-12-22 [mobile] (#722) `expo export` exits 0 when `metro.config.js` lost Uniwind or points at a stylesheet that is not there -> a green export does not prove the styles; `scripts/phone-ui-metro.test.mjs` does
+- 2026-12-22 [ci] (#722) a re-run job gets the event of its first run, so a line added to the PR body later is not in it -> read the body with `gh api` in the step
+- 2026-12-22 [deps] (#726) `pnpm update hono@^5.0.3` took the newest 5.0.5, not 5.0.3 -> write the exact version in `package.json`, run `pnpm install --lockfile-only --no-frozen-lockfile --config.minimum-release-age=1`, put the `^` back and run it again; the lockfile diff was then only the hono lines
+- 2026-12-22 [web] (#712) supabase-js keeps a session whose refresh was refused while its access token is still valid, and only then a 401 ends it -> in a test of "Supabase finds it dead", move the clock past the token's end
+- 2026-12-22 [testing] (#712) supabase-js answers a second refresh from memory for a while after a failed one -> move the clock on before the next refresh in a test
+- 2026-12-22 [testing] (#713) vitest gives modules a real `require`, so stubbing the global one changes nothing -> spy on `_load` of `node:module`
+- 2026-12-22 [auth] (#713) the delete call itself may refresh the token, so a new token alone does not prove the account is alive -> compare its `iat` with the `exp` of the token of the send, plus a margin
+- 2026-12-22 [auth] (#713) a phone's clock can be off by days, so its time and a token's `iat` can't be compared -> compare server times only
+- 2026-12-22 [web] (#713) a dialog held open still goes with the page on the browser's back -> `useBlocker` for BACK, FORWARD and GO only, so the redirect to log in is never held
+- 2026-12-22 [api] (#713) `no_login_email` means deleted on one route and alive on another -> read the application code before mapping an error code
+- 2026-12-22 [ui] (#713) a bare icon in a flex row or column shrinks next to long content -> `shrink-0`, or a `View` around it on the phone
+- 2026-12-22 [git] (#713) pre-commit typechecks the whole working tree -> set later red tests aside to commit a green slice
+- 2026-12-22 [web-tests] (#734) the router's memory history asks `useBlocker` only for push and replace, never for back, so a leave check on Back can't pass or fail there -> use `browserLikeHistory` in `apps/web/test/estimate-page.fake.tsx` and try Back in a real browser
+- 2026-12-22 [web-tests] (#734) `toMatch(/changed/i)` passed on a page that always says "can't be changed" -> match the banner's full words
+- 2026-12-22 [web] (#734) a PATCH has no Idempotency-Key, so after a lost answer Try again looked like someone else's save -> compare the saved content with what was sent before saying it changed
+- 2026-12-22 [money] (#734) `centsOfText` dropped every comma, so "12,50" became $1,250.00 -> take commas only between groups of three; `apps/mobile/src/features/new-job/form.ts` still has its own copy with this fault, use `centsOfText` there
+- 2026-12-22 [web] (#735) a web test refuses `import.meta.env` in `src/`, so a fact of the build (its commit) can't be read that way -> put it in with Vite `define` and read it in `src/build-info.ts`; `loadEnv` in `vite.config.ts` needs no `process.env`
+- 2026-12-22 [api-client] (#735) a failed call without a `status` may still have reached the API (the answer was lost), and so may a 2xx that does not match the contract -> never say "nothing was sent"; keep the Idempotency-Key for the next try
+- 2026-12-22 [mobile] (#735) to look at a whole phone screen without a simulator -> a throwaway Storybook config outside git, with aliases for `expo-router`, safe area and the screen's hook

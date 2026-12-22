@@ -11,4 +11,5 @@ export const config = parseAppConfig({
   // not `??`). The shared default stays off so the web doesn't change with it.
   EXPO_PUBLIC_EMAIL_LOGIN: process.env.EXPO_PUBLIC_EMAIL_LOGIN || "on",
   EXPO_PUBLIC_WEB_STAY_LOGGED_IN: process.env.EXPO_PUBLIC_WEB_STAY_LOGGED_IN,
+  EXPO_PUBLIC_SUPPORT_EMAIL: process.env.EXPO_PUBLIC_SUPPORT_EMAIL,
 });

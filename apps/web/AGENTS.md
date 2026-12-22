@@ -63,7 +63,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
-- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
+- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
   the drawer: name and main phone (editable), address (read only, one line), the Google review
@@ -72,7 +72,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   changed fields. Logic in `business-details.ts`, state in `hooks/`. The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
-  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words
+  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
+  `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
+  feedback (`createFeedbackSteps`, one key per message) and the version (`src/build-info.ts`: `package.json` and
+  the commit from the build arg). Terms and Privacy show once `LEGAL_PAGES.areLive`, all in `@jovi/shared`
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
   business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job
@@ -150,7 +153,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
   `@jovi/shared`. `hooks/use-estimate-editor.ts` holds the typed text over the estimate it started
   from (`base`), so a background read never changes it; one action runs at a time; a save or send
-  reads again first and stops if `updatedAt` moved; `use-action-keys.ts` keeps one Idempotency-Key
+  reads again first and stops if `updatedAt` moved; a decision sends the `totalCents` and `updatedAt` its check showed (B417); `use-action-keys.ts` keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
@@ -242,6 +245,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
   (plain props) through `hooks/use-past-members.ts`
+- `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
+  this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,

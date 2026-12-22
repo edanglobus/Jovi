@@ -1,6 +1,6 @@
 // Postgres side of EstimatesRepo: jobs.create_estimate, job_estimate, estimate, edit_estimate,
-// send_estimate, revise_estimate (migration 20261222140000), decide_estimate and
-// decide_estimate_by_hand (20261223000000), with the Idempotency-Key claimed in the write's own
+// send_estimate, revise_estimate (migration 20261222140000), decide_estimate (20261223000000) and
+// decide_estimate_by_hand (20261223120000), with the Idempotency-Key claimed in the write's own
 // transaction.
 import {
   type Estimate,
@@ -236,14 +236,14 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
       ),
     decideByHand: (
       userId,
-      { businessId, estimateId, decision, how, totalCents, key, requestHash },
+      { businessId, estimateId, decision, how, totalCents, updatedAt, key, requestHash },
     ) =>
       once(
         db,
         userId,
         { businessId, key, requestHash },
-        "select jobs.decide_estimate_by_hand($1, $2, $3, $4, $5) as answer",
-        [businessId, estimateId, decision, how, totalCents],
+        "select jobs.decide_estimate_by_hand($1, $2, $3, $4, $5, $6) as answer",
+        [businessId, estimateId, decision, how, totalCents, updatedAt ?? null],
       ),
     decide: async (businessId, estimateId, decision) => {
       const [row] = await db.asSystem((query) =>

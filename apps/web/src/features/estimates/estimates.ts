@@ -119,6 +119,7 @@ const REFUSALS: Record<string, TextKey> = {
   already_decided: "estimates.refused.decided",
   job_closed: "estimates.refused.jobClosed",
   total_changed: "estimates.refused.totalChanged",
+  estimate_changed: "estimates.refused.changed",
   not_newest: "estimates.refused.notNewest",
   estimate_draft: "estimates.refused.draft",
   no_lines: "estimates.refused.noLines",

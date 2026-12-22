@@ -23,6 +23,8 @@ screens in `screens-ledger.png`.
 `side-panel/` has the approved web side panel: job, close the job, New job, customer and tech. It wins over the
 small job panel in `jobs-table-job-open.png`.
 
+`onboarding/` has the approved setup steps and business settings, web and phone.
+
 `invite-tech/` has the approved invite form (text, WhatsApp, email), the phone Team screen, the join page and the
 invite email.
 

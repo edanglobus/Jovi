@@ -11,6 +11,7 @@ export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { Dialog, type DialogProps } from "./Dialog";
+export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { Drawer, type DrawerProps } from "./Drawer";
 export type {
   DataTableAction,

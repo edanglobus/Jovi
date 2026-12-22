@@ -8,8 +8,11 @@ ENV TURBO_TELEMETRY_DISABLED=1
 COPY . .
 # The image also holds the owner web build (B107, ADR 0021): same origin, one image to promote.
 RUN pnpm install --frozen-lockfile --filter @jovi/api... --filter @jovi/web... \
-  && pnpm --filter @jovi/api build \
-  && pnpm --filter @jovi/web build
+  && pnpm --filter @jovi/api build
+# Settings > Help shows the commit (B328): a fact of the build, the same in every environment.
+# Here and not higher: each commit changes it, and that runs every RUN below it again.
+ARG JOVI_BUILD_ONLY_COMMIT=""
+RUN pnpm --filter @jovi/web build
 # Native addons stay outside the bundle (see tsup.config.ts). -L follows pnpm's links, so the
 # copy holds the package and its prebuilt binary for this platform.
 RUN mkdir -p /out/node_modules \

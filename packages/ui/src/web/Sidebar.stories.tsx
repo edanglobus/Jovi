@@ -1,6 +1,7 @@
 // Web Sidebar: the owner web's sidebar with logo, business card, items, Settings and the user
 // (design/v4/screens-ledger.png, Jobs 303:1709).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { mark } from "../../testing/story-pictures";
 import { Logo } from "./Logo";
 import { NavItem } from "./NavItem";
 import { Sidebar } from "./Sidebar";
@@ -31,7 +32,7 @@ function Example({ collapsed = false }: { collapsed?: boolean }) {
       collapsed={collapsed}
       top={
         <>
-          <Logo label="Servlex" collapsed={collapsed} />
+          <Logo label="Servlex" mark={mark.uri} collapsed={collapsed} />
           <SidebarCard name="Rossi Locksmith" detail="Owner" bordered collapsed={collapsed} />
         </>
       }

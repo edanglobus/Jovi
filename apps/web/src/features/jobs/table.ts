@@ -92,8 +92,10 @@ export const totalsStrip = ({ totals }: JobsTablePage): DataTableTotals => ({
 });
 
 /** "Showing 8 of 128 jobs" */
-export const shownText = (page: JobsTablePage): string =>
-  t("jobs.shown", { shown: page.totals.jobs, count: page.allJobs });
+export const shownText = (page: JobsTablePage): string | undefined =>
+  page.totals.jobs === page.allJobs
+    ? undefined
+    : t("jobs.shown", { shown: page.totals.jobs, count: page.allJobs });
 
 /** "8 of 8 jobs from the last 7 days" */
 export const heldText = (page: JobsTablePage, date: DateFilter | null): string =>

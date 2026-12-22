@@ -144,9 +144,8 @@ export const en = {
   "nav.openMenu": "Open menu",
   "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
-  // The logo's square shows the word's first letter (Logo takes it from the word).
   "shell.logo": PRODUCT_NAME,
-  "shell.logo.mark": PRODUCT_NAME.charAt(0),
+  "shell.tabTitle": "{page} · {app}",
   "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",
@@ -1306,6 +1305,43 @@ export const en = {
   "settings.subtitle": "Your business, your team and your own account.",
   "settings.tab.business": "Business",
   "settings.tab.account": "My account",
+  "settings.tab.help": "Help",
+  // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
+  "settings.help.questions": "Common questions",
+  "settings.help.q.invite": "How do I invite a tech?",
+  "settings.help.a.invite":
+    "Go to Team and press Invite a tech. Add their name and phone number, then send them the join link. It works for {days} days, only for that number.",
+  "settings.help.q.split": "How is the money split worked out?",
+  "settings.help.a.split":
+    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default.",
+  "settings.help.q.settle": "How do I settle up with a tech?",
+  "settings.help.a.settle":
+    "Pay or collect the money first, outside the app. Then go to Money, press Settle up next to the tech and confirm. Their balance starts again at $0.",
+  "settings.help.q.export": "How do I export my jobs to Excel?",
+  "settings.help.a.export":
+    "Go to Insights, pick a month and press Export to Excel. A big file takes longer: we tell you in Notifications when it's ready.",
+  "settings.help.q.offline": "Can a tech close a job without internet?",
+  "settings.help.a.offline":
+    "Yes, if the job is already open on their phone. They close it as usual: it's saved on their phone and sends when they're back online with the app open.",
+  "settings.help.contact": "Contact us",
+  "settings.help.emailUs": "Email us",
+  "settings.help.feedback": "Send feedback",
+  "settings.help.placeholder": "Tell us what to fix or add…",
+  "settings.help.send": "Send",
+  "settings.help.sending": "Sending…",
+  "settings.help.sent": "Thanks. We got your feedback.",
+  "settings.help.needAnswer": "Need an answer? Email us.",
+  "settings.help.tooLong": {
+    one: "Too long. Cut 1 character.",
+    other: "Too long. Cut {count} characters.",
+  },
+  "settings.help.limited": "You've sent a lot of feedback. Try again later.",
+  "settings.help.unknown": "We couldn't check that it was sent. Try again.",
+  "settings.help.failed": "We couldn't send it. Try again.",
+  "settings.help.about": "About",
+  "settings.help.terms": "Terms of Service",
+  "settings.help.privacy": "Privacy Policy",
+  "settings.help.version": "Version",
   // My account (B324, design v0-release/web-delete-account)
   "settings.account.email": "Email",
   "settings.account.username": "Username",
