@@ -98,6 +98,7 @@ module "api" {
 
 # A person makes the mapping by hand, then Terraform adopts it: only a verified owner of the domain
 # may create one, and Search Console refuses service accounts as owners (Google bug, 2026).
+# No mapping yet: the plan fails (infra/README.md, "Own domain"). Keep this block, later runs skip it.
 import {
   for_each = toset(var.custom_domain == "" ? [] : [var.custom_domain])
   to       = module.api.google_cloud_run_domain_mapping.custom[each.key]

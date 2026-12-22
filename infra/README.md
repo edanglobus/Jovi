@@ -200,7 +200,8 @@ values, not new code. Dev uses `dev.servlex.app`; prod waits until the product n
 Email (dev): Resend sends from `mail.dev.servlex.app` (its MX, SPF and DKIM records are under that name
 in Cloudflare; DMARC is `_dmarc.servlex.app`), so prod's sender keeps its own good name. The key has
 sending access only and lives in Secret Manager `email-api-key`. `support@servlex.app` is forwarded by
-Cloudflare Email Routing.
+Cloudflare Email Routing. New key: add it as a new version, deploy, ask for a sign-up code to see that it
+works, and only then disable the old version: an instance reads the newest version when it starts.
 
 Google calls these mappings preview and not ready for production, so choose prod's way before launch.
 
