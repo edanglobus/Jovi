@@ -12,7 +12,7 @@
 -- account of Nora (no business) are the three of the whole replay.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 
 -- Ids end in 000357xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles 0003xx,
 -- customers and job types 0004xx, memberships 0005xx, sessions 0006xx, ledger 0007xx.
@@ -407,7 +407,9 @@ insert into auth.identities (provider_id, user_id, identity_data, provider)
   values (pg_temp.dani(), pg_temp.dani(), '{}', 'phone') on conflict do nothing;
 insert into auth.sessions (id, user_id) values (pg_temp.id('0006a1'), pg_temp.dani());
 insert into auth.refresh_tokens (token, user_id, session_id) values ('dani-357', pg_temp.dani(), pg_temp.id('0006a1'));
-update identity.invites set name = 'Dani Bee', phone = '+15553570011' where id = pg_temp.id('0008a1');
+-- She joined Bright Home with an older number, so only her user row holds the phone of the open
+-- Lock Co invite (a business she never joined).
+update identity.invites set name = 'Dani Bee', phone = '+15553570911' where id = pg_temp.id('0008a1');
 update identity.invites set name = 'Dani Bee', phone = '+15553570011', deleted_at = null where id = pg_temp.id('0008c1');
 insert into jobs.saved_filters (business_id, user_id, name, filters) values
   (pg_temp.bright(), pg_temp.dani(), 'Dani B357 filter', '{}');
@@ -473,6 +475,13 @@ select results_eq(
            pg_temp.audit_naming(pg_temp.ghost())$$,
   $$values (true, 0, 0, 0)$$,
   'Given a listed account whose user row is not in the copy, when re-erase runs, then nothing fails and nothing changes'
+);
+
+select results_eq(
+  $$select (select answer from account_run) !~ '^error', i.name, i.phone, i.deleted_at is not null
+      from identity.invites i where i.id = pg_temp.id('0008c1')$$,
+  $$values (true, null::text, null::text, true)$$,
+  'Given a copy where an open invite from a business Dani never joined holds the phone of her user row only, when re-erase runs, then its name and phone are gone and it is closed (accounts replay before member erases)'
 );
 
 -- Re-erase an erased member
@@ -567,7 +576,8 @@ select results_eq(
 -- trigger has no business to write in and the own-login kind of row holds no values (as the
 -- live delete): no row for her, and none of her values anywhere.
 select results_eq(
-  $$select count(*)::int,
+  $$select (count(*) filter (where l.row_id = pg_temp.tess()))::int,
+           (count(*) filter (where l.row_id = pg_temp.nora()))::int,
            coalesce(bool_and(l.changed_columns @> array['name', 'phone', 'username']), false),
            coalesce(bool_and(l.before ->> 'name' = 'changed' and l.after ->> 'name' = 'changed'
                              and l.before ->> 'phone' = 'changed' and l.after ->> 'phone' = 'changed'
@@ -583,7 +593,7 @@ select results_eq(
      where l.table_name = 'identity.users' and l.row_id in (pg_temp.nora(), pg_temp.tess())
        and l.changed_columns @> array['name']
        and l.id not in (select id from audit_before_runs)$$,
-  $$values (1, true, true, 0)$$,
+  $$values (1, 0, true, true, 0)$$,
   'Given a re-erase of a person, when the audit log is read, then the changed personal columns show "changed" and no audit row holds an old value'
 );
 

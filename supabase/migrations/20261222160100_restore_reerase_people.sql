@@ -54,8 +54,9 @@ begin
 end
 $$;
 
--- The identity-wide steps of a Delete my account (B323), moved out of delete_my_account with no
--- change of behavior, so the delete and the replay run the same steps. Each step writes only when
+-- The identity-wide steps of a Delete my account (B323), moved out of delete_my_account, so the
+-- delete and the replay run the same steps. One change of behavior: it also deletes the person's
+-- push tokens (the B73 trigger only does that when deleted_at is first set). Each step writes only when
 -- something is left. No row: nothing changes. True when something personal was left. Granted to
 -- no one: the caller holds the person's locks.
 create function identity.erase_account_data(person uuid, at timestamptz) returns boolean
@@ -417,9 +418,12 @@ end
 $$;
 
 -- Same function as 20261219020000, and listed member erases and deleted accounts are erased
--- again too: customers first, then member erases in time order (a person's identity goes at
--- their last business, like the live erase), then accounts. Answers how many still held personal
--- data. Safe to run any number of times. Granted to no one: the database owner runs it.
+-- again too: customers first, then accounts, then member erases in time order (a person's
+-- identity goes at their last business, like the live erase). Accounts go before members: a
+-- delete lists a member erase in each business, and that erase clears the user's phone, which
+-- the account step needs to find open invites to it from businesses the person never joined.
+-- Answers how many still held personal data. Safe to run any number of times. Granted to no
+-- one: the database owner runs it.
 create or replace function platform.re_erase() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -433,15 +437,15 @@ begin
       erased_again := erased_again + 1;
     end if;
   end loop;
+  for account in select * from identity.deleted_accounts l order by l.deleted_at, l.user_id loop
+    if identity.re_erase_account(account.user_id, account.deleted_at) then
+      erased_again := erased_again + 1;
+    end if;
+  end loop;
   for member in
     select * from identity.erased_members l order by l.erased_at, l.business_id, l.user_id
   loop
     if identity.re_erase_member(member.business_id, member.user_id, member.erased_at) then
-      erased_again := erased_again + 1;
-    end if;
-  end loop;
-  for account in select * from identity.deleted_accounts l order by l.deleted_at, l.user_id loop
-    if identity.re_erase_account(account.user_id, account.deleted_at) then
       erased_again := erased_again + 1;
     end if;
   end loop;

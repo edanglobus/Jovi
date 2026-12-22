@@ -27,8 +27,10 @@ customers" (issue #189); this item closes it. No API route, no app screen.
 - **`identity.erase_account_data(person, at)`**: the identity-wide steps of
   `delete_my_account` (users row personal columns and `deleted_at`, every invite to the person,
   `user_logins`, `email_codes`, auth phone, phone identity, sessions, refresh tokens,
-  `saved_filters`, `messaging.settings`; push tokens go by the B73 trigger on `deleted_at`) moved out with no change of behavior, so the delete
-  and the replay run the same steps. Each step writes only when something is left. Granted to
+  `saved_filters`, `messaging.settings`, push tokens) moved out, so the delete
+  and the replay run the same steps. One change: it deletes push tokens itself (the B73 trigger
+  only does on the first `deleted_at`; a copy may hold tokens of a row already deleted). Each
+  step writes only when something is left. Granted to
   no one. `delete_my_account` is replaced with the same body calling it, plus the list row
 - **`identity.re_erase_member(business, person, at)`** returns boolean: runs
   `identity.erase_member_data` again for one listed erase, unless the copy shows the person
@@ -41,9 +43,11 @@ customers" (issue #189); this item closes it. No API route, no app screen.
   the B232 steps in every business where the copy still has a live membership of the person.
   True when something personal was left. Granted to no one
 - **`platform.re_erase()`** (B230) keeps its name and integer answer, now the number of
-  customers, member erases and accounts erased again: customers first (as now), then members
-  in `erased_at` order (a person's identity goes at their last business, like the live erase),
-  then accounts. Still safe to run any number of times
+  customers, member erases and accounts erased again: customers first (as now), then accounts,
+  then members in `erased_at` order (a person's identity goes at their last business, like the
+  live erase). Accounts go first: a delete lists a member erase per business, and that erase
+  clears the user's phone, which the account step needs to find open invites to it from
+  businesses the person never joined. Still safe to run any number of times
 - Audit: the existing triggers write the replay like the first erase (personal values
   `"changed"`). No `audit.columns` change
 
