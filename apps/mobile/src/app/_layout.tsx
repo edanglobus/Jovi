@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.xxl,
     borderRadius: 12,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
   },
-  buttonText: { fontSize: 16, color: colors.surface, fontWeight: "600" },
+  buttonText: { fontSize: 16, color: colors.accentFillInk, fontWeight: "600" },
 });

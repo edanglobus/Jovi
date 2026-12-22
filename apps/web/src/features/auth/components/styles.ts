@@ -55,8 +55,8 @@ export const authStyles = {
     padding: "var(--space-md) var(--space-lg)",
     borderRadius: "var(--radius-sm)",
     border: "none",
-    background: "var(--color-accent)",
-    color: "var(--color-surface)",
+    background: "var(--color-accent-fill)",
+    color: "var(--color-accent-fill-ink)",
     cursor: "pointer",
   },
   link: {
