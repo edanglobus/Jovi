@@ -10,7 +10,8 @@
   `audit.columns` as personal or not; personal and unlisted ones are logged as `"changed"`
 - Signal tables (like `jobs.board_changes`) hold no personal data, have no audit trigger or soft
   delete, are written only by a trigger, and are excluded by exact name in `audit_log.sql`. One
-  row shared by many writers is bumped at commit (deferred constraint trigger, B420), never at once
+  row shared by many writers is bumped at commit (deferred constraint trigger, B420), never at
+  once, and only once per transaction (a second update rechecks its foreign key: one more lock)
 - `platform.outbox` (B76) is signal-like too: ids only, no audit trigger or soft delete (every
   claim would write an audit row), written only by definer functions, excluded by name.
   `platform.queue` (B172, work queue) and `dispatch.offer_measures` (B209, distance count per

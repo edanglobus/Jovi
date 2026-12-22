@@ -76,11 +76,13 @@
   `dispatch.job_offers`, `identity.memberships` and `identity.businesses` (only the columns the
   board reads). Never publish a table with personal columns: Realtime sends whole rows past the
   Data API (ADR 0011)
-- Signals run at commit (B420: `constraint trigger ... deferrable initially deferred`), so the one
-  signal row is the last lock a transaction takes; at once, two writers deadlock through it. Make a
-  new signal trigger the same way. A pgTAP test that reads a signal, or a test or migration that
-  writes one of these tables and then alters or truncates it in the same transaction, starts with
-  `set constraints all immediate;` (else "pending trigger events")
+- Signals run at commit (B420: `constraint trigger ... deferrable initially deferred`), and
+  one transaction writes the row once (the `where` in both signal functions), so the one signal row
+  is the last lock a transaction takes. At once, two writers deadlock through it; written twice,
+  Postgres checks the foreign key again and waits on the business row. Make a new signal trigger
+  the same way, with one of the two functions. A pgTAP test that reads a signal, or a test or
+  migration that writes one of these tables and then alters or truncates it in the same
+  transaction, starts with `set constraints all immediate;` (else "pending trigger events")
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump

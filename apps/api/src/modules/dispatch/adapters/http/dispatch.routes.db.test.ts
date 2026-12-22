@@ -1,8 +1,9 @@
 // Spec: agent-os/specs/2026-12-14-2130-two-connection-accept (acceptance "Two accepts", "Assign against accept").
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createFakePushSender, type PushSender } from "../../../../integrations/push";
+import type { Db } from "../../../../platform/db";
 import { createLogger, type LogFields, type Logger } from "../../../../platform/logger";
 import {
   expectNoCrash,
@@ -22,6 +23,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db?.stop();
+});
+
+// Each person has their own pool. Kept to the end of the file, they pass Postgres's 100 connections.
+const pools: Db[] = [];
+afterEach(async () => {
+  await Promise.all(pools.splice(0).map((pool) => pool.close()));
 });
 
 let phoneCount = 0;
@@ -44,7 +51,9 @@ interface Person {
 async function person(): Promise<Person> {
   const userId = await db.signUp(nextPhone());
   const { bearer } = await db.tokenFor(userId);
-  return { userId, bearer, app: db.app({ db: db.openDb(2) }) };
+  const pool = db.openDb(2);
+  pools.push(pool);
+  return { userId, bearer, app: db.app({ db: pool }) };
 }
 
 /** An owner with a business, and techs who joined it by invite, as in the pilot. */
@@ -257,8 +266,8 @@ const call = (person: Person, method: string, path: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
-/** A new job in the shop, not offered yet. */
-async function newJob(s: Shop) {
+/** A new job in the shop, not offered yet. The same phone twice is the same customer. */
+async function newJob(s: Shop, phone = nextPhone()) {
   const [type] = await db.admin`
     select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
   const customFields = Object.fromEntries(
@@ -270,7 +279,7 @@ async function newJob(s: Shop) {
   const created = await call(s.owner, "POST", "/v1/jobs", {
     id: jobId,
     businessId: s.businessId,
-    phone: nextPhone(),
+    phone,
     customerName: "Carla",
     address: "1 Main St, Austin",
     jobTypeId: type?.id,
@@ -910,6 +919,16 @@ const setOff = (s: Shop, tech: Person, jobId: string) =>
   });
 const turnOff = (s: Shop, tech: Person) =>
   call(s.owner, "POST", "/v1/members/disable", { businessId: s.businessId, userId: tech.userId });
+/** Erase refuses a customer with an open job. */
+async function canceledJob(s: Shop, phone: string) {
+  const jobId = await newJob(s, phone);
+  const canceled = await call(s.owner, "POST", `/v1/jobs/${jobId}/cancel`, {
+    businessId: s.businessId,
+    reason: "other",
+  });
+  expect(canceled.status, await canceled.clone().text()).toBe(200);
+  return jobId;
+}
 const moveToDenver = (s: Shop) =>
   call(s.owner, "PATCH", `/v1/businesses/${s.businessId}`, { timeZone: "America/Denver" });
 
@@ -1015,6 +1034,60 @@ describe("two writes that signal the owner's Today, against the real database", 
       expect(statuses).toEqual([200, 200]);
     },
   );
+
+  // Turn off and erase signal more than once: the second one must not touch the business row, which
+  // the time zone change holds.
+  it.each(orders)(
+    "Given a tech with an open offer, when the owner turns them off while the time zone changes, in either order, then neither call is a 500 (%s)",
+    async (_, first) => {
+      const s = await shop(1);
+      const [ann] = s.techs as [Person];
+      await offeredJob(s, [ann]);
+
+      const statuses = await heldAtSignal(s, [() => turnOff(s, ann), () => moveToDenver(s)], first);
+
+      expect(statuses).toEqual([200, 200]);
+    },
+  );
+
+  it.each(orders)(
+    "Given a customer with two jobs, when the owner erases them while the time zone changes, in either order, then neither call is a 500 (%s)",
+    async (_, first) => {
+      const s = await shop(0);
+      const phone = nextPhone();
+      const jobId = await canceledJob(s, phone);
+      await canceledJob(s, phone);
+      const [job] = await db.admin`select customer_id from jobs.jobs where id = ${jobId}`;
+      const erase = () =>
+        call(s.owner, "POST", `/v1/customers/${job?.customer_id}/erase`, {
+          businessId: s.businessId,
+        });
+
+      const statuses = await heldAtSignal(s, [erase, () => moveToDenver(s)], first);
+
+      expect(statuses).toEqual([200, 200]);
+    },
+  );
+
+  it("Given a signal from another write with the very same time, when a job changes, then the business still signals", async () => {
+    const s = await shop(0);
+    const jobId = await newJob(s);
+    const signal = () => db.admin`
+      select xmin::text as written_by from jobs.board_changes where business_id = ${s.businessId}`;
+
+    const before = await db.admin.begin(async (tx) => {
+      const [clock] = await tx`select now()::text as now`;
+      // Another connection saves this transaction's own time first.
+      await db.admin`
+        update jobs.board_changes set changed_at = ${clock?.now}::timestamptz
+         where business_id = ${s.businessId}`;
+      const written = await signal();
+      await tx`update jobs.jobs set deleted_at = now() where id = ${jobId}`;
+      return written;
+    });
+
+    expect(await signal()).not.toEqual(before);
+  });
 
   it("Given the signal row is held past the lock limit, when a tech passes, then the answer is 503 `database_busy` and the offer is still open", async () => {
     const s = await shop(1);

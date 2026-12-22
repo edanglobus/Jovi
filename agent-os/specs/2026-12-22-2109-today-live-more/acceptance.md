@@ -34,6 +34,7 @@ business's row, and no other business's, is back. Tests: `supabase/tests/today_l
 
 - [x] Given a pass, a turn off and a new time zone in business A, when the owner of A reads `jobs.board_changes`, then they see A's row, and the owner of B sees none of it
 - [x] Given the same, when a tech of A reads it, then they see no row
+- [x] Given a person with `job.view_all` who was removed from A, when they read `jobs.board_changes`, then they see no row
 - [x] Given a signed-in person, when they ask to run `jobs.signal_business_change()`, then they may not
 
 ## Locks
@@ -44,6 +45,10 @@ business's row, and no other business's, is back. Tests: `supabase/tests/today_l
 - [x] Given a job offered to two techs, one with an accepted job, when the other accepts while the owner turns that one off, in either order, then neither call is a 500
 - [x] Given a job offered to a tech, when they pass while the owner turns them off, in either order, then neither call is a 500
 - [x] Given a job offered to two techs, when one accepts while the owner changes the time zone, in either order, then neither call is a 500
+- [x] Given a tech with an open offer, when the owner turns them off while the time zone changes, in either order, then neither call is a 500
+- [x] Given a customer with two jobs, when the owner erases them while the time zone changes, in either order, then neither call is a 500
+- [x] Given a signal from another write with the very same time, when a job changes, then the business still signals
+- [x] Given a business, when it is hard deleted with its memberships in one transaction, then the delete is saved
 - [x] Given the signal row is held past the lock limit, when a tech passes, then the answer is 503 `database_busy` and the offer is still open
 
 ## Out of scope

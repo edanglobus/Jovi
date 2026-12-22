@@ -5,7 +5,7 @@
 -- back. Each check also reads the write's own result, so a write that did nothing can't pass.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 -- Signals run at commit (B420); this test is one transaction, so they run at once here.
 set constraints all immediate;
 
@@ -278,6 +278,26 @@ select is(
   'Given the same, when a tech of A reads it, then they see no row'
 );
 
+-- Mia may see all jobs, then leaves. The first value proves she could read the row before.
+insert into auth.users (id, phone, phone_confirmed_at)
+  values (pg_temp.id('a4'), '+15550420014', now());
+insert into identity.users (id, phone, name) values (pg_temp.id('a4'), '+15550420014', 'Mia');
+insert into identity.memberships (business_id, user_id, role_id)
+  values (pg_temp.id('0a'), pg_temp.id('a4'), pg_temp.id('ad'));
+select pg_temp.act_as('a4', 'authenticated');
+create temp table seen_by_mia as select pg_temp.rows_seen() as seen;
+select pg_temp.as_db_owner();
+update identity.memberships set deleted_at = now() where user_id = pg_temp.id('a4');
+select pg_temp.act_as('a4', 'authenticated');
+create temp table seen_by_mia_after as select pg_temp.rows_seen() as seen;
+select pg_temp.as_db_owner();
+
+select is(
+  array[(select seen from seen_by_mia), pg_temp.signals(), (select seen from seen_by_mia_after)],
+  array[pg_temp.id('0a')::text, 'Key Pro', 'none'],
+  'Given a person with `job.view_all` who was removed from A, when they read `jobs.board_changes`, then they see no row'
+);
+
 -- By name, so a missing function is a failed test and not a crash.
 select is(
   (select array_agg(r || ' ' || has_function_privilege(r, p.oid, 'execute') order by r)
@@ -285,6 +305,22 @@ select is(
     where p.pronamespace = 'jobs'::regnamespace and p.proname = 'signal_business_change'),
   array['anon false', 'authenticated false', 'jovi_api false'],
   'Given a signed-in person, when they ask to run `jobs.signal_business_change()`, then they may not'
+);
+
+-- A business deleted by hand with its team. As at a commit: the signals wait until the end.
+insert into identity.businesses (id, name, time_zone) values (pg_temp.id('0c'), 'Gone Locks', 'America/Chicago');
+insert into identity.roles (id, business_id, key, name)
+  values (pg_temp.id('cd'), pg_temp.id('0c'), 'owner', 'Owner');
+insert into identity.memberships (business_id, user_id, role_id)
+  values (pg_temp.id('0c'), pg_temp.id('b0'), pg_temp.id('cd'));
+set constraints all deferred;
+update identity.businesses set time_zone = 'America/Denver' where id = pg_temp.id('0c');
+delete from identity.memberships where business_id = pg_temp.id('0c');
+delete from identity.roles where business_id = pg_temp.id('0c');
+delete from identity.businesses where id = pg_temp.id('0c');
+select lives_ok(
+  'set constraints all immediate',
+  'Given a business, when it is hard deleted with its memberships in one transaction, then the delete is saved'
 );
 
 -- Locks: at commit, so the signal row is the last lock a transaction takes.
