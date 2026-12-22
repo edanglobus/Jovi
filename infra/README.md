@@ -102,7 +102,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```
 
    Set `budget_currency` to your billing account's currency (`gcloud billing accounts describe
-<id>` shows it). Budgets in another currency fail with "invalid argument".
+   <id>` shows it). Budgets in another currency fail with "invalid argument".
    On Windows, quote `-target=...` in PowerShell. If Terraform can't download the provider
    ("connection forcibly closed", an IPv6 problem), download the zip with `curl -4` into a
    folder and run `terraform init -plugin-dir=<folder>`.
@@ -149,7 +149,6 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
      Backups are the biggest user of that quota. Either way the daily backup logs a warning from 50 GB in
      30 days, and the alert on it (B403) must work before the pilot. The cap never covers compute or
      point-in-time recovery
-
 4. **Secret values** after the first apply, for example:
 
    ```bash
@@ -300,7 +299,7 @@ sole owner's account (B386) after it was taken; the lists inside the backup
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
    `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv` and `closed_businesses.csv`
-   (read-only session, PG\* env or `DATABASE_URL`)
+   (read-only session, PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one. A bucket backup: download it with
    your own login (`gcloud storage cp gs://<project>-backups/daily/<file> .`) and unpack it:
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
@@ -318,8 +317,8 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    and in the copy and `closed_businesses.csv` before apply. As the database owner (the list is
    append-only):
    `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
-delete from identity.closed_businesses where business_id = '<id>';
-alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
+   delete from identity.closed_businesses where business_id = '<id>';
+   alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
    to `manifest.json` (without a member or account in it, a table with fewer rows than the
