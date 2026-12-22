@@ -310,7 +310,7 @@ For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A bac
 customers erased, members erased (B232), accounts deleted (B323) and businesses closed with their
 sole owner's account (B386) after it was taken; the lists inside the backup
 (`platform.erased_customers`, `identity.erased_members`, `identity.deleted_accounts`,
-`identity.closed_businesses`, ids and times only) are as old as the backup. So:
+`identity.closed_businesses`, ids, times and one yes or no) are as old as the backup. So:
 
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
@@ -335,6 +335,17 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
    delete from identity.closed_businesses where business_id = '<id>';
    alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
+
+   `login_wiped` in `erased_members.csv` (B412) says if that erase also took the person's login
+   (name, phone, username, email login, auth phone): `t` when it took the login, as it was their
+   last business; `f` when they kept it for another one. The replay follows it, not the copy. Apply
+   stops, with nothing changed, on a row the copy does not have when this is empty (an older erase
+   the export could not settle) or when the column is missing (a folder from before B412: export
+   again if the source still answers, else add `,login_wiped` to the first line and a value to each
+   row). It names the user and business ids. To fill in a row, look the person up in the newest
+   database you have: a membership in another open business, not removed at `erased_at` (turned off
+   counts too), then `f`, else `t`. Use a plain text editor (a spreadsheet changes the times),
+   then run apply again
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
    to `manifest.json` (without a member or account in it, a table with fewer rows than the

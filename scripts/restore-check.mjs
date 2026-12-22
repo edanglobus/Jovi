@@ -3,7 +3,8 @@
 // a row value, url or password never reaches the log.
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 // agent-os/specs/2026-12-22-1601-restore-reerase-people,
-// agent-os/specs/2026-12-22-1806-restore-closed-businesses
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses,
+// agent-os/specs/2026-12-22-2105-restore-login-wiped
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -145,12 +146,19 @@ function checkErased(copy) {
       (c) =>
         `customer ${c.customer_id} of business ${c.business_id} has ${c.personal_columns} personal columns and ${c.unclean_jobs} jobs with details`,
     );
-  const members = (copy.erased_members ?? [])
-    .filter((m) => m.live_memberships > 0)
-    .map(
-      (m) =>
-        `member ${m.user_id} of business ${m.business_id} has ${m.live_memberships} live memberships from before the erase`,
-    );
+  const members = (copy.erased_members ?? []).flatMap((m) => {
+    const who = `member ${m.user_id} of business ${m.business_id}`;
+    return [
+      ...(m.live_memberships > 0
+        ? [`${who} has ${m.live_memberships} live memberships from before the erase`]
+        : []),
+      ...(m.personal_columns > 0 || m.logins > 0
+        ? [
+            `${who} has ${m.personal_columns} personal columns and ${m.logins} logins, but the erase wiped the login`,
+          ]
+        : []),
+    ];
+  });
   const accounts = (copy.deleted_accounts ?? [])
     .filter((a) => a.personal_columns > 0 || a.logins > 0 || a.live_memberships > 0)
     .map(
@@ -331,8 +339,11 @@ export async function readDatabase(sql, { settlements = false } = {}) {
     result.erased = await json(
       "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs from platform.erased_customers l) t",
     );
+    // What is left of a login is counted only when the erase wiped it (B412) and no newer live
+    // membership keeps it, as in identity.wipes_login. to_jsonb: a backup from before the migration
+    // has no login_wiped column.
     result.erased_members = await json(
-      "select coalesce(json_agg(t order by t.business_id, t.user_id, t.erased_at), '[]') from (select l.business_id, l.user_id, l.erased_at, (select count(*) from identity.memberships m where m.business_id = l.business_id and m.user_id = l.user_id and m.deleted_at is null and m.created_at <= l.erased_at) as live_memberships from identity.erased_members l) t",
+      "select coalesce(json_agg(t order by t.business_id, t.user_id, t.erased_at), '[]') from (select l.business_id, l.user_id, l.erased_at, (select count(*) from identity.memberships m where m.business_id = l.business_id and m.user_id = l.user_id and m.deleted_at is null and m.created_at <= l.erased_at) as live_memberships, case when w.wiped then coalesce((select num_nonnulls(u.name, u.phone, u.username) from identity.users u where u.id = l.user_id), 0) + (select count(*) from auth.users a where a.id = l.user_id and a.phone is not null) else 0 end as personal_columns, case when w.wiped then (select count(*) from identity.user_logins g where g.user_id = l.user_id) else 0 end as logins from identity.erased_members l cross join lateral (select coalesce((to_jsonb(l) ->> 'login_wiped')::boolean, false) and not exists (select 1 from identity.memberships m join identity.businesses b on b.id = m.business_id and b.deleted_at is null where m.user_id = l.user_id and m.deleted_at is null and m.created_at > l.erased_at) as wiped) w) t",
     );
     result.deleted_accounts = await json(
       "select coalesce(json_agg(t order by t.user_id), '[]') from (select l.user_id, coalesce((select num_nonnulls(u.name, u.phone, u.username) from identity.users u where u.id = l.user_id), 0) + (select count(*) from auth.users a where a.id = l.user_id and a.phone is not null) as personal_columns, (select count(*) from identity.user_logins g where g.user_id = l.user_id) as logins, (select count(*) from identity.memberships m where m.user_id = l.user_id and m.deleted_at is null) as live_memberships from identity.deleted_accounts l) t",
