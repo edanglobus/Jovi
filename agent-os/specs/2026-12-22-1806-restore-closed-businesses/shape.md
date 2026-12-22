@@ -35,9 +35,11 @@ a `business.close` audit row, with its `deleted_at`.
 - **Closes and member erases run in time order together**, a close first at the same time, like
   the live delete. "Last business" decides if a member erase also takes the login: a close too
   early would erase someone the live erase kept, too late would keep someone it erased
-- **`identity.re_erase_member` reads "last business" at the time of the erase**: a business closed
-  after it still counts as live then. Else a second replay would erase the login of a person the
-  first one rightly kept
+- **One "last business" rule, `identity.is_last_business(business, person, as_of)`**, for the live
+  erase (today's state) and the replay (the time of the erase). A business closed or left after the
+  erase still knew the person then, so their name and login stay. A membership started after the
+  erase also keeps them: the copy is then from after the erase, and the name and login are new.
+  Invites made after the erase stay open
 - Members keep their membership rows, and jobs, offers and money of other people stay as they
   were: the live close does not touch them
 
@@ -46,8 +48,10 @@ a `business.close` audit row, with its `deleted_at`.
 - `erased.sh` exports and applies `closed_businesses.csv` too. `re_erase_count` holds the counts
   apart: `customers=1 members=1 accounts=1 businesses=1`
 - `restore-check.mjs`: a listed business still open fails the erased check, the ok line counts
-  businesses, the list may grow. Tables may hold fewer rows only when a member, account or
-  business was replayed: a customer erase deletes no row
+  businesses, the list may grow. Tables may hold fewer rows only when a member or account
+  was replayed: a customer erase or a close deletes no counted row
+- `erased.sh apply` fails when only some of the four list files are in the dir: a missing list would
+  leave people or businesses back without a word. None is normal (the monthly restore test)
 
 ## Not changed
 

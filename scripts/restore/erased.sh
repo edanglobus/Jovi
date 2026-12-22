@@ -4,7 +4,8 @@
 # closed_businesses.csv.
 #   export <dir>             reads the four lists from the source (PG* env, or DATABASE_URL like
 #                            dump.sh) in a read-only session into CSVs in <dir>
-#   apply <db name> [dir]    adds the rows of each CSV found in <dir> to the copy's lists, then
+#   apply <db name> [dir]    adds the rows of the four CSVs in <dir> (all or none, else it fails)
+#                            to the copy's lists, then
 #                            erases every listed customer, member and account and closes every
 #                            listed business again; without a dir, from the copy's own lists.
 #                            With a dir it writes the count of each kind to <dir>/re_erase_count,
@@ -65,6 +66,15 @@ case "$mode" in
     safe_dir "$dir"
     if ! [[ "$db" =~ ^[a-z_][a-z0-9_]*$ ]]; then
       echo "::error::database name must be [a-z_][a-z0-9_]*" >&2
+      exit 1
+    fi
+    # Some lists but not all: people or businesses would come back without a word.
+    missing=()
+    for list in "${lists[@]}"; do
+      [ -f "$dir/${list%%|*}" ] || missing+=("${list%%|*}")
+    done
+    if [ -n "$dir" ] && [ "${#missing[@]}" -gt 0 ] && [ "${#missing[@]}" -lt "${#lists[@]}" ]; then
+      echo "::error::lists missing in the dir: ${missing[*]}. Run erased.sh export again" >&2
       exit 1
     fi
     sql=(-c "begin")

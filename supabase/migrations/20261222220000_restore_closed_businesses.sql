@@ -192,7 +192,90 @@ begin
 end
 $$;
 
--- Same function as 20261222160100, except the last business rule reads the time of the erase.
+-- The last business rule of a member erase, for the live erase and the replay: no other membership
+-- not removed (active or turned off) in a live business, as it was at `as_of`; 'infinity' is today.
+-- A membership made after `as_of` counts too: the copy is then from after the erase, and the name
+-- and login are the person's new ones. Granted to no one.
+create function identity.is_last_business(business uuid, person uuid, as_of timestamptz) returns boolean
+language sql stable set search_path = '' as $$
+  select not exists (
+    select 1 from identity.memberships m
+      join identity.businesses b on b.id = m.business_id
+       and (b.deleted_at is null or b.deleted_at > is_last_business.as_of)
+     where m.user_id = is_last_business.person and m.business_id <> is_last_business.business
+       and (m.deleted_at is null or m.deleted_at > is_last_business.as_of))
+$$;
+
+-- Same function as 20261222160100, except the last business rule and open invites are read as of
+-- `as_of`. The live erase leaves it out: now() is the start of the transaction, so a change that
+-- committed while it waited for a lock can be newer than `at` and must count.
+drop function identity.erase_member_data(uuid, uuid, timestamptz);
+create function identity.erase_member_data(business uuid, person uuid, at timestamptz,
+                                           as_of timestamptz default 'infinity')
+returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  membership identity.memberships;
+  kept_phone text;
+begin
+  -- The newest membership of the person here, live or ended.
+  select m.* into membership from identity.memberships m
+   where m.business_id = erase_member_data.business and m.user_id = erase_member_data.person
+   order by m.deleted_at is null desc, m.created_at desc, m.id desc
+   limit 1;
+
+  select u.phone into kept_phone from identity.users u where u.id = erase_member_data.person;
+
+  -- Not the last business: the other one still knows the person, identity stays.
+  if identity.is_last_business(erase_member_data.business, erase_member_data.person,
+                               erase_member_data.as_of) then
+    update identity.users u
+       set deleted_at = coalesce(u.deleted_at, erase_member_data.at), name = null, phone = null,
+           username = null
+     where u.id = erase_member_data.person;
+    delete from identity.user_logins l where l.user_id = erase_member_data.person;
+    -- The phone login and auth phone go too (the B36 trigger that did this is gone).
+    update auth.users a set phone = null, phone_confirmed_at = null
+     where a.id = erase_member_data.person;
+    delete from auth.identities i where i.user_id = erase_member_data.person and i.provider = 'phone';
+  end if;
+
+  if membership.deleted_at is null then
+    update identity.memberships m set active = false, deleted_at = erase_member_data.at
+     where m.id = membership.id;
+  end if;
+  -- An open invite would let them join back on their own.
+  update identity.invites i set deleted_at = erase_member_data.at
+   where i.business_id = erase_member_data.business and i.phone = kept_phone
+     and i.created_at <= erase_member_data.as_of and i.deleted_at is null and i.used_at is null;
+  -- The B261 order: waiting offers close first, then accepted jobs go back.
+  perform dispatch.close_open_offers(erase_member_data.business, erase_member_data.person);
+  perform dispatch.unassign_not_started(erase_member_data.business, erase_member_data.person);
+  perform identity.end_sessions_if_no_business(erase_member_data.person);
+
+  perform jobs.erase_member_points(erase_member_data.business, erase_member_data.person);
+
+  -- The person's other personal values here (audit.columns personal, rows that may change).
+  update ledger.fix_requests f set note = null
+   where f.business_id = erase_member_data.business and f.tech_id = erase_member_data.person
+     and f.note is not null;
+  delete from jobs.picked_places p
+   where p.business_id = erase_member_data.business and p.user_id = erase_member_data.person;
+  delete from messaging.quiet_hours q
+   where q.business_id = erase_member_data.business and q.user_id = erase_member_data.person;
+  -- B327: feedback text and device are personal. Kept rows stay findable by sender id.
+  update support.feedback f set text = 'Removed', device = 'Removed'
+   where f.business_id = erase_member_data.business and f.user_id = erase_member_data.person
+     and (f.text <> 'Removed' or f.device <> 'Removed');
+
+  insert into identity.erased_members (business_id, user_id, erased_at)
+  values (erase_member_data.business, erase_member_data.person, erase_member_data.at)
+  on conflict do nothing;
+end
+$$;
+
+-- Same function as 20261222160100, except last business and open invites are read as they were at
+-- the time of the erase.
 create or replace function identity.re_erase_member(business uuid, person uuid, at timestamptz) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -210,14 +293,8 @@ begin
   perform 1 from identity.memberships m where m.user_id = re_erase_member.person
     order by m.id for update;
 
-  -- The same last business rule as erase_member_data, at the time of the erase: a business closed
-  -- later still knew the person then (B386).
-  last_business := not exists (
-    select 1 from identity.memberships m
-      join identity.businesses b on b.id = m.business_id
-       and (b.deleted_at is null or b.deleted_at > re_erase_member.at)
-     where m.user_id = re_erase_member.person and m.business_id <> re_erase_member.business
-       and m.deleted_at is null);
+  last_business := identity.is_last_business(re_erase_member.business, re_erase_member.person,
+                                             re_erase_member.at);
 
   if not (
     exists (select 1 from identity.memberships m
@@ -239,6 +316,7 @@ begin
     or exists (select 1 from identity.invites i
                  join identity.users u on u.id = re_erase_member.person and u.phone = i.phone
                 where i.business_id = re_erase_member.business
+                  and i.created_at <= re_erase_member.at
                   and i.deleted_at is null and i.used_at is null)
     or last_business and (
       exists (select 1 from identity.users u
@@ -255,7 +333,7 @@ begin
   end if;
 
   perform identity.erase_member_data(re_erase_member.business, re_erase_member.person,
-                                     re_erase_member.at);
+                                     re_erase_member.at, re_erase_member.at);
   return true;
 end
 $$;
@@ -330,5 +408,7 @@ select identity.backfill_closed_businesses();
 
 revoke execute on function identity.refuse_closed_business_change(),
   identity.backfill_closed_businesses(), identity.close_business(uuid, uuid, timestamptz),
+  identity.is_last_business(uuid, uuid, timestamptz),
+  identity.erase_member_data(uuid, uuid, timestamptz, timestamptz),
   identity.re_close_business(uuid, timestamptz), platform.re_erase_counts()
   from public, anon, authenticated, service_role, jovi_api;

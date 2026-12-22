@@ -225,14 +225,24 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv` and `closed_businesses.csv`
    (read-only session, PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one
-3. Apply the lists, erase and close again: `scripts/restore/erased.sh apply <db name> <dir>` (as
-   the database owner; prints `re-erase: <n> erased again` and writes the count of each kind to
-   `<dir>/re_erase_count`)
+3. First run the pending migrations on the copy (`supabase db push`): a backup from before B386 has
+   no `identity.closed_businesses`, so apply fails. Then apply the lists, erase and close again:
+   `scripts/restore/erased.sh apply <db name> <dir>` (as the database owner; prints
+   `re-erase: <n> erased again` and writes the count of each kind to `<dir>/re_erase_count`). It closes every listed business. One reopened by hand must come off the
+   list: when you reopen it, and in the copy and `closed_businesses.csv` before apply. As the
+   database owner (the list is append-only):
+   `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
+   delete from identity.closed_businesses where business_id = '<id>';
+   alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json`. It reads `re_erase_count` next to
-   `manifest.json` (without a member, account or business in it, a table with fewer rows than the
-   manifest fails); its `erased` line must be ok
+   `manifest.json` (without a member or account in it, a table with fewer rows than the
+   manifest fails); its `erased` line must be ok. Migrations run in step 3, and their new tables, are
+   not in the manifest: only those may fail
 5. Only then switch over the API and app to the restored database
+
+Once after B386 is deployed, run `select identity.backfill_closed_businesses()` as the database
+owner: a delete in flight during the migration can miss its backfill. Safe to run again.
 
 ## Leaving Supabase (exit plan)
 

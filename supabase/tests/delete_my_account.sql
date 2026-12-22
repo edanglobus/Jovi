@@ -649,7 +649,7 @@ select results_eq(
 
 select results_eq(
   $$select pg_temp.runners('identity.delete_my_account(boolean)'), pg_temp.runners('identity.my_account_deletion()'),
-           pg_temp.runners('identity.erase_member_data(uuid,uuid,timestamptz)'),
+           pg_temp.runners('identity.erase_member_data(uuid,uuid,timestamptz,timestamptz)'),
            pg_temp.runners('identity.account_deletion(uuid)')$$,
   $$values (array['jovi_api'], array['jovi_api'], '{}'::text[], '{}'::text[])$$,
   'Given the definer, when anon, authenticated or service_role run identity.delete_my_account or identity.erase_member_data, then they are refused'

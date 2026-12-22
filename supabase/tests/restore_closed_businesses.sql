@@ -7,11 +7,13 @@
 -- Bright Home: Avi (sole owner, deletes live), Pat (co-owner who left before, live again in the
 -- copy), Tom (tech only here), Kim (also in Lock Co). Lock Co: Leo. Key Pro: Sam deletes, Lee
 -- stays. Door Co: Dov, closed 3 days ago. Erin and Fay were techs in Lock Co and Door Co, erased in
--- Lock Co 5 days and 1 day ago. Mill Co: Mia, her account is listed but the business is not. Old Co
+-- Lock Co 5 days and 1 day ago. Erased in Lock Co 5 days ago too, before the backup: Ines (also in
+-- Gate Co, closed 3 days ago; then a new Lock Co invite), Gus (left Mill Co later, new Lock Co invite, old feedback left), Jon
+-- (joined Mill Co later). Mill Co: Mia, her account is listed but the business is not. Old Co
 -- closed before this change.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000386' || s)::uuid
@@ -22,23 +24,27 @@ insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.id('0001' || p), '+1555386' || n, now()
     from (values ('a0', '0010'), ('a1', '0011'), ('a2', '0012'), ('a3', '0013'), ('a4', '0014'),
                  ('a5', '0015'), ('a6', '0016'), ('a7', '0017'), ('a8', '0018'), ('a9', '0019'),
-                 ('aa', '0020')) v (p, n);
+                 ('aa', '0020'), ('b0', '0030'), ('b1', '0031'), ('b2', '0032')) v (p, n);
 insert into identity.users (id, phone, name)
   select pg_temp.id('0001' || p), '+1555386' || n, name
     from (values ('a0', '0010', 'Avi'), ('a1', '0011', 'Tom'), ('a2', '0012', 'Kim'),
                  ('a3', '0013', 'Leo'), ('a4', '0014', 'Sam'), ('a5', '0015', 'Lee'),
                  ('a6', '0016', 'Erin'), ('a7', '0017', 'Fay'), ('a8', '0018', 'Dov'),
-                 ('a9', '0019', 'Mia'), ('aa', '0020', 'Pat')) v (p, n, name);
+                 ('a9', '0019', 'Mia'), ('aa', '0020', 'Pat'),
+                 ('b0', '0030', 'Ines'), ('b1', '0031', 'Gus'), ('b2', '0032', 'Jon')) v (p, n, name);
 insert into identity.user_logins (user_id, email, password_hash) values
   (pg_temp.id('0001a6'), 'erin-b386@example.com', '$argon2id$v=19$m=19456,t=2,p=1$erin'),
-  (pg_temp.id('0001a7'), 'fay-b386@example.com', '$argon2id$v=19$m=19456,t=2,p=1$fay');
+  (pg_temp.id('0001a7'), 'fay-b386@example.com', '$argon2id$v=19$m=19456,t=2,p=1$fay'),
+  (pg_temp.id('0001b0'), 'ines-b386@example.com', '$argon2id$v=19$m=19456,t=2,p=1$ines'),
+  (pg_temp.id('0001b1'), 'gus-b386@example.com', '$argon2id$v=19$m=19456,t=2,p=1$gus'),
+  (pg_temp.id('0001b2'), 'jon-b386@example.com', '$argon2id$v=19$m=19456,t=2,p=1$jon');
 insert into identity.businesses (id, name, time_zone, default_tech_percent)
   select pg_temp.id('0000' || b), name, 'America/New_York', 40
     from (values ('0a', 'Bright Home'), ('0b', 'Lock Co'), ('0c', 'Key Pro'), ('0d', 'Door Co'),
-                 ('0e', 'Mill Co'), ('0f', 'Old Co')) v (b, name);
+                 ('0e', 'Mill Co'), ('0f', 'Old Co'), ('01', 'Gate Co')) v (b, name);
 insert into identity.roles (id, business_id, key, name)
   select pg_temp.id('0003' || b || r), pg_temp.id('00000' || b), key, key
-    from unnest(array['a', 'b', 'c', 'd', 'e', 'f']) b,
+    from unnest(array['a', 'b', 'c', 'd', 'e', 'f', '1']) b,
          (values ('1', 'owner'), ('2', 'technician')) v (r, key);
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select r.business_id, r.id, p.key from identity.roles r, identity.permissions p
@@ -53,6 +59,20 @@ insert into identity.memberships (business_id, user_id, role_id, created_at)
 insert into identity.memberships (business_id, user_id, role_id, active, created_at, deleted_at) values
   (pg_temp.id('00000a'), pg_temp.id('0001aa'), pg_temp.id('0003a1'), false,
    now() - interval '30 days', now() - interval '2 days');
+insert into identity.memberships (business_id, user_id, role_id, active, created_at, deleted_at)
+  select pg_temp.id('00000' || b), pg_temp.id('0001' || p), pg_temp.id('0003' || b || '2'),
+         ended is null, now() - began, now() - ended
+    from (values ('b', 'b0', interval '30 days', interval '5 days'),
+                 ('1', 'b0', '30 days', null),
+                 ('b', 'b1', '30 days', '5 days'), ('e', 'b1', '30 days', '1 day'),
+                 ('b', 'b2', '30 days', '5 days'), ('e', 'b2', '1 day', null)) v (b, p, began, ended);
+update identity.businesses set deleted_at = now() - interval '3 days' where id = pg_temp.id('000001');
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by, created_at)
+  select pg_temp.id('00000b'), '+1555386' || n, name, 40, sha256(('b386' || n)::bytea),
+         now() + interval '6 days', pg_temp.id('0001a3'), now() - interval '1 hour'
+    from (values ('0030', 'Ines'), ('0031', 'Gus')) v (n, name);
+insert into support.feedback (business_id, user_id, text, screen, app_version, device) values
+  (pg_temp.id('00000b'), pg_temp.id('0001b1'), 'Gus feedback', 'board', '1.0.0', 'Gus phone');
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   (pg_temp.id('0004e1'), pg_temp.id('00000a'), 'car_lockout', 'Car lockout', 'car', 30);
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
@@ -149,6 +169,12 @@ create function pg_temp.person(person uuid) returns text language sql as $$
                    (select count(*) from identity.user_logins l where l.user_id = u.id))
     from identity.users u where u.id = person
 $$;
+-- Open Lock Co invites to a phone.
+create function pg_temp.open_invites(to_phone text) returns bigint language sql as $$
+  select count(*) from identity.invites i
+   where i.business_id = pg_temp.id('00000b') and i.phone = to_phone and i.name is not null
+     and i.deleted_at is null and i.used_at is null
+$$;
 -- Memberships (all but one person's), jobs and ledger lines of a business, to compare.
 create function pg_temp.rows_of(business uuid, but uuid) returns text language sql as $$
   select concat_ws(' | ',
@@ -211,7 +237,10 @@ insert into platform.erased_customers (business_id, customer_id, erased_at) valu
   (pg_temp.id('00000b'), pg_temp.id('0004f2'), now() - interval '1 day');
 insert into identity.erased_members (business_id, user_id, erased_at) values
   (pg_temp.id('00000b'), pg_temp.id('0001a6'), now() - interval '5 days'),
-  (pg_temp.id('00000b'), pg_temp.id('0001a7'), now() - interval '1 day');
+  (pg_temp.id('00000b'), pg_temp.id('0001a7'), now() - interval '1 day'),
+  (pg_temp.id('00000b'), pg_temp.id('0001b0'), now() - interval '5 days'),
+  (pg_temp.id('00000b'), pg_temp.id('0001b1'), now() - interval '5 days'),
+  (pg_temp.id('00000b'), pg_temp.id('0001b2'), now() - interval '5 days');
 insert into identity.deleted_accounts (user_id, deleted_at) values
   (pg_temp.id('0001a8'), now() - interval '3 days'), (pg_temp.id('0001a9'), now() - interval '2 days');
 select pg_temp.list_business(pg_temp.id('00000d'), now() - interval '3 days');
@@ -297,11 +326,29 @@ select is(
   'Given a person erased in one business after their other business closed, when re-erase runs, then their name and login are gone'
 );
 
--- Counts (B398): Cleo; Erin and Fay; Avi, Dov and Mia; Bright Home and Door Co.
+select results_eq(
+  $$select pg_temp.person(pg_temp.id('0001b0')), pg_temp.open_invites('+15553860030')$$,
+  $$values ('Ines 1', 1::bigint)$$,
+  'Given a person erased in one business, whose other business closed later and who then got a new invite there, when re-erase runs, then their name, login and the new invite stay'
+);
+
+select results_eq(
+  $$select pg_temp.person(pg_temp.id('0001b1')), pg_temp.open_invites('+15553860031'),
+           (select f.text || ' ' || f.device from support.feedback f where f.user_id = pg_temp.id('0001b1'))$$,
+  $$values ('Gus 1', 1::bigint, 'Removed Removed')$$,
+  'Given a person erased in one business who later left their other business, when re-erase runs, then their name, login and a newer invite stay, and what the erase missed there is cleared'
+);
+
+select is(
+  pg_temp.person(pg_temp.id('0001b2')), 'Jon 1',
+  'Given a person erased in their last business who joined another business later, when re-erase runs, then their new name and login stay'
+);
+
+-- Counts (B398): Cleo; Erin, Fay and Gus; Avi, Dov and Mia; Bright Home and Door Co.
 
 select results_eq(
   'select counts, total from run',
-  $$values ('(1,2,3,2)', '8')$$,
+  $$values ('(1,3,3,2)', '9')$$,
   'Given a copy with a customer, a member, an account and a business to replay, when `platform.re_erase_counts()` runs, then it answers each count apart and `platform.re_erase()` answers their sum'
 );
 

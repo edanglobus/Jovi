@@ -3,7 +3,15 @@
 // agent-os/specs/2026-12-22-1806-restore-closed-businesses
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -489,24 +497,69 @@ describe("restore check: erased customers", () => {
     }
   });
 
-  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from erased.sh sits next to the manifest, then it counts members, accounts and businesses, never customers; missing or not in the four counts form is 0", async () => {
+  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from erased.sh sits next to the manifest, then it counts members and accounts, never customers or businesses", async () => {
     const { reErasedNextTo } = await restoreCheck();
     const dir = mkdtempSync(join(tmpdir(), "restore-check-"));
     try {
       const manifestPath = join(dir, "manifest.json");
       assert.equal(reErasedNextTo(manifestPath), 0);
       for (const [text, people] of [
-        ["customers=9 members=1 accounts=2 businesses=3\n", 6],
-        ["customers=0 members=0 accounts=0 businesses=1\n", 1],
+        ["customers=9 members=1 accounts=2 businesses=3\n", 3],
+        ["customers=0 members=0 accounts=0 businesses=1\n", 0],
         ["customers=3 members=0 accounts=0 businesses=0\n", 0],
-        ["3\n", 0],
-        ["customers=1 members=x accounts=1 businesses=1\n", 0],
       ]) {
         writeFileSync(join(dir, "re_erase_count"), text);
         assert.equal(reErasedNextTo(manifestPath), people, text);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  /** Checks a copy that lost one login, with this text in re_erase_count (null: no file). */
+  async function checkFewerLogins(countFile) {
+    const { reErasedNextTo } = await restoreCheck();
+    const dir = mkdtempSync(join(tmpdir(), "restore-check-"));
+    try {
+      if (countFile !== null) writeFileSync(join(dir, "re_erase_count"), countFile);
+      const tables = { ...manifest().tables, "identity.user_logins": 3 };
+      return await check({
+        man: manifest({ tables }),
+        copy: restored({ tables: { ...tables, "identity.user_logins": 2 } }),
+        reErased: reErasedNextTo(join(dir, "manifest.json")),
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const fewerLogins = /^fail row counts\b.*identity\.user_logins manifest 3, restored 2/m;
+
+  it("Given a replay that erased only customers or closed only businesses, when the row count check runs, then a table with fewer rows than the manifest fails", async () => {
+    for (const counts of [
+      "customers=2 members=0 accounts=0 businesses=0\n",
+      "customers=0 members=0 accounts=0 businesses=2\n",
+    ]) {
+      const { code, out } = await checkFewerLogins(counts);
+      assert.equal(code, 1, counts);
+      assert.match(out, fewerLogins);
+    }
+  });
+
+  it("Given a replay that erased a member or an account, when the row count check runs, then the tables a replay deletes from may hold fewer rows", async () => {
+    for (const counts of [
+      "customers=0 members=1 accounts=0 businesses=0\n",
+      "customers=0 members=0 accounts=1 businesses=0\n",
+    ]) {
+      const { code, out } = await checkFewerLogins(counts);
+      assert.equal(code, 0, out);
+    }
+  });
+
+  it("Given a re_erase_count file that is missing or not in the four counts form, when the check reads it, then no table may hold fewer rows", async () => {
+    for (const counts of [null, "3\n", "customers=1 members=x accounts=1 businesses=1\n"]) {
+      const { code, out } = await checkFewerLogins(counts);
+      assert.equal(code, 1, String(counts));
+      assert.match(out, fewerLogins);
     }
   });
 });
@@ -546,6 +599,18 @@ describe("restore check: closed businesses", () => {
 });
 
 describe("restore runbook", () => {
+  it("Given the runbook in `infra/README.md`, when it is read, then it names closed_businesses.csv, says to migrate the copy first, how to keep a reopened business open, and to run the backfill once after the deploy", () => {
+    const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
+
+    const runbook = readme.split(/^## /m).find((part) => part.startsWith("Restore runbook")) ?? "";
+
+    assert.match(runbook, /closed_businesses\.csv/);
+    const migrate = runbook.search(/pending migrations/i);
+    assert.ok(migrate >= 0 && migrate < runbook.search(/erased\.sh apply/), "migrate is not first");
+    assert.match(runbook, /delete from identity\.closed_businesses where business_id/);
+    assert.match(runbook, /select identity\.backfill_closed_businesses\(\)/);
+  });
+
   it("Given the runbook in `infra/README.md`, when it is read, then it says to export the newest lists folder before any restore and to apply it and run the check before switching over", () => {
     const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
 
@@ -710,6 +775,31 @@ describe("restore scripts (fake psql, no database)", () => {
       }
       assert.equal(tools.called(), "", "a script called psql with a quoted dir");
       assert.ok(!existsSync(quoted), "export made the dir");
+    } finally {
+      tools.done();
+    }
+  });
+});
+
+describe("restore scripts: list files", () => {
+  it("Given a dir with only some of the four list files, when `erased.sh apply` runs, then it fails before any psql call and names the missing files; with none it goes on", () => {
+    const tools = fakeTools();
+    const dir = join(tools.dir, "lists");
+    mkdirSync(dir);
+    const apply = () =>
+      runScript("scripts/restore/erased.sh", ["apply", "restored", dir], { tools });
+    try {
+      apply();
+      assert.match(tools.called(), /re_erase_counts/, "no lists: the copy's own are not used");
+      const before = tools.called();
+
+      writeFileSync(join(dir, "erased_customers.csv"), "business_id,customer_id,erased_at\n");
+      writeFileSync(join(dir, "erased_members.csv"), "business_id,user_id,erased_at\n");
+      const { code, out } = apply();
+
+      assert.equal(code, 1, out);
+      assert.match(out, /::error::.*deleted_accounts\.csv closed_businesses\.csv/);
+      assert.equal(tools.called(), before, "psql ran with some lists missing");
     } finally {
       tools.done();
     }

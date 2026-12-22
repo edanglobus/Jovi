@@ -60,8 +60,8 @@ const MAY_GROW = new Set([
   "audit.log",
 ]);
 // A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer,
-// but only when the replay erased a member or account or closed a business (its count above 0). A
-// customer erase deletes no row (B398): any other drop is lost data.
+// but only when the replay erased a member or account (its count above 0). A customer erase or a
+// close deletes no counted row (B398): any other drop is lost data.
 const MAY_SHRINK = new Set([
   "identity.user_logins",
   "identity.email_codes",
@@ -178,14 +178,14 @@ export async function writeManifest({ read, write, log, env = {} }) {
 }
 
 /**
- * How many members, accounts and businesses `erased.sh apply` replayed, from the `re_erase_count`
- * file it writes next to the manifest. Customers don't count (B398). No file or another form: 0, so
+ * How many members and accounts `erased.sh apply` replayed, from the `re_erase_count`
+ * file it writes next to the manifest. Customers and businesses don't count (B398). No file or another form: 0, so
  * no table may hold fewer rows.
  */
 export function reErasedNextTo(manifestPath) {
   const path = join(dirname(manifestPath), "re_erase_count");
   if (!existsSync(path)) return 0;
-  const counts = /^customers=\d+ members=(\d+) accounts=(\d+) businesses=(\d+)$/.exec(
+  const counts = /^customers=\d+ members=(\d+) accounts=(\d+) businesses=\d+$/.exec(
     readFileSync(path, "utf8").trim(),
   );
   return counts ? counts.slice(1).reduce((sum, n) => sum + Number(n), 0) : 0;
@@ -194,7 +194,7 @@ export function reErasedNextTo(manifestPath) {
 /**
  * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
  * `files` are the migration file names; `env` only feeds the secrets to hide. `reErased` is how
- * many members, accounts and businesses the restore replayed (0 when unknown).
+ * many members and accounts the restore replayed (0 when unknown).
  */
 export async function runCheck({ manifest, files, read, log, env = {}, reErased = 0 }) {
   const secrets = secretsOf(env);
