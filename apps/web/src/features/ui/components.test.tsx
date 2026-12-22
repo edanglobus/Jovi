@@ -7,6 +7,7 @@ import { allOf, buttonNamed, expand, fire, html } from "../../../test/react-tree
 import {
   Banner,
   type BannerType,
+  buttonStyle,
   Drawer,
   EmptyState,
   ErrorState,
@@ -119,6 +120,15 @@ describe("Table", () => {
 
     expect(html).not.toContain("aria-selected");
     expect(html).toContain("<td");
+  });
+});
+
+describe("Button", () => {
+  it("Given the web's old accent Button, when it renders, then it uses the soft blue fill and its deep blue text", () => {
+    expect(buttonStyle("accent")).toMatchObject({
+      background: "var(--color-accent-fill)",
+      color: "var(--color-accent-fill-ink)",
+    });
   });
 });
 
