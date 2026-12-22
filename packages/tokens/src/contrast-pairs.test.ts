@@ -51,4 +51,25 @@ describe("contrast pairs (AA, CI)", () => {
     });
     expect(checkContrast(contrastPairs, semantic)).toEqual([]);
   });
+
+  it("Given the contrast pairs, then they hold text/primary, text/secondary, text/tertiary, status/danger and status/warning as text on bg/surface, bg/hover and bg/brand-subtle, and every pair meets WCAG AA", () => {
+    const foregrounds = [
+      "text/primary",
+      "text/secondary",
+      "text/tertiary",
+      "status/danger",
+      "status/warning",
+    ];
+    const wanted = foregrounds.flatMap((foreground) =>
+      ["bg/surface", "bg/hover", "bg/brand-subtle"].map((background) => ({
+        foreground,
+        background,
+        kind: "text" as const,
+      })),
+    );
+
+    expect(checkContrast(wanted, semantic)).toEqual([]);
+    expect(contrastPairs).toEqual(expect.arrayContaining(wanted));
+    expect(checkContrast(contrastPairs, semantic)).toEqual([]);
+  });
 });

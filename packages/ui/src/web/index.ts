@@ -6,14 +6,22 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from ".
 export { Card, type CardProps } from "./Card";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { cn } from "./cn";
-export {
-  DataTable,
-  type DataTableColumn,
-  type DataTableProps,
-  type DataTableSelection,
-} from "./DataTable";
+export { DataTable } from "./DataTable";
+export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { Dialog, type DialogProps } from "./Dialog";
 export { Drawer, type DrawerProps } from "./Drawer";
+export type {
+  DataTableAction,
+  DataTableCard,
+  DataTableColumn,
+  DataTableGroup,
+  DataTableLoadMore,
+  DataTableProps,
+  DataTableRowAction,
+  DataTableRowOpen,
+  DataTableSelection,
+  DataTableTotals,
+} from "./data-table-types";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
