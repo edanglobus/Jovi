@@ -1,0 +1,172 @@
+// Written by pnpm --filter @jovi/tokens tokens from src/json. Do not edit.
+export const tokens = {
+  "color": {
+    "primitive": {
+      "brand": {
+        "25": "#F5F8FF",
+        "50": "#EFF4FF",
+        "100": "#D1E0FF",
+        "200": "#B2CCFF",
+        "300": "#84ADFF",
+        "500": "#2970FF",
+        "600": "#155EEF",
+        "700": "#004EEB",
+        "800": "#0040C1"
+      },
+      "gray": {
+        "25": "#FBFAF8",
+        "50": "#F7F6F3",
+        "100": "#F1EFEA",
+        "200": "#E6E3DC",
+        "300": "#D6D2C9",
+        "400": "#9A9FA8",
+        "500": "#6F7682",
+        "600": "#5A6270",
+        "700": "#3B4350",
+        "800": "#1B2B40",
+        "900": "#0E1B2B"
+      },
+      "success": {
+        "50": "#ECFDF3",
+        "500": "#12A36E",
+        "700": "#0B7A55"
+      },
+      "warning": {
+        "50": "#FFFAEB",
+        "500": "#D9822B",
+        "700": "#B54708"
+      },
+      "error": {
+        "50": "#FEF3F2",
+        "500": "#D14343",
+        "600": "#D92D20",
+        "700": "#B42318"
+      },
+      "white": "#FFFFFF"
+    },
+    "semantic": {
+      "text": {
+        "primary": "#0E1B2B",
+        "secondary": "#3B4350",
+        "tertiary": "#5A6270",
+        "quaternary": "#6F7682",
+        "disabled": "#9A9FA8",
+        "onAction": "#FFFFFF",
+        "link": "#155EEF"
+      },
+      "bg": {
+        "page": "#F7F6F3",
+        "surface": "#FFFFFF",
+        "hover": "#F7F6F3",
+        "selected": "#F1EFEA"
+      },
+      "border": {
+        "default": "#E6E3DC"
+      },
+      "action": {
+        "primary": "#0E1B2B",
+        "primaryHover": "#1B2B40",
+        "destructive": "#D92D20",
+        "destructivePressed": "#B42318"
+      },
+      "focus": {
+        "ring": "#155EEF3D"
+      },
+      "money": {
+        "positive": "#0B7A55"
+      },
+      "status": {
+        "success": "#0B7A55",
+        "warning": "#B54708",
+        "danger": "#B42318",
+        "info": "#004EEB",
+        "neutral": "#3B4350",
+        "successBg": "#ECFDF3",
+        "warningBg": "#FFFAEB",
+        "dangerBg": "#FEF3F2"
+      }
+    }
+  },
+  "radius": {
+    "badge": 6,
+    "control": 8,
+    "card": 12,
+    "sheet": 16,
+    "phoneCard": 24,
+    "full": 9999
+  },
+  "space": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48
+  },
+  "text": {
+    "display": {
+      "fontFamily": "Inter",
+      "fontSize": 36,
+      "lineHeight": 44,
+      "fontWeight": "600",
+      "letterSpacing": -0.72
+    },
+    "heading1": {
+      "fontFamily": "Inter",
+      "fontSize": 30,
+      "lineHeight": 38,
+      "fontWeight": "600",
+      "letterSpacing": -0.6
+    },
+    "heading2": {
+      "fontFamily": "Inter",
+      "fontSize": 24,
+      "lineHeight": 32,
+      "fontWeight": "600",
+      "letterSpacing": -0.36
+    },
+    "title": {
+      "fontFamily": "Inter",
+      "fontSize": 18,
+      "lineHeight": 28,
+      "fontWeight": "600"
+    },
+    "body": {
+      "fontFamily": "Inter",
+      "fontSize": 16,
+      "lineHeight": 24,
+      "fontWeight": "400"
+    },
+    "bodySmall": {
+      "fontFamily": "Inter",
+      "fontSize": 14,
+      "lineHeight": 20,
+      "fontWeight": "400"
+    },
+    "label": {
+      "fontFamily": "Inter",
+      "fontSize": 14,
+      "lineHeight": 20,
+      "fontWeight": "600"
+    },
+    "caption": {
+      "fontFamily": "Inter",
+      "fontSize": 12,
+      "lineHeight": 18,
+      "fontWeight": "500"
+    },
+    "largeTitle": {
+      "fontFamily": "Inter",
+      "fontSize": 34,
+      "lineHeight": 41,
+      "fontWeight": "700",
+      "letterSpacing": -0.68
+    }
+  },
+  "font": {
+    "sans": "Inter"
+  }
+} as const;

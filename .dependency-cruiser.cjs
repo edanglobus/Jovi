@@ -136,6 +136,29 @@ module.exports = {
       to: { path: "^apps/" },
     },
     {
+      name: "tokens-stand-alone",
+      severity: "error",
+      comment:
+        "@jovi/tokens is pure design data at the bottom: no other workspace package, no React or React Native, no Node API outside its writer and tests.",
+      from: { path: "^packages/tokens/src/", pathNot: "\\.test\\.ts$" },
+      to: {
+        path: [
+          "^(apps|packages)/",
+          "^@jovi/",
+          "^(react|react-dom|react-native)(/|$)",
+          "node_modules/(react|react-native|react-dom|@jovi/[^/]+)/",
+        ],
+        pathNot: "^packages/tokens/",
+      },
+    },
+    {
+      name: "tokens-node-only-in-writer",
+      severity: "error",
+      comment: "Node built-ins in @jovi/tokens only in the writer (scripts/) and tests.",
+      from: { path: "^packages/tokens/src/", pathNot: "\\.test\\.ts$" },
+      to: { dependencyTypes: ["core"] },
+    },
+    {
       name: "no-app-to-app",
       severity: "error",
       comment: "Apps share code only through packages/.",

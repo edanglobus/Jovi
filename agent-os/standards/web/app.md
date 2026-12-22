@@ -17,7 +17,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Text** through `t()`. Words fit any service business
 - **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
   the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
-  and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
+  and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint). v4 tokens
+  live in `@jovi/tokens` (`theme.css`, Tailwind v4); B341 switches the web to it
 - **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
 - **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
   `localStorage`; a closed tab signs out. With "Stay logged in for 30 days" (B118) the refresh

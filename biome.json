@@ -16,7 +16,9 @@
       "!**/storybook-static",
       "!**/test-results",
       "!**/playwright-report",
-      "!apps/web/src/styles/tokens.css"
+      "!apps/web/src/styles/tokens.css",
+      "!packages/tokens/src/theme.css",
+      "!packages/tokens/src/tokens.ts"
     ]
   },
   "formatter": {
