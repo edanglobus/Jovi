@@ -80,6 +80,7 @@ export { PagingFooter } from "./PagingFooter";
 // Job drawer tech share (B260): the stepper moved down from team.
 export { PercentStepper } from "./PercentStepper";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";

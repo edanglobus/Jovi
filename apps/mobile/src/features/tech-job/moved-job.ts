@@ -1,0 +1,23 @@
+// The held job after a move (B369). The page's own read can be older than the move, and a read with
+// no network answers the saved copy, older too: neither may bring the old status back.
+import type { Job, JobWork } from "@jovi/shared";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Read } from "../my-schedule";
+
+/** Stops a read on its way, shows the moved job at once, then reads it again. */
+export async function showMovedJob(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  job: Job,
+): Promise<void> {
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData<Read<JobWork>>(queryKey, (old) =>
+    old ? { ...old, value: { ...old.value, job } } : old,
+  );
+  // Not awaited: the next step must not stay busy for a slow read.
+  void queryClient.invalidateQueries({ queryKey });
+}
+
+/** With no network a read answers the saved copy, kept before the move: what is held is newer. */
+export const keepHeld = (held: Read<JobWork> | undefined, read: Read<JobWork>): Read<JobWork> =>
+  held && read.saved ? held : read;

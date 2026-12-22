@@ -40,3 +40,22 @@ export const States: StoryObj = {
     </div>
   ),
 };
+
+/** Too narrow for its options: one line that scrolls sideways. */
+export const Scrolls: StoryObj = {
+  tags: ["small-screen"],
+  render: () => (
+    <div className="bg-bg-page p-4 font-sans">
+      <Segmented
+        label="Jobs view"
+        options={[
+          { value: "all", label: "All jobs" },
+          { value: "needs", label: "Needs you 5" },
+          { value: "progress", label: "In progress" },
+          { value: "canceled", label: "Canceled" },
+        ]}
+        defaultValue="all"
+      />
+    </div>
+  ),
+};
