@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../test/auth.fake";
 import { createDeviceId } from "./device-id";
 import { deviceStorage } from "./device-storage";
-import { logIn, type ResetCodeStep, saveNewPassword } from "./password-steps";
+import { linePlace, logIn, type ResetCodeStep, saveNewPassword } from "./password-steps";
 import type { WebSessionAdopter } from "./supabase-auth-client";
 
 const FORM = { name: "owner@example.com", password: "a-good-password-1" };
@@ -155,5 +155,20 @@ describe("reset log in with the web device id (B281)", () => {
     expect(next).toEqual({ step: "signed_in" });
     expect(resets).toHaveLength(1);
     expect(resets[0]).not.toHaveProperty("deviceId");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2330-log-in-v4
+describe("linePlace (B449)", () => {
+  it.each([
+    ["logIn.password.nameMissing", "name"],
+    ["logIn.password.passwordMissing", "password"],
+    ["logIn.password.wrong", "password"],
+    ["logIn.newPassword.leaked", "password"],
+    ["logIn.limited", "form"],
+    ["logIn.reset.wrongCode", "form"],
+    [null, "form"],
+  ] as const)("Given the line %s, then it shows at the %s", (line, place) => {
+    expect(linePlace(line)).toBe(place);
   });
 });

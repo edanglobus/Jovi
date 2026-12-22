@@ -70,7 +70,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                            |
 | `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                  |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `error?`                                                                           |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `end?`                      |
 | `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`            |
 | `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                        |
 | `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?` |
@@ -89,6 +89,19 @@ Same names on the phone (B350, above). Each takes its native element's props too
 - Stories: `src/web/<Name>.stories.tsx`, title `Web/<Name>`; Storybook adds `@tailwindcss/vite`
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
+
+## Web form page (B449, `design/v4/login`)
+
+| Name            | Props                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px). Lays out any `<form>` inside |
+| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                        |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                             |
+| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                  |
+| `TextLink`      | `href` (a link) or `onClick` (a button), `align?`                                                   |
+| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
+
+- `Input`'s `labelEnd` comes after the field in the page, so Tab goes from the name to the password
 
 ## Web composites (B343, design v4 Jobs 303:1709)
 

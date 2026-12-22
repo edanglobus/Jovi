@@ -62,4 +62,40 @@ describe("@jovi/ui/web Input", () => {
       attr(html(<Input label="Name" aria-describedby="hint" />), "input", "aria-describedby"),
     ).toBe("hint");
   });
+
+  // B449, spec 2026-12-22-2330-log-in-v4.
+  it('Given Input size="lg", then the field is 48 px high with 16 px text; left out, it is 40 px as before', () => {
+    const large = html(<Input label="Email" size="lg" />).match(/<input[^>]*>/)?.[0] ?? "";
+    expect(large).toContain("h-12");
+    expect(large).toContain("text-body ");
+    expect(large).not.toContain("h-10");
+    expect(large).not.toMatch(/ size=/);
+    expect(html(<Input label="Email" />)).toContain("h-10");
+  });
+
+  it("Given Input with hint, then the input is described by the hint; with an error too, then the error replaces it", () => {
+    const out = html(<Input label="Phone" hint="For your team to call you." />);
+    const described = attr(out, "input", "aria-describedby");
+    expect(out).toMatch(new RegExp(`<p[^>]*id="${described}"[^>]*>For your team to call you.</p>`));
+
+    const wrong = html(<Input label="Phone" hint="For your team to call you." error="Too short" />);
+    expect(wrong).not.toContain("For your team");
+    expect(wrong).toMatch(
+      new RegExp(`<p[^>]*id="${attr(wrong, "input", "aria-describedby")}"[^>]*>Too short</p>`),
+    );
+  });
+
+  it("Given Input with labelEnd and end, then both show, and the label's own words stay the label alone", () => {
+    const out = html(<Input label="Password" labelEnd={<a href="/x">Forgot?</a>} end="Show" />);
+    expect(out).toMatch(/<label[^>]*>Password<\/label>/);
+    // After the field in the page, so Tab goes from the name straight to the password.
+    expect(out.indexOf("Forgot?")).toBeGreaterThan(out.indexOf("<input"));
+    expect(out).toContain("Show");
+  });
+
+  it('Given Input with an error, then the error is read out at once (role="alert")', () => {
+    expect(html(<Input label="Name" error="Required" />)).toMatch(
+      /<p[^>]*role="alert"[^>]*>Required<\/p>/,
+    );
+  });
 });

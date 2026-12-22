@@ -992,3 +992,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [docs] `prettier --write` on `infra/README.md` moves lines inside inline code -> format Markdown with `pnpm format` (Biome) only
 - 2026-12-22 [db] the replay skipped every rejoin of a business, so a check on the same row could fail forever -> when a restore check gets a new rule, walk each early return of the replay and test that both agree
 - 2026-12-22 [api] a repo that calls a new SQL function broke route tests of the same module: their fake db answers `[{}]` to SQL it does not know, which shows only as a 500 -> after a repo change run the whole module's tests and add the new function to each fake db
+- 2026-12-22 [web] the browser's 8 px body margin made every `100vh` page scroll 16 px, unseen for weeks -> `styles/base.css` zeroes it; check `scrollHeight` against the window in a real browser, not only `scrollWidth` (B449)
+- 2026-12-22 [design] Figma exports a node clipped by its parent and on the page's gray -> clone it to the page, export, delete the clone, then cut the corners clear (B449)
+- 2026-12-22 [ui] an app class from `className` on a door component makes no CSS unless some `src/web` file holds the same word -> give the component a prop (`align`) (B449)
