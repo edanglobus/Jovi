@@ -35,5 +35,11 @@ export const contrastPairs: readonly ContrastPair[] = [
   ),
   ...nonText("fg/brand", ["bg/surface"]),
   ...nonText("text/on-action", ["fg/brand"]),
-  ...text("status/danger", ["bg/surface"]),
+  // B372: the DataTable's rows, also hovered and open; danger is a late job, warning unpaid money.
+  ...["text/primary", "text/secondary", "text/tertiary"].flatMap((name) =>
+    text(name, ["bg/hover", "bg/brand-subtle"]),
+  ),
+  ...["status/danger", "status/warning"].flatMap((name) =>
+    text(name, ["bg/surface", "bg/hover", "bg/brand-subtle"]),
+  ),
 ];

@@ -418,7 +418,7 @@ export const en = {
   "jobs.closePhoto.caption": "Close photo · {name} · {when} · Esc to close",
   "jobs.closePhoto.captionNoName": "Close photo · {when} · Esc to close",
   // Job detail in the drawer (B157, design jobs-and-customers 71:1934).
-  "jobs.detail.contact": "{name} · {phone}",
+  "jobs.detail.contactName": "{name} · ",
   "jobs.detail.noAccess": "No access to customer details",
   "jobs.detail.timeline": "Timeline",
   "jobs.detail.timelineHint": "Everything that happened on this job",

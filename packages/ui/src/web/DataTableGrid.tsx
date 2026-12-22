@@ -1,0 +1,155 @@
+// The <table> of the web DataTable (design/v4/jobs-table.png): labels, group bands, rows.
+import { Checkbox } from "./Checkbox";
+import { cn } from "./cn";
+import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
+import type {
+  DataTableColumn,
+  DataTableRowAction,
+  DataTableRowOpen,
+  DataTableSection,
+  DataTableSelection,
+} from "./data-table-types";
+
+export type DataTableGridProps<Row extends object> = {
+  label: string;
+  columns: DataTableColumn<Row>[];
+  sections: DataTableSection<Row>[];
+  selection?: DataTableSelection<Row> | undefined;
+  allPicked: boolean;
+  somePicked: boolean;
+  onPickAll: (on: boolean) => void;
+  rowOpen?: DataTableRowOpen<Row> | undefined;
+  rowAction?: DataTableRowAction<Row> | undefined;
+};
+
+/** Cells sit 16 px apart and 20 px from the card's edge. */
+const CELL = "px-4 first:ps-5 last:pe-5";
+const CHECK_CELL = "w-6 ps-5 pe-0";
+
+// A shadow, not a border: a collapsed border scrolls away from under a sticky header.
+const HEAD_CELL =
+  "text-[11px] font-[500] uppercase leading-4 tracking-[0.05em] whitespace-nowrap text-text-tertiary shadow-[inset_0_-1px_0_var(--color-border-default)]";
+
+const cellAlign = (align: DataTableColumn<object>["align"]) =>
+  align === "end" ? "text-end" : "text-start";
+
+export function DataTableGrid<Row extends object>({
+  label,
+  columns,
+  sections,
+  selection,
+  allPicked,
+  somePicked,
+  onPickAll,
+  rowOpen,
+  rowAction,
+}: DataTableGridProps<Row>) {
+  const columnCount = columns.length + (selection ? 1 : 0) + (rowAction ? 1 : 0);
+
+  return (
+    // scroll-pt-10: Shift+Tab stops below the 40 px sticky labels, not under them.
+    <div className="min-h-0 flex-1 scroll-pt-10 overflow-auto">
+      <table aria-label={label} className="m-0 w-full border-collapse font-sans">
+        <thead className="sticky top-0 z-10">
+          <tr className="h-10 bg-bg-surface">
+            {selection ? (
+              <th scope="col" className={cn(HEAD_CELL, CHECK_CELL, "text-start")}>
+                <Checkbox
+                  label={selection.selectAllLabel}
+                  hideLabel
+                  checked={allPicked}
+                  indeterminate={somePicked && !allPicked}
+                  onCheckedChange={onPickAll}
+                />
+              </th>
+            ) : null}
+            {columns.map((column) => (
+              <th
+                key={column.id}
+                scope="col"
+                style={column.width ? { width: column.width } : undefined}
+                className={cn(HEAD_CELL, CELL, cellAlign(column.align))}
+              >
+                {column.header}
+              </th>
+            ))}
+            {rowAction ? (
+              <th scope="col" className={cn(HEAD_CELL, CELL)}>
+                <span className="sr-only">{rowAction.columnLabel}</span>
+              </th>
+            ) : null}
+          </tr>
+        </thead>
+        {sections.map((section) => (
+          <tbody key={section.id}>
+            {section.title === undefined ? null : (
+              <tr className="h-12 border-b border-border-default bg-bg-selected">
+                <th scope="rowgroup" colSpan={columnCount} className="px-5 text-start">
+                  <BandText title={section.title} total={section.total} />
+                </th>
+              </tr>
+            )}
+            {section.rows.map((item) => (
+              <GridRow
+                key={item.id}
+                item={item}
+                columns={columns}
+                selection={selection}
+                rowOpen={rowOpen}
+                rowAction={rowAction}
+              />
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
+function GridRow<Row extends object>({
+  item: { id, row, picked, toggle },
+  columns,
+  selection,
+  rowOpen,
+  rowAction,
+}: Pick<DataTableGridProps<Row>, "columns" | "selection" | "rowOpen" | "rowAction"> & {
+  item: DataTableSection<Row>["rows"][number];
+}) {
+  const isOpen = rowOpen?.openId === id;
+  const action = rowAction?.forRow(row);
+  const openButton = rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null;
+  return (
+    // The row's open button is the keyboard way in.
+    <tr
+      aria-selected={selection ? picked : undefined}
+      onClick={openOnClick(rowOpen, row)}
+      className={cn(
+        "h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
+        "text-body-small text-text-primary",
+        picked || isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
+        rowOpen && `relative ${OPENS}`,
+      )}
+    >
+      {selection ? (
+        <td className={CHECK_CELL}>
+          {openButton}
+          <Checkbox
+            label={selection.rowLabel(row)}
+            hideLabel
+            checked={picked}
+            onCheckedChange={toggle}
+          />
+        </td>
+      ) : null}
+      {columns.map((column, i) => (
+        <td key={column.id} className={cn(CELL, cellAlign(column.align))}>
+          {i === 0 && !selection ? openButton : null}
+          {column.cell(row)}
+        </td>
+      ))}
+      {rowAction ? (
+        <td className={cn(CELL, "text-end")}>{action ? <ActionButton action={action} /> : null}</td>
+      ) : null}
+    </tr>
+  );
+}
