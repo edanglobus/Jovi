@@ -84,7 +84,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
   `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
   Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`
-  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). A done
+  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed), with a Job
+  card between them when the job has custom fields (B370, `customFieldText`); the phone is a plain
+  `<a>` with `callUrl` from `@jovi/shared`. A done
   job, for an owner with `job.change_amount_after_close`, shows a Money card and "Correct the
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
   gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason

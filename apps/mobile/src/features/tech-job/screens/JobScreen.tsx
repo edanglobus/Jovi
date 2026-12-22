@@ -3,7 +3,7 @@
 // map and route wait on the Maps key (B82); Message waits on customer SMS (B30). A move saved
 // offline shows the Job status Offline card (design technician-state-coverage) and the next step
 // from its status (B94). A job the owner canceled shows the canceled view (B244).
-import { activeJobStatuses } from "@jovi/shared";
+import { activeJobStatuses, callUrl } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -22,7 +22,7 @@ import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
 import { closeRoute, handBackRoute } from "../routes";
 import { screenState } from "../screen-state";
-import { callUrl, directionsUrl, jobButtons, mayClose } from "../work";
+import { directionsUrl, jobButtons, mayClose } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const { work, pending, errorCode, moveTo, moving, moved, location } = useJobWork(

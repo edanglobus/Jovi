@@ -6,7 +6,6 @@ import { afterAccept, offerRows } from "./offer";
 import { closeRoute, handBackRoute, jobRoute, offerRoute } from "./routes";
 import {
   afterMove,
-  callUrl,
   canCloseAsCanceled,
   directionsUrl,
   jobButtons,
@@ -163,10 +162,6 @@ describe("links", () => {
     expect(directionsUrl("412 7th Ave, Brooklyn", "android")).toBe(
       "geo:0,0?q=412%207th%20Ave%2C%20Brooklyn",
     );
-  });
-
-  it("Given the customer's phone, when Call is tapped, then the dialer opens it", () => {
-    expect(callUrl("+15551112222")).toBe("tel:+15551112222");
   });
 });
 

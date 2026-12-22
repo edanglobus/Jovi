@@ -1,8 +1,8 @@
 // Spec: agent-os/specs/2026-12-18-2000-web-job-detail (Web job drawer). The drawer's timeline
-// and contact lines in node.
+// lines and custom field values in node.
 import type { JobDetail } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { contactLine, timelineLines } from "./detail";
+import { customFieldText, timelineLines } from "./detail";
 
 const CHICAGO = "America/Chicago";
 
@@ -98,11 +98,15 @@ describe("job drawer timeline", () => {
   });
 });
 
-describe("job drawer contact", () => {
-  it("Given a customer with name and phone, when the Customer card shows, then it reads name · phone; with no name, the phone only", () => {
-    expect(contactLine({ name: "John Reed", phone: "+13475550190" })).toBe(
-      "John Reed · (347) 555-0190",
-    );
-    expect(contactLine({ name: null, phone: "+13475550190" })).toBe("(347) 555-0190");
+// Spec: agent-os/specs/2026-12-22-2003-job-drawer-custom-fields (B370, Custom fields)
+describe("job drawer custom field value", () => {
+  it('Given a yes/no field, when the drawer shows, then true reads "Yes" and false reads "No"', () => {
+    expect(customFieldText(true)).toBe("Yes");
+    expect(customFieldText(false)).toBe("No");
+  });
+
+  it('Given a number field, when the drawer shows, then it reads as plain digits: 2008 is "2008"', () => {
+    expect(customFieldText(2008)).toBe("2008");
+    expect(customFieldText(0)).toBe("0");
   });
 });

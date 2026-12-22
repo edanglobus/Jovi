@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { phoneSchema, toE164 } from "./index";
+import { callUrl, phoneSchema, toE164 } from "./index";
 
 const normalized = (input: string) => {
   const result = toE164(input);
@@ -71,6 +71,13 @@ describe("toE164: reject", () => {
 
   it('Given "+1 (555) 123-4567" pasted from contacts, when it is normalized, then it is "+15551234567"', () => {
     expect(normalized("+1 (555) 123-4567")).toBe("+15551234567");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2003-job-drawer-custom-fields (B370, Call link)
+describe("callUrl", () => {
+  it("Given an E.164 number, when `callUrl` is asked, then it is `tel:` and the number (shared by web and phone)", () => {
+    expect(callUrl("+15551112222")).toBe("tel:+15551112222");
   });
 });
 
