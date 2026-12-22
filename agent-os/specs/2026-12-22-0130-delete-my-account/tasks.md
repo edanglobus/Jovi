@@ -10,8 +10,8 @@ gate and balances in past businesses need Edan: Out of scope, `needs-edan`.
 
 - [x] 1. Spec: shape, acceptance, standards, references; contract `getAccountDeletion`,
       `deleteMyAccount`
-- [ ] 2. Red: add both to `identityRoutes`, `pnpm contract`; pgTAP `delete_my_account.sql`;
+- [x] 2. Red: add both to `identityRoutes`, `pnpm contract`; pgTAP `delete_my_account.sql`;
       `account.routes.test.ts`; `delete-account.test.ts`
-- [ ] 3. Green: migration (`identity.erase_member_data`, `identity.account_deletion`,
+- [x] 3. Green: migration (`identity.erase_member_data`, `identity.account_deletion`,
       `identity.delete_my_account`, audit check), repo, application, routes, door
 - [ ] 4. `pnpm verify` green, reviews, retro, PR ready

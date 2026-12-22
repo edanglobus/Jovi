@@ -155,6 +155,12 @@
   `(business_id, user_id, erased_at)`); a retry is the newest erase at or after the newest
   membership with none live. `join_invite` takes the same per-person membership lock as
   `erase_member` (before the invite row), so a join and an erase never run side by side
+- Delete my account (B323): the erase steps live in the door `identity.erase_member_data(business,
+  person, at)` (granted to no one); `erase_member` and `identity.delete_my_account` (`jovi_api`,
+  person = `auth.uid()`) both run it. The delete reads blocks through `identity.account_deletion`
+  (granted to no one; `my_account_deletion` is the caller's door), closes a sole owner's business
+  (soft delete, `business.close`), then erases every business not already erased and wipes the
+  login. A new personal value of a person must join `erase_member_data` or the identity step
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both
