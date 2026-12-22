@@ -5,7 +5,7 @@
 -- Days are in January 2031 in New York (UTC-5, no clock needed). 17:00 NY = 22:00Z.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(27);
 
 -- Olive owns Key Pro (New York) and does not take jobs. Mike, Ann, Dani, Sara and Ben are its
 -- techs; Zed was a tech and is disabled; Dex dispatches and cannot take jobs. Bob owns Bob Locks
@@ -251,6 +251,36 @@ select is(
   'Given a tech''s clashes, when the owner asks, then they are the ids jobs.tech_busy_job_ids gives for that tech and job'
 );
 
+-- Jobs that day (B376). Spec: agent-os/specs/2026-12-22-1805-open-offers
+
+select is(
+  (select string_agg(t->>'name' || ':' || (t->>'jobs_that_day'), ',' order by t->>'name')
+     from answers, jsonb_array_elements(answer->'techs') t where name = 'monday'),
+  'Ann:0,Ben:2,Dani:3,Mike:1,Sara:0',
+  'Given the techs, then each has how many jobs they hold on the job''s day, in the business time zone'
+);
+select is(
+  (select string_agg(a.name || ' ' || (pg_temp.tech(a.answer, 'Dani')->>'jobs_that_day'), ',' order by a.name)
+     from answers a where a.name in ('monday', 'tuesday')),
+  'monday 3,tuesday 1',
+  'Given a job in the evening that is the next day in UTC, then it counts on the business''s day only'
+);
+select is(
+  (select pg_temp.tech(answer, 'Ann')->>'jobs_that_day' from answers where name = 'wednesday'),
+  '1',
+  'Given done, canceled, deleted, new and offered jobs that day, then only the done one counts'
+);
+select is(
+  (select pg_temp.tech(answer, 'Zed')->>'jobs_that_day' from answers where name = 'zed'),
+  '1',
+  'Given a tech who holds the asked job, then it counts'
+);
+select is(
+  (select pg_temp.tech(answer, 'Mike')->>'jobs_that_day' from answers where name = 'monday'),
+  '1',
+  'Given a tech''s jobs in another business, then they do not count'
+);
+
 -- Assigns change c1, so they run after every read.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000048a0');
 insert into answers values
@@ -328,8 +358,8 @@ select is(
                         jsonb_object_keys(c) k where name = 'monday')
     || ' | ' || (select ((answer - 'job')::text ~* 'carla|\+1555|main st|elm st|rekey|lock|amount|cents|phone|address|customer')::text
                    from answers where name = 'monday'),
-  'job,job_id,minutes,start,techs,time_zone | clashes,current,free_from,free_until,id,name,overlap_minutes | job_id,minutes,start | false',
-  'Given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type'
+  'job,job_id,minutes,start,techs,time_zone | clashes,current,free_from,free_until,id,jobs_that_day,name,overlap_minutes | job_id,minutes,start | false',
+  'Given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times, jobs that day and clash job ids and times: no customer, address, phone, money or job type'
 );
 
 -- Errors

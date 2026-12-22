@@ -957,6 +957,7 @@ describe("jobs page job drawer extras (B255)", () => {
           overlapMinutes: 0,
           freeFrom: null,
           freeUntil: null,
+          jobsThatDay: 0,
           clashes: [],
         },
         {
@@ -966,6 +967,7 @@ describe("jobs page job drawer extras (B255)", () => {
           overlapMinutes: 30,
           freeFrom: null,
           freeUntil: null,
+          jobsThatDay: 0,
           clashes: [{ jobId: OUTLET, start: "2026-12-15T22:30:00.000Z", minutes: 60 }],
         },
       ],
@@ -1846,6 +1848,7 @@ describe("jobs page Resend to (B297)", () => {
     overlapMinutes: 0,
     freeFrom: null,
     freeUntil: null,
+    jobsThatDay: 0,
     clashes: [],
     ...parts,
   });

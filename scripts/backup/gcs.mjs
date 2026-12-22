@@ -1,5 +1,5 @@
-// The few Google Cloud Storage calls the backups need, on fetch. The backup jobs may only create
-// objects and list names (infra/terraform/modules/backup). An error names the step and status,
+// The few Google Cloud Storage calls the backups need, on fetch. The backup jobs may create
+// objects and list names; the marks job may only date photo copies (infra/terraform/modules/backup). An error names the step and status,
 // never a token or an answer.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, openAsBlob } from "node:fs";
@@ -25,7 +25,7 @@ export async function md5Of(file) {
   return hash.digest("base64");
 }
 
-/** A bucket: `put` creates and checks, `list` gives names, `get` downloads. */
+/** A bucket: `put` creates and checks, `list` gives names, `mark` dates one, `get` downloads. */
 export function createBucket({
   bucket = process.env.BACKUP_BUCKET,
   endpoint = process.env.GCS_ENDPOINT || "https://storage.googleapis.com",
@@ -61,7 +61,7 @@ export function createBucket({
     do {
       const query = new URLSearchParams({
         prefix,
-        fields: "items(name,md5Hash),nextPageToken",
+        fields: "items(name,md5Hash,customTime),nextPageToken",
         ...(pageToken && { pageToken }),
       });
       const { response } = await call("list", `${objects}?${query}`);
@@ -73,12 +73,17 @@ export function createBucket({
 
   return {
     /** Stores a file path or a Buffer under a new name. Never overwrites. */
-    async put(name, source, contentType = "application/octet-stream") {
+    async put(name, source, { contentType = "application/octet-stream", storageClass } = {}) {
       const isPath = typeof source === "string";
       const body = isPath ? await openAsBlob(source) : source;
       const md5 = isPath ? await md5Of(source) : createHash("md5").update(source).digest("base64");
       // ifGenerationMatch=0: only when no object has this name.
-      const query = new URLSearchParams({ uploadType: "media", ifGenerationMatch: "0", name });
+      const query = new URLSearchParams({
+        uploadType: "media",
+        ifGenerationMatch: "0",
+        name,
+        ...(storageClass && { storageClass }),
+      });
       const { response, attempt } = await call("put", `/upload${objects}?${query}`, {
         method: "POST",
         headers: { "content-type": contentType },
@@ -98,6 +103,24 @@ export function createBucket({
       const names = [];
       for await (const items of pages(prefix)) names.push(...items.map((item) => item.name));
       return names;
+    },
+
+    /** Every object under `prefix` with its mark, if it has one. */
+    async entries(prefix) {
+      const found = [];
+      for await (const items of pages(prefix)) {
+        found.push(...items.map(({ name, customTime }) => ({ name, customTime })));
+      }
+      return found;
+    },
+
+    /** Sets an object's custom time. Google lets it move later, never earlier or away. */
+    async mark(name, at) {
+      await call("mark", `${objects}/${encodeURIComponent(name)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ customTime: at.toISOString() }),
+      });
     },
 
     /** Downloads an object to a file. */

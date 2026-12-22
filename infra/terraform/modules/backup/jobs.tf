@@ -14,10 +14,6 @@ locals {
   # /tmp is memory in Cloud Run: it holds the dump and, for daily and release, the restored copy.
   jobs = var.backup_image == "" ? {} : merge(
     {
-      hourly = {
-        schedule = "7 * * * *", identity = "db", memory = "1Gi"
-        env      = local.database_env, secrets = local.database_secrets
-      }
       daily = {
         schedule = "22 3 * * *", identity = "db", memory = "2Gi"
         env      = local.database_env, secrets = local.database_secrets
@@ -32,6 +28,17 @@ locals {
         env      = merge(local.database_env, { SUPABASE_URL = var.supabase_url })
         secrets  = merge(local.database_secrets, { SUPABASE_SECRET_KEY = var.supabase_secret_key_secret })
       }
+      # After files, also when that was tried twice (an hour each).
+      marks = {
+        schedule = "7 7 * * *", identity = "marks", memory = "1Gi"
+        env      = {}, secrets = {}
+      }
+    },
+    var.database_schedule == "" ? {} : {
+      frequent = {
+        schedule = var.database_schedule, identity = "db", memory = "1Gi"
+        env      = local.database_env, secrets = local.database_secrets
+      }
     },
     var.code_repository == "" ? {} : {
       code = {
@@ -42,6 +49,15 @@ locals {
   )
 
   scheduled = { for name, job in local.jobs : name => job if job.schedule != null }
+
+  objects = "projects/_/buckets/${google_storage_bucket.backups.name}/objects"
+
+  # Which identity may add to which folders. The marks job adds nothing.
+  writes_to = {
+    db    = ["frequent", "daily", "release", "monthly"]
+    files = ["files", "marks"]
+    code  = ["code"]
+  }
 
   # Which identity may read which secret.
   secret_access = merge(
@@ -55,6 +71,7 @@ resource "google_service_account" "job" {
     db    = "Backup: database (create only)"
     files = "Backup: files (create only)"
     code  = "Backup: code (create only)"
+    marks = "Backup: marks copies of deleted files"
   }
 
   project      = var.project_id
@@ -65,11 +82,23 @@ resource "google_service_account" "job" {
 # The whole list of who may do what on the bucket. Authoritative on purpose: a new bucket lets every
 # project viewer read objects, and the plan identity of pull requests is one.
 # Jobs create and list names. No read, no overwrite, no delete: a stolen job identity can't take or
-# destroy a backup.
+# destroy a backup. The marks job is apart: it may date photo copies, and a date in the past would
+# get them deleted early. So it has no secret, and can read only its list and photo copies.
+# Accepted: a stolen files identity could list every copy for marking. The date is then that day, so
+# there are 75 days to notice, and the next good list renews the marks.
 data "google_iam_policy" "bucket" {
-  binding {
-    role    = "roles/storage.objectCreator"
-    members = values(google_service_account.job)[*].member
+  dynamic "binding" {
+    for_each = local.writes_to
+    content {
+      role    = "roles/storage.objectCreator"
+      members = [google_service_account.job[binding.key].member]
+      condition {
+        title = "own-folders-only"
+        expression = join(" || ", [
+          for folder in binding.value : "resource.name.startsWith(\"${local.objects}/${folder}/\")"
+        ])
+      }
+    }
   }
 
   # Names only. Viewers keep it so a Terraform plan can read the bucket's settings.
@@ -81,6 +110,25 @@ data "google_iam_policy" "bucket" {
   binding {
     role    = "roles/storage.legacyBucketOwner"
     members = ["projectOwner:${var.project_id}"]
+  }
+
+  # Reads and edits, but can't delete or replace.
+  binding {
+    role    = "roles/storage.legacyObjectOwner"
+    members = [google_service_account.job["marks"].member]
+    condition {
+      title      = "files-only"
+      expression = "resource.name.startsWith(\"${local.objects}/files/\")"
+    }
+  }
+
+  binding {
+    role    = "roles/storage.legacyObjectReader"
+    members = [google_service_account.job["marks"].member]
+    condition {
+      title      = "marks-only"
+      expression = "resource.name.startsWith(\"${local.objects}/marks/\")"
+    }
   }
 
   # Read backups: the owner (a person, for a real restore) and the restore test.

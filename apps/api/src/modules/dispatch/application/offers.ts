@@ -99,6 +99,13 @@ export const getOffer =
       : fail("not_found");
   };
 
+/** The caller's own open offers, for their Today (B376). */
+export const listMyOffers =
+  ({ offers }: { offers: Pick<OffersRepo, "listOpen"> }) =>
+  async (userId: string): Promise<{ offers: OfferView[] }> => ({
+    offers: await offers.listOpen(userId),
+  });
+
 export const acceptOffer =
   ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (

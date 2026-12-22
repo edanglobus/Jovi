@@ -48,6 +48,7 @@ const savedAnswer = {
       overlap_minutes: 0,
       free_from: "2026-12-15T20:10:00+00:00",
       free_until: "2026-12-16T00:00:00+00:00",
+      jobs_that_day: 3,
       clashes: [],
     },
     {
@@ -57,6 +58,7 @@ const savedAnswer = {
       overlap_minutes: 0,
       free_from: null,
       free_until: null,
+      jobs_that_day: 0,
       clashes: [],
     },
     {
@@ -66,6 +68,7 @@ const savedAnswer = {
       overlap_minutes: 30,
       free_from: null,
       free_until: null,
+      jobs_that_day: 1,
       clashes: [{ job_id: BUSY_JOB, start: "2026-12-15T21:30:00.000000+00:00", minutes: 60 }],
     },
   ],
@@ -161,6 +164,7 @@ describe("GET /v1/jobs/{jobId}/free-techs", () => {
       overlapMinutes: 30,
       freeFrom: null,
       freeUntil: null,
+      jobsThatDay: 1,
       clashes: [{ jobId: BUSY_JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60 }],
     });
   });
@@ -190,7 +194,21 @@ describe("GET /v1/jobs/{jobId}/free-techs", () => {
     ]);
   });
 
-  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type", async () => {
+  // Spec: agent-os/specs/2026-12-22-1805-open-offers (B376)
+  it("given the techs, then each has how many jobs they hold on the job's day, in the business time zone", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB, BUSINESS);
+
+    const body = (await response.json()) as FreeTechs;
+    expect(body.techs.map((t) => [t.name, t.jobsThatDay])).toEqual([
+      ["Dani", 3],
+      ["Ann", 0],
+      ["Mike", 1],
+    ]);
+  });
+
+  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times, jobs that day and clash job ids and times: no customer, address, phone, money or job type", async () => {
     const { get } = setup("extra fields");
 
     const response = await get(JOB, BUSINESS);
@@ -207,6 +225,7 @@ describe("GET /v1/jobs/{jobId}/free-techs", () => {
         "freeFrom",
         "freeUntil",
         "id",
+        "jobsThatDay",
         "name",
         "overlapMinutes",
       ]);

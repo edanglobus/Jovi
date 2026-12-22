@@ -33,6 +33,7 @@ const tech = (id: string, name: string, extra: Record<string, unknown> = {}) => 
   overlapMinutes: 0,
   freeFrom: null,
   freeUntil: null,
+  jobsThatDay: 0,
   clashes: [],
   ...extra,
 });

@@ -1,47 +1,14 @@
 // The RTL rule (scripts/lint/rtl-start-end.grit): app and UI styles use start/end, never
 // left/right, so a Hebrew layout can flip (standards/global/constants-and-text.md).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
+import { lintInCopy } from "./lint/lint-in-copy.mjs";
 
 const MESSAGE = "use start and end";
 
-// Biome skips plugins on stdin, so the code goes into a short-lived file under the real folder
-// (the rule is on by path in biome.json).
-const FIXTURE = "rtl-lint-fixture-";
-
-function isAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
-  }
-}
-
 function lint(folder, code) {
-  // A killed run may leave a fixture behind: clear those of dead runs only, so two runs at once
-  // (Stop hook and a reviewer) don't delete each other's live files.
-  for (const name of readdirSync(folder)) {
-    if (!name.startsWith(FIXTURE)) continue;
-    const pid = Number(name.slice(FIXTURE.length));
-    if (pid !== process.pid && isAlive(pid)) continue;
-    rmSync(join(folder, name), { recursive: true, force: true });
-  }
-  const dir = join(folder, `${FIXTURE}${process.pid}`);
-  mkdirSync(dir, { recursive: true });
-  try {
-    const file = join(dir, "styles.ts");
-    writeFileSync(file, code);
-    const run = spawnSync("pnpm", ["exec", "biome", "lint", "--max-diagnostics=50", file], {
-      encoding: "utf8",
-    });
-    return { failed: run.status !== 0, out: `${run.stdout}${run.stderr}` };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { status, out } = lintInCopy(folder, "styles.ts", code);
+  return { failed: status !== 0, out };
 }
 
 const leftRight = `export const s = {

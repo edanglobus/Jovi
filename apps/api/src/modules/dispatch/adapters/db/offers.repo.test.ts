@@ -129,6 +129,35 @@ describe("offers repo", () => {
     });
   });
 
+  it("given open offers, when the tech lists them, then the caller's list is mapped", async () => {
+    const { repo, db } = repoAnswering([
+      {
+        job_id: JOB,
+        business_id: BUSINESS,
+        job_type: { name: "Car lockout", icon: "car" },
+        urgent: false,
+        scheduled_at: null,
+        sent_at: SENT,
+        state: "open",
+        area: null,
+      },
+    ]);
+    expect(await repo.listOpen(ANN)).toEqual([
+      {
+        jobId: JOB,
+        businessId: BUSINESS,
+        jobType: { name: "Car lockout", icon: "car" },
+        urgent: false,
+        scheduledAt: null,
+        sentAt: "2026-12-14T00:20:00.123Z",
+        state: "open",
+        area: null,
+      },
+    ]);
+    expect(db.calls[0]?.text).toContain("dispatch.my_open_offers()");
+    expect(db.calls[0]?.params).toEqual([]);
+  });
+
   it("given an accept, assign and decline, when they run, then each calls its function and maps the answer", async () => {
     const accepted = repoAnswering({
       outcome: "accepted",

@@ -152,6 +152,7 @@ describe("database backup end to end", () => {
     const { code, out } = await backup("daily");
 
     assert.equal(code, 0, out);
+    assert.match(out, /backup download: about 0\.\d GB in 30 days \(1 backups\)/);
     assert.ok(out.indexOf("ok ledger sums") < out.indexOf("backup: stored daily/"), out);
     const [name] = stored("daily");
     const dir = open(name);
@@ -243,16 +244,27 @@ describe("database backup end to end", () => {
     assert.equal(manifestOf(monthly).tables["jobs.jobs"], manifestOf(daily).tables["jobs.jobs"]);
   });
 
-  it("Given any run, when its log is read, then it holds no password, key, url or row value", async () => {
-    const hourly = await backup("hourly");
-    gcs.next.push({ status: 403 });
-    const refused = await backup("hourly");
+  it("Given the download size can't be read, when the daily backup runs, then every backup is stored, it passes and the log says so", async () => {
+    // Only the download count lists daily/.
+    gcs.refuse = (method, query) => method === "GET" && query.get("prefix") === "daily/";
+    const { code, out } = await backup("daily");
 
-    assert.equal(hourly.code, 0, hourly.out);
-    assert.match(hourly.out, /backup: stored hourly\/\S+ \(\d+ kB, read back\)/);
+    assert.equal(code, 0, out);
+    assert.equal(stored("daily").length, 1);
+    assert.equal(stored("monthly").length, 1);
+    assert.match(out, /::warning::backup download: could not be measured/);
+  });
+
+  it("Given any run, when its log is read, then it holds no password, key, url or row value", async () => {
+    const frequent = await backup("frequent");
+    gcs.next.push({ status: 403 });
+    const refused = await backup("frequent");
+
+    assert.equal(frequent.code, 0, frequent.out);
+    assert.match(frequent.out, /backup: stored frequent\/\S+ \(\d+ kB, read back\)/);
     assert.equal(refused.code, 1);
-    assert.match(refused.out, /::error::backup hourly: storage put: status 403/);
-    for (const { out } of [hourly, refused]) {
+    assert.match(refused.out, /::error::backup frequent: storage put: status 403/);
+    for (const { out } of [frequent, refused]) {
       assert.doesNotMatch(out, /hunter2|127\.0\.0\.1|secret detail/);
       assert.doesNotMatch(out, personal);
     }
