@@ -212,6 +212,70 @@ export const setQuietHours = defineRoute({
   ],
 });
 
+// Real push (B73). Spec: agent-os/specs/2026-12-22-1500-real-push
+/**
+ * Android notification channels. The phone creates them (same ids); the API names one per push.
+ * Job offers get their own loud channel, so a person can quiet the rest and keep offers.
+ */
+export const pushChannels = {
+  job_offers: { name: "Job offers", importance: "max" },
+  jobs: { name: "Job updates", importance: "high" },
+  updates: { name: "Summaries and account", importance: "default" },
+} as const;
+export type PushChannel = keyof typeof pushChannels;
+
+/** Which channel each category goes to. */
+export const pushChannelOf = {
+  job_offer: "job_offers",
+  job_reminder: "jobs",
+  job_changed: "jobs",
+  offer_canceled: "jobs",
+  fix_answered: "jobs",
+  job_taken: "jobs",
+  job_not_taken: "jobs",
+  job_handed_back: "jobs",
+  fix_requested: "jobs",
+  job_closed: "jobs",
+  job_stuck: "jobs",
+  week_closed: "updates",
+  evening_summary: "updates",
+  new_device_login: "updates",
+  export_ready: "updates",
+} as const satisfies Record<NotificationCategory, PushChannel>;
+
+/** An Expo push token as the phone gets it. Never logged. */
+export const pushTokenSchema = z
+  .string()
+  .regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,200}\]$/, "Must be an Expo push token");
+
+export const registerPushToken = defineRoute({
+  id: "registerPushToken",
+  method: "post",
+  path: "/v1/push-tokens",
+  tag: "messaging",
+  summary:
+    "Save this phone's push token for the caller, so their pushes reach it. Sending it again only refreshes it; a token another person saved moves to the caller (one phone, one person). A person keeps at most 10; the oldest goes",
+  access: "signed_in",
+  noBusinessCheck: "A push token is the caller's own, for all their businesses",
+  body: z.object({ token: pushTokenSchema }),
+  response: { status: 204 },
+  errors: [{ status: 400, code: "validation_failed", when: "token is not an Expo push token" }],
+});
+
+export const removePushToken = defineRoute({
+  id: "removePushToken",
+  method: "post",
+  path: "/v1/push-tokens/remove",
+  tag: "messaging",
+  summary:
+    "Stop pushes to this phone for the caller (log out). A token that is not the caller's, or is gone already, changes nothing and answers the same",
+  access: "signed_in",
+  noBusinessCheck: "A push token is the caller's own, for all their businesses",
+  body: z.object({ token: pushTokenSchema }),
+  response: { status: 204 },
+  errors: [{ status: 400, code: "validation_failed", when: "token is not an Expo push token" }],
+});
+
 export const messagingRoutes = [
   listNotifications,
   readNotification,
