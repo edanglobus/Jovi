@@ -3,7 +3,7 @@
 // two owners on one tab. No network. Three thin wraps let the test look in: every QueryClient made
 // is kept, the router sits in a `[data-page]` box (a new box node = the page was mounted again),
 // and every React root is kept so the test can close the page.
-import type { PhoneE164 } from "@jovi/shared";
+import type { JobListItem, PhoneE164 } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +17,7 @@ import {
   SUPABASE_URL,
   stubBrowser,
 } from "../test/auth.fake";
+import { tablePage } from "../test/jobs-table.fake";
 import { createSessionServers, type SessionServers } from "../test/session-servers.fake";
 import { t } from "./i18n";
 // First load is slow: here, not in the first test's time (B362).
@@ -124,7 +125,7 @@ const customerRow = (owner: Owner) => ({
   lastJob: null,
 });
 
-const jobRow = (owner: Owner) => ({
+const jobRow = (owner: Owner): JobListItem => ({
   id: owner.businessId.replace(/.$/, "2"),
   businessId: owner.businessId,
   number: 1001,
@@ -155,6 +156,7 @@ function answerTo(owner: Owner, method: string, path: string, body: { name?: str
       nextCursor: null,
       totals: [{ businessId: owner.businessId, jobs: 1, amountCents: owner.amountCents }],
     },
+    "POST /v1/jobs-table/search": tablePage([jobRow(owner)]),
     "GET /v1/calendar": {
       timeZone: "America/Chicago",
       from: "2026-12-22",

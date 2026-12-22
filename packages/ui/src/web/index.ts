@@ -24,6 +24,7 @@ export type {
   DataTableTotals,
 } from "./data-table-types";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
+export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";

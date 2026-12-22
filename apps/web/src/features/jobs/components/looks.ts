@@ -2,7 +2,7 @@
 import type { CSSProperties } from "react";
 import { text } from "../../ui";
 
-/** A quick view, filter chip or filter choice; `on` when picked. */
+/** A filter choice in the Filter jobs drawer; `on` when picked. */
 export const chip = (on: boolean): CSSProperties => ({
   ...text("subhead"),
   display: "inline-flex",
