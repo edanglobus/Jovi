@@ -187,8 +187,9 @@ resource "google_cloud_run_v2_job" "this" {
 
     template {
       service_account = google_service_account.job[each.value.identity].email
-      max_retries     = 1
-      timeout         = "3600s"
+      # login: a second try sends wrong passwords again, and the pooler may then block the user.
+      max_retries = each.key == "login" ? 0 : 1
+      timeout     = "3600s"
 
       containers {
         image = var.backup_image

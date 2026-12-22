@@ -1,6 +1,6 @@
 # Tasks: Backup jobs log in with a read-only role (B405)
 
-Status: built; waits for the run on dev (task 7)
+Status: built, reviewed; waits for the run on dev (task 7)
 Spec approved by: autopilot rule (backlog row B405), 2026-12-22; Edan confirms at promotion
 
 - [x] 1. `scripts/backup/login.mjs`: make the role, send a SCRAM hash, log in with retries, check

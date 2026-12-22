@@ -11,6 +11,8 @@ The owner in these tests is like Supabase's `postgres`: no superuser, `createrol
 - [x] Given the login exists, when `login.mjs` runs again with a new password, then the new one works and the old one doesn't
 - [x] Given an owner that may not grant `pg_read_all_data` or `bypassrls`, when `login.mjs` runs, then it fails, names the step and leaves no login behind
 - [x] Given a login that can write to one of our tables, `auth` or `storage`, or has another role, when `login.mjs` checks it, then it fails and names what is too much
+- [x] Given a login that may change a sequence, run a `security definer` function in one of our schemas, or that owns a cron job, when `login.mjs` checks it, then it fails and names what is too much
+- [x] Given a `security definer` function outside our schemas that everyone may run, when `login.mjs` checks the login, then it passes, and its log names the function and what was checked
 - [x] Given the pooler does not know the new password yet, when `login.mjs` logs in, then it tries again up to the limit, then fails
 - [x] Given any run, when its log and the statements it sends are read, then they hold no password
 
@@ -31,6 +33,7 @@ The owner in these tests is like Supabase's `postgres`: no superuser, `createrol
 - [x] Given `read_only_login = true`, when the Terraform is read, then the four database jobs use `jovi_backup` and its secret, and only the identity of `backup-login` may read the owner's password
 - [x] Given a switch of the login, when the Terraform is read, then the new secret right is made before the old one goes
 - [x] Given the job `backup-login`, when the Terraform is read, then it has no schedule, no right on the bucket, and the release workflow can't start it
+- [x] Given the job `backup-login`, when the Terraform is read, then a failed run is not started again; the other jobs try once more
 - [x] Given the new password, when the Terraform is read, then it is made with write-only arguments and is in no output
 
 ## Out of scope

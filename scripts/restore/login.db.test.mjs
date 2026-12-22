@@ -363,6 +363,64 @@ describe("read-only backup login", () => {
     }
   });
 
+  it("Given a login that may change a sequence, run a `security definer` function in one of our schemas, or that owns a cron job, when `login.mjs` checks it, then it fails and names what is too much", async () => {
+    await givenTheLogin();
+    const definer = "language sql security definer as 'select 1'";
+    const tooMuch = [
+      [
+        `create sequence customers.numbers; grant update on sequence customers.numbers to ${login}`,
+        "drop sequence customers.numbers",
+        "change sequence customers.numbers",
+      ],
+      [
+        `create sequence auth.numbers; grant usage on sequence auth.numbers to ${login}`,
+        "drop sequence auth.numbers",
+        "change sequence auth.numbers",
+      ],
+      [
+        // Postgres lets everyone run a new function.
+        `create function customers.power(id int) returns int ${definer}`,
+        "drop function customers.power(int)",
+        "run customers.power(id integer)",
+      ],
+      [
+        `insert into cron.job (jobid, jobname, schedule, command, username)
+           values (4242, 'left', '* * * * *', 'select 1', '${login}')`,
+        "delete from cron.job where jobid = 4242",
+        "cron job 4242",
+      ],
+    ];
+
+    for (const [give, take, name] of tooMuch) {
+      psql(source, give);
+      const { code, out } = await makeLogin();
+      psql(source, take);
+
+      assert.equal(code, 1, `${name}: ${out}`);
+      const error = out.split("\n").find((line) => line.startsWith("::error::backup login: "));
+      assert.ok(error?.includes(name), `${name}: ${out}`);
+    }
+  });
+
+  it("Given a `security definer` function outside our schemas that everyone may run, when `login.mjs` checks the login, then it passes, and its log names the function and what was checked", async () => {
+    psql(
+      source,
+      `create schema net;
+       create function net.send(url text) returns int language sql security definer as 'select 1'`,
+    );
+
+    const { code, out } = await makeLogin();
+    psql(source, "drop schema net cascade");
+
+    assert.equal(code, 0, out);
+    assert.match(out, /^backup login: notice: .*net\.send\(url text\)/m);
+    const ready = out.split("\n").find((line) => line.includes("is ready"));
+    assert.match(ready, /tables and sequences in our schemas, public, .*auth and storage/);
+    assert.match(ready, /security definer functions in our schemas/);
+    assert.match(ready, /cron jobs/);
+    assert.doesNotMatch(ready, /write nothing/);
+  });
+
   it("Given the pooler does not know the new password yet, when `login.mjs` logs in, then it tries again up to the limit, then fails", async () => {
     const late = await makeLogin({ refuse: 2 });
     const never = await makeLogin({ refuse: 1000 });

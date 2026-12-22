@@ -1,5 +1,5 @@
-// Makes the read-only login the backup jobs use, then logs in as it and proves it: it may read all
-// that a backup reads and write nothing. Run by hand as the job `backup-login`; safe to run again
+// Makes the read-only login the backup jobs use, then logs in as it and checks it: it may read all
+// that a backup reads and has no right to write (what is checked: SCHEMAS and tooMuch). Run by hand as the job `backup-login`; safe to run again
 // (it then sets the password it is given).
 // PG*: the owner. BACKUP_PGUSER (`<role>.<ref>`, as Supabase's pooler wants it) and
 // BACKUP_PGPASSWORD: the login. Logs hold names and Postgres errors only.
@@ -48,8 +48,27 @@ alter role :"role" set default_transaction_read_only = on;
 \\echo commit
 commit;`;
 
+// Next to our own. Not every schema: extensions like pg_net may let everyone write to their tables.
+const SCHEMAS = ["public", "supabase_migrations", "auth", "storage"];
+
+// `security definer` functions this login may run: they work with the rights of their owner.
+const DEFINERS = `
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where p.prosecdef and has_schema_privilege(n.oid, 'usage')
+   and has_function_privilege(p.oid, 'execute')`;
+const FUNCTION_NAME =
+  "n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'";
+
+/** Those outside our schemas. Supabase ships some that we can't take away, so they don't fail. */
+const otherDefiners = (ours) => `
+select ${FUNCTION_NAME} ${DEFINERS} and n.nspname not in (${ours}) order by 1`;
+
 /** Names of what this login has and a backup does not need, one per line. */
-const tooMuch = (schemas) => `
+const tooMuch = (ours, schemas) => `
+select to_regclass('cron.job') is not null as has_cron \\gset
+\\if :has_cron
+select 'cron job ' || jobid from cron.job where username = current_user order by jobid;
+\\endif
 select 'role ' || rolname from pg_roles
  where rolname not in (current_user, 'pg_read_all_data') and pg_has_role(oid, 'member')
 union all
@@ -71,6 +90,13 @@ select 'write to ' || n.nspname || '.' || c.relname
  where n.nspname in (${schemas}) and c.relkind in ('r', 'p', 'v', 'm', 'f')
    and (has_table_privilege(c.oid, 'insert, update, delete, truncate, trigger')
      or has_any_column_privilege(c.oid, 'insert, update'))
+union all
+select 'change sequence ' || n.nspname || '.' || c.relname
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname in (${schemas})
+   and case when c.relkind = 'S' then has_sequence_privilege(c.oid, 'usage, update') end
+union all
+select 'run ' || ${FUNCTION_NAME} ${DEFINERS} and n.nspname in (${ours})
  order by 1`;
 
 /**
@@ -109,13 +135,17 @@ function checkRights(env) {
   });
   const ours = answer.stdout?.split("\n").filter(Boolean) ?? [];
   if (answer.status !== 0 || !ours.length) throw new Error("could not list our schemas");
-  // Not every schema: extensions like pg_net may let everyone write to their own tables.
-  const schemas = [...ours, "public", "supabase_migrations", "auth", "storage"]
-    .map((name) => `'${name.replaceAll("'", "''")}'`)
-    .join(", ");
-  const { ok, lines, why } = psql(env, tooMuch(schemas));
-  if (!ok) throw new Error(`could not read its rights${why}`);
-  if (lines.length) throw new Error(`it may do too much: ${lines.join(", ")}`);
+  const quoted = (names) => names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+  const rights = psql(env, tooMuch(quoted(ours), quoted([...ours, ...SCHEMAS])));
+  if (!rights.ok) throw new Error(`could not read its rights${rights.why}`);
+  if (rights.lines.length) throw new Error(`it may do too much: ${rights.lines.join(", ")}`);
+  const others = psql(env, otherDefiners(quoted(ours)));
+  if (!others.ok) throw new Error(`could not list the functions it may run${others.why}`);
+  if (others.lines.length) {
+    log(
+      `backup login: notice: it may run ${others.lines.length} security definer functions outside our schemas: ${others.lines.join(", ")}`,
+    );
+  }
 }
 
 /** One whole backup, thrown away. */
@@ -151,7 +181,13 @@ async function main() {
   await logIn(login, Number(process.env.WAIT_TRIES ?? 5), Number(process.env.WAIT_SECONDS ?? 30));
   checkRights(login);
   await checkReads(login);
-  log(`backup login: ${role} is ready: it reads all a backup needs and can write nothing`);
+  log(
+    `backup login: ${role} is ready. It listed the files and made one full dump. Checked: ` +
+      "no other role and no admin attribute; " +
+      `no right to create in or write to tables and sequences in our schemas, ${SCHEMAS.slice(0, -1).join(", ")} and ${SCHEMAS.at(-1)}; ` +
+      "no right to run security definer functions in our schemas; no cron jobs of its own. " +
+      "Not checked: writes in other schemas",
+  );
 }
 
 try {

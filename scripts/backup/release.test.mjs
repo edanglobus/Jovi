@@ -308,6 +308,12 @@ describe("read-only backup login in Terraform", () => {
     assert.match(read("scripts/backup/entrypoint.sh"), /\blogin\b/);
   });
 
+  it("Given the job `backup-login`, when the Terraform is read, then a failed run is not started again; the other jobs try once more", () => {
+    const job = block(backupModule(), 'resource "google_cloud_run_v2_job" "this"');
+
+    assert.match(job, /max_retries = each\.key == "login" \? 0 : 1 /);
+  });
+
   it("Given the new password, when the Terraform is read, then it is made with write-only arguments and is in no output", () => {
     const all = backupModule();
 

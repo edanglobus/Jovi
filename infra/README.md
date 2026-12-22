@@ -258,20 +258,36 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 
 ### The backups' own login (B405)
 
-`jovi_backup` can read the whole database and write nothing. Its password is made by Terraform (secret
+`jovi_backup` can read the whole database and has no right to write to our data (`backup-login` logs
+what it checked). Its password is made by Terraform (secret
 `backup-db-password`); nobody needs to see it. Until the switch below, the jobs log in as the owner.
 Once per environment, dev first, after the Infra apply made the job:
 
-1. Make and check the login:
+1. Right after that apply run `backup-files` once by hand (command above): the apply also gave it a new
+   image. It must pass before you go on
+2. Make and check the login:
    `gcloud run jobs execute backup-login --region=us-east1 --project=<project> --wait`
-2. It fails: nothing changed for the backups. Send the line that starts with `::error::backup login`:
+3. It fails: nothing changed for the backups. Send the line that starts with `::error::backup login`:
    `gcloud logging read 'resource.labels.job_name="backup-login"' --project=<project> --limit=20 --format='value(textPayload)'`
-3. It passes: a PR sets `read_only_login = true` in `envs/<env>.tfvars`. After its apply run `backup-daily`
+4. It passes: a PR sets `read_only_login = true` in `envs/<env>.tfvars`. After its apply run `backup-daily`
    and `backup-files` once by hand (command above)
 
 - **Undo**: set `read_only_login = false` and apply. The jobs are the owner again
 - **New password**: raise `backup.login_password_version`, apply, then run `backup-login` at once. With the
   switch on, every backup (and so every release) fails in between
+- **Leaked password**: set a new one as above. That does not end open sessions or cron jobs, so then run
+  this in the Supabase SQL editor, and `backup-login` once more (it fails while a cron job is left):
+
+  ```sql
+  select pg_terminate_backend(pid) from pg_stat_activity where usename = 'jovi_backup';
+  -- Only its owner may remove a cron job, so become it for a moment.
+  grant jovi_backup to postgres;
+  set role jovi_backup;
+  select cron.unschedule(jobid) from cron.job where username = current_user;
+  reset role;
+  revoke jovi_backup from postgres;
+  ```
+
 - **Restored into a new project**: a backup holds no database logins. Run `backup-login` there before
   the next backup
 

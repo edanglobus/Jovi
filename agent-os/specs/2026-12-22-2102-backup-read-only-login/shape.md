@@ -4,7 +4,11 @@
 
 The jobs `backup-frequent`, `backup-daily`, `backup-release` and `backup-files` log in as `postgres`,
 the owner of the database. They only read. A stolen backup identity could today change or drop
-everything. After this, the most it can do is read.
+everything. After this, the database login of the jobs has no right to write to our data.
+
+Not solved here: the identity of `backup-files` also reads `supabase-secret-key` (as before), and that
+key can write to and delete from the database and Storage through Supabase's API. Only the identity of
+the database jobs (`frequent`, `daily`, `release`) can now only read there.
 
 ## Can Supabase do it?
 
@@ -41,8 +45,10 @@ refused; it can write to none of our tables and call none of our `security defin
 ## Decisions
 
 - **Off by default.** On before the login exists would fail every backup, and with it every release.
-  So this PR changes no running backup; each environment is switched by its own one-line PR after
-  `backup-login` passed there. To undo, set `false`
+  So this PR changes no login of a running backup; each environment is switched by its own one-line PR
+  after `backup-login` passed there. It does change the image: the next Infra apply gives every job the
+  new one, and `files.mjs` then sets `row_security = off` for the owner too. So `backup-files` is run once
+  by hand right after that apply, before the switch. To undo, set `false`
 - **No fall back to the owner.** Once on, a missing right fails the backup loudly. A fall back would
   need the owner's password, which is what we take away
 - **A job, not a migration.** If Supabase refused the grant, a migration would block every
@@ -61,9 +67,15 @@ refused; it can write to none of our tables and call none of our `security defin
 - **`pg_read_all_data`, not a list of grants**: a new table or schema is covered at once, and `postgres`
   may not be able to grant on `auth`. The price: the login also reads password hashes and sessions,
   as the owner does today
-- **The rights check looks at our schemas, `public`, `auth` and `storage` only.** On Supabase, extensions like
+- **The write check looks at our schemas, `public`, `supabase_migrations`, `auth` and `storage` only.** On Supabase, extensions like
   `pg_net` may let every login write to their own queue tables, and we can't take that away
-- **Few and slow login tries** (5, 30 seconds apart): the pooler may block a user after many wrong ones
+- **`security definer` functions**: `pg_read_all_data` opens every schema, so any such function that
+  everyone may run can be called. One in our schemas fails the check. Others are only named in the log:
+  Supabase ships some that we can't take away, and failing on them would make the job useless
+- **Cron jobs**: the login may call `cron.schedule` if everyone may. A job runs with its own rights, but
+  goes on after a new password. So a cron job it owns fails the check
+- **Few and slow login tries** (5, 30 seconds apart), and the job itself is not tried again
+  (`max_retries = 0`): the pooler may block a user after many wrong ones
 - No migration: `20261223020000` stays free
 
 ## What can't be finished here
@@ -71,7 +83,8 @@ refused; it can write to none of our tables and call none of our `security defin
 Code, local proof and Terraform are complete in this PR. Not proven: our hosted project. So B405 is only
 done after these steps:
 
-1. After promotion to `develop` and the Infra apply, Edan runs
+1. After promotion to `develop` and the Infra apply, Edan runs `backup-files` once by hand (new image,
+   still the owner's login), then
    `gcloud run jobs execute backup-login --region=us-east1 --project=jovi-dev-q4k5 --wait`
 2. It passes: a one-line PR sets `read_only_login = true` in `dev.tfvars`; then run `backup-daily` and
    `backup-files` once by hand. It fails: nothing changed, the log names the check
