@@ -1,13 +1,13 @@
 // Estimates (light F16, B332): a job's priced lines, sent to the customer before the work. The
 // money, numbers, frozen copy and rights all live in the database functions, so these use cases
 // only turn the outcomes into results. Spec: agent-os/specs/2026-12-22-1400-estimates
-import { type Estimate, err, ok, type Result } from "@jovi/shared";
+import { type Estimate, type EstimateDecision, err, ok, type Result } from "@jovi/shared";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type {
   DecideEstimateOutcome,
   EstimateChanges,
-  EstimateDecision,
   EstimatesRepo,
+  HandDecision,
   OnceRequest,
 } from "./ports";
 
@@ -77,6 +77,26 @@ export const reviseEstimate =
   ({ estimates }: { estimates: EstimatesRepo }) =>
   async (userId: string, input: { businessId: string; estimateId: string }, once: OnceRequest) =>
     toResult(await estimates.revise(userId, { ...input, ...once }));
+
+/** The owner marks what the customer said by phone, in person or in a message (B385). */
+export const decideEstimateByHand =
+  ({
+    estimates,
+    outbox,
+  }: {
+    estimates: EstimatesRepo;
+    outbox: Pick<OutboxDeliverer, "deliverDue">;
+  }) =>
+  async (
+    userId: string,
+    input: { businessId: string; estimateId: string } & HandDecision,
+    once: OnceRequest,
+  ) => {
+    const decided = await estimates.decideByHand(userId, { ...input, ...once });
+    // EstimateDecided was written with the decision, as in sendEstimate.
+    if (decided.outcome === "done") await outbox.deliverDue(REQUEST_DELIVER_MAX);
+    return toResult(decided);
+  };
 
 /** For the approve page (B333): the customer's decision, with no caller. */
 export const decideEstimate =

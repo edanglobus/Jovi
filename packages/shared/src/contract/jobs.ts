@@ -1193,7 +1193,9 @@ export const todayItemSchema = z.discriminatedUnion("reason", [
       techName: z.string().nullable(),
       askedAt: z.iso.datetime(),
     })
-    .describe("A tech asked about their line of this job. Review. Only with balance.view_all"),
+    .describe(
+      "A tech asked about their line of this job. Review. Only with balance.view_all and balance.view_own",
+    ),
   z
     .object({
       reason: z.literal("balance"),
@@ -1205,7 +1207,9 @@ export const todayItemSchema = z.discriminatedUnion("reason", [
       jobs: z.int().min(0).describe("Jobs not settled yet"),
       settledAt: z.iso.datetime().nullable().describe("The last settle-up; null when none yet"),
     })
-    .describe("Only on the settle-up day. Settle up. Only with balance.view_all"),
+    .describe(
+      "Only on the settle-up day. Settle up. Only with balance.view_all and balance.view_own",
+    ),
 ]);
 
 export type TodayItem = z.infer<typeof todayItemSchema>;
@@ -1266,7 +1270,10 @@ export const getBoard = defineRoute({
           done: z.int().min(0),
           inProgress: z.int().min(0).describe("On the way or arrived"),
           bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
-          techsOweCents: z.int().nullable().describe("Null without balance.view_all"),
+          techsOweCents: z
+            .int()
+            .nullable()
+            .describe("Null without both balance.view_all and balance.view_own"),
         })
         .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
       settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),

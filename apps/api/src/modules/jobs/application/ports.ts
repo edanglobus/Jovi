@@ -10,9 +10,11 @@ import type {
   Customer,
   CustomFields,
   Estimate,
+  EstimateDecision,
   EstimateLineInput,
   FieldDefinition,
   FreeTechs,
+  HandDecisionWay,
   Job,
   JobClose,
   JobDetail,
@@ -595,7 +597,18 @@ export type SendEstimateRefusal =
   | "no_customer_email";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
-export type EstimateDecision = "approved" | "declined";
+export type DecideByHandRefusal =
+  | "already_decided"
+  | "estimate_replaced"
+  | "no_lines"
+  | "total_changed";
+
+/** A decision marked by hand: what the customer said, how, and the total they answered to. */
+export interface HandDecision {
+  decision: EstimateDecision;
+  how: HandDecisionWay;
+  totalCents: number;
+}
 
 /** What the approve page's decision did (B333). The same decision again answers the same. */
 export type DecideEstimateOutcome =
@@ -630,6 +643,11 @@ export interface EstimatesRepo {
     userId: string,
     request: { businessId: string; estimateId: string } & OnceRequest,
   ): Promise<OnceEstimateOutcome<ReviseEstimateRefusal>>;
+  /** The caller tells what the customer said (B385); the database also checks job.view_all. */
+  decideByHand(
+    userId: string,
+    request: { businessId: string; estimateId: string } & HandDecision & OnceRequest,
+  ): Promise<OnceEstimateOutcome<DecideByHandRefusal>>;
   /** With no caller: the approve page, after the API checked the link token (B333). */
   decide(
     businessId: string,
