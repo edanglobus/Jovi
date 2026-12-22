@@ -8,17 +8,17 @@ code to delete her account. Her delete codes also use up her resets. Builds on B
 
 ## Every limit that touches an emailed code
 
-| Limit | Counted by | Per purpose today | After B411 |
-| --- | --- | --- | --- |
-| 5 requests an hour | address (for a reset: the name as typed) | no | **yes** |
-| 30 s resend wait | address, as above | no | **yes** |
-| 20 requests an hour | IP | no | no, shared |
-| 50 requests a UTC day, with the alert | everyone | no | no, shared |
-| 5 wrong tries | one code row | yes | yes, no change |
-| Newest code only | address, purpose and person | yes | yes, no change |
-| 10 minutes to live | one code row | yes | yes, no change |
-| 20 verify calls in 15 minutes | IP | no | no, shared |
-| Wrong password lock (an email change asks the password first) | account and IP | not a code limit | no change |
+| Limit                                                         | Counted by                               | Per purpose today | After B411     |
+| ------------------------------------------------------------- | ---------------------------------------- | ----------------- | -------------- |
+| 5 requests an hour                                            | address (for a reset: the name as typed) | no                | **yes**        |
+| 30 s resend wait                                              | address, as above                        | no                | **yes**        |
+| 20 requests an hour                                           | IP                                       | no                | no, shared     |
+| 50 requests a UTC day, with the alert                         | everyone                                 | no                | no, shared     |
+| 5 wrong tries                                                 | one code row                             | yes               | yes, no change |
+| Newest code only                                              | address, purpose and person              | yes               | yes, no change |
+| 10 minutes to live                                            | one code row                             | yes               | yes, no change |
+| 20 verify calls in 15 minutes                                 | IP                                       | no                | no, shared     |
+| Wrong password lock (an email change asks the password first) | account and IP                           | not a code limit  | no change      |
 
 Nothing else limits these routes: there is no general limit per account. SMS codes have their own
 tables and are not touched.
@@ -27,10 +27,10 @@ tables and are not touched.
 
 Emails to one inbox in an hour, from people with no session of its owner:
 
-| Inbox | Today | After |
-| --- | --- | --- |
-| A person with an account | 10: 5 for the email, 5 resets by username | 15: 5 sign up notices, 5 resets by email, 5 by username |
-| An address with no account | 5 | 10: 5 sign up codes, 5 email change codes (needs a login) |
+| Inbox                      | Today                                     | After                                                     |
+| -------------------------- | ----------------------------------------- | --------------------------------------------------------- |
+| A person with an account   | 10: 5 for the email, 5 resets by username | 15: 5 sign up notices, 5 resets by email, 5 by username   |
+| An address with no account | 5                                         | 10: 5 sign up codes, 5 email change codes (needs a login) |
 
 - An unknown name's reset, and an email change to a taken address, count but send nothing. So the
   three open purposes never all reach one address: 10 per address is a real ceiling, not 15
