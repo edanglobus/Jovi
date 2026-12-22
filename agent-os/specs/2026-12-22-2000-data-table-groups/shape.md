@@ -38,17 +38,17 @@ does that: it leaves out `rowAction` and passes other `columns`.
 
 ## Look (measured in the pictures, line included)
 
-| Part                | Look                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Column labels       | 40 high, white, 11/500 capitals (CSS, not the string), 5% spacing, `text/tertiary`, sticky. **Every table**                           |
-| Group band          | 48 high, `bg/selected` (gray/100), title 16/600 `text/primary`, total 13/500 `text/secondary` at the end                              |
-| Row                 | 56 high, hairline, hover `bg/hover`. Edge cells sit 20 px from the card's edge                                                        |
-| Open or checked row | `bg/brand-subtle` (brand/25). Gray/100 is now the band's color                                                                        |
-| `DataTableText`     | `top` 14/500 `text/primary`, `bottom` 13/400 `text/tertiary`, tabular numbers                                                         |
-| Row button          | Button secondary sm, always visible, last column, end-aligned                                                                         |
-| Totals strip        | Above the labels: label 12 `text/tertiary`, value 16/600; success is `money/positive`, warning `status/warning`                       |
-| Footer              | 56 high: note 13 `text/tertiary`, `loadMore` as Button tertiary sm at the end                                                         |
-| Under 900 px        | One white card per group, 12 px apart, band 48. `start` and `end` on top, then `note` and `status`: one line, or two beside a button  |
+| Part                | Look                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Column labels       | 40 high, white, 11/500 capitals (CSS, not the string), 5% spacing, `text/tertiary`, sticky. **Every table**                          |
+| Group band          | 48 high, `bg/selected` (gray/100), title 16/600 `text/primary`, total 13/500 `text/secondary` at the end                             |
+| Row                 | 56 high, hairline, hover `bg/hover`. Edge cells sit 20 px from the card's edge                                                       |
+| Open or checked row | `bg/brand-subtle` (brand/25). Gray/100 is now the band's color                                                                       |
+| `DataTableText`     | `top` 14/500 `text/primary`, `bottom` 13/400 `text/tertiary`, tabular numbers                                                        |
+| Row button          | Button secondary sm, always visible, last column, end-aligned                                                                        |
+| Totals strip        | Above the labels: label 12 `text/tertiary`, value 16/600; success is `money/positive`, warning `status/warning`                      |
+| Footer              | 56 high: note 13 `text/tertiary`, `loadMore` as Button tertiary sm at the end                                                        |
+| Under 900 px        | One white card per group, 12 px apart, band 48. `start` and `end` on top, then `note` and `status`: one line, or two beside a button |
 
 ## Decisions
 

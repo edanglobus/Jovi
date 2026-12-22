@@ -53,9 +53,9 @@ Tests: `packages/ui/src/web/DataTable.test.tsx` (happy-dom), `packages/ui/visual
 - [ ] Given `openId`, then only that row is `bg-bg-brand-subtle`, also on hover, and only its open
       button has `aria-current="true"` [Rule, Open]
 - [ ] Given `openId` changes, then the rows stay in place and the new row is marked [Rule "the list
-      stays usable"]
+stays usable"]
 - [ ] Given a checked row, then it is `aria-selected` and `bg-bg-brand-subtle` [Rule; replaces the
-      color in the B343 selection line]
+color in the B343 selection line]
 - [ ] Given no `rowOpen`, then rows have no open button and a click does nothing [B343 callers]
 - [ ] Given Tab to a row's open button, then the row shows the focus ring, and Enter opens it (real
       browser) [Gate]
