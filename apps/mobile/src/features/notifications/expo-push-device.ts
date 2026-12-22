@@ -10,6 +10,10 @@ import type * as ExpoNotifications from "expo-notifications";
 import { Platform } from "react-native";
 import type { PermissionStatus } from "./permission";
 import { type PushDevice, unavailablePushDevice } from "./push-device";
+import { cappedThen } from "./step-cap";
+
+/** Short, so the unregister still fits in the 3 s of a sign out. */
+const AUTO_OFF_TIMEOUT_MS = 1000;
 
 function adapter(): PushDevice {
   const Notifications = require("expo-notifications") as typeof ExpoNotifications;
@@ -37,6 +41,14 @@ function adapter(): PushDevice {
     async token() {
       const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
       return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    },
+    async stopDelivery() {
+      // token() turned this on; left on, a new device token goes to Expo and delivery is back.
+      await cappedThen(
+        () => Notifications.setAutoServerRegistrationEnabledAsync(false),
+        AUTO_OFF_TIMEOUT_MS,
+        () => Notifications.unregisterForNotificationsAsync(),
+      );
     },
     async setButtons(category, buttons) {
       await Notifications.setNotificationCategoryAsync(
