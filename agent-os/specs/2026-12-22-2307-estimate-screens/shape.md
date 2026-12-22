@@ -6,9 +6,9 @@ API: B332 (`2026-12-22-1400-estimates`), B385 (`2026-12-22-2100-estimate-by-hand
 
 ## Two PRs
 
-| Part | PR                      | Holds                                                                                                                                         |
-| ---- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | This one (#734)         | Web, owner: the shared form rules, the Estimate card in the job drawer, the estimate page                                                     |
+| Part | PR                      | Holds                                                                                                                                     |
+| ---- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | This one (#734)         | Web, owner: the shared form rules, the Estimate card in the job drawer, the estimate page                                                 |
 | 2    | Its own row, needs B334 | Phone, owner and tech: the same rules from `@jovi/shared`, a screen from the job. Its own spec; notes at the end. Part 1 works without it |
 
 ## Part 1: where things are
@@ -56,13 +56,13 @@ approve page until B333.** So the button is "Mark as sent", not the design's "Se
 its check says the owner must give the customer the price themselves. B333 changes the words. The
 API asks for a customer email even now, so with none the button is off and by hand still works.
 
-| Status now       | Page                          | Actions                                             |
-| ---------------- | ----------------------------- | --------------------------------------------------- |
-| none, open job   | empty form                    | Save draft                                          |
-| draft            | form                          | Save draft, Mark as sent, Mark approved or declined |
-| sent, expired    | read only                     | Make a new version, Mark approved or declined       |
-| declined         | read only                     | Make a new version                                  |
-| approved         | read only                     | none (#633: no change after approval)               |
+| Status now           | Page                          | Actions                                             |
+| -------------------- | ----------------------------- | --------------------------------------------------- |
+| none, open job       | empty form                    | Save draft                                          |
+| draft                | form                          | Save draft, Mark as sent, Mark approved or declined |
+| sent, expired        | read only                     | Make a new version, Mark approved or declined       |
+| declined             | read only                     | Make a new version                                  |
+| approved             | read only                     | none (#633: no change after approval)               |
 | job done or canceled | read only; none: no card link | none                                                |
 
 ## Decisions (autopilot, small and reversible)
