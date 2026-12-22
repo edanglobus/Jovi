@@ -48,7 +48,7 @@ back" and "Call again", web and phone (B465). Pictures: `design/v4/insights/web-
 
 ## Inside
 
-- Migration `20261223140000_returning_customers.sql`, functions only, no table change. Doors, granted to no one:
+- Migration `20261223203000_returning_customers.sql`, functions only, no table change. Doors, granted to no one:
   - `jobs.done_by_customer(business, before)`: finished jobs with customer, tech, job type, `closed_at`, amount
   - `jobs.booked_in`: the same filter, now also with `customer_id` (dropped and made again; revoke it again)
   - `jobs.customers_with_open_job(business)`: customer ids
