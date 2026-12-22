@@ -10,7 +10,8 @@ const assets = `${root}apps/mobile/assets`;
 const { chromium } = createRequire(`${root}packages/ui/package.json`)("@playwright/test");
 
 // The phone rounds the corners itself, so its pictures are full squares.
-const square = readFileSync(source, "utf8").replaceAll(' rx="9"', "");
+const rounded = readFileSync(source, "utf8");
+const square = rounded.replaceAll(' rx="9"', "");
 const without = (id) => square.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
 // Android shows the middle two thirds of its layers, so the mark sits in a bigger empty square.
 const padded = (svg) => svg.replace('viewBox="0 0 36 36"', 'viewBox="-9 -9 54 54"');
@@ -18,6 +19,8 @@ const padded = (svg) => svg.replace('viewBox="0 0 36 36"', 'viewBox="-9 -9 54 54
 const pictures = [
   { path: `${root}design/brand/app-icon-1024.png`, svg: square, size: 1024 },
   { path: `${assets}/icon.png`, svg: square, size: 1024 },
+  // The start screen shows it as it is, so this one keeps its corners.
+  { path: `${assets}/splash-icon.png`, svg: rounded, size: 512 },
   { path: `${assets}/app-mark.png`, svg: square, size: 192 },
   { path: `${assets}/android-icon-background.png`, svg: without("mark"), size: 512 },
   { path: `${assets}/android-icon-foreground.png`, svg: padded(without("back")), size: 512 },

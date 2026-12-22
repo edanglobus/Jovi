@@ -1,5 +1,6 @@
 // Web FormPage: a form and a panel beside it (design v4 login 362:4799).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { mark } from "../../testing/story-pictures";
 import { Button } from "./Button";
 import { FormPage } from "./FormPage";
 import { Input } from "./Input";
@@ -17,7 +18,7 @@ export default meta;
 export const Page: StoryObj = {
   render: () => (
     <FormPage
-      logo={<Logo label="Servlex" />}
+      logo={<Logo label="Servlex" mark={mark.uri} />}
       title="Reset your password"
       subtitle="We email a code to the address on your account."
       aside={<div className="w-full rounded-[28px] bg-bg-selected" />}

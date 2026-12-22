@@ -1,7 +1,7 @@
-import { FormPage, Logo, PhonePreview } from "@jovi/ui/web";
+import { FormPage, PhonePreview } from "@jovi/ui/web";
 import type { ReactNode } from "react";
-import { APP_MARK } from "../../../brand";
 import { t } from "../../../i18n";
+import { AppLogo } from "../../brand";
 import appToday from "../assets/app-today.webp";
 
 /**
@@ -12,7 +12,7 @@ export function AuthPage(props: { title: string; subtitle?: ReactNode; children:
   return (
     <FormPage
       {...props}
-      logo={<Logo label={t("shell.logo")} mark={APP_MARK} />}
+      logo={<AppLogo />}
       aside={
         <PhonePreview title={t("auth.preview.title")} src={appToday} width={438} height={924} />
       }

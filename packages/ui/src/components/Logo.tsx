@@ -6,16 +6,31 @@ export type LogoProps = {
   label: string;
   /** The app icon's picture. */
   mark: ImageSourcePropType;
+  /** The icon only; the word stays for screen readers. */
+  collapsed?: boolean;
+  /** The icon's width and height. */
+  size?: number;
 };
 
-const MARK = { width: 36, height: 36, borderRadius: 9 };
-
-export function Logo({ label, mark }: LogoProps) {
+export function Logo({ label, mark, collapsed = false, size = 36 }: LogoProps) {
+  // The same corners at every size: a quarter, as in the app icon.
+  const picture = (
+    <Image
+      source={mark}
+      style={{ width: size, height: size, borderRadius: size / 4 }}
+      accessibilityIgnoresInvertColors
+    />
+  );
+  if (collapsed) {
+    return (
+      <View accessible accessibilityRole="image" accessibilityLabel={label}>
+        {picture}
+      </View>
+    );
+  }
   return (
     <View className="flex-row items-center gap-2.5">
-      <View aria-hidden>
-        <Image source={mark} style={MARK} accessibilityIgnoresInvertColors />
-      </View>
+      <View aria-hidden>{picture}</View>
       <Text className="font-sans text-title text-text-primary">{label}</Text>
     </View>
   );

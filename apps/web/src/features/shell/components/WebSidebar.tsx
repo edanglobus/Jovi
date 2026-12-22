@@ -1,8 +1,8 @@
 import type { BusinessActions } from "@jovi/shared";
-import { Button, Logo, Menu, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
+import { Button, Menu, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
 import type { AnchorHTMLAttributes } from "react";
-import { APP_MARK } from "../../../brand";
 import { t } from "../../../i18n";
+import { AppLogo } from "../../brand";
 import { AppLink } from "../../ui";
 import { useBusinessCard, useUserFooter } from "../hooks/use-sidebar-people";
 import { activeSection, NAV_SECTIONS, type NavSection, visibleSections } from "../nav";
@@ -152,7 +152,7 @@ function ShellTop({
         gap: "var(--space-sm)",
       }}
     >
-      <Logo label={t("shell.logo")} mark={APP_MARK} collapsed={collapsed} />
+      <AppLogo collapsed={collapsed} />
       {toggle}
     </div>
   );

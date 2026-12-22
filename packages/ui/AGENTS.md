@@ -52,7 +52,7 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
 | `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
 | `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
-| `Logo`          | `label`, `mark` (picture)                                                                          |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                       |
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
@@ -182,7 +182,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346)                     |
 | `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                  |
 | `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                            |
-| `Logo`        | `label` ("Servlex", read once), `collapsed?` (square only, the word stays for screen readers)                                                                      |
+| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                         |
 | `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `badge?` (beside the title), `subtitle?`, `actions?` (row at the end); 32 px under it                |
 
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search

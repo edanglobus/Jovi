@@ -8,7 +8,7 @@ Figma first.
 | Gap found                                                               | Drawing it now follows                  |
 | ----------------------------------------------------------------------- | --------------------------------------- |
 | New job and the bell had their own empty line above every title         | `design/v4/jobs-table.png`, `web-today` |
-| The sidebar logo was a flat letter, log in shows the real icon          | `design/brand`, `design/v4/login`       |
+| The sidebar logo was a flat letter (done by #747 at the same time)      | `design/brand`, `design/v4/login`       |
 | Jobs had a list icon                                                    | briefcase in `design/v4/jobs-table.png` |
 | Views and search were square; on a phone the views broke into two lines | pills in `design/v4/jobs-table.png`     |
 | "Showing 115 of 115 jobs" over a card that says 115                     | the line belongs to a filtered list     |
