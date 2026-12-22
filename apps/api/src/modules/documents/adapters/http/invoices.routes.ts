@@ -13,7 +13,7 @@ import {
   sendInvoice,
 } from "@jovi/shared";
 import type { Hono } from "hono";
-import { AppError, conflict, notFound, rateLimited } from "../../../../platform/errors";
+import { AppError, conflict, notFound } from "../../../../platform/errors";
 import {
   type AppEnv,
   accessTokenOf,
@@ -22,17 +22,11 @@ import {
   storageLinkError,
 } from "../../../../platform/http";
 import { requestHash } from "../../../../platform/idempotency";
-import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
 import type { pdfLink } from "../../application/pdf-link";
 import type { InvoiceRefusal, InvoiceResult, InvoicesRepo } from "../../application/ports";
 
 const unprocessable = (code: string, message: string) =>
   new AppError({ kind: "unprocessable", code, message });
-
-/** B410: each resend emails the customer, so one person can't flood an inbox. Repeats count too. */
-const RESENDS_PER_INVOICE = 5;
-const RESENDS_PER_USER = 30;
-const RESEND_WINDOW_MS = 60 * 60 * 1000;
 
 const refusals: Record<InvoiceRefusal, () => AppError> = {
   not_found: () => notFound("not_found", "Not found"),
@@ -70,12 +64,11 @@ async function answer(result: InvoiceResult) {
 export interface InvoiceRouteDeps {
   invoices: InvoicesRepo;
   pdfLink: ReturnType<typeof pdfLink>;
-  rateLimits: RateLimits;
 }
 
 export function mountInvoiceRoutes(
   app: Hono<AppEnv>,
-  { invoices, pdfLink, rateLimits }: InvoiceRouteDeps,
+  { invoices, pdfLink }: InvoiceRouteDeps,
 ): void {
   mountRoute(app, createInvoice, ({ caller, params, body, idempotencyKey: key }) => {
     assertCan(caller, body.businessId, "job.close");
@@ -116,19 +109,8 @@ export function mountInvoiceRoutes(
     return answer(invoices.pay(caller.userId, { ...body, ...params }, once));
   });
 
-  mountRoute(app, resendInvoice, async ({ caller, params, body, idempotencyKey: key }) => {
+  mountRoute(app, resendInvoice, ({ caller, params, body, idempotencyKey: key }) => {
     assertCan(caller, body.businessId, "job.close");
-    const windowMs = RESEND_WINDOW_MS;
-    const full = await rateLimits.take([
-      {
-        name: "invoice_resend_per_invoice",
-        key: `${caller.userId}:${params.invoiceId}`,
-        limit: RESENDS_PER_INVOICE,
-        windowMs,
-      },
-      { name: "invoice_resend_per_user", key: caller.userId, limit: RESENDS_PER_USER, windowMs },
-    ]);
-    if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
     const once = { key, requestHash: requestHash(resendInvoice.id, { params, body }) };
     return answer(invoices.resend(caller.userId, { ...body, ...params }, once));
   });

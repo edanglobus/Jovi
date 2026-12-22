@@ -347,8 +347,8 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
-  const documents = createDocumentsModule({ db, outbox });
-  mountInvoiceRoutes(app, documents, { storage, rateLimits });
+  const documents = createDocumentsModule({ db, outbox, rateLimits });
+  mountInvoiceRoutes(app, documents, { storage });
   // Last, so every API route above matches first (ADR 0021).
   deps.web?.mount(app);
 

@@ -25081,7 +25081,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          description:
+            "rate_limited: Too many invoice emails in an hour, sends and resends together: for this
+            job (all versions) or by this caller. Nothing was sent. Retry-After says when to try
+            again; a repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -26123,7 +26126,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many resends by this caller"
+          description:
+            "rate_limited: Too many invoice emails in an hour, sends and resends together: for this
+            job (all versions) or by this caller. Nothing was sent. Retry-After says when to try
+            again; a repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:

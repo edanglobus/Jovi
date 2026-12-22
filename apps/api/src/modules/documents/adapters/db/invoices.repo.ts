@@ -1,6 +1,5 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000 and
-// 20261223070000),
-// with the Idempotency-Key claimed in the write's own transaction.
+// 20261223070000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -12,7 +11,10 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
+import { rateLimited } from "../../../../platform/errors";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
+import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
+import { invoiceEmailLimits } from "../../application/email-limits";
 import { INVOICES_BUCKET } from "../../application/invoice-file";
 import {
   type InvoiceChanges,
@@ -137,7 +139,6 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
             country: z.string(),
           }),
         }),
-        logo_id: z.uuid().nullable(),
         customer_name: z.string().nullable(),
         job_address: z.string().nullable(),
         lines: z.array(
@@ -169,7 +170,6 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
         sentAt: i.sent_at,
         sentTo: i.sent_to,
         business: i.business,
-        logoId: i.logo_id,
         customerName: i.customer_name,
         jobAddress: i.job_address,
         lines: i.lines,
@@ -203,7 +203,7 @@ async function run(query: Query, sql: string, params: unknown[]): Promise<Invoic
   throw new Refused<InvoiceRefusal>(answer.outcome);
 }
 
-export function createInvoicesRepo(db: Db): InvoicesRepo {
+export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo {
   const call = async (userId: string, sql: string, params: unknown[]): InvoiceResult => {
     try {
       return ok(await db.asCaller(userId, (query) => run(query, sql, params)));
@@ -213,15 +213,29 @@ export function createInvoicesRepo(db: Db): InvoicesRepo {
     }
   };
 
-  /** Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller. */
+  /** Counts one email to the customer. Throws 429 when full, so the send or resend is undone. */
+  const countEmail = async (query: Query, userId: string, jobId: string) => {
+    const full = await rateLimits.take(invoiceEmailLimits(userId, jobId), query);
+    if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
+  };
+
+  /**
+   * Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller.
+   * `emails`: the call emails the customer. Only the first run counts, never a repeat or a refusal.
+   */
   const callOnce = async (
     userId: string,
     scope: { businessId: string } & OnceRequest,
     sql: string,
     params: unknown[],
+    { emails = false } = {},
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
-      work: async (query) => ({ invoice: await run(query, sql, params) }),
+      work: async (query) => {
+        const invoice = await run(query, sql, params);
+        if (emails) await countEmail(query, userId, invoice.jobId);
+        return { invoice };
+      },
       readAgain: async (query, stored) => {
         const { id } = storedAnswer.parse(stored).invoice;
         return { invoice: await run(query, "documents.invoice($1, $2)", [scope.businessId, id]) };
@@ -250,11 +264,13 @@ export function createInvoicesRepo(db: Db): InvoicesRepo {
         changesJson(changes),
       ]),
     send: (userId, { businessId, invoiceId, paymentMethod }, once) =>
-      callOnce(userId, { businessId, ...once }, "documents.send_invoice($1, $2, $3)", [
-        businessId,
-        invoiceId,
-        paymentMethod ?? null,
-      ]),
+      callOnce(
+        userId,
+        { businessId, ...once },
+        "documents.send_invoice($1, $2, $3)",
+        [businessId, invoiceId, paymentMethod ?? null],
+        { emails: true },
+      ),
     revise: (userId, { businessId, invoiceId }, once) =>
       callOnce(userId, { businessId, ...once }, "documents.revise_invoice($1, $2)", [
         businessId,
@@ -267,10 +283,13 @@ export function createInvoicesRepo(db: Db): InvoicesRepo {
         paymentMethod,
       ]),
     resend: (userId, { businessId, invoiceId }, once) =>
-      callOnce(userId, { businessId, ...once }, "documents.resend_invoice($1, $2)", [
-        businessId,
-        invoiceId,
-      ]),
+      callOnce(
+        userId,
+        { businessId, ...once },
+        "documents.resend_invoice($1, $2)",
+        [businessId, invoiceId],
+        { emails: true },
+      ),
     pdf: (userId, { businessId, invoiceId }) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(

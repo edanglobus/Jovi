@@ -92,6 +92,13 @@ const totalTooLarge = {
   when: "The total with tax is above the highest job price",
 } as const;
 
+/** sendInvoice and resendInvoice both email the customer, so they share the count. */
+const tooManyEmails = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many invoice emails in an hour, sends and resends together: for this job (all versions) or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
+} as const;
+
 // Spec: agent-os/specs/2026-12-22-1802-invoice-api
 export const createInvoice = defineRoute({
   id: "createInvoice",
@@ -204,6 +211,7 @@ export const sendInvoice = defineRoute({
       code: "no_business_address",
       when: "The business has no postal address, which every customer email must show",
     },
+    tooManyEmails,
   ],
 });
 
@@ -270,7 +278,7 @@ export const resendInvoice = defineRoute({
     notFoundOrErased,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: resend that one" },
-    { status: 429, code: "rate_limited", when: "Too many resends by this caller" },
+    tooManyEmails,
   ],
 });
 

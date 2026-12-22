@@ -18,8 +18,9 @@ import { sendInvoice } from "./application/send-invoice";
 export function createDocumentsModule(deps: {
   db: Db;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
+  rateLimits: RateLimits;
 }) {
-  const invoices = createInvoicesRepo(deps.db);
+  const invoices = createInvoicesRepo(deps.db, deps.rateLimits);
   // The other calls only pass through: the database functions hold their rules.
   return { ...invoices, send: sendInvoice({ invoices, outbox: deps.outbox }) };
 }
@@ -28,13 +29,12 @@ type DocumentsModule = ReturnType<typeof createDocumentsModule>;
 export function mountInvoiceRoutes(
   app: Parameters<typeof mountRoutes>[0],
   invoices: DocumentsModule,
-  deps: { storage: FileStorage; rateLimits: RateLimits },
+  deps: { storage: FileStorage },
 ) {
   const signer = createInvoiceLinkSigner(deps.storage);
   mountRoutes(app, {
     invoices,
     pdfLink: pdfLink({ invoices, signer }),
-    rateLimits: deps.rateLimits,
   });
 }
 

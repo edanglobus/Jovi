@@ -53,7 +53,8 @@ export interface InvoicesRepo {
   forJob(userId: string, input: { businessId: string; jobId: string }): InvoiceResult;
   byId(userId: string, input: OneInvoice): InvoiceResult;
   edit(userId: string, input: OneInvoice & InvoiceChanges): InvoiceResult;
-  /** With a payment method it goes out paid. */
+  /** With a payment method it goes out paid. send and resend email the customer: they throw 429
+   * over the limits of email-limits.ts, and a repeat of a key counts nothing. */
   send(
     userId: string,
     input: OneInvoice & { paymentMethod?: PaymentMethod | undefined },
@@ -90,7 +91,6 @@ export interface InvoiceToEmail {
   sentAt: string;
   sentTo: string;
   business: { name: string; phone: string | null; address: InvoiceEmail["business"]["address"] };
-  logoId: string | null;
   customerName: string | null;
   jobAddress: string | null;
   lines: { text: string; quantity: number; unitCents: Cents; totalCents: Cents }[];

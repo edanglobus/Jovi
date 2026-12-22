@@ -16,7 +16,7 @@ SQL go to a second PR.
 ```
 send_invoice (as today, one transaction)
   + issued_on, email_asked_at on the row
-  + queue item documents.email_invoice {invoiceId, emailId, paid}
+  + queue item documents.email_invoice {invoiceId, emailId, paid, logoId}
 queue worker (one item at a time, 5 tries, then parked and reported)
   1 documents.invoice_to_email (no caller): the frozen row, or skipped
   2 build the PDF from it                      integrations/pdf
@@ -52,6 +52,7 @@ GET pdf: 60 s link signed with the caller's own token
 | 5 tries used up (about 8 minutes)          | The item is parked and reported. A person can resend                                |
 | Customer erased before the item runs       | Skipped: no PDF, no email                                                           |
 | Customer erased while the item runs        | The email may go out; the nightly cleanup removes the file                          |
+| Business closed before the item runs       | Skipped as not_found, as the receipt does: no PDF, no email                         |
 | Replaced by version 2 before the item runs | Its PDF is saved (history), it is not emailed                                       |
 | The sender leaves the business             | Still emailed: the right was checked at the send, so the item has no `requested_by` |
 | Old API instance claims the item (deploy)  | It has no handler, so the item fails and is tried again                             |
@@ -89,7 +90,12 @@ null, so the job still gets its receipt. A resend emails such an invoice.
 - `messaging` gets the door `sendInvoiceEmail`, kind `invoice` in `composeCustomerEmail`: business
   name, postal footer, unsubscribe link; like the receipt it also goes to an unsubscribed address
 - Subject "Invoice 1042 from Bright Home Services". Text: total and "due on receipt", or "paid. Thank
-  you."; "The PDF is attached". `paid` travels in the queue item, so a retry has the same body
+  you."; "The PDF is attached". Marked paid after the send, the PDF still says "Total due", so the
+  email says "The invoice as sent is attached. It is marked paid. Thank you."
+- `paid` and `logoId` travel in the queue item, so a retry has the same body. The provider answers 409
+  to another body under one key: the item would park and look failed though the first try was sent.
+  Freezing the logo id was smaller and safer than reading that 409 as "sent", which could hide an
+  email that never went out
 - To the frozen `sent_to`, with the frozen name and address. A wrong address is fixed by a new version
 - `EmailMessage.attachments`: file name (`invoice-1042.pdf`), bytes, type. Checked before any send:
   a plain file name, 1 MB in all. Resend gets them as base64
@@ -105,8 +111,11 @@ Access `job.close`, own-job rule live in the definer function. Exported now, not
 | `getInvoicePdf` | GET `/v1/invoices/{invoiceId}/pdf`     | 200 `{url, expiresAt}` | 404, 409 invoice_draft, 409 pdf_not_ready, 503 storage_unavailable |
 
 - `resendInvoice` is idempotent through `onceAsCaller` (B407): a repeat queues nothing and reads the
-  invoice again as the caller. Limit: 5 an hour for one person and invoice, 30 an hour for one person;
-  a repeat counts too
+  invoice again as the caller
+- `sendInvoice` and `resendInvoice` share the email limits (`application/email-limits.ts`): 5 an hour
+  for one job, whoever asks, and 30 an hour for one person, else 429 `rate_limited`. By job, as each
+  new version has a new invoice id. They are counted in the action's own transaction, after its
+  checks: a repeat, a refusal and a rollback count nothing, and a 429 leaves the draft a draft
 - Resend works on a canceled job and next to an unsent draft fix, as marking paid does
 - `getInvoicePdf`: older (replaced) versions too. `pdf_not_ready` until Storage has the file. The link
   lives `INVOICE_PDF_LINK_SECONDS` (60) and is never logged
@@ -156,6 +165,10 @@ only to queue handlers. Not covered: any other bucket, or reading with the key
 - Signing a link and answering its failure was copied in `files` and `analytics`; `documents` would be
   the third copy, so it moved to `platform/http/storage-link.ts` and `integrations/storage/signed.ts`
 - `?` for a missing character, not a second font: Hebrew and Arabic also need right-to-left layout
+
+- An invoice goes to an unsubscribed address, as the receipt does: it is about work the customer
+  bought, not marketing (ADR 0020 point 4). `email_suppressions` holds unsubscribes only, no bounces
+- The first send counts in the 5 per job: it lands in the same inbox
 
 ## References
 

@@ -3,7 +3,7 @@
 -- The route, queue and cleanup lines are in apps/api/src/modules/documents/adapters/storage/invoice-files.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000410' || tag)::uuid
@@ -123,8 +123,8 @@ select is(
                          q.created_at = now()), ';')
                     from platform.queue q where q.business_id = pg_temp.a()$q$)],
   array['no_customer_email', 'sent', 'true',
-        format('documents.email_invoice %s t false emailId,invoiceId,paid no requester t', pg_temp.inv(2))],
-  'Given a draft, when it is sent, then issued_on and email_asked_at are set and one documents.email_invoice item with {invoiceId, emailId, paid} and no requested_by is queued in the same transaction; a refused send queues nothing'
+        format('documents.email_invoice %s t false emailId,invoiceId,logoId,paid no requester t', pg_temp.inv(2))],
+  'Given a draft, when it is sent, then issued_on and email_asked_at are set and one documents.email_invoice item with {invoiceId, emailId, paid, logoId} and no requested_by is queued in the same transaction; a refused send queues nothing'
 );
 
 -- PDF facts
@@ -264,6 +264,15 @@ select is(
         pg_temp.may('../' || pg_temp.inv(2) || '.pdf'), pg_temp.may(repeat('-', 36) || '/' || repeat('-', 36) || '.pdf')],
   array['true'] || array_fill('false'::text, array[7]),
   'Given a name that is not `<uuid>/<uuid>.pdf`, when the Storage policy checks it, then it answers false without an error'
+);
+
+-- A closed business
+
+update identity.businesses set deleted_at = now() where id = pg_temp.a();
+select is(
+  pg_temp.facts(2)::jsonb,
+  '{"outcome": "skipped", "reason": "not_found"}'::jsonb,
+  'Given a closed business, when invoice_to_email runs, then it is skipped with not_found, as the receipt is'
 );
 
 select * from finish();

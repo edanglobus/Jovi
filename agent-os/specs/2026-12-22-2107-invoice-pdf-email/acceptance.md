@@ -24,7 +24,7 @@ business's name), F6, 8 and 8.6; roadmap V0 "Release basics"; Edan on #667 (2026
 
 ## Send, save and email
 
-- [x] Given a draft, when it is sent, then issued_on and email_asked_at are set and one documents.email_invoice item with {invoiceId, emailId, paid} and no requested_by is queued in the same transaction; a refused send queues nothing
+- [x] Given a draft, when it is sent, then issued_on and email_asked_at are set and one documents.email_invoice item with {invoiceId, emailId, paid, logoId} and no requested_by is queued in the same transaction; a refused send queues nothing
 - [x] Given a send, when it comes again with the same Idempotency-Key, then no second item is queued
 - [x] Given the queued item, when it runs, then the PDF is saved at `<business_id>/<invoice_id>.pdf` in `invoices` and then one email goes to the frozen sent_to with that same file attached as invoice-1042.pdf
 - [x] Given an invoice email, when it is made, then it has the frozen business name as sender, the total, the frozen postal address, an unsubscribe link and the key invoice-<emailId>
@@ -32,6 +32,9 @@ business's name), F6, 8 and 8.6; roadmap V0 "Release basics"; Edan on #667 (2026
 - [x] Given Storage fails, when the item runs, then nothing is emailed and it throws, so the queue tries again
 - [x] Given the email provider is unavailable, when the item runs twice, then both tries carry the same key, body and attachment
 - [x] Given the invoice is marked paid between two tries, when the item runs again, then the email body is the same
+- [x] Given the business changes or removes its logo between two tries, when the item runs again, then the email is the same; a later resend shows the logo of then
+- [x] Given the business was closed before the item ran, when it runs, then no PDF is saved and nothing is emailed
+- [x] Given a closed business, when invoice_to_email runs, then it is skipped with not_found, as the receipt is
 - [x] Given the provider rejects the email or refuses our key, when the item runs, then it is logged and reported with ids only and not tried again
 - [x] Given the item's signal is aborted after the save, when it runs, then nothing is emailed and it throws
 - [x] Given version 1 was replaced before its item ran, when it runs, then its PDF is saved and it is not emailed
@@ -56,11 +59,21 @@ business's name), F6, 8 and 8.6; roadmap V0 "Release basics"; Edan on #667 (2026
 
 - [x] Given a sent or paid invoice, when it is resent, then it answers 200 with the invoice, and one more email goes to the same address with a new key and the same PDF
 - [x] Given a resend, when it comes again with the same Idempotency-Key, then it answers the invoice as it is now and queues nothing; with another body it answers 409 idempotency_key_reused
-- [x] Given an invoice marked paid after the send, when it is resent, then the email says it is paid
+- [x] Given an invoice marked paid after the send, when it is resent, then the email says it is marked paid and that the PDF is as it was sent
+- [x] Given an invoice that went out paid, when it is emailed or resent, then the email says it is paid, as its PDF does
 - [x] Given a draft, when it is resent, then it answers 409 invoice_draft; a replaced version answers 409 invoice_replaced
 - [x] Given a sent version 1 with a version 2 draft, or a canceled job, when the sent version is resent, then it works
 - [x] Given an invoice sent before this shipped, when it is resent, then its PDF is made and it is emailed
-- [x] Given 5 resends of one invoice by one person in an hour, or 30 by one person, when they resend again, then it answers 429 rate_limited with Retry-After and queues nothing
+
+## Email limits (send and resend count together)
+
+- [x] Given 5 emails of one job's invoice in an hour, when it is resent again, then it answers 429 rate_limited with Retry-After and queues nothing
+- [x] Given 5 emails of one job made by revise and send, when the next version is sent or the last one resent, by the owner or the tech, then it answers 429, the version stays a draft and nothing is queued
+- [x] Given 30 invoice emails asked for by one person in an hour, when they send or resend one more, then it answers 429 and queues nothing; another person still can
+- [x] Given a send and a resend, when each comes again with the same Idempotency-Key, also at once, then the repeats count nothing, and they still answer 200 when the limit is full
+- [x] Given a send or resend that is refused, when it is asked for many times, then it counts nothing
+- [x] Given a key whose send was refused by the limit, when it comes again after the hour, then it sends
+- [x] Given a take inside a caller's transaction, when the transaction is rolled back, then it counted nothing; when it is kept, then it counts
 
 ## Download
 

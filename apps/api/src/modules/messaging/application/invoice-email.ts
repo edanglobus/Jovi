@@ -14,8 +14,9 @@ export interface InvoiceEmail {
   business: { name: string; address: PostalAddress; logoId: string | null };
   number: number;
   totalCents: Cents;
-  /** As it was when the email was asked for. */
-  paid: boolean;
+  /** As it was when the email was asked for. `later`: marked paid after the send, so the PDF still
+   * says it is due. */
+  paid: "no" | "when_sent" | "later";
   pdf: Uint8Array;
 }
 
@@ -31,11 +32,12 @@ export const sendInvoiceEmail =
   async (invoice: InvoiceEmail): Promise<void> => {
     const { business, number } = invoice;
     const total = formatMoney(invoice.totalCents);
-    const lines = [
-      `Here is invoice ${number} from ${business.name}.`,
-      invoice.paid ? `${total} paid. Thank you.` : `Total ${total}, due on receipt.`,
-      "The PDF is attached.",
-    ];
+    const status = {
+      no: [`Total ${total}, due on receipt.`, "The PDF is attached."],
+      when_sent: [`${total} paid. Thank you.`, "The PDF is attached."],
+      later: [`Total ${total}.`, "The invoice as sent is attached. It is marked paid. Thank you."],
+    };
+    const lines = [`Here is invoice ${number} from ${business.name}.`, ...status[invoice.paid]];
     const prepared = composeCustomerEmail(
       { ...business, suppressed: false },
       {

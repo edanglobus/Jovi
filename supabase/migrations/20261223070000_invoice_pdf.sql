@@ -57,8 +57,9 @@ $$;
 -- Send and resend --------------------------------------------------------------------------------
 
 -- Queues one email of a sent invoice. A new emailId each time: it is the provider's key, so a
--- retry sends once and a resend sends again. paid travels along, so a retry has the same text
--- when the invoice is marked paid in between. No requested_by: the right was checked at the send,
+-- retry sends once and a resend sends again. paid and logoId travel along, so a retry has the same
+-- body when the invoice is marked paid or the logo changes in between (the provider refuses
+-- another body under one key). No requested_by: the right was checked at the send,
 -- and the customer still gets the invoice when the sender leaves. No platform.queue_kinds row, so no
 -- caller can add one with platform.enqueue. Granted to no one.
 create function documents.queue_invoice_email(saved documents.invoices) returns void
@@ -66,7 +67,8 @@ language sql set search_path = '' as $$
   insert into platform.queue (business_id, kind, payload)
   values (saved.business_id, 'documents.email_invoice',
           jsonb_build_object('invoiceId', saved.id, 'emailId', platform.uuid_v7(),
-                             'paid', saved.status = 'paid'))
+                             'paid', saved.status = 'paid',
+                             'logoId', files.current_logo(saved.business_id)))
 $$;
 
 -- Same as 20261222190000, and it sets issued_on and email_asked_at and queues the email.
@@ -157,9 +159,9 @@ end
 $$;
 
 -- What the queue handler builds the PDF and the email from, with no caller (42501 with one): only
--- the frozen copy, so the same row gives the same PDF; just the logo of the email is the live
--- one. paid_with is set only when it went out paid. Answers {outcome: ready, invoice} or
--- {outcome: skipped, reason: not_found | erased}.
+-- the frozen copy, so the same row gives the same PDF. paid_with is set only when it went out
+-- paid. Answers {outcome: ready, invoice} or {outcome: skipped, reason: not_found (also a closed
+-- business, as the receipt) | erased}.
 create function documents.invoice_to_email(business uuid, invoice_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -170,7 +172,8 @@ begin
       using errcode = 'insufficient_privilege';
   end if;
   saved := documents.find_invoice(invoice_to_email.business, invoice_to_email.invoice_id);
-  if saved.id is null or saved.status = 'draft' then
+  if saved.id is null or saved.status = 'draft'
+     or identity.business_for_email(saved.business_id) is null then
     return jsonb_build_object('outcome', 'skipped', 'reason', 'not_found');
   end if;
   if saved.sent_to is null then
@@ -186,7 +189,6 @@ begin
     'sent_to', saved.sent_to,
     'business', jsonb_build_object('name', saved.business_name, 'phone', saved.business_phone,
                                    'address', saved.business_address),
-    'logo_id', files.current_logo(saved.business_id),
     'customer_name', saved.customer_name,
     'job_address', saved.job_address,
     'lines', (select jsonb_agg(jsonb_build_object('text', l.text, 'quantity', l.quantity,

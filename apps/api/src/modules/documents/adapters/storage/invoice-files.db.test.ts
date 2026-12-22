@@ -9,9 +9,10 @@ import {
   type EmailMessage,
   EmailSendFailed,
 } from "../../../../integrations/email";
-import { createFakeFileStorage } from "../../../../integrations/storage";
+import { createFakeFileStorage, createFakeLogoReader } from "../../../../integrations/storage";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createPostgresRateLimits } from "../../../../platform/rate-limit";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 import { createStorageCleanup } from "../../../files";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
@@ -77,6 +78,10 @@ function makeWorld() {
     email: mail,
     storage,
     storageWriter: writer,
+    // On, so the emails show the business's logo.
+    logoReader: createFakeLogoReader(),
+    // The real store: the email limits count inside the send's own transaction.
+    rateLimits: createPostgresRateLimits({ db: pool, hmacSecret: "invoice-files-test-secret" }),
     logger,
     errorReporter: errors,
   };
@@ -312,7 +317,7 @@ async function sent(s: Shop, body: object = {}, sendBody: object = {}) {
 
 interface Item {
   id: string;
-  payload: { invoiceId: string; emailId: string; paid: boolean };
+  payload: { invoiceId: string; emailId: string; paid: boolean; logoId: string | null };
   requested_by: string | null;
   state: string;
   tries: number;
@@ -674,7 +679,11 @@ describe("invoice send, save and email", () => {
     const controller = new AbortController();
     let emails = 0;
     const [handler] = documentsQueueHandlers(
-      createDocumentsModule({ db: pool, outbox: { deliverDue: async () => undefined } }),
+      createDocumentsModule({
+        db: pool,
+        outbox: { deliverDue: async () => undefined },
+        rateLimits: world.deps.rateLimits,
+      }),
       {
         pdf: world.pdf,
         writer: {
@@ -742,6 +751,55 @@ describe("invoice send, save and email", () => {
     await runQueue(world);
 
     expect(world.invoiceMails().map((m) => m.to)).toEqual(["carla@example.com"]);
+  });
+
+  it("Given the business changes or removes its logo between two tries, when the item runs again, then the email is the same; a later resend shows the logo of then", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const setLogo = async () => {
+      const id = randomUUID();
+      await db.admin`
+        update files.business_logos set status = 'replaced', ended_at = now()
+         where business_id = ${s.businessId} and status = 'ready'`;
+      await db.admin`
+        insert into files.business_logos (id, business_id, file_name, mime_type, size_bytes, status,
+                                          uploaded_by, ready_at)
+        values (${id}, ${s.businessId}, 'logo.png', 'image/png', 100, 'ready', ${s.owner.userId}, now())`;
+      return id;
+    };
+    const first = await setLogo();
+    const { invoice } = await sent(s);
+    const tries: EmailMessage[] = [];
+    world.email.send = async (message) => {
+      tries.push(structuredClone(message));
+      throw new EmailSendFailed("unavailable", 503);
+    };
+
+    await runQueue(world);
+    const second = await setLogo();
+    await runQueue(world);
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(tries.length).toBeGreaterThanOrEqual(3);
+    expect(tries[0]?.html).toContain("/logo/");
+    expect(tries[1]).toEqual(tries[0]);
+    expect((await items(s)).map((item) => item.payload.logoId)).toEqual([first, second]);
+    expect(tries.at(-1)?.html).toContain("/logo/");
+    expect(tries.at(-1)?.html).not.toBe(tries[0]?.html);
+  });
+
+  it("Given the business was closed before the item ran, when it runs, then no PDF is saved and nothing is emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await sent(s);
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${s.businessId}`;
+
+    await runQueue(world);
+
+    expect(world.puts()).toEqual([]);
+    expect(world.invoiceMails()).toEqual([]);
+    expect(await items(s)).toMatchObject([{ state: "done" }]);
   });
 
   it("Given an InvoiceSent event from before this shipped, when the outbox delivers it, then nothing is built or emailed", async () => {
@@ -922,7 +980,7 @@ describe("invoice resend", () => {
     expect(await items(s)).toHaveLength(queued);
   });
 
-  it("Given an invoice marked paid after the send, when it is resent, then the email says it is paid", async () => {
+  it("Given an invoice marked paid after the send, when it is resent, then the email says it is marked paid and that the PDF is as it was sent", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { invoice } = await mailed(s);
@@ -931,10 +989,29 @@ describe("invoice resend", () => {
     await answer(await resend(s, s.owner, invoice.id));
     await runQueue(world);
 
-    const again = world.invoiceMails().at(-1);
     expect(world.invoiceMails()).toHaveLength(2);
-    expect(again?.text).toContain("paid. Thank you.");
-    expect(again?.text).not.toContain("due on receipt");
+    const [first, again] = world.invoiceMails();
+    for (const body of [again?.text, again?.html]) {
+      expect(body).toContain("The invoice as sent is attached. It is marked paid. Thank you.");
+      expect(body).not.toContain("due on receipt");
+      expect(body).not.toContain("$97.43 paid");
+    }
+    expect(again?.attachments).toEqual(first?.attachments);
+  });
+
+  it("Given an invoice that went out paid, when it is emailed or resent, then the email says it is paid, as its PDF does", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await answer(await resend(s, s.owner, invoice.id));
+
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(2);
+    for (const mail of world.invoiceMails()) {
+      expect(mail.text).toContain("$97.43 paid. Thank you.");
+      expect(mail.text).not.toContain("marked paid");
+    }
   });
 
   it("Given a draft, when it is resent, then it answers 409 invoice_draft; a replaced version answers 409 invoice_replaced", async () => {
@@ -976,34 +1053,120 @@ describe("invoice resend", () => {
     expect(world.puts().map((p) => p.path)).toEqual([pathOf(s, invoice.id)]);
     expect(world.invoiceMails()).toHaveLength(1);
   });
+});
 
-  it("Given 5 resends of one invoice by one person in an hour, or 30 by one person, when they resend again, then it answers 429 rate_limited with Retry-After and queues nothing", async () => {
+describe("invoice email limits", () => {
+  const tooMany = async (response: Response) => {
+    await refused(response.clone(), 429, "rate_limited");
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+  };
+
+  it("Given 5 emails of one job's invoice in an hour, when it is resent again, then it answers 429 rate_limited with Retry-After and queues nothing", async () => {
     const world = makeWorld();
     const s = await shop(world);
-    const one = (await sent(s)).invoice;
-    for (let n = 0; n < 5; n++) await answer(await resend(s, s.owner, one.id));
-    const afterFive = (await items(s)).length;
+    const { invoice } = await sent(s);
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
 
-    const sixth = await resend(s, s.owner, one.id);
+    await tooMany(await resend(s, s.owner, invoice.id));
 
-    await refused(sixth.clone(), 429, "rate_limited");
-    expect(Number(sixth.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(await items(s)).toHaveLength(afterFive);
+    expect(await items(s)).toHaveLength(5);
+  });
 
-    // Another person: 30 resends over 6 invoices, then a seventh invoice.
-    const busy = await shop(world);
-    const invoices: Invoice[] = [];
-    for (let n = 0; n < 7; n++) invoices.push((await sent(busy)).invoice);
-    for (const invoice of invoices.slice(0, 6)) {
-      for (let n = 0; n < 5; n++) await answer(await resend(busy, busy.owner, invoice.id));
+  it("Given 5 emails of one job made by revise and send, when the next version is sent or the last one resent, by the owner or the tech, then it answers 429, the version stays a draft and nothing is queued", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    let { invoice } = await draft(s, {}, jobId);
+    await answer(await send(s, s.owner, invoice.id));
+    for (let n = 0; n < 4; n++) {
+      invoice = await revise(s, invoice.id);
+      await answer(await send(s, s.owner, invoice.id));
     }
-    const afterThirty = (await items(busy)).length;
+    const next = await revise(s, invoice.id);
 
-    const next = await resend(busy, busy.owner, invoices[6]?.id ?? "");
+    await tooMany(await send(s, s.owner, next.id));
+    await tooMany(await send(s, s.ann, next.id));
+    await tooMany(await resend(s, s.owner, invoice.id));
 
-    await refused(next.clone(), 429, "rate_limited");
-    expect(Number(next.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(await items(busy)).toHaveLength(afterThirty);
+    expect(await items(s)).toHaveLength(5);
+    const rows = await db.admin`
+      select status from documents.invoices where id in (${invoice.id}, ${next.id}) order by version`;
+    expect(rows.map((row) => row.status)).toEqual(["sent", "draft"]);
+  });
+
+  it("Given 30 invoice emails asked for by one person in an hour, when they send or resend one more, then it answers 429 and queues nothing; another person still can", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    const waiting = (await draft(s, {}, jobId)).invoice;
+    const early = (await sent(s)).invoice;
+    for (let job = 0; job < 5; job++) {
+      const { invoice } = await sent(s);
+      for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+    }
+    for (let n = 0; n < 4; n++) await answer(await send(s, s.owner, (await draft(s)).invoice.id));
+    expect(await items(s)).toHaveLength(30);
+
+    await tooMany(await send(s, s.owner, waiting.id));
+    await tooMany(await resend(s, s.owner, early.id));
+
+    expect(await items(s)).toHaveLength(30);
+    await answer(await send(s, s.ann, waiting.id));
+  });
+
+  it("Given a send and a resend, when each comes again with the same Idempotency-Key, also at once, then the repeats count nothing, and they still answer 200 when the limit is full", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await draft(s);
+    const [sendKey, resendKey] = [randomUUID(), randomUUID()];
+    const atOnce = (ask: () => ReturnType<typeof call>) =>
+      Promise.all(Array.from({ length: 8 }, () => ask()));
+
+    for (const got of await atOnce(() => send(s, s.owner, invoice.id, {}, sendKey)))
+      await answer(got);
+    for (const got of await atOnce(() => resend(s, s.owner, invoice.id, resendKey)))
+      await answer(got);
+    for (let n = 0; n < 3; n++) await answer(await resend(s, s.owner, invoice.id));
+
+    await tooMany(await resend(s, s.owner, invoice.id));
+    await answer(await send(s, s.owner, invoice.id, {}, sendKey));
+    await answer(await resend(s, s.owner, invoice.id, resendKey));
+    expect(await items(s)).toHaveLength(5);
+  });
+
+  it("Given a send or resend that is refused, when it is asked for many times, then it counts nothing", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    for (let n = 0; n < 6; n++)
+      await refused(await send(s, s.owner, invoice.id), 409, "invoice_frozen");
+    const next = await revise(s, invoice.id);
+    for (let n = 0; n < 6; n++)
+      await refused(await resend(s, s.owner, next.id), 409, "invoice_draft");
+
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+
+    expect(await items(s)).toHaveLength(5);
+  });
+
+  it("Given a key whose send was refused by the limit, when it comes again after the hour, then it sends", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+    const next = await revise(s, invoice.id);
+    const key = randomUUID();
+    await tooMany(await send(s, s.owner, next.id, {}, key));
+    await db.admin`
+      update platform.rate_limit_counters set started_at = now() - interval '2 hours',
+             ends_at = now() - interval '1 hour'
+       where name like 'invoice_email%'`;
+
+    await answer(await send(s, s.owner, next.id, {}, key));
+
+    expect(await items(s)).toHaveLength(6);
   });
 });
 
