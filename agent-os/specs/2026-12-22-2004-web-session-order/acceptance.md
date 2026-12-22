@@ -12,7 +12,8 @@ wins, hold the late answer, and end with a refresh and a reload.
 - [ ] Given owner A's log out is on its way, when a 401 ends A's session, B logs in remembered and then the log out answers 503 with A's new cookie, then the tab shows B, also after a refresh and a reload [B396, row 7]
 - [ ] Given owner A's log out is on its way, when A's session ends, A logs in again and then the old log out answers, then A's new session stays, also after a reload [B396, row 13]
 - [ ] Given a session kept in the tab whose access token is past its end, when the person logs out, then the tab's session is gone at once and Supabase still gets a log out for that session [B396, PS security]
-- [ ] Given a session kept in the tab, when the API answers 401 for its current token and the cookie call fails, then the log in page shows and no error escapes [B396]
+- [ ] Given a session kept in the tab or remembered, when a 401 ends it, then the log in page shows and `endWebSession` is not called [SR 2, replaces B118]
+- [ ] Given a session kept in the tab, when Supabase answers its log out 401 or 403, then it is refreshed in memory and logged out once more; a refused refresh counts as ended [SR 10]
 
 ## A late refresh in one tab
 
@@ -28,8 +29,12 @@ wins, hold the late answer, and end with a refresh and a reload.
 
 - [ ] Given a remembered owner whose page open failed or was late, when they log in again with the box off, reload and log out, then the log in page shows, also after a reload [B396, row 16]
 - [ ] Given a log in whose `startWebSession` set the cookie but its answer was lost, when the person logs out, then the log in page shows, also after a reload [B396, row 20]
-- [ ] Given a tab-only session that may have left a cookie, when log out can't reach the API, then the person stays signed in and the retry line shows [B396, B118]
-- [ ] Given a page open that answered 422, when a person logs in with the box off and logs out, then no cookie route is called for them [B118]
+- [ ] Given a tab-only session with the left-over flag, when log out can't reach the API or Supabase, then the person stays signed in and the retry line shows [B396, B118]
+- [ ] Given a page open that answered 422, when a person logs in with the box off and logs out, then `endWebSession` is called with their id and the log in page shows at once, also when that call fails [SR 1, replaces B118]
+- [ ] Given stay logged in off in the config, when a person logs out, then no cookie route is called [B118]
+- [ ] Given `startWebSession` has not answered for 10 s, when the limit passes, then the person is signed in on the tab with the left-over flag [SR 4]
+- [ ] Given that person logs out and then the late 200 lands, then the log in page shows, also after a reload [SR 4, row 31]
+- [ ] Given `endWebSession` has not answered for 10 s, when a remembered person logs out, then they stay signed in, the retry line shows and a new press sends a new call [SR 4]
 - [ ] Given a log in with the box on, when `startWebSession` has not answered, then no one is signed in on the tab yet, and one person is told to the page once it has [B396]
 
 ## Two tabs
@@ -37,7 +42,11 @@ wins, hold the late answer, and end with a refresh and a reload.
 - [ ] Given owner A in a box-off tab with a New job draft and an open form, when B logs in, refreshes or logs out in another tab, then this tab still shows A with the draft and the form, also after a reload [B394, row 21]
 - [ ] Given no one signed in on a tab, when B logs in with the box off in another tab, then this tab still shows log in [B394]
 - [ ] Given owner A in two box-off tabs, when A logs out in one, then the other shows log in, also after a reload, and its own session is ended at Supabase [B394, B390, row 22]
-- [ ] Given owner A in a box-off tab and a log out message of A from before that log in, when it arrives, then A stays signed in [B394]
+- [ ] Given owner A in a box-off tab and a log out message of A from before that log in, when it arrives, then A stays signed in; both times are the device's clock, also after a reload [B394, SR 9]
+- [ ] Given a box-off session with no saved log in time, when a log out message of that person arrives, then it ends [SR 9]
+- [ ] Given owner A in two box-off tabs and no network, when A logs out in one, then both show log in, also after a reload [SR 8, row 33]
+- [ ] Given a tab that opened with 422, when A logs in remembered in another tab, then logs in here with the box off and logs out, then a reload shows log in [SR 1, row 29]
+- [ ] Given a 401 in A's remembered tab whose refresh is on its way, when A logs in remembered in another tab and the refresh answers 422, then the new log in stays, also after a reload of both tabs [SR 2, row 30]
 - [ ] Given owner A in a stale tab (box on or off) and B logged in remembered in another tab, when A logs out, then B's tab stays signed in, also after a refresh and a reload [B394, rows 23, 24]
 - [ ] Given owner A remembered and B logged in remembered in another tab, when A's tab refreshes or gets a 401, then it becomes B's with no signed-out step [B390, row 25]
 - [ ] Given owner A's refresh is on its way in one tab, when B logs in remembered in another tab and then it answers 200, then both tabs show B after a reload [B394, row 26]
@@ -51,6 +60,12 @@ wins, hold the late answer, and end with a refresh and a reload.
 - [ ] Given two cookies, when `refreshWebSession` runs, then only the newest log in is refreshed, whatever their order in the header, and the older session is ended and its cookie cleared [B394]
 - [ ] Given two cookies whose newest session is ended, when `refreshWebSession` runs, then it answers 422 and clears both, and the older one signs no one in [B396]
 - [ ] Given two cookies and Supabase Auth down, when `refreshWebSession` runs, then it answers 503 and both cookies stay [B118]
+- [ ] Given two cookies, when `refreshWebSession` or `endWebSession` fails with 503 after the rotation, then the rotated cookie holds its new token for an hour and the older one is ended and cleared [SR 6, row 32]
+- [ ] Given a cookie that ends more than 30 days and 5 minutes ahead, when a route runs, then it is cleared with no Supabase call and the newest real one is used; one 2 minutes over is still read [SR 3]
+- [ ] Given a cookie that ends later than `web_session_ends_at`, when `refreshWebSession` runs, then that session is ended, it answers 422 and all cookies are cleared [SR 3]
+- [ ] Given 100 cookies with valid names, when any of the three routes runs, then at most 5 sessions reach the port, the newest first, and the rest it would end are cleared [SR 5]
+- [ ] Given a cookie name that does not end in a valid uuid, when a route runs, then it is ignored and the answer is not a 500 [SR 11]
+- [ ] Given the old `__Host-jovi_web_session` cookie, when a route runs, then it is cleared and never used [SR 12]
 - [ ] Given cookies of A and a newer one of B, when `endWebSession` runs for A, then A's session is ended and its cookie cleared, and B's cookie and session are untouched [B394]
 - [ ] Given an older cookie of A and one of B, when `endWebSession` runs for B, then both sessions are ended and both cookies cleared [B396]
 - [ ] Given only B's cookie or none, when `endWebSession` runs for A, then it answers 204, sets no cookie and never calls the port [B394]
@@ -62,6 +77,8 @@ wins, hold the late answer, and end with a refresh and a reload.
 
 - [ ] Given a sign out on its way, when another person signs in before the client answers, OK or an error, then the store still says the new person is signed in [B396, R682 a]
 - [ ] Given a sign out on its way, when the same person signs out and in again before the client answers, then the store still says signed in [B396]
+- [ ] Given `start()` is still reading the saved session, when another person signs in and then the read answers, then the store says the new person [SR 7, rows 18, 19]
+- [ ] Given `start()` is still reading, when a "no one" event comes and then the read answers a session, then the store says signed in [SR 7]
 
 ## Permissions
 
