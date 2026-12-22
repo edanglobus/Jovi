@@ -25,6 +25,7 @@ Each line becomes one test with the same words.
 
 - [x] Given the backups of the last 30 days, when the daily backup ends, then it logs their number times the database size
 - [x] Given 50 GB or more in 30 days, when the daily backup ends, then the line is a warning
+- [x] Given the download size can't be read, when the daily backup runs, then every backup is stored, it passes and the log says so (`scripts/restore/backup.db.test.mjs`)
 
 ## Terraform (`scripts/backup/release.test.mjs`)
 

@@ -25,6 +25,8 @@ every hour.
   password. It can read the list and photo copies; it can't delete, replace or create. The files job
   stays create-only. Each job may add only to its own folders, so only the files job can leave a list,
   and a list dated in the future does not count
+- Accepted: a stolen files identity could list every copy. The marks get that day's time, so there are
+  75 days to notice, and the next good list renews them
 - Left over: a role with only the right to mark needs a bootstrap run on Edan's PC, so it joins B403
 - B231 holds: marked within a day, 75 days, 7 days soft delete, a late clean-up: 84 days, with room for
   missed nights

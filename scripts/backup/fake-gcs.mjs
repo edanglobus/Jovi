@@ -31,6 +31,7 @@ export async function fakeGcs({ pageSize = 1000 } = {}) {
     return [200, { items, ...(more && { nextPageToken: String(from + pageSize) }) }];
   };
   const answer = (method, url, body) => {
+    if (server.refuse?.(method, url.searchParams)) return [403, {}];
     const forced = next.shift();
     if (forced?.status) return [forced.status, { error: "forced secret detail" }];
     if (method === "POST") {
@@ -69,6 +70,10 @@ export async function fakeGcs({ pageSize = 1000 } = {}) {
     about,
     calls,
     next,
+    /** Set to a test on (method, query): true answers 403. */
+    set refuse(test) {
+      server.refuse = test;
+    },
     close: () => new Promise((done) => server.close(done)),
   };
 }

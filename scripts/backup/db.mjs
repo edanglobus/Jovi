@@ -146,6 +146,7 @@ async function storeMonthly({ bucket, work, database, name, source }) {
   await store(bucket, name, archive, "everyone erased, restored and checked");
 }
 
+/** The PG* env still points at the source here, so this is the real database's size. */
 async function logDownload(bucket) {
   const query = "select pg_database_size(current_database())";
   const { status, stdout } = spawnSync("psql", ["-qAtX", "-c", query], { encoding: "utf8" });
@@ -175,10 +176,15 @@ export async function backup(kind, { bucket = createBucket(), now = new Date() }
       archive,
       checked ? "restored and checked" : "read back",
     );
-    if (kind === "daily") await logDownload(bucket);
     const monthly = monthlyName(now);
     if (kind === "daily" && !(await bucket.list(monthly)).length) {
       await storeMonthly({ bucket, work, database, name: monthly, source: opened });
+    }
+    // Last, and never a reason to fail: the backups are stored.
+    if (kind === "daily") {
+      await logDownload(bucket).catch(() =>
+        log("::warning::backup download: could not be measured"),
+      );
     }
   } finally {
     rmSync(work, { recursive: true, force: true });

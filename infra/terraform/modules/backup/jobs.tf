@@ -84,6 +84,8 @@ resource "google_service_account" "job" {
 # Jobs create and list names. No read, no overwrite, no delete: a stolen job identity can't take or
 # destroy a backup. The marks job is apart: it may date photo copies, and a date in the past would
 # get them deleted early. So it has no secret, and can read only its list and photo copies.
+# Accepted: a stolen files identity could list every copy for marking. The date is then that day, so
+# there are 75 days to notice, and the next good list renews the marks.
 data "google_iam_policy" "bucket" {
   dynamic "binding" {
     for_each = local.writes_to

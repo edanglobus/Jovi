@@ -244,6 +244,17 @@ describe("database backup end to end", () => {
     assert.equal(manifestOf(monthly).tables["jobs.jobs"], manifestOf(daily).tables["jobs.jobs"]);
   });
 
+  it("Given the download size can't be read, when the daily backup runs, then every backup is stored, it passes and the log says so", async () => {
+    // Only the download count lists daily/.
+    gcs.refuse = (method, query) => method === "GET" && query.get("prefix") === "daily/";
+    const { code, out } = await backup("daily");
+
+    assert.equal(code, 0, out);
+    assert.equal(stored("daily").length, 1);
+    assert.equal(stored("monthly").length, 1);
+    assert.match(out, /::warning::backup download: could not be measured/);
+  });
+
   it("Given any run, when its log is read, then it holds no password, key, url or row value", async () => {
     const frequent = await backup("frequent");
     gcs.next.push({ status: 403 });
