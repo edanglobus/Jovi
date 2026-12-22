@@ -9,6 +9,8 @@ import type {
   CloseResult,
   Customer,
   CustomFields,
+  Estimate,
+  EstimateLineInput,
   FieldDefinition,
   FreeTechs,
   Job,
@@ -528,4 +530,71 @@ export interface SavedFiltersRepo {
     name: string,
     filters: SavedJobFilters,
   ): Promise<SaveFiltersOutcome>;
+}
+
+/** What an estimate write sends to the database: only the keys the person sent. */
+export interface EstimateChanges {
+  lines?: EstimateLineInput[] | undefined;
+  taxBasisPoints?: number | undefined;
+  validDays?: number | undefined;
+  /** Empty clears it. */
+  note?: string | undefined;
+}
+
+/** An estimate write's answer, or why the database refused it. */
+export type EstimateOutcome<Refusal extends string> =
+  | { outcome: "done"; estimate: Estimate }
+  | { outcome: Refusal | "not_found" | "job_closed" };
+
+/** Idempotent writes also answer a repeat (the first answer) or a reused key. */
+export type OnceEstimateOutcome<Refusal extends string> =
+  | EstimateOutcome<Refusal>
+  | { outcome: "idempotency_key_reused" };
+
+export type CreateEstimateRefusal = "estimate_exists" | "total_too_large";
+export type EditEstimateRefusal = "estimate_frozen" | "total_too_large";
+export type SendEstimateRefusal = "estimate_frozen" | "no_lines" | "no_customer_email";
+export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
+
+export type EstimateDecision = "approved" | "declined";
+
+/** What the approve page's decision did (B333). The same decision again answers the same. */
+export type DecideEstimateOutcome =
+  | { outcome: "decided"; estimateId: string; decision: EstimateDecision; decidedAt: string }
+  | {
+      outcome: "already_decided" | "not_sent" | "replaced" | "expired" | "job_closed" | "not_found";
+    };
+
+export interface OnceRequest {
+  key: string;
+  requestHash: string;
+}
+
+/** Estimates (B332). Every call but `decide` runs as the caller; the database checks job.close
+ * and the own-job rule live. */
+export interface EstimatesRepo {
+  create(
+    userId: string,
+    request: { businessId: string; jobId: string; changes: EstimateChanges } & OnceRequest,
+  ): Promise<OnceEstimateOutcome<CreateEstimateRefusal>>;
+  forJob(userId: string, businessId: string, jobId: string): Promise<Estimate | null>;
+  byId(userId: string, businessId: string, estimateId: string): Promise<Estimate | null>;
+  edit(
+    userId: string,
+    request: { businessId: string; estimateId: string; changes: EstimateChanges },
+  ): Promise<EstimateOutcome<EditEstimateRefusal>>;
+  send(
+    userId: string,
+    request: { businessId: string; estimateId: string } & OnceRequest,
+  ): Promise<OnceEstimateOutcome<SendEstimateRefusal>>;
+  revise(
+    userId: string,
+    request: { businessId: string; estimateId: string } & OnceRequest,
+  ): Promise<OnceEstimateOutcome<ReviseEstimateRefusal>>;
+  /** With no caller: the approve page, after the API checked the link token (B333). */
+  decide(
+    businessId: string,
+    estimateId: string,
+    decision: EstimateDecision,
+  ): Promise<DecideEstimateOutcome>;
 }

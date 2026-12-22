@@ -1,0 +1,123 @@
+// HTTP side of estimates (B332, light F16). Who may close (price) a job may price it first: the
+// token says job.close here, the database checks it and the own-job rule live.
+// Spec: agent-os/specs/2026-12-22-1400-estimates
+import {
+  createEstimate as createEstimateRoute,
+  editEstimate as editEstimateRoute,
+  getEstimate as getEstimateRoute,
+  getJobEstimate as getJobEstimateRoute,
+  reviseEstimate as reviseEstimateRoute,
+  sendEstimate as sendEstimateRoute,
+} from "@jovi/shared";
+import type { Hono } from "hono";
+import { AppError, conflict, notFound } from "../../../../platform/errors";
+import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import { requestHash } from "../../../../platform/idempotency";
+import type {
+  createEstimate,
+  editEstimate,
+  getEstimate,
+  getJobEstimate,
+  reviseEstimate,
+  sendEstimate,
+} from "../../application/estimates";
+
+export interface EstimateRouteDeps {
+  createEstimate: ReturnType<typeof createEstimate>;
+  getJobEstimate: ReturnType<typeof getJobEstimate>;
+  getEstimate: ReturnType<typeof getEstimate>;
+  editEstimate: ReturnType<typeof editEstimate>;
+  sendEstimate: ReturnType<typeof sendEstimate>;
+  reviseEstimate: ReturnType<typeof reviseEstimate>;
+}
+
+const unprocessable = (code: string, message: string) =>
+  new AppError({ kind: "unprocessable", code, message });
+
+/** One error per refusal any estimate route can answer; each route's contract lists its own. */
+const refusals: Record<string, () => AppError> = {
+  not_found: () => notFound("not_found", "Not found"),
+  job_closed: () => conflict("job_closed", "The job is done or canceled: its price is settled"),
+  estimate_exists: () =>
+    conflict("estimate_exists", "This job already has an estimate. Open it instead"),
+  estimate_frozen: () =>
+    conflict("estimate_frozen", "Once sent, this estimate can't be changed. Make a new version"),
+  estimate_draft: () => conflict("estimate_draft", "This estimate is a draft: edit it instead"),
+  estimate_approved: () => conflict("estimate_approved", "The customer approved it already"),
+  not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
+  idempotency_key_reused: () =>
+    conflict(
+      "idempotency_key_reused",
+      "This Idempotency-Key was used for another request. Make a new key for each action",
+    ),
+  total_too_large: () =>
+    unprocessable("total_too_large", "The total with tax is above the highest job price"),
+  no_lines: () => unprocessable("no_lines", "Add a line before sending"),
+  no_customer_email: () =>
+    unprocessable("no_customer_email", "Add the customer's email before sending"),
+};
+
+const refused = (code: string) => {
+  const make = refusals[code];
+  if (!make) throw new Error(`estimate refusal with no error: ${code}`);
+  return make();
+};
+
+export function mountEstimateRoutes(app: Hono<AppEnv>, deps: EstimateRouteDeps) {
+  mountRoute(app, createEstimateRoute, async ({ caller, params, body, idempotencyKey }) => {
+    assertCan(caller, body.businessId, "job.close");
+    const result = await deps.createEstimate(
+      caller.userId,
+      { ...body, jobId: params.jobId },
+      { key: idempotencyKey, requestHash: requestHash(createEstimateRoute.id, { params, body }) },
+    );
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, getJobEstimateRoute, async ({ caller, params, query }) => {
+    assertCan(caller, query.businessId, "job.close");
+    const result = await deps.getJobEstimate(caller.userId, query.businessId, params.jobId);
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, getEstimateRoute, async ({ caller, params, query }) => {
+    assertCan(caller, query.businessId, "job.close");
+    const result = await deps.getEstimate(caller.userId, query.businessId, params.estimateId);
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, editEstimateRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.close");
+    const result = await deps.editEstimate(caller.userId, {
+      ...body,
+      estimateId: params.estimateId,
+    });
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, sendEstimateRoute, async ({ caller, params, body, idempotencyKey }) => {
+    assertCan(caller, body.businessId, "job.close");
+    const result = await deps.sendEstimate(
+      caller.userId,
+      { businessId: body.businessId, estimateId: params.estimateId },
+      { key: idempotencyKey, requestHash: requestHash(sendEstimateRoute.id, { params, body }) },
+    );
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, reviseEstimateRoute, async ({ caller, params, body, idempotencyKey }) => {
+    assertCan(caller, body.businessId, "job.close");
+    const result = await deps.reviseEstimate(
+      caller.userId,
+      { businessId: body.businessId, estimateId: params.estimateId },
+      { key: idempotencyKey, requestHash: requestHash(reviseEstimateRoute.id, { params, body }) },
+    );
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+}
