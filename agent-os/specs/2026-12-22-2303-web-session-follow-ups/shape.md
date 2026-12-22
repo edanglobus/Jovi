@@ -97,4 +97,7 @@ small card of change 2, with no data and no token left in the tab.
   new rule for such an answer. It takes a token that our own server signed and the page can't parse
 - A tab the browser froze or closed during the press hears no message
 - A remembered tab whose opening refresh lands after the log out: it shows log in at its next refresh or 401 (B118)
+- A's log out failed (`"2"`), then B logs in with the box off in that tab: `"2"` becomes `"1"`, so once B
+  has logged out a reload opens A from A's live cookie (second security look). Keeping `"2"` needs one more
+  value: that a log out worked for B must still let a reload open an A who never pressed Log out (row 17)
 - Two tabs of one person, neither with the flag, whose `endWebSession` fails (2004 spec, Known and left alone)
