@@ -34,7 +34,12 @@ export function lintInCopy(folder, name, code) {
       ],
       { encoding: "utf8" },
     );
-    return { status: run.status, out: `${run.stdout}${run.stderr}` };
+    const out = `${run.stdout}${run.stderr}`;
+    // A run that never read the file must not look like "nothing flagged".
+    if (!out.includes("Checked 1 file")) {
+      throw new Error(`Biome did not lint ${folder}/${name}: ${out}`, { cause: run.error });
+    }
+    return { status: run.status, out };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
