@@ -1,5 +1,7 @@
-// Test helpers for API tests against a real database (`pnpm test:db`). Never import from src/.
+// Test helpers for API tests, most of them for a real database (`pnpm test:db`). Only test files
+// may import them.
 
+export { errorTextWithoutId } from "./error-text";
 export {
   expectNoCrash,
   inOrderAtJobRow,

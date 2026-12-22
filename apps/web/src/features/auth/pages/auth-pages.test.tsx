@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-2205-web-login (Log in page, Owners only, Text and styles).
-// Design: design/web/new-communication-and-system-web/auth-log-in-default.png
+// Words and look: design/v4/login (B449, spec 2026-12-22-2330-log-in-v4).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,14 +57,25 @@ afterEach(() => {
 });
 
 describe("log in page", () => {
-  it('Given no one signed in, when any web page opens, then the log in page shows with "Log in to Jovi", the subtitle and no sidebar', async () => {
+  it('Given no one signed in, when any web page opens, then the log in page shows with "Welcome back", the subtitle and no sidebar', async () => {
     const { logIn, t } = await renderPages();
 
-    expect(t("logIn.title")).toBe("Log in to Jovi");
-    expect(t("logIn.subtitle")).toBe("For owners and office staff. Technicians use the phone app.");
+    expect(t("logIn.title")).toBe("Welcome back");
+    expect(t("logIn.subtitle")).toBe("Log in to see where the day stands.");
     expect(logIn).toContain(html(t("logIn.title")));
     expect(logIn).toContain(html(t("logIn.subtitle")));
     expect(logIn).not.toMatch(/<(nav|aside)\b/);
+    expect(logIn).not.toMatch(/technician/i);
+  });
+
+  // B449
+  it("Given the phone picture, then it adds no words a screen reader reads but the headline", async () => {
+    const { logIn } = await renderPages();
+
+    const pictures = logIn.match(/<img[^>]*>/g) ?? [];
+    expect(pictures.length).toBeGreaterThan(0);
+    for (const picture of pictures) expect(picture).toContain('alt=""');
+    expect(wordsOn(logIn)).toContain("See what needs you, then get on with the day.");
   });
 });
 
@@ -154,15 +165,15 @@ describe("password log in page (B134)", () => {
   const STAY = "Stay logged in for 30 days";
   const checkboxes = (page: string) => [...page.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)];
 
-  it('Given no one signed in, when the log in page shows, then it has "Log in to Jovi", the subtitle, "Email or username", "Password", "Forgot password?" and "Log in", and no phone field', async () => {
+  it('Given no one signed in, when the log in page shows, then it has "Welcome back", the subtitle, "Email or username", "Password", "Forgot password?" and "Log in", and no phone field', async () => {
     const { logIn } = await renderPages();
 
     const words = wordsOn(logIn);
 
     expect(words).toEqual(
       expect.arrayContaining([
-        "Log in to Jovi",
-        "For owners and office staff. Technicians use the phone app.",
+        "Welcome back",
+        "Log in to see where the day stands.",
         "Email or username",
         "Password",
         "Forgot password?",

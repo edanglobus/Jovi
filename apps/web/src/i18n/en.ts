@@ -9,10 +9,14 @@ export const en = {
   "person.removed": "Removed person",
 
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
-  "logIn.title": "Log in to Jovi",
-  "logIn.subtitle": "For owners and office staff. Technicians use the phone app.",
+  // Beside every log in and create account page (B449).
+  "auth.preview.title": "See what needs you, then get on with the day.",
+  "logIn.title": "Welcome back",
+  "logIn.subtitle": "Log in to see where the day stands.",
   "logIn.password.name": "Email or username",
   "logIn.password.label": "Password",
+  "logIn.password.show": "Show",
+  "logIn.password.hide": "Hide",
   "logIn.password.submit": "Log in",
   "logIn.password.forgot": "Forgot password?",
   "logIn.password.nameMissing": "Enter your email or username.",
@@ -27,7 +31,8 @@ export const en = {
   "logIn.reset.sendFailed": "We couldn't send the email. Try again.",
   "logIn.reset.failed": "We couldn't finish. Try again.",
   "logIn.reset.back": "Back to log in",
-  "logIn.reset.codeBody": "Type the code we emailed you.",
+  "logIn.reset.codeTitle": "Check your email",
+  "logIn.reset.codeBody": "Type the code we emailed you, then pick a new password.",
   "logIn.reset.codeLabel": "6-digit code",
   "logIn.reset.codeMissing": "Enter the 6-digit code.",
   "logIn.reset.wrongCode": "That code didn't work. Check it and try again.",

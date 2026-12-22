@@ -1,5 +1,6 @@
 // Every customer email goes out in the business's name with its postal address and an
-// unsubscribe link (ADR 0020 point 4, CAN-SPAM). Unsubscribed addresses get only the receipt.
+// unsubscribe link (ADR 0020 point 4, CAN-SPAM). Unsubscribed addresses get only the receipt
+// and the invoice.
 // With a logo, the html part starts with it next to the business name (B148).
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe (B125), 2026-12-19-0026-on-the-way-email,
 // 2026-12-21-0730-business-logo
@@ -9,11 +10,12 @@ import type { CustomerEmailMessage, EmailRepo, PostalAddress } from "./ports";
 export interface CustomerEmail {
   businessId: string;
   to: string;
-  kind: "receipt" | "review_request" | "on_the_way";
+  kind: "receipt" | "invoice" | "review_request" | "on_the_way";
   subject: string;
   text: string;
   html?: string | undefined;
   idempotencyKey?: string | undefined;
+  attachments?: CustomerEmailMessage["attachments"];
 }
 
 export type PreparedEmail =
@@ -56,6 +58,9 @@ function htmlHeader(name: string, logo: string) {
 // Moved to platform (B327) so every email listener shares one retry rule.
 export { notRetriedReason } from "../../../platform/email-failure";
 
+/** The customer needs these for the work they bought, so unsubscribing does not stop them. */
+const ALWAYS_SENT = new Set<CustomerEmail["kind"]>(["receipt", "invoice"]);
+
 /** The business facts a customer email needs (from the caller's context or a listener's read). */
 export interface EmailBusiness {
   name: string;
@@ -78,7 +83,7 @@ export function composeCustomerEmail(
   const to = email.to.trim().toLowerCase();
   // CAN-SPAM needs the postal address in every customer email: none, no email (fail closed).
   if (!sender.address) return { outcome: "skipped", reason: "no_address" };
-  if (sender.suppressed && email.kind !== "receipt")
+  if (sender.suppressed && !ALWAYS_SENT.has(email.kind))
     return { outcome: "skipped", reason: "suppressed" };
   const url = unsubscribeUrl(email.businessId, to);
   const logo = sender.logoId && logoUrl ? logoUrl(email.businessId, sender.logoId) : null;
@@ -95,6 +100,7 @@ export function composeCustomerEmail(
       senderName: sender.name,
       unsubscribeUrl: url,
       ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
+      ...(email.attachments === undefined ? {} : { attachments: email.attachments }),
     },
   };
 }

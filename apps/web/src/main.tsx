@@ -8,6 +8,7 @@ import { router } from "./router";
 import { followSessionRun, SessionPage } from "./session-end";
 // v4 theme first; the old tokens.css (unlayered) still wins, so screens look the same (B341).
 import "@jovi/ui/web/styles.css";
+import "./styles/base.css";
 import "./styles/fonts.css";
 import "./styles/tokens.css";
 import { start } from "./start";

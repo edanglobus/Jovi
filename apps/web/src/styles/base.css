@@ -1,0 +1,4 @@
+/* The page starts at the window's edge: the browser's own 8 px made every 100vh page scroll (B449). */
+body {
+  margin: 0;
+}

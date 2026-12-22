@@ -71,6 +71,12 @@ const MISSING: (TextKey | null)[] = [
   "logIn.password.passwordMissing",
 ];
 
+/** Where a line of the log in and reset steps belongs: under its field, else above the button. */
+export function linePlace(error: TextKey | null): "name" | "password" | "form" {
+  if (error === "logIn.password.nameMissing") return "name";
+  return error !== null && PASSWORD_FIELD_LINES.includes(error) ? "password" : "form";
+}
+
 /** A log in the API turned down (not an empty field): the page clears the password. */
 export const triedAndFailed = (next: PasswordStep | { step: "signed_in" }): boolean =>
   next.step === "password" && next.error !== null && !MISSING.includes(next.error);
@@ -137,6 +143,13 @@ const PASSWORD_LINES = {
   too_long: "logIn.newPassword.tooLong",
   leaked: "logIn.newPassword.leaked",
 } as const satisfies Record<string, TextKey>;
+
+const PASSWORD_FIELD_LINES: TextKey[] = [
+  "logIn.password.passwordMissing",
+  // Under the password, yet it never says which part was wrong.
+  "logIn.password.wrong",
+  ...Object.values(PASSWORD_LINES),
+];
 
 /** "0:24" while resend must wait, null when the resend link shows. */
 export const resendWait = (current: ResetCodeStep, now: Date): string | null =>

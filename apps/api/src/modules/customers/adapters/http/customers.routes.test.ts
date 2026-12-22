@@ -5,6 +5,7 @@ import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { errorTextWithoutId } from "../../../../platform/testing";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -12,6 +13,9 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000e1";
 const DAN = "0193b6a0-7c00-7000-8000-0000000000e2";
+
+/** Holds "18000", as a random request id sometimes does. */
+const REQUEST_ID = "0193b6a0-7c00-4000-8000-000000018000";
 
 const callers: Record<string, Caller> = {
   olive: {
@@ -78,6 +82,7 @@ function setup(refuse = false) {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        "x-request-id": REQUEST_ID,
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(payload),
@@ -152,7 +157,7 @@ describe("POST /v1/customers/lookup", () => {
     const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "ann");
 
     expect(response.status).toBe(403);
-    const body = await response.text();
+    const body = await errorTextWithoutId(response, REQUEST_ID);
     expect((JSON.parse(body) as ApiError).error.code).toBe("permission_denied");
     expect(body).not.toContain("18000");
     expect(body).not.toContain("lastJobAmountCents");

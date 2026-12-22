@@ -4,6 +4,7 @@ import { createSessionMinter } from "./integrations/auth-session";
 import { createEmailSender } from "./integrations/email";
 import { createLeakedPasswords } from "./integrations/leaked-passwords";
 import { createMapsProvider } from "./integrations/maps";
+import { createPdfWriter } from "./integrations/pdf";
 import { createPushReceipts, createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
@@ -71,6 +72,8 @@ const app = createApp({
   email: createEmailSender(config),
   sms: createSmsProvider(config),
   spreadsheet: createSpreadsheetWriter(),
+  // Reads its fonts now: a missing one fails the start.
+  pdf: createPdfWriter(),
   maps: createMapsProvider(config),
   storage: createFileStorage(config),
   storageRemover: createStorageRemover(config),

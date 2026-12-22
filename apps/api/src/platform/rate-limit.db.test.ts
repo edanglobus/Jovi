@@ -169,6 +169,21 @@ describe("rate limit store: postgres only", () => {
     expect(answers).toEqual([null, null, null, "api_per_user"]);
   });
 
+  it("Given a take inside a caller's transaction, when the transaction is rolled back, then it counted nothing; when it is kept, then it counts", async () => {
+    const db = testDb.openDb();
+    const store = createPostgresRateLimits({ db, hmacSecret: HMAC_SECRET });
+    const check = { name: "inside_test", key: randomUUID(), limit: 1, windowMs: 60_000 };
+    const userId = randomUUID();
+    const undone = db.asCaller(userId, async (query) => {
+      expect(await store.take([check], query)).toBeNull();
+      throw new Error("undo");
+    });
+    await expect(undone).rejects.toThrow("undo");
+
+    expect(await db.asCaller(userId, (query) => store.take([check], query))).toBeNull();
+    expect(await store.take([check])).toMatchObject({ name: "inside_test" });
+  });
+
   it("given the Postgres store, when a key is taken, then the table holds only its HMAC, never the user id or address", async () => {
     const store = createPostgresRateLimits({ db, hmacSecret: HMAC_SECRET });
     const userId = randomUUID();
