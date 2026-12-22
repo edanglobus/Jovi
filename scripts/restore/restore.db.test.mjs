@@ -297,7 +297,7 @@ describe("restore end to end", () => {
     assert.doesNotMatch(`${restoreOut}${out}`, peopleValues);
   });
 
-  it("Given a restore without newer lists, when `restore.sh` ends, then it re-erased from the copy's own lists and printed how many", () => {
+  it("Given a restore without newer lists, when `restore.sh` ends, then it re-erased from the copy's own lists and printed how many; `erased.sh apply` with a dir writes the count to re_erase_count there", () => {
     const { db: copy, out } = restoreWithLog("own_lists");
     // Eli's, Ray's and Una's data back in the copy, as if this copy were older than their erases.
     psql(
@@ -309,11 +309,16 @@ describe("restore end to end", () => {
        update identity.users set name = 'Una Yu', phone = '+15550018303', username = 'una.b357', deleted_at = null where id = '${una}';`,
     );
 
-    const again = erased(["apply", copy], "postgres");
+    // A runbook re-erase by hand: the dir holds no lists, so the copy's own lists are used.
+    const manual = join(work, "manual-apply");
+    mkdirSync(manual, { recursive: true });
+    const again = erased(["apply", copy, manual], "postgres");
 
     assert.match(out, /^re-erase: 0 erased again$/m);
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /^re-erase: 3 erased again$/m);
+    // restore-check.mjs reads it next to manifest.json.
+    assert.equal(readFileSync(join(manual, "re_erase_count"), "utf8"), "3\n");
     assert.equal(
       psql(
         copy,

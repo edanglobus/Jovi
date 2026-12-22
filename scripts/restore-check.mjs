@@ -172,7 +172,7 @@ export async function writeManifest({ read, write, log, env = {} }) {
 }
 
 /**
- * How many people restore.sh erased again, from the `re_erase_count` file it writes next to the
+ * How many people `erased.sh apply` erased again, from the `re_erase_count` file it writes next to the
  * manifest. No file or not a number: 0, so no table may hold fewer rows.
  */
 export function reErasedNextTo(manifestPath) {

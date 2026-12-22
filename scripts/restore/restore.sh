@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Restores a dump from dump.sh into a new database: the Supabase stub, auth user stubs, then the
 # dump, stopping on the first error, then erases listed customers, members and accounts again
-# (erased.sh apply, with the dump dir when it holds newer lists), and writes how many it erased
-# again to <dump dir>/re_erase_count for restore-check.mjs. Target: the PG* env vars.
+# (erased.sh apply with the dump dir, which uses newer lists found there and writes how many it
+# erased again to <dump dir>/re_erase_count for restore-check.mjs). Target: the PG* env vars.
 # Usage: scripts/restore/restore.sh <dump dir> <db name>
 # Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 # agent-os/specs/2026-12-22-1601-restore-reerase-people
@@ -41,12 +41,7 @@ run -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'jov
 run -c "\\copy auth.users (id, phone, phone_confirmed_at, created_at) from '$dir/auth_users.csv' with csv"
 run -f "$dir/dump.sql"
 echo "restore: done"
-lists=()
-for file in erased_customers.csv erased_members.csv deleted_accounts.csv; do
-  if [ -f "$dir/$file" ]; then lists=("$dir"); fi
-done
-applied="$(bash "$root/scripts/restore/erased.sh" apply "$db" "${lists[@]}")"
-echo "$applied"
-# For restore-check.mjs: a table may hold fewer rows than the manifest only when someone was
-# erased again.
-sed -nE 's/^re-erase: ([0-9]+) erased again$/\1/p' <<<"$applied" >"$dir/re_erase_count"
+# Always with the dump dir: erased.sh uses the lists found there (else the copy's own) and
+# writes re_erase_count there for restore-check.mjs. Its output goes straight out, so it is not
+# lost when it fails.
+bash "$root/scripts/restore/erased.sh" apply "$db" "$dir"

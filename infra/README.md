@@ -214,9 +214,10 @@ inside the backup (`platform.erased_customers`, `identity.erased_members`,
    PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one
 3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
-   database owner; prints `re-erase: <n> erased again`)
-4. Run the check: `node scripts/restore-check.mjs check <manifest.json>` (with a manifest from
-   `dump.sh`); its `erased` line must be ok
+   database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
+4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
+   `node scripts/restore-check.mjs check <dir>/manifest.json`. It reads `re_erase_count` next to
+   `manifest.json` (without it, a table with fewer rows than the manifest fails); its `erased` line must be ok
 5. Only then switch over the API and app to the restored database
 
 ## Leaving Supabase (exit plan)

@@ -5,7 +5,9 @@
 #                            dump.sh) in a read-only session into CSVs in <dir>
 #   apply <db name> [dir]    adds the rows of each CSV found in <dir> to the copy's lists, then
 #                            erases every listed customer, member and account again; without a
-#                            dir, from the copy's own lists
+#                            dir, from the copy's own lists. With a dir it writes how many it
+#                            erased again to <dir>/re_erase_count, which restore-check.mjs reads
+#                            next to manifest.json
 # Spec: agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 # agent-os/specs/2026-12-22-1601-restore-reerase-people
 set -euo pipefail
@@ -75,6 +77,8 @@ case "$mode" in
     sql+=(-c "select platform.re_erase()" -c "commit")
     erased_again="$(psql -qAtX -v ON_ERROR_STOP=1 -d "$db" "${sql[@]}")"
     echo "re-erase: $erased_again erased again"
+    # restore-check.mjs: a table may hold fewer rows than the manifest only after a re-erase.
+    if [ -n "$dir" ]; then echo "$erased_again" >"$dir/re_erase_count"; fi
     ;;
   *)
     echo "$usage" >&2

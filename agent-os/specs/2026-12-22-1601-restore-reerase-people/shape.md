@@ -57,12 +57,13 @@ customers" (issue #189); this item closes it. No API route, no app screen.
   session as now): `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv`
 - `erased.sh apply <db name> [dir]` adds each file found to the copy's list
   (`on conflict do nothing`), runs `platform.re_erase()`, prints `re-erase: <n> erased again`.
-  `restore.sh` passes the dump folder when it holds any of the three
+  `restore.sh` always passes the dump folder (lists found there, else the copy's own)
 - `scripts/restore-check.mjs` **erased** check also covers members and accounts (counts and ids
   only): a listed account with a name, phone, username, login, auth phone or live membership;
   a listed member erase with a live membership created at or before the erase. The row count
   check lets the tables a replay deletes from hold fewer rows only when the replay erased
-  someone (`restore.sh` writes the count to `re_erase_count` next to the manifest), and the two
+  someone (`erased.sh apply <db> <dir>` writes the count to `<dir>/re_erase_count`, next to the
+  manifest; `restore.sh` always passes the dump folder), and the two
   identity lists grow. A dir holding a single quote is refused (it goes in quotes in `\copy`)
 - `infra/README.md` runbook: export and apply the folder, not one file
 

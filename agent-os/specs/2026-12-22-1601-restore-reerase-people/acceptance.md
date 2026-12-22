@@ -44,12 +44,12 @@ restore re-erase", B323 `../2026-12-22-0130-delete-my-account/` (what a delete e
 
 - [ ] Given `erased.sh export <dir>`, when it reads the source, then its session is read-only and it writes erased_customers.csv, erased_members.csv and deleted_accounts.csv holding only ids and times
 - [ ] Given a dump taken before an owner erase and an account delete, and the newest lists exported after them, when the dump is restored and the lists applied, then the person holds no personal data and the check passes
-- [ ] Given a restore without newer lists, when `restore.sh` ends, then it re-erased from the copy's own lists and printed how many
+- [ ] Given a restore without newer lists, when `restore.sh` ends, then it re-erased from the copy's own lists and printed how many; `erased.sh apply` with a dir writes the count to re_erase_count there
 - [ ] Given a copy where a listed account still has a name, phone, username, login or live membership, or a listed member erase still has a live membership from before it, when the check runs, then the erased check fails and names only counts and ids, never a value
 - [ ] Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the three counts, zeros included
 - [ ] Given a replay that erased people again and deleted logins, filters or settings rows, when the row count check runs, then those tables may hold fewer rows and the two identity lists more, and every other table must match
 - [ ] Given a copy where the replay erased no one (re-erase count 0 or unknown), when the row count check runs, then fewer logins, filters, settings, places, quiet hours or push tokens than the manifest fail
-- [ ] Given `restore-check.mjs check <manifest>`, when a re_erase_count file from restore.sh sits next to the manifest, then the check reads it; with none, the count is 0
+- [ ] Given `restore-check.mjs check <manifest>`, when a re_erase_count file from erased.sh apply sits next to the manifest, then the check reads it; with none, the count is 0
 - [ ] Given a dir holding a single quote, when erased.sh export or apply or restore.sh starts, then it stops before any psql call
 - [ ] Given the runbook in `infra/README.md`, when it is read, then it says to export the newest lists folder before any restore and to apply it and run the check before switching over
 
