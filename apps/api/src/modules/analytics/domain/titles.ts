@@ -9,16 +9,16 @@ import {
   WEEKDAYS,
 } from "@jovi/shared";
 
-type Title<Card extends { title: unknown } | null> = NonNullable<Card>["title"];
+export type Title<Card extends { title: unknown } | null> = NonNullable<Card>["title"];
 type SameJob = NonNullable<OwnerInsights["nextToTechs"]>["sameJob"];
 
-const NOT_ENOUGH_JOBS = { kind: "not_enough_jobs" } as const;
-const NO_JOBS = { kind: "no_jobs" } as const;
+export const NOT_ENOUGH_JOBS = { kind: "not_enough_jobs" } as const;
+export const NO_JOBS = { kind: "no_jobs" } as const;
 
 const hasEnoughJobs = (row: { jobsDone: number }) => row.jobsDone >= MIN_JOBS_TO_NAME;
 
 /** The first row with the highest score. */
-function topOf<T>(rows: readonly T[], score: (row: T) => number): T | undefined {
+export function topOf<T>(rows: readonly T[], score: (row: T) => number): T | undefined {
   let top: T | undefined;
   for (const row of rows) if (top === undefined || score(row) > score(top)) top = row;
   return top;

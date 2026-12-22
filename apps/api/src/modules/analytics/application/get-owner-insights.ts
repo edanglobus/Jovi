@@ -4,10 +4,8 @@
 import {
   BUSY_BLOCK_HOURS,
   BUSY_MONTHS,
-  type Cents,
   cancelKinds,
   DAY_HOURS,
-  DEFAULT_TECH_PERCENT,
   leadSources,
   MIN_JOBS_FOR_CHARTS,
   MIN_JOBS_TO_NAME,
@@ -17,11 +15,10 @@ import {
   type Result,
   WEEKDAYS,
 } from "@jovi/shared";
-import { pickSplitPercent, splitJob } from "../../ledger";
 import { bestMarks } from "../domain/best-marks";
-import { addBooked } from "../domain/expected";
+import { byText, inOrder, listed, mostFirst, nullLast } from "../domain/in-order";
 import { numbersOf, share, total } from "../domain/numbers";
-import { lastDayOf, monthsBack, sameDayBefore } from "../domain/same-day";
+import { monthsBack } from "../domain/same-day";
 import {
   areasTitle,
   bestMonth,
@@ -32,103 +29,8 @@ import {
   techsTitle,
   whereMoneyWentTitle,
 } from "../domain/titles";
+import { overTime } from "./over-time";
 import type { OwnerInsightsRepo, OwnerSums } from "./ports";
-
-type Order<T> = (a: T, b: T) => number;
-
-/** Rows in the order of the first rule that tells two apart. */
-const inOrder = <T>(rows: readonly T[], ...rules: Order<T>[]): T[] =>
-  rows.toSorted((a, b) => {
-    for (const rule of rules) {
-      const order = rule(a, b);
-      if (order !== 0) return order;
-    }
-    return 0;
-  });
-const mostFirst =
-  <T>(value: (row: T) => number): Order<T> =>
-  (a, b) =>
-    value(b) - value(a);
-/** A to Z, null last. */
-const byText =
-  <T>(value: (row: T) => string | null): Order<T> =>
-  (a, b) => {
-    const [x, y] = [value(a), value(b)];
-    if (x === y) return 0;
-    if (x === null || y === null) return x === null ? 1 : -1;
-    return x < y ? -1 : 1;
-  };
-const nullLast =
-  <T>(value: (row: T) => unknown): Order<T> =>
-  (a, b) =>
-    Number(value(a) === null) - Number(value(b) === null);
-const listed =
-  <T, V>(list: readonly V[], value: (row: T) => V): Order<T> =>
-  (a, b) =>
-    list.indexOf(value(a)) - list.indexOf(value(b));
-
-/** Running totals of the money kept, day 1 to `throughDay`. */
-function keptLine(days: OwnerSums["days"], throughDay: number) {
-  let keptCents = 0;
-  return Array.from({ length: throughDay }, (_, index) => {
-    const day = index + 1;
-    keptCents += days.find((one) => one.day === day)?.keptCents ?? 0;
-    return { day, keptCents };
-  });
-}
-
-/** What the business keeps of a booked job: its quoted price less the pay a close would give now. */
-function keptOfBooked(
-  job: OwnerSums["booked"][number],
-  businessPercent: number | null,
-): number | null {
-  if (job.quotedPriceCents === null) return null;
-  const split = splitJob({
-    amount: job.quotedPriceCents as Cents,
-    // Parts are only known at close.
-    partsCents: 0 as Cents,
-    partsPaidBy: "business",
-    techPercent: pickSplitPercent({
-      job: job.jobPercent,
-      jobType: job.jobTypePercent,
-      tech: job.techPercent,
-      business: businessPercent ?? DEFAULT_TECH_PERCENT,
-    }),
-  });
-  // The columns only hold valid cents and percents.
-  if (!split.ok) throw new Error(`booked job split failed: ${split.error}`);
-  return split.value.businessShare;
-}
-
-/** The three cards about time: the month before, what is expected and the kept line. */
-function overTime(sums: OwnerSums) {
-  const { days, beforeDays, throughDay } = sums;
-  const month = keptLine(days, throughDay);
-  const before = sameDayBefore(sums);
-  const hadJobsBefore = beforeDays.length > 0;
-  const added = sums.isRunning
-    ? addBooked({
-        keptCents: total(days, (day) => day.keptCents),
-        throughDay,
-        lastDay: lastDayOf(sums.month),
-        booked: sums.booked.map((job) => ({
-          day: job.day,
-          keptCents: keptOfBooked(job, sums.businessPercent),
-        })),
-      })
-    : null;
-  return {
-    before: hadJobsBefore
-      ? { ...before, numbers: numbersOf(beforeDays.filter((one) => one.day <= before.throughDay)) }
-      : null,
-    expected: added?.expected ?? null,
-    keptByDay: {
-      month,
-      booked: added?.bookedLine ?? [],
-      before: hadJobsBefore ? keptLine(beforeDays, lastDayOf(before.month)) : [],
-    },
-  };
-}
 
 function jobTypesCard(sums: OwnerSums): OwnerInsights["jobTypes"] {
   const rows = inOrder(
@@ -327,6 +229,7 @@ function firstJobsCard({ tech, jobsEver, firstJobs }: OwnerSums): OwnerInsights[
 function ownerInsightsOf(sums: OwnerSums): OwnerInsights {
   const numbers = numbersOf(sums.days);
   const isBusiness = sums.tech === null;
+  const { before, expected, keptByDay } = overTime(sums);
   const months = inOrder(
     sums.months,
     byText((row) => row.month),
@@ -338,7 +241,12 @@ function ownerInsightsOf(sums: OwnerSums): OwnerInsights {
     throughDay: sums.throughDay,
     tech: sums.tech,
     numbers,
-    ...overTime(sums),
+    before: before && {
+      ...before,
+      numbers: numbersOf(sums.beforeDays.filter((one) => one.day <= before.throughDay)),
+    },
+    expected,
+    keptByDay,
     whereMoneyWent: {
       title: whereMoneyWentTitle(numbers),
       months: months.map((row) => ({ month: row.month, ...numbersOf([row]) })),

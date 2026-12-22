@@ -749,6 +749,22 @@ describe("GET /v1/insights/owner: permissions and privacy", () => {
     expect(db.calls).toHaveLength(0);
   });
 
+  // B464: the answer reaches back into year 0001, which can't be asked itself.
+  it("given month `0002-01`, then `getOwnerInsights` answers 200", async () => {
+    const months = ["0001-08", "0001-09", "0001-10", "0001-11", "0001-12", "0002-01"];
+    const body = await read({
+      ...december,
+      month: "0002-01",
+      is_running: false,
+      through_day: 31,
+      booked: [],
+      months: months.map((month) => ({ month, ...none })),
+    });
+
+    expect(body.before?.month).toBe("0001-12");
+    expect(body.whereMoneyWent.months[0]?.month).toBe("0001-08");
+  });
+
   it("given a month after the current one, then the answer is 400 `validation_failed`, path month", async () => {
     const { get } = setup({ outcome: "future_month" });
 
