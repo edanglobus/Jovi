@@ -21,6 +21,8 @@ const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const TOKEN = "0193b6a0-7c00-7000-8000-0000000000aa";
+/** A request id that holds "403", as a random one sometimes does. */
+const ID_WITH_403 = "0193b6a0-7c00-4403-8000-0000000000ab";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["business.manage", "job.create"] } },
@@ -115,20 +117,27 @@ function setup(maps: MapsProvider = createFakeMapsProvider(), deps: Partial<AppD
     db,
     ...deps,
   });
-  const post = (path: string, payload: unknown, token: string | null) =>
+  const post = (path: string, payload: unknown, token: string | null, requestId?: string) =>
     app.request(path, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(requestId ? { "x-request-id": requestId } : {}),
       },
       body: JSON.stringify(payload),
     });
-  const search = (text: string, token: string | null = "olive", businessId = BUSINESS) =>
+  const search = (
+    text: string,
+    token: string | null = "olive",
+    businessId = BUSINESS,
+    requestId?: string,
+  ) =>
     post(
       `/v1/businesses/${businessId}/google-places/suggest`,
       { text, sessionToken: TOKEN },
       token,
+      requestId,
     );
   const addressSearch = (text: string) =>
     post("/v1/addresses/suggest", { businessId: BUSINESS, text, sessionToken: TOKEN }, "olive");
@@ -183,7 +192,7 @@ describe("POST /v1/businesses/{businessId}/google-places/suggest", () => {
     const { maps, fetch } = googleAnswering(403);
     const { search, lines } = setup(maps);
 
-    const response = await search("Bright Home");
+    const response = await search("Bright Home", "olive", BUSINESS, ID_WITH_403);
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(503);
@@ -192,7 +201,12 @@ describe("POST /v1/businesses/{businessId}/google-places/suggest", () => {
     expect(failures).toHaveLength(1);
     expect(failures[0]?.level).toBe("error");
     expect(failures[0]?.fields?.reason).toBe("not_allowed");
-    expect(JSON.stringify(failures)).not.toMatch(/Bright Home|vendor body|test-key|403/);
+    // The id may hold "403" by chance, so check it on its own and the rest without it.
+    const { requestId, ...otherFields } = failures[0]?.fields ?? {};
+    expect(requestId).toBe(ID_WITH_403);
+    expect(JSON.stringify({ ...failures[0], fields: otherFields })).not.toMatch(
+      /Bright Home|vendor body|test-key|403/,
+    );
   });
 
   it("Given Places is down, when the owner searches, then they get 503 maps_unavailable and a warning is logged with reason unavailable only", async () => {
