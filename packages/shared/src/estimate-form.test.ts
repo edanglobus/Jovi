@@ -5,6 +5,7 @@
 //   "lines.<form index>.text|quantity|price", "taxPercent", "validDays", "note"
 // - estimateActions(estimate | null, { jobOpen, canDecide }): ("edit"|"send"|"revise"|"decide")[]
 import { describe, expect, it } from "vitest";
+import { jobStatuses } from "./contract/jobs";
 import {
   basisPointsOfText,
   checkEstimateForm,
@@ -14,6 +15,7 @@ import {
   estimateForm,
   estimateFormChanged,
   estimateLimits,
+  isJobOpen,
   taxPercentText,
 } from "./index";
 
@@ -109,6 +111,22 @@ describe("estimate form rules", () => {
       expect(check).not.toHaveProperty("body");
       expect(Object.keys(check.ok ? {} : check.problems)).toEqual([cases[i]?.[0]]);
     });
+  });
+
+  it('Given a price of "12,50", when the form is checked, then the price is "invalid" and there is no body; "1,250.00" passes', () => {
+    const priced = (price: string) => ({ ...goodForm, lines: [{ ...goodLine, price }] });
+
+    const wrong = checkEstimateForm(priced("12,50"));
+    const right = checkEstimateForm(priced("1,250.00"));
+
+    expect(wrong).toEqual({ ok: false, problems: { "lines.0.price": "invalid" } });
+    expect(right).toMatchObject({ ok: true, body: { lines: [{ unitCents: 125_000 }] } });
+  });
+
+  it("Given each job status, when isJobOpen is asked, then only done and canceled are closed", () => {
+    const closed = jobStatuses.filter((status) => !isJobOpen(status));
+
+    expect([...closed].sort()).toEqual(["canceled", "done"]);
   });
 
   it('Given a line priced "0", when the form is checked, then it passes', () => {

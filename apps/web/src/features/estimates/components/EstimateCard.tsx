@@ -1,4 +1,4 @@
-import type { JobStatus } from "@jovi/shared";
+import { isJobOpen, type JobStatus } from "@jovi/shared";
 import { Badge, Button, ButtonLink } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
@@ -8,7 +8,6 @@ import {
   countingEstimate,
   estimateHref,
   type HeldEstimate,
-  isJobOpen,
   moneyText,
   numberText,
   STATUS_TONES,

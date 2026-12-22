@@ -15,7 +15,6 @@ import {
   estimateLimits,
   formatDate,
   formatMoney,
-  type JobStatus,
   taxPercentText,
 } from "@jovi/shared";
 import type { BadgeTone } from "@jovi/ui/web";
@@ -27,8 +26,6 @@ export type HeldEstimate = { newest: Estimate | null; previous: Estimate | null 
 /** The version that counts: an approved one wins over a draft made to fix it. */
 export const countingEstimate = ({ newest, previous }: HeldEstimate): Estimate | null =>
   previous?.status === "approved" ? previous : newest;
-
-export const isJobOpen = (status: JobStatus): boolean => status !== "done" && status !== "canceled";
 
 export const estimateHref = (jobId: string): string =>
   `/jobs/${encodeURIComponent(jobId)}/estimate`;

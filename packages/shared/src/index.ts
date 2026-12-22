@@ -669,6 +669,7 @@ export {
   estimateForm,
   estimateFormChanged,
   isBlankEstimateLine,
+  isJobOpen,
   taxPercentText,
 } from "./estimate-form";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";

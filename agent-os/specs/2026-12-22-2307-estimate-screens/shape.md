@@ -14,7 +14,7 @@ API: B332 (`2026-12-22-1400-estimates`), B385 (`2026-12-22-2100-estimate-by-hand
 ## Part 1: where things are
 
 - **Card** in the job drawer (`features/jobs` shows it, `features/estimates` owns it): "Estimate",
-  number, status, total, and one link: Create estimate, Edit estimate (a draft) or View estimate
+  number, status, total, and one link: Create estimate, Edit estimate (a draft on an open job) or View estimate
 - **Page** `/jobs/$jobId/estimate`, as drawn: breadcrumb "Jobs / #1042" ("Jobs" is a link), title
   and status, items table, totals, Send to, Options. The drawer only opens it: line items don't fit a 420 px drawer
 - `apps/web/src/features/estimates/` (door: `EstimatePage`, `EstimateCard`), route
@@ -26,7 +26,8 @@ API: B332 (`2026-12-22-1400-estimates`), B385 (`2026-12-22-2100-estimate-by-hand
 
 ## Shared rules (`packages/shared/src/estimate-form.ts`, for both parts)
 
-- `centsOfText` moves down from web `features/ui/money-text.ts` to `money.ts`; the web door re-exports it
+- `centsOfText` moves down from web `features/ui/money-text.ts` to `money.ts`; the web door re-exports it. It now takes
+  commas only as thousands groups: "12,50" was read as $1,250. New job, job type prices and corrections get the same rule
 - `basisPointsOfText("8.25")` is 825, by its digits, never float math; `taxPercentText(825)` is "8.25%"
 - `estimateForm(estimate | null)`: the form as text. `checkEstimateForm(form)`: the request body, or
   problem codes by field (each app words them). `estimateFormChanged(form, estimate)`
@@ -64,6 +65,8 @@ API asks for a customer email even now, so with none the button is off and by ha
 | declined             | read only                     | Make a new version                                  |
 | approved             | read only                     | none (#633: no change after approval)               |
 | job done or canceled | read only; none: no card link | none                                                |
+
+On a done or canceled job a draft is read only too, and the card says View estimate.
 
 ## Decisions (autopilot, small and reversible)
 

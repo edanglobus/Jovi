@@ -35,6 +35,10 @@ import {
   refusalText,
 } from "../estimates";
 import { useActionKeys } from "./use-action-keys";
+import { useFieldFocus } from "./use-field-focus";
+
+/** The page asks for job.close, so whoever is here may decide by hand. */
+const canDecide = true;
 
 /** What is typed, over the saved estimate it started from. */
 type Typed = { form: EstimateForm; base: Estimate | null };
@@ -51,14 +55,12 @@ export function useEstimateEditor({
   jobId,
   jobOpen,
   held,
-  canDecide,
   online,
 }: {
   businessId: string;
   jobId: string;
   jobOpen: boolean;
   held: HeldEstimate;
-  canDecide: boolean;
   online: boolean;
 }) {
   const client = useQueryClient();
@@ -344,14 +346,3 @@ export function useEstimateEditor({
   };
 }
 export type EstimateEditor = ReturnType<typeof useEstimateEditor>;
-
-/** Puts the focus on a form field after the next draw (the field may be new). */
-function useFieldFocus() {
-  const root = useRef<HTMLDivElement>(null);
-  const [wanted, setWanted] = useState<{ field: EstimateFormField } | null>(null);
-  useEffect(() => {
-    if (!wanted) return;
-    root.current?.querySelector<HTMLElement>(`[data-field="${wanted.field}"]`)?.focus();
-  }, [wanted]);
-  return { root, focusOn: (field: EstimateFormField) => setWanted({ field }) };
-}

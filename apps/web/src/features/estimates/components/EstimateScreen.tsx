@@ -1,8 +1,8 @@
-import type { Estimate, JobDetail } from "@jovi/shared";
+import { type Estimate, isJobOpen, type JobDetail } from "@jovi/shared";
 import { Badge, Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink, Banner } from "../../ui";
-import { type HeldEstimate, isJobOpen, numberText, STATUS_TONES } from "../estimates";
+import { type HeldEstimate, numberText, STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
 import { useLeaveCheck } from "../hooks/use-leave-check";
 import { DecisionCheck, LeaveCheck, SendCheck } from "./EstimateChecks";
@@ -27,15 +27,7 @@ export function EstimateScreen({
   online: boolean;
 }) {
   const jobOpen = isJobOpen(job.status);
-  // The page itself asks for job.close, so whoever is here may decide by hand.
-  const editor = useEstimateEditor({
-    businessId,
-    jobId: job.id,
-    jobOpen,
-    held,
-    canDecide: true,
-    online,
-  });
+  const editor = useEstimateEditor({ businessId, jobId: job.id, jobOpen, held, online });
   const leave = useLeaveCheck(editor.changed);
   const { shown, isEditing, actions, check } = editor;
   const hasNoEmail = email === null;

@@ -178,6 +178,22 @@ describe("changed meanwhile", () => {
     expect(said.size).toBe(cases.length);
   });
 
+  it("Given a done or canceled job with a draft, when the page opens, then the draft shows read only, with its items and total and no action", async () => {
+    for (const status of ["done", "canceled"] as const) {
+      server.jobStatus = status;
+
+      await draft();
+
+      expect(shown()).toContain("Draft");
+      expect(shown()).toContain("Rekey cylinder");
+      expect(shown()).toContain("$469.81");
+      expect([...values("text"), ...values("note")]).toEqual([]);
+      for (const name of [...SENDING, "Make a new version", "Add item"]) {
+        expect([name, button(name)]).toEqual([name, undefined]);
+      }
+    }
+  });
+
   it("Given a form with changes, when the estimate is read again in the background, then the typed text stays", async () => {
     await draft();
     await type("note", "My words");

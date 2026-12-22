@@ -8,6 +8,7 @@ import {
   estimateLimits,
   estimateLineInputSchema,
 } from "./contract/estimates";
+import type { JobStatus } from "./contract/jobs";
 import { type Cents, centsOfText, formatMoney } from "./money";
 
 export type EstimateFormLine = { text: string; quantity: string; price: string };
@@ -156,6 +157,9 @@ export function checkEstimateForm(form: EstimateForm): EstimateFormCheck {
   if (Object.keys(problems).length > 0) return { ok: false, problems };
   return { ok: true, body: { lines, taxBasisPoints, validDays, note } };
 }
+
+/** A done or canceled job's estimate is only read. */
+export const isJobOpen = (status: JobStatus): boolean => status !== "done" && status !== "canceled";
 
 export type EstimateAction = "edit" | "send" | "revise" | "decide";
 

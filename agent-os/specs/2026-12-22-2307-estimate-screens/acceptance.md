@@ -1,11 +1,16 @@
 # Acceptance: estimates on the web (B334, part 1)
 
-Each line becomes one test with the same words. Sources: backlog B334, B332 and B385 specs, #633,
-product spec F16 (light in V0) and 8.6, design `web-estimate`. Part 2 (phone) gets its own file.
+Each line becomes one test with the same words, except the two marked "Real browser".
+Sources: backlog B334, B332 and B385 specs, #633, product spec F16 (light in V0) and 8.6, design `web-estimate`. Part 2 (phone) gets its own file.
 
 ## Shared rules
 
 - [x] Given "45", "$1,250.50", "0", "" and "12.345", when `centsOfText` reads them, then it gives 4500, 125050, 0, null and undefined, and the web's door gives the same function
+- [x] Given commas as thousands groups ("1,250.00", "$1,250,000"), when `centsOfText` reads them, then they count; a comma anywhere else ("12,50", "1,25", "1250,000", "0,500", ",500") is not money
+- [x] Given spaces around an amount, when `centsOfText` reads it, then they are ignored; a space inside ("12 50", "1 250") is not money
+- [x] Given a dollar sign alone, twice or after the amount, or a minus, when `centsOfText` reads it, then it is not money
+- [x] Given a price of "12,50", when the form is checked, then the price is "invalid" and there is no body; "1,250.00" passes
+- [x] Given each job status, when `isJobOpen` is asked, then only done and canceled are closed
 - [x] Given "8.25", "8.25%", "0.07", "100", "" and " ", when `basisPointsOfText` reads them, then it gives 825, 825, 7, 10000, 0 and 0; "8.255", "101", "-1" and "abc" give undefined
 - [x] Given 825, 800 and 0, when `taxPercentText` shows them, then it reads "8.25%", "8%" and "0%"
 - [x] Given a form with "Rekey cylinder" 2 x "45", an empty line, tax "8.25", valid for "30" and a note, when it is checked, then the body has one line (quantity 2, unitCents 4500), taxBasisPoints 825, validDays 30 and the trimmed note
@@ -17,8 +22,10 @@ product spec F16 (light in V0) and 8.6, design `web-estimate`. Part 2 (phone) ge
 ## Card in the job drawer
 
 - [x] Given an open job with no estimate, when its drawer opens, then the Estimate card shows "Create estimate" linking to `/jobs/<id>/estimate`
-- [x] Given a job with a draft, sent, approved, declined or expired estimate, when its drawer opens, then the card shows its number (E-1007), that status and the API's total, with Edit estimate for a draft and View estimate for the rest
+- [x] Given an open job with a draft, sent, approved, declined or expired estimate, when its drawer opens, then the card shows its number (E-1007), that status and the API's total, with Edit estimate for a draft and View estimate for the rest
 - [x] Given a done or canceled job with no estimate, when its drawer opens, then there is no Estimate card
+- [x] Given a done or canceled job with a draft, when its drawer opens, then the card shows it with View estimate, not Edit estimate
+- [x] Given a done or canceled job with a draft, when the page opens, then the draft shows read only, with its items and total and no action
 - [x] Given the estimate read fails with anything but 404, when the drawer shows, then only the card says it couldn't load, with Try again; the rest of the drawer works
 
 ## Build and save a draft
@@ -81,8 +88,8 @@ product spec F16 (light in V0) and 8.6, design `web-estimate`. Part 2 (phone) ge
 
 ## Small windows and access
 
-- [x] Given a 390 px window, when the page shows, then it doesn't scroll sideways, each item is a block (item on its own row, then quantity, price and total), and Send to and Options come under the totals (real browser)
-- [x] Given a 390 px window, when the job drawer opens, then it fills the window, and a 200 character note or item never widens the card or page (real browser)
+- [x] Real browser at 390 px (Chromium with a fake API, looked at by item-builder 2026-12-22; no test): the page does not scroll sideways, each item is a block (item on its own row, then quantity, price and total), and Send to and Options come under the totals
+- [x] Real browser at 390 px (Chromium with a fake API, looked at by item-builder 2026-12-22; no test): the job drawer fills the window, and a 200 character note or item never widens the card or page
 - [x] Given a keyboard, when the owner adds or removes an item, then the focus goes to the new item's text, or to the item before the removed one; every field has a label and each remove button names its item
 
 ## Out of scope

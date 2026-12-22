@@ -69,7 +69,7 @@ describe("the Estimate card in the job drawer", () => {
     });
   });
 
-  it("Given a job with a draft, sent, approved, declined or expired estimate, when its drawer opens, then the card shows its number (E-1007), that status and the API's total, with Edit estimate for a draft and View estimate for the rest", async () => {
+  it("Given an open job with a draft, sent, approved, declined or expired estimate, when its drawer opens, then the card shows its number (E-1007), that status and the API's total, with Edit estimate for a draft and View estimate for the rest", async () => {
     const statuses = [
       ["draft", "Draft", "Edit estimate"],
       ["sent", "Sent", "View estimate"],
@@ -100,6 +100,17 @@ describe("the Estimate card in the job drawer", () => {
     // The control: the same drawer of an open job has the card.
     await openDrawer();
     expect(card()).toBeDefined();
+  });
+
+  it("Given a done or canceled job with a draft, when its drawer opens, then the card shows it with View estimate, not Edit estimate", async () => {
+    api.answers.getJobEstimate = () => ok({ estimate: estimate() });
+    for (const closed of [doneJob(), canceledJob()]) {
+      await openDrawer(closed);
+
+      expect(words(card())).toContain("Draft");
+      expect(linkIn("View estimate")?.getAttribute("href")).toBe(`/jobs/${closed.id}/estimate`);
+      expect(linkIn("Edit estimate")).toBeUndefined();
+    }
   });
 
   it("Given the estimate read fails with anything but 404, when the drawer shows, then only the card says it couldn't load, with Try again; the rest of the drawer works", async () => {
