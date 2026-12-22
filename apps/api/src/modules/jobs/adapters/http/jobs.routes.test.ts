@@ -427,6 +427,11 @@ describe("job number in the answers", () => {
       today: [boardRow("0193b6a0-7c00-7000-8000-0000000000c2", 1043)],
       closed: [],
       revenue_cents: 0,
+      needs_you: [],
+      needs_you_count: 0,
+      techs: [],
+      totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
+      settle_up_on: "2026-12-18",
     }));
 
     const response = await send(`/v1/board?businessId=${BUSINESS}`);

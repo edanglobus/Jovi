@@ -476,6 +476,7 @@ export {
   listSavedFilters,
   MAX_CORRECTION_REASON,
   MAX_JOB_TYPES,
+  MAX_NEEDS_YOU,
   MAX_QUOTED_PRICE_CENTS,
   MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
@@ -514,7 +515,13 @@ export {
   setJobTypePercent,
   statusPointSchema,
   suggestAddresses,
+  type TodayItem,
+  type TodayReason,
+  type TodayTech,
   techClashSchema,
+  todayItemSchema,
+  todayReasons,
+  todayTechSchema,
 } from "./contract/jobs";
 export {
   type Balance,

@@ -43,6 +43,11 @@ function setup(refuse = false) {
           today: [],
           closed: [],
           revenue_cents: 18000,
+          needs_you: [],
+          needs_you_count: 0,
+          techs: [],
+          totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
+          settle_up_on: "2026-12-18",
         },
       },
     ];
@@ -78,6 +83,11 @@ describe("GET /v1/board", () => {
       today: [],
       closed: [],
       revenueCents: 18000,
+      needsYou: [],
+      needsYouCount: 0,
+      techs: [],
+      totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+      settleUpOn: "2026-12-18",
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
   });

@@ -137,6 +137,11 @@
   `jobs.needs_you` (they take the moment; reuse them, B375); the 60 minutes on the way also stand in
   `jobs.stuck_since`, `jobs_table.sql` keeps them equal. All granted to no one, like
   `identity.member_phone`, which keeps the erase and rejoin rule of `identity.member_name`
+- Today (B375): `jobs.board` answers `jobs.board_at` plus `jobs.today_at` (needs you, techs now,
+  totals; both take the moment). Questions and balances show only with `balance.view_all` and
+  `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum
+  of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
+  `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
   (`replaced_by` walked), so a renamed type is one row under its current name. Month by area (B242):
