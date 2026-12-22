@@ -94,7 +94,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
   throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16).
   When the answer holds details the caller may lose the right to see, read the row again as the
-  caller on a repeat instead of the stored answer (`invoices.repo.ts`, B335)
+  caller on a repeat instead of the stored answer (`invoices.repo.ts`, B335): a repeat may then
+  answer newer data, or 404 once the access is gone
 
 ## Caching (B179)
 
