@@ -255,7 +255,9 @@ export function useEstimateEditor({
     decision: EstimateDecision,
     how: HandDecisionWay,
   ) => {
-    const body = { decision, how, totalCents: estimate.totalCents };
+    // What the check showed: the API refuses the decision if either moved since.
+    const { totalCents, updatedAt } = estimate;
+    const body = { decision, how, totalCents, updatedAt };
     const answer = await keys.withKey(["decide", estimate.id, body], (key) =>
       decideByHand(businessId, estimate.id, body, key),
     );

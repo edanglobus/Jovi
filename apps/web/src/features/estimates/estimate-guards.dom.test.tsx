@@ -101,6 +101,29 @@ describe("changed meanwhile", () => {
     expect(sentTo("decideEstimateByHand")).toHaveLength(1);
   });
 
+  it("Given the estimate changed with the same total while the check was open, when the decision is confirmed, then it answers 409 estimate_changed, the check closes, the estimate is read again and a banner says it changed; nothing is decided by itself", async () => {
+    for (const action of ["Mark approved", "Mark declined"]) {
+      server.sent = [];
+      server.estimates = [estimate()];
+      await open(EstimatePage);
+      await press(button(action));
+      await pickWay("By phone");
+      const seen = newest();
+      savedByAnother([{ text: "Their line", quantity: 1, unitCents: seen.subtotalCents }]);
+      expect(newest().totalCents).toBe(seen.totalCents);
+      const before = reads();
+
+      await press(inCheck("Confirm"));
+
+      expect(check()).toBeNull();
+      expect(reads()).toBeGreaterThan(before);
+      expect(values("text")).toEqual(["Their line"]);
+      expect(shown()).toMatch(/this estimate changed/i);
+      expect(sentTo("decideEstimateByHand")).toHaveLength(1);
+      expect(newest().status).toBe("draft");
+    }
+  });
+
   it("Given 409 estimate_exists on the first save, when it answers, then the typed text stays with the same banner and Show the saved one", async () => {
     await open(EstimatePage);
     await type("text", "My line");

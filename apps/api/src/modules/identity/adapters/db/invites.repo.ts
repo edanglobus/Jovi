@@ -1,5 +1,5 @@
 // Postgres side of InvitesRepo: identity.create_invite, resend_invite, pending_invites and
-// preview_invite (20261223120000, B477), join_invite (B356) and cancel_invite. Hashes go as hex text and decode in SQL, so no driver bytea mapping.
+// preview_invite (20261223200000, B477), join_invite (B356) and cancel_invite. Hashes go as hex text and decode in SQL, so no driver bytea mapping.
 import { INVITE_CHANNELS, type Invite, type InvitePreview, type PendingInvite } from "@jovi/shared";
 import { z } from "zod";
 import type { Db, Query } from "../../../../platform/db";
