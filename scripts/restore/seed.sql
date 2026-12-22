@@ -1,15 +1,17 @@
 -- Seed for the restore test (scripts/restore/restore.db.test.mjs): two businesses, their people,
--- jobs, ledger entries, one settlement, one erased customer, one erased member and one deleted
--- account. Fake data only. Never apply this to a real database.
+-- jobs, ledger entries, one settlement, one erased customer, one erased member, one deleted
+-- account and one closed business. Fake data only. Never apply this to a real database.
 -- Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
--- agent-os/specs/2026-12-22-1601-restore-reerase-people
+-- agent-os/specs/2026-12-22-1601-restore-reerase-people,
+-- agent-os/specs/2026-12-22-1806-restore-closed-businesses
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000183a0', '+15550018300', now()),
   ('00000000-0000-0000-0000-0000000183a1', '+15550018301', now()),
   ('00000000-0000-0000-0000-0000000183b0', '+15550018310', now()),
   ('00000000-0000-0000-0000-0000000183b1', '+15550018311', now()),
-  ('00000000-0000-0000-0000-0000000183b2', '+15550018312', now());
+  ('00000000-0000-0000-0000-0000000183b2', '+15550018312', now()),
+  ('00000000-0000-0000-0000-0000000183b3', '+15550018313', now());
 -- Ray (a2) was erased by Key Pro and Una (a3) deleted her account, both before the dump: no phone.
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000183a2'),
@@ -51,6 +53,28 @@ begin
   if to_regclass('identity.deleted_accounts') is not null then
     execute $q$insert into identity.deleted_accounts (user_id, deleted_at)
                values ('00000000-0000-0000-0000-0000000183a3', '2026-11-03 10:00:00+00')$q$;
+  end if;
+end
+$$;
+-- Wes (b3) is the only owner of Wes Keys; the restore test deletes his account on the source after
+-- the dump, which closes it. Old Locks closed before the dump.
+insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000183b3', '+15550018313', 'Wes Wye');
+insert into identity.businesses (id, name, time_zone, default_tech_percent, deleted_at) values
+  ('00000000-0000-0000-0000-00000001830c', 'Wes Keys', 'America/Denver', 30, null),
+  ('00000000-0000-0000-0000-00000001830d', 'Old Locks', 'America/Denver', 30, '2026-11-04 10:00:00+00');
+insert into identity.roles (id, business_id, key, name) values
+  ('00000000-0000-0000-0000-0000000183cd', '00000000-0000-0000-0000-00000001830c', 'owner', 'Owner');
+insert into identity.role_permissions (business_id, role_id, permission_key) values
+  ('00000000-0000-0000-0000-00000001830c', '00000000-0000-0000-0000-0000000183cd', 'business.manage');
+insert into identity.memberships (business_id, user_id, role_id) values
+  ('00000000-0000-0000-0000-00000001830c', '00000000-0000-0000-0000-0000000183b3', '00000000-0000-0000-0000-0000000183cd');
+-- Dynamic like Una's row above.
+do $$
+begin
+  if to_regclass('identity.closed_businesses') is not null then
+    execute $q$insert into identity.closed_businesses (business_id, closed_at)
+               values ('00000000-0000-0000-0000-00000001830d', '2026-11-04 10:00:00+00')$q$;
   end if;
 end
 $$;

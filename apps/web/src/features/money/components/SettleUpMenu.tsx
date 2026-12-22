@@ -36,6 +36,7 @@ export function SettleUpMenu({
         <div
           role="menu"
           aria-label={t("money.settleUp")}
+          data-header-menu=""
           style={{
             position: "absolute",
             insetBlockStart: "100%",

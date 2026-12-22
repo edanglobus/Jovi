@@ -816,6 +816,7 @@ describe("jobs page job detail (B157)", () => {
             at: "2026-12-15T20:40:00.000Z",
           },
         ],
+        customFieldList: [],
         ...parts,
       },
     },
@@ -885,6 +886,95 @@ describe("jobs page job detail (B157)", () => {
     expect(api.detailAsked.length).toBe(asked + 1);
     expect(words(dialog() as HTMLElement)).toContain("John Reed · (347) 555-0190");
   });
+
+  // Spec: agent-os/specs/2026-12-22-2003-job-drawer-custom-fields (B370). Assumed markup: a card
+  // is a <section> with an <h3> title.
+  describe("custom fields and call link (B370)", () => {
+    const REED = {
+      id: CUSTOMER,
+      name: "John Reed",
+      phone: "+13475550190",
+      address: "7101 Shore Rd, Bay Ridge 11209",
+      notes: null,
+    };
+    // Not in ABC order, so a drawer that sorts them fails.
+    const carFields = [
+      { key: "make", label: "Car make", value: "Toyota" },
+      { key: "year", label: "Car year", value: 2008 },
+      { key: "all_lost", label: "All keys lost", value: true },
+    ];
+    const titles = () =>
+      [...(dialog() as HTMLElement).querySelectorAll("section h3")].map((one) => words(one));
+    const cardOf = (title: string) =>
+      [...(dialog() as HTMLElement).querySelectorAll("section")].find(
+        (one) => words(one.querySelector("h3") ?? one) === title,
+      );
+    const callLinks = () => [
+      ...(dialog() as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
+    ];
+
+    /** Opens the page and the job's drawer from scratch, so a test can compare two jobs. */
+    async function openDrawer(parts: Record<string, unknown>) {
+      act(() => root.unmount());
+      root = createRoot(host);
+      api.search = () => pageOf([heater()]);
+      api.detail = detailOf(parts);
+      await open();
+      await press(rowOf("Water heater repair"));
+    }
+
+    it("Given a job with custom fields, when the drawer shows, then a Job card between Customer and Timeline shows each label and value, in the API's order", async () => {
+      await openDrawer({ customer: REED, customFieldList: carFields });
+
+      const order = titles();
+      const from = order.indexOf("Customer");
+      expect(order.slice(from, from + 3)).toEqual(["Customer", "Job", "Timeline"]);
+      expect(cardOf("Job")?.textContent?.replace(/\s+/g, "")).toBe(
+        "JobCarmakeToyotaCaryear2008AllkeyslostYes",
+      );
+    });
+
+    it("Given a job with no custom fields, when the drawer shows, then there is no Job card", async () => {
+      await openDrawer({ customer: REED, customFieldList: carFields });
+      const withFields = titles();
+      await openDrawer({ customer: REED, customFieldList: [] });
+      const withNone = titles();
+
+      expect(withFields).toContain("Job");
+      expect(withNone).toContain("Timeline");
+      expect(withNone).not.toContain("Job");
+    });
+
+    it("Given a customer phone, when the Customer card shows, then the number is a `tel:` link with the E.164 number, and the name is outside the link", async () => {
+      await openDrawer({ customer: REED });
+
+      const links = callLinks().map((one) => [one.getAttribute("href"), words(one)]);
+      expect(links).toEqual([["tel:+13475550190", "(347) 555-0190"]]);
+      expect(words(cardOf("Customer") as HTMLElement)).toContain("John Reed · (347) 555-0190");
+    });
+
+    // Moved from detail.test.ts (B157): `contactLine` goes, the card builds the line.
+    it("Given a customer with name and phone, when the Customer card shows, then it reads name · phone; with no name, the phone only", async () => {
+      await openDrawer({ customer: REED });
+      const lineWithName = callLinks()[0]?.parentElement?.textContent;
+      await openDrawer({ customer: { ...REED, name: null } });
+      const lineWithNoName = callLinks()[0]?.parentElement?.textContent;
+
+      expect(lineWithName).toBe("John Reed · (347) 555-0190");
+      expect(lineWithNoName).toBe("(347) 555-0190");
+    });
+
+    it("Given no customer.view (customer null, empty list), when the drawer shows, then there is no Job card and no `tel:` link", async () => {
+      await openDrawer({ customer: REED, customFieldList: carFields });
+      const allowed = { job: titles().includes("Job"), links: callLinks().length };
+      await openDrawer({ customer: null, customFieldList: [] });
+      const refused = { job: titles().includes("Job"), links: callLinks().length };
+
+      expect(allowed).toEqual({ job: true, links: 1 });
+      expect(refused).toEqual({ job: false, links: 0 });
+      expect(words(dialog() as HTMLElement)).toContain("No access to customer details");
+    });
+  });
 });
 
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255: banner and Resend, timeline
@@ -938,6 +1028,7 @@ describe("jobs page job drawer extras (B255)", () => {
             },
           ],
           openOffers: threeOffers,
+          customFieldList: [],
           ...parts,
         },
       },
@@ -957,6 +1048,7 @@ describe("jobs page job drawer extras (B255)", () => {
           overlapMinutes: 0,
           freeFrom: null,
           freeUntil: null,
+          jobsThatDay: 0,
           clashes: [],
         },
         {
@@ -966,6 +1058,7 @@ describe("jobs page job drawer extras (B255)", () => {
           overlapMinutes: 30,
           freeFrom: null,
           freeUntil: null,
+          jobsThatDay: 0,
           clashes: [{ jobId: OUTLET, start: "2026-12-15T22:30:00.000Z", minutes: 60 }],
         },
       ],
@@ -1314,6 +1407,7 @@ describe("jobs page cancel reason (B227)", () => {
           { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-15T17:49:00.000Z" },
         ],
         openOffers: [],
+        customFieldList: [],
       },
     },
   });
@@ -1836,6 +1930,7 @@ describe("jobs page Resend to (B297)", () => {
           { techId: DANI, techName: "Dani", sentAt: "2026-12-15T17:48:00.000Z" },
           { techId: MIKE, techName: "Mike", sentAt: "2026-12-15T17:50:00.000Z" },
         ],
+        customFieldList: [],
       },
     },
   });
@@ -1846,6 +1941,7 @@ describe("jobs page Resend to (B297)", () => {
     overlapMinutes: 0,
     freeFrom: null,
     freeUntil: null,
+    jobsThatDay: 0,
     clashes: [],
     ...parts,
   });

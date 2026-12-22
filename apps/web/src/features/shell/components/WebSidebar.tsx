@@ -1,5 +1,5 @@
 import type { BusinessActions } from "@jovi/shared";
-import { Button, Logo, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
+import { Button, Logo, Menu, NavItem, Sidebar, SidebarCard } from "@jovi/ui/web";
 import type { AnchorHTMLAttributes } from "react";
 import { t } from "../../../i18n";
 import { AppLink } from "../../ui";
@@ -22,18 +22,25 @@ export function WebSidebar({
   businesses,
   collapsed,
   onToggle,
+  inSheet = false,
+  onItemPicked,
+  onLogOut,
   sections = NAV_SECTIONS,
 }: {
   pathname: string;
   businesses: BusinessActions;
   collapsed: boolean;
   onToggle: () => void;
+  /** In the phone's sheet (B415): the button closes the menu, it does not collapse it. */
+  inSheet?: boolean;
+  onItemPicked?: () => void;
+  /** Without it the account menu is left out. */
+  onLogOut?: () => void;
   sections?: readonly NavSection[];
 }) {
   const active = activeSection(pathname, sections);
   const shown = visibleSections(businesses, sections);
   const business = useBusinessCard(businesses);
-  const user = useUserFooter();
   const item = (section: NavSection) => (
     <NavItem
       key={section.key}
@@ -42,7 +49,7 @@ export function WebSidebar({
       href={section.path}
       active={section.key === active}
       collapsed={collapsed}
-      render={<NavLink />}
+      render={<NavLink onClick={onItemPicked} />}
     />
   );
   return (
@@ -51,7 +58,7 @@ export function WebSidebar({
       collapsed={collapsed}
       top={
         <>
-          <ShellTop collapsed={collapsed} onToggle={onToggle} />
+          <ShellTop collapsed={collapsed} onToggle={onToggle} inSheet={inSheet} />
           {business ? (
             <SidebarCard
               name={business.name}
@@ -65,9 +72,7 @@ export function WebSidebar({
       bottom={
         <>
           {shown.filter((section) => section.place === "bottom").map(item)}
-          {user ? (
-            <SidebarCard name={user.name} detail={user.detail} collapsed={collapsed} />
-          ) : null}
+          <UserFooter collapsed={collapsed} onLogOut={onLogOut} />
         </>
       }
     >
@@ -76,9 +81,57 @@ export function WebSidebar({
   );
 }
 
+/**
+ * The person and their account menu (B393). The menu keeps its place in the tree whether the
+ * person shows or not, so a login that lands late never closes it.
+ */
+function UserFooter({ collapsed, onLogOut }: { collapsed: boolean; onLogOut?: () => void }) {
+  const user = useUserFooter();
+  if (!user && !onLogOut) return null;
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: collapsed ? "column" : "row",
+        alignItems: "center",
+        justifyContent: collapsed ? "center" : "flex-end",
+        gap: "var(--space-sm)",
+      }}
+    >
+      {user ? (
+        <div style={{ flex: collapsed ? "none" : 1, minInlineSize: 0 }}>
+          <SidebarCard name={user.name} detail={user.detail} collapsed={collapsed} />
+        </div>
+      ) : null}
+      {onLogOut ? (
+        <Menu
+          label={t("nav.account")}
+          items={[{ label: t("usePhoneApp.logOut"), onSelect: onLogOut }]}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /** The logo and the collapse button by it (icon only); collapsed, the button sits under it. */
-function ShellTop({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const toggle = (
+function ShellTop({
+  collapsed,
+  onToggle,
+  inSheet,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  inSheet: boolean;
+}) {
+  const toggle = inSheet ? (
+    <Button
+      variant="tertiary"
+      size="sm"
+      icon="x"
+      aria-label={t("nav.closeMenu")}
+      onClick={onToggle}
+    />
+  ) : (
     <Button
       variant="tertiary"
       size="sm"

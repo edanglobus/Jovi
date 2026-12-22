@@ -1,5 +1,6 @@
 // `/money`: who owes whom now, each tech's open lines, Close week and the settlement history
 // (design reports-and-payroll Balances and settlements). The API decides every number.
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { personName, t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { BalancesTable } from "../components/BalancesTable";
@@ -11,6 +12,7 @@ import { SettlementHistory } from "../components/SettlementHistory";
 import { SettleUpMenu } from "../components/SettleUpMenu";
 import { TechDrawer } from "../components/TechDrawer";
 import { type MoneyView, useMoney } from "../hooks/use-money";
+import { moneySearch } from "../url";
 
 /** The offline or "Couldn't refresh" banner above held balances; nothing otherwise. */
 function StateBanner({ view }: { view: MoneyView }) {
@@ -137,7 +139,21 @@ export function MoneyPanel({ view }: { view: MoneyView }) {
   );
 }
 
-/** `/money`: balances, open lines, Close week and old settlements (F5, F12). */
-export function MoneyPage() {
+/** Under the router: the URL may open a drawer (B346), read again here as a test route has no
+ * validateSearch. */
+function RoutedMoney() {
+  const search = moneySearch(useSearch({ strict: false }) as Record<string, unknown>);
+  const navigate = useNavigate();
+  const onDrop = () => void navigate({ to: "/money", search: {}, replace: true });
+  return <MoneyPanel view={useMoney({ search, onDrop })} />;
+}
+
+function PlainMoney() {
   return <MoneyPanel view={useMoney()} />;
+}
+
+/** `/money`: balances, open lines, Close week and old settlements (F5, F12). Outside a router
+ * (page tests) there is no URL. */
+export function MoneyPage() {
+  return useRouter({ warn: false }) ? <RoutedMoney /> : <PlainMoney />;
 }

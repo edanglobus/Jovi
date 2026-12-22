@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-22 [tooling] Biome also reads the folders around the file it lints, so a test that makes and
+  removes files inside the repo breaks another Biome run at the same time ("No such file or
+  directory") -> lint made-up files with `scripts/lint/lint-in-copy.mjs`, never in the repo
 - 2026-12-14 [auth] GoTrue phone OTP has no try cap per code: 12 wrong codes, then the right one
   still logs in. Wrong tries go app to Supabase, so the API can only count them if it owns the
   code. A Send SMS hook that refuses leaves no stored code, but refused calls still spend the
@@ -920,6 +923,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [mobile] (#646) a notifications test importing `auth/sign-out.ts` passed vitest but failed `pnpm boundaries` -> run `pnpm boundaries` on red tests too
 - 2026-12-22 [deps] (#646) `pnpm install` drops `libc:` lines from the lockfile because npm's short metadata has none -> restore pre-develop's lockfile and run `pnpm install --no-frozen-lockfile --config.minimum-release-age=1`
 - 2026-12-22 [agents] (#646, #648) `pnpm verify` timed out in one clone while another ran a load test -> never pair a load test with a verify; `TURBO_CONCURRENCY=1` helps
+- 2026-12-22 [db] (#654) `select ... for share/update` on a row that does not exist locks nothing, so a "read, then insert if missing" pair still races -> insert `on conflict do nothing` first, then read with the lock and check the state after that read
+- 2026-12-22 [db-tests] (#654) with no row to hold, a race gate can hold a row the first call touches after its insert (`inOrderAtRow`); use `for no key update` when a foreign key check must still get through
+- 2026-12-22 [api] (#653) a cursor time that passes zod's ISO check can still break Postgres (year 0000, offset +23:59) and answer 500 -> use `cursorTime` from `platform/cursor.ts` in every cursor shape
+- 2026-12-22 [testing] (#655) a route db test that opened a pool per person ran out of connections after about 40 tests (slow 500s in the setup of the last tests; one shared pool fixed it, the Postgres error itself was not read) -> share one `openDb` pool per file; open a second one only to test two calls at once
+- 2026-12-22 [database] (#655) a frozen-row trigger that lists the frozen columns misses a column added later -> compare `to_jsonb(new) - may_change` with the old row, so a new column is frozen by default (`documents.keep_invoice_frozen`)
 - 2026-12-22 [infra] a manifest read before and after a dump fails on a live database (someone always writes) -> hold one snapshot (`pg_export_snapshot`) and read dump and manifest from it
 - 2026-12-22 [infra] code that lists our schemas from migration files goes stale in an image built earlier, and a new schema would silently miss its backup -> read the list from the database and leave out the Supabase ones
 - 2026-12-22 [infra] GCS keeps deleted objects 7 more days (soft delete) -> count it in every "at most N days" promise
@@ -937,3 +945,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [db] `platform.re_erase` keeps unused invites, texts of members who left and append-only reasons -> to empty a copy of all personal data also walk `audit.columns` where personal
 - 2026-12-22 [web] (#671) moving New job into the toolbar (#640) hid it behind the open side menu at 390 px, and no test or picture showed it -> look at a moved button at a narrow width too
 - 2026-12-22 [web] (#671) without Docker the web app still runs in a real browser -> run Vite, and use Playwright routes for `/config.json` and `/v1/*` plus a made-up Supabase session in `sessionStorage` (`sb-localhost-auth-token`)
+- 2026-12-22 [testing] (#666) red tests in `application/` imported the in-memory stores from `adapters/`; `pnpm boundaries` refused them only at the green commit -> run `pnpm boundaries` in the red step, and hand-write small fakes of the ports there
+- 2026-12-22 [database] (#666) a new check in front of an old definer function closes nothing while `jovi_api` can still run the old one -> revoke it in the same migration, and say in the PR what the running version does meanwhile
+- 2026-12-22 [database] (#673) `jobs.dispatch_view` locks the job row (`for update`), so it can't be used in a `stable` function or a list -> reads use the door `jobs.offer_job`
+- 2026-12-22 [testing] (#673) `record-checks.test.ts` reads `mountRoute` calls as text, so a one-line arrow handler looks unmounted -> write the handler with a `{ }` body
+- 2026-12-22 [database] (#674) a replay of a rule that reads other rows ("last business") wiped a login the live system kept -> run it in time order and read those rows as they were at the listed time; the live erase reads today's state (`infinity`), as `now()` is the start of the transaction
+- 2026-12-22 [database] (#679) calling `ledger.balances` from the home read cost 500 ms at 100k jobs -> a read on every home load gets one grouped query, and an EXPLAIN at 100k jobs before the review
+- 2026-12-22 [specs] (#665) a spec said "approved by Edan" where the source said "the coordinator's go ahead" -> copy the approval line from the source's `tasks.md`, never from the brief
+- 2026-12-22 [web] (#694) the shell was only checked at desktop widths, and Edan found it squeezed on an iPhone; one 420 px drawer also ran off the screen because the page behind it was wider -> open a new page at 390 px and check `document.documentElement.scrollWidth` equals the window's width

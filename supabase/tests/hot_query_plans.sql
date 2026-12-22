@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(9);
+select plan(10);
 
 create schema hot_test;
 
@@ -72,6 +72,11 @@ insert into ledger.entries (business_id, tech_id, job_id, kind, cents, created_a
          n * 100, now() - (n || ' days')::interval
     from seed_people p, generate_series(1, 100) n;
 
+-- B375: the older four in five are settled, for the read of ledger.open_balances.
+insert into ledger.settlement_entries (business_id, settlement_id, entry_id)
+  select e.business_id, md5('settlement ' || e.tech_id)::uuid, e.id
+    from ledger.entries e where e.cents > 2000;
+
 insert into messaging.notifications (business_id, user_id, category, job_id, created_at)
   select p.business_id, p.tech_id, 'job_changed', md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid,
          now() - (n || ' hours')::interval
@@ -137,6 +142,7 @@ end
 $$;
 analyze jobs.jobs;
 analyze ledger.entries;
+analyze ledger.settlement_entries;
 analyze messaging.notifications;
 analyze ledger.fix_requests;
 analyze messaging.push_tokens;
@@ -170,6 +176,22 @@ select is(
   '{entries_business_tech}'::text[],
   'Given seeded ledger entries, when the tech balance query is planned, then it reads `ledger.entries` through an index, with no Seq Scan'
 );
+
+-- B375: the body of ledger.open_balances, read on every load of the owner's home. It reads every
+-- entry of one business, so any index led by business_id serves it the same: the check names their
+-- shared start, not one of them.
+select ok(
+  hot_test.reads(q, 'ledger', 'entries')::text ~ '^{entries_business_[a-z_]+}$'
+  and hot_test.reads(q, 'ledger', 'settlement_entries')::text ~ '^{settlement_entries_business_[a-z_]+}$',
+  'Given seeded entries, most of them settled, when the read of `ledger.open_balances` is planned, then it reads both ledger tables only through an index led by `business_id`, with no Seq Scan'
+) from (select format(
+    $q$select e.tech_id, sum(e.cents)::bigint, count(distinct e.job_id)::integer
+         from ledger.entries e
+        where e.business_id = %1$L
+          and not exists (select 1 from ledger.settlement_entries se
+                           where se.business_id = %1$L and se.entry_id = e.id)
+        group by e.tech_id
+       having sum(e.cents) <> 0$q$, md5('business 7')::uuid)) x(q);
 
 select is(
   hot_test.reads(format(

@@ -1,4 +1,4 @@
-import type { JobDetail, JobListItem, JobStatus } from "@jovi/shared";
+import { callUrl, type JobDetail, type JobListItem, type JobStatus } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import {
@@ -9,13 +9,14 @@ import {
   ErrorState,
   LoadingState,
   muted,
+  phoneText,
   StatusPill,
   text,
   useNow,
 } from "../../ui";
 import { chooseTechShown } from "../assign";
 import { cancelLine, cancelShown } from "../cancel";
-import { contactLine, timelineLines } from "../detail";
+import { customFieldText, timelineLines } from "../detail";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
@@ -31,7 +32,7 @@ import { CancelDialog } from "./CancelDialog";
 import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
 import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
-import { card, cardTitle, line } from "./cards";
+import { card, cardTitle, line, pairLine } from "./cards";
 import { EditJobDrawer } from "./EditJob";
 import { UrgentMark } from "./JobsTable";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
@@ -64,7 +65,7 @@ function Payment({ job, timeZone }: { job: JobListItem; timeZone: string }) {
   );
 }
 
-/** Customer card: name · phone, address and notes, or no access without customer.view. Open
+/** Customer card: name · phone (a call link), address and notes, or no access without customer.view. Open
  * goes to the customer's drawer on the customers page (B255). */
 function CustomerCard({ customer }: { customer: JobDetail["customer"] }) {
   return (
@@ -82,13 +83,36 @@ function CustomerCard({ customer }: { customer: JobDetail["customer"] }) {
       </div>
       {customer ? (
         <>
-          <p style={{ ...line, ...text("body") }}>{contactLine(customer)}</p>
+          <p style={{ ...line, ...text("body") }}>
+            {customer.name ? t("jobs.detail.contactName", { name: customer.name }) : null}
+            <a href={callUrl(customer.phone)} style={{ color: "var(--color-accent)" }}>
+              {phoneText(customer.phone)}
+            </a>
+          </p>
           <p style={{ ...line, ...text("body") }}>{customer.address}</p>
           {customer.notes ? <p style={{ ...line, ...muted }}>{customer.notes}</p> : null}
         </>
       ) : (
         <p style={{ ...line, ...muted }}>{t("jobs.detail.noAccess")}</p>
       )}
+    </section>
+  );
+}
+
+/** Job card: the filled custom fields in the API's order; none when the list is empty (B370). */
+function JobFieldsCard({ fields }: { fields: JobDetail["customFieldList"] }) {
+  if (fields.length === 0) return null;
+  return (
+    <section style={card}>
+      <h3 style={cardTitle}>{t("jobs.edit.job")}</h3>
+      {fields.map((field) => (
+        <p key={field.key} style={pairLine}>
+          <span style={{ ...muted, flexShrink: 0, maxWidth: "50%" }}>{field.label}</span>{" "}
+          <span style={{ textAlign: "end", overflowWrap: "anywhere" }}>
+            {customFieldText(field.value)}
+          </span>
+        </p>
+      ))}
     </section>
   );
 }
@@ -152,7 +176,7 @@ function OfferBannerCard({
   );
 }
 
-/** The row's customer part while the detail loads or failed, then the detail's two cards. */
+/** The row's customer part while the detail loads or failed, then the detail's cards. */
 function Detail({
   job,
   detail,
@@ -166,6 +190,7 @@ function Detail({
     return (
       <>
         <CustomerCard customer={detail.job.customer} />
+        <JobFieldsCard fields={detail.job.customFieldList} />
         <TimelineCard job={detail.job} timeZone={timeZone} />
       </>
     );

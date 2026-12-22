@@ -36,6 +36,7 @@ const NAMES = [
   "undo",
   "more",
   "briefcase",
+  "menu",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */
@@ -57,7 +58,7 @@ const DOORS = [
 ];
 
 describe("icon name map", () => {
-  it("Given the name map, then it has exactly the 26 names, each with a Lucide file in both lucide-react and lucide-react-native", () => {
+  it("Given the name map, then it has exactly the 27 names, each with a Lucide file in both lucide-react and lucide-react-native", () => {
     expect(Object.keys(ICONS).sort()).toEqual([...NAMES].sort());
     for (const name of Object.keys(ICONS) as IconName[]) {
       for (const { pkg } of DOORS) {
@@ -105,7 +106,7 @@ describe("icons are tree-shaken", () => {
     }
   });
 
-  it("Given the web door's Icon built by Vite, then the output holds exactly the 26 mapped Lucide icons and no other", async () => {
+  it("Given the web door's Icon built by Vite, then the output holds exactly the 27 mapped Lucide icons and no other", async () => {
     const out = await build({
       configFile: false,
       logLevel: "silent",

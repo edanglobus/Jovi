@@ -79,6 +79,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 
 - Query `?limit=` (1-100, default 25) and `?cursor=` (`pageQuerySchema`), answer
   `{ items, nextCursor }` (`pageOf(item)`), `nextCursor: null` on the last page. No page numbers
+- A list that is always a handful (open offers) may answer without a cursor when `shape.md` says why
 - Filters are plain query fields (`?status=open&techId=`). A list filter is one comma-separated value
   (`?status=open,closed`), never a repeated key (only the first is read); sort with `?sort=createdAt` / `-createdAt`
 - A search whose text can be personal (phone, name) is `POST /v1/<things>/search` with the
@@ -94,7 +95,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
   throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16).
   When the answer holds details the caller may lose the right to see, read the row again as the
-  caller on a repeat instead of the stored answer (`invoices.repo.ts`, B335)
+  caller on a repeat instead of the stored answer (`invoices.repo.ts`, B335): a repeat may then
+  answer newer data, or 404 once the access is gone
 
 ## Caching (B179)
 

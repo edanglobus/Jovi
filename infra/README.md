@@ -139,6 +139,16 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    - Secret `SUPABASE_ACCESS_TOKEN` in **each environment** (not the repo), and the repo secret
      `SUPABASE_ACCESS_TOKEN_DEV` for PR plans. A Supabase token reaches every project in its
      account, so keep dev in a separate Supabase account or org and use its token there
+   - Supabase spend cap (organization > Billing > Cost Control), **Edan chooses before going live**:
+
+     | Cap | Over the quota (Pro: 250 GB of egress a month)                 | Risk                             |
+     | --- | -------------------------------------------------------------- | -------------------------------- |
+     | On  | Supabase **blocks** more until the next month, for the app too | Outage for every business        |
+     | Off | Billed, $0.09 a GB of egress                                   | A surprise bill, e.g. from a bug |
+
+     Backups are the biggest user of that quota. Either way the daily backup logs a warning from 50 GB in
+     30 days, and the alert on it (B403) must work before the pilot. The cap never covers compute or
+     point-in-time recovery
 4. **Secret values** after the first apply, for example:
 
    ```bash
@@ -211,21 +221,34 @@ while the hook is off.
 Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs in
 `modules/backup/jobs.tf`, code in `scripts/backup`:
 
-| Job (Cloud Run)  | When (UTC)       | Folder and how long it is kept                                     |
-| ---------------- | ---------------- | ------------------------------------------------------------------ |
-| `backup-hourly`  | :07 every hour   | `hourly/` 30 days                                                  |
-| `backup-daily`   | 03:22            | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
-| `backup-release` | before a release | `release/` 80 days                                                 |
-| `backup-files`   | 04:37            | `files/<yyyy-mm>/` 80 days: photos, receipts, logos                |
-| `backup-code`    | Sunday 05:52     | `code/` 180 days, dev's bucket only                                |
+| Job (Cloud Run)   | When (UTC)         | Folder and how long it is kept                                     |
+| ----------------- | ------------------ | ------------------------------------------------------------------ |
+| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; prod only                                     |
+| `backup-daily`    | 03:22              | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
+| `backup-release`  | before a release   | `release/` 80 days                                                 |
+| `backup-files`    | 04:37              | `files/`: photos, receipts, logos, until 75 days after the mark    |
+| `backup-marks`    | 07:07              | marks the copies on the list in `marks/` (30 days)                 |
+| `backup-code`     | Sunday 05:52       | `code/` 180 days, dev's bucket only                                |
 
 - `daily` and `release` are restored and checked inside the job before they are stored
-- The jobs can add objects and list names, nothing else. Only project owners and dev's restore test
+- **Cost** grows with what is downloaded from Supabase: each database backup is the whole database.
+  Supabase Pro includes 250 GB a month. Each daily backup logs what the last 30 days downloaded, as a
+  warning from 50 GB. The real number: the organization's Usage page (egress, "Shared Pooler"). At
+  100 GB a month or 20 businesses, whichever comes first, move to point-in-time recovery
+  (B406). How often: `backup.database_schedule` in `envs/<env>.tfvars`
+- Photos have one copy per version, in cold storage. `backup-files` lists the copies whose file is
+  gone, `backup-marks` marks them, and the bucket deletes a copy 75 days after its mark
+- `backup-files` fails with "files are gone, none marked": very many files left Storage in one night.
+  Look there first. If it is right, run it once by hand with `--update-env-vars=MANY_GONE_OK=yes`, then
+  run `backup-marks`
+- A job can add objects to its own folders and list names. `backup-marks` can't add: it reads its list
+  and photo copies, and marks them.
+  Only project owners and dev's restore test
   can read a backup (`google_storage_bucket_iam_policy`; don't add rights by hand, the next apply
   removes them). Nothing can be deleted for 30 days; until
   the retention is locked (prod, Edan's call, cannot be undone) an admin could still lift that
 - Customer data leaves within 90 days: 80, 7 of Google's soft delete, and a late clean-up. Don't raise
-  `daily`, `release` or `files`
+  `daily`, `release` or `keep_gone_files_days`
 - The image: after changing a file it copies, run `node scripts/backup/image.mjs --write`. A test
   fails when `envs/*.tfvars` has another tag. `deploy.yml` builds it, the Infra apply waits for it
 - `backup-code` clones without a login: once the repo is private it fails until it gets a read-only
@@ -248,26 +271,43 @@ again`) and the check's `erased` line proves they hold no personal data.
 ## Restore runbook
 
 For any real restore (Supabase dashboard or a `pg_dump` file, B230, B357). A backup holds
-customers erased, members erased (B232) and accounts deleted (B323) after it was taken; the lists
-inside the backup (`platform.erased_customers`, `identity.erased_members`,
-`identity.deleted_accounts`, ids and times only) are as old as the backup. So:
+customers erased, members erased (B232), accounts deleted (B323) and businesses closed with their
+sole owner's account (B386) after it was taken; the lists inside the backup
+(`platform.erased_customers`, `identity.erased_members`, `identity.deleted_accounts`,
+`identity.closed_businesses`, ids and times only) are as old as the backup. So:
 
 1. Before any restore, export the newest lists folder: from the database being replaced if it
    still answers, else from the newest backup. `scripts/restore/erased.sh export <dir>` writes
-   `erased_customers.csv`, `erased_members.csv` and `deleted_accounts.csv` (read-only session,
-   PG* env or `DATABASE_URL`)
+   `erased_customers.csv`, `erased_members.csv`, `deleted_accounts.csv` and `closed_businesses.csv`
+   (read-only session, PG* env or `DATABASE_URL`)
 2. Restore into a new project or database, never over the live one. A bucket backup: download it with
    your own login (`gcloud storage cp gs://<project>-backups/daily/<file> .`) and unpack it:
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
    Postgres copy to look at or to take lost rows from. The steps for a whole new Supabase project are
-   not practiced yet (B404). Files: `files/<yyyy-mm>/<bucket>/<path>@<changed at>`, put back
-   without the `@...`
-3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
-   database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
+   not practiced yet (B404). Files: `files/<bucket>/<path>@<changed at>`, put back without the
+   `@...`. Only copies without a custom time: the others were deleted or replaced. If Storage itself
+   lost files, look first at when the marks were made
+3. First run the pending migrations on the copy (`supabase db push`): a backup from before B386 has
+   no `identity.closed_businesses`, so apply fails. A lists folder from before B386 has no
+   `closed_businesses.csv`: make it by hand with only the line `business_id,closed_at` (the migration
+   fills in older closes). Then apply the lists, erase and close again:
+   `scripts/restore/erased.sh apply <db name> <dir>` (as the database owner; prints
+   `re-erase: <n> erased again` and writes the count of each kind to `<dir>/re_erase_count`). It
+   closes every listed business. One reopened by hand must come off the list: when you reopen it,
+   and in the copy and `closed_businesses.csv` before apply. As the database owner (the list is
+   append-only):
+   `begin; alter table identity.closed_businesses disable trigger refuse_update_delete;
+   delete from identity.closed_businesses where business_id = '<id>';
+   alter table identity.closed_businesses enable trigger refuse_update_delete; commit;`
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
-   `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next to
-   `manifest.json` (without it, a table with fewer rows than the manifest fails); its `erased` line must be ok
+   `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
+   to `manifest.json` (without a member or account in it, a table with fewer rows than the
+   manifest fails); its `erased` line must be ok. New tables from the migrations of step 3 are not in
+   the manifest: only those may fail
 5. Only then switch over the API and app to the restored database
+
+Once after B386 is deployed, run `select identity.backfill_closed_businesses()` as the database
+owner: a delete in flight during the migration can miss its backfill. Safe to run again.
 
 ## Leaving Supabase (exit plan)
 

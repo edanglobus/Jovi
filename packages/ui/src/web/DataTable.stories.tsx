@@ -1,16 +1,22 @@
-// Web DataTable: the v4 Jobs table (design/v4/screens-ledger.png, Figma 303:1709) and its empty look.
+// Web DataTable: rows in pages and the empty look (Figma 303:1709), then the picked v4 Jobs table
+// with groups (design/v4/jobs-table*.png, Figma 327:2679, 327:3255, 327:3868).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Badge, type BadgeTone } from "./Badge";
 import { Button } from "./Button";
-import { DataTable, type DataTableColumn } from "./DataTable";
+import { DataTable } from "./DataTable";
+import { DataTableText, type DataTableTextProps } from "./DataTableText";
+import type { DataTableColumn, DataTableGroup, DataTableTotals } from "./data-table-types";
 import { EmptyState } from "./EmptyState";
 import { Menu } from "./Menu";
+
+const FIGMA = "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=";
 
 const meta: Meta = {
   title: "Web/DataTable",
   parameters: {
-    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=303-1709",
+    design: `${FIGMA}303-1709`,
   },
 };
 export default meta;
@@ -256,6 +262,262 @@ export const Empty: StoryObj = {
           </EmptyState>
         }
       />
+    </div>
+  ),
+};
+
+type GroupedJob = {
+  id: string;
+  customer: string;
+  work: string;
+  when: DataTableTextProps;
+  /** Under 900 px: the time and the day on one line. */
+  shortWhen: string;
+  late?: boolean;
+  tech?: string;
+  status: string;
+  tone: BadgeTone;
+  amount: DataTableTextProps;
+  action?: string;
+};
+
+const paid = (top: string): DataTableTextProps => ({ top, bottom: "Paid" });
+const quote = (top: string): DataTableTextProps => ({ top, bottom: "Quote" });
+
+const GROUPS: DataTableGroup<GroupedJob>[] = [
+  {
+    id: "needs-you",
+    title: "Needs you",
+    total: "3 jobs · $565.00",
+    rows: [
+      {
+        id: "1039",
+        customer: "Kevin Brooks",
+        work: "Car key · 88 Elm St",
+        when: { top: "3:00 PM", bottom: "Today, in 50 min" },
+        shortWhen: "3:00 PM · in 50 min",
+        status: "Needs a tech",
+        tone: "warning",
+        amount: quote("$150.00"),
+        action: "Assign tech",
+      },
+      {
+        id: "1040",
+        customer: "Linda Park",
+        work: "Smart lock install · 410 Lake Ave",
+        when: { top: "1:30 PM", bottom: "Today, 40 min late", tone: "error" },
+        shortWhen: "1:30 PM · 40 min late",
+        late: true,
+        tech: "Carlos Mendez",
+        status: "On the way",
+        tone: "info",
+        amount: quote("$320.00"),
+        action: "Call Carlos",
+      },
+      {
+        id: "1036",
+        customer: "Grace Kim",
+        work: "Lock change · 7 Cedar Ct",
+        when: { top: "2:00 PM", bottom: "Sat, Dec 19" },
+        shortWhen: "2:00 PM · Sat, Dec 19",
+        tech: "Carlos Mendez",
+        status: "Done",
+        tone: "success",
+        amount: { top: "$95.00", bottom: "Unpaid", tone: "warning" },
+        action: "Mark paid",
+      },
+    ],
+  },
+  {
+    id: "today",
+    title: "Rest of today",
+    total: "3 jobs · $555.00",
+    rows: [
+      {
+        id: "1041",
+        customer: "James Carter",
+        work: "Rekey, 4 locks · 23 Pine Rd",
+        when: { top: "9:00 AM", bottom: "Today" },
+        shortWhen: "9:00 AM",
+        tech: "Mike Tan",
+        status: "Done",
+        tone: "success",
+        amount: paid("$240.00"),
+      },
+      {
+        id: "1042",
+        customer: "Sarah Miller",
+        work: "Lockout · 12 Oak St",
+        when: { top: "10:30 AM", bottom: "Today" },
+        shortWhen: "10:30 AM",
+        tech: "Dani Reyes",
+        status: "Done",
+        tone: "success",
+        amount: paid("$185.00"),
+      },
+      {
+        id: "1043",
+        customer: "Omar Haddad",
+        work: "Rekey, 2 locks · 5 Hill Dr",
+        when: { top: "5:15 PM", bottom: "Today" },
+        shortWhen: "5:15 PM",
+        tech: "Dani Reyes",
+        status: "Accepted",
+        tone: "neutral",
+        amount: quote("$130.00"),
+      },
+    ],
+  },
+  {
+    id: "yesterday",
+    title: "Yesterday",
+    total: "2 jobs · $410.00",
+    rows: [
+      {
+        id: "1037",
+        customer: "Tom Becker",
+        work: "Door repair · 61 Main St",
+        when: { top: "11:00 AM", bottom: "Mon, Dec 21" },
+        shortWhen: "11:00 AM · Mon, Dec 21",
+        tech: "Mike Tan",
+        status: "Canceled",
+        tone: "error",
+        amount: { top: "No charge", muted: true },
+      },
+      {
+        id: "1038",
+        customer: "Ana Lopez",
+        work: "Safe opening · 9 River Ln",
+        when: { top: "4:15 PM", bottom: "Mon, Dec 21" },
+        shortWhen: "4:15 PM · Mon, Dec 21",
+        tech: "Dani Reyes",
+        status: "Done",
+        tone: "success",
+        amount: paid("$410.00"),
+      },
+    ],
+  },
+];
+
+const TOTALS: DataTableTotals = {
+  items: [
+    { label: "Jobs", value: "8" },
+    { label: "Total", value: "$1,530.00" },
+    { label: "Paid", value: "$835.00", tone: "success" },
+    { label: "Unpaid", value: "$95.00", tone: "warning" },
+    { label: "Still to do", value: "$600.00" },
+  ],
+  short: "8 jobs · $835 paid · $95 unpaid",
+};
+
+/** With a job open beside the list there is less room: only the tech's avatar, no row button. */
+function groupColumns(narrow: boolean): DataTableColumn<GroupedJob>[] {
+  return [
+    {
+      id: "customer",
+      header: "Customer and job",
+      width: narrow ? 204 : 314,
+      cell: (job) => <DataTableText top={job.customer} bottom={job.work} />,
+    },
+    {
+      id: "when",
+      header: "When",
+      width: narrow ? 118 : 144,
+      cell: (job) => <DataTableText {...job.when} />,
+    },
+    {
+      id: "tech",
+      header: "Tech",
+      width: narrow ? 36 : 164,
+      cell: (job) => {
+        if (!job.tech) return <DataTableText top={narrow ? "None" : "No tech yet"} muted />;
+        return (
+          <div className="flex items-center gap-2">
+            <Avatar name={job.tech} size="sm" />
+            {narrow ? null : <span className="text-text-secondary">{job.tech}</span>}
+          </div>
+        );
+      },
+    },
+    {
+      id: "status",
+      header: "Status",
+      width: narrow ? 95 : 120,
+      cell: (job) => <Badge tone={job.tone}>{job.status}</Badge>,
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      align: "end",
+      width: 92,
+      cell: (job) => <DataTableText {...job.amount} />,
+    },
+  ];
+}
+
+function GroupsTable({ startOpenId }: { startOpenId?: string }) {
+  const [openId, setOpenId] = useState(startOpenId);
+  const narrow = startOpenId !== undefined;
+  return (
+    <DataTable
+      label="All jobs"
+      columns={groupColumns(narrow)}
+      groups={GROUPS}
+      rowId={(job) => job.id}
+      totals={TOTALS}
+      rowOpen={{
+        label: (job) => `Open job for ${job.customer}`,
+        onOpen: (job) => setOpenId(job.id),
+        openId,
+      }}
+      {...(!narrow && {
+        rowAction: {
+          columnLabel: "Next step",
+          forRow: (job: GroupedJob) =>
+            job.action
+              ? {
+                  label: job.action,
+                  name: `${job.action}, ${job.customer}`,
+                  onSelect: () => undefined,
+                }
+              : null,
+        },
+      })}
+      card={(job) => ({
+        start: <DataTableText top={job.customer} bottom={job.work} />,
+        end: <DataTableText {...job.amount} />,
+        note: job.late ? <DataTableText top={job.shortWhen} tone="error" /> : job.shortWhen,
+        status: <Badge tone={job.tone}>{job.status}</Badge>,
+      })}
+      footerNote="8 of 8 jobs from the last 7 days"
+      loadMore={{ label: "Show older jobs", onLoad: () => undefined }}
+    />
+  );
+}
+
+export const Groups: StoryObj = {
+  parameters: { design: `${FIGMA}327-2679` },
+  render: () => (
+    <div className="bg-bg-page p-6 font-sans max-[900px]:p-0">
+      <GroupsTable />
+    </div>
+  ),
+};
+
+/** The same story on a 390 px window: `visual/stories.spec.ts` reads the tag. */
+export const GroupsSmallScreen: StoryObj = {
+  ...Groups,
+  tags: ["small-screen"],
+  parameters: { design: `${FIGMA}327-3868` },
+};
+
+export const JobOpen: StoryObj = {
+  parameters: { design: `${FIGMA}327-3255` },
+  render: () => (
+    <div className="bg-bg-page p-6 font-sans">
+      <div className="w-[715px]">
+        <GroupsTable startOpenId="1039" />
+      </div>
     </div>
   ),
 };

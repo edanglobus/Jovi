@@ -214,6 +214,7 @@ export {
   getAvailability,
   getOffer,
   handBackJob,
+  listMyOffers,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,
@@ -475,6 +476,7 @@ export {
   listSavedFilters,
   MAX_CORRECTION_REASON,
   MAX_JOB_TYPES,
+  MAX_NEEDS_YOU,
   MAX_QUOTED_PRICE_CENTS,
   MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
@@ -513,7 +515,13 @@ export {
   setJobTypePercent,
   statusPointSchema,
   suggestAddresses,
+  type TodayItem,
+  type TodayReason,
+  type TodayTech,
   techClashSchema,
+  todayItemSchema,
+  todayReasons,
+  todayTechSchema,
 } from "./contract/jobs";
 export {
   type Balance,
@@ -644,7 +652,7 @@ export {
   permissionKeys,
   readBusinessesClaim,
 } from "./permissions";
-export { type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
 export {
   colors,
   radius,

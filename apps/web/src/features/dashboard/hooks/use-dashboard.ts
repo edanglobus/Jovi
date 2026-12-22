@@ -1,26 +1,26 @@
-// Today's board (and balances, for those who see them all), asked again on each job change
-// (Realtime, B122) and on a poll while the tab is visible: 4 s while the watch is not live, 60 s
-// while live. Leaving the page stops the queries and the watch. While the board is empty, a
-// one-job search on the same poll says whether the business has any job (B286, new owner home).
+// Today's board and the day's schedule, asked again on each job change (Realtime, B122) and on a
+// poll while the tab is visible: 4 s while the watch is not live, 60 s while live. Leaving the page
+// stops the queries and the watch. While the board is empty, a one-job search on the same poll says
+// whether the business has any job (B286, new owner home).
 import { useQuery } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
-import { useOnline, useVisible } from "../../ui";
-import { codeOf, hasAnyJob, readBalances, readBoard } from "../api";
+import { useOnline, useVisible, viewAllBusiness } from "../../ui";
+import { codeOf, hasAnyJob, readBoard, readSchedule } from "../api";
 import {
   canCreateHere,
-  cashView,
   dashboardBusiness,
   dashboardView,
   isNewOwnerHome,
-  seesAllBalances,
+  scheduleView,
 } from "../dashboard";
 import { pollEvery } from "../live";
 import { useLiveBoard } from "./use-live-board";
 
+const failureOf = (error: unknown): string | null => (error ? (codeOf(error) ?? "internal") : null);
+
 export function useDashboard() {
   const businesses = useBusinesses();
   const businessId = dashboardBusiness(businesses);
-  const withBalances = businessId !== null && seesAllBalances(businesses, businessId);
   const visible = useVisible();
   const online = useOnline();
   const status = useLiveBoard(businessId, visible);
@@ -32,35 +32,31 @@ export function useDashboard() {
     refetchInterval: (query) =>
       pollEvery({ visible, status, errorCode: codeOf(query.state.error) }),
     staleTime: 0,
-    // Tech names leave memory once the dashboard is off screen.
+    // Names leave memory once the dashboard is off screen.
     gcTime: 0,
   });
-  const balances = useQuery({
-    queryKey: ["dashboard", "balances", businessId],
-    queryFn: () => readBalances(businessId as string),
-    enabled: withBalances,
+  const day = board.data?.day;
+  // By the board's day, so a new business day asks a new schedule.
+  const schedule = useQuery({
+    queryKey: ["dashboard", "schedule", businessId, day],
+    queryFn: () => readSchedule(businessId as string, day as string),
+    enabled: businessId !== null && day !== undefined,
     refetchInterval: (query) =>
       pollEvery({ visible, status, errorCode: codeOf(query.state.error) }),
     staleTime: 0,
     gcTime: 0,
   });
 
-  const cash = cashView(withBalances, {
-    isPending: balances.isPending,
-    data: balances.data,
-    errorCode: balances.error ? (codeOf(balances.error) ?? "internal") : null,
-  });
   const state = dashboardView({
     businessId,
     board: {
       isPending: board.isPending,
       data: board.data,
-      errorCode: board.error ? (codeOf(board.error) ?? "internal") : null,
+      errorCode: failureOf(board.error),
     },
-    cash,
     online,
   });
-  // A hint only: pending or failed leaves the usual Empty frame, never an error.
+  // A hint only: pending or failed leaves the usual page, never an error.
   const anyJob = useQuery({
     queryKey: ["dashboard", "any-job", businessId],
     queryFn: () => hasAnyJob(businessId as string),
@@ -75,16 +71,30 @@ export function useDashboard() {
     businessId,
     anyJob: anyJob.status === "success" ? anyJob.data : undefined,
   });
-  const retry = () => {
-    void board.refetch();
-    if (withBalances) void balances.refetch();
+  const retrySchedule = () => {
+    if (day !== undefined) void schedule.refetch();
   };
+  const actions = businessId === null ? [] : (businesses[businessId] ?? []);
+  // Money picks its own business; its links help only when that is the one shown here.
+  const money = viewAllBusiness(businesses, "balance.view_all") === businessId ? businessId : null;
   return {
+    businessId,
     board: board.data,
-    balances: cash.show === "ready" ? cash.balances : null,
-    cashFailed: cash.show === "failed",
+    schedule: scheduleView({ data: schedule.data, errorCode: failureOf(schedule.error) }),
     state,
     newOwner,
-    retry,
+    // Display only: the API checks every call.
+    can: {
+      assign: actions.includes("job.assign"),
+      money,
+      settle: actions.includes("settlement.manage"),
+    },
+    retry: () => {
+      void board.refetch();
+      retrySchedule();
+    },
+    retrySchedule,
   };
 }
+
+export type DashboardData = ReturnType<typeof useDashboard>;

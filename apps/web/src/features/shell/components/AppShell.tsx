@@ -4,22 +4,30 @@ import { type ReactNode, useCallback, useState } from "react";
 import { t } from "../../../i18n";
 import { NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
-import { CONTENT_MAX_WIDTH, firstBusinessWith, NewJobOpener } from "../../ui";
-import { toggleCollapsed } from "../nav";
+import { Banner, CONTENT_MAX_WIDTH, firstBusinessWith, NewJobOpener } from "../../ui";
+import { usePhoneWindow } from "../hooks/use-narrow-window";
+import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
+import { PhoneMenu } from "./PhoneMenu";
 import { WebSidebar } from "./WebSidebar";
 
-/** The frame of every owner page (ADR 0016, v4 B344): sidebar, toolbar and the content area. */
+/**
+ * The frame of every owner page (ADR 0016, v4 B344): sidebar, toolbar and the content area. On a
+ * phone the sidebar is behind the toolbar's menu button (B415).
+ */
 export function AppShell({
   pathname,
   businesses,
+  account,
   children,
 }: {
   pathname: string;
   businesses: BusinessActions;
+  /** The account menu's log out (`useLogOut`); without it no menu shows. */
+  account?: { logOut: () => void; failed: boolean };
   children: ReactNode;
 }) {
-  // Open on load, kept in memory only (spec: no design for a saved choice).
-  const [collapsed, setCollapsed] = useState(false);
+  const { collapsed, toggle, itemPicked } = useSidebarCollapsed();
+  const phone = usePhoneWindow();
   // Mounted only while open: its draft lives in the tab, not here.
   const [newJobOpen, setNewJobOpen] = useState(false);
   const openNewJob = useCallback(() => setNewJobOpen(true), []);
@@ -34,14 +42,30 @@ export function AppShell({
         fontFamily: "var(--font-family)",
       }}
     >
-      <WebSidebar
-        pathname={pathname}
-        businesses={businesses}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed(toggleCollapsed)}
-      />
-      <main style={{ flex: 1, minInlineSize: 0, padding: "var(--space-xl)" }}>
+      {phone ? null : (
+        <WebSidebar
+          pathname={pathname}
+          businesses={businesses}
+          collapsed={collapsed}
+          onToggle={toggle}
+          onItemPicked={itemPicked}
+          onLogOut={account?.logOut}
+        />
+      )}
+      <main
+        style={{
+          flex: 1,
+          minInlineSize: 0,
+          padding: phone ? "var(--space-lg)" : "var(--space-xl)",
+        }}
+      >
         <div style={{ maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>
+          {account?.failed ? (
+            // Sticky, so it shows on a scrolled page too.
+            <div style={{ position: "sticky", insetBlockStart: "var(--space-md)", zIndex: 1 }}>
+              <Banner type="error" title={t("logOut.failed")} body={t("logOut.failedBody")} />
+            </div>
+          ) : null}
           {/* The toolbar at the content's top end: New job and the bell (design 303:1709). */}
           <div
             style={{
@@ -52,6 +76,11 @@ export function AppShell({
               marginBlockEnd: "var(--space-md)",
             }}
           >
+            {phone ? (
+              <div style={{ marginInlineEnd: "auto" }}>
+                <PhoneMenu pathname={pathname} businesses={businesses} onLogOut={account?.logOut} />
+              </div>
+            ) : null}
             {canCreate ? (
               <Button size="sm" icon="plus" onClick={openNewJob}>
                 {t("newJob.open")}

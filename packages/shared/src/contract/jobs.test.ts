@@ -592,6 +592,29 @@ describe("getBoard contract", () => {
     expect(notText.success).toBe(false);
   });
 
+  // Spec: agent-os/specs/2026-12-22-1807-today-api (B375)
+  it("given each reason a row needs you, when it is parsed, then it keeps the data of its one button", () => {
+    const rows = getBoard.response.schema.shape.needsYou;
+    const tech = { techId: JOB, techName: "Dani" };
+    const needsYou = [
+      {
+        reason: "late",
+        job: row,
+        lateSince: "2026-12-14T15:00:00.000Z",
+        techPhone: "+15551234567",
+      },
+      { reason: "no_tech", job: row },
+      { reason: "not_closed", job: row, jobs: 2, sinceDay: "2026-12-13", techName: null },
+      { reason: "question", job: row, techName: "Dani", askedAt: "2026-12-14T15:00:00.000Z" },
+      { reason: "balance", ...tech, balanceCents: -31000, jobs: 6, settledAt: null },
+    ];
+
+    const parsed = rows.parse(needsYou);
+
+    expect(parsed).toEqual(needsYou);
+    expect(rows.safeParse([{ reason: "canceled", job: row }]).success).toBe(false);
+  });
+
   it("given a board, when it is parsed, then it keeps the business day, zone and revenue", () => {
     const board = getBoard.response.schema.parse({
       timeZone: "America/New_York",
@@ -600,6 +623,11 @@ describe("getBoard contract", () => {
       today: [],
       closed: [],
       revenueCents: 18000,
+      needsYou: [],
+      needsYouCount: 0,
+      techs: [],
+      totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+      settleUpOn: "2026-12-18",
     });
     expect(board.day).toBe("2026-12-14");
     expect(board.revenueCents).toBe(18000);
@@ -630,7 +658,7 @@ describe("getFreeTechs contract", () => {
     expect(apiRoutes).toContain(getFreeTechs);
   });
 
-  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type", () => {
+  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times, jobs that day and clash job ids and times: no customer, address, phone, money or job type", () => {
     const tech = {
       id: MIKE,
       name: "Mike",
@@ -638,6 +666,7 @@ describe("getFreeTechs contract", () => {
       overlapMinutes: 30,
       freeFrom: null,
       freeUntil: null,
+      jobsThatDay: 2,
       clashes: [
         { jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60, address: "1 Main St" },
       ],

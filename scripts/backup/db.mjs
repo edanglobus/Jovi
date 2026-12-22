@@ -1,4 +1,4 @@
-// Backs up the database: `node scripts/backup/db.mjs hourly|daily|release`.
+// Backs up the database: `node scripts/backup/db.mjs frequent|daily|release`.
 // Source: the PG* env vars (or DATABASE_URL). `daily` and `release` first restore their own archive
 // into the throwaway Postgres in COPY_PGHOST, COPY_PGPORT and COPY_PGUSER and check it: a backup
 // that doesn't restore is never stored. The month's first `daily` also makes the long-term copy, with
@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { downloadNote } from "./download.mjs";
 import { createBucket } from "./gcs.mjs";
 import { databaseName, FULL_KINDS, monthlyName } from "./names.mjs";
 
@@ -122,7 +123,7 @@ function restoreAndCheck(dir, database) {
 }
 
 async function store(bucket, name, archive, note) {
-  await bucket.put(name, archive, "application/gzip");
+  await bucket.put(name, archive, { contentType: "application/gzip" });
   log(`backup: stored ${name} (${Math.ceil(statSync(archive).size / 1024)} kB, ${note})`);
 }
 
@@ -145,10 +146,19 @@ async function storeMonthly({ bucket, work, database, name, source }) {
   await store(bucket, name, archive, "everyone erased, restored and checked");
 }
 
+/** The PG* env still points at the source here, so this is the real database's size. */
+async function logDownload(bucket) {
+  const query = "select pg_database_size(current_database())";
+  const { status, stdout } = spawnSync("psql", ["-qAtX", "-c", query], { encoding: "utf8" });
+  if (status !== 0) throw new Error("could not read the database size");
+  const names = (await Promise.all(FULL_KINDS.map((kind) => bucket.list(`${kind}/`)))).flat();
+  log(downloadNote(Number(stdout), names, new Date()));
+}
+
 export async function backup(kind, { bucket = createBucket(), now = new Date() } = {}) {
   const work = mkdtempSync(join(tmpdir(), "jovi-backup-"));
   const database = `jovi_backup_${process.pid}`;
-  const checked = kind !== "hourly";
+  const checked = kind !== "frequent";
   try {
     const dump = join(work, "dump");
     script("dump", ["bash", "scripts/restore/dump.sh", dump], process.env);
@@ -169,6 +179,12 @@ export async function backup(kind, { bucket = createBucket(), now = new Date() }
     const monthly = monthlyName(now);
     if (kind === "daily" && !(await bucket.list(monthly)).length) {
       await storeMonthly({ bucket, work, database, name: monthly, source: opened });
+    }
+    // Last, and never a reason to fail: the backups are stored.
+    if (kind === "daily") {
+      await logDownload(bucket).catch(() =>
+        log("::warning::backup download: could not be measured"),
+      );
     }
   } finally {
     rmSync(work, { recursive: true, force: true });

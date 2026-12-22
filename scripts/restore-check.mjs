@@ -2,7 +2,8 @@
 // from its source. Prints "ok" or "fail" and the check's name, with names and numbers only:
 // a row value, url or password never reaches the log.
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
-// agent-os/specs/2026-12-22-1601-restore-reerase-people
+// agent-os/specs/2026-12-22-1601-restore-reerase-people,
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -81,10 +82,12 @@ const MAY_GROW = new Set([
   "platform.erased_customers",
   "identity.erased_members",
   "identity.deleted_accounts",
+  "identity.closed_businesses",
   "audit.log",
 ]);
 // A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer,
-// but only when the replay erased someone (its count above 0): any other drop is lost data.
+// but only when the replay erased a member or account (its count above 0). A customer erase or a
+// close deletes no counted row (B398): any other drop is lost data.
 const MAY_SHRINK = new Set([
   "identity.user_logins",
   "identity.email_codes",
@@ -134,7 +137,7 @@ function checkSettlements(copy) {
   );
 }
 
-/** Listed customers, member erases and accounts that still hold personal data: ids and counts only, never a value. */
+/** Listed customers, member erases and accounts that still hold personal data, and listed businesses still open: ids and counts only, never a value. */
 function checkErased(copy) {
   const customers = (copy.erased ?? [])
     .filter((c) => c.personal_columns > 0 || c.unclean_jobs > 0)
@@ -154,13 +157,16 @@ function checkErased(copy) {
       (a) =>
         `account ${a.user_id} has ${a.personal_columns} personal columns, ${a.logins} logins and ${a.live_memberships} live memberships`,
     );
-  return [...customers, ...members, ...accounts];
+  const businesses = (copy.closed_businesses ?? [])
+    .filter((b) => b.still_open)
+    .map((b) => `business ${b.business_id} is still open`);
+  return [...customers, ...members, ...accounts, ...businesses];
 }
 
 /** The ok line of the erased check: how many of each list, zeros included. */
 function erasedCounts(copy) {
   const n = (list) => (list ?? []).length;
-  return `erased: ${n(copy.erased)} customers, ${n(copy.erased_members)} members, ${n(copy.deleted_accounts)} accounts`;
+  return `erased: ${n(copy.erased)} customers, ${n(copy.erased_members)} members, ${n(copy.deleted_accounts)} accounts, ${n(copy.closed_businesses)} businesses`;
 }
 
 /** Keeps the first line of an error and blanks out urls, quoted text and key values. */
@@ -198,21 +204,24 @@ export async function writeManifest({ read, write, log, env = {} }) {
 }
 
 /**
- * How many people `erased.sh apply` erased again, from the `re_erase_count` file it writes next to the
- * manifest. No file or not a number: 0, so no table may hold fewer rows.
+ * How many members and accounts `erased.sh apply` replayed, from the `re_erase_count`
+ * file it writes next to the manifest. Customers and businesses don't count (B398). No file or another form: 0, so
+ * no table may hold fewer rows.
  */
 export function reErasedNextTo(manifestPath) {
   const path = join(dirname(manifestPath), "re_erase_count");
   if (!existsSync(path)) return 0;
-  const text = readFileSync(path, "utf8").trim();
-  return /^\d+$/.test(text) ? Number(text) : 0;
+  const counts = /^customers=\d+ members=(\d+) accounts=(\d+) businesses=\d+$/.exec(
+    readFileSync(path, "utf8").trim(),
+  );
+  return counts ? counts.slice(1).reduce((sum, n) => sum + Number(n), 0) : 0;
 }
 
 /**
  * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
  * `files` are the migration file names, or null for a stored backup (it may be older than the
- * code; its own manifest says what it must hold); `env` only feeds the secrets to hide. `reErased` is how
- * many people the restore erased again (0 when unknown).
+ * code; its own manifest says what it must hold); `env` only feeds the secrets to hide. `reErased`
+ * is how many members and accounts the restore replayed (0 when unknown).
  */
 export async function runCheck({ manifest, files, read, log, env = {}, reErased = 0 }) {
   const secrets = secretsOf(env);
@@ -327,6 +336,9 @@ export async function readDatabase(sql, { settlements = false } = {}) {
     );
     result.deleted_accounts = await json(
       "select coalesce(json_agg(t order by t.user_id), '[]') from (select l.user_id, coalesce((select num_nonnulls(u.name, u.phone, u.username) from identity.users u where u.id = l.user_id), 0) + (select count(*) from auth.users a where a.id = l.user_id and a.phone is not null) as personal_columns, (select count(*) from identity.user_logins g where g.user_id = l.user_id) as logins, (select count(*) from identity.memberships m where m.user_id = l.user_id and m.deleted_at is null) as live_memberships from identity.deleted_accounts l) t",
+    );
+    result.closed_businesses = await json(
+      "select coalesce(json_agg(t order by t.business_id), '[]') from (select l.business_id, exists (select 1 from identity.businesses b where b.id = l.business_id and b.deleted_at is null) as still_open from identity.closed_businesses l) t",
     );
   }
   return result;

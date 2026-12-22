@@ -102,6 +102,7 @@ export function DrawerPanel({
         <footer
           style={{
             display: "flex",
+            flexWrap: "wrap",
             justifyContent: "flex-end",
             gap: "var(--space-sm)",
             padding: "var(--space-lg) var(--space-xl)",

@@ -45,7 +45,7 @@ Sources: backlog B335; product spec F16 (light in V0); roadmap V0 "Release basic
 - [x] Given a draft, when it is sent with paymentMethod cash, then it is paid with paidAt equal to sentAt and paymentMethod cash
 - [x] Given a send, when it commits, then one InvoiceSent outbox row with the business and payload {invoiceId} is written in the same transaction
 - [x] Given a draft with no lines, when it is sent, then it answers 422 no_lines; no customer email answers 422 no_customer_email; no business address answers 422 no_business_address; each time it stays a draft
-- [x] Given a sent invoice, when it is sent again with a new key, then it answers 409 invoice_frozen; with the same Idempotency-Key it answers the first answer and writes no second event
+- [x] Given a sent invoice, when it is sent again with a new key, then it answers 409 invoice_frozen; with the same Idempotency-Key it answers the invoice as it is now and writes no second event
 - [x] Given a create, revise or pay, when it is sent again with the same Idempotency-Key, then it answers the same invoice and saves nothing new
 - [x] Given an Idempotency-Key used for one request, when it comes with another body, then it answers 409 idempotency_key_reused
 - [x] Given a sent invoice, when the business's name or address or the customer's name, email or job address changes, then from, billTo and sentTo stay as they were at the send

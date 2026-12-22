@@ -73,4 +73,13 @@ describe("@jovi/ui/web door", () => {
       expect(story, name).toContain(`title: "Web/${name}"`);
     }
   });
+
+  // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (shape.md, Look).
+  it("Given @jovi/ui/web, then it exports StatStrip, GroupCard, ListRow and ButtonLink, and each has a Web/<Name> story file next to it", () => {
+    for (const name of ["StatStrip", "GroupCard", "ListRow", "ButtonLink"]) {
+      expect(typeof (door as Record<string, unknown>)[name], name).toBe("function");
+      const story = readFileSync(join(here, `${name}.stories.tsx`), "utf8");
+      expect(story, name).toContain(`title: "Web/${name}"`);
+    }
+  });
 });

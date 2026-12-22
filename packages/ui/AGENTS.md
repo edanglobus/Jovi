@@ -9,6 +9,8 @@ from `@jovi/shared`.
   to v4. `src/web/index.ts` is the door; `styles.css` is the one stylesheet the web imports
   (`@jovi/tokens/theme.css`, no preflight, scans only `src/web`). `cn` joins classes and knows
   the v4 text and radius names (a new name in `theme.css` fails `cn.test.ts` until `cn` knows it)
+- No screen breakpoints in the theme (`sm:`, `md:` make no CSS): a card that must fold when narrow is
+  a container (`@container`, `@min-[400px]:px-6`), so the open sidebar counts too (B346)
 - Never import React Native, Expo or the native components here (`pnpm boundaries`), and the
   native side never imports `src/web`
 - shadcn CLI: run it in `packages/ui` (`components.json`: `base-vega`, RTL, Lucide, no CSS
@@ -53,21 +55,34 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                                                                            |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?}[]`, `rows` (memoize), `rowId`, `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `pageSize?` 10, `page?` + `pageCount?` + `onPageChange?` (API pages, from 1), `pageLabel`, `previousLabel`, `nextLabel`, `header?`, `empty?` |
-| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                     |
-| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                                                   |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                                                                                     |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                  |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                                       |
+| Name            | Props                                                                                                                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                    |
+| `Dialog`        | `title`, `description?`, `icon?`, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                    |
+| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                  |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                    |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                 |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                      |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
   box: it scrolls sideways on narrow windows, and the sticky header sticks inside that box, so
   give the card a height (`className="max-h-..."`) when the header must stay in view
-- Memoize `rows` (`useMemo`): a new array each render rebuilds every row. A later `pageSize`
+- `DataTable` shows rows one of three ways, kept apart by types (B372): `rows` + page props
+  (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
+  `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
+  pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`
+- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?}` opens on a click anywhere but a
+  control, and gives each row one real button (seen only as a focus ring). `rowAction`
+  `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}` or `null`
+- Under 900 px of window (not of card) `card(row)` `{start, end?, note?, status?}` replaces the
+  table and `totals.short` replaces `totals.items`. No `card`, or `selection`: the table stays.
+  A story tagged `small-screen` is screenshotted at 390 px
+- Table files: `use-data-table.ts` (TanStack), `DataTableGrid` (table), `DataTableCards`,
+  `DataTableParts` (shared by both), `data-table-types.ts`
+- Memoize `rows` or `groups` (`useMemo`): a new array each render rebuilds every row. A later `pageSize`
   applies at once (only the page index is state)
 - Dialog's card is `max-h-full overflow-y-auto`: on short or zoomed windows it scrolls and the
   footer buttons stay reachable. `useToast().show` is the same function every render
@@ -79,14 +94,20 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria) |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`         |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                   |
-| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                |
-| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                      |
+| Name          | Props                                                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                      |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                         |
+| `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                  |
+| `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                       |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                              |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                        |
+| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                     |
+| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                           |
 
+- `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
+  the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 
 ## Icons (B340)

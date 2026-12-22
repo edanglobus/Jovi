@@ -23,7 +23,8 @@
   email, password hash and codes before any business; same rules, definer functions only), and
   `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
-  of erased customers) and `identity.erased_members` (B232, techs an owner erased): RLS on, no policy, no table grant to any role; only the database owner
+  of erased customers), `identity.erased_members` (B232, techs an owner erased) and
+  `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
@@ -36,7 +37,7 @@
   shows it as `( SELECT fn() AS x)`); arguments with nested parentheses count as unwrapped
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
-  in four adapters, never for tables: Auth admin calls by the session minter; the Storage
+  in four adapters and the nightly file backup (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
   remover (`integrations/storage`, `remove` only) given only to the nightly
   `files.clean_storage` job; the Storage writer (`integrations/storage`, `StorageWriter.put`
   only) given only to the `analytics.export_jobs` queue handler (B173, approved by Edan on #515,

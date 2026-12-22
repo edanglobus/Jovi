@@ -81,6 +81,24 @@ test("web-drawer keys: Escape closes, Tab stays inside, focus returns to the tri
   await expect(trigger).toBeFocused();
 });
 
+test("web-navsheet keys: Escape closes, Tab stays inside, focus returns to the trigger", async ({
+  page,
+}) => {
+  await open(page, "web-navsheet--from-a-trigger");
+  const trigger = page.getByRole("button", { name: "Open menu" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Menu" });
+  await expect(sheet).toBeVisible();
+  for (let i = 0; i < 5; i += 1) {
+    await page.keyboard.press("Tab");
+    await expect(sheet.locator(":focus")).toHaveCount(1);
+  }
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("web-menu keys: Enter opens on the first item, arrows move, Escape closes and returns focus", async ({
   page,
 }) => {
@@ -154,3 +172,88 @@ test("web-button keys: given Tab to a primary button, then it has the 4 px focus
   await expect(button).toHaveCSS("box-shadow", ring);
   await expect(button).toHaveCSS("border-top-color", "rgb(14, 27, 43)"); // text/primary
 });
+
+// The Groups story keeps `openId` in state and names each open button "Open job for <customer>".
+test("web-datatable keys: given Tab to a row's open button, then the row shows the focus ring, and Enter opens it", async ({
+  page,
+}) => {
+  await open(page, "web-datatable--groups");
+  const button = page.getByRole("button", { name: "Open job for Kevin Brooks", exact: true });
+  await expect(button).toHaveCount(1);
+  const row = page.getByRole("row").filter({ has: button });
+  // The ring may sit on the row, the button or a pseudo element, but it goes around the whole row.
+  const ringed = () =>
+    row.evaluate((node) => {
+      const width = node.getBoundingClientRect().width;
+      return [node, ...node.querySelectorAll("*")].some((part) =>
+        [undefined, "::before", "::after"].some((pseudo) => {
+          const style = getComputedStyle(part, pseudo);
+          const wide = pseudo ? Number.parseFloat(style.width) : part.getBoundingClientRect().width;
+          const ring = `${style.boxShadow} ${style.outlineStyle === "none" ? "" : style.outlineColor}`;
+          return ring.includes("rgba(21, 94, 239, 0.2") && wide >= width - 8;
+        }),
+      );
+    });
+  expect(await ringed()).toBe(false);
+
+  for (let i = 0; i < 10; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await button.evaluate((node) => node === document.activeElement)) break;
+  }
+
+  await expect(button).toBeFocused();
+  await expect.poll(ringed).toBe(true);
+  await expect(button).not.toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-current", "true");
+});
+
+test("web-datatable keys: given Shift+Tab in a table that scrolls down, then the focused row is never under the sticky labels", async ({
+  page,
+}) => {
+  await open(page, "web-datatable--groups");
+  const table = page.getByRole("table", { name: "All jobs" });
+  await table.evaluate((node) => {
+    if (node.parentElement) node.parentElement.style.maxHeight = "240px";
+  });
+  const labels = table.locator("thead");
+  const last = page.getByRole("button", { name: "Open job for Ana Lopez", exact: true });
+  const first = page.getByRole("button", { name: "Open job for Kevin Brooks", exact: true });
+  await last.focus();
+
+  for (let i = 0; i < 12; i += 1) {
+    await page.keyboard.press("Shift+Tab");
+    const hidden = await labels.evaluate(
+      (node) =>
+        node.getBoundingClientRect().bottom -
+        (document.activeElement?.getBoundingClientRect().top ?? 0),
+    );
+    expect(hidden, `stop ${i + 1}`).toBeLessThanOrEqual(1);
+    if (await first.evaluate((node) => node === document.activeElement)) break;
+  }
+
+  await expect(first).toBeFocused();
+});
+
+for (const story of ["web-datatable--groups", "web-datatable--groups-small-screen"]) {
+  test(`${story} mouse: given a click on a disabled Button inside a row, then the row does not open`, async ({
+    page,
+  }) => {
+    if (story.endsWith("small-screen")) await page.setViewportSize({ width: 390, height: 720 });
+    await open(page, story);
+    const openButton = page.getByRole("button", { name: "Open job for Kevin Brooks", exact: true });
+    const button = page.getByRole("button", { name: "Assign tech, Kevin Brooks" });
+    await button.evaluate((node: HTMLButtonElement) => {
+      node.disabled = true;
+    });
+
+    const box = await button.boundingBox();
+    if (!box) throw new Error("The button is not on the screen");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(openButton).not.toHaveAttribute("aria-current", "true");
+
+    // The rest of the row still opens it.
+    await page.getByText("Kevin Brooks", { exact: true }).click();
+    await expect(openButton).toHaveAttribute("aria-current", "true");
+  });
+}
