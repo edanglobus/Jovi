@@ -176,6 +176,60 @@ describe("pages and files", () => {
   });
 });
 
+describe("one address", () => {
+  const navigate = { "sec-fetch-mode": "navigate" };
+
+  it("HW19. Given PUBLIC_API_URL on another host, when a browser opens a page on the old host, then it answers 302 to the same path and query on PUBLIC_API_URL, no-store", async () => {
+    const response = await appWith(devEnv).request("http://old.example.run.app/jobs?day=1", {
+      headers: navigate,
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://jovi-api.example.run.app/jobs?day=1");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("HW20. Given the PUBLIC_API_URL host, or no PUBLIC_API_URL, when a browser opens a page, then it answers the page", async () => {
+    const { PUBLIC_API_URL: _, ...noUrl } = devEnv;
+
+    const right = await appWith(devEnv).request("http://jovi-api.example.run.app/jobs", {
+      headers: navigate,
+    });
+    const withPort = await appWith(devEnv).request("http://jovi-api.example.run.app:443/jobs", {
+      headers: navigate,
+    });
+    const unset = await appWith(noUrl).request("http://old.example.run.app/jobs", {
+      headers: navigate,
+    });
+
+    expect(await right.text()).toBe(INDEX);
+    expect(await withPort.text()).toBe(INDEX);
+    expect(await unset.text()).toBe(INDEX);
+  });
+
+  it("HW21. Given the old host, when the API, /config.json or an asset is asked, or a page by something that is not a browser, then nothing redirects", async () => {
+    const app = appWith(devEnv);
+    const old = "http://old.example.run.app";
+
+    expect((await app.request(`${old}/health`, { headers: navigate })).status).toBe(200);
+    expect((await app.request(`${old}/v1/jobs`, { headers: navigate })).status).toBe(401);
+    expect((await app.request(`${old}/config.json`, { headers: navigate })).status).toBe(200);
+    expect((await app.request(`${old}/assets/index-abc123.js`, { headers: navigate })).status).toBe(
+      200,
+    );
+    // The deploy test reads the page on the new version's own url, without browser headers.
+    expect((await app.request(`${old}/`)).status).toBe(200);
+  });
+
+  it("HW22. Given a path that looks like another site (//evil.example), when a browser opens it on the old host, then the redirect stays on PUBLIC_API_URL", async () => {
+    const response = await appWith(devEnv).request("http://old.example.run.app//evil.example/x", {
+      headers: navigate,
+    });
+
+    expect(new URL(response.headers.get("location") ?? "").host).toBe("jovi-api.example.run.app");
+  });
+});
+
 describe("config for the web", () => {
   it('HW10. Given APP_ENV dev, PUBLIC_API_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and WEB_STAY_LOGGED_IN on, when GET /config.json, then it answers no-store JSON with exactly the five keys and stay logged in "on", which the shared app schema accepts', async () => {
     const response = await appWith(devEnv).request("/config.json");

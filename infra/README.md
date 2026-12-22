@@ -195,7 +195,8 @@ values, not new code. Dev uses `dev.servlex.app`; prod waits until the product n
    Behind the orange cloud Google can't make the certificate, and `TRUSTED_PROXY_COUNT` is wrong
 3. Set `custom_domain` and apply: Terraform imports the mapping. The certificate takes about 15 minutes, up to 24 hours
 4. Only when `https://<domain>/health` answers: set `site_url` and `api.public_api_url` to it. From
-   then on the web works only on the new address (one origin); the API still answers on both
+   then on the web works only on the new address (one origin): a browser on the run.app url is sent
+   there. The API still answers on both
 
 Email (dev): Resend sends from `mail.dev.servlex.app` (its MX, SPF and DKIM records are under that name
 in Cloudflare; DMARC is `_dmarc.servlex.app`), so prod's sender keeps its own good name. The key has

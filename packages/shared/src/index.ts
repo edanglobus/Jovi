@@ -653,6 +653,25 @@ export {
   parseApiError,
   type Result,
 } from "./errors";
+export {
+  basisPointsOfText,
+  checkEstimateForm,
+  EMPTY_ESTIMATE_LINE,
+  type EstimateAction,
+  type EstimateForm,
+  type EstimateFormBody,
+  type EstimateFormCheck,
+  type EstimateFormField,
+  type EstimateFormLine,
+  type EstimateFormProblem,
+  type EstimateFormProblems,
+  estimateActions,
+  estimateForm,
+  estimateFormChanged,
+  isBlankEstimateLine,
+  isJobOpen,
+  taxPercentText,
+} from "./estimate-form";
 // Send feedback on both help screens (B328).
 export {
   createFeedbackSteps,
@@ -684,7 +703,7 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom } from "./invite-link";
-export { type Cents, centsSchema, formatMoney, toCents } from "./money";
+export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export {
   type BusinessActions,
   type PermissionKey,

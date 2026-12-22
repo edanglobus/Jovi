@@ -1,25 +1,37 @@
-// B328, spec 2026-12-22-2308-help-screens.
+// B334: the web Textarea has the Input's label, error and hint rules.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Textarea } from "./index";
-
-const attr = (out: string, tag: string, name: string) =>
-  out.match(new RegExp(`<${tag}[^>]*\\s${name}="([^"]*)"`))?.[1];
+import { Input, Textarea } from "./index";
 
 describe("@jovi/ui/web Textarea", () => {
-  it("Given a label, then it names the field", () => {
-    const out = renderToStaticMarkup(<Textarea label="Send feedback" />);
+  it("Given a label and a hint, then the label names the field and the hint describes it", () => {
+    const out = renderToStaticMarkup(<Textarea label="Note" hint="The customer sees it" />);
 
-    expect(attr(out, "textarea", "id")).toBeTruthy();
-    expect(attr(out, "label", "for")).toBe(attr(out, "textarea", "id"));
+    const id = out.match(/<textarea[^>]*\sid="([^"]*)"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(out).toContain(`for="${id}"`);
+    expect(out).toContain(`aria-describedby="${id}-hint"`);
     expect(out).not.toContain("aria-invalid");
   });
 
-  it("Given an error, then the field is invalid, described by it, and it is read out at once", () => {
-    const out = renderToStaticMarkup(<Textarea label="Send feedback" error="Too long" />);
+  it("Given an error, then it takes the hint's place, is read out and marks the field", () => {
+    const out = renderToStaticMarkup(<Textarea label="Note" hint="The hint" error="Too long" />);
 
-    expect(attr(out, "textarea", "aria-invalid")).toBe("true");
-    expect(attr(out, "p", "id")).toBe(attr(out, "textarea", "aria-describedby"));
-    expect(attr(out, "p", "role")).toBe("alert");
+    expect(out).toContain('aria-invalid="true"');
+    expect(out).toMatch(/<p[^>]*role="alert"[^>]*>Too long<\/p>/);
+    expect(out).not.toContain("The hint");
+    const id = out.match(/<p[^>]*\sid="([^"]*)"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(out.match(/<textarea[^>]*>/)?.[0]).toContain(`aria-describedby="${id}"`);
+  });
+});
+
+describe("@jovi/ui/web Input align", () => {
+  it('Given align="end", then its text sits at the end; without it, at the start', () => {
+    const end = renderToStaticMarkup(<Input label="Price" align="end" />);
+    const start = renderToStaticMarkup(<Input label="Price" />);
+
+    expect(end.match(/<input[^>]*>/)?.[0]).toContain("text-end");
+    expect(start.match(/<input[^>]*>/)?.[0]).not.toContain("text-end");
   });
 });

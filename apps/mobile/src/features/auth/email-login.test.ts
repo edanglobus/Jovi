@@ -41,6 +41,19 @@ describe("Create account and Email code words (B132)", () => {
     );
   });
 
+  it("Given a leaked password, when Create account marks it, then its line says to choose another", () => {
+    const key = fieldErrorKeys({ password: "leaked" }).password;
+
+    expect(key && t(key)).toBe("This password showed up in a data leak. Choose another one.");
+  });
+
+  it("Given the password is turned down on resend, then the code screen shows the password line", () => {
+    const key = askErrorKey({ kind: "invalid", problems: { password: "leaked" } });
+
+    expect(key && t(key)).toBe("This password showed up in a data leak. Choose another one.");
+    expect(askErrorKey({ kind: "invalid" })).toBeNull();
+  });
+
   it("Given a failed reset, when its line shows, then it sits under the field it is about", () => {
     expect(finishErrorPlace({ kind: "wrong_code" })).toBe("code");
     expect(finishErrorPlace({ kind: "password", problem: "leaked" })).toBe("password");

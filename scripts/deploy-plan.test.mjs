@@ -263,6 +263,10 @@ describe("the web build knows its commit", () => {
 
     assert.ok(arg > -1, "the Dockerfile has ARG JOVI_BUILD_ONLY_COMMIT");
     assert.ok(arg < dockerfile.indexOf("pnpm --filter @jovi/web build"), "before the web build");
+    assert.ok(
+      arg > dockerfile.indexOf("pnpm install"),
+      "after the install, or no commit reuses it",
+    );
     assert.match(deploy, /docker build[\s\S]{0,200}--build-arg "?JOVI_BUILD_ONLY_COMMIT=/);
   });
 

@@ -63,6 +63,23 @@ describe("Send feedback steps (B328)", () => {
     expect(keys).toEqual(["key-1", "key-2"]);
   });
 
+  it("Given a 5xx, when the same text is sent again and the API says yes, then it had the same key and is sent", async () => {
+    const answers = [
+      { ok: false, status: 503, error: { code: "service_unavailable", message: "" } },
+      { ok: true, value: {} },
+    ];
+    const { steps, keys } = setUp(() => answers.shift());
+    steps.setText("Hello");
+
+    await steps.send(A);
+    const afterFailure = steps.state();
+    await steps.send(A);
+
+    expect(afterFailure).toMatchObject({ step: "failed", text: "Hello", canSend: true });
+    expect(keys).toEqual(["key-1", "key-1"]);
+    expect(steps.state()).toMatchObject({ step: "sent", text: "" });
+  });
+
   it("Given a message on its way, when the text is typed over, then the words sent stay until the answer", async () => {
     const { steps } = setUp(() => ({ ok: true, value: {} }));
     steps.setText("Hello");

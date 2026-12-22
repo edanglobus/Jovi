@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
@@ -60,6 +61,7 @@ export function JobsList({
   return (
     <Jobs
       businessId={businessId}
+      userId={signedIn.userId}
       actions={signedIn.businesses[businessId] ?? []}
       setsOpen={setsOpen}
       onSetsClose={onSetsClose}
@@ -69,11 +71,13 @@ export function JobsList({
 
 function Jobs({
   businessId,
+  userId,
   actions,
   setsOpen,
   onSetsClose,
 }: {
   businessId: string;
+  userId: string;
   actions: readonly string[];
   setsOpen: boolean;
   onSetsClose: () => void;
@@ -227,7 +231,7 @@ function Jobs({
   const rows = ctx
     ? jobs.items.map((item) => ({
         ...jobRow(item, ctx.timeZone),
-        opens: jobRowRoute(item, actions, businessId),
+        opens: jobRowRoute(item, actions, businessId, { userId, jobRoute }),
       }))
     : [];
   return (

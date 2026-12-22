@@ -60,5 +60,5 @@ The API's own checks (not a member, removed member, business A vs B) are B327's 
 ## Out of scope
 
 - The pages at `/terms` and `/privacy`: B325, which also turns the links on
-- How do I send an estimate?: B334. Techs on the web: B423
+- How do I send an estimate?: B333 (the first that sends one). Techs on the web: B423
 - A reply address on feedback (#624: ids only), screenshots, a support inbox, live chat

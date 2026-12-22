@@ -15,7 +15,8 @@ client does not see `Retry-After`, so the words say "later", not a time.
 ## Common questions
 
 Shown by action (display only): with the action in at least one of their businesses. The estimate
-question in the pictures is **left out**: no screen can send one yet. B334 adds it (one line in the list).
+question in the pictures is **left out**: the web can write one (B334), but nothing sends it to the customer
+until B333. B333 adds the question (one line in the list).
 
 | Key       | Needs               | Where | Question                                                                                 |
 | --------- | ------------------- | ----- | ---------------------------------------------------------------------------------------- |
@@ -61,7 +62,8 @@ Answers, checked against the code on 2026-12-22 (source in brackets):
 - **Text**: `\r\n` becomes `\n` and other control characters are dropped (a paste would get a 400), then trimmed. Over
   `feedbackLimits.textMaxChars`: an error under the field and nothing is sent; the text is never cut
 - **Key**: kept while the text is the same (Try again after a lost answer makes one row), new when it changes or
-  after a sent one
+  after a sent one. Kept after a 4xx or 5xx too: a refusal rolls back the key claim (`idempotency.ts`), so it is
+  never replayed, and a 5xx may come after the row was saved
 - **After sending**: the field empties, "Thanks. We got your feedback." With an address: "Need an answer? Email us.",
   as feedback carries no reply address (#624). A failure keeps the text. Leaving the page drops it: nothing is
   stored on the device
@@ -76,7 +78,8 @@ Answers, checked against the code on 2026-12-22 (source in brackets):
   package, loaded lazily). No build number: `1.0.0`. Module missing: the `app.json` version
 - Web: `1.0.0 (a1b2c3d)`: the version of `apps/web/package.json` (set to 1.0.0, as `app.json`) and the short commit
   the image was built from. Baked by Vite `define` (`__BUILD_COMMIT__`, `src/build-info.ts`) from `JOVI_BUILD_ONLY_COMMIT`, a build arg in the
-  `Dockerfile` passed by `deploy.yml`: a fact of the build, not a setting. Empty (local): `1.0.0`
+  `Dockerfile` passed by `deploy.yml`: a fact of the build, not a setting. Empty (local): `1.0.0`. An image
+  is reused while its code is the same, so this is the commit that first built that code, on purpose
 - Sent as `1.0.0+42`; device: phone "iPhone 15, iOS 18.2" (`expo-device`), web the user agent without
   "Mozilla/5.0 ". Both cleaned and cut to their limits; empty reads "unknown"
 

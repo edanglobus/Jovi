@@ -255,11 +255,12 @@ describe("router web shell v4 (B344)", () => {
     return false;
   };
 
-  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/setup/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and `/setup/invite` are not", async () => {
+  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/setup/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and `/setup/invite` are not", async () => {
     const shellPaths = [
       "/",
       "/calendar",
       "/jobs",
+      "/jobs/$jobId/estimate",
       "/customers",
       "/money",
       "/insights",

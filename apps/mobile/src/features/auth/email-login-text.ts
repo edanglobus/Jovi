@@ -10,6 +10,7 @@ const fieldKeys: Record<keyof SignUpProblems, Partial<Record<SignUpFieldProblem,
     required: "auth.password.tooShort",
     too_short: "auth.password.tooShort",
     too_long: "auth.password.tooLong",
+    leaked: "auth.password.leaked",
   },
 };
 
@@ -25,8 +26,14 @@ export function fieldErrorKeys(
   return keys;
 }
 
-/** A failed ask for a code; "sent" and "invalid" have no line. */
-export function askErrorKey(result: AskCodeResult | { kind: "invalid" }): TextKey | null {
+/**
+ * A failed ask for a code. "sent" has no line; "invalid" only the password's, for a resend that
+ * turns it down (the form marks its own fields).
+ */
+export function askErrorKey(
+  result: AskCodeResult | { kind: "invalid"; problems?: SignUpProblems },
+): TextKey | null {
+  if (result.kind === "invalid") return fieldErrorKeys(result.problems ?? {}).password ?? null;
   if (result.kind === "wait") return "auth.emailCode.wait";
   if (result.kind === "limited") return "auth.emailCode.limited";
   if (result.kind === "failed") return "auth.emailCode.sendFailed";

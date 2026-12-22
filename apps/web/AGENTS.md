@@ -148,6 +148,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
   drawer pick of the same filter, and words one chip; ×, Clear all or a business
   change go to `/jobs`
+- `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
+  card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
+  one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
+  `@jovi/shared`. `hooks/use-estimate-editor.ts` holds the typed text over the estimate it started
+  from (`base`), so a background read never changes it; one action runs at a time; a save or send
+  reads again first and stops if `updatedAt` moved; `use-action-keys.ts` keeps one Idempotency-Key
+  per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
+  text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
@@ -239,7 +247,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

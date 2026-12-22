@@ -93,6 +93,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`.
   A test that opens the real router imports `router` at the top of the file too: its first load
   is slow and must not count in the first test's 5 s (B362)
+  The router's memory history asks a leave check (`useBlocker`) only for push and replace, not for back:
+  use `browserLikeHistory` of `test/estimate-page.fake.tsx`, and try Back in a real browser (B334)
   A timed-out test runs on: don't let it overlap the next one inside React's `act`, or every later
   test fails (`step()` in `features/setup/job-type-tech-share.dom.test.tsx`, B409)
   To test a limit, start next to it: each press draws the page again, and CI is about 5 times

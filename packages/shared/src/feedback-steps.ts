@@ -49,7 +49,10 @@ export function createFeedbackSteps(deps: FeedbackDeps) {
   const listeners = new Set<() => void>();
   let text = "";
   let step: FeedbackState["step"] = "idle";
-  /** The last message without a yes. The same words keep its key, so the API saves them once. */
+  /**
+   * The last message without a yes. The same words keep its key, after a failure too: the API
+   * stores no refusal under a key, and a 5xx may come after the message was saved.
+   */
   let last: { text: string; businessId: string; key: string } | null = null;
 
   const set = (next: FeedbackState["step"], nextText = text) => {
