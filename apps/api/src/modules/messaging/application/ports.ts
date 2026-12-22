@@ -262,3 +262,11 @@ export interface CustomerEmailMessage {
 export interface EmailPort {
   send(message: CustomerEmailMessage): Promise<unknown>;
 }
+
+/** A person's push tokens (B73). Tokens are never logged. */
+export interface PushTokensRepo {
+  /** Saves the token for the caller, or moves it to them; keeps their 10 newest. */
+  register(userId: string, token: string): Promise<void>;
+  /** Deletes the caller's own row only. */
+  remove(userId: string, token: string): Promise<void>;
+}

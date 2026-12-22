@@ -13,6 +13,7 @@ import {
   createStorageRemover,
   createStorageWriter,
 } from "./integrations/storage";
+import { createPushDevices } from "./modules/messaging";
 import {
   configSummary,
   docsEnabled,
@@ -52,7 +53,8 @@ const db = config.DATABASE_URL
   ? createPostgresDb(config.DATABASE_URL, config.DB_MAX_CONNECTIONS)
   : unavailableDb;
 
-const push = createPushSender(config);
+// Expo reads and forgets phones through messaging (B73); the fake needs none.
+const push = createPushSender(config, { devices: createPushDevices(db) });
 const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
 if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
   logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: code login and sign up answer 503");

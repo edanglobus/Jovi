@@ -283,6 +283,8 @@ export const messagingRoutes = [
   setNotificationSetting,
   getQuietHours,
   setQuietHours,
+  registerPushToken,
+  removePushToken,
 ] as const;
 
 // Email unsubscribe pages (B125, ADR 0020 point 4, CAN-SPAM). No login: the token is the proof.

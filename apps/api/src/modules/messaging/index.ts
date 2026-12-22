@@ -16,10 +16,12 @@ import {
 import { createEmailRepo } from "./adapters/db/email.repo";
 import { createEveningSummaryRepo } from "./adapters/db/evening-summary.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
+import { createPushDevices, createPushTokensRepo } from "./adapters/db/push-tokens.repo";
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
 import { createStuckJobRepo } from "./adapters/db/stuck-job.repo";
-import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
+import { mountMessagingRoutes as mountCenterRoutes } from "./adapters/http/messaging.routes";
+import { mountPushTokenRoutes } from "./adapters/http/push-tokens.routes";
 import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
 import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
 import {
@@ -34,6 +36,7 @@ import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email
 import { eveningSummary } from "./application/evening-summary";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort } from "./application/ports";
+import { registerPushToken, removePushToken } from "./application/push-tokens";
 import {
   eveningSummaryKind,
   reviewRequestKind,
@@ -49,12 +52,21 @@ export type { CustomerEmail, PreparedEmail } from "./application/customer-email"
 export type { JobMovedOnTheWay } from "./application/on-the-way";
 export type { JobDone } from "./application/receipt";
 export {
+  createPushDevices,
   makeReceiptToken,
   makeUnsubscribeToken,
-  mountMessagingRoutes,
   readReceiptToken,
   readUnsubscribeToken,
 };
+
+/** The /v1 routes: notification center and settings, and push tokens (B73). */
+export function mountMessagingRoutes(
+  app: Parameters<typeof mountCenterRoutes>[0],
+  deps: Parameters<typeof mountCenterRoutes>[1] & Parameters<typeof mountPushTokenRoutes>[1],
+) {
+  mountCenterRoutes(app, deps);
+  mountPushTokenRoutes(app, deps);
+}
 
 /** The customer pages outside /v1: unsubscribe (B125) and receipt (B126). */
 export function mountMessagingPages(
@@ -91,6 +103,7 @@ export function createMessagingModule(deps: {
   const reviewRequests = createReviewRequestRepo(deps.db);
   const stuckJobs = createStuckJobRepo(deps.db);
   const summaries = createEveningSummaryRepo(deps.db);
+  const pushTokens = createPushTokensRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
@@ -105,6 +118,8 @@ export function createMessagingModule(deps: {
     setNotificationSetting: setNotificationSetting({ notifications }),
     quietHours: quietHours({ notifications }),
     setQuietHours: setQuietHours({ notifications }),
+    registerPushToken: registerPushToken({ pushTokens }),
+    removePushToken: removePushToken({ pushTokens }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
     pushSaved: pushSaved(deps),
     prepareCustomerEmail: prepareCustomerEmail({ emails, unsubscribeUrl, logoUrl: deps.logoUrl }),

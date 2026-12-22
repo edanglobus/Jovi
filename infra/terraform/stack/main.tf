@@ -15,6 +15,7 @@ locals {
     "email-api-key",       # re_..., Resend key for customer email (B129 adds the value)
     "email-link-secret",   # keys the email unsubscribe links (B125; B129 adds the value)
     "google-maps-api-key", # Places API (New) only, server side (B82, ADR 0019)
+    "expo-access-token",   # Expo push access token (B73; B326 adds the value)
   ]
 }
 
