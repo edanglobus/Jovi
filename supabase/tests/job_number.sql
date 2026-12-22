@@ -8,6 +8,8 @@ begin;
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
 select plan(21);
+-- Signals run at commit (B420); a table with waiting ones can't be altered or truncated below.
+set constraints all immediate;
 
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
   select ('00000000-0000-0000-000' || kind || '-' || lpad(n, 12, '0'))::uuid

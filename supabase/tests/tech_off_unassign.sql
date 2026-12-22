@@ -6,6 +6,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(13);
+-- Signals run at commit (B420); this test is one transaction, so they run at once here.
+set constraints all immediate;
 
 -- Ids: people and jobs end in 0002560000xx.
 create function pg_temp.id(s text) returns uuid language sql immutable as $$

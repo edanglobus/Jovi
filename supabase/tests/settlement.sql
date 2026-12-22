@@ -4,6 +4,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(12);
+-- Signals run at commit (B420); a table with waiting ones can't be altered or truncated below.
+set constraints all immediate;
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
