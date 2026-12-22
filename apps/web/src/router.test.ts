@@ -290,3 +290,27 @@ describe("router web shell v4 (B344)", () => {
     }
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2308-help-screens (B328). Imported here so a missing page fails
+// only these tests.
+describe("router help", () => {
+  it("Given web Settings, when the Help tab is pressed, then `/settings/help` opens the help page under the shell", async () => {
+    const settings = (await import("./features/settings")) as Record<string, unknown>;
+
+    const route = byPath["/settings/help"];
+
+    expect(route?.options.component).toBeDefined();
+    expect(route?.options.component).toBe(settings.HelpPage);
+    expect(route?.parentRoute).toBe(byPath["/settings"]?.parentRoute);
+  });
+
+  it('Given a tech with no owner business on the web, when they open `/settings/help`, then "use the phone app" shows, as on every owner page', async () => {
+    const { gateFor } = await import("./features/auth/auth-gate");
+
+    const gate = gateFor("use_phone_app", "/settings/help");
+
+    // The page must be there for an owner, behind the same guard.
+    expect(byPath["/settings/help"]).toBeDefined();
+    expect(gate).toBe("use_phone_app");
+  });
+});

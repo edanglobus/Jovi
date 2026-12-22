@@ -1,7 +1,11 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { devConfigFromRootEnv } from "./scripts/dev-config";
+
+const webDir = new URL(".", import.meta.url).pathname;
+const BUILD_ONLY = "JOVI_BUILD_ONLY_";
+const commit = loadEnv("production", webDir, BUILD_ONLY).JOVI_BUILD_ONLY_COMMIT ?? "";
 
 // Static single page app. No env baked in: settings come from /config.json at startup.
 export default defineConfig({
@@ -12,7 +16,9 @@ export default defineConfig({
     react(),
     devConfigFromRootEnv(new URL("../..", import.meta.url).pathname),
   ],
-  envPrefix: "JOVI_BUILD_ONLY_",
+  envPrefix: BUILD_ONLY,
+  // The commit this was built from (B328, src/build-info.ts): a fact of the build, never a setting.
+  define: { __BUILD_COMMIT__: JSON.stringify(commit) },
   // B118: the remembered session cookie is first-party only on the web's own origin, so the dev
   // server forwards these routes to the local API. Hosted: the API serves the web on
   // its own origin (B107, ADR 0021).

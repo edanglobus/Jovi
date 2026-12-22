@@ -250,3 +250,27 @@ describe("the workflow never rebuilds per environment", () => {
     assert.match(ignore, /^gha-creds-\*\.json$/m);
   });
 });
+
+// Spec: agent-os/specs/2026-12-22-2308-help-screens (B328): the web shows the commit it was built from.
+describe("the web build knows its commit", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+  it("given a web build with commit a1b2c3d, the Dockerfile takes it as a build arg before the web build and deploy.yml passes it", () => {
+    const dockerfile = read("apps/api/Dockerfile");
+    const deploy = read(".github/workflows/deploy.yml");
+
+    const arg = dockerfile.indexOf("ARG JOVI_BUILD_ONLY_COMMIT");
+
+    assert.ok(arg > -1, "the Dockerfile has ARG JOVI_BUILD_ONLY_COMMIT");
+    assert.ok(arg < dockerfile.indexOf("pnpm --filter @jovi/web build"), "before the web build");
+    assert.match(deploy, /docker build[\s\S]{0,200}--build-arg "?JOVI_BUILD_ONLY_COMMIT=/);
+  });
+
+  it("given version 1.0.0, the web package has the same version as the phone app", () => {
+    const web = JSON.parse(read("apps/web/package.json")).version;
+    const phone = JSON.parse(read("apps/mobile/app.json")).expo.version;
+
+    assert.equal(web, "1.0.0");
+    assert.equal(phone, web);
+  });
+});

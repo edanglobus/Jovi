@@ -7,6 +7,8 @@ RUN corepack enable
 ENV TURBO_TELEMETRY_DISABLED=1
 COPY . .
 # The image also holds the owner web build (B107, ADR 0021): same origin, one image to promote.
+# Settings > Help shows the commit (B328): a fact of the build, the same in every environment.
+ARG JOVI_BUILD_ONLY_COMMIT=""
 RUN pnpm install --frozen-lockfile --filter @jovi/api... --filter @jovi/web... \
   && pnpm --filter @jovi/api build \
   && pnpm --filter @jovi/web build
