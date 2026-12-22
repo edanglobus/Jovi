@@ -1,4 +1,4 @@
-// Web Input (Figma 287:36): 40 high (lg 48), radius 8. A label always names it (hide it, never drop it).
+// Web Input (Figma 287:36): 40 high (lg 48), radius 8, a search box a pill. A label always names it (hide it, never drop it).
 import { type InputHTMLAttributes, type ReactNode, useId } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
@@ -36,6 +36,7 @@ export function Input({
   labelEnd,
   end,
   id,
+  type,
   className,
   "aria-describedby": describedBy,
   ...props
@@ -62,10 +63,13 @@ export function Input({
         ) : null}
         <input
           id={inputId}
+          type={type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByAll || undefined}
           className={cn(
-            "m-0 box-border w-full rounded-control border border-border-strong bg-bg-surface font-sans text-text-primary outline-none",
+            "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none",
+            // A search box is a pill, like the buttons by it (Figma 327:2679).
+            type === "search" ? "rounded-full" : "rounded-control",
             size === "lg" ? "h-12 px-3.5 text-body" : "h-10 px-3 text-body-small",
             "placeholder:text-text-placeholder focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
             align === "end" && "text-end tabular-nums",

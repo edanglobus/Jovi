@@ -1,10 +1,8 @@
 import { FormPage, Logo, PhonePreview } from "@jovi/ui/web";
 import type { ReactNode } from "react";
+import { APP_MARK } from "../../../brand";
 import { t } from "../../../i18n";
 import appToday from "../assets/app-today.webp";
-
-/** The app icon, in `public/`: a picture holds its own colors, code only tokens. */
-const APP_MARK = "/app-mark.svg";
 
 /**
  * The page look of log in, create account and reset (B449, design/v4/login): the form beside a phone

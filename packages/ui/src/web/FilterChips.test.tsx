@@ -61,4 +61,13 @@ describe("@jovi/ui/web FilterChips", () => {
     act(() => root.unmount());
     host.remove();
   });
+
+  it("Given no note, no chip and nothing to clear, then it draws nothing", () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    act(() => root.render(<FilterChips chips={[]} />));
+
+    expect(host.childElementCount).toBe(0);
+    act(() => root.unmount());
+  });
 });
