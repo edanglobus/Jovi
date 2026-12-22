@@ -181,8 +181,22 @@ at one. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_
 `api.web_stay_logged_in = "on"` only after the GoTrue hand check
 (`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`) passed on that environment's
 project. Both deploy smoke tests check `/` and `/config.json`. GoTrue's per-IP refresh limit is
-shared by all web users (refresh comes from the API): watch it. A custom domain later points at
-this service.
+shared by all web users (refresh comes from the API): watch it.
+
+### Own domain (B129)
+
+The domain is only a setting (`custom_domain` in `envs/<env>.tfvars`), so a new name means new
+values, not new code. Dev uses `dev.servlex.app`; prod waits until the product name is final. Order:
+
+1. A person verifies the base domain in Google Search Console and adds
+   `tf-apply@<project>.iam.gserviceaccount.com` as an **Owner** there. Without it the apply fails
+2. In Cloudflare DNS: `CNAME`, the subdomain, to `ghs.googlehosted.com`, **DNS only** (grey cloud).
+   Behind the orange cloud Google can't make the certificate, and `TRUSTED_PROXY_COUNT` is wrong
+3. Set `custom_domain` and apply. The certificate takes about 15 minutes, up to 24 hours
+4. Only when `https://<domain>/health` answers: set `site_url` and `api.public_api_url` to it. From
+   then on the web works only on the new address (one origin); the API still answers on both
+
+Google calls these mappings preview and not ready for production, so choose prod's way before launch.
 
 ## Database migrations (`db-migrate.yml`)
 

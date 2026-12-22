@@ -4,6 +4,8 @@ branch                   = "develop"
 project_id               = "jovi-dev-q4k5"
 github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "cxcaxtzurlhtmxhpzeub"
+# Our own address (B129). Once it answers, point site_url and public_api_url at it.
+custom_domain = "dev.servlex.app"
 # The API's Cloud Run URL also serves the owner web (B107, ADR 0021).
 site_url = "https://jovi-api-ef5wxkjlcq-ue.a.run.app"
 # Public by design (it ships in the apps); the same value is in the EAS envs and GitHub env dev.

@@ -59,6 +59,12 @@ variable "deletion_protection" {
   default     = true
 }
 
+variable "custom_domain" {
+  description = "Own host name of the service, e.g. dev.example.com. Empty: only the run.app url."
+  type        = string
+  default     = ""
+}
+
 variable "labels" {
   description = "Labels on every resource."
   type        = map(string)

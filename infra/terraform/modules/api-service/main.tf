@@ -131,6 +131,24 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   member   = "allUsers"
 }
 
+# Our own address with a free Google certificate (B129). Google calls this feature preview, so
+# prod picks its own way (load balancer or this) before launch.
+resource "google_cloud_run_domain_mapping" "custom" {
+  count = var.custom_domain == "" ? 0 : 1
+
+  project  = var.project_id
+  location = var.region
+  name     = var.custom_domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.api.name
+  }
+}
+
 resource "google_cloud_run_v2_service_iam_member" "deployer" {
   project  = var.project_id
   location = var.region

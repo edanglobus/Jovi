@@ -57,6 +57,7 @@ module "api" {
   min_instances       = var.api.min_instances
   max_instances       = var.api.max_instances
   deletion_protection = var.api.deletion_protection
+  custom_domain       = var.custom_domain
 
   env = {
     NODE_ENV       = "production"
