@@ -1,6 +1,6 @@
 // Export to Excel / Building (design 251:9023): a big export is built in the background. The
 // sheet names the file and says a notice comes when it is ready; OK closes it (B302).
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { buildingSheet } from "../history";
 

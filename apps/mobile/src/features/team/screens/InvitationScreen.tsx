@@ -1,7 +1,7 @@
 // Invitation screen (design 210:9005), opened by a jovi://join#t= link. Not signed in: names the
 // business and offers log in or create account, keeping the token in memory. Signed in: the Join
 // sheet. No inviter name or percent (#539). Words come from ../join-invite.ts.
-import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

@@ -2,7 +2,7 @@
 // picker is the phone's own; its Date carries the business's wall time (../when.ts). Stays in this
 // feature until a second screen needs a segment (then @jovi/ui).
 
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";

@@ -12,12 +12,37 @@ from `@jovi/shared`.
   it: commit it, never edit it (left out of Biome)
 - `haptic(kind)` (`success`, `warning`, `error`, `tick`): never throws or waits, silent in a build
   without the native module
-- `src/motion/use-press-scale.ts`: 97% while pressed, off under reduced motion. `style` goes on an
-  `Animated.View`, the handlers on the `Pressable` in it. Not exported: a door that reaches
-  Reanimated loads it at app start (B350 does, after a new development build)
-- Storybook: `uniwind/vite` and the worklets Babel plugin in `main.ts` (without it a press does
-  nothing), `.storybook/phone.css` also scans `src/foundations`. Story classes elsewhere make no CSS
+- `src/motion/use-press-scale.ts`: 97% while pressed, 100% under reduced motion (one listener for the
+  app). `style` goes on an `Animated.View`, the handlers on the `Pressable`. React Native's own
+  `Animated`: nothing behind the door may import Reanimated (`door.test.ts`)
+- Storybook: `uniwind/vite` in `main.ts`, `.storybook/phone.css` also scans `src/foundations`. Story
+  classes elsewhere make no CSS. `preview.tsx` loads the phone's stylesheet before the web's: after
+  it, the phone's `px-4` beats the web's `@min-[400px]:px-6`
 - The packages here and in `apps/mobile` have the same exact versions (`scripts/phone-ui-packages.test.mjs`)
+
+## Phone building blocks (B350, Figma 287:36, `design/v4/ux-review/phone-*.png`)
+
+The web's names, variants and sizes, React Native's events. Native props pass through, `style` for
+layout only, no `className` (`src/native-props.ts`).
+
+| Name        | Props                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| `Button`    | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)       |
+| `Badge`     | `tone`, `children` (a string)                                                                            |
+| `Input`     | `label`, `hideLabel?`, `icon?`, `error?`, `disabled?`, `TextInput` props                                 |
+| `Checkbox`  | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`  |
+| `Avatar`    | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)         |
+| `Segmented` | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic    |
+| `Card`      | `View` props; radius 24, padding 20                                                                      |
+| `GroupCard` | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                               |
+| `ListRow`   | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?` |
+
+- `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
+- The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
+- `Animated.View` takes only `style`: Uniwind gives it classes on the web, not on the phone
+- Shadows are `style` (`src/shadows.ts`). A state's class replaces the resting one, never follows it
+- `scripts/phone-ui-metro.test.mjs` compiles every class of these files for iOS and Android
+- A new component that wraps a plain text child goes in Biome's `noReactNativeRawText` `skip` list
 
 ## Web door `@jovi/ui/web` (`src/web/`, ADR 0022, B341)
 
@@ -38,7 +63,7 @@ from `@jovi/shared`.
 
 ## Web primitives (B342, Figma 287:36)
 
-Same names and props on the phone (B350). Each takes its native element's props too, plus
+Same names on the phone (B350, above). Each takes its native element's props too, plus
 `className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
 
 | Name        | Props                                                                                                                         |

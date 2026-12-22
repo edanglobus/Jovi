@@ -1,5 +1,5 @@
 // Opens the months archive (History) from the Money tab (B27, B71).
-import { Button } from "@jovi/ui";
+import { LegacyButton as Button } from "@jovi/ui";
 import { router } from "expo-router";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";

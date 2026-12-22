@@ -4,7 +4,15 @@
 // sent later (B28). Specs: agent-os/specs/2026-12-14-1620-close-job-screens,
 // 2026-12-14-2020-tech-offline, 2026-12-14-2105-close-split-preview, 2026-12-21-0230-close-photo
 import { type Cents, formatMoney, type JobWork } from "@jovi/shared";
-import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  ChoiceChips,
+  colors,
+  radius,
+  space,
+  TextField,
+  textStyles,
+} from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";

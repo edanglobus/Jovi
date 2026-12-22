@@ -1,8 +1,7 @@
 // The phone door's engine (B349): classes become styles, a press scales. A box with no text, so
 // its picture is the same on every machine.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { Pressable } from "react-native";
-import Animated from "react-native-reanimated";
+import { Animated, Pressable } from "react-native";
 import { usePressScale } from "../motion/use-press-scale";
 
 const meta: Meta = {

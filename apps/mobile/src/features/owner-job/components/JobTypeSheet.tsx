@@ -1,7 +1,7 @@
 // Job type sheet (design 252:9008): the business's job types as radio rows, each with its usual
 // length, and Cancel. Rows and words come from ../edit-job.ts; the types from New job's read.
 import type { JobDetail } from "@jovi/shared";
-import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { isOffline } from "../../auth";
 import { useJobTypes } from "../../new-job";

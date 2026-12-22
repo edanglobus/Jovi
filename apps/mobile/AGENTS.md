@@ -42,7 +42,9 @@ npx expo-doctor              # diagnose dependency and config issues
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
-  a version change, or the first screen that loads them (B350), needs a new development build
+  a version change, or the first screen that loads them (none yet: B350's press uses React Native's
+  `Animated`), needs a new development build
+- Buttons: today's screens import `LegacyButton as Button`; a screen moved to v4 imports `Button`
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
 - Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the

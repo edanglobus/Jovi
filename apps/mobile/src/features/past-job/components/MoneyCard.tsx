@@ -1,5 +1,5 @@
 // Money card (design 73:4165): collected, parts by payer, both shares. Words in ../past-job.ts.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import type { MoneyCard as Card } from "../past-job";
 

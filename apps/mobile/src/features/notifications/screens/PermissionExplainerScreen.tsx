@@ -1,6 +1,6 @@
 // "Don't miss a job" (design 20:685): explains before the phone's ask. Only "Turn on
 // notifications" asks; both buttons close it. A yes saves the push token at once (B359).
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

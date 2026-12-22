@@ -1,5 +1,5 @@
 // Opens This month from the Money tab (B139). The screen picks the business; the API checks it.
-import { Button } from "@jovi/ui";
+import { LegacyButton as Button } from "@jovi/ui";
 import { router } from "expo-router";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
