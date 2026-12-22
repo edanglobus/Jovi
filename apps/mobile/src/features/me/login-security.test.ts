@@ -53,21 +53,22 @@ const row = (login: MyLogin, key: "username" | "email" | "password") =>
   readyView(login).rows.find((r) => r.key === key);
 
 describe("Me > Login & security (B44)", () => {
-  it('Given a signed-in person, when the Me tab shows, then it has a "Login & security" row that opens Login & security', () => {
-    const link = meLinks.find((l) => l.label === "Login & security");
+  // The row and the screen read "Account" since B324 (design v0-release/phone-delete-account).
+  it('Given a signed-in person, when the Me tab shows, then it has an "Account" row that opens the login rows', () => {
+    const link = meLinks.find((l) => l.label === "Account");
 
     expect(link?.href).toBe("/login-security");
     expect(fs.existsSync(new URL("login-security.tsx", appDir))).toBe(true);
     expect(fs.readFileSync(new URL("(tabs)/me.tsx", appDir), "utf8")).toMatch(/features\/me/);
   });
 
-  it('Given Login & security, when it loads, then it shows "Login & security", "How you get into Jovi. One login for every business you work with." and the login email from `GET /v1/me/login`', async () => {
+  it('Given Login & security, when it loads, then it shows "Account", "How you get into Jovi. One login for every business you work with." and the login email from `GET /v1/me/login`', async () => {
     const { api } = fakeApi({ ok: true, value: DANI });
     const login = await new QueryClient().fetchQuery(myLoginQuery(api, "u-dani"));
 
     const view = readyView(login);
 
-    expect(view.title).toBe("Login & security");
+    expect(view.title).toBe("Account");
     expect(view.subtitle).toBe(
       "How you get into Jovi. One login for every business you work with.",
     );

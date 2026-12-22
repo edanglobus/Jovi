@@ -3,6 +3,7 @@
 // time zone screens show dates in, and the count of updates waiting on the phone for the
 // offline bar, and what still waits when the person signs out (B243), and the share sheet
 // every export opens (B194), the mark and wipe of a deleted account (B324), and the notice on Today when the token left businesses out (B154).
+export type { AccountWipe } from "./account-wipe";
 export { BusinessesLeftOutNotice } from "./components/BusinessesLeftOutNotice";
 export { QueryProvider } from "./components/QueryProvider";
 export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
