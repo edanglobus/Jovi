@@ -13,6 +13,7 @@ Each line becomes one test with the same words, but the "Real browser" lines, ch
 - [x] Given the open menu on a phone, when "Log out" is picked in the account menu, then the log out runs once
 - [x] Given the open menu on a phone, when the window grows to 600 px or more, then the dialog is gone and the icon strip shows
 - [x] Given a window of 600 to 899 px, then the icon strip shows and there is no "Open menu"
+- [x] Given a phone, when New job is pressed, then the New job drawer opens
 - [x] Given `NavSheet` open, then a modal dialog named by its label sits at the inline start
 
 ## Pages (B416)
@@ -26,6 +27,8 @@ Each line becomes one test with the same words, but the "Real browser" lines, ch
 - [x] No owner page scrolls sideways, with the menu closed or open
 - [x] The notifications panel is never wider than the window
 - [x] The job drawer's and New job drawer's buttons are all on the screen
+- [x] A press on the dimmed page closes the menu
+- [x] The Settle up menu opens on the screen
 - [x] Every value of the Customers and Team tables can be read
 
 ## Permissions

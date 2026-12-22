@@ -22,7 +22,8 @@ No route, table, permission or auth change.
   CSS only (`ui.css`), so all its pages get it. The Jobs page moves to the v4 cards in B345, Customers
   and Team in B348; this holds until then
 - `PageHeader`: actions go under the title, not over it
-- `Drawer` footer and calendar toolbar wrap. The notifications panel is never wider than the screen
+- The Settle up menu opens from its button's start, as the button is at the start of the page there
+- `Drawer` footer and calendar toolbar wrap (also when a wider window is too tight for them). The notifications panel is never wider than the screen
 - Form fields are 16 px: iPhone Safari zooms into the page on focus when they are smaller
 - The page's side padding is `space-lg`, and the browser's own 8 px frame around the page is gone
 
@@ -32,6 +33,9 @@ No route, table, permission or auth change.
 2. A menu button, not a bottom tab bar: seven sections and Settings don't fit one, and it is what
    the web's own pieces give
 3. No picture draws it. It uses only approved v4 pieces; Edan tweaks later (his 2026-12-18 rule)
+
+4. A cell's label is read aloud too: some Safari versions drop table roles from `display: block`, and
+   then the label is what names the value
 
 ## Out of scope
 

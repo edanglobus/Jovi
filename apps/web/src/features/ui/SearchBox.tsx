@@ -21,8 +21,8 @@ export function SearchBox({
         alignItems: "center",
         gap: "var(--space-sm)",
         inlineSize: SEARCH_WIDTH,
-        maxInlineSize: "100%",
-        boxSizing: "border-box",
+        // Less its own side padding, so it ends with the page on a phone.
+        maxInlineSize: "calc(100% - var(--space-md) * 2)",
         padding: "var(--space-sm) var(--space-md)",
         borderRadius: "var(--radius-md)",
         background: "var(--color-soft)",

@@ -24,6 +24,11 @@
     font-size: 16px !important;
   }
 
+  /* A header button sits at the start there (PageHeader), so its menu opens from the start. */
+  [data-header-menu] {
+    inset-inline: 0 auto !important;
+  }
+
   /* Table rows as blocks: one line per column, its header as the label. */
   [data-phone-rows],
   [data-phone-rows] tbody,

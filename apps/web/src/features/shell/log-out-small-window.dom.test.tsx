@@ -519,6 +519,14 @@ describe("The menu on a phone (B415)", () => {
     expect(buttonNamed(main(), "Open menu")).toBeUndefined();
   });
 
+  it("Given a phone, when New job is pressed, then the New job drawer opens", async () => {
+    await openShell(390);
+
+    await press(buttonNamed(main(), "New job"), "New job");
+
+    expect(words(sheet())).toContain("New job");
+  });
+
   it("Given a person whose business gives only `job.view_all`, when the menu opens on a phone, then Settings is not in it", async () => {
     auth.actions = ["job.view_all"];
     await openShell(390);
