@@ -466,9 +466,9 @@ Modular monolith: one server, closed modules; any module can become a service la
 - **Data retention and backups** (full plan in `infrastructure.md`): soft delete with 30-day
   restore; ledger append-only also enforced in the DB; audit log by Postgres triggers on all
   business tables; full business export (Excel and CSV) anytime; Supabase Pro daily backups (7 d)
-  plus our hourly `pg_dump` and nightly photo sync to a locked, versioned GCS bucket in another
-  region with a write-only identity; monthly automated restore test. Pilot RPO 1 h, RTO 4 h. PITR
-  (~$100/mo) at about $1,500 MRR. Migrations only via CI and PR, a check blocks DROP without
+  plus our own `pg_dump` every 6 hours and nightly photo sync to a locked, versioned GCS bucket in another
+  region with a write-only identity; monthly automated restore test. Pilot RPO 6 h, RTO 4 h. PITR
+  (~$100/mo) later (B406). Migrations only via CI and PR, a check blocks DROP without
   explicit approval, 2FA and two owners on Supabase, GCP and GitHub.
 
 ## 9. Pilot success metrics

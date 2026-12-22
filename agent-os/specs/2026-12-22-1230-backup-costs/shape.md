@@ -13,14 +13,18 @@ every hour.
 
 - Name `files/<bucket>/<path>@<changed at>`: each version of a file is downloaded and stored once
 - Storage class Coldline (about a fifth of the price; made for copies that are almost never read)
-- Each night a copy whose file is gone from Storage gets a mark (Google's `customTime`, the time of
-  that run). The bucket deletes a copy 80 days after its mark, never one without a mark
+- Each night the files job lists the copies whose file is gone from Storage (`marks/<time>.json`). Two
+  hours later the `marks` job gives those a mark (Google's `customTime`, the time of that run). The
+  bucket deletes a copy 75 days after its mark, never one without a mark
 - A marked copy whose file is there again gets a fresh mark each night, because a mark can't be
   taken off. So a wrong mark heals on the next good run
-- An empty file list with 100 or more unmarked copies fails the run: more likely a fault than a clean-up
-- The files job may now also read and edit objects under `files/` (`storage.legacyObjectOwner` with a
-  prefix condition). It still can't delete or replace one. It reads the same photos from Storage already
-- B231 holds: marked within a day, 80 days, 7 days soft delete = 88 days
+- 100 or more gone in one night, and at least half of all: no list, the run fails. After a look a
+  person can allow it (`MANY_GONE_OK=yes`)
+- **Why a job apart**: Google lets a mark be in the past, and a past mark means an early delete. So the
+  only identity that can mark (`storage.legacyObjectOwner`, only under `files/`) has no Supabase key, no
+  password and reads only the list. It can't delete, replace or create. The files job stays create-only
+- B231 holds: marked within a day, 75 days, 7 days soft delete, a late clean-up: 84 days, with room for
+  missed nights
 
 ## Database: interval per environment
 

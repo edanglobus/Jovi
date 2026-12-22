@@ -1,15 +1,16 @@
 // Nightly copy of Supabase Storage (job photos, receipts, logos) into the backup bucket: one copy of
-// each version of a file. When the file is gone its copy gets a mark, and the bucket deletes it 80
-// days after the mark (B231). Paths hold ids; logs hold counts only.
+// each version of a file. It also leaves a list of copies whose file is gone: marks.mjs marks those,
+// and the bucket deletes a copy some days after its mark (B231). Paths hold ids; logs hold counts only.
 // Spec: agent-os/specs/2026-12-22-1935-off-site-backups, agent-os/specs/2026-12-22-1230-backup-costs
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { forEach } from "./each.mjs";
 import { createBucket } from "./gcs.mjs";
+import { marksName } from "./names.mjs";
 
-const AT_ONCE = 4;
-// An empty list with this many unmarked copies is a fault, not a clean-up.
-const SUSPICIOUS = 100;
+// This many gone in one night, and at least half of all: more likely a fault than a clean-up.
+const MANY = 100;
 // Made to expire within days, so no copy.
 const LIST = `
 select coalesce(json_agg(json_build_object('bucket', bucket_id, 'path', name,
@@ -50,21 +51,8 @@ function storageReader({ url, secretKey }) {
 const PREFIX = "files/";
 const nameOf = (file) => `${PREFIX}${file.bucket}/${file.path}@${file.changed}`;
 
-/** Runs `work` on each item, a few at once. Answers the items that failed. */
-async function forEach(items, work) {
-  const failed = [];
-  const queue = [...items];
-  const worker = async () => {
-    for (let item = queue.shift(); item; item = queue.shift()) {
-      await work(item).catch(() => failed.push(item));
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
-  return failed;
-}
-
-/** Copies what has no copy yet and marks copies whose file is gone. Throws at the end if some failed. */
-export async function copyFiles({ list, read, bucket, now = new Date(), log }) {
+/** Copies what has no copy yet and lists the copies to mark. Throws at the end if some failed. */
+export async function copyFiles({ list, read, bucket, manyGone = false, now = new Date(), log }) {
   const files = await list();
   const copies = await bucket.entries(PREFIX);
   const have = new Set(copies.map(({ name }) => name));
@@ -83,21 +71,21 @@ export async function copyFiles({ list, read, bucket, now = new Date(), log }) {
 
   const names = new Set(files.map(nameOf));
   const gone = copies.filter(({ name, customTime }) => !names.has(name) && !customTime);
-  if (!files.length && gone.length >= SUSPICIOUS) {
-    throw new Error(`the file list is empty but ${gone.length} copies exist`);
-  }
   // A mark can't be taken off, so a file that is there again gets a later one each night.
   const back = copies.filter(({ name, customTime }) => names.has(name) && customTime);
-  const unmarked = await forEach([...gone, ...back], ({ name }) => bucket.mark(name, now));
+  const unmarked = copies.filter(({ customTime }) => !customTime).length;
+  const suspicious = gone.length >= MANY && gone.length * 2 >= unmarked && !manyGone;
+  // Always a list, also an empty one: the marks job must never use yesterday's.
+  if (!suspicious) {
+    const toMark = [...gone, ...back].map(({ name }) => name);
+    await bucket.put(marksName(now), Buffer.from(JSON.stringify(toMark)));
+  }
 
   log(
-    `files: ${files.length} in Storage, ${missing.length - failed.length} copied, ${files.length - missing.length} already there, ${failed.length - lost} gone meanwhile, ${lost} failed; ${gone.length} marked as gone, ${back.length} back, ${unmarked.length} not marked`,
+    `files: ${files.length} in Storage, ${missing.length - failed.length} copied, ${files.length - missing.length} already there, ${failed.length - lost} gone meanwhile, ${lost} failed; ${gone.length} copies without a file, ${back.length} back`,
   );
-  const problems = [
-    lost && `${lost} files were not copied`,
-    unmarked.length && `${unmarked.length} copies were not marked`,
-  ].filter(Boolean);
-  if (problems.length) throw new Error(problems.join(", "));
+  if (suspicious) throw new Error(`${gone.length} of ${unmarked} files are gone, none marked`);
+  if (lost) throw new Error(`${lost} files were not copied`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -109,6 +97,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       list: listFiles,
       read: storageReader({ url, secretKey }),
       bucket: createBucket(),
+      // Set by hand after a look, when so many files are really gone (infra/README.md).
+      manyGone: process.env.MANY_GONE_OK === "yes",
       log,
     });
   } catch (error) {

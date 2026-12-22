@@ -220,7 +220,8 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 | `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; prod only                                     |
 | `backup-daily`    | 03:22              | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
 | `backup-release`  | before a release   | `release/` 80 days                                                 |
-| `backup-files`    | 04:37              | `files/`: photos, receipts, logos, until 80 days after deletion    |
+| `backup-files`    | 04:37              | `files/`: photos, receipts, logos, until 75 days after the mark    |
+| `backup-marks`    | 07:07              | marks the copies on the list in `marks/` (30 days)                 |
 | `backup-code`     | Sunday 05:52       | `code/` 180 days, dev's bucket only                                |
 
 - `daily` and `release` are restored and checked inside the job before they are stored
@@ -228,10 +229,12 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
   Supabase Pro includes 250 GB a month. Look at the organization's Usage page (egress, "Shared
   Pooler") monthly. At 100 GB a month or 20 businesses, whichever comes first, move to point-in-time recovery
   (B406). How often: `backup.database_schedule` in `envs/<env>.tfvars`
-- Photos have one copy per version, in cold storage. The job marks a copy when its file is gone, and
-  the bucket deletes it 80 days after the mark. Run fails with "the file list is empty": Storage or
-  the database lost its files, look there first
-- The jobs can add objects and list names; the files job can also read and mark its own copies.
+- Photos have one copy per version, in cold storage. `backup-files` lists the copies whose file is
+  gone, `backup-marks` marks them, and the bucket deletes a copy 75 days after its mark
+- `backup-files` fails with "files are gone, none marked": very many files left Storage in one night.
+  Look there first. If it is right, run it once by hand with `--update-env-vars=MANY_GONE_OK=yes`, then
+  run `backup-marks`
+- The jobs can add objects and list names; `backup-marks` can't add, only read its list and mark photos.
   Only project owners and dev's restore test
   can read a backup (`google_storage_bucket_iam_policy`; don't add rights by hand, the next apply
   removes them). Nothing can be deleted for 30 days; until
@@ -273,7 +276,8 @@ inside the backup (`platform.erased_customers`, `identity.erased_members`,
    `db.dump` is our data, `auth.dump` the logins, both for `pg_restore`. `restore.sh` makes a plain
    Postgres copy to look at or to take lost rows from. The steps for a whole new Supabase project are
    not practiced yet (B404). Files: `files/<bucket>/<path>@<changed at>`, put back without the
-   `@...`, the newest of each
+   `@...`. Only copies without a custom time: the others were deleted or replaced. If Storage itself
+   lost files, look first at when the marks were made
 3. Apply the lists and erase again: `scripts/restore/erased.sh apply <db name> <dir>` (as the
    database owner; prints `re-erase: <n> erased again` and writes `<n>` to `<dir>/re_erase_count`)
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:

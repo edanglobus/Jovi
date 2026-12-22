@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# What the backup image runs: entrypoint.sh frequent|daily|release|files|code (the job's argument).
+# What the backup image runs: entrypoint.sh frequent|daily|release|files|marks|code (the job's argument).
 set -euo pipefail
 
 case "${1:-}" in
-  files | code) exec node "scripts/backup/$1.mjs" ;;
+  files | marks | code) exec node "scripts/backup/$1.mjs" ;;
   frequent) exec node scripts/backup/db.mjs frequent ;;
   daily | release)
     # The throwaway Postgres a backup is restored into. Socket only, gone with the container.
@@ -17,7 +17,7 @@ case "${1:-}" in
     exec node scripts/backup/db.mjs "$1"
     ;;
   *)
-    echo "usage: frequent|daily|release|files|code" >&2
+    echo "usage: frequent|daily|release|files|marks|code" >&2
     exit 2
     ;;
 esac

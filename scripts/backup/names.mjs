@@ -13,25 +13,32 @@ export const databaseName = (kind, at) => `${kind}/${stamp(at)}.tar.gz`;
 export const monthlyName = (at) => `monthly/${monthOf(at)}.tar.gz`;
 export const codeName = (at) => `code/${stamp(at)}.bundle`;
 
-const FULL = new RegExp(
-  `^(?:${FULL_KINDS.join("|")})/(\\d{4})(\\d\\d)(\\d\\d)T(\\d\\d)(\\d\\d)(\\d\\d)Z\\.tar\\.gz$`,
-);
+export const marksName = (at) => `marks/${stamp(at)}.json`;
 
-/** The newest full backup. Throws when there is none or it is older than `maxHours`. */
-export function newestFull(names, now, maxHours) {
+const TIME = "(\\d{4})(\\d\\d)(\\d\\d)T(\\d\\d)(\\d\\d)(\\d\\d)Z";
+const FULL = new RegExp(`^(?:${FULL_KINDS.join("|")})/${TIME}\\.tar\\.gz$`);
+const MARKS = new RegExp(`^marks/${TIME}\\.json$`);
+
+/** The newest name that matches. Throws when there is none or it is older than `maxHours`. */
+function newest(what, pattern, names, now, maxHours) {
   const found = names
     .map((name) => {
-      const parts = name.match(FULL)?.slice(1).map(Number);
+      const parts = name.match(pattern)?.slice(1).map(Number);
       if (!parts) return undefined;
       const [year, month, ...rest] = parts;
       return { name, at: Date.UTC(year, month - 1, ...rest) };
     })
     .filter(Boolean)
     .sort((a, b) => b.at - a.at)[0];
-  if (!found) throw new Error("no database backup in the bucket");
+  if (!found) throw new Error(`no ${what} in the bucket`);
   const hours = (now.getTime() - found.at) / 3_600_000;
   if (hours > maxHours) {
-    throw new Error(`the newest backup is ${Math.floor(hours)} hours old (limit ${maxHours})`);
+    throw new Error(`the newest ${what} is ${Math.floor(hours)} hours old (limit ${maxHours})`);
   }
   return found.name;
 }
+
+export const newestFull = (names, now, maxHours) =>
+  newest("database backup", FULL, names, now, maxHours);
+export const newestMarks = (names, now, maxHours) =>
+  newest("marks list", MARKS, names, now, maxHours);

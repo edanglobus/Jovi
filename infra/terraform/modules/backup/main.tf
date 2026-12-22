@@ -38,7 +38,7 @@ resource "google_storage_bucket" "backups" {
     }
   }
 
-  # files.mjs marks a copy (custom time) when its file is gone. A copy without a mark stays.
+  # marks.mjs marks a copy (custom time) when its file is gone. A copy without a mark stays.
   lifecycle_rule {
     condition {
       days_since_custom_time = var.keep_gone_files_days

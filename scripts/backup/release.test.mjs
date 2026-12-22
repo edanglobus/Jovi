@@ -132,9 +132,14 @@ describe("release gate", () => {
       ]),
     );
     const withJobs = Object.keys(access).filter((role) =>
-      access[role].includes("values(google_service_account.job)"),
+      access[role].includes("google_service_account.job"),
     );
-    assert.deepEqual(withJobs, ["objectCreator", "legacyBucketReader"]);
+    assert.deepEqual(withJobs, [
+      "objectCreator",
+      "legacyBucketReader",
+      "legacyObjectOwner",
+      "legacyObjectReader",
+    ]);
     // Authoritative, so Google's default "project viewers may read objects" is gone.
     assert.match(jobs, /resource "google_storage_bucket_iam_policy" "backups"/);
     assert.doesNotMatch(jobs, /google_storage_bucket_iam_(member|binding)/);
@@ -143,12 +148,14 @@ describe("release gate", () => {
     assert.match(jobs, /files-storage-key = \{ identity = "files"/);
   });
 
-  it("Given the Terraform module, when it is read, then only the files job may edit objects, only under `files/`, and only marked files are deleted", () => {
+  it("Given the Terraform module, when it is read, then only the marks job may edit objects, only under `files/`, it gets no secret, and only marked files are deleted", () => {
     const jobs = read("infra/terraform/modules/backup/jobs.tf");
-    const edit = jobs.match(/role += "roles\/storage\.legacyObjectOwner"[\s\S]+?\n {4}}\n {2}}/g);
+    const edit = jobs.match(/role += "roles\/storage\.legacyObjectOwner"[\s\S]+?\n {2}}\n/g);
 
     assert.equal(edit?.length, 1);
-    assert.match(edit[0], /members = \[google_service_account\.job\["files"\]\.member\]/);
+    assert.match(edit[0], /members = \[google_service_account\.job\["marks"\]\.member\]/);
+    assert.match(jobs, /identity = "marks", memory = "1Gi"\n\s+env\s+= \{\}, secrets = \{\}/);
+    assert.match(jobs, /account\.member if name != "marks"/);
     assert.match(edit[0], /resource\.name\.startsWith\(.*\/objects\/files\/.*\)/);
     // These could delete or replace a backup.
     assert.doesNotMatch(jobs, /roles\/storage\.(objectAdmin|objectUser|admin|legacyBucketWriter)/);

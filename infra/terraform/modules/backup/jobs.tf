@@ -28,6 +28,11 @@ locals {
         env      = merge(local.database_env, { SUPABASE_URL = var.supabase_url })
         secrets  = merge(local.database_secrets, { SUPABASE_SECRET_KEY = var.supabase_secret_key_secret })
       }
+      # After files, also when that was tried twice (an hour each).
+      marks = {
+        schedule = "7 7 * * *", identity = "marks", memory = "1Gi"
+        env      = {}, secrets = {}
+      }
     },
     var.database_schedule == "" ? {} : {
       frequent = {
@@ -57,6 +62,7 @@ resource "google_service_account" "job" {
     db    = "Backup: database (create only)"
     files = "Backup: files (create only)"
     code  = "Backup: code (create only)"
+    marks = "Backup: marks copies of deleted files"
   }
 
   project      = var.project_id
@@ -67,11 +73,12 @@ resource "google_service_account" "job" {
 # The whole list of who may do what on the bucket. Authoritative on purpose: a new bucket lets every
 # project viewer read objects, and the plan identity of pull requests is one.
 # Jobs create and list names. No read, no overwrite, no delete: a stolen job identity can't take or
-# destroy a backup.
+# destroy a backup. The marks job is apart: it may date photo copies, and a date in the past would
+# get them deleted early. So it has no secret and reads only its list.
 data "google_iam_policy" "bucket" {
   binding {
     role    = "roles/storage.objectCreator"
-    members = values(google_service_account.job)[*].member
+    members = [for name, account in google_service_account.job : account.member if name != "marks"]
   }
 
   # Names only. Viewers keep it so a Terraform plan can read the bucket's settings.
@@ -85,17 +92,22 @@ data "google_iam_policy" "bucket" {
     members = ["projectOwner:${var.project_id}"]
   }
 
-  # The files job marks copies of files that are gone. This role reads and edits, but can't delete
-  # or replace.
-  dynamic "binding" {
-    for_each = contains(keys(local.jobs), "files") ? [1] : []
-    content {
-      role    = "roles/storage.legacyObjectOwner"
-      members = [google_service_account.job["files"].member]
-      condition {
-        title      = "files-only"
-        expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.backups.name}/objects/files/\")"
-      }
+  # Reads and edits, but can't delete or replace.
+  binding {
+    role    = "roles/storage.legacyObjectOwner"
+    members = [google_service_account.job["marks"].member]
+    condition {
+      title      = "files-only"
+      expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.backups.name}/objects/files/\")"
+    }
+  }
+
+  binding {
+    role    = "roles/storage.legacyObjectReader"
+    members = [google_service_account.job["marks"].member]
+    condition {
+      title      = "marks-only"
+      expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.backups.name}/objects/marks/\")"
     }
   }
 

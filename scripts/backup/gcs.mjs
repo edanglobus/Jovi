@@ -1,5 +1,5 @@
 // The few Google Cloud Storage calls the backups need, on fetch. The backup jobs may create
-// objects and list names; the files job may also mark one (infra/terraform/modules/backup). An error names the step and status,
+// objects and list names; the marks job may only date photo copies (infra/terraform/modules/backup). An error names the step and status,
 // never a token or an answer.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, openAsBlob } from "node:fs";

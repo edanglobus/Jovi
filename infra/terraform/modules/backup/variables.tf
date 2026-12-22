@@ -36,13 +36,14 @@ variable "keep_days" {
     release = 80
     monthly = 2555 # 7 years; everyone in it is erased
     code    = 180
+    marks   = 30
   }
 }
 
 variable "keep_gone_files_days" {
-  description = "Delete the copy of a photo or receipt this many days after its file is gone (B231)."
+  description = "Delete the copy of a photo or receipt this many days after its mark. 90 days at most in all (B231), with room for missed nights."
   type        = number
-  default     = 80
+  default     = 75
 }
 
 variable "database_schedule" {

@@ -28,12 +28,13 @@ jobs. Each job has only the rights it needs.
 - **Stored for sure**: an upload creates, never overwrites (`ifGenerationMatch=0`), and Google's
   MD5 must equal ours
 - **Create only**: the jobs can add objects and list names; they can't read, change or delete
+  (one exception: the `marks` job of `2026-12-22-1230-backup-costs`)
 - The dump also holds `auth.users` and `auth.identities` (login emails), so people can log in
   after a real restore. Sessions and refresh tokens are left out on purpose
 
 ## 90 days for customer data (B231)
 
-`daily`, `release` and `files` are deleted after 80 days, `frequent` after 30. Google keeps a deleted
+`daily` and `release` are deleted after 80 days, `frequent` after 30. Google keeps a deleted
 object 7 more days and may delete a day late: 88 at most. Files:
 `2026-12-22-1230-backup-costs`.
 `monthly` (7 years) is made from the restored copy after **everyone** in it was erased with our own

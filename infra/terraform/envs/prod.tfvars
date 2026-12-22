@@ -35,5 +35,5 @@ backup = {
   lock_retention = false
   # A prod release stops without a backup (deploy-env.yml). Uncomment once supabase-secret-key has a
   # value: Cloud Run refuses a job whose secret is empty. Same tag rule as in dev.tfvars.
-  # image = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-9c64509cda269884"
+  # image = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-82bac98c3edad94f"
 }

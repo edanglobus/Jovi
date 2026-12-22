@@ -69,7 +69,7 @@ B406), nor years of history.
    before every
    release, nightly files and weekly code to a GCS bucket in `us-central1` where nothing can be
    deleted for 30 days; the jobs can create, never delete. Keep the 6-hourly ones 30 days, daily and
-   release 80 days, monthly 7 years, one cold copy of a photo until 80 days after it is
+   release 80 days, monthly 7 years, one cold copy of a photo until 75 days after it is
    deleted. Customer personal data stays at most 90 days in backups (Edan,
    issue #189, B231), so everyone is erased in the monthly copy; erased customers are erased again
    after any restore (B230)
