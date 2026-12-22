@@ -32,7 +32,7 @@ no one. The idea is the phone's `followSignedInRun` (B359).
 
 **Signed-in owners have no Log out button on the web today.** Only the "use the phone app" page has
 one. The tests call `logOut()` from the auth door, which is what a button runs. The button is its
-own backlog row (owner Log out button on the web).
+own backlog row, B393 (owner Log out button on the web).
 
 ## Design
 
@@ -63,6 +63,13 @@ own backlog row (owner Log out button on the web).
   cookie is not ended. The first refresh of a page open follows the same rule: log in already shows
   while it is out, so someone can log in before it answers. Any accepted log in, box on or off,
   replaces what the cookie gave
+- `cookie-calls.ts`: dropping a late answer in the page is not enough, the browser still takes its
+  `Set-Cookie`. So every call that changes the cookie (start, refresh, log out) is counted until it
+  lands, also after a new run began. A remembered log in shows the person at once, but hands them to
+  the cookie only when the older calls have landed. With none on the way there is no wait. The limit
+  is 3 s; then the log in stays in this tab only, as when the hand over fails. A log out during the
+  hand over drops it, and ends the cookie if it was already made. Aborting the old call was not
+  chosen: nothing shows that the browser then ignores its cookie
 - `features/new-job/draft-store.ts`: the draft holds a customer's name, phone and address. Key
   becomes `jovi.newJob.<userId>.<businessId>`, and `clearDrafts(storage)` removes every
   `jovi.newJob.` key on end (wired in `session-end.tsx`). Both are needed: a session that dies while
@@ -93,8 +100,12 @@ and the server's log out checks whose cookie it ends.
   `session_ended` though it may have been saved
 - **Log out in a stale tab**: it ends the session of whoever's cookie the browser holds, so A's old
   tab can log B out
+- **A late cookie answer this page can't see**: one asked by another tab, or by this tab before a
+  reload, can still land after B's and replace or clear B's cookie. Only the server can close that
+- **After the 3 s limit**: B is safe in this tab, but the late answer still leaves A's cookie in the
+  browser if A never logged out, as after any log in with the box off
 
-The owner Log out button on the web is its own backlog row too.
+The owner Log out button on the web is backlog row B393.
 
 ## Not shared with the phone now
 

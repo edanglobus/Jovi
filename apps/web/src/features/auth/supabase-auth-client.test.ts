@@ -505,14 +505,15 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
     await vi.waitFor(() => expect(tab.refreshes()).toBe(1));
     await tab.authClient.signOut();
     tab.cookieIs("user-b");
-    await tab.logIn();
+    // B's cookie waits for A's answer to land, or A's would overwrite it.
+    const logIn = tab.logIn();
+    release();
+    const oldKept = await old;
+    await logIn;
 
     const releaseB = tab.hold();
     const ofB = tab.refresher.refreshSession();
     await vi.waitFor(() => expect(tab.refreshes()).toBe(2));
-    release();
-    const oldKept = await old;
-    // A's old answer must not forget B's refresh: a second ask joins it.
     const joined = tab.refresher.refreshSession();
     releaseB();
 
@@ -577,10 +578,16 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
     "Given a page open whose first refresh is on its way with owner A's cookie, when owner B logs in before it answers, then B stays signed in (box $box)",
     async ({ remember, refresh }) => {
       const page = await openingAsA(refresh);
-      await page.authClient.verifyCode(PHONE, CODE, { remember });
+      const logIn = page.authClient.verifyCode(PHONE, CODE, { remember });
+      // Box off: done before A's answer. Box on: the cookie waits for it, B already shows.
+      if (!remember) await logIn;
+      await vi.waitFor(() =>
+        expect(page.store.state()).toMatchObject({ session: { userId: "user-b" } }),
+      );
 
       page.release();
       await page.started;
+      await logIn;
 
       expect((await page.authClient.getSession())?.userId).toBe("user-b");
       expect(page.store.state()).toMatchObject({ session: { userId: "user-b" } });
@@ -606,4 +613,215 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
 
     expect(refreshed).toBe(false);
   });
+});
+
+// B390: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out. The page can drop a late answer,
+// but the browser still takes its Set-Cookie, so the stub here keeps a cookie jar: last write wins.
+describe("web Supabase auth client: a cookie answer that lands late (B390)", () => {
+  type Call = "" | "/refresh" | "/log-out";
+
+  /** Owner A remembered on a tab with a cookie jar. `hold` keeps the next answer of a call out. */
+  async function tabWithJar() {
+    fakeClock();
+    let person = "user-a";
+    let jar: string | null = null;
+    let tokens = 300;
+    let endNextRefresh = false;
+    const sent: string[] = [];
+    /** Logged out on the server: a cookie of theirs that lands later is dead. */
+    const loggedOut = new Set<string | null>();
+    const holds = new Map<Call, Promise<void>>();
+    const { fetch } = stubBrowser({ person: () => ({ userId: person, businesses: OWNER }) });
+    const others = fetch.getMockImplementation();
+
+    /** Whose session the call is about: the bearer's for start, the cookie's for refresh. */
+    const personOf = (call: Call, bearer: string | null): string | null => {
+      if (call === "") return JSON.parse(atob((bearer ?? "").split(".")[1] ?? "")).sub;
+      const who = endNextRefresh || loggedOut.has(jar) ? null : jar;
+      endNextRefresh = false;
+      return who;
+    };
+    /** Read when asked; the cookie it sets is written when the answer lands. */
+    const cookieAnswer = (call: Call, bearer: string | null) => {
+      if (call === "/log-out") {
+        loggedOut.add(jar);
+        return { cookie: null, response: new Response(null, { status: 204 }) };
+      }
+      const cookie = personOf(call, bearer);
+      if (cookie === null) {
+        const error = { code: "session_invalid", message: "Log in again" };
+        return { cookie, response: Response.json({ error }, { status: 422 }) };
+      }
+      tokens += 1;
+      const accessToken = webTokenWith(OWNER, tokens, cookie);
+      const expiresAt = new Date(Date.now() + HOUR).toISOString();
+      return { cookie, response: Response.json({ accessToken, expiresAt }) };
+    };
+    fetch.mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      const at = url.indexOf(WEB_SESSION_PATH);
+      if (at < 0) {
+        if (!others) throw new Error("No fetch to fall back to");
+        return others(input, init);
+      }
+      const call = url.slice(at + WEB_SESSION_PATH.length) as Call;
+      sent.push(call);
+      const answer = cookieAnswer(call, new Headers(init?.headers).get("authorization"));
+      const held = holds.get(call);
+      holds.delete(call);
+      await held;
+      jar = answer.cookie;
+      return answer.response;
+    });
+
+    const open = () => createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    const web = open();
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    sent.length = 0;
+    return {
+      ...web,
+      sent,
+      cookie: () => jar,
+      endNextRefresh: () => {
+        endNextRefresh = true;
+      },
+      hold(call: Call) {
+        let release: () => void = () => undefined;
+        holds.set(call, new Promise<void>((resolve) => (release = resolve)));
+        return () => release();
+      },
+      logInAsB(remember = true) {
+        person = "user-b";
+        return web.authClient.verifyCode(PHONE, CODE, { remember });
+      },
+      userNow: async () => (await web.authClient.getSession())?.userId,
+      /** The same tab opened again: sessionStorage and the cookie stay, memory goes. */
+      userAfterReload: async () => (await open().authClient.getSession())?.userId,
+    };
+  }
+
+  /** Lets everything that waits for no timer finish. */
+  const settle = () => vi.advanceTimersByTimeAsync(10);
+
+  it.each([
+    { answer: "a new token", ends: false },
+    { answer: "ended", ends: true },
+  ])(
+    "Given owner A's refresh is on its way, when A logs out, B logs in remembered and A's answer ($answer) lands late, then the cookie is B's, also after a refresh and a reload",
+    async ({ ends }) => {
+      const tab = await tabWithJar();
+      if (ends) tab.endNextRefresh();
+      const release = tab.hold("/refresh");
+      const old = tab.refresher.refreshSession();
+      await settle();
+      await tab.authClient.signOut();
+
+      const logIn = tab.logInAsB();
+      await settle();
+      release();
+      await old;
+      await logIn;
+
+      expect(tab.cookie()).toBe("user-b");
+      expect(tab.remembered.isOn()).toBe(true);
+      expect(await tab.refresher.refreshSession()).toBe(true);
+      expect(await tab.userNow()).toBe("user-b");
+      expect(await tab.userAfterReload()).toBe("user-b");
+    },
+  );
+
+  it.each(["a 401 whose refresh answered ended", "Log out"])(
+    "Given owner A's session is ending on the server (%s), when B logs in remembered before it answers, then B stays signed in and keeps the cookie",
+    async (way) => {
+      const tab = await tabWithJar();
+      const release = tab.hold("/log-out");
+      if (way !== "Log out") tab.endNextRefresh();
+      const ending = way === "Log out" ? tab.authClient.signOut() : tab.remembered.renewAfter401();
+      await settle();
+
+      const logIn = tab.logInAsB();
+      await settle();
+      release();
+      await ending;
+      await logIn;
+
+      expect(tab.cookie()).toBe("user-b");
+      expect(tab.remembered.isOn()).toBe(true);
+      expect(await tab.userAfterReload()).toBe("user-b");
+    },
+  );
+
+  it("Given owner A's Log out is on its way, when B logs in with the box off before it answers, then B stays signed in", async () => {
+    const tab = await tabWithJar();
+    const told: (string | null)[] = [];
+    const release = tab.hold("/log-out");
+    const ending = tab.authClient.signOut();
+    await settle();
+    await tab.logInAsB(false);
+    tab.authClient.onSessionChange((session) => told.push(session?.userId ?? null));
+
+    release();
+    await ending;
+    await settle();
+
+    expect(told).not.toContain(null);
+    expect(await tab.userNow()).toBe("user-b");
+  });
+
+  it("Given owner A's refresh never answers, when B logs in remembered, then the log in ends within 3 s, tab-only, and A's answer after it changes nothing for B", async () => {
+    const tab = await tabWithJar();
+    const release = tab.hold("/refresh");
+    const old = tab.refresher.refreshSession();
+    await settle();
+    await tab.authClient.signOut();
+    let done = false;
+
+    const logIn = tab.logInAsB().then((result) => {
+      done = true;
+      return result;
+    });
+    await vi.advanceTimersByTimeAsync(2900);
+    const early = done;
+    const userWhileWaiting = await tab.userNow();
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(early).toBe(false);
+    expect(userWhileWaiting).toBe("user-b");
+    expect(done).toBe(true);
+    expect((await logIn).ok).toBe(true);
+    expect(tab.sent).not.toContain("");
+    release();
+    await old;
+    expect(tab.remembered.isOn()).toBe(false);
+    expect(await tab.userNow()).toBe("user-b");
+    expect(await tab.refresher.refreshSession()).toBe(true);
+    expect(await tab.userNow()).toBe("user-b");
+    expect(await tab.userAfterReload()).toBe("user-b");
+  });
+
+  it.each([
+    { when: "waits for A's refresh", held: "/refresh" as const, starts: 0 },
+    { when: "is on its way to the cookie", held: "" as const, starts: 1 },
+  ])(
+    "Given B's remembered log in $when, when B logs out first, then B is not signed back in and no cookie of B is left",
+    async ({ held, starts }) => {
+      const tab = await tabWithJar();
+      const release = tab.hold(held);
+      const old = held === "/refresh" ? tab.refresher.refreshSession() : null;
+      await settle();
+      await tab.authClient.signOut();
+      const logIn = tab.logInAsB();
+      await settle();
+
+      await tab.authClient.signOut();
+      release();
+      await old;
+      await logIn;
+
+      expect(tab.sent.filter((call) => call === "")).toHaveLength(starts);
+      expect(tab.cookie()).not.toBe("user-b");
+      expect(tab.remembered.isOn()).toBe(false);
+      expect(await tab.userNow()).toBeUndefined();
+    },
+  );
 });

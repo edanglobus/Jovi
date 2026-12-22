@@ -9,6 +9,7 @@
 // The publishable key is public by design; RLS and the API protect data.
 import { type AuthClient, type AuthSession, err, ok, type WebAccess } from "@jovi/shared";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { createCookieCalls } from "./cookie-calls";
 import type { LiveJobs } from "./live-jobs";
 import { tabStorage } from "./tab-storage";
 import { createWebSessionApi, type WebRefresh } from "./web-session";
@@ -182,6 +183,7 @@ export function createSupabaseWeb(
 /** The remembered session: the access token in memory, refreshed through the API's cookie. */
 function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
   const api = createWebSessionApi();
+  const cookieCalls = createCookieCalls();
   const listeners = new Set<(session: AuthSession | null) => void>();
   let memory: { session: AuthSession; expiresAt: number } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -197,7 +199,7 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
   };
   const refreshOnce = () => {
     if (inFlight) return inFlight;
-    const asked = api.refresh().finally(() => {
+    const asked = cookieCalls.track(api.refresh()).finally(() => {
       if (inFlight === asked) inFlight = null;
     });
     inFlight = asked;
@@ -229,6 +231,12 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     schedule(memory.expiresAt - REFRESH_EARLY_MS - Date.now());
     emit(session);
     return session;
+  };
+  /** Someone may log in while it ends: theirs stays (B390). False: the server did not end it. */
+  const endOnServer = async () => {
+    const asked = run;
+    const ended = await cookieCalls.track(api.end());
+    return { ended, late: asked !== run };
   };
   const forget = () => {
     nextRun();
@@ -263,7 +271,26 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
       nextRun();
       return keep(access);
     },
-    start: (accessToken: string, refreshToken: string) => api.start(accessToken, refreshToken),
+    /**
+     * Hands a new log in to the cookie, after older calls that could overwrite it (B390). Null: it
+     * stays tab-only. "late": someone logged in or out meanwhile, so its cookie is ended.
+     */
+    start(accessToken: string, refreshToken: string): Promise<WebAccess | null | "late"> {
+      const asked = run;
+      const handOver = async () => {
+        // Asked before this call is tracked itself, so it never waits for itself.
+        const inTime = await cookieCalls.landed();
+        if (asked !== run) return "late";
+        if (!inTime) return null;
+        const access = await api.start(accessToken, refreshToken);
+        if (asked === run) return access;
+        if (access) await api.end();
+        return "late";
+      };
+      return cookieCalls.track(handOver());
+    },
+    /** A tab-only log out: a hand over still on its way must not sign the person back in. */
+    dropStart: nextRun,
     /**
      * Once per page open, with no tab session: the cookie may hold a remembered one. A failed
      * answer (503, 429, network) shows log in but is not kept: the first read 30 s later asks again.
@@ -283,8 +310,9 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     },
     /** Ends it on the server first; a failure throws, so the person stays signed in. */
     async end() {
-      if (!(await api.end())) throw new Error("Log out failed. Try again");
-      forget();
+      const { ended, late } = await endOnServer();
+      if (!ended) throw new Error("Log out failed. Try again");
+      if (!late) forget();
     },
     isOn: () => memory !== null,
     /** One refresh now (B275 setup): true when a new token is kept. */
@@ -302,10 +330,8 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
       }
       // Not ended (API or network down): keep the session, the person can try again.
       if (answer === "failed" || answer === "late") return false;
-      const ended = run;
-      await api.end();
-      // Someone may have logged in while it was ending: theirs stays.
-      if (ended === run) forget();
+      const { late } = await endOnServer();
+      if (!late) forget();
       return false;
     },
   };
@@ -357,6 +383,8 @@ function sessionKeeper(
     remembered.replaceWith(tabSession);
     if (!remember) return tabSession;
     const started = await remembered.start(session.access_token, session.refresh_token);
+    // The storage may hold the next log in by now: leave it alone.
+    if (started === "late") return tabSession;
     if (!started) {
       await holdable.moveToTab();
       return tabSession;
@@ -413,9 +441,12 @@ function authClientOn(
     },
     async signOut() {
       if (remembered.isOn()) return remembered.end();
+      remembered.dropStart();
       // "local": this tab only, so the saved session goes even when the server call fails.
       // Signing out everywhere is Login & security (B44).
       await supabase.auth.signOut({ scope: "local" });
+      // A log in still held for the cookie is over: the storage is the tab's again.
+      await holdable.moveToTab();
     },
   };
 }
