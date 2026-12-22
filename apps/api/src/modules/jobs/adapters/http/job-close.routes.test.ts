@@ -107,6 +107,7 @@ function fakeKeys() {
 function setup() {
   const keys = fakeKeys();
   let closes = 0;
+  let closed: object | undefined;
   const db = createFakeDb((text, params) => {
     if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
     if (text.includes("save_idempotency_answer")) keys.save(params);
@@ -126,8 +127,11 @@ function setup() {
     }
     if (text.includes("close_job")) {
       closes += 1;
-      return [{ answer: closedAnswer(params) }];
+      closed = closedAnswer(params);
+      return [{ answer: closed }];
     }
+    // B407: a repeat reads the saved close again.
+    if (text.includes("closed_job")) return [{ answer: { ...closed, outcome: "found" } }];
     return [{}];
   });
   const app = createApp({

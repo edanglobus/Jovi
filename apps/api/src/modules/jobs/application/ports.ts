@@ -249,8 +249,14 @@ export interface CloseRequest {
   customerEmail?: string | undefined;
 }
 
+export interface CloseAnswer {
+  job: Job;
+  close: JobClose;
+}
+
+/** A `repeat` wrote nothing: its answer is the closed job as it is now (B407). */
 export type CloseOutcome =
-  | { outcome: "closed" | "repeat"; answer: { job: Job; close: JobClose } }
+  | { outcome: "closed" | "repeat"; answer: CloseAnswer }
   | { outcome: "not_found" | "illegal" | "reused" };
 
 export interface JobCloseRepo {
@@ -290,9 +296,7 @@ export interface CorrectRequest {
   requestHash: string;
 }
 
-export interface CorrectAnswer {
-  job: Job;
-  close: JobClose;
+export interface CorrectAnswer extends CloseAnswer {
   correctionCents: Cents;
 }
 
@@ -583,10 +587,10 @@ export type EstimateOutcome<Refusal extends string> =
   | { outcome: "done"; estimate: Estimate }
   | { outcome: Refusal | "not_found" | "job_closed" };
 
-/** Idempotent writes also answer a repeat (the first answer) or a reused key. */
-export type OnceEstimateOutcome<Refusal extends string> =
-  | EstimateOutcome<Refusal>
-  | { outcome: "idempotency_key_reused" };
+/** Idempotent writes also answer a repeat (the estimate as it is now) or a reused key. */
+export type OnceEstimateOutcome<Refusal extends string> = EstimateOutcome<
+  Refusal | "idempotency_key_reused"
+>;
 
 export type CreateEstimateRefusal = "estimate_exists" | "total_too_large";
 export type EditEstimateRefusal = "estimate_frozen" | "estimate_approved" | "total_too_large";

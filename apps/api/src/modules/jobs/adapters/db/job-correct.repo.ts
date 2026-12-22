@@ -1,14 +1,18 @@
 // Postgres side of JobCorrectRepo: jobs.correct_view and jobs.correct_amount, with the
-// idempotency key in the same transaction (migration 20261214060000).
-import { type Cents, closeSchema, jobSchema, moneyParties } from "@jovi/shared";
+// idempotency key in the same transaction (migration 20261214060000). A repeat reads the job again:
+// jobs.corrected_job (20261223050000).
+import { type Cents, moneyParties } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
-import type { Logger } from "../../../../platform/logger";
-import type { CorrectMoney, CorrectOutcome, JobCorrectRepo } from "../../application/ports";
-import { closeRow } from "./job-close.repo";
+import { onceAsCaller, Refused } from "../../../../platform/idempotency";
+import type {
+  CorrectAnswer,
+  CorrectMoney,
+  CorrectOutcome,
+  JobCorrectRepo,
+} from "../../application/ports";
+import { closeRow, readClosedAgain } from "./job-close.repo";
 import { jobRow } from "./jobs.repo";
-import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -39,10 +43,8 @@ const correctedAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
-/** A stored answer is already in the API's shape (keys live 24 hours). */
-const storedAnswer = z
-  .object({ job: jobSchema, close: closeSchema, correctionCents: z.int() })
-  .transform((a) => ({ ...a, correctionCents: a.correctionCents as Cents }));
+/** What a repeat needs of the first answer: what this request wrote, which no table row names. */
+const storedAnswer = z.object({ correctionCents: z.int() });
 
 const moneyJson = (money: CorrectMoney, reason: string) =>
   JSON.stringify({
@@ -54,65 +56,42 @@ const moneyJson = (money: CorrectMoney, reason: string) =>
     balance_change_cents: money.balanceChangeCents,
   });
 
-/** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
-class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal" | "parts_above_amount_not_confirmed") {
-    super(outcome);
-  }
-}
-
-export function createJobCorrectRepo(db: Db, logger: Pick<Logger, "warn">): JobCorrectRepo {
+export function createJobCorrectRepo(db: Db): JobCorrectRepo {
   return {
     correct: async (userId, request, decide): Promise<CorrectOutcome> => {
-      try {
-        const once = await db.asCaller(userId, async (query) => {
-          const done = await onceOnly(
-            query,
-            { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
-            async () => {
-              const [read] = await query<{ answer: unknown }>(
-                "select jobs.correct_view($1, $2) as answer",
-                [request.businessId, request.jobId],
-              );
-              const view = viewAnswer.parse(read?.answer);
-              if (view.outcome !== "ready") throw new Refused(view.outcome);
-              const money = decide(view.view);
-              if ("refused" in money) throw new Refused(money.refused);
-              const [saved] = await query<{ answer: unknown }>(
-                "select jobs.correct_amount($1, $2, $3::text::jsonb) as answer",
-                [request.businessId, request.jobId, moneyJson(money, request.reason)],
-              );
-              const corrected = correctedAnswer.parse(saved?.answer);
-              if (corrected.outcome !== "corrected") throw new Refused(corrected.outcome);
-              return {
-                job: corrected.job,
-                close: corrected.close,
-                correctionCents: corrected.correction_cents as Cents,
-              };
-            },
+      type Refusal = "illegal" | "parts_above_amount_not_confirmed";
+      const once = await onceAsCaller<CorrectAnswer, Refusal>(db, userId, request, {
+        work: async (query) => {
+          const [read] = await query<{ answer: unknown }>(
+            "select jobs.correct_view($1, $2) as answer",
+            [request.businessId, request.jobId],
           );
-          if (done.outcome !== "repeat") return done;
-          const answer = await withJobNumber(
-            query,
-            logger,
-            request.businessId,
-            request.key,
-            done.answer,
+          const view = viewAnswer.parse(read?.answer);
+          if (view.outcome !== "ready") throw new Refused(view.outcome);
+          const money = decide(view.view);
+          if ("refused" in money) throw new Refused(money.refused);
+          const [saved] = await query<{ answer: unknown }>(
+            "select jobs.correct_amount($1, $2, $3::text::jsonb) as answer",
+            [request.businessId, request.jobId, moneyJson(money, request.reason)],
           );
-          return { ...done, answer };
-        });
-        switch (once.outcome) {
-          case "first":
-            return { outcome: "corrected", answer: once.value };
-          case "repeat":
-            return { outcome: "repeat", answer: storedAnswer.parse(once.answer) };
-          case "reused":
-            return { outcome: "reused" };
-        }
-      } catch (error) {
-        if (error instanceof Refused) return { outcome: error.outcome };
-        throw error;
+          const corrected = correctedAnswer.parse(saved?.answer);
+          if (corrected.outcome !== "corrected") throw new Refused(corrected.outcome);
+          return {
+            job: corrected.job,
+            close: corrected.close,
+            correctionCents: corrected.correction_cents as Cents,
+          };
+        },
+        readAgain: async (query, stored) => ({
+          ...(await readClosedAgain(query, "jobs.corrected_job($1, $2)", request)),
+          correctionCents: storedAnswer.parse(stored).correctionCents as Cents,
+        }),
+      });
+      if (once.ok) {
+        const { first, value } = once.value;
+        return { outcome: first ? "corrected" : "repeat", answer: value };
       }
+      return { outcome: once.error === "idempotency_key_reused" ? "reused" : once.error };
     },
   };
 }

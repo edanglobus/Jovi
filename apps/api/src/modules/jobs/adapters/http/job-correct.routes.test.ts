@@ -75,30 +75,33 @@ function correctedAnswer(params: readonly unknown[]) {
 function fakeKeys() {
   const keys = new Map<string, { hash: string; answer?: unknown }>();
   let pending: { key: string; hash: string } | undefined;
-  return {
-    claim(params: readonly unknown[]) {
-      const [, key, hash] = params.map(String);
-      const saved = keys.get(String(key));
-      if (!saved) {
-        pending = { key: String(key), hash: String(hash) };
-        return { outcome: "new" };
-      }
-      if (saved.hash !== hash) return { outcome: "reused" };
-      return { outcome: "repeat", answer: saved.answer };
-    },
-    save(params: readonly unknown[]) {
-      if (pending) keys.set(pending.key, { ...pending, answer: JSON.parse(String(params[2])) });
-    },
+  const claim = (params: readonly unknown[]) => {
+    const [, key, hash] = params.map(String);
+    const saved = keys.get(String(key));
+    if (!saved) {
+      pending = { key: String(key), hash: String(hash) };
+      return { outcome: "new" };
+    }
+    if (saved.hash !== hash) return { outcome: "reused" };
+    return { outcome: "repeat", answer: saved.answer };
+  };
+  /** The rows of a key function; undefined for any other SQL. */
+  return (text: string, params: readonly unknown[]) => {
+    if (text.includes("claim_idempotency_key")) return [{ claim: claim(params) }];
+    if (!text.includes("save_idempotency_answer")) return undefined;
+    if (pending) keys.set(pending.key, { ...pending, answer: JSON.parse(String(params[2])) });
+    return [{}];
   };
 }
 
 function setup() {
   const keys = fakeKeys();
   let corrections = 0;
+  let corrected: object | undefined;
   let lastMoney: Record<string, unknown> | undefined;
   const db = createFakeDb((text, params) => {
-    if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
-    if (text.includes("save_idempotency_answer")) keys.save(params);
+    const keyRows = keys(text, params);
+    if (keyRows) return keyRows;
     if (text.includes("correct_view")) {
       if (params[1] === ARRIVED_JOB) return [{ answer: { outcome: "illegal" } }];
       if (params[1] === PARTS_JOB) {
@@ -110,8 +113,11 @@ function setup() {
     if (text.includes("correct_amount")) {
       corrections += 1;
       lastMoney = JSON.parse(String(params[2]));
-      return [{ answer: correctedAnswer(params) }];
+      corrected = correctedAnswer(params);
+      return [{ answer: corrected }];
     }
+    // B407: a repeat reads the corrected job again.
+    if (text.includes("corrected_job")) return [{ answer: { ...corrected, outcome: "found" } }];
     return [{}];
   });
   const app = createApp({
@@ -451,27 +457,6 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
     };
   }
 
-  /** Keys like platform.idempotency_keys: a claim, then its saved answer. */
-  function fakeKeys() {
-    const keys = new Map<string, { hash: string; answer?: unknown }>();
-    let pending: { key: string; hash: string } | undefined;
-    return {
-      claim(params: readonly unknown[]) {
-        const [, key, hash] = params.map(String);
-        const saved = keys.get(String(key));
-        if (!saved) {
-          pending = { key: String(key), hash: String(hash) };
-          return { outcome: "new" };
-        }
-        if (saved.hash !== hash) return { outcome: "reused" };
-        return { outcome: "repeat", answer: saved.answer };
-      },
-      save(params: readonly unknown[]) {
-        if (pending) keys.set(pending.key, { ...pending, answer: JSON.parse(String(params[2])) });
-      },
-    };
-  }
-
   const { tech_percent, paid_to, parts } = SAVED;
   const VIEW = { tech_percent, paid_to, parts };
   /** What jobs.correction_peek and jobs.correct_view answer: the job not done is illegal. */
@@ -481,16 +466,19 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
   function setup() {
     const keys = fakeKeys();
     const writes: Record<string, number | string | null | undefined>[] = [];
+    let corrected: object | undefined;
     const db = createFakeDb((text, params) => {
-      if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
-      if (text.includes("save_idempotency_answer")) keys.save(params);
+      const keyRows = keys(text, params);
+      if (keyRows) return keyRows;
       if (text.includes("correction_peek")) return [{ answer: readOf(params[1], SAVED) }];
       if (text.includes("correct_view")) return [{ answer: readOf(params[1], VIEW) }];
       if (text.includes("correct_amount")) {
         const money = JSON.parse(String(params[2]));
         writes.push(money);
-        return [{ answer: correctedAnswer(money) }];
+        corrected = correctedAnswer(money);
+        return [{ answer: corrected }];
       }
+      if (text.includes("corrected_job")) return [{ answer: { ...corrected, outcome: "found" } }];
       return [{}];
     });
     const app = createApp({
