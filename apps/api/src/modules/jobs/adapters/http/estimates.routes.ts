@@ -55,6 +55,8 @@ const refusals: Record<string, () => AppError> = {
     conflict("estimate_replaced", "A newer version took its place: decide that one"),
   total_changed: () =>
     conflict("total_changed", "The total changed. Check it with the customer and try again"),
+  estimate_changed: () =>
+    conflict("estimate_changed", "The estimate changed. Read it again before you decide"),
   idempotency_key_reused: () =>
     conflict(
       "idempotency_key_reused",
