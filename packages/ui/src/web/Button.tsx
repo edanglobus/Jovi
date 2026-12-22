@@ -33,6 +33,22 @@ const SIZES: Record<ButtonSize, string> = {
   xl: "h-12 px-5 text-body",
 };
 
+/** The button's look, shared with ButtonLink. */
+export const buttonClasses = (variant: ButtonVariant, size: ButtonSize, className?: string) =>
+  cn(
+    "m-0 box-border inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent font-sans outline-none",
+    PRESS_SPRING,
+    "active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
+    "focus-visible:ring-4 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-45",
+    VARIANTS[variant],
+    SIZES[size],
+    className,
+  );
+
+/** The icon before the label, sized for the button. */
+export const buttonIcon = (icon: IconName | undefined, size: ButtonSize) =>
+  icon ? <Icon name={icon} size={size === "sm" ? 16 : 20} /> : null;
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -43,20 +59,8 @@ export function Button({
   ...props
 }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={cn(
-        "m-0 box-border inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent font-sans outline-none",
-        PRESS_SPRING,
-        "active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
-        "focus-visible:ring-4 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-45",
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
-      {...props}
-    >
-      {icon ? <Icon name={icon} size={size === "sm" ? 16 : 20} /> : null}
+    <button type={type} className={buttonClasses(variant, size, className)} {...props}>
+      {buttonIcon(icon, size)}
       {children}
     </button>
   );

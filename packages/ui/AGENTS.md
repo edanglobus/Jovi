@@ -9,6 +9,8 @@ from `@jovi/shared`.
   to v4. `src/web/index.ts` is the door; `styles.css` is the one stylesheet the web imports
   (`@jovi/tokens/theme.css`, no preflight, scans only `src/web`). `cn` joins classes and knows
   the v4 text and radius names (a new name in `theme.css` fails `cn.test.ts` until `cn` knows it)
+- No screen breakpoints in the theme (`sm:`, `md:` make no CSS): a card that must fold when narrow is
+  a container (`@container`, `@min-[400px]:px-6`), so the open sidebar counts too (B346)
 - Never import React Native, Expo or the native components here (`pnpm boundaries`), and the
   native side never imports `src/web`
 - shadcn CLI: run it in `packages/ui` (`components.json`: `base-vega`, RTL, Lucide, no CSS
@@ -79,13 +81,17 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria) |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`         |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                   |
-| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                |
-| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                      |
+| Name          | Props                                                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                      |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                         |
+| `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                  |
+| `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                       |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                              |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                        |
+| `Logo`        | `label` ("jovi", read once), `collapsed?` (square only, the word stays for screen readers)                                                     |
+| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                           |
 
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
 

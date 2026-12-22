@@ -1,0 +1,29 @@
+// Opens the drawer the URL asks for (B346), once the page is ready and once per URL.
+import { useEffect, useState } from "react";
+import type { MoneySearch } from "../url";
+
+export type MoneyUrl = {
+  search: MoneySearch;
+  /** Goes to plain `/money`, in place of this URL. */
+  onDrop: () => void;
+};
+
+/** Returns what closing a drawer calls: it drops the URL's values, so nothing opens again. */
+export function useUrlDrawer(
+  url: MoneyUrl | undefined,
+  page: { ready: boolean; onQuestions: () => void; onSettle: (techId: string) => void },
+): () => void {
+  const { settle, questions } = url?.search ?? {};
+  const asked = settle ?? questions ?? null;
+  const [handled, setHandled] = useState<string | null>(null);
+  useEffect(() => {
+    if (asked === handled || (asked !== null && !page.ready)) return;
+    // Handled even when nothing opens (an even tech): a later read must not open it by surprise.
+    setHandled(asked);
+    if (settle) page.onSettle(settle);
+    else if (questions) page.onQuestions();
+  }, [asked, handled, page, settle, questions]);
+  return () => {
+    if (asked !== null) url?.onDrop();
+  };
+}

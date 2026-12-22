@@ -14,6 +14,7 @@ import { disputedIds } from "../questions";
 import { useAccept } from "./use-accept";
 import { useQuestions } from "./use-questions";
 import { useSettle } from "./use-settle";
+import { type MoneyUrl, useUrlDrawer } from "./use-url-drawer";
 
 export type Selected =
   | { kind: "tech"; techId: string }
@@ -112,7 +113,7 @@ function useSettlement(businessId: string | null, settlementId: string | null): 
   };
 }
 
-export function useMoney() {
+export function useMoney(url?: MoneyUrl) {
   const businesses = useBusinesses();
   const businessId = moneyBusiness(businesses);
   const online = useOnline();
@@ -163,7 +164,30 @@ export function useMoney() {
     setSelected(null);
     settle.reset();
     accept.reset();
+    dropUrl();
   };
+  const settleUp = (id: string) => {
+    setMenuOpen(false);
+    setSelected({ kind: "tech", techId: id });
+    settle.open(id);
+  };
+  const openQuestions = () => {
+    settle.reset();
+    setSelected({ kind: "questions" });
+    accept.reset();
+    questions.onRefresh();
+  };
+  // Display only: the API decides who may close a week.
+  const canSettle = maySettle(businesses, businessId);
+  const dropUrl = useUrlDrawer(url, {
+    // Only over fresh data with a date zone, as a press on the page.
+    ready: state === "ready" || state === "empty",
+    onQuestions: openQuestions,
+    onSettle: (id) => {
+      const owes = shown?.some((one) => one.techId === id && one.balanceCents !== 0);
+      if (owes && canSettle) settleUp(id);
+    },
+  });
 
   return {
     state,
@@ -177,8 +201,7 @@ export function useMoney() {
     questions,
     accept,
     disputed: disputedIds(questions.asks ?? []),
-    // Display only: the API decides who may close a week.
-    canSettle: maySettle(businesses, businessId),
+    canSettle,
     // Offline (or the API unreachable) nothing can be sent. Stale too: closeSettlement settles
     // the live balance, which may differ from the held one shown.
     canSend: online && state !== "offline" && state !== "stale",
@@ -188,21 +211,12 @@ export function useMoney() {
       settle.reset();
       setSelected({ kind: "tech", techId: id });
     },
-    onSettleUp: (id: string) => {
-      setMenuOpen(false);
-      setSelected({ kind: "tech", techId: id });
-      settle.open(id);
-    },
+    onSettleUp: settleUp,
     onSelectSettlement: (id: string) => {
       settle.reset();
       setSelected({ kind: "settlement", settlementId: id });
     },
-    onOpenQuestions: () => {
-      settle.reset();
-      setSelected({ kind: "questions" });
-      accept.reset();
-      questions.onRefresh();
-    },
+    onOpenQuestions: openQuestions,
     onCloseDrawer: closeDrawer,
     onRetry: () => {
       if (day.zone === "failed") day.retry();

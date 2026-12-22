@@ -1,0 +1,259 @@
+// Today in words (B346, design v4 web-today): the greeting, the day line, Needs you, Your techs and
+// the schedule. The API picks and orders every row; this only says it.
+// Spec: agent-os/specs/2026-12-22-2001-web-today-v4
+import {
+  type Board,
+  type BoardJob,
+  businessClock,
+  type Calendar,
+  type CalendarJob,
+  type Cents,
+  DEFAULT_LOCALE,
+  formatDay,
+  formatMoney,
+  formatTime,
+  type JobStatus,
+  shiftDay,
+  type TodayItem,
+  type TodayTech,
+  weekdayName,
+} from "@jovi/shared";
+import type { BadgeTone, StatStripItem } from "@jovi/ui/web";
+import { personName, type TextKey, t } from "../../i18n";
+import { elapsedText } from "./dashboard";
+
+const DOT = " · ";
+const NOON = 12 * 60;
+const EVENING = 17 * 60;
+
+const joined = (parts: (string | null)[]) => parts.filter((part) => part !== null).join(DOT);
+const money = (cents: number) => formatMoney(cents as Cents);
+const dayOf = (at: string, timeZone: string) => businessClock(new Date(at), timeZone).day;
+const timeOf = (at: string, timeZone: string) =>
+  formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
+
+/** By the business's clock, not the browser's. */
+export function greeting(now: Date, timeZone: string): string {
+  const { minute } = businessClock(now, timeZone);
+  if (minute < NOON) return t("dashboard.greeting.morning");
+  return t(minute < EVENING ? "dashboard.greeting.afternoon" : "dashboard.greeting.evening");
+}
+
+/** "Tuesday, December 22. Here is your day.": the board's own day, never the browser's. */
+export const subtitle = (board: Board): string =>
+  t("dashboard.subtitle", {
+    day: new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${board.day}T00:00:00Z`)),
+  });
+
+const settleUpLine = (board: Board): string =>
+  board.settleUpOn === board.day
+    ? t("dashboard.stat.settleUpToday")
+    : t("dashboard.stat.settleUpOn", {
+        day: weekdayName(new Date(`${board.settleUpOn}T00:00:00Z`).getUTCDay(), DEFAULT_LOCALE),
+      });
+
+/** The day in one line. Techs owe you only when the API says it (null: not theirs to see). */
+export function dayStats(board: Board): StatStripItem[] {
+  const { jobs, done, inProgress, bookedCents, techsOweCents } = board.totals;
+  // Collected counts jobs done today, also one that started yesterday (`totals` leaves it out).
+  const doneToday = board.closed.filter((job) => job.status === "done").length;
+  const stats: StatStripItem[] = [
+    {
+      label: t("dashboard.stat.jobs"),
+      value: String(jobs),
+      line: t("dashboard.stat.jobsLine", { done, inProgress }),
+    },
+    {
+      label: t("dashboard.stat.booked"),
+      value: money(bookedCents),
+      line: t("dashboard.stat.fromJobs", { count: jobs }),
+    },
+    {
+      label: t("dashboard.stat.collected"),
+      value: money(board.revenueCents),
+      line: t("dashboard.stat.fromJobs", { count: doneToday }),
+    },
+  ];
+  if (techsOweCents === null) return stats;
+  return [
+    ...stats,
+    {
+      label: t("dashboard.stat.techsOwe"),
+      value: money(techsOweCents),
+      line: settleUpLine(board),
+    },
+  ];
+}
+
+const typeAndNumber = (job: Pick<BoardJob, "number" | "jobType">): string =>
+  t("dashboard.jobTitle", { type: job.jobType.name, number: job.number });
+
+/** "Kevin Brooks · Car key"; with no name, the job type and number. */
+const jobTitle = (job: BoardJob): string =>
+  job.customerName ? joined([job.customerName, job.jobType.name]) : typeAndNumber(job);
+
+export interface NeedText {
+  title: string;
+  line: string;
+  /** What can't wait: a late tech or a job with no tech. */
+  urgent: boolean;
+}
+
+function noTechLine(job: BoardJob, board: Board, now: Date): string {
+  return joined([
+    whenText(job, board, now),
+    job.offeredTo > 0
+      ? t("dashboard.needsYou.offeredTo", { count: job.offeredTo })
+      : t("dashboard.needsYou.noTech"),
+    job.urgent ? t("dashboard.needsYou.urgent") : null,
+  ]);
+}
+
+/** Its time, with its day when that is not today; with no set time, how long it waits. */
+function whenText(job: BoardJob, board: Board, now: Date): string {
+  if (!job.scheduledAt) {
+    return t("dashboard.needsYou.waiting", { time: elapsedText(job.since, now) });
+  }
+  const day = dayOf(job.scheduledAt, board.timeZone);
+  const time = timeOf(job.scheduledAt, board.timeZone);
+  if (day === board.day) return time;
+  return t("dashboard.needsYou.dayAndTime", { day: formatDay(day, DEFAULT_LOCALE), time });
+}
+
+const sinceText = (day: string, board: Board): string =>
+  day === shiftDay(board.day, "day", -1)
+    ? t("dashboard.needsYou.fromYesterday")
+    : t("dashboard.needsYou.fromDay", { day: formatDay(day, DEFAULT_LOCALE) });
+
+function balanceText(item: Extract<TodayItem, { reason: "balance" }>, board: Board): NeedText {
+  const words = { name: personName(item.techName), amount: money(Math.abs(item.balanceCents)) };
+  const count = item.jobs;
+  return {
+    title: t(
+      item.balanceCents < 0 ? "dashboard.needsYou.techOwes" : "dashboard.needsYou.youOwe",
+      words,
+    ),
+    line: item.settledAt
+      ? t("dashboard.needsYou.jobsSince", {
+          count,
+          day: formatDay(dayOf(item.settledAt, board.timeZone), DEFAULT_LOCALE),
+        })
+      : t("dashboard.needsYou.jobs", { count }),
+    urgent: false,
+  };
+}
+
+/** A Needs you row's title and line, by its reason. */
+export function needText(item: TodayItem, board: Board, now: Date): NeedText {
+  switch (item.reason) {
+    case "late":
+      return {
+        title: jobTitle(item.job),
+        line: t("dashboard.needsYou.late", {
+          name: personName(item.job.techName),
+          time: elapsedText(item.lateSince, now),
+        }),
+        urgent: true,
+      };
+    case "no_tech":
+      return {
+        title: jobTitle(item.job),
+        line: noTechLine(item.job, board, now),
+        urgent: true,
+      };
+    case "not_closed":
+      return {
+        title: t("dashboard.needsYou.notClosed", { count: item.jobs }),
+        line: joined([sinceText(item.sinceDay, board), item.techName]),
+        urgent: false,
+      };
+    case "question":
+      return {
+        title: t("dashboard.needsYou.question", { name: personName(item.techName) }),
+        line: jobTitle(item.job),
+        urgent: false,
+      };
+    case "balance":
+      return balanceText(item, board);
+  }
+}
+
+/** The business day the calendar has this job on: its time, else when it was made. */
+export const jobDay = (job: BoardJob, timeZone: string): string =>
+  dayOf(job.scheduledAt ?? job.since, timeZone);
+
+/** Where a tech is, or until when they are free. A job now wins over being off. */
+export function techLine(tech: TodayTech, timeZone: string): string {
+  if (tech.now) {
+    const { job } = tech.now;
+    const place = job.customerName
+      ? t("dashboard.techs.place", { customer: job.customerName, type: job.jobType.name })
+      : typeAndNumber(job);
+    if (job.status === "arrived") return t("dashboard.techs.at", { place });
+    return t(job.status === "on_the_way" ? "dashboard.techs.onTheWay" : "dashboard.techs.dueAt", {
+      place,
+    });
+  }
+  if (!tech.available) return t("dashboard.techs.off");
+  return tech.freeUntil
+    ? t("dashboard.techs.freeUntil", { time: timeOf(tech.freeUntil, timeZone) })
+    : t("dashboard.techs.freeNow");
+}
+
+export interface ScheduleRow {
+  id: string;
+  time: string;
+  title: string;
+  line: string;
+  status: string;
+  tone: BadgeTone;
+  /** Null when no price is set. */
+  price: string | null;
+}
+
+const STATUS_LOOK: Record<JobStatus, { word: TextKey; tone: BadgeTone }> = {
+  new: { word: "dashboard.schedule.needsTech", tone: "warning" },
+  offered: { word: "dashboard.schedule.needsTech", tone: "warning" },
+  accepted: { word: "dashboard.schedule.scheduled", tone: "neutral" },
+  on_the_way: { word: "dashboard.schedule.inProgress", tone: "info" },
+  arrived: { word: "dashboard.schedule.inProgress", tone: "info" },
+  done: { word: "status.done", tone: "success" },
+  // The calendar leaves canceled jobs out; here so every status has a look.
+  canceled: { word: "status.canceled", tone: "neutral" },
+};
+
+/** The calendar's jobs of the day, with the customer and paid amount from the board. */
+export function scheduleRows(calendar: Calendar, board: Board): ScheduleRow[] {
+  const onBoard = new Map(
+    [...board.openNow, ...board.today, ...board.closed].map((job) => [job.id, job]),
+  );
+  return calendar.jobs.map((job) => scheduleRow(job, onBoard.get(job.id), calendar));
+}
+
+function scheduleRow(
+  job: CalendarJob,
+  held: BoardJob | undefined,
+  calendar: Calendar,
+): ScheduleRow {
+  const look = STATUS_LOOK[job.status];
+  const type = job.jobType.name;
+  const customer = held?.customerName ?? null;
+  const named = calendar.techs.find((tech) => tech.id === job.techId)?.name;
+  const tech = job.techId ? personName(named ?? held?.techName) : null;
+  const cents = job.status === "done" ? (held?.amountCents ?? null) : job.quotedPriceCents;
+  return {
+    id: job.id,
+    time: timeOf(job.start, calendar.timeZone),
+    // The two reads can be a moment apart: a job not on the board yet shows its type alone.
+    title: customer ?? (held ? typeAndNumber(held) : type),
+    line: joined([customer ? type : null, tech]),
+    status: t(look.word),
+    tone: look.tone,
+    price: cents === null ? null : money(cents),
+  };
+}

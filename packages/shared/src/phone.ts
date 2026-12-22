@@ -34,6 +34,9 @@ export function toE164(input: string): Result<PhoneE164, PhoneError> {
   return ok(`+1${national}` as PhoneE164);
 }
 
+/** Opens the dialer with this number. */
+export const callUrl = (phone: string): string => `tel:${phone}`;
+
 /** Phone field for API bodies: parses to E.164. A failure has a plain message and the code in params. */
 export const phoneSchema = z.string().transform((value, ctx) => {
   const result = toE164(value);

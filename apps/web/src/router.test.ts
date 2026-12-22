@@ -191,6 +191,25 @@ describe("router /jobs search (B266)", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (Money opens by URL).
+describe("router /money search (B346)", () => {
+  const TECH = "0193b6a0-7c00-7000-8000-0000000000a1";
+  const validate = (search: Record<string, unknown>) => {
+    const read = byPath["/money"]?.options.validateSearch as
+      | ((search: Record<string, unknown>) => Record<string, unknown>)
+      | undefined;
+    if (!read) throw new Error("the /money route has no validateSearch");
+    return read(search);
+  };
+
+  it("Given `settle` with a value that is not a uuid, then it is dropped; a uuid and `questions=open` are kept", () => {
+    expect(validate({ settle: TECH })).toEqual({ settle: TECH });
+    expect(validate({ questions: "open" })).toEqual({ questions: "open" });
+    expect(validate({ settle: "dani" })).toEqual({});
+    expect(validate({ settle: 7, questions: "all" })).toEqual({});
+  });
+});
+
 // Spec: agent-os/specs/2026-12-19-0905-web-create-account (Links).
 describe("router create account (B275)", () => {
   it("Given no one signed in, when the create account path opens, then it is a bare page under the root showing the create account page", async () => {

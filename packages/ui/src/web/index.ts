@@ -3,6 +3,7 @@
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
+export { ButtonLink, type ButtonLinkProps } from "./ButtonLink";
 export { Card, type CardProps } from "./Card";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { cn } from "./cn";
@@ -15,8 +16,10 @@ export {
 export { Dialog, type DialogProps } from "./Dialog";
 export { Drawer, type DrawerProps } from "./Drawer";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
+export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
+export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavItem, type NavItemProps } from "./NavItem";
@@ -24,4 +27,5 @@ export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
+export { StatStrip, type StatStripItem, type StatStripProps } from "./StatStrip";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
