@@ -1,21 +1,20 @@
-import type { Balance } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Button, muted, text } from "../../ui";
 import type { SettleView } from "../hooks/use-settle";
-import { settleDialog } from "../settle";
+import type { SettleDialog } from "../settle";
 
 /** The confirm step inside the tech drawer, in the phone's approved words (B89). */
 export function SettleConfirm({
-  tech,
+  words,
   settle,
   canSend,
 }: {
-  tech: Balance;
+  /** Fixed when the step opened, not the live balance: Confirm sends this amount. */
+  words: SettleDialog;
   settle: SettleView;
   /** Off while offline: Confirm can't be sent. */
   canSend: boolean;
 }) {
-  const words = settleDialog(tech);
   return (
     <section
       style={{

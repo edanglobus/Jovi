@@ -322,6 +322,9 @@ function actionsFooter({
   );
 }
 
+/** Draws the Estimate card; passed in, as it reads by itself and this drawer has no hooks for it. */
+export type EstimateCardOf = (jobId: string, status: JobStatus) => ReactNode;
+
 /** The tech id and name from one source, so the name always matches the id. */
 const techOf = (source: { techId: string | null; techName: string | null }) => ({
   techId: source.techId,
@@ -343,6 +346,7 @@ export function JobDrawer({
   cancel,
   edit,
   closePhoto,
+  estimate,
   userId = null,
   timeZone,
   onClose,
@@ -364,6 +368,8 @@ export function JobDrawer({
   edit?: EditJobView;
   /** B314: a done job's close photo card under Money, and its full size overlay. */
   closePhoto?: ClosePhotoView;
+  /** B334: the Estimate card of a job in this status; none without `job.close`. */
+  estimate?: EstimateCardOf;
   /** The signed-in person: the dialog names no tech when they hold the job themselves. */
   userId?: string | null;
   timeZone: string;
@@ -432,6 +438,7 @@ export function JobDrawer({
             timeZone={timeZone}
           />
           <ClosePhotoCard closePhoto={closePhoto} />
+          {estimate?.(job.id, status)}
           <Detail job={job} detail={detail} timeZone={timeZone} />
         </div>
       </Drawer>

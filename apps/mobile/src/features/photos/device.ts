@@ -15,3 +15,10 @@ export function photoPickerFor(): PhotoPicker | null {
     require("./expo-photo-picker") as typeof import("./expo-photo-picker");
   return expoPhotoPicker();
 }
+
+/** Removes every photo kept for one person: their account was deleted (B324). */
+export async function removeKeptPhotos(userId: string): Promise<void> {
+  const { removeKeptFolder } =
+    require("./expo-photo-device") as typeof import("./expo-photo-device");
+  await removeKeptFolder(userId);
+}

@@ -1,5 +1,5 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000 and 20261223100000), with the Idempotency-Key claimed in the write's own transaction.
+// 20261223070000 and 20261223115000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,

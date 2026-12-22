@@ -20,7 +20,7 @@ import { LedgerLines } from "../components/LedgerLines";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
 import { canCloseWeek, techBalanceHead, techScreenAsk } from "../owner-balances";
-import { type SettleDialog as SettleWords, settleDialog } from "../settle";
+import type { SettleDialog as SettleWords } from "../settle";
 
 export function TechBalanceScreen() {
   const signedIn = useSignedIn();
@@ -46,8 +46,13 @@ function TechBalance({
   const settle = useSettle(businessId, techId);
   const head = techBalanceHead(query.data, techId);
   const row = head?.row ?? null;
-  const words = row !== null && settle.isOpen ? settleDialog(row) : null;
-  const failed = settle.outcome?.kind === "failed" ? settle.outcome.text : null;
+  const words = row !== null ? settle.words : null;
+  const { outcome } = settle;
+  const failed = outcome?.kind === "failed" ? outcome.text : null;
+  const note =
+    outcome?.kind === "already_settled" || outcome?.kind === "balance_changed"
+      ? outcome.text
+      : null;
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.bar}>
@@ -64,8 +69,10 @@ function TechBalance({
             <BalanceHead
               cents={head.cents}
               title={head.title}
-              note={settle.outcome?.kind === "already_settled" ? settle.outcome.text : null}
-              onCloseWeek={canCloseWeek(actions, head.cents) ? settle.open : null}
+              note={note}
+              onCloseWeek={
+                row !== null && canCloseWeek(actions, head.cents) ? () => settle.open(row) : null
+              }
             />
           ) : (
             <NotReady

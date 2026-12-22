@@ -41,13 +41,15 @@ export function whenRowText(
   const shownZone = businessTimeZone ?? deviceTimeZone;
   const text = formatDate(scheduledAt, { locale: DEFAULT_LOCALE, timeZone: shownZone });
   if (businessTimeZone === deviceTimeZone) return text;
+  // "12/15/2026, PST". Not formatToParts: on an iPhone it cuts "GMT+2" into "GMT", "+" and "2".
   const zoneName = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     timeZone: shownZone,
     timeZoneName: "short",
   })
-    .formatToParts(new Date(scheduledAt))
-    .find((part) => part.type === "timeZoneName")?.value;
-  return zoneName ? `${text} ${zoneName}` : text;
+    .format(new Date(scheduledAt))
+    .split(", ")
+    .at(-1);
+  return `${text} ${zoneName}`;
 }
 
 /** Back to "Now": the picked time is dropped, so it is never sent. */

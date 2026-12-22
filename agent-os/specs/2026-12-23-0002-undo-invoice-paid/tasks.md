@@ -11,8 +11,8 @@ Edan approved that the owner can undo it and a tech can't. The smaller choices a
 - [x] 2. Red (`test-writer`): add it to `invoiceRoutes`, `pnpm contract`, stage `openapi.yaml`; pgTAP
       `supabase/tests/undo_invoice_paid.sql`; the function in the list of `business_isolation.sql`;
       route tests in `invoices.routes.db.test.ts`, PDF and email tests in `invoice-files.db.test.ts`
-- [x] 3. Green: migrations `20261223100000` (columns, functions), `20261223100100`
-      (index), `20261223100200` (validate)
+- [x] 3. Green: migrations `20261223115000` (columns, functions), `20261223115010`
+      (index), `20261223115020` (validate)
 - [x] 4. Green: `documents` module: refusals `invoice_not_paid` and `sent_as_paid`, repo `undoPaid`,
       route
 - [x] 5. Docs: `permission-matrix.md` (Invoices row), `architecture.md`, `glossary.md` ("Undo paid"),

@@ -58,3 +58,18 @@ export const tableCard: CSSProperties = {
   background: "var(--color-surface)",
   overflow: "hidden",
 };
+
+/** A card in a drawer (design: soft panel, headline title). */
+export const drawerCard: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-sm)",
+  padding: "var(--space-lg)",
+  borderRadius: "var(--radius-lg)",
+  background: "var(--color-soft)",
+};
+export const drawerCardTitle: CSSProperties = {
+  ...text("headline"),
+  margin: 0,
+  color: "var(--color-ink)",
+};

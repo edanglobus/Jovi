@@ -31,12 +31,14 @@ const STRANGER = "0193b6a0-7c00-7000-8000-0000000000a9";
 
 const api = vi.hoisted(() => ({
   calls: [] as string[],
+  settled: [] as unknown[],
   answers: {} as Record<string, () => unknown>,
 }));
 vi.mock("../../api", () => ({
   getApi: () => ({
-    call: async (route: { id: string }) => {
+    call: async (route: { id: string }, input: { body?: unknown }) => {
       api.calls.push(route.id);
+      if (route.id === "closeSettlement") api.settled.push(input.body);
       return api.answers[route.id]?.() ?? { ok: false, error: { code: "internal" } };
     },
   }),
@@ -118,6 +120,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-22T16:00:00Z"));
   api.calls.length = 0;
+  api.settled.length = 0;
   session.actions = OWNER;
   api.answers = {
     getCalendar: () => ok({ timeZone: "America/Chicago", from: "2026-12-22", days: 1, techs: [] }),
@@ -164,6 +167,17 @@ describe("money opens by URL", () => {
     expect(words(dialog()?.querySelector("h2"))).toBe("Dani");
     expect(confirmButton()).toBeDefined();
     expect(api.calls).not.toContain("closeSettlement");
+  });
+
+  // Spec: agent-os/specs/2026-12-23-0001-settle-up-seen-amount (B441)
+  it("Given `/money?settle=<techId>`, when its confirm step opens and the owner confirms, then the amount shown is the one sent", async () => {
+    await open(`/money?settle=${DANI}`);
+    const step = words(dialog());
+
+    await press(confirmButton());
+
+    expect(step).toContain("Mark $310.00 as received?");
+    expect(api.settled).toEqual([{ businessId: A, techId: DANI, seenBalanceCents: -31000 }]);
   });
 
   it("Given `settle` with a tech not in the balances or even, then no confirm step opens", async () => {

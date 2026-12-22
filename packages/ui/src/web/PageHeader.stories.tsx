@@ -1,5 +1,6 @@
 // Web PageHeader: title, subtitle and actions, and a title alone (design v4 Jobs 303:1709).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { PageHeader } from "./PageHeader";
 
@@ -29,6 +30,21 @@ export const Kinds: StoryObj = {
         }
       />
       <PageHeader title="Settings" />
+    </div>
+  ),
+};
+
+/** A page about one thing: the way back above, its status beside the title (Figma 309:2705). */
+export const OneThing: StoryObj = {
+  render: () => (
+    <div className="flex w-[960px] flex-col bg-bg-page p-6 font-sans">
+      <PageHeader
+        eyebrow="Jobs / #1042"
+        title="Estimate E-1007"
+        badge={<Badge>Draft</Badge>}
+        subtitle="Job #1042 · Sarah Miller · Smart lock install"
+        actions={<Button>Mark as sent</Button>}
+      />
     </div>
   ),
 };

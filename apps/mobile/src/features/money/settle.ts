@@ -33,14 +33,22 @@ export function settleDialog(tech: {
 export type SettleOutcome =
   | { kind: "settled" }
   | { kind: "already_settled"; text: string }
+  /** The live balance is not the amount seen: nothing was settled. */
+  | { kind: "balance_changed"; text: string }
   | { kind: "failed"; text: string };
 
-type SettleInput = { body: { businessId: string; techId: string }; idempotencyKey: string };
+type SettleInput = {
+  body: { businessId: string; techId: string; seenBalanceCents: number };
+  idempotencyKey: string;
+};
 
 /** One dialog's Close week. `call` is `api.call`, `reload` reads balances and lines again. */
 export function settleFlow(options: {
   businessId: string;
   techId: string;
+  techName: string | null;
+  /** What the person sees now. Fixed here, so the words, the body and the key always match. */
+  balanceCents: number;
   call: (
     route: typeof closeSettlement,
     input: SettleInput,
@@ -48,14 +56,16 @@ export function settleFlow(options: {
   newKey: () => string;
   reload: () => Promise<void>;
 }) {
-  const { businessId, techId, call, newKey, reload } = options;
+  const { businessId, techId, techName, balanceCents, call, newKey, reload } = options;
+  const body = { businessId, techId, seenBalanceCents: balanceCents };
   let key: string | null = null;
   return {
+    words: settleDialog({ techName, balanceCents }),
     async confirm(): Promise<SettleOutcome> {
       key ??= newKey();
       let answer: Awaited<ReturnType<typeof call>>;
       try {
-        answer = await call(closeSettlement, { body: { businessId, techId }, idempotencyKey: key });
+        answer = await call(closeSettlement, { body, idempotencyKey: key });
       } catch {
         // No answer (e.g. no network): keep the key so Try again can't make a second settlement.
         return { kind: "failed", text: t("money.settle.failed") };
@@ -67,6 +77,10 @@ export function settleFlow(options: {
       if (answer.error.code === "nothing_to_settle") {
         await reload();
         return { kind: "already_settled", text: t("money.settle.already") };
+      }
+      if (answer.error.code === "balance_changed") {
+        await reload();
+        return { kind: "balance_changed", text: t("money.settle.changed") };
       }
       return { kind: "failed", text: t("money.settle.failed") };
     },

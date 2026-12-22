@@ -86,7 +86,7 @@ async function main() {
       file,
       [
         "Jovi DEV test owner (dev only, no real data). Delete this file once saved.",
-        "Web: https://jovi-api-ef5wxkjlcq-ue.a.run.app",
+        "Web: https://dev.servlex.app",
         `Email: ${email}`,
         `Password: ${password}`,
         "",

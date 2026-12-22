@@ -3,6 +3,7 @@
 // down from jobs. The API splits, checks and saves; this only reads, words and sends.
 import {
   type Cents,
+  centsOfText,
   correctJobAmount,
   formatMoney,
   MAX_CLOSE_CENTS,
@@ -11,7 +12,6 @@ import {
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { t } from "../../i18n";
-import { centsOfText } from "./money-text";
 
 /** The typed new amount in cents, or null when blank, not money, or above a close's limit. */
 export function correctionCents(text: string): number | null {

@@ -1,5 +1,5 @@
 // Postgres side of SettlementsRepo: ledger.close_settlement, settlements_page and
-// settlement_view (migration 20261214070000).
+// settlement_view (migrations 20261214070000 and 20261223110000).
 import { type Settlement, settlementSchema } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -32,7 +32,7 @@ const settlementRow = z
 
 const closeAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("closed"), settlement: settlementRow }),
-  z.object({ outcome: z.literal("nothing_to_settle") }),
+  z.object({ outcome: z.enum(["nothing_to_settle", "balance_changed"]) }),
 ]);
 
 const pageAnswer = z.discriminatedUnion("outcome", [
@@ -49,7 +49,11 @@ const viewAnswer = z.discriminatedUnion("outcome", [
 const storedAnswer = z.object({ settlement: settlementSchema });
 
 /** Thrown inside the transaction to roll it back, the key claim too. */
-class NothingToSettle extends Error {}
+class NotSettled extends Error {
+  constructor(readonly outcome: "nothing_to_settle" | "balance_changed") {
+    super(outcome);
+  }
+}
 
 export function createSettlementsRepo(db: Db): SettlementsRepo {
   return {
@@ -61,11 +65,11 @@ export function createSettlementsRepo(db: Db): SettlementsRepo {
             { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
             async () => {
               const [row] = await query<{ answer: unknown }>(
-                "select ledger.close_settlement($1, $2) as answer",
-                [request.businessId, request.techId],
+                "select ledger.close_settlement($1, $2, $3) as answer",
+                [request.businessId, request.techId, request.seenBalanceCents ?? null],
               );
               const closed = closeAnswer.parse(row?.answer);
-              if (closed.outcome !== "closed") throw new NothingToSettle();
+              if (closed.outcome !== "closed") throw new NotSettled(closed.outcome);
               return { settlement: closed.settlement.settlement };
             },
           ),
@@ -79,7 +83,7 @@ export function createSettlementsRepo(db: Db): SettlementsRepo {
             return { outcome: "reused" };
         }
       } catch (error) {
-        if (error instanceof NothingToSettle) return { outcome: "nothing_to_settle" };
+        if (error instanceof NotSettled) return { outcome: error.outcome };
         throw error;
       }
     },

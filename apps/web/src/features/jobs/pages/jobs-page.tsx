@@ -3,6 +3,7 @@ import { FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { EstimateCard } from "../../estimates";
 import {
   EmptyState,
   ErrorState,
@@ -12,7 +13,7 @@ import {
   PageHeader,
 } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
-import { JobDrawer } from "../components/JobDrawer";
+import { type EstimateCardOf, JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
@@ -61,6 +62,8 @@ type PanelProps = {
   edit?: EditJobView;
   /** B314: the open done job's close photo. */
   closePhoto?: ClosePhotoView;
+  /** B334: the open job's Estimate card, only with `job.close` (display only). */
+  estimate?: EstimateCardOf | undefined;
   userId?: string | null;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
@@ -182,6 +185,7 @@ export function JobsPanel(props: PanelProps) {
         cancel={props.cancel}
         edit={props.edit}
         closePhoto={props.closePhoto}
+        {...(props.estimate && { estimate: props.estimate })}
         userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
@@ -199,10 +203,17 @@ function JobsWithDrill({
   onDropDrill: () => void;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const jobs = useJobs(drill, onDropDrill);
+  const { estimatesOf, ...jobs } = useJobs(drill, onDropDrill);
   return (
     <JobsPanel
       {...jobs}
+      estimate={
+        estimatesOf === null
+          ? undefined
+          : (jobId, status) => (
+              <EstimateCard key={jobId} businessId={estimatesOf} jobId={jobId} status={status} />
+            )
+      }
       filtersOpen={filtersOpen}
       onOpenFilters={() => setFiltersOpen(true)}
       onCloseFilters={() => setFiltersOpen(false)}

@@ -8,12 +8,14 @@ import { indexRoute } from "./routes/index";
 import { insightsRoute } from "./routes/insights";
 import { insightsCompareRoute } from "./routes/insights-compare";
 import { insightsHistoryRoute } from "./routes/insights-history";
+import { jobEstimateRoute } from "./routes/job-estimate";
 import { jobsRoute } from "./routes/jobs";
 import { logInRoute } from "./routes/log-in";
 import { moneyRoute } from "./routes/money";
 import { notFoundRoute } from "./routes/not-found";
 import { rootRoute } from "./routes/root";
 import { settingsRoute } from "./routes/settings";
+import { settingsAccountRoute } from "./routes/settings-account";
 import { setupInviteRoute } from "./routes/setup-invite";
 import { setupJobTypesRoute } from "./routes/setup-job-types";
 import { shellRoute } from "./routes/shell";
@@ -24,6 +26,7 @@ export const routeTree = rootRoute.addChildren([
     indexRoute,
     calendarRoute,
     jobsRoute,
+    jobEstimateRoute,
     customersRoute,
     moneyRoute,
     insightsRoute,
@@ -31,6 +34,7 @@ export const routeTree = rootRoute.addChildren([
     insightsHistoryRoute,
     teamRoute,
     settingsRoute,
+    settingsAccountRoute,
     setupJobTypesRoute,
     notFoundRoute,
   ]),

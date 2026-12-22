@@ -13,6 +13,8 @@ export type DialogProps = {
   description?: string;
   /** Shown above the title in a round tile. */
   icon?: IconName;
+  /** `danger`: a red tile, for something that can't be undone. */
+  iconTone?: "neutral" | "danger";
   /** `dialog` for a form, `alertdialog` for a check ("Cancel this job?"). */
   role?: "dialog" | "alertdialog";
   open?: boolean;
@@ -30,6 +32,7 @@ export function Dialog({
   title,
   description,
   icon,
+  iconTone = "neutral",
   role = "dialog",
   open,
   defaultOpen,
@@ -62,7 +65,12 @@ export function Dialog({
             {icon ? (
               <span
                 aria-hidden="true"
-                className="flex size-10 items-center justify-center rounded-full bg-bg-selected text-text-primary"
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-full",
+                  iconTone === "danger"
+                    ? "bg-status-danger-bg text-status-danger"
+                    : "bg-bg-selected text-text-primary",
+                )}
               >
                 <Icon name={icon} />
               </span>
@@ -76,7 +84,7 @@ export function Dialog({
               ) : null}
             </div>
             {children}
-            {footer ? <div className="flex justify-end gap-2">{footer}</div> : null}
+            {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
           </Parts.Popup>
         </Parts.Viewport>
       </Parts.Portal>

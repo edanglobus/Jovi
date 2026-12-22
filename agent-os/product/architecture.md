@@ -58,7 +58,10 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 - A module owns its tables (its own Postgres schema). No other module reads them. In the
   database a module's door is its definer functions: another module's function may call them
   (create job calls `customers.save_for_job` in its transaction), never its tables.
-  Analytics reads jobs only through `jobs.closed_in` (B26) and `jobs.closed_rows_in` (B177).
+  Analytics reads jobs only through `jobs.closed_in` (B26), `jobs.closed_rows_in` (B177), and for
+  the owner's Insights (B458) `jobs.insight_rows_in` (closed jobs with area, start and cancel kind,
+  never the cancel text), `jobs.booked_in` (open jobs by start, with the split percents) and
+  `identity.was_member` (a tech now or before).
 - Locks on one job go in one order: the job row first (`jobs.dispatch_view`), then its offers,
   so two changes to the same job never deadlock (B13).
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.

@@ -2,7 +2,7 @@
 // the phone, then sent to B170's routes. Never upload a raw photo. The test fake stays inside.
 // The camera and photo list are behind the PhotoPicker port (B67).
 // Specs: agent-os/specs/2026-12-15-1510-photo-shrink, agent-os/specs/2026-12-21-0230-close-photo
-export { photoDeviceFor, photoPickerFor } from "./device";
+export { photoDeviceFor, photoPickerFor, removeKeptPhotos } from "./device";
 export { cleanJpeg } from "./jpeg-clean";
 export { isKeptPhotoUri, keptPhotoName, keptPhotoUri, nameFromOldUri } from "./kept-folder";
 export type { PhotoDevice, PutAnswer } from "./photo-device";

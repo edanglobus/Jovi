@@ -29,8 +29,8 @@ export function useCreateAccount() {
   const resend = (current: SignUpCodeStep) =>
     once(async () => {
       const next = await askCode(publicApi(), current.form, new Date());
-      // A failed resend keeps the code step open with its line.
-      setStep(next.step === "code" ? next : { ...current, error: next.error });
+      // A failed resend keeps the code step open with its line; a field's line needs the form.
+      setStep(next.step === "code" || !next.error ? next : { ...current, error: next.error });
     });
 
   const finish = (current: SignUpCodeStep) =>
