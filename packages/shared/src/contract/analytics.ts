@@ -17,8 +17,14 @@ import { defineRoute, pageOf, pageQuerySchema } from "./route";
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
 export const monthScopes = ["business", "own"] as const;
 
-/** A month as `yyyy-mm`, read in the business time zone. Year 0000 is no date, so it is refused. */
-export const monthSchema = z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
+/**
+ * A month as `yyyy-mm`, read in the business time zone. Year 0000 is no date. Year 0001 is refused
+ * too: a page reads months before the asked one and would reach year 0.
+ */
+export const monthSchema = z.string().regex(/^(?!000[01])\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
+
+/** A month an answer reached back to from the asked one: may be in year 0001. */
+const earlierMonthSchema = z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
 
 export const monthNumbersSchema = z.object({
   /** Sum of amounts of jobs done (closed, not canceled) in the month. */
@@ -164,10 +170,10 @@ export const getMonthBreakdowns = defineRoute({
       scope: z.enum(monthScopes),
       /** The month and the 5 before, oldest first: revenue of jobs done (as getMonthInsights). */
       revenueByMonth: z
-        .array(z.object({ month: monthSchema, revenueCents: z.int() }))
+        .array(z.object({ month: earlierMonthSchema, revenueCents: z.int() }))
         .length(BREAKDOWN_TREND_MONTHS),
       /** The month of revenueByMonth with the most revenue (latest on a tie); null when all are 0. */
-      bestMonth: monthSchema.nullable(),
+      bestMonth: earlierMonthSchema.nullable(),
       /**
        * Business profit (business share minus parts the business paid) of done jobs per job type,
        * most first, then name, then id; no row for 0 jobs. Only in scope business, else null.
@@ -385,7 +391,7 @@ export const ownerInsightsSchema = z.object({
    * gets the whole month before. null: no job was done or canceled in the whole month before.
    */
   before: z
-    .object({ month: monthSchema, throughDay: dayOfMonth, numbers: insightNumbersSchema })
+    .object({ month: earlierMonthSchema, throughDay: dayOfMonth, numbers: insightNumbersSchema })
     .nullable(),
   /** Kept so far plus booked jobs with a quoted price; null in a finished month. */
   expected: z
@@ -416,10 +422,10 @@ export const ownerInsightsSchema = z.object({
     ]),
     /** The asked month and the 5 before, oldest first. */
     months: z
-      .array(insightNumbersSchema.extend({ month: monthSchema }))
+      .array(insightNumbersSchema.extend({ month: earlierMonthSchema }))
       .length(BREAKDOWN_TREND_MONTHS),
     /** The one with the most kept (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs or kept 0 or less. */
-    bestMonth: monthSchema.nullable(),
+    bestMonth: earlierMonthSchema.nullable(),
   }),
   jobTypes: z.object({
     /** null: no type kept more than 0, so none is the best. */
@@ -530,7 +536,7 @@ export const ownerInsightsSchema = z.object({
     .nullable(),
   /** Done jobs by start (scheduled, else created) over BUSY_MONTHS months, no canceled ones. */
   busyHours: z.object({
-    fromMonth: monthSchema,
+    fromMonth: earlierMonthSchema,
     title: z.discriminatedUnion("kind", [
       /** "Friday, 4 to 8 PM": the two touching blocks of one day with the most jobs. */
       z.object({
@@ -764,7 +770,9 @@ export const returningCustomersSchema = z.object({
   hasCharts: z.boolean(),
   numbers: z.object(newAndReturning),
   /** The same days of the month before, as getOwnerInsights; null when it had no finished job. */
-  before: z.object({ month: monthSchema, throughDay: dayOfMonth, ...newAndReturning }).nullable(),
+  before: z
+    .object({ month: earlierMonthSchema, throughDay: dayOfMonth, ...newAndReturning })
+    .nullable(),
   /** Kept from past customers so far, plus their booked jobs; null in a finished month. */
   expected: ownerInsightsSchema.shape.expected,
   /** Kept from past customers as running totals, as getOwnerInsights. */
@@ -783,13 +791,13 @@ export const returningCustomersSchema = z.object({
     ]),
     /** The asked month and the 5 before, oldest first. */
     months: z
-      .array(z.object({ month: monthSchema, cameBack: z.int().min(0), new: z.int().min(0) }))
+      .array(z.object({ month: earlierMonthSchema, cameBack: z.int().min(0), new: z.int().min(0) }))
       .length(BREAKDOWN_TREND_MONTHS),
   }),
   /** First jobs of COME_BACK_RATE_MONTHS months, all old enough, and who came back in time. */
   comeBackRate: z.object({
-    fromMonth: monthSchema,
-    toMonth: monthSchema,
+    fromMonth: earlierMonthSchema,
+    toMonth: earlierMonthSchema,
     firstJobs: z.int().min(0),
     cameBack: z.int().min(0),
     /** null with no first job. */
@@ -1528,6 +1536,8 @@ export const analyticsRoutes = [
   getMonthBreakdowns,
   getMonthByArea,
   getOwnerInsights,
+  getReturningCustomers,
+  listCallAgain,
   exportJobs,
   queueJobsExport,
   getExport,

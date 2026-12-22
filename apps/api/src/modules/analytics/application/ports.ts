@@ -1,5 +1,6 @@
 // What the analytics module needs from outside: month numbers, the job list, time zones, files.
 import type {
+  CallAgain,
   CancelKind,
   GetStarted,
   HistoryMonths,
@@ -12,11 +13,13 @@ import type {
   MonthInsights,
   OwnerInsights,
   Result,
+  ReturningCustomers,
   Settlement,
   SettleUp,
   SettleUpJob,
   TechPay,
 } from "@jovi/shared";
+import type { FirstJobs } from "../domain/came-back";
 import type { Sums } from "../domain/numbers";
 import type { BusyBlock } from "../domain/titles";
 
@@ -99,6 +102,47 @@ export interface OwnerInsightsRepo {
     userId: string,
     ask: { businessId: string; month: string | null; techId: string | null },
   ): Promise<Result<OwnerSums, "not_found" | "future_month">>;
+}
+
+/** The raw sums of "Customers who come back" (analytics.returning_customers). */
+export interface ReturningSums
+  extends Pick<
+    OwnerSums,
+    "timeZone" | "month" | "isRunning" | "throughDay" | "businessPercent" | "jobsEver" | "booked"
+  > {
+  /** Only days with a done job: one row for past customers' jobs, one for new ones. */
+  days: CustomerDay[];
+  /** The whole month before. */
+  beforeDays: CustomerDay[];
+  /** The month and the 5 before, oldest first, zeros for an empty one. */
+  months: ReturningCustomers["newAndReturning"]["months"];
+  /** First jobs of the rate's months, by type and by tech. Any order. */
+  jobTypes: (FirstJobs & { id: string; name: string })[];
+  techs: FirstJobs[];
+  /** Customers to call again today, whatever the month. */
+  callAgain: number;
+  /** Most jobs first; null: the caller may not see customers. */
+  bestCustomers: NonNullable<ReturningCustomers["bestCustomers"]>["rows"] | null;
+}
+interface CustomerDay {
+  day: number;
+  cameBack: boolean;
+  jobsDone: number;
+  chargedCents: number;
+  keptCents: number;
+}
+
+export interface ReturningCustomersRepo {
+  /**
+   * One month (null: the business's current month). not_found: not a member. No
+   * analytics.view_all, live: 42501. No customer.view, live: bestCustomers null.
+   */
+  read(
+    userId: string,
+    ask: { businessId: string; month: string | null },
+  ): Promise<Result<ReturningSums, "not_found" | "future_month">>;
+  /** not_found: not a member. No customer.view or no analytics.view_all, live: 42501. */
+  callAgain(userId: string, businessId: string): Promise<Result<CallAgain, "not_found">>;
 }
 
 export interface TechPayRepo {
