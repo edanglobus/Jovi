@@ -26,17 +26,21 @@ Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`)
 - **Color (Ledger)**: calm like a bank statement. Page warm paper `gray/50 #F7F6F3`, cards white
   with a crisp 1 px `gray/200 #E6E3DC` line, the same line between sidebar, rows and list items.
   Text is deep ink `gray/900 #0E1B2B`. Jovi blue
-  `brand/600 #155EEF` only for the logo, links and focus. `money/positive #0B7A55` (evergreen)
+  `brand/600 #155EEF` only for the logo, links, Tertiary buttons and focus. `money/positive #0B7A55` (evergreen)
   only for money earned and growth (+12%): the only green. Statuses are a small colored dot and
   plain `text/secondary` label, no fill. Canceled money is struck through. Avatars get a soft
   tint per person. No gradients, no glow, no colored background
-- **Type**: Inter. Web body 14/20, phone body 16-17. Titles Semi Bold with -2% tracking (web page
+- **Type**: Apple's system font where it exists, Inter elsewhere (Edan 2026-12-22). Web stack
+  `-apple-system, BlinkMacSystemFont, system-ui, "Inter", sans-serif` (SF Pro shows on Apple
+  devices; SF Pro files may not be served or bundled: Apple's license allows mock-ups only).
+  Phone: iOS system font, Inter on Android. Figma keeps Inter as the stand-in. Web body 14/20, phone body 16-17. Titles Semi Bold with -2% tracking (web page
   title 30/38, phone large title 34/41 Bold). Money uses tabular numbers
 - **Buttons** (Apple-style white, Edan 2026-12-22): Primary = white (`bg/surface`), 1 px ink
   border (`text/primary`), ink Semi Bold label and icon, shadow 0 1 2 at 8%. Secondary = white,
   1 px `border/strong` line, `text/secondary` Medium label. Hover = `bg/hover` fill. Pressed =
   `bg/hover` + scale 97% on a spring. Focus ring 4 px brand at 24%. Disabled 45% opacity.
-  Tertiary and Destructive (red) unchanged. Phone round New job button: white, 1 px ink border.
+  Tertiary = blue label (`text/brand`), no border, hover `brand/25`: for See more, Open
+  calendar, Edit and info actions. Destructive (red) unchanged. Phone round New job button: white, 1 px ink border.
   All pill shaped (`radius/full`). Web sm 36 / md 40, label 14/600. Phone xl 48, label 16/600.
   One Primary per view. Figma: Button set 287:448, states card 312:2473
 - **Tables (web)**: white card, radius 12, header row 44 on `gray/50` with 12/500 labels, rows 64
