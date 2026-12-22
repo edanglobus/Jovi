@@ -5,12 +5,16 @@ import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { errorTextWithoutId } from "../../../../platform/testing";
 
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+
+/** Holds "1042", as a random request id sometimes does. */
+const REQUEST_ID = "0193b6a0-7c00-4000-8000-000000001042";
 
 const callers: Record<string, Caller> = {
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
@@ -71,7 +75,7 @@ function setup(email: string | null = null) {
   });
   const get = (job: string, business = BUSINESS, token = "ann") =>
     app.request(`/v1/jobs/${job}/work?businessId=${business}`, {
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, "x-request-id": REQUEST_ID },
     });
   return { get, db };
 }
@@ -147,7 +151,7 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     const response = await get(DANS_JOB);
 
     expect(response.status).toBe(404);
-    const text = await response.text();
+    const text = await errorTextWithoutId(response, REQUEST_ID);
     expect(text).not.toMatch(/number|1042/);
   });
 

@@ -14,6 +14,8 @@
 - Test behavior through the public door, not internals
 - Name tests as sentences: `it("gives parts cost back to the tech who paid")`
 - Arrange, act, assert, with a blank line between
+- Never refuse a short number in a text that holds a random id: it fails by chance. For an error
+  answer, send your own `x-request-id` and use `errorTextWithoutId` (`platform/testing`)
 - No real network, no real vendors. Use the fakes
 - Coverage floor is set in each `vitest.config.ts`. Money and permission code: 100% of branches
 - `*.db.test.ts` runs only with `pnpm test:db` (needs `TEST_DATABASE_URL`, a superuser url), never in `pnpm verify`. It fails without a database; never skip it
