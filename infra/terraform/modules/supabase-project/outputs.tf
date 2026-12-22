@@ -12,3 +12,8 @@ output "db_password_secret" {
   description = "Secret Manager id holding the DB password."
   value       = google_secret_manager_secret.db_password.secret_id
 }
+
+output "session_pooler_host" {
+  description = "Pooler host, reachable over IPv4. Port 5432 is session mode."
+  value       = regex("@([^:/]+)", values(data.supabase_pooler.this.url)[0])[0]
+}

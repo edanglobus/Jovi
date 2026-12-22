@@ -61,3 +61,8 @@ resource "supabase_settings" "this" {
     max_rows             = 1000
   })
 }
+
+# Only its host is used; the answer holds a placeholder instead of the password.
+data "supabase_pooler" "this" {
+  project_ref = supabase_project.this.id
+}

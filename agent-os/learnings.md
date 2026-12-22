@@ -920,6 +920,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [mobile] (#646) a notifications test importing `auth/sign-out.ts` passed vitest but failed `pnpm boundaries` -> run `pnpm boundaries` on red tests too
 - 2026-12-22 [deps] (#646) `pnpm install` drops `libc:` lines from the lockfile because npm's short metadata has none -> restore pre-develop's lockfile and run `pnpm install --no-frozen-lockfile --config.minimum-release-age=1`
 - 2026-12-22 [agents] (#646, #648) `pnpm verify` timed out in one clone while another ran a load test -> never pair a load test with a verify; `TURBO_CONCURRENCY=1` helps
+- 2026-12-22 [infra] a manifest read before and after a dump fails on a live database (someone always writes) -> hold one snapshot (`pg_export_snapshot`) and read dump and manifest from it
+- 2026-12-22 [infra] code that lists our schemas from migration files goes stale in an image built earlier, and a new schema would silently miss its backup -> read the list from the database and leave out the Supabase ones
+- 2026-12-22 [infra] GCS keeps deleted objects 7 more days (soft delete) -> count it in every "at most N days" promise
 - 2026-12-22 [mobile] (#658) `router.push` from the root layout at a cold start can be undone by the `index` redirect -> wait until `usePathname()` is not "/" and the session is signed in, then push
 - 2026-12-22 [api] (#658) a member disabled since their token was made makes the database raise 42501, a 403, where the contract says 404 -> wrap the call in `notMemberIsNotFound` in the route, `assertCan` outside
 - 2026-12-22 [api] (#658) `business-places.routes.test.ts` ("Places answers 403") fails now and then: it checks the log has no "403", and a random `requestId` can hold it -> use a fixed request id in that test
@@ -930,5 +933,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-22 [web] (#659) a write in steps can leave `getApi()` between them (file PUT, token refresh) -> check `sessionRun` after that step, or the next one carries the next person's token
 - 2026-12-22 [web] (#659) dropping a late answer in JS does not stop its `Set-Cookie` -> test cookie sessions with a last-write-wins cookie jar, then a refresh and a reload (B396)
 - 2026-12-22 [agents] (#659) a third fix for the same auth race brought a new fault -> when a fix round finds an older fault, give it its own row and design it whole
+- 2026-12-22 [infra] a new GCS bucket lets every project viewer read its objects, so the plan identity of PRs could read backups -> for private data set the whole bucket policy (`google_storage_bucket_iam_policy`), not single members
+- 2026-12-22 [db] `platform.re_erase` keeps unused invites, texts of members who left and append-only reasons -> to empty a copy of all personal data also walk `audit.columns` where personal
 - 2026-12-22 [web] (#671) moving New job into the toolbar (#640) hid it behind the open side menu at 390 px, and no test or picture showed it -> look at a moved button at a narrow width too
 - 2026-12-22 [web] (#671) without Docker the web app still runs in a real browser -> run Vite, and use Playwright routes for `/config.json` and `/v1/*` plus a made-up Supabase session in `sessionStorage` (`sb-localhost-auth-token`)

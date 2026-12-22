@@ -40,7 +40,10 @@ PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c jovi.skip_pgtap=on" run -f "$root/scripts
 # Our migrations make this role; roles live outside the dump.
 run -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'jovi_api') then create role jovi_api nologin noinherit; end if; end \$\$"
 run -c "\\copy auth.users (id, phone, phone_confirmed_at, created_at) from '$dir/auth_users.csv' with csv"
+# Owners and grants of hosted-only roles are not restored.
+pg_restore --no-owner --no-privileges --file="$dir/dump.sql" "$dir/db.dump"
 run -f "$dir/dump.sql"
+rm -f "$dir/dump.sql"
 echo "restore: done"
 # Always with the dump dir: erased.sh uses the lists found there (else the copy's own) and
 # writes re_erase_count there for restore-check.mjs. Its output goes straight out, so it is not

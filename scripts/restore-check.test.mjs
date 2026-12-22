@@ -251,7 +251,6 @@ describe("restore check", () => {
     assert.doesNotMatch(argv, /hunter2pw|db\.example\.com|postgresql:/);
     const code = readFileSync(new URL("./restore-check.mjs", import.meta.url), "utf8");
     assert.match(code, /import \{[^}]*\bpgEnv\b[^}]*\} from "\.\/db-smoke\.mjs"/);
-    assert.match(code, /import \{[^}]*\bcreatedSchemas\b[^}]*\} from "\.\/db-smoke\.mjs"/);
   });
 
   it("Given a database password shorter than 8 characters, when a read error is printed, then ordinary words are not blanked out", async () => {
@@ -845,7 +844,7 @@ describe("restore-test workflow", () => {
     assert.doesNotMatch(start, /environment:/);
   });
 
-  it("Given restore-test.yml, when it is read, then the restore job runs only on `develop`, in environment `dev`, one run at a time, with `contents: read`", () => {
+  it("Given restore-test.yml, when it is read, then the restore job runs only on `develop`, in environment `dev`, one run at a time, writing nothing in GitHub", () => {
     const workflow = readWorkflow();
 
     const job = jobText(workflow, "restore");
@@ -856,21 +855,21 @@ describe("restore-test workflow", () => {
     );
     assert.match(job, /environment: dev\n/);
     assert.match(job, /concurrency:\n\s+group: restore-test\n\s+cancel-in-progress: false/);
-    assert.match(job, /permissions:\n\s+contents: read\n/);
-    assert.doesNotMatch(job, /: write\b/);
+    // id-token: the Google login. Nothing in GitHub may be written.
+    assert.match(job, /permissions:\n\s+contents: read\n\s+id-token: write\n/);
+    assert.equal(job.match(/: write\b/g).length, 1);
   });
 
-  it("Given restore-test.yml, when it is read, then DATABASE_URL comes from secrets only in the dump step, is never echoed, and no step uploads an artifact or caches the dump", () => {
+  it("Given restore-test.yml, when it is read, then it restores the newest bucket backup with a read-only identity and never sees the dev url", () => {
     const workflow = readWorkflow();
 
     const steps = stepsOf(jobText(workflow, "restore"));
-    const withSecret = steps.filter((step) => step.includes("secrets.DATABASE_URL"));
+    const login = steps.find((step) => step.includes("google-github-actions/auth@"));
 
-    assert.equal(workflow.match(/secrets\.DATABASE_URL/g)?.length, 1);
-    assert.equal(withSecret.length, 1);
-    assert.match(withSecret[0], /scripts\/restore\/dump\.sh/);
-    assert.match(workflow, /::add-mask::/);
-    assert.doesNotMatch(workflow, /echo[^\n]*\$\{?DATABASE_URL/);
+    assert.match(login, /service_account: backup-reader@/);
+    assert.match(login, /create_credentials_file: false/);
+    assert.ok(steps.some((step) => step.includes("scripts/backup/fetch.mjs")));
+    assert.doesNotMatch(workflow, /DATABASE_URL/);
     assert.doesNotMatch(workflow, /^\s*set -[a-z]*x/m);
     assert.doesNotMatch(workflow, /actions\/upload-artifact|actions\/cache/);
     const cleanup = steps.find((step) => /rm -rf/.test(step));
@@ -878,18 +877,18 @@ describe("restore-test workflow", () => {
     assert.match(cleanup, /if: always\(\)/);
   });
 
-  it("Given restore-test.yml, when it is read, then the temporary Postgres is a service container whose major version matches the source, checked before the dump", () => {
+  it("Given restore-test.yml, when it is read, then the temporary Postgres is a service container whose major version matches the tools, checked before the restore", () => {
     const workflow = readWorkflow();
 
     const job = jobText(workflow, "restore");
     const steps = stepsOf(job);
     const major = job.match(/services:\n\s+postgres:\n\s+image: postgres:(\d+)/)?.[1];
-    const dumpAt = steps.findIndex((step) => step.includes("scripts/restore/dump.sh"));
+    const restoreAt = steps.findIndex((step) => step.includes("scripts/restore/restore.sh"));
     const checkAt = steps.findIndex((step) => step.includes("server_version"));
 
     assert.ok(major, "no postgres:<major> service container");
-    assert.ok(checkAt >= 0, "no step reads the source server_version");
-    assert.ok(checkAt < dumpAt, "the version check runs after the dump");
+    assert.ok(checkAt >= 0, "no step reads the server_version");
+    assert.ok(checkAt < restoreAt, "the version check runs after the restore");
     assert.match(steps[checkAt], new RegExp(`\\b${major}\\b|PG_MAJOR`));
     assert.match(steps[checkAt], /pg_dump --version/);
   });
@@ -923,19 +922,15 @@ describe("restore-test workflow", () => {
 });
 
 describe("restore permissions", () => {
-  it("Given the restore job, when it touches dev, then it only reads (dump and manifest); it never writes to dev", () => {
+  it("Given a dump of a source, when it is made, then every transaction only reads; the restore job never touches dev at all", () => {
     const dumpPath = new URL("./restore/dump.sh", import.meta.url);
     assert.ok(existsSync(dumpPath), "scripts/restore/dump.sh is missing");
     const dump = readFileSync(dumpPath, "utf8");
-    const steps = stepsOf(jobText(readWorkflow(), "restore"));
-
-    const devSteps = steps.filter((step) => /DATABASE_URL/.test(step));
-
-    // Every session on the source is read-only, so a stray write fails instead of landing.
-    assert.match(dump, /default_transaction_read_only=on/);
-    for (const step of devSteps) {
-      assert.doesNotMatch(step, /db push|restore\.sh|psql[^\n]*-c|supabase /);
-    }
+    // Every transaction on the source is read-only, so a stray write fails instead of landing.
+    assert.match(dump, /read_only="begin isolation level repeatable read read only"/);
+    const check = readFileSync(new URL("./restore-check.mjs", import.meta.url), "utf8");
+    assert.match(check, /"begin isolation level repeatable read read only"/);
+    assert.doesNotMatch(readWorkflow(), /DATABASE_URL|dump\.sh/);
   });
 
   it("Given a branch other than `develop`, when the restore job is started by hand, then it does not run and gets no `dev` secret", () => {
