@@ -1,4 +1,5 @@
-import type { JobSearchPage } from "@jovi/shared";
+import type { JobsTablePage } from "@jovi/shared";
+import { FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
@@ -9,16 +10,13 @@ import {
   jobsDrillSearch,
   LoadingState,
   PageHeader,
-  PagingFooter,
-  tableCard,
-  text,
 } from "../../ui";
-import { FilterBar } from "../components/FilterBar";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
-import { QuickViews } from "../components/QuickViews";
+import { JobsToolbar } from "../components/JobsToolbar";
 import { StateBanner } from "../components/StateBanner";
+import { filterChips } from "../filter-chips";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
@@ -27,28 +25,21 @@ import type { EditJobView } from "../hooks/use-edit-job";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
+import type { JobsPages } from "../hooks/use-jobs-pages";
 import type { ResendView } from "../hooks/use-resend";
-import {
-  countText,
-  filtersOn,
-  type JobFilters,
-  type JobsPageState,
-  showingText,
-  totalsOf,
-} from "../jobs";
+import { filtersOn, type JobFilters, type JobsPageState } from "../jobs";
+import { shownText } from "../table";
 
 type PanelProps = {
-  page: JobSearchPage | undefined;
+  page: JobsTablePage | undefined;
   state: JobsPageState;
   timeZone: string;
   techs: { id: string; name: string }[];
   filters: JobFilters;
   search: string;
-  /** B266: the This month drill's chip words ("Cash · November 2026"), none without a drill. */
-  drillChip?: string | null;
-  onDropDrill?: () => void;
-  /** 1 based. */
-  pageNumber: number;
+  /** B266: the This month drill's chip words ("Cash · November 2026"), null without a drill. */
+  drillChip: string | null;
+  onDropDrill: () => void;
   selectedId: string | null;
   /** The open job's contact and timeline (B157). */
   detail: JobDetailView;
@@ -57,7 +48,7 @@ type PanelProps = {
   /** An open job's Money card and tech share change (B296). */
   share?: ShareView;
   /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
-  canAssign?: boolean;
+  canAssign: boolean;
   resend?: ResendView;
   choose?: ChooseTechView;
   /** B227: Cancel job shows only with `job.cancel` (display only). */
@@ -76,47 +67,12 @@ type PanelProps = {
   onCloseFilters: () => void;
   onSelect: (id: string) => void;
   onCloseJob: () => void;
-  onBack: () => void;
-  onAhead: () => void;
+  /** Assign tech in a row: opens the drawer on its Choose a tech list. */
+  onAssign: (id: string) => void;
+  older: JobsPages["older"];
   onRetry: () => void;
   onClearFilters: () => void;
 };
-
-/** The held page: banner, count, table and paging footer. */
-function HeldList(props: PanelProps & { page: JobSearchPage }) {
-  const { page } = props;
-  return (
-    <>
-      <StateBanner state={props.state} onRetry={props.onRetry} />
-      <section style={tableCard}>
-        <p
-          style={{
-            ...text("subhead"),
-            margin: 0,
-            padding: "var(--space-md) var(--space-lg)",
-            color: "var(--color-ink-muted)",
-            textAlign: "end",
-          }}
-        >
-          {countText(page)}
-        </p>
-        <JobsTable
-          jobs={page.items}
-          timeZone={props.timeZone}
-          selectedId={props.selectedId}
-          onSelect={props.onSelect}
-        />
-        <PagingFooter
-          showing={showingText(page, props.pageNumber)}
-          back={props.pageNumber > 1}
-          ahead={page.nextCursor !== null}
-          onBack={props.onBack}
-          onAhead={props.onAhead}
-        />
-      </section>
-    </>
-  );
-}
 
 /** What shows under the filters for each state. */
 function Body(props: PanelProps) {
@@ -127,21 +83,25 @@ function Body(props: PanelProps) {
       <ErrorState title={t("jobs.error")} body={t("jobs.errorBody")} onRetry={props.onRetry} />
     );
   }
-  if (state === "empty") {
-    const clear = filtersOn(props.filters, props.search) || Boolean(props.drillChip);
-    return (
-      <EmptyState
-        icon="list"
-        title={t("jobs.empty")}
-        body={t("jobs.emptyBody")}
-        action={
-          clear ? { label: t("jobs.clearFilters"), onPress: props.onClearFilters } : undefined
-        }
-      />
-    );
-  }
-  if (!page) return <StateBanner state={state} onRetry={props.onRetry} />;
-  return <HeldList {...props} page={page} />;
+  const canClear = filtersOn(props.filters, props.search) || props.drillChip !== null;
+  return (
+    <>
+      <StateBanner state={state} onRetry={props.onRetry} />
+      {page ? (
+        <JobsTable
+          page={page}
+          timeZone={props.timeZone}
+          date={props.filters.date}
+          selectedId={props.selectedId}
+          canAssign={props.canAssign}
+          onSelect={props.onSelect}
+          onAssign={props.onAssign}
+          older={props.older}
+          onClearFilters={canClear ? props.onClearFilters : null}
+        />
+      ) : null}
+    </>
+  );
 }
 
 /** The jobs page without hooks (data and state come in), so it renders in node tests. */
@@ -157,6 +117,13 @@ export function JobsPanel(props: PanelProps) {
   }
   // After a 403 or 404 the held jobs must not show, the drawer's either.
   const shown = props.state === "error" ? undefined : props.page;
+  const chips = filterChips({
+    filters: props.filters,
+    techs: props.techs,
+    onFilters: props.onFilters,
+    drill: props.drillChip,
+    onDropDrill: props.onDropDrill,
+  });
   return (
     <>
       {header}
@@ -168,15 +135,22 @@ export function JobsPanel(props: PanelProps) {
           marginBlockEnd: "var(--space-lg)",
         }}
       >
-        <QuickViews filters={props.filters} onFilters={props.onFilters} />
-        <FilterBar
+        <JobsToolbar
           filters={props.filters}
+          needsYouJobs={shown?.needsYouJobs ?? 0}
           search={props.search}
-          onSearch={props.onSearch}
           onFilters={props.onFilters}
+          onSearch={props.onSearch}
           onOpenFilters={props.onOpenFilters}
-          drillChip={props.drillChip ?? null}
-          onDropDrill={props.onDropDrill ?? (() => undefined)}
+        />
+        <FilterChips
+          note={shown && shownText(shown)}
+          chips={chips}
+          clear={
+            chips.length > 0
+              ? { label: t("jobs.chip.clear"), onClear: props.onClearFilters }
+              : undefined
+          }
         />
       </div>
       <Body {...props} />
@@ -184,7 +158,7 @@ export function JobsPanel(props: PanelProps) {
         open={props.filtersOpen}
         filters={props.filters}
         techs={props.techs}
-        count={totalsOf(shown).jobs}
+        count={shown?.totals.jobs ?? 0}
         onFilters={props.onFilters}
         onReset={props.onReset}
         onClose={props.onCloseFilters}
@@ -194,7 +168,7 @@ export function JobsPanel(props: PanelProps) {
         detail={props.detail}
         correction={props.correction}
         share={props.share}
-        canAssign={props.canAssign ?? false}
+        canAssign={props.canAssign}
         resend={props.resend}
         choose={props.choose}
         canCancel={props.canCancel ?? false}

@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tablePage } from "../../../test/jobs-table.fake";
 import { JobsPage } from ".";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -141,12 +142,7 @@ function answersFor(rowNow: JobListItem, detailNow: JobDetail) {
   let shownRow = rowNow;
   let shownDetail = detailNow;
   api.answers = {
-    searchJobs: () =>
-      ok({
-        items: [shownRow],
-        nextCursor: null,
-        totals: [{ businessId: A, jobs: 1, amountCents: 0 }],
-      }),
+    searchJobsTable: () => ok(tablePage([shownRow])),
     getJobDetail: () => ok({ job: shownDetail }),
     getCalendar: (input) =>
       ok({

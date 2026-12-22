@@ -539,6 +539,24 @@ describe("@jovi/ui/web DataTable groups", () => {
     });
   });
 
+  // B345 (agent-os/specs/2026-12-22-2006-web-jobs-v4)
+  describe("Long two-line cell", () => {
+    it('Given `DataTableText` with a long `top` or `bottom`, then each is one line cut with "…" and the whole text is in the page for screen readers', () => {
+      const long = "Alexandra Montgomery-Williams of the Lakeshore Property Group";
+      const isCut = (node: Element) =>
+        node.classList.contains("truncate") ||
+        ["overflow-hidden", "text-ellipsis", "whitespace-nowrap"].every((name) =>
+          node.classList.contains(name),
+        );
+
+      const view = mount(<DataTableText top={long} bottom={`${long} Ave`} />);
+
+      expect(isCut(leaf(view.host, long))).toBe(true);
+      expect(isCut(leaf(view.host, `${long} Ave`))).toBe(true);
+      view.done();
+    });
+  });
+
   describe("Open a row", () => {
     it("Given rowOpen, when a row is clicked, then onOpen is called once with that row", () => {
       const onOpen = vi.fn();
@@ -745,6 +763,54 @@ describe("@jovi/ui/web DataTable groups", () => {
       expect(view.host.querySelectorAll("thead th")).toHaveLength(2);
       expect(view.bodyRows()[0]?.querySelectorAll("td")).toHaveLength(2);
       view.done();
+    });
+  });
+
+  // B345 (agent-os/specs/2026-12-22-2006-web-jobs-v4): Call is a real link.
+  describe("Row link", () => {
+    it("Given a row action with `href`, then it is a link with `label`, named `name`, in the table and the cards, and a click on it does not open the row", () => {
+      // A `tel:` link must not take the test window away.
+      const stayHere = (event: Event) => event.preventDefault();
+      document.addEventListener("click", stayHere);
+      for (const width of [1024, 899]) {
+        setWindowWidth(width);
+        const onOpen = vi.fn();
+        const view = mount(
+          <DataTable
+            label="All jobs"
+            columns={columns}
+            rowId={(job) => job.id}
+            rows={jobs.slice(0, 2)}
+            card={(job) => ({ start: job.title })}
+            rowOpen={{ label: openLabel, onOpen }}
+            rowAction={{
+              columnLabel: "Next step",
+              forRow: (job) =>
+                job.id === "job-1"
+                  ? {
+                      label: "Call Carlos",
+                      name: "Call Carlos about #1001",
+                      href: "tel:+13125550142",
+                    }
+                  : null,
+            }}
+          />,
+        );
+
+        const links = [...view.host.querySelectorAll("a")];
+        click(links[0]);
+
+        expect(view.host.querySelector("table") === null).toBe(width === 899);
+        expect(links).toHaveLength(1);
+        expect(links[0]?.getAttribute("href")).toBe("tel:+13125550142");
+        expect(links[0]?.textContent).toBe("Call Carlos");
+        expect(nameOf(links[0] as Element)).toBe("Call Carlos about #1001");
+        expect(buttonsNamed(view.host, "Call Carlos about #1001")).toEqual([]);
+        expect(onOpen).not.toHaveBeenCalled();
+        view.done();
+      }
+      setWindowWidth(1024);
+      document.removeEventListener("click", stayHere);
     });
   });
 

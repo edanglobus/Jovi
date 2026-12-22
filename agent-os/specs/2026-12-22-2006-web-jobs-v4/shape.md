@@ -64,6 +64,14 @@ correction stay in it. Mark paid is B373.
 - **Open job stays open** when older jobs load. A filter, search, view or business change closes it,
   as today. A job that leaves the list (assigned in the Needs you view) closes its drawer, as today
 - `needsYou` and the groups come from the API. The app only counts minutes for the words, with `useNow`
+- A late job from yesterday reads "Mon, Dec 21, 1 day late": the day it starts, then how late
+- The note says "from this week", "from this month", "from last month" for the other Date choices
+- A drawer opened by the mouse gives the focus back to that row's open button (the keyboard way in).
+  With another job picked while it is open, to that job's row
+- The view ids are `all`, `needs_you`, `moving` and `canceled`
+- If the longer list past Last 7 days can't load, the held rows stay under the banner
+- From 900 px the table keeps its columns and scrolls sideways in its card when the window has no
+  room for them (B372), as at 900 px with the side menu open
 - Words "Needs a tech" match Today (B346). Accepted stays Accepted, as in this picture
 - `Segmented`, `Input` and `Icon` keep their component look (`design/v4/components.png`), not the
   slightly rounder shapes of the screen picture: one look for every page
@@ -101,5 +109,5 @@ Assign tech without `job.assign` (display only; the API checks the call).
 ## Touches
 
 `apps/web/src/features/jobs`, `apps/web/src/i18n/en.ts`, `apps/web/AGENTS.md`,
-`packages/ui/src/web` (`FilterChips`, `DataTable*`, door), `packages/ui/visual` pictures,
+`apps/web/src/features/ui/Drawer.tsx` (focus), `apps/web/test`, `packages/ui/src/web` (`FilterChips`, `DataTable*`, `Segmented`, door), `packages/ui/visual` pictures,
 `packages/ui/AGENTS.md`. No tables.

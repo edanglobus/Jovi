@@ -42,10 +42,10 @@ describe("drill search body", () => {
     },
   );
 
-  it("[J3] Given a drill and the Paid view or a picked tech, when the body is made, then both are sent (all must match)", () => {
-    const paid = searchBody({
+  it("[J3] Given a drill and the Canceled view or a picked tech, when the body is made, then both are sent (all must match)", () => {
+    const canceled = searchBody({
       businessId: A,
-      filters: withView(NO_FILTERS, "paid"),
+      filters: withView(NO_FILTERS, "canceled"),
       q: undefined,
       cursor: undefined,
       now: NOW,
@@ -62,7 +62,11 @@ describe("drill search body", () => {
       drill: { month: "2026-11", source: "yelp" },
     });
 
-    expect(paid).toMatchObject({ statuses: ["done"], paymentMethods: ["cash"], ...NOVEMBER });
+    expect(canceled).toMatchObject({
+      statuses: ["canceled"],
+      paymentMethods: ["cash"],
+      ...NOVEMBER,
+    });
     expect(picked).toMatchObject({ techIds: [DANI], leadSources: ["yelp"], ...NOVEMBER });
   });
 

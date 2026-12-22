@@ -1,88 +1,156 @@
-import type { JobListItem } from "@jovi/shared";
+import { businessClock, type JobsTablePage, type JobsTableRow } from "@jovi/shared";
+import {
+  Avatar,
+  Badge,
+  Button,
+  DataTable,
+  type DataTableCard,
+  type DataTableColumn,
+  type DataTableLoadMore,
+  DataTableText,
+  EmptyState,
+} from "@jovi/ui/web";
+import { useMemo } from "react";
 import { t } from "../../../i18n";
-import { type Column, muted, oneLine, StatusPill, Table, text } from "../../ui";
-import { jobTechName, numberText, shortDateTime, totalText } from "../jobs";
+import { oneLine, useNow } from "../../ui";
+import type { DatePreset } from "../jobs";
+import {
+  amountText,
+  bandsOf,
+  customerText,
+  heldText,
+  openLabel,
+  rowButton,
+  statusText,
+  techText,
+  totalsStrip,
+  whenText,
+} from "../table";
 
-/** The urgent mark beside the status pill. */
-export function UrgentMark() {
+function Tech({ job }: { job: JobsTableRow }) {
+  const tech = techText(job);
+  if ("none" in tech) return <DataTableText top={tech.none} muted />;
   return (
-    <span style={{ ...text("caption"), color: "var(--color-danger)", whiteSpace: "nowrap" }}>
-      {t("jobs.urgent")}
-    </span>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+      <Avatar name={tech.name} size="sm" />
+      <span style={{ ...oneLine, minInlineSize: 0, color: "var(--color-text-secondary)" }}>
+        {tech.name}
+      </span>
+    </div>
   );
 }
 
-const columns = (timeZone: string): Column<JobListItem>[] => [
+function Status({ job }: { job: JobsTableRow }) {
+  const { words, tone } = statusText(job);
+  return <Badge tone={tone}>{words}</Badge>;
+}
+
+// Widths of the design (327:2679), so the columns stay put when the words change. When is wider:
+// "Wed, Dec 16, 6 days late" is never cut.
+const columns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] => [
   {
-    key: "job",
-    header: t("jobs.column.job"),
-    cell: (job) => <span style={{ ...muted, whiteSpace: "nowrap" }}>{numberText(job)}</span>,
-  },
-  {
-    key: "service",
-    header: t("jobs.column.service"),
-    cell: (job) => (
-      <>
-        <span style={{ ...oneLine, ...text("body") }}>{job.jobType.name}</span>
-        <span style={{ ...oneLine, ...muted }}>{job.address ?? t("jobs.none")}</span>
-      </>
-    ),
-  },
-  {
-    key: "customer",
+    id: "customer",
     header: t("jobs.column.customer"),
-    cell: (job) => <span style={oneLine}>{job.customerName ?? t("jobs.none")}</span>,
+    width: 314,
+    minWidth: 200,
+    cell: (job) => <DataTableText {...customerText(job)} />,
   },
   {
-    key: "tech",
+    id: "when",
+    header: t("jobs.column.when"),
+    width: 160,
+    cell: (job) => <DataTableText {...whenText(job, timeZone, now).cell} />,
+  },
+  {
+    id: "tech",
     header: t("jobs.column.tech"),
-    cell: (job) => {
-      const name = jobTechName(job);
-      return name ? (
-        <span style={oneLine}>{name}</span>
-      ) : (
-        <span style={{ ...oneLine, color: "var(--color-ink-muted)" }}>{t("jobs.noTech")}</span>
-      );
-    },
+    width: 164,
+    minWidth: 132,
+    cell: (job) => <Tech job={job} />,
   },
   {
-    key: "status",
+    id: "status",
     header: t("jobs.column.status"),
-    cell: (job) => (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-sm)" }}>
-        <StatusPill status={job.status} />
-        {job.urgent ? <UrgentMark /> : null}
-      </span>
-    ),
+    width: 120,
+    cell: (job) => <Status job={job} />,
   },
-  { key: "total", header: t("jobs.column.total"), cell: totalText },
   {
-    key: "start",
-    header: t("jobs.column.start"),
-    cell: (job) => (
-      <span style={{ whiteSpace: "nowrap" }}>{shortDateTime(job.start, timeZone)}</span>
-    ),
+    id: "amount",
+    header: t("jobs.column.amount"),
+    align: "end",
+    width: 92,
+    cell: (job) => <DataTableText {...amountText(job)} />,
   },
 ];
 
-/** One row per job (design 03); a click or Enter opens its drawer. */
+/** The row under 900 px. No tech, as in the design: the drawer has it. */
+function cardOf(job: JobsTableRow, timeZone: string, now: Date): DataTableCard {
+  const when = whenText(job, timeZone, now);
+  return {
+    start: <DataTableText {...customerText(job)} />,
+    end: <DataTableText {...amountText(job)} />,
+    note: when.late ? <DataTableText top={when.short} tone="error" /> : when.short,
+    status: <Status job={job} />,
+  };
+}
+
+/** The jobs in bands (design v4 jobs-table): a click opens one, under 900 px they are cards. */
 export function JobsTable({
-  jobs,
+  page,
   timeZone,
+  date,
   selectedId,
+  canAssign,
   onSelect,
+  onAssign,
+  older,
+  onClearFilters,
 }: {
-  jobs: JobListItem[];
+  page: JobsTablePage;
   timeZone: string;
+  /** The date filter, for the words of the note. */
+  date: DatePreset | null;
   selectedId: string | null;
+  canAssign: boolean;
   onSelect: (id: string) => void;
+  onAssign: (id: string) => void;
+  /** Show older jobs; null when there are none. */
+  older: Omit<DataTableLoadMore, "label"> | null;
+  /** Null when there is nothing to clear. */
+  onClearFilters: (() => void) | null;
 }) {
+  // Ticks each minute: the words move on with no new ask.
+  const now = useNow();
+  const today = businessClock(now, timeZone).day;
+  const groups = useMemo(() => bandsOf(page, today), [page, today]);
   return (
-    <Table
-      columns={columns(timeZone)}
-      rows={jobs}
-      selectedId={selectedId ?? undefined}
-      onSelect={onSelect}
+    <DataTable
+      label={t("jobs.title")}
+      columns={columns(timeZone, now)}
+      groups={groups}
+      rowId={(job) => job.id}
+      totals={totalsStrip(page)}
+      rowOpen={{
+        label: openLabel,
+        onOpen: (job) => onSelect(job.id),
+        openId: selectedId ?? undefined,
+      }}
+      rowAction={{
+        columnLabel: t("jobs.column.button"),
+        forRow: (job) => rowButton(job, canAssign, onAssign),
+      }}
+      card={(job) => cardOf(job, timeZone, now)}
+      empty={
+        <EmptyState icon="briefcase" title={t("jobs.empty")} body={t("jobs.emptyBody")}>
+          {onClearFilters ? (
+            <Button variant="secondary" onClick={onClearFilters}>
+              {t("jobs.clearFilters")}
+            </Button>
+          ) : null}
+        </EmptyState>
+      }
+      {...(page.items.length > 0 && { footerNote: heldText(page, date) })}
+      {...(older && { loadMore: { ...older, label: t("jobs.older") } })}
     />
   );
 }

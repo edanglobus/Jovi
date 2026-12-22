@@ -7,8 +7,10 @@ export type DataTableColumn<Row extends object> = {
   cell: (row: Row) => ReactNode;
   /** `end` for money and counts (right in left-to-right). */
   align?: "start" | "end";
-  /** Width in px. Fixed widths keep columns still when text changes. */
+  /** Width in px. Fixed widths keep columns still when text changes, and cut long text to fit. */
   width?: number;
+  /** How narrow long text lets the column get before the table scrolls; `width` when left out. */
+  minWidth?: number;
 };
 
 export type DataTableSelection<Row extends object> = {
@@ -49,10 +51,16 @@ export type DataTableAction = {
   label: string;
   /** Read aloud, with the row in it ("Assign tech to Kevin Brooks"). */
   name: string;
-  onSelect: () => void;
-  /** Being sent: the button stays but does nothing. */
-  busy?: boolean;
-};
+} & (
+  | {
+      onSelect: () => void;
+      /** Being sent: the button stays but does nothing. */
+      busy?: boolean;
+      href?: never;
+    }
+  /** A real link: a page or a `tel:`. */
+  | { href: string; onSelect?: never; busy?: never }
+);
 
 export type DataTableRowAction<Row extends object> = {
   /** Names the button column for screen readers. */

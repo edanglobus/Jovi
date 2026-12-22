@@ -3,15 +3,15 @@
 // API as the owner types and presses. No network: getApi is a fake; the signed in person is a fake.
 // Dates: Tuesday 2026-12-15 in America/Chicago (CST, UTC-6); Nov 1 2026 00:00 is still CDT (UTC-5).
 // Assumed markup: the search box is an <input> with placeholder "Search jobs, customers, or
-// addresses"; quick views "All jobs", "Needs dispatch", "In progress", "Paid" and every filter
-// choice are buttons with `aria-pressed`; the filter chips are buttons "Status", "Technician",
-// "More filters"; the Filter jobs drawer is the shared Drawer (role="dialog", title "Filter jobs")
-// with group names Date, Status, Technician, Payment and buttons This week, This month,
-// Last month, Open, Done, Canceled, one per tech, Cash, Card, Check, Zelle, Venmo, "Reset",
-// "Show N jobs"; the active date chip has a button with aria-label "Remove This week" (×);
-// paging arrows have aria-label "Previous page" / "Next page" and `disabled` when off; body rows
-// are focusable `<tr>` with `aria-selected`.
-import { getCalendar, type JobListItem, type JobSearch, searchJobs } from "@jovi/shared";
+// addresses"; the views are radios (`Segmented`, B345); every filter choice is a button with
+// `aria-pressed`; "Filters" opens the Filter jobs drawer, the shared Drawer (role="dialog", title
+// "Filter jobs") with group names Date, Status, Technician, Payment and buttons This week, This
+// month, Last month, Open, Done, Canceled, one per tech, Cash, Card, Check, Zelle, Venmo, "Reset",
+// "Show N jobs"; the active date chip has a button with aria-label "Remove This week" (×); body
+// rows are `<tr>`, and a row's first button is its open button (`aria-current` when open).
+// B345 (agent-os/specs/2026-12-22-2006-web-jobs-v4) moved the table, views and paging tests to
+// jobs-table, jobs-filters and jobs-older.dom.test.tsx.
+import { getCalendar, type JobListItem, type JobSearch, searchJobsTable } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -24,6 +24,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tablePage } from "../../../../test/jobs-table.fake";
 import { JobsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,11 +36,6 @@ const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
 const NAOMI = "0193b6a0-7c00-7000-8000-0000000000a4";
 const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000c1";
 
-type Page = {
-  items: JobListItem[];
-  nextCursor: string | null;
-  totals: { businessId: string; jobs: number; amountCents: number }[];
-};
 type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string } };
 
 const api = vi.hoisted(() => ({
@@ -66,6 +62,12 @@ function detailAnswer(input: Record<string, Record<string, unknown>>) {
 function actionAnswer(id: string, input: Record<string, Record<string, unknown>>) {
   api.sent.push({ id, params: input.params, query: input.query, body: input.body });
   return api.answers[id]?.(input);
+}
+/** The table's fake answer, as the test's `api.search` says; no other route is known. */
+function searchAnswer(id: string | undefined, input: Record<string, Record<string, unknown>>) {
+  if (id !== "searchJobsTable") return { ok: false, error: { code: "not_found" } };
+  api.searched.push(input.body ?? {});
+  return api.search(input.body ?? {});
 }
 /** The calendar's fake answer (time zone and techs), apart so the fake call stays simple. */
 function calendarAnswer(input: Record<string, Record<string, unknown>>) {
@@ -95,8 +97,7 @@ vi.mock("../../../api", () => ({
       // B266: the chip names a job type from the business's own list.
       if (route.id === "listJobTypes") return { ok: true, value: { jobTypes: [] } };
       if (route.id && route.id in api.answers) return actionAnswer(route.id, input);
-      api.searched.push(input.body ?? {});
-      return api.search(input.body ?? {});
+      return searchAnswer(route.id, input);
     },
   }),
 }));
@@ -133,15 +134,11 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => {
   };
 };
 
-const pageOf = (items: JobListItem[], jobs = items.length, nextCursor: string | null = null) =>
-  ({
-    ok: true,
-    value: {
-      items,
-      nextCursor,
-      totals: jobs > 0 ? [{ businessId: A, jobs, amountCents: 0 }] : [],
-    } satisfies Page,
-  }) as Answer;
+const pageOf = (
+  items: JobListItem[],
+  jobs = items.length,
+  nextCursor: string | null = null,
+): Answer => ({ ok: true, value: tablePage(items, { totals: { jobs }, nextCursor }) });
 
 /** 40 jobs: page one is 25 with cursor "c2", page two the last 15. */
 const fortyJobs = () => {
@@ -184,6 +181,12 @@ const buttonsIn = (scope: ParentNode) => [...scope.querySelectorAll("button")];
 const named = (scope: ParentNode, name: string) =>
   buttonsIn(scope).find((one) => words(one) === name || one.getAttribute("aria-label") === name);
 const button = (name: string) => named(document, name);
+const view = (name: string) =>
+  [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find((one) =>
+    words(one).startsWith(name),
+  );
+/** The row's open button: the keyboard way in. */
+const openButton = (row: Element | undefined) => row?.querySelector("button") ?? null;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const inDialog = (name: string) => {
   const panel = dialog();
@@ -233,7 +236,7 @@ function key(target: Element, name: string) {
 }
 
 async function openFilters() {
-  await press(button("More filters"));
+  await press(button("Filters"));
 }
 
 beforeEach(() => {
@@ -309,9 +312,9 @@ describe("jobs page search", () => {
     await settle();
 
     const index = api.searched.findIndex((body) => body.q === "Belmont");
-    const asked = api.inputs.filter((_, i) => api.routes[i] === searchJobs);
+    const asked = api.inputs.filter((_, i) => api.routes[i] === searchJobsTable);
     expect(index).toBeGreaterThan(-1);
-    expect(searchJobs.method).toBe("post");
+    expect(searchJobsTable.method).toBe("post");
     expect(
       asked.every(
         (input) => !JSON.stringify((input as { query?: unknown }).query ?? {}).includes("Belmont"),
@@ -330,23 +333,7 @@ describe("jobs page quick views and filters", () => {
     expect(first?.businessId).toBe(A);
     expect(first?.limit).toBe(25);
     expect(first && "statuses" in first).toBe(false);
-    expect(button("All jobs")?.getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("Given the owner picks Needs dispatch, In progress or Paid, when the search is asked, then `statuses` is `new, offered` / `accepted, on_the_way, arrived` / `done`", async () => {
-    await open();
-
-    await press(button("Needs dispatch"));
-    const dispatch = lastSearch().statuses;
-    await press(button("In progress"));
-    const moving = lastSearch().statuses;
-    await press(button("Paid"));
-    const paid = lastSearch().statuses;
-
-    expect(dispatch).toEqual(["new", "offered"]);
-    expect(moving).toEqual(["accepted", "on_the_way", "arrived"]);
-    expect(paid).toEqual(["done"]);
-    expect(button("Paid")?.getAttribute("aria-pressed")).toBe("true");
+    expect(view("All jobs")?.getAttribute("aria-checked")).toBe("true");
   });
 
   it("Given the owner picks Status Open, when the search is asked, then `statuses` is `new, offered, accepted, on_the_way, arrived` and no quick view is active", async () => {
@@ -356,8 +343,8 @@ describe("jobs page quick views and filters", () => {
     await press(inDialog("Open"));
 
     expect(lastSearch().statuses).toEqual(["new", "offered", "accepted", "on_the_way", "arrived"]);
-    for (const name of ["All jobs", "Needs dispatch", "In progress", "Paid"]) {
-      expect(button(name)?.getAttribute("aria-pressed")).toBe("false");
+    for (const name of ["All jobs", "Needs you", "In progress", "Canceled"]) {
+      expect(view(name)?.getAttribute("aria-checked")).toBe("false");
     }
   });
 
@@ -431,25 +418,23 @@ describe("jobs page quick views and filters", () => {
     expect(inDialog("Dani")).toBeDefined();
   });
 
-  it("Given the Status, Technician or More filters chip, when the owner presses it, then the Filter jobs drawer opens with Date, Status, Technician and Payment groups", async () => {
+  it("Given Filters, when the owner presses it, then the Filter jobs drawer opens with Date, Status, Technician and Payment groups", async () => {
     await open();
 
-    for (const chip of ["Status", "Technician", "More filters"]) {
-      await press(button(chip));
-      const panel = dialog();
-      const text = panel ? words(panel) : "";
-      for (const group of ["Filter jobs", "Date", "Status", "Technician", "Payment"]) {
-        expect(text, `${chip} opens ${group}`).toContain(group);
-      }
-      await press(inDialog("Close"));
-      expect(dialog()).toBeNull();
+    await openFilters();
+
+    const text = words(dialog() as HTMLElement);
+    for (const group of ["Filter jobs", "Date", "Status", "Technician", "Payment"]) {
+      expect(text).toContain(group);
     }
+    await press(inDialog("Close"));
+    expect(dialog()).toBeNull();
   });
 
   it('Given filters are on, when the owner presses Reset, then every filter and the quick view go back to All jobs; given totals of 23, the drawer button reads "Show 23 jobs" and closes the drawer', async () => {
     api.search = () => pageOf([job()], 23);
     await open();
-    await press(button("Paid"));
+    await press(view("Canceled"));
     await openFilters();
     await press(inDialog("Dani"));
     await press(inDialog("Cash"));
@@ -461,63 +446,14 @@ describe("jobs page quick views and filters", () => {
     for (const field of ["statuses", "techIds", "paymentMethods", "from", "to", "q"]) {
       expect(field in body, field).toBe(false);
     }
-    expect(button("All jobs")?.getAttribute("aria-pressed")).toBe("true");
+    expect(view("All jobs")?.getAttribute("aria-checked")).toBe("true");
     await press(inDialog("Show 23 jobs"));
     expect(dialog()).toBeNull();
   });
 });
 
-describe("jobs page paging", () => {
-  it('Given totals of 40 jobs and a first page of 25 with a next cursor, when the footer shows, then it reads "Showing 1–25 of 40 jobs", back is off and ahead is on', async () => {
-    api.search = fortyJobs();
-
-    await open();
-
-    expect(shown()).toContain("Showing 1–25 of 40 jobs");
-    expect(button("Previous page")?.hasAttribute("disabled")).toBe(true);
-    expect(button("Next page")?.hasAttribute("disabled")).toBe(false);
-  });
-
-  it('Given the owner presses ahead, when the next page is asked, then it carries the last answer\'s cursor; then the footer reads "Showing 26–40 of 40 jobs", ahead is off, and back asks page one again', async () => {
-    api.search = fortyJobs();
-    await open();
-
-    await press(button("Next page"));
-    const ahead = lastSearch();
-    const footer = shown();
-    const aheadOff = button("Next page")?.hasAttribute("disabled");
-    const before = api.searched.length;
-    await press(button("Previous page"));
-
-    expect(ahead.cursor).toBe("c2");
-    expect(footer).toContain("Showing 26–40 of 40 jobs");
-    expect(aheadOff).toBe(true);
-    expect(shown()).toContain("Showing 1–25 of 40 jobs");
-    expect(api.searched.length).toBeGreaterThan(before);
-    expect("cursor" in lastSearch()).toBe(false);
-  });
-
-  it("Given the owner is on page two, when a filter or the search text changes, then page one is asked (no cursor)", async () => {
-    api.search = fortyJobs();
-    await open();
-    await press(button("Next page"));
-
-    await press(button("Needs dispatch"));
-    const afterFilter = lastSearch();
-    await press(button("Next page"));
-    type("Belmont");
-    await wait(300);
-    await settle();
-
-    expect(afterFilter.statuses).toEqual(["new", "offered"]);
-    expect("cursor" in afterFilter).toBe(false);
-    expect(lastSearch().q).toBe("Belmont");
-    expect("cursor" in lastSearch()).toBe(false);
-  });
-});
-
 describe("jobs page job drawer", () => {
-  it('Given the table, when the owner clicks a row or presses Enter on it, then the job drawer opens with the job type as title, the status pill, the start in the business time zone, customer name and address, and the tech (or "No technician assigned"), and the row shows selected', async () => {
+  it('Given the table, when the owner clicks a row or presses Enter on its open button, then the job drawer opens with the job type as title, the status pill, the start in the business time zone, customer name and address, and the tech (or "No technician assigned"), and the row shows selected', async () => {
     api.search = () =>
       pageOf([
         job({
@@ -539,12 +475,10 @@ describe("jobs page job drawer", () => {
     const panel = dialog();
     const title = panel?.querySelector("h2")?.textContent;
     const text = panel ? words(panel) : "";
-    const selected = rowOf("Drain cleaning")?.getAttribute("aria-selected");
+    const selected = openButton(rowOf("Drain cleaning"))?.getAttribute("aria-current");
     await press(inDialog("Close"));
-    const rekey = rowOf("Rekey");
-    if (!rekey) throw new Error("no Rekey row");
-    key(rekey, "Enter");
-    await settle();
+    // Enter on a button is a click; happy-dom does not turn the key into one.
+    await press(openButton(rowOf("Rekey")));
 
     expect(title).toBe(`Drain cleaning · ${jobNumber(1001)}`);
     for (const part of [
@@ -582,25 +516,24 @@ describe("jobs page job drawer", () => {
     expect(text).toContain("Dec 15, 2:10 PM");
   });
 
-  it("Given the drawer is open, when the owner presses Esc or ×, then it closes and focus goes back to the row (DOM test)", async () => {
+  it("Given the drawer is open, when the owner presses Esc or ×, then it closes and focus goes back to the row's open button (DOM test)", async () => {
     api.search = () => pageOf([job({ jobType: { name: "Drain cleaning", icon: "wrench" } })]);
     await open();
-    const row = rowOf("Drain cleaning") as HTMLTableRowElement;
+    const opener = () => openButton(rowOf("Drain cleaning"));
 
-    act(() => row.focus());
-    key(row, "Enter");
-    await settle();
+    opener()?.focus();
+    await press(opener());
     key(dialog() as HTMLElement, "Escape");
     await settle();
     const afterEsc = document.activeElement;
-    act(() => row.focus());
-    key(row, "Enter");
-    await settle();
+    const closed = dialog();
+    await press(opener());
     await press(inDialog("Close"));
 
-    expect(afterEsc).toBe(rowOf("Drain cleaning"));
+    expect(closed).toBeNull();
+    expect(afterEsc).toBe(opener());
     expect(dialog()).toBeNull();
-    expect(document.activeElement).toBe(rowOf("Drain cleaning"));
+    expect(document.activeElement).toBe(opener());
   });
 });
 
@@ -620,7 +553,7 @@ describe("jobs page states", () => {
   it('Given a search or filter is on and no job matches, when the page shows, then "No jobs match these filters" shows with its body and Clear filters, and Clear filters asks with no filters', async () => {
     api.search = (body) => (body.q || body.statuses ? pageOf([]) : pageOf([job()]));
     await open();
-    await press(button("Paid"));
+    await press(view("Canceled"));
     type("zzz");
     await wait(300);
     await settle();
@@ -730,7 +663,7 @@ describe("jobs page resets (B158)", () => {
       ),
     );
 
-  it("Given the owner paged ahead, picked tech Dani, typed a search and opened a row in business A, when the business in view changes to B, then B's first search has no cursor, no `techIds` and no `q`, the search box is empty and no row is open", async () => {
+  it("Given the owner loaded older jobs, picked tech Dani, typed a search and opened a row in business A, when the business in view changes to B, then B's first search has no cursor, no `techIds` and no `q`, the search box is empty and no row is open", async () => {
     api.search = fortyJobs();
     vi.setSystemTime(new Date(TUESDAY));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -742,7 +675,7 @@ describe("jobs page resets (B158)", () => {
     type("Belmont");
     await wait(300);
     await settle();
-    await press(button("Next page"));
+    await press(button("Show older jobs"));
     await press(rowOf("Job 26"));
     const before = lastSearch();
     expect(before).toMatchObject({ businessId: A, cursor: "c2", techIds: [DANI], q: "Belmont" });
@@ -761,20 +694,7 @@ describe("jobs page resets (B158)", () => {
     expect(api.searched.slice(askedBefore).every((body) => body.businessId === B)).toBe(true);
     expect(searchBox()?.value).toBe("");
     expect(dialog()).toBeNull();
-    expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
-  });
-
-  it("Given a row is open, when the owner pages ahead and back, then no row is open", async () => {
-    api.search = fortyJobs();
-    await open();
-    await press(host.querySelector<HTMLElement>("tbody tr"));
-    expect(dialog()).not.toBeNull();
-
-    await press(button("Next page"));
-    await press(button("Previous page"));
-
-    expect(dialog()).toBeNull();
-    expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
+    expect(host.querySelector('[aria-current="true"]')).toBeNull();
   });
 
   it("Given a row is open, when the owner changes a filter, then no row is open", async () => {
@@ -784,11 +704,11 @@ describe("jobs page resets (B158)", () => {
     await press(rowOf("Rekey"));
     expect(dialog()).not.toBeNull();
 
-    await press(button("Needs dispatch"));
+    await press(view("In progress"));
 
-    expect(lastSearch().statuses).toEqual(["new", "offered"]);
+    expect(lastSearch().statuses).toEqual(["accepted", "on_the_way", "arrived"]);
     expect(dialog()).toBeNull();
-    expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
+    expect(host.querySelector('[aria-current="true"]')).toBeNull();
   });
 });
 

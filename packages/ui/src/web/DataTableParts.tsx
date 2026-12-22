@@ -1,6 +1,7 @@
 // Pieces the web DataTable shows the same way in the table and in the cards under 900 px.
 import type { MouseEvent } from "react";
 import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import type {
   DataTableAction,
   DataTableLoadMore,
@@ -16,6 +17,8 @@ const CONTROLS = "a, button, input, select, textarea, label, [role=button], [rol
 /** A row that opens. A disabled Button lets the mouse through, so its click would open the row. */
 export const OPENS = "cursor-pointer [&_:disabled]:pointer-events-auto!";
 
+const OPEN_BUTTON = "data-row-open";
+
 /** Opens the row on a click, unless the click was on a control or in a menu opened from the row. */
 export function openOnClick<Row extends object>(
   rowOpen: DataTableRowOpen<Row> | undefined,
@@ -26,6 +29,10 @@ export function openOnClick<Row extends object>(
     const target = event.target as Element;
     // React sends clicks in a portal (a menu) here too, though it is not inside the row.
     if (!event.currentTarget.contains(target) || target.closest(CONTROLS)) return;
+    // The focus comes back here when what opened is closed (a drawer returns it where it was).
+    event.currentTarget
+      .querySelector<HTMLElement>(`[${OPEN_BUTTON}]`)
+      ?.focus({ preventScroll: true });
     rowOpen.onOpen(row);
   };
 }
@@ -43,6 +50,7 @@ export function OpenButton<Row extends object>({
   return (
     <button
       type="button"
+      {...{ [OPEN_BUTTON]: "" }}
       aria-label={rowOpen.label(row)}
       aria-current={isOpen ? "true" : undefined}
       onClick={() => rowOpen.onOpen(row)}
@@ -52,6 +60,13 @@ export function OpenButton<Row extends object>({
 }
 
 export function ActionButton({ action }: { action: DataTableAction }) {
+  if (action.href !== undefined) {
+    return (
+      <ButtonLink href={action.href} variant="secondary" size="sm" aria-label={action.name}>
+        {action.label}
+      </ButtonLink>
+    );
+  }
   return (
     <Button
       variant="secondary"

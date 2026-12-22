@@ -24,6 +24,8 @@ export interface ChooseTechView {
   failure: { reason: string; onRetry?: () => void } | null;
   sending: boolean;
   onOpen: () => void;
+  /** Opens the list for a job the drawer is just opening on (Assign tech in its row, B345). */
+  onOpenFor: (jobId: string) => void;
   onBack: () => void;
   onPick: (techId: string) => void;
   onAssign: (allowOverlap: boolean) => void;
@@ -94,6 +96,12 @@ export function useChooseTech(businessId: string | null, jobId: string | null): 
     assign.mutate(send);
   };
 
+  const openList = (id: string) => {
+    assign.reset();
+    reset();
+    setOpenFor(id);
+  };
+
   const list: TechList = free.data
     ? { state: "ready", free: free.data }
     : free.isError
@@ -111,11 +119,9 @@ export function useChooseTech(businessId: string | null, jobId: string | null): 
     }),
     sending: assign.isPending,
     onOpen: () => {
-      if (jobId === null) return;
-      assign.reset();
-      reset();
-      setOpenFor(jobId);
+      if (jobId !== null) openList(jobId);
     },
+    onOpenFor: openList,
     onBack: back,
     onPick: (techId) => {
       setPickedId(techId);

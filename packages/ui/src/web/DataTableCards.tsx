@@ -99,22 +99,27 @@ function CardRow<Row extends object>({
         {end ? <div className="shrink-0 text-end">{end}</div> : null}
       </div>
       {hasNote || hasStatus || action ? (
-        <div className="flex items-center justify-between gap-3">
+        // Wraps: on a very narrow card the button goes under the words instead of over them.
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <div
             className={cn(
               "flex min-w-0 text-text-secondary",
               action ? "flex-col" : "flex-wrap items-center gap-x-2",
             )}
           >
-            {/* One size for a plain string and a DataTableText (late, in red). */}
+            {/* One size for a plain string and a DataTableText (late, in red); never cut. */}
             {hasNote ? (
-              <div className="text-[13px] font-[500] leading-5 **:text-[13px] **:leading-5">
+              <div className="text-[13px] font-[500] leading-5 **:whitespace-normal **:text-[13px] **:leading-5">
                 {note}
               </div>
             ) : null}
             {status}
           </div>
-          {action ? <ActionButton action={action} /> : null}
+          {action ? (
+            <div className="ms-auto">
+              <ActionButton action={action} />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </li>

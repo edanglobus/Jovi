@@ -1,0 +1,70 @@
+import { Button, Input, Segmented } from "@jovi/ui/web";
+import { t } from "../../../i18n";
+import { type JobFilters, QUICK_VIEWS, withView } from "../jobs";
+
+/** Views at the start, search and Filters at the end; it wraps when narrow (design v4). */
+export function JobsToolbar({
+  filters,
+  needsYouJobs,
+  search,
+  onFilters,
+  onSearch,
+  onOpenFilters,
+}: {
+  filters: JobFilters;
+  /** The number in "Needs you 3"; 0 (or no answer yet) shows none. */
+  needsYouJobs: number;
+  search: string;
+  onFilters: (next: JobFilters) => void;
+  onSearch: (text: string) => void;
+  onOpenFilters: () => void;
+}) {
+  const options = QUICK_VIEWS.map((value) => ({
+    value,
+    label:
+      value === "needs_you" && needsYouJobs > 0
+        ? t("jobs.view.needsYouCount", { count: needsYouJobs })
+        : t(`jobs.view.${value}`),
+  }));
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "var(--space-md)",
+      }}
+    >
+      <Segmented
+        label={t("jobs.views")}
+        options={options}
+        value={filters.view}
+        onValueChange={(view) => onFilters(withView(filters, view))}
+      />
+      <div
+        style={{
+          display: "flex",
+          flex: "0 1 456px",
+          minInlineSize: "min(100%, 270px)",
+          gap: "var(--space-md)",
+        }}
+      >
+        <div style={{ flex: 1, minInlineSize: 0 }}>
+          <Input
+            type="search"
+            label={t("jobs.search")}
+            hideLabel
+            icon="search"
+            placeholder={t("jobs.search")}
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+          />
+        </div>
+        <Button variant="secondary" icon="sliders" onClick={onOpenFilters}>
+          {t("jobs.openFilters")}
+        </Button>
+      </div>
+    </div>
+  );
+}
