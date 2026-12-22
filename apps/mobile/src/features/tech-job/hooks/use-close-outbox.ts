@@ -13,16 +13,18 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
-import { type PhotoDevice, photoDeviceFor } from "../../photos";
-import { setUnsentSource, setWaitingCount } from "../../shell";
+import { type PhotoDevice, photoDeviceFor, removeKeptPhotos } from "../../photos";
+import { onAccountWipe, setUnsentSource, setWaitingCount } from "../../shell";
 import {
   type ActionQueue,
   createActionQueue,
   createActionRounds,
   dropUnsent,
   queueSummary,
+  readAllUnsent,
   readUnsent,
   type SavedAction,
+  wipeActions,
 } from "../close-outbox";
 
 /** How often a round runs while the app is open and something waits. */
@@ -36,6 +38,15 @@ type Queue = ActionQueue & {
 
 // One queue per person, so every screen sees the same list and rounds never overlap.
 const queues = new Map<string, Queue>();
+
+// At module load: a mark left by a crash is wiped at app start with no one signed in (B324).
+onAccountWipe((userId) =>
+  wipeActions(userId, {
+    storage: deviceStorage,
+    queue: queues.get(userId) ?? null,
+    removePhotos: removeKeptPhotos,
+  }),
+);
 
 function queueFor(userId: string): Queue {
   let queue = queues.get(userId);
@@ -123,6 +134,7 @@ export function useOutboxRounds() {
     setUnsentSource({
       read: () => readUnsent(queue),
       drop: () => dropUnsent(queue, queue.device),
+      readAll: () => readAllUnsent(queue),
     });
     const run = () => sendRound(queue, queryClient);
     run();

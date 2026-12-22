@@ -10,7 +10,7 @@ choices are in `shape.md`, Decisions; one question for Edan there, with a defaul
 
 - [x] 1. Spec
 - [x] 2. Red then green: shared steps
-- [ ] 3. Red then green: phone unsent work, the mark and the sweep (shell, tech-job, photos)
+- [x] 3. Red then green: phone unsent work, the mark and the sweep (shell, tech-job, photos)
 - [ ] 4. Red then green: phone Account rows, data card, delete screen
 - [ ] 5. Red then green: web tabs, My account page, data card, delete dialog
 - [ ] 6. Look at both in a browser (web also at 390 px), compare with the design
