@@ -2,12 +2,13 @@
 // on This month with its hooks in happy-dom: what it asks the API and what it shows. No network:
 // getApi is a fake; the signed in person is a fake; the download is caught at URL.createObjectURL
 // and the link's click.
-// Assumed markup: the card's root has aria-label="Monthly technician payroll" and holds its title,
-// subtitle, Export payroll button ("Exporting…" while it runs, `disabled` when off), a <table>
-// with one <tr> per tech and a last <tr> starting with "Total"; while loading it holds skeleton
+// Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (part 2: the v4 card).
+// Assumed markup: the card's <h2> is "Monthly technician payroll"; the card holds its title,
+// subtitle, Export payroll button ("Exporting…" while it runs, `disabled` when off), a strip of
+// <dt> labels and <dd> values with the total, and a <table> with one <tr> per tech; while loading it holds skeleton
 // rows with data-skeleton="row"; its failed line and Try again sit inside it. Banners are the
-// shared Banner (role alert or status). A one-line cell is cut with CSS (`white-space: nowrap`,
-// `text-overflow: ellipsis`, `overflow: hidden`) on the element holding the text.
+// shared Banner (role alert or status). A one-line cell has `truncate` on the element holding the
+// text.
 import { getTechPay, PRODUCT_NAME, type TechPay, XLSX_MIME_TYPE } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -253,7 +254,19 @@ async function changeBusinesses(next: Record<string, string[]>) {
 
 const words = (one: Element) => one.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const shown = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
-const card = () => document.querySelector<HTMLElement>(`[aria-label="${CARD}"]`);
+/** The biggest box with the card's title and no other title. */
+const card = () => {
+  let box = [...document.querySelectorAll("h2")].find((one) => words(one) === CARD)?.parentElement;
+  while (box?.parentElement && box.parentElement.querySelectorAll("h1, h2").length === 1) {
+    box = box.parentElement;
+  }
+  return box ?? null;
+};
+/** A total of the strip above the table. */
+const total = (label: string) => {
+  const term = [...(card()?.querySelectorAll("dt") ?? [])].find((one) => words(one) === label);
+  return term?.nextElementSibling ? words(term.nextElementSibling) : undefined;
+};
 const cardText = () => (card() ? words(card() as HTMLElement) : "");
 /** Each table row of the card as its cells' words. */
 const rows = () =>
@@ -332,7 +345,7 @@ describe("payroll card", () => {
     expect(techRows.map((cells) => cells[0])).toEqual(["Marco", "Tomas", "Dani", "Removed person"]);
   });
 
-  it("Given the answer's total, when the card shows, then a last Total row shows the total's numbers as answered (the web adds nothing)", async () => {
+  it("Given the answer's total, when the card shows, then the strip shows the total's numbers as answered, not as a last row (the web adds nothing)", async () => {
     // A total that is not the sum of the lines: the web must show it, not add its own.
     api.techPay = (query) => ({
       ok: true,
@@ -343,8 +356,14 @@ describe("payroll card", () => {
 
     await open();
 
-    const last = rows().at(-1);
-    expect(last).toEqual(["Total", "7", "$1.00", "$2.00", "$3.00"]);
+    expect(["Jobs", "Revenue", "Parts paid back", "Tech share"].map(total)).toEqual([
+      "7",
+      "$1.00",
+      "$2.00",
+      "$3.00",
+    ]);
+    expect(rowOf("Total")).toBeUndefined();
+    expect(rows().at(-1)?.[0]).toBe("Removed person");
   });
 
   it('Given a share of -350 and a tech with no name, when the row shows, then it reads "−$3.50" and "Removed person"', async () => {
@@ -429,12 +448,10 @@ describe("payroll card", () => {
       const holder = [...(card()?.querySelectorAll<HTMLElement>("*") ?? [])].find(
         (one) => one.children.length === 0 && words(one) === text,
       );
-      return holder?.getAttribute("style") ?? "";
+      return holder?.getAttribute("class") ?? "";
     };
     for (const text of [long, "$123,456,789.00"]) {
-      expect(cut(text)).toMatch(/white-space:\s*nowrap/);
-      expect(cut(text)).toMatch(/text-overflow:\s*ellipsis/);
-      expect(cut(text)).toMatch(/overflow:\s*hidden/);
+      expect(cut(text)).toMatch(/\btruncate\b/);
     }
   });
 });

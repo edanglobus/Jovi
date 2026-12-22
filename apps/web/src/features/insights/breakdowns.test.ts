@@ -7,7 +7,7 @@
 //   current }[] }`; `size` 0..1 against the highest month, `current` the asked month
 // - `jobTypeRows(profitByJobType)`: `{ key, name, amount, size }[]`, at most 5 (4 and "Other");
 //   `key` is the job type id, "other" for the folded row
-// - `techRows(byTech)`: `{ initial, name, jobs, amount }[]`
+// - `techRows(byTech)`: `{ key, name, jobs, amount, size }[]`; `size` 0..1 of the highest revenue
 // - `breakdownsView(pageState, { isPending, hasData, errorCode })`:
 //   "none" | "loading" | "error" | "ready"
 // The breakdowns are asked with `insightsQuery`, the tiles' own ask (see the page's DOM tests).
@@ -268,7 +268,7 @@ describe("breakdowns profit by job type", () => {
 });
 
 describe("breakdowns by technician", () => {
-  it('Given tech lines, when By technician shows, then each row has the initial, the name, "58 jobs" and "$7,540"; the no-tech line reads "Unassigned" and a null name "Removed person"', () => {
+  it('Given tech lines, when By technician shows, then each row has the name, "58 jobs" and "$7,540"; the no-tech line reads "Unassigned" and a null name "Removed person"', () => {
     const lines = [
       { techId: DANI, name: "Dani", jobsDone: 58, revenueCents: 754000 },
       { techId: ANN, name: null, jobsDone: 12, revenueCents: 150000 },
@@ -277,9 +277,16 @@ describe("breakdowns by technician", () => {
 
     const rows = techRows(lines);
 
-    expect(rows[0]).toEqual({ initial: "D", name: "Dani", jobs: "58 jobs", amount: "$7,540" });
+    expect(rows[0]).toEqual({
+      key: DANI,
+      name: "Dani",
+      jobs: "58 jobs",
+      amount: "$7,540",
+      size: 1,
+    });
     expect(rows[1]).toMatchObject({ name: "Removed person", jobs: "12 jobs", amount: "$1,500" });
     expect(rows[2]).toMatchObject({ name: "Unassigned", jobs: "2 jobs", amount: "$300" });
+    expect(rows[1]?.size).toBeCloseTo(150000 / 754000);
   });
 });
 

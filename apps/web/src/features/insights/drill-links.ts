@@ -78,20 +78,23 @@ function entries(b: MonthBreakdowns): Record<Group, Entry[]> {
 
 export type DrillLinks = Record<Group, Partial<Record<string, string>>>;
 export type DrillTarget = { href: string; label: string };
-export type DrillTargets = Record<Group, Partial<Record<string, DrillTarget>>>;
+/** A card's links by its rows' or columns' keys; a key with none stays plain. */
+export type Drills = Partial<Record<string, DrillTarget>>;
+export type DrillTargets = Record<Group, Drills>;
 
-function mapped<T>(b: MonthBreakdowns, each: (drill: JobsDrill) => T) {
+function mapped<T>(b: MonthBreakdowns, each: (drill: JobsDrill, group: Group) => T) {
   const all = entries(b);
   return Object.fromEntries(
     GROUPS.map((group) => [
       group,
-      Object.fromEntries(all[group].map(([key, drill]) => [key, each(drill)])),
+      Object.fromEntries(all[group].map(([key, drill]) => [key, each(drill, group)])),
     ]),
   ) as Record<Group, Partial<Record<string, T>>>;
 }
 
 /** The jobs list href of every linked bar, row, column and highlight. */
-export const drillLinks = (b: MonthBreakdowns): DrillLinks => mapped(b, jobsDrillHref);
+export const drillLinks = (b: MonthBreakdowns): DrillLinks =>
+  mapped(b, (drill) => jobsDrillHref(drill));
 
 /** Tech and job type names as the cards show them. */
 const namesOf = (b: MonthBreakdowns): DrillNames => ({
@@ -108,8 +111,20 @@ export function drillLabel(drill: JobsDrill, names: DrillNames): string {
   return name === null ? t("ui.drill.openMonth", { month }) : t("ui.drill.open", { name, month });
 }
 
+/** "See jobs: Cash, November 2026": a highlight's link reads "See jobs", so its name starts so. */
+function seeJobsLabel(drill: JobsDrill, names: DrillNames): string {
+  const month = drillMonthName(drill.month);
+  const name = drillValueName(drill, names);
+  return name === null
+    ? t("insights.seeJobsOfMonth", { month })
+    : t("insights.seeJobsOf", { name, month });
+}
+
 /** Href and link name of every linked bar, row, column and highlight. */
 export function drillTargets(b: MonthBreakdowns): DrillTargets {
   const names = namesOf(b);
-  return mapped(b, (drill) => ({ href: jobsDrillHref(drill), label: drillLabel(drill, names) }));
+  return mapped(b, (drill, group) => ({
+    href: jobsDrillHref(drill),
+    label: (group === "highlights" ? seeJobsLabel : drillLabel)(drill, names),
+  }));
 }

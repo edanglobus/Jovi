@@ -2,11 +2,19 @@
 // TanStack Table, Lucide) stays behind it; apps import only from here. Props: packages/ui/AGENTS.md.
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
+export { BarList, type BarListProps, type BarListRow } from "./BarList";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { ButtonLink, type ButtonLinkProps } from "./ButtonLink";
 export { Card, type CardProps } from "./Card";
+export {
+  ChartCard,
+  ChartCardHead,
+  type ChartCardHeadProps,
+  type ChartCardProps,
+} from "./ChartCard";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
+export { ColumnChart, type ColumnChartColumn, type ColumnChartProps } from "./ColumnChart";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";

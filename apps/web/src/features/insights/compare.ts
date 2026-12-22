@@ -4,7 +4,7 @@
 // Spec: agent-os/specs/2026-12-15-1050-compare-months
 import type { MonthNumbers } from "@jovi/shared";
 import { t } from "../../i18n";
-import type { QueryView, StatChange } from "../ui";
+import type { QueryView } from "../ui";
 import {
   type Difference,
   difference,
@@ -14,6 +14,7 @@ import {
   jobCount,
   monthName,
   numberRows,
+  type StatChange,
   showNumber,
 } from "./insights";
 

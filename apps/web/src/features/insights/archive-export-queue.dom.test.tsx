@@ -234,9 +234,7 @@ const button = (name: string) =>
 const exportButton = () =>
   button("Export to Excel") ?? button("Exporting…") ?? button("Building file…");
 const yearChip = (name: string) =>
-  [...document.querySelectorAll<HTMLElement>("button[aria-pressed]")].find(
-    (one) => words(one) === name,
-  );
+  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((one) => words(one) === name);
 const building = () =>
   [...document.querySelectorAll<HTMLElement>('[role="alert"], [role="status"]')].find((one) =>
     words(one).includes("Building your Excel file"),

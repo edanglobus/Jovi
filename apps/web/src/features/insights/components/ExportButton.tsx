@@ -1,5 +1,5 @@
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { buttonStyle, Icon } from "../../ui";
 
 /**
  * Export to Excel; "Exporting…" and off while it runs, "Building file…" while a queued one builds
@@ -17,18 +17,12 @@ export function ExportButton({
   onPress: () => void;
 }) {
   return (
-    <button
-      type="button"
-      disabled={!on}
-      onClick={onPress}
-      style={{ ...buttonStyle("accent"), ...(on ? {} : { opacity: 0.5, cursor: "default" }) }}
-    >
-      <Icon name="download" size={16} />
+    <Button variant="secondary" icon="download" disabled={!on} onClick={onPress}>
       {exporting
         ? t("insights.exporting")
         : building
           ? t("insights.buildingFile")
           : t("insights.export")}
-    </button>
+    </Button>
   );
 }

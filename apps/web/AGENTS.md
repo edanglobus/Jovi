@@ -166,32 +166,33 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `validateSearch`, B255) opens that customer's drawer, from the page or `getCustomer` (404: "This
   customer is no longer available"); closing drops it. Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
-- `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
+- `src/features/insights/`: `/insights`, This month (B106, v4 B440: `StatStrip`,
+  `ChartCard`, `DataTable`, `GroupCard`): five numbers against last month from
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
   canceled jobs by `monthBounds`, downloaded by `downloadFile` (`features/ui`); `hooks/use-export.ts`, shared
   with History, runs one at a time per business: runs live in the mutation cache keyed
   `["insights", "export", businessId]`, so a business change or remount keeps them running and
-  shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
+  shows none of A's state on B, B217; a month or year pick keeps a running export, and its
   banner shows only on the month or year it asked for, B213; B303: the count is read first by
   `searchJobs` `limit` 1, above `EXPORT_INSTANT_MAX_JOBS` the ask goes to `queueJobsExport` with
   a uuid made per press (a retry of the same POST reuses it; an instant 422 `export_too_large`
   after a count of 2,000 or less is queued the same way, B312), "Building file…" and an info banner
   while `getExport` is asked every `EXPORT_POLL_MS` (visible, online; by the export's own
-  business), a building run stays in view across chips and businesses). Logic in `insights.ts`;
-  `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight with
+  business), a building run stays in view across years and businesses). Logic in `insights.ts`;
+  `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight's See jobs with
   a value is an `AppLink` to the jobs list filtered to it (B266, `drill-links.ts`; the URL shape
   is `features/ui/jobs-drill.ts`, shared with jobs); "Not set" and no tech lines stay plain. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
-  `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
+  `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); This month's numbers
   and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
   This month's month is the URL search `month` (`insightsSearch`; the menu navigates; a business
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
-  `/insights/history` (B189): Monthly archive from `/v1/history/months`, year chips from the URL
-  search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
-  `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no chips or table.
-  No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
+  `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL
+  search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
+  `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.
+  Money's Look back links to it. Logic in `archive.ts`; `ArchivePanel` is the page without hooks
 - `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347): Techs owe you / You owe
   (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
   `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
@@ -250,7 +251,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and

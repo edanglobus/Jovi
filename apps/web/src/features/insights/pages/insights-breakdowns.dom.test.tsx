@@ -456,7 +456,12 @@ describe("insights page drill links (B266)", () => {
         `/jobs?month=2026-11&tech=${BEA}`,
       ]),
     );
-    expect(links().every((one) => one.getAttribute("aria-label")?.startsWith("Open "))).toBe(true);
+    // A highlight's link reads "See jobs", so its name starts with those words (WCAG 2.5.3).
+    expect(
+      links().every((one) => /^(Open |See jobs: )/.test(one.getAttribute("aria-label") ?? "")),
+    ).toBe(true);
+    expect(linkNamed("See jobs: Cash, November 2026")).toBeDefined();
+    expect(linkNamed("See jobs: November 2026")).toBeDefined();
   });
 
   it("[M1] Given ready breakdowns, when This month shows, then the weekday and hour columns and the trend bars are links", async () => {
@@ -480,7 +485,9 @@ describe("insights page drill links (B266)", () => {
 
     await open();
 
-    const highlights = document.querySelector('section[aria-label="Highlights"]');
+    const highlights = [...document.querySelectorAll("h2")]
+      .find((one) => words(one) === "Highlights")
+      ?.closest("section");
     const inside = [...(highlights?.querySelectorAll("a") ?? [])].map((one) =>
       one.getAttribute("href"),
     );

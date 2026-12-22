@@ -59,7 +59,7 @@ describe("Removed person on web reports", () => {
     expect(rows[0]).toMatchObject({ id: DANI, name: "Removed person", share: "$2,000.00" });
   });
 
-  it('Given Dani as top tech or a by-tech line with a null name, when Olivia opens This month, then the highlight, the row (initial "R") and its drill link name "Removed person"', () => {
+  it('Given Dani as top tech or a by-tech line with a null name, when Olivia opens This month, then the highlight, the row and its drill link name "Removed person"', () => {
     const breakdowns = november([{ techId: DANI, name: null, jobsDone: 5, revenueCents: 500000 }]);
 
     const [highlight] = highlightCards(breakdowns);
@@ -67,7 +67,7 @@ describe("Removed person on web reports", () => {
     const link = drillTargets(breakdowns).techs[DANI];
 
     expect(highlight?.title).toBe("Removed person brought in 60% of revenue");
-    expect(row).toMatchObject({ initial: "R", name: "Removed person", jobs: "5 jobs" });
+    expect(row).toMatchObject({ name: "Removed person", jobs: "5 jobs" });
     expect(link?.label).toBe("Open Removed person jobs, November 2026");
   });
 
@@ -76,6 +76,6 @@ describe("Removed person on web reports", () => {
 
     const [row] = techRows(breakdowns.byTech);
 
-    expect(row).toMatchObject({ initial: "U", name: "Unassigned", jobs: "2 jobs" });
+    expect(row).toMatchObject({ name: "Unassigned", jobs: "2 jobs" });
   });
 });

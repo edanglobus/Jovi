@@ -6,7 +6,7 @@
 // router at `/insights/compare`. Markup: the month chips are buttons with aria-haspopup="menu"
 // (A first, then B) whose menu is role="menu" with one role="menuitemradio" per month; "Same month
 // last year" is a button with aria-pressed; each card is a <section> whose <h2> is its title
-// ("November 2026", "Difference"), with each line a <dt> label and a <dd> value; while loading
+// ("November 2026", "Difference"), with each line an <li>: its label, then its value; while loading
 // each skeleton card has data-skeleton="card"; banners are the shared Banner.
 // B239 (agent-os/specs/2026-12-18-2130-compare-export): Export to Excel is a button in the page's
 // <header> reading "Export to Excel" ("Exporting…" while it runs), `disabled` when off; Full year
@@ -198,13 +198,19 @@ const card = (title: string) =>
     const heading = one.querySelector("h2");
     return heading !== null && words(heading) === title;
   });
+/** Each line's elements that hold a text: the label, then the value. */
+const cardLines = (title: string) =>
+  [...(card(title)?.querySelectorAll("li") ?? [])].map((line) =>
+    [...line.querySelectorAll<HTMLElement>("*")].filter(
+      (one) => one.children.length === 0 && words(one) !== "",
+    ),
+  );
 const cardValues = (title: string) =>
-  [...(card(title)?.querySelectorAll("dd") ?? [])].map((one) => words(one));
-const cardValue = (title: string, label: string) => {
-  const labels = [...(card(title)?.querySelectorAll("dt") ?? [])];
-  const at = labels.findIndex((one) => words(one) === label);
-  return card(title)?.querySelectorAll<HTMLElement>("dd")[at];
-};
+  cardLines(title).map((line) => words(line.at(-1) as HTMLElement));
+const cardValue = (title: string, label: string) =>
+  cardLines(title)
+    .find(([first]) => first && words(first) === label)
+    ?.at(-1);
 const banners = () => [
   ...document.querySelectorAll<HTMLElement>('[role="alert"], [role="status"]'),
 ];
@@ -418,9 +424,8 @@ describe("compare page states", () => {
 
     const value = cardValue("November 2026", "Revenue");
     expect(value).toBeDefined();
-    expect(value?.style.whiteSpace).toBe("nowrap");
-    expect(value?.style.overflow).toBe("hidden");
-    expect(value?.style.textOverflow).toBe("ellipsis");
+    // `truncate`: one line, hidden overflow, "…".
+    expect(value?.classList.contains("truncate")).toBe(true);
   });
 });
 
