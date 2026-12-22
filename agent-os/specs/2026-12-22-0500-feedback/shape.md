@@ -20,8 +20,9 @@ B40 (`assertMember`).
 ```
 Help screen -> POST /v1/businesses/{b}/feedback {text, screen, appVersion, device}
               (Idempotency-Key)
-  -> assertMember -> rate limits (person 5 per hour, business 30 per day)
-  -> support.send_feedback (definer: caller is a live member; saves the row and writes
+  -> assertMember (token) -> support.sender_is_member (live) -> Idempotency-Key check (a retry
+     answers the first 201 and spends no count) -> rate limits (person 5 per hour, business 30
+     per day) -> support.send_feedback (definer: caller is a live member; saves the row and writes
      FeedbackSent {feedbackId} with platform.add_event, one transaction) -> 201 {feedback}
   -> after commit: outbox -> support listener -> support.feedback_email(id) (asSystem)
      -> email port: to SUPPORT_EMAIL, idempotency key feedback-<id>
@@ -42,7 +43,8 @@ into `apiRoutes`, runs `pnpm contract` and stages `apps/api/openapi.yaml` with t
 - Idempotent (`Idempotency-Key`): the help screen may retry on a bad network; a retry answers
   the first answer, one row, one email
 - Body `feedbackInputSchema`: `text` trimmed, 1 to 2000 characters, new lines and tabs allowed,
-  no other control characters; `screen` 1 to 100, `device` 1 to 120, no control characters;
+  no other control characters (C0, DEL, C1 U+0080 to U+009F); `screen` 1 to 100, `device` 1 to
+  120, no control characters;
   `appVersion` 1 to 40, letters, digits, `.`, `+`, `-`. Limits in `feedbackLimits` so B328
   checks the same numbers
 - Errors: 400 `validation_failed`, 404 `not_found` (not a member of the business), 429
@@ -58,10 +60,15 @@ New schema `support` (one schema per module).
 
 - Table `support.feedback`: `id uuid pk` (uuidv7), `business_id` (fk `identity.businesses`, RLS),
   `user_id` (the sender), `text`, `screen`, `app_version`, `device`, `created_at`
-  (`timestamptz`, UTC). Checks repeat the contract lengths. Index `(business_id, created_at)`
+  (`timestamptz`, UTC). Checks repeat the contract lengths. Index `(business_id, created_at)`.
+  Insert-only, like `messaging.receipt_sends`: no `updated_at` or `deleted_at`, nothing updates
+  or soft deletes a feedback row
 - RLS on. Select: only the sender's own rows in a business they are in now. No insert, update or
   delete policy: writes only through the definer function. No table grant to `jovi_api` (it
   runs functions only, ADR 0014)
+- `support.sender_is_member(business) returns boolean`: definer, `jovi_api` only, the caller is
+  in `platform.my_business_ids()` now. The API asks it before the key and the rate limits, so a
+  removed person spends no business count
 - `support.send_feedback(business, text, screen, app_version, device) returns (id, created_at)`:
   definer, `jovi_api` only, refuses a caller not in `platform.my_business_ids()` (the route maps
   it to 404), saves the row and calls `platform.add_event(business, 'FeedbackSent', now(),
@@ -69,8 +76,9 @@ New schema `support` (one schema per module).
 - `support.feedback_email(feedback uuid)`: definer, run as the system by the listener, answers
   business name (`identity.business_name`), sender name (`identity.member_name`, null when
   gone), screen, app version, device, text, created at, ids. Granted to `jovi_api` only
-- No audit log row: feedback changes no business data. `business_isolation.sql` already checks
-  every app schema (business_id, RLS on, grants), so `support` is covered with no new line
+- Audit trigger `audit.capture_change` on `support.feedback` (every table has one), with its
+  `audit.columns` rows; `text` and `device` are personal. `business_isolation.sql` checks every
+  app schema (business_id, RLS on, grants) and lists the three `jovi_api` functions
 - Migration version: unique and after the newest on `pre-develop` and in open PRs (#618, #620)
   at build time
 
@@ -88,15 +96,16 @@ first.
 
 ## Email (support module listener, email port)
 
-- To `SUPPORT_EMAIL`. Subject `Jovi feedback: <business name>`. Text part only (the feedback is
+- To `SUPPORT_EMAIL`. Subject `Jovi feedback: <business name>`, one line: each run of control
+  characters (CR, LF too) in the name becomes one space, as the subject is a header. Text part only (the feedback is
   the person's raw words: no html, so nothing they type becomes markup). No unsubscribe
   headers: it goes to our own inbox, not a customer
 - Body lines: business name and id, sender name and person id, screen, app version, device,
   sent at (UTC ISO), feedback id, a blank line, then the text
 - `idempotencyKey: feedback-<id>`: the outbox may deliver twice; the provider sends once
 - Provider `unavailable` or a database error: throw, the outbox retries. `rejected` or
-  `not_allowed`: logged as an error and reported, not retried (same as `notRetriedReason` in
-  messaging; reuse it through a shared place if one exists, else copy the three-line rule)
+  `not_allowed`: logged as an error and reported, not retried (`notRetriedReason`, moved from
+  messaging to `platform/email-failure.ts` so both modules share it)
 - `SUPPORT_EMAIL` not set (only possible with the fake provider): the email is skipped and
   logged with reason `support_email_not_set`; the feedback is still saved
 - Logs carry ids and reasons only: never the text, screen, device, the support address or names
