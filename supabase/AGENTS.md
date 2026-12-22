@@ -187,7 +187,8 @@
   `platform.re_erase()` replays customers, then `identity.erased_members` in time order through
   `identity.re_erase_member` (skips a rejoin after the erase, writes nothing when clean), then
   deleted accounts through `identity.re_erase_account` (`erase_account_data` plus
-  `erase_member_data` in each live membership); both granted to no one. `erased.sh export <dir>`
+  `erase_member_data` in each live membership); both granted to no one, and both also clear an auth
+  login without a user row (B412). `erased.sh export <dir>`
   and `apply <db> <dir>` carry the lists as CSVs
 - Close again after restore (B386): `delete_my_account` closes through `identity.close_business`,
   which lists the business in `identity.closed_businesses` (id and time, append-only, RLS on, no

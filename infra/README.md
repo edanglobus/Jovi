@@ -343,8 +343,9 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    the export could not settle) or when the column is missing (a folder from before B412: export
    again if the source still answers, else add `,login_wiped` to the first line and a value to each
    row). It names the user and business ids. To fill in a row, look the person up in the newest
-   database you have: still a member of another open business at `erased_at`, then `f`, else `t`.
-   Use a plain text editor (a spreadsheet changes the times), then run apply again
+   database you have: a membership in another open business, not removed at `erased_at` (turned off
+   counts too), then `f`, else `t`. Use a plain text editor (a spreadsheet changes the times),
+   then run apply again
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
    to `manifest.json` (without a member or account in it, a table with fewer rows than the

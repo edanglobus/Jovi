@@ -24,7 +24,7 @@ restore re-erase", B323 `../2026-12-22-0130-delete-my-account/` (what a delete e
 - [ ] Given that copy with Dani's live memberships, when re-erase runs, then each is ended and her GPS points, fix request notes, picked places, quiet hours and feedback text there are gone, as after the delete
 - [ ] Given that copy where Dani still has a started job, when re-erase runs, then she is erased anyway (the delete was already done)
 - [ ] Given a copy where an open invite from a business Dani never joined holds the phone of her user row only, when re-erase runs, then its name and phone are gone and it is closed (accounts replay before member erases)
-- [ ] Given a listed account whose user row is not in the copy, when re-erase runs, then nothing fails and nothing changes
+- [ ] Given a listed account whose user row and auth login are not in the copy, when re-erase runs, then nothing fails and nothing changes
 
 ## Re-erase an erased member
 

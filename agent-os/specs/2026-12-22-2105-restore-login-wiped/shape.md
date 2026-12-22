@@ -64,6 +64,11 @@ A live erase has no list row yet at its time, so it takes the last line, then sa
 login. Today such a row is skipped, and it was the earlier erase that wiped the login by mistake;
 with that one saved as false, nobody would. False and null rows there still change nothing.
 
+**A copy with only the auth login** (no `identity.users` row): the person's phone is still in
+`auth.users`. The replay used to skip such a person, so the check failed and applying again could
+not fix it. Now a true row and a deleted account (B357) clear it. Without a user row there can be no
+membership, so no live one is touched. False and null rows change nothing there.
+
 ## Check
 
 `restore-check.mjs` **erased** also fails for a member row with `login_wiped` true where the copy
@@ -91,4 +96,4 @@ backup runs first), so the query must work without the column (`to_jsonb` again)
 
 ## Not changed
 
-Deleted accounts (always wiped by their own list), customers, closed businesses, order of the replay.
+When a deleted account is wiped (always, by its own list), customers, closed businesses, order of the replay.

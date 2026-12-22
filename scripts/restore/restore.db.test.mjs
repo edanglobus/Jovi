@@ -718,6 +718,28 @@ describe("restore end to end", () => {
     );
   });
 
+  it("Given a listed member erase (login_wiped true) and a listed account whose people have only an auth login in the copy, when `erased.sh apply` runs, then the check passes", () => {
+    const copy = restore("auth_only");
+    psql(
+      copy,
+      `insert into auth.users (id, phone, phone_confirmed_at) values
+         ('${extra(31)}', '+15550041231', now()), ('${extra(32)}', '+15550041232', now())`,
+    );
+    const dir = listsFolder("lists-auth-only", membersHeader, [
+      `${keyPro},${extra(31)},2026-12-20 10:00:00+00,t`,
+    ]);
+    writeFileSync(
+      join(dir, "deleted_accounts.csv"),
+      `user_id,deleted_at\n${extra(32)},2026-12-20 10:00:00+00\n`,
+    );
+
+    const { code, out } = erased(["apply", copy, dir], "postgres");
+
+    assert.equal(code, 0, out);
+    assert.match(out, /^re-erase: 2 erased again$/m);
+    assert.match(erasedLine(copy), /^ok erased: /);
+  });
+
   it("Given a row with login_wiped true and a copy where the person still has a name, phone, username, email login or auth phone, when the check runs, then the erased check fails and names only ids and counts", () => {
     const copy = restore("check_wiped");
     psql(

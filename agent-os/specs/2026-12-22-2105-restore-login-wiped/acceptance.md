@@ -24,6 +24,8 @@ name, phone, username, email login and auth phone.
 - [x] Given a row with login_wiped false or null whose business is not in the copy, when re-erase runs, then nothing fails and nothing changes
 - [x] Given a row with login_wiped true and a live membership in an open business that started after the erase, when re-erase runs, then the login stays
 - [x] Given a row with login_wiped true and a person who joined that business again and left, when re-erase runs, then their login is gone
+- [x] Given a row with login_wiped true and a copy that has only the person's auth login (no user row), when re-erase runs, then their auth phone and phone identity are gone, and with false or null they stay
+- [x] Given a listed account and a copy that has only its auth login (no user row), when re-erase runs, then its auth phone and phone identity are gone
 - [x] Given a row with login_wiped null, when re-erase runs, then the login goes only when the copy shows no other business at the time of the erase (as before)
 - [x] Given a replayed copy, when re-erase runs again, then it answers 0, writes no audit row and leaves every login_wiped value as it was
 - [x] Given a replay that wiped only a login, when the counts are read, then it counts as one member
@@ -45,6 +47,7 @@ name, phone, username, email login and auth phone.
 - [x] Given a lists folder from before this change (three columns) with a row the copy does not have, when `erased.sh apply` runs, then it fails the same way
 - [x] Given rows without an answer that the copy already has, when `erased.sh apply` runs, then it goes on
 - [x] Given that folder with t or f filled in by hand, when `erased.sh apply` runs again, then it goes on and uses it
+- [x] Given a listed member erase (login_wiped true) and a listed account whose people have only an auth login in the copy, when `erased.sh apply` runs, then the check passes
 
 ## Check
 
@@ -57,7 +60,7 @@ name, phone, username, email login and auth phone.
 ## Permissions
 
 - [x] Given the API role, an owner or a tech, when they read or write `identity.erased_members`, then they are refused
-- [x] Given anon, authenticated, service_role or the API role, when they call `identity.wipes_login`, then they are refused (granted to no one)
+- [x] Given anon, authenticated, service_role or the API role, when they call `identity.wipes_login` or `identity.erase_login`, then they are refused (granted to no one)
 - [x] Given a row of business A with login_wiped true, when re-erase runs, then the person's membership, points and notes in business B are unchanged
 
 ## Out of scope

@@ -104,17 +104,14 @@ end
 $$;
 
 -- Same function as 20261222220000, except identity.wipes_login decides about the login, and a row
--- with login_wiped true takes it also when the business is not in the copy or was joined again.
+-- with login_wiped true takes it also when the business is not in the copy or was joined again, or
+-- when the copy has only the person's auth login (no user row, so no membership to protect it).
 create or replace function identity.re_erase_member(business uuid, person uuid, at timestamptz) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
   here boolean;
   login_left boolean;
 begin
-  if not exists (select 1 from identity.users u where u.id = re_erase_member.person) then
-    return false;
-  end if;
-
   -- The B232 lock order: all of the person's memberships, by id.
   perform 1 from identity.memberships m where m.user_id = re_erase_member.person
     order by m.id for update;
@@ -133,7 +130,8 @@ begin
       or exists (select 1 from auth.identities i
                   where i.user_id = re_erase_member.person and i.provider = 'phone'));
 
-  here := exists (select 1 from identity.businesses b where b.id = re_erase_member.business)
+  here := exists (select 1 from identity.users u where u.id = re_erase_member.person)
+    and exists (select 1 from identity.businesses b where b.id = re_erase_member.business)
     and not exists (select 1 from identity.memberships m
                      where m.business_id = re_erase_member.business
                        and m.user_id = re_erase_member.person
@@ -180,6 +178,31 @@ begin
   perform identity.erase_member_data(re_erase_member.business, re_erase_member.person,
                                      re_erase_member.at, re_erase_member.at);
   return true;
+end
+$$;
+
+-- Same function as 20261222160100, except a person without a user row in the copy is not skipped:
+-- their auth login can still be there (each step writes only when something is left).
+create or replace function identity.re_erase_account(person uuid, at timestamptz) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  changed boolean;
+  business uuid;
+begin
+  -- The B232 lock order: all of the person's memberships, by id.
+  perform 1 from identity.memberships m where m.user_id = re_erase_account.person
+    order by m.id for update;
+
+  changed := identity.erase_account_data(re_erase_account.person, re_erase_account.at);
+  for business in
+    select distinct m.business_id from identity.memberships m
+     where m.user_id = re_erase_account.person and m.deleted_at is null
+     order by m.business_id
+  loop
+    perform identity.erase_member_data(business, re_erase_account.person, re_erase_account.at);
+    changed := true;
+  end loop;
+  return changed;
 end
 $$;
 

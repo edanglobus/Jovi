@@ -11,9 +11,11 @@
 -- joined Lock Co 2 days ago and left; Quin true, joined Bright Home again and left; Ora null, only Bright Home; Pam null, also Lock Co.
 -- Listed for a business that is not in the copy: Hal true, Ian false, Jon null, Pia true (alone in
 -- the last run). All four are in Lock Co.
+-- Only an auth login in the copy, no user row (so no membership either): Abe true, Bea false, Cal
+-- null, Eli true for the business not in the copy, Dot deleted her account.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000412' || s)::uuid
@@ -33,6 +35,13 @@ create function pg_temp.person(who text) returns uuid language sql stable as $$
   select p.id from people p where p.name = who
 $$;
 insert into auth.users (id, phone, phone_confirmed_at) select id, phone, now() from people;
+create temp table auth_only as
+  select name, pg_temp.id('0001' || lpad((n + 50)::text, 2, '0')) as person_id, '+155541200' || (n + 50) as phone
+    from unnest(array['Abe', 'Bea', 'Cal', 'Dot', 'Eli']) with ordinality p (name, n);
+insert into auth.users (id, phone, phone_confirmed_at) select person_id, phone, now() from auth_only;
+insert into auth.identities (provider_id, user_id, identity_data, provider)
+  select person_id::text, person_id, '{}'::jsonb, 'phone' from auth_only
+  union all select id::text, id, '{}'::jsonb, 'phone' from people where name = 'Kim';
 insert into identity.users (id, phone, name, username)
   select id, phone, name, lower(name) || '.b412' from people;
 insert into identity.user_logins (user_id, email, password_hash)
@@ -158,6 +167,12 @@ $$;
 create function pg_temp.deleted_at(who text) returns timestamptz language sql as $$
   select u.deleted_at from identity.users u where u.id = pg_temp.person(who)
 $$;
+-- The auth login a person still holds: phone, its confirmed time, phone identities.
+create function pg_temp.auth_login(person uuid) returns text language sql as $$
+  select concat_ws(' ', count(a.phone), count(a.phone_confirmed_at),
+                   (select count(*) from auth.identities i where i.user_id = person and i.provider = 'phone'))
+    from auth.users a where a.id = person
+$$;
 -- What a person still holds in one business.
 create function pg_temp.in_business(business uuid, who text) returns text language sql as $$
   select concat_ws(' ',
@@ -222,6 +237,12 @@ select pg_temp.list_member(business, pg_temp.person(who), now() - ago, wiped)
                (pg_temp.bright(), 'Pam', '5 days', null), (pg_temp.gone_business(), 'Hal', '5 days', true),
                (pg_temp.gone_business(), 'Ian', '5 days', false), (pg_temp.gone_business(), 'Jon', '5 days', null)
        ) v (business, who, ago, wiped);
+select pg_temp.list_member(business, a.person_id, now() - interval '5 days', wiped)
+  from (values (pg_temp.bright(), 'Abe', true), (pg_temp.bright(), 'Bea', false),
+               (pg_temp.bright(), 'Cal', null), (pg_temp.gone_business(), 'Eli', true)
+       ) v (business, who, wiped) join auth_only a on a.name = v.who;
+insert into identity.deleted_accounts (user_id, deleted_at)
+  select person_id, now() - interval '5 days' from auth_only where name = 'Dot';
 
 select results_eq(
   $$select who,
@@ -312,6 +333,26 @@ select results_eq(
   'Given a row with login_wiped null, when re-erase runs, then the login goes only when the copy shows no other business at the time of the erase (as before)'
 );
 
+-- Kim has a user row and a newer live membership: her auth login stays too.
+select results_eq(
+  $$select a.name, first !~ '^error', pg_temp.auth_login(a.person_id),
+           (select count(*) from identity.users u where u.id = a.person_id)
+      from run, (select name, person_id from auth_only where name <> 'Dot'
+                 union all select 'Kim', pg_temp.person('Kim')) a order by 1$$,
+  $$values ('Abe', true, '0 0 0', 0::bigint), ('Bea', true, '1 1 1', 0::bigint),
+           ('Cal', true, '1 1 1', 0::bigint), ('Eli', true, '0 0 0', 0::bigint),
+           ('Kim', true, '1 1 1', 1::bigint)$$,
+  'Given a row with login_wiped true and a copy that has only the person''s auth login (no user row), when re-erase runs, then their auth phone and phone identity are gone, and with false or null they stay'
+);
+
+select results_eq(
+  $$select first !~ '^error', pg_temp.auth_login(a.person_id),
+           (select count(*) from identity.users u where u.id = a.person_id)
+      from run, auth_only a where a.name = 'Dot'$$,
+  $$values (true, '0 0 0', 0::bigint)$$,
+  'Given a listed account and a copy that has only its auth login (no user row), when re-erase runs, then its auth phone and phone identity are gone'
+);
+
 select results_eq(
   $$select again, again_audit,
            (select count(*) from (select * from list_after except select * from identity.erased_members) d),
@@ -348,14 +389,16 @@ select results_eq(
   'Given the API role, an owner or a tech, when they read or write `identity.erased_members`, then they are refused'
 );
 
-select is(
-  (select coalesce(string_agg(r, ',') filter (where has_function_privilege(r, f, 'execute')),
-                   case when f is null then 'missing' else 'no one' end)
-     from to_regprocedure('identity.wipes_login(uuid,uuid,timestamptz,timestamptz)') f,
-          unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
-    group by f),
-  'no one',
-  'Given anon, authenticated, service_role or the API role, when they call `identity.wipes_login`, then they are refused (granted to no one)'
+select results_eq(
+  $$select s, coalesce(string_agg(r, ',') filter (where has_function_privilege(r, to_regprocedure(s), 'execute')),
+                       case when to_regprocedure(s) is null then 'missing' else 'no one' end)
+      from unnest(array['identity.erase_login(uuid,timestamptz)',
+                        'identity.wipes_login(uuid,uuid,timestamptz,timestamptz)']) s,
+           unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
+     group by s order by s$$,
+  $$values ('identity.erase_login(uuid,timestamptz)', 'no one'),
+           ('identity.wipes_login(uuid,uuid,timestamptz,timestamptz)', 'no one')$$,
+  'Given anon, authenticated, service_role or the API role, when they call `identity.wipes_login` or `identity.erase_login`, then they are refused (granted to no one)'
 );
 
 select results_eq(
