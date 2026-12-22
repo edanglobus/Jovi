@@ -7,12 +7,12 @@ permission change: `createJob` already takes every field.
 
 ## The fields
 
-| Field (phone's words)                                                         | Where in the drawer         | Sent as                              |
-| ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------ |
-| "Apt, gate, parking", placeholder "Apt 4B · buzz 4B · street parking"         | Customer card, last         | in `address`: `<street> · <note>`    |
-| "Urgent", with "Techs see a red Urgent tag"                                   | Job card, after When        | `urgent`, always, `false` by default |
-| "Where did they find you?": Google, Yelp, Repeat, Referral, Other             | Job card, after Urgent      | `leadSource`, left out when not set  |
-| "Notes for the tech", one line as on the phone                                | Job card, last              | `notes`, trimmed, left out if blank  |
+| Field (phone's words)                                                 | Where in the drawer    | Sent as                              |
+| --------------------------------------------------------------------- | ---------------------- | ------------------------------------ |
+| "Apt, gate, parking", placeholder "Apt 4B · buzz 4B · street parking" | Customer card, last    | in `address`: `<street> · <note>`    |
+| "Urgent", with "Techs see a red Urgent tag"                           | Job card, after When   | `urgent`, always, `false` by default |
+| "Where did they find you?": Google, Yelp, Repeat, Referral, Other     | Job card, after Urgent | `leadSource`, left out when not set  |
+| "Notes for the tech", one line as on the phone                        | Job card, last         | `notes`, trimmed, left out if blank  |
 
 - All four are optional. The lead sources are the fixed list `leadSources` in `@jovi/shared`, the
   same for every business. Pressing the chosen one clears it, as on the phone
