@@ -45,7 +45,8 @@ function compare(base, head) {
 function reasonFrom(body) {
   const text = body.replace(/<!--[\s\S]*?-->/g, "");
   const reason = text.match(/^Bundle-size:[^\S\r\n]*(\S.*?)\s*$/m)?.[1];
-  return reason === "<reason>" ? undefined : reason;
+  // The placeholder may still be in the backticks of the text it was copied from.
+  return reason?.replaceAll("`", "") === "<reason>" ? undefined : reason;
 }
 
 function table(rows) {

@@ -94,6 +94,7 @@ describe("phone bundle size", () => {
       "Bundle-size:   \r\n\r\nLane: web",
       "<!-- \nBundle-size: a reason\n-->",
       "Bundle-size: <reason>",
+      "Bundle-size: `<reason>`",
       "Bundle-size: <!-- why -->",
       "Add `Bundle-size: a reason` to let it through",
     ];
@@ -154,7 +155,7 @@ describe("phone-bundle workflow", () => {
     assert.match(triggers, /^ {2}pull_request:\n {4}branches: \[pre-develop\]\n {4}paths:\n/);
     assert.equal(triggers.match(/^ {2}\w+:/gm).length, 1);
     const paths = [...triggers.matchAll(/^ {6}- "?([^"\n]+)"?$/gm)].map(([, path]) => path);
-    for (const path of [
+    assert.deepEqual(paths, [
       "apps/mobile/**",
       "packages/**",
       "pnpm-lock.yaml",
@@ -163,11 +164,15 @@ describe("phone-bundle workflow", () => {
       ".nvmrc",
       "scripts/phone-bundle.mjs",
       ".github/workflows/phone-bundle.yml",
-    ]) {
-      assert.ok(paths.includes(path), path);
-    }
-    // The web door never reaches the phone (`@source not "./web"`, and no phone file imports it).
-    assert.ok(paths.includes("!packages/ui/src/web/**"));
+      // The web door never reaches the phone (`@source not "./web"`, and no phone file imports it).
+      "!packages/ui/src/web/**",
+      "!packages/ui/visual/**",
+      "!packages/ui/.storybook/**",
+      "!**/*.stories.tsx",
+      "!**/*.test.ts",
+      "!**/*.test.tsx",
+      "!**/*.md",
+    ]);
   });
 
   it("Given phone-bundle.yml, when it is read, then it exports iOS and Android of the PR and of its base in the same job with a clean cache", () => {
