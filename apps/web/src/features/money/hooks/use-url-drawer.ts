@@ -8,7 +8,8 @@ export type MoneyUrl = {
   onDrop: () => void;
 };
 
-/** Returns what closing a drawer calls: it drops the URL's values, so nothing opens again. */
+/** `onOpened`: the person opened a drawer, so a URL still waiting must not take its place.
+ * `onClosed`: drops the URL's values, so nothing opens again. */
 export function useUrlDrawer(
   url: MoneyUrl | undefined,
   page: {
@@ -17,7 +18,7 @@ export function useUrlDrawer(
     onQuestions: () => void;
     onSettle: (techId: string) => void;
   },
-): () => void {
+): { onOpened: () => void; onClosed: () => void } {
   const { business, settle, questions } = url?.search ?? {};
   const asked = settle ?? questions ?? null;
   const [handled, setHandled] = useState<string | null>(null);
@@ -30,7 +31,10 @@ export function useUrlDrawer(
     if (settle) page.onSettle(settle);
     else if (questions) page.onQuestions();
   }, [asked, handled, page, business, settle, questions]);
-  return () => {
-    if (asked !== null) url?.onDrop();
+  return {
+    onOpened: () => setHandled(asked),
+    onClosed: () => {
+      if (asked !== null) url?.onDrop();
+    },
   };
 }

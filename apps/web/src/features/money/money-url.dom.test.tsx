@@ -379,4 +379,45 @@ describe("money opens by URL", () => {
       expect(dialog()).toBeNull();
     },
   );
+
+  it.each([
+    ["Settle up with Mike", ["Mike", true]],
+    ["Open balance of Mike", ["Mike", false]],
+    ["1 question from a technician", ["Question from Dani", false]],
+  ])(
+    "Given held balances and the fresh read still out, when the person presses %s first, then the URL's drawer never takes its place",
+    async (name, opened) => {
+      const owing = {
+        balances: [
+          { techId: DANI, techName: "Dani", balanceCents: -31000 },
+          { techId: STRANGER, techName: "Mike", balanceCents: -18000 },
+        ],
+      };
+      client.setQueryData([...moneyKey(A), "balances"], owing);
+      let answerNow: (value: unknown) => void = () => undefined;
+      api.answers.listBalances = () =>
+        new Promise((resolve) => {
+          answerNow = resolve;
+        });
+      await open(`/money?settle=${DANI}`);
+      const early = dialog();
+      await press(
+        [...host.querySelectorAll("button")].find(
+          (one) => words(one) === name || one.getAttribute("aria-label") === name,
+        ),
+      );
+      const pressed = [words(dialog()?.querySelector("h2")), confirmButton() !== undefined];
+
+      await act(async () => answerNow(ok(owing)));
+      await settle();
+      const after = [words(dialog()?.querySelector("h2")), confirmButton() !== undefined];
+      await press(inDialog("Close"));
+
+      expect(early).toBeNull();
+      expect(pressed).toEqual(opened);
+      expect(after).toEqual(opened);
+      expect(dialog()).toBeNull();
+      expect(router.state.location.href).toBe("/money");
+    },
+  );
 });

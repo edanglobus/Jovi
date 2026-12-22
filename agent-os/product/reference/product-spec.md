@@ -433,7 +433,7 @@ Modular monolith: one server, closed modules; any module can become a service la
 
 | Action                          | Owner | Partner (V1) | Dispatcher (V2) | Tech                   |
 | ------------------------------- | ----- | ------------ | --------------- | ---------------------- |
-| Create and assign jobs          | yes   | yes          | yes             | no                     |
+| Create and assign jobs          | yes   | yes          | yes             | own only (B435)        |
 | See jobs                        | all   | all          | all             | own only               |
 | Accept, statuses, close         | yes   | yes          | no              | own only               |
 | Edit amount after close         | yes   | yes          | no              | no (asks for a fix)    |

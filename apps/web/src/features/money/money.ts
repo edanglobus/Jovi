@@ -1,7 +1,7 @@
 // The owner web's Money page (F5, F12, design reports-and-payroll Balances and settlements):
 // cards, rows, history, lines and drawer words, page state, which business. The API decides
 // every number; this only picks, sorts and words them.
-// Spec: agent-os/specs/2026-12-15-0715-web-money
+// Specs: agent-os/specs/2026-12-15-0715-web-money, 2026-12-22-2012-web-money-insights-v4
 import {
   type Balance,
   type BusinessActions,
@@ -21,6 +21,7 @@ import {
   type PageState,
   pageState,
   type QueryView,
+  viewAllBusiness,
   type ZoneState,
 } from "../ui";
 
@@ -46,6 +47,10 @@ export const moneyBusiness = (businesses: BusinessActions): string | null =>
 export const maySettle = (businesses: BusinessActions, businessId: string | null): boolean =>
   businessId !== null && (businesses[businessId] ?? []).includes("settlement.manage");
 
+/** Look back links to Insights only when Insights shows this business too. */
+export const mayLookBack = (businesses: BusinessActions, businessId: string | null): boolean =>
+  businessId !== null && viewAllBusiness(businesses, "analytics.view_all") === businessId;
+
 export type MoneyCard = { amount: string; detail: string | null };
 
 function sideDetail(techs: readonly Balance[], to: boolean): string | null {
@@ -56,7 +61,7 @@ function sideDetail(techs: readonly Balance[], to: boolean): string | null {
   return t(to ? "money.toTwo" : "money.fromTwo", { first, second });
 }
 
-/** Owed to you and You owe: the sum on each side and who it is, largest first. */
+/** Techs owe you and You owe: the sum on each side and who it is, largest first. */
 export function moneyCards(balances: readonly Balance[]): {
   owedToYou: MoneyCard;
   youOwe: MoneyCard;
@@ -90,6 +95,16 @@ const newestOf = (settlements: readonly Settlement[], techId: string): Settlemen
       undefined,
     );
 
+/** The day of the tech's newest settlement, or null when never settled. */
+export function lastSettledDay(
+  settlements: readonly Settlement[],
+  techId: string,
+  timeZone: string,
+): string | null {
+  const newest = newestOf(settlements, techId);
+  return newest ? day(newest.closedAt, timeZone) : null;
+}
+
 /** One row per tech, $0 techs too, in `compareBalances` order. */
 export function techRows(
   balances: readonly Balance[],
@@ -98,7 +113,6 @@ export function techRows(
 ): TechRow[] {
   return [...balances].sort(compareBalances).map((one) => {
     const cents = one.balanceCents;
-    const newest = newestOf(settlements, one.techId);
     return {
       techId: one.techId,
       name: personName(one.techName),
@@ -110,7 +124,7 @@ export function techRows(
             : "money.status.settled",
       ),
       balance: cents < 0 ? `+${money(cents)}` : cents > 0 ? `${MINUS}${money(cents)}` : money(0),
-      lastSettled: newest ? day(newest.closedAt, timeZone) : t("money.none"),
+      lastSettled: lastSettledDay(settlements, one.techId, timeZone) ?? t("money.none"),
       cents,
     };
   });
@@ -149,7 +163,11 @@ export type HistoryRow = {
   id: string;
   techId: string;
   name: string;
+  /** "Closed Dec 5, 2026 · 14 lines", the card's one line. */
   closed: string;
+  date: string;
+  /** "14 lines", under the date in the table. */
+  lines: string;
   amount: string;
 };
 
@@ -163,16 +181,18 @@ export function historyRows(
   return [...settlements]
     .sort((a, b) => (a.closedAt < b.closedAt ? 1 : a.closedAt > b.closedAt ? -1 : 0))
     .slice(0, HISTORY_SHOWN)
-    .map((one) => ({
-      id: one.id,
-      techId: one.techId,
-      name: personName(names.get(one.techId)),
-      closed: t("money.history.closed", {
-        date: day(one.closedAt, timeZone),
-        count: one.entryCount,
-      }),
-      amount: settlementAmount(one.amountCents),
-    }));
+    .map((one) => {
+      const date = day(one.closedAt, timeZone);
+      return {
+        id: one.id,
+        techId: one.techId,
+        name: personName(names.get(one.techId)),
+        closed: t("money.history.closed", { date, count: one.entryCount }),
+        date,
+        lines: t("money.history.lines", { count: one.entryCount }),
+        amount: settlementAmount(one.amountCents),
+      };
+    });
 }
 
 /** The settlement drawer's title: "Dani · Dec 5, 2026". */
