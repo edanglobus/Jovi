@@ -76,5 +76,7 @@ Home, Sam owner of Key Pro with Lee a co-owner, Jordan a tech of Key Pro and Bri
   (a started job there does block)
 - **A sole owner's business with another tech's started job** (default kept, #623): blocks with
   `started_job`
+- **A fresh emailed code before the delete**: yes (Edan, 2026-12-22, #623), built in B391 before the
+  screens (B324)
 - **Telling the techs** their business closed (push or email): no design
 - **Screens**: B324
