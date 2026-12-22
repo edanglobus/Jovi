@@ -2,7 +2,7 @@
 // The API decides the list and the file; this builds the asks, the words and the states.
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 import type { JobListItem, JobSearchPage, JobsExport, MonthInsights } from "@jovi/shared";
-import { XLSX_MIME_TYPE } from "@jovi/shared";
+import { PRODUCT_NAME, XLSX_MIME_TYPE } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   defaultHistoryFilters,
@@ -182,7 +182,7 @@ describe("export button", () => {
     });
   });
 
-  it('given the export answer, when it arrives, then the file "Jovi · Nov 2026 · 142 jobs.xlsx" is written to the cache and the system share sheet opens with the xlsx MIME type', async () => {
+  it(`given the export answer, when it arrives, then the file "${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx" is written to the cache and the system share sheet opens with the xlsx MIME type`, async () => {
     const answer: JobsExport = {
       fileBase64: "UEsDBA==",
       mimeType: XLSX_MIME_TYPE,
@@ -194,8 +194,11 @@ describe("export button", () => {
 
     await shareExport(answer, "2026-11", { writeFile, share });
 
-    expect(exportFileName("2026-11", 142)).toBe("Jovi · Nov 2026 · 142 jobs.xlsx");
-    expect(writeFile).toHaveBeenCalledWith("Jovi · Nov 2026 · 142 jobs.xlsx", "UEsDBA==");
+    expect(exportFileName("2026-11", 142)).toBe(`${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx`);
+    expect(writeFile).toHaveBeenCalledWith(
+      `${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx`,
+      "UEsDBA==",
+    );
     expect(share).toHaveBeenCalledWith("file:///cache/Jovi.xlsx", XLSX_MIME_TYPE);
   });
 

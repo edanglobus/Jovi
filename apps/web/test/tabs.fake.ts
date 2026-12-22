@@ -173,6 +173,8 @@ export function openBrowser(
 
   return {
     openTab,
+    /** The open channels, by name: supabase-js's own is named after its page. */
+    channelNames: () => [...channels].map(({ name }) => name),
     /** A message as a tab sends it. */
     send(channel: string, data: unknown) {
       const other = new TabChannel(channel);

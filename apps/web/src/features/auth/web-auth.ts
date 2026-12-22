@@ -19,6 +19,8 @@ import { type LiveJobs, unconfiguredLiveJobs } from "./live-jobs";
 import { createSessionRun, type SessionRun } from "./session-run";
 import {
   createSupabaseWeb,
+  type LogOutCardStore,
+  noLogOutCard,
   noRememberedSession,
   noSessionAdopter,
   noSessionRefresher,
@@ -39,6 +41,8 @@ interface WebAuth {
   liveJobs: LiveJobs;
   /** What the API client does after a 401: one refresh when remembered (B118), else the end. */
   remembered: RememberedSession;
+  /** Shown in place of the app: the session died after Log out was pressed, the retry stays (B442). */
+  logOutCard: LogOutCardStore;
 }
 
 let webAuth: WebAuth | undefined;
@@ -49,7 +53,7 @@ export function getWebAuth(): WebAuth {
     const config = getConfig();
     const url = config.EXPO_PUBLIC_SUPABASE_URL;
     const key = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    const { authClient, adopter, refresher, liveJobs, remembered } =
+    const { authClient, adopter, refresher, liveJobs, remembered, logOutCard } =
       url && key
         ? createSupabaseWeb(url, key, { stayLoggedIn: webStayLoggedIn(config) })
         : {
@@ -58,6 +62,7 @@ export function getWebAuth(): WebAuth {
             refresher: noSessionRefresher,
             liveJobs: unconfiguredLiveJobs,
             remembered: noRememberedSession,
+            logOutCard: noLogOutCard,
           };
     const sessionStore = createSessionStore(authClient);
     const sessionRun = createSessionRun(sessionStore);
@@ -73,6 +78,7 @@ export function getWebAuth(): WebAuth {
       },
       liveJobs,
       remembered,
+      logOutCard,
       sessionStore,
       sessionRun,
     };

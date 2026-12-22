@@ -8,8 +8,10 @@
 //   are in design order (Revenue, Business profit, Jobs, Avg. ticket, Cancel rate), each
 //   `{ key, label, value }`; Difference rows also carry `news`: "good", "bad" or "none"
 // - `difference` is exported from `insights.ts` and used by both the tiles and `compare.ts`
+
 import { readFileSync } from "node:fs";
 import type { MonthInsights, MonthNumbers } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   compareCards,
@@ -211,15 +213,17 @@ describe("this month chips", () => {
 describe("compare export and full year", () => {
   const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
-  it('CE12. Given months 2026-11 and 2025-11, when the export is asked, then `exportCompare` gets the business id, month 2026-11 and with 2025-11, and the file is "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx"', () => {
+  it(`CE12. Given months 2026-11 and 2025-11, when the export is asked, then \`exportCompare\` gets the business id, month 2026-11 and with 2025-11, and the file is "${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 246 jobs.xlsx"`, () => {
     const months = { month: "2026-11", with: "2025-11" };
 
     const ask = compareExportAsk(BUSINESS, months);
 
     expect(ask?.body).toEqual({ businessId: BUSINESS, month: "2026-11", with: "2025-11" });
-    expect(ask?.fileName(246)).toBe("Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx");
-    expect(compareFileName(months, 246)).toBe("Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx");
-    expect(compareFileName(months, 1)).toBe("Jovi · Nov 2026 vs Nov 2025 · 1 job.xlsx");
+    expect(ask?.fileName(246)).toBe(`${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 246 jobs.xlsx`);
+    expect(compareFileName(months, 246)).toBe(
+      `${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 246 jobs.xlsx`,
+    );
+    expect(compareFileName(months, 1)).toBe(`${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 1 job.xlsx`);
   });
 
   it("CE15. Given both months are the same, when the export ask is built, then there is none, so Export to Excel is off", () => {

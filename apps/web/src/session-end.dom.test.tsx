@@ -3,7 +3,7 @@
 // two owners on one tab. No network. Three thin wraps let the test look in: every QueryClient made
 // is kept, the router sits in a `[data-page]` box (a new box node = the page was mounted again),
 // and every React root is kept so the test can close the page.
-import type { JobListItem, PhoneE164 } from "@jovi/shared";
+import { getHealth, type JobListItem, type PhoneE164, PRODUCT_NAME } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -612,22 +612,27 @@ const nameField = () =>
     .map((one) => one.querySelector("input") ?? document.getElementById(one.htmlFor))
     .find((one): one is HTMLInputElement => one instanceof HTMLInputElement);
 
+const draftKeys = (tab: Tab) =>
+  Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? "").filter((key) =>
+    key.startsWith("jovi.newJob."),
+  );
+
+/** Types a customer's phone in New job, on an owner page that is open. */
+async function typeDraft(tab: Tab) {
+  await press("New job");
+  await vi.waitFor(() => expect(field("phone")).not.toBeNull());
+  type(field("phone"), "7185550142");
+  await vi.waitFor(() => expect(draftKeys(tab)).toHaveLength(1));
+}
+
+/** Owner A with a customer's phone typed in New job. */
+async function typedDraft(options: OpenOptions = {}) {
+  const page = await ownerAWithReads(options);
+  await typeDraft(page.tab);
+  return page;
+}
+
 describe("New job draft", () => {
-  const draftKeys = (tab: Tab) =>
-    Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? "").filter((key) =>
-      key.startsWith("jovi.newJob."),
-    );
-
-  /** Owner A with a customer's phone typed in New job. */
-  async function typedDraft(options: OpenOptions = {}) {
-    const page = await ownerAWithReads(options);
-    await press("New job");
-    await vi.waitFor(() => expect(field("phone")).not.toBeNull());
-    type(field("phone"), "7185550142");
-    await vi.waitFor(() => expect(draftKeys(page.tab)).toHaveLength(1));
-    return page;
-  }
-
   it("Given a saved New job draft, when the session ends, then every New job draft is gone from the tab and other tab values stay", async () => {
     const { auth, tab } = await typedDraft();
     tab.setItem(`jovi.newJob.${ownerA.userId}.${BUSINESS_2}`, "{}");
@@ -870,10 +875,6 @@ describe("Delete my account (B324)", () => {
     await pressIn(dialog, "Delete my account");
     await asked(tab.calls, ownerA, DELETE_CALL);
   }
-  const draftKeys = (tab: Tab) =>
-    Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? "").filter((key) =>
-      key.startsWith("jovi.newJob."),
-    );
 
   it.each([
     ["with the box off", false],
@@ -1015,14 +1016,203 @@ describe("Delete my account (B324)", () => {
     expect(shownText()).toContain(ownerB.login);
   });
 
-  it('Given Dani logs in on the web, then she still sees "Use the Jovi phone app"', async () => {
+  it(`Given Dani logs in on the web, then she still sees "Use the ${PRODUCT_NAME} phone app"`, async () => {
     const dani: Owner = { ...ownerB, businesses: { [BUSINESS_2]: ["job.create"] } };
     const page = await openPage();
     await page.logInAs(dani);
 
     await page.goTo("/settings/account");
 
-    await shows("Use the Jovi phone app");
+    await shows(`Use the ${PRODUCT_NAME} phone app`);
     expect(shownText()).not.toContain("Delete my account");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2303-web-session-follow-ups. Every order of events is in
+// features/auth/session-owner.test.ts.
+describe("Web session follow-ups (B442)", () => {
+  const MINUTE = 60 * 1000;
+  const stored = (tab: Tab) =>
+    Array.from({ length: tab.length }, (_, index) => tab.getItem(tab.key(index) ?? "")).join("\n");
+
+  async function reload(options: OpenOptions) {
+    closePage();
+    newDocument();
+    return openPage(options);
+  }
+
+  it("Given that second tab with a New job draft of A, when A logs out in the first, then the draft is gone from the second [B390, row 35]", async () => {
+    const realNow = Date.now.bind(Date);
+    let ahead = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + ahead);
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const options = { servers, stayLoggedIn: true, remember: false };
+    const { tab } = await typedDraft(options);
+    // The token is past its end and Supabase is down. supabase-js tries again for 30 s: each look
+    // moves the clock on, so that is over soon.
+    closePage();
+    newDocument();
+    ahead += 120 * MINUTE;
+    servers.fail("supabase refresh", 503);
+    await openPage({ ...options, tab });
+    await vi.waitFor(() => {
+      ahead += MINUTE;
+      expect(location.pathname).toBe("/log-in");
+    }, PAGE_MS);
+    await atLogIn();
+    await pause(50);
+    expect(stored(tab)).toContain("refresh-token-");
+    expect(draftKeys(tab)).toHaveLength(1);
+
+    // What the first tab sends when A presses Log out there.
+    const message = { userId: ownerA.userId, pressedAt: Date.now() };
+    new BroadcastChannel(LOG_OUT_CHANNEL).postMessage(message);
+
+    await vi.waitFor(() => expect(draftKeys(tab)).toEqual([]));
+  });
+
+  /**
+   * Owner A on the tab only with the left-over flag up, a customer read and a draft typed. The
+   * browser still remembers an older log in of A that could not be opened.
+   */
+  async function ownerAWithFlag() {
+    const servers = createSessionServers([ownerA, ownerB], CODE);
+    const options = { servers, stayLoggedIn: true };
+    const { tab } = await ownerAWithReads(options);
+    servers.fail("refresh", 503);
+    const opened = await reload({ ...options, tab });
+    await atLogIn();
+    servers.fail("refresh", "none");
+    await opened.logInAs(ownerA, false);
+    await opened.goTo("/customers");
+    await shows(ownerA.customer);
+    await typeDraft(tab);
+    return { ...opened, servers, options: { ...options, tab } };
+  }
+  type Opened = Awaited<ReturnType<typeof ownerAWithFlag>>;
+
+  const answer401 = async ({ api, refuseToken }: Pick<Opened, "api" | "refuseToken">) => {
+    refuseToken(ownerA);
+    await api.getApi().call(getHealth, {});
+  };
+  const ENDS = {
+    "a 401 lands": answer401,
+    "Supabase refuses the tab's refresh": async ({ refresher, servers }: Opened) => {
+      servers.kill(ownerA);
+      // supabase-js keeps a refused session until its access token is past its end.
+      const realNow = Date.now.bind(Date);
+      vi.spyOn(Date, "now").mockImplementation(() => realNow() + 120 * MINUTE);
+      await refresher.refreshSession();
+    },
+  };
+
+  /** The small card in place of the app: nothing of A on the page or in the tab. */
+  const onCard = (tab: Tab) =>
+    vi.waitFor(() => {
+      expect(buttonNamed(t("usePhoneApp.logOut")), "the card's button").toBeDefined();
+      expect(page(), "the app is not mounted").toBeNull();
+      expect(shownText()).not.toContain(ownerA.customer);
+      expect(shownText()).not.toContain(ownerA.login);
+      expect(savedReads()).toBe("");
+      expect(draftKeys(tab)).toEqual([]);
+      expect(stored(tab)).not.toContain("refresh-token-");
+      expect(stored(tab)).not.toContain("access_token");
+    }, PAGE_MS);
+  const showsRetry = () =>
+    vi.waitFor(() => {
+      expect(words(document.querySelector('[role="alert"]'))).toContain(t("logOut.failed"));
+      expect(shownText()).toContain(t("logOut.failedBody"));
+      expect(buttonNamed(t("usePhoneApp.logOut"))?.disabled).toBe(false);
+    }, PAGE_MS);
+
+  /** Log out is pressed, the session dies before or after the log out fails, the card shows. */
+  async function reachCard(when: string, event: keyof typeof ENDS) {
+    const opened = await ownerAWithFlag();
+    const { auth, options, servers } = opened;
+    servers.fail("log-out", 503);
+    const release = when === "is on its way" ? servers.hold("log-out") : () => undefined;
+    const pressed = auth.logOut().catch(() => undefined);
+    if (when === "failed") await pressed;
+    else await vi.waitFor(() => expect(servers.calls("log-out")).toHaveLength(1));
+
+    await ENDS[event](opened);
+
+    await onCard(options.tab);
+    if (when === "is on its way") {
+      expect(buttonNamed(t("usePhoneApp.logOut"))?.disabled, "while it is out").toBe(true);
+      expect(shownText()).not.toContain(t("logOut.failed"));
+    }
+    release();
+    await pressed;
+    await showsRetry();
+    await onCard(options.tab);
+    return opened;
+  }
+
+  it.each([
+    { when: "is on its way", event: "a 401 lands" },
+    { when: "is on its way", event: "Supabase refuses the tab's refresh" },
+    { when: "failed", event: "a 401 lands" },
+    { when: "failed", event: "Supabase refuses the tab's refresh" },
+  ] as const)(
+    "Given a session pressed with the flag whose log out $when, when $event, then no saved read, New job draft or mounted page of the person is left, no token is stored in the tab, and once the log out has failed the retry line and the Log out button show [B442, B390, PS security, SR 1, rows 43, 45, 46]",
+    async ({ when, event }) => {
+      await reachCard(when, event);
+    },
+  );
+
+  it.each([
+    { row: 43, when: "is on its way", event: "a 401 lands" },
+    { row: 45, when: "failed", event: "a 401 lands" },
+    { row: 46, when: "failed", event: "Supabase refuses the tab's refresh" },
+  ] as const)(
+    "Given that small card, when Log out is pressed and it works, then the log in page shows, also after a reload; when it fails again, then the card stays [B442, B118, row $row]",
+    async ({ when, event }) => {
+      const { options, servers } = await reachCard(when, event);
+
+      await press(t("usePhoneApp.logOut"));
+      await vi.waitFor(() => expect(servers.calls("log-out")).toHaveLength(2));
+      await showsRetry();
+      await onCard(options.tab);
+      servers.fail("log-out", "none");
+      await press(t("usePhoneApp.logOut"));
+
+      await atLogIn();
+      expect(buttonNamed(t("usePhoneApp.logOut"))).toBeUndefined();
+      await reload(options);
+      await atLogIn();
+    },
+  );
+
+  it("Given a tab whose log out failed and then worked, when the person logs in again with the box off and a 401 lands, then the log in page shows, with no retry line [B118, row 50]", async () => {
+    const opened = await ownerAWithFlag();
+    const { auth, logInAs, servers } = opened;
+    servers.fail("log-out", 503);
+    await expect(auth.logOut()).rejects.toThrow();
+    servers.fail("log-out", "none");
+    await auth.logOut();
+    await atLogIn();
+    await logInAs(ownerA, false);
+    await shows(ownerA.login);
+
+    await answer401(opened);
+
+    await atLogIn();
+    await pause(50);
+    expect(shownText()).not.toContain(t("logOut.failed"));
+    expect(buttonNamed(t("usePhoneApp.logOut"))).toBeUndefined();
+  });
+
+  it("Given a session pressed with the flag whose log out failed and no 401, when the page is reloaded and then a 401 lands, then the small card shows [B442, row 53]", async () => {
+    const { auth, options, servers } = await ownerAWithFlag();
+    servers.fail("log-out", 503);
+    await expect(auth.logOut()).rejects.toThrow();
+    const reloaded = await reload(options);
+    await shows(ownerA.login);
+
+    await answer401(reloaded);
+
+    await onCard(options.tab);
+    await showsRetry();
   });
 });

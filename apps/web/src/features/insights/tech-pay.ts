@@ -52,7 +52,7 @@ export const techPayRows = (pay: TechPay): TechPayRow[] => [
 export const techPaySubtitle = (month: string) =>
   t("insights.techPaySubtitle", { month: monthName(month) });
 
-/** "Jovi · Tech pay · Dec 2026.xlsx". */
+/** "Servlex · Tech pay · Dec 2026.xlsx". */
 export const techPayFileName = (month: string) =>
   t("insights.techPayFileName", { month: monthName(month, "shortYear") });
 

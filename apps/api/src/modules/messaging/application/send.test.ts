@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-0450-event-outbox
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
 import { createInMemoryEventBus } from "../../../platform/events";
@@ -361,7 +362,7 @@ describe("export_ready push text", () => {
         jobId: null,
         text: {
           title: "Your Excel file is ready",
-          body: "Open Jovi to download it. It is kept for 7 days.",
+          body: `Open ${PRODUCT_NAME} to download it. It is kept for 7 days.`,
         },
       },
     ]);

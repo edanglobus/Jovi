@@ -5,6 +5,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 
 | Term              | Meaning                                                                                                                                     | Code name                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Product name      | "Servlex" to customers since 2026-12-22, may still change. "Jovi" stays the code name (packages, ids, links). Change it: `design/brand`     | `PRODUCT_NAME`                                 |
 | Business          | A service company using Jovi (first: locksmiths). Every row belongs to one                                                                  | `business`, `businessId`                       |
 | User              | One person with a phone and name. Not tied to a business                                                                                    | `user`, `userId`                               |
 | Phone             | A phone number, always stored and compared as E.164 ("+15551234567"). Normalize with `toE164`                                               | `phone`, type `PhoneE164`                      |

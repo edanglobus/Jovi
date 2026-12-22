@@ -3,7 +3,7 @@
 // agent-os/specs/2026-12-15-0510-login-without-sms (shape.md "B37 build", choices 4 to 6).
 // Wrong, unknown and locked names answer one `login_failed`, after the same hash compare.
 import { createHmac } from "node:crypto";
-import { err, ok, PASSWORD_MAX_LENGTH, type Result } from "@jovi/shared";
+import { err, ok, PASSWORD_MAX_LENGTH, PRODUCT_NAME, type Result } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { RateLimits } from "../../../platform/rate-limit";
 import { deviceHmacOf } from "./device-hmac";
@@ -256,8 +256,8 @@ export const requestEmailChange =
 
 /** The notice to the old address. Never a code, so the subject and text are fixed. */
 const emailChangedNotice = {
-  subject: "Your Jovi login email changed",
-  text: "The login email of your Jovi account was changed to another address. If you did not do this, reset your password with your new login email or contact the business owner.",
+  subject: `Your ${PRODUCT_NAME} login email changed`,
+  text: `The login email of your ${PRODUCT_NAME} account was changed to another address. If you did not do this, reset your password with your new login email or contact the business owner.`,
 };
 
 /**
@@ -287,7 +287,11 @@ export const confirmEmailChange =
     const saved = await deps.logins.changeEmail(caller.userId, email, caller.sessionId ?? null);
     if (saved.outcome !== "saved") return err("code_invalid");
     try {
-      await deps.email.send({ to: saved.oldEmail, senderName: "Jovi", ...emailChangedNotice });
+      await deps.email.send({
+        to: saved.oldEmail,
+        senderName: PRODUCT_NAME,
+        ...emailChangedNotice,
+      });
     } catch {
       // The vendor error may hold the address: log a constant only.
       logger.warn("email_change_notice_failed", { code: "email_unavailable" });

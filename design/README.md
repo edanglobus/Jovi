@@ -17,7 +17,7 @@ design/
   web/<section>/         owner and dispatcher web screens (1x PNG, 1440 wide) + README
   components/            design system, one picture per section + README with component names
   workflow/              workflow map per role, gap review status, open product questions
-  brand/                 app icon and wordmark
+  brand/                 app icon and name
 ```
 
 Screen names follow Figma: `<Platform> / <Flow> / <Screen> / <State>`. End-customer pages (SMS and

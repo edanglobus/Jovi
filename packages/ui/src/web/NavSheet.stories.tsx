@@ -20,7 +20,7 @@ function Example({ defaultOpen = false }: { defaultOpen?: boolean }) {
       >
         <Sidebar
           label="Main"
-          top={<Logo label="jovi" />}
+          top={<Logo label="Servlex" />}
           bottom={<NavItem label="Settings" icon="settings" href="#settings" />}
         >
           <NavItem label="Today" icon="home" href="#today" />

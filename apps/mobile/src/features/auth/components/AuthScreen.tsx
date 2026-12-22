@@ -18,7 +18,7 @@ export function AuthScreen(props: {
   return (
     <FormPage
       {...props}
-      logo={<Logo label={t("app.name").toLowerCase()} mark={appMark} />}
+      logo={<Logo label={t("app.name")} mark={appMark} />}
       onBack={() => router.back()}
       backLabel={t("common.back")}
       insets={insets}

@@ -19,6 +19,7 @@ import {
   listHistoryMonths,
   type MonthNumbers,
   monthChoices,
+  PRODUCT_NAME,
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
@@ -767,7 +768,7 @@ describe("archive page export to excel", () => {
     });
   });
 
-  it('Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"', async () => {
+  it(`Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "${PRODUCT_NAME} · All time · 1 job.xlsx"`, async () => {
     await open();
     await press(exportButton());
     api.exportJobs = exportAnswer(1, [{ businessId: A, jobs: 1, amountCents: 12500 }]);
@@ -777,8 +778,8 @@ describe("archive page export to excel", () => {
 
     expect(api.exported[1]).toEqual({ businessId: A, statuses: ["done", "canceled"] });
     expect(download.clicks.map((one) => one.name)).toEqual([
-      "Jovi · 2026 · 1,204 jobs.xlsx",
-      "Jovi · All time · 1 job.xlsx",
+      `${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`,
+      `${PRODUCT_NAME} · All time · 1 job.xlsx`,
     ]);
     const blob = download.blobs[0];
     expect(blob?.type).toBe(XLSX_MIME_TYPE);
@@ -855,7 +856,9 @@ describe("archive page export to excel", () => {
         statuses: ["done", "canceled"],
       },
     ]);
-    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · Dec 2026 · 142 jobs.xlsx"]);
+    expect(download.clicks.map((one) => one.name)).toEqual([
+      `${PRODUCT_NAME} · Dec 2026 · 142 jobs.xlsx`,
+    ]);
     expect(bannerWith("Downloaded 142 jobs · $18,420.00")).toBeDefined();
   });
 });
@@ -916,7 +919,9 @@ describe("archive page chip press while exporting", () => {
 
     await held.give(exportAnswer()());
 
-    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · 2026 · 1,204 jobs.xlsx"]);
+    expect(download.clicks.map((one) => one.name)).toEqual([
+      `${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`,
+    ]);
     expect(api.exported).toHaveLength(1);
     expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
     expect(bannerWith("Downloaded")).toBeUndefined();
@@ -1030,7 +1035,9 @@ describe("archive page business change while exporting", () => {
 
     await held.give(exportAnswer()());
 
-    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · 2026 · 1,204 jobs.xlsx"]);
+    expect(download.clicks.map((one) => one.name)).toEqual([
+      `${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`,
+    ]);
     expect(api.exported.map((one) => one.businessId)).toEqual([A]);
     expect(bannerWith("Downloaded")).toBeUndefined();
   });
@@ -1115,7 +1122,9 @@ describe("archive page business change while exporting", () => {
 
     await held.give(exportAnswer()());
 
-    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · 2026 · 1,204 jobs.xlsx"]);
+    expect(download.clicks.map((one) => one.name)).toEqual([
+      `${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`,
+    ]);
     expect(api.exported.map((one) => one.businessId)).toEqual([A]);
     expect(bannerWith("Downloaded 1,204 jobs · $152,400")).toBeDefined();
   });

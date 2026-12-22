@@ -18,7 +18,7 @@ export const Default: StoryObj = {
   render: () => (
     <View style={{ height: 780 }}>
       <WelcomePage
-        logo={<Logo label="jovi" mark={mark} />}
+        logo={<Logo label="Servlex" mark={mark} />}
         picture={phone}
         title="Your day, sorted"
         subtitle="Jobs, techs and money in one place."

@@ -15,7 +15,7 @@ describe("@jovi/ui WelcomePage", () => {
   it("Given WelcomePage, then the picture is silent, the title is a heading, and the buttons and the small print show", () => {
     const view = mount(
       <WelcomePage
-        logo={<Logo label="jovi" mark={{ uri: "data:," }} />}
+        logo={<Logo label="Servlex" mark={{ uri: "data:," }} />}
         picture={{ uri: "data:,phone" }}
         title="Your day, sorted"
         subtitle="Jobs, techs and money in one place."
@@ -27,7 +27,7 @@ describe("@jovi/ui WelcomePage", () => {
 
     expect(view.host.querySelector('h1, [role="heading"]')?.textContent).toBe("Your day, sorted");
     expect(readAloud(view.host)).toBe(
-      "jovi Your day, sorted Jobs, techs and money in one place. Log in By continuing, you agree.",
+      "Servlex Your day, sorted Jobs, techs and money in one place. Log in By continuing, you agree.",
     );
     view.done();
   });

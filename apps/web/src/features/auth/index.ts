@@ -4,6 +4,7 @@ export { CREATE_ACCOUNT_PATH, LOG_IN_PATH } from "./auth-gate";
 export { AuthCard } from "./components/AuthCard";
 export { AuthField, ErrorLine } from "./components/AuthField";
 export { AuthGate } from "./components/AuthGate";
+export { LogOutCard } from "./components/LogOutCard";
 export { authStyles } from "./components/styles";
 export { useLogOut } from "./hooks/use-log-out";
 export { useOnce } from "./hooks/use-once";

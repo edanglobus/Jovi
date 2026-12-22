@@ -1,9 +1,10 @@
 import type { TextEntry } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
-  "app.name": "Jovi",
+  "app.name": PRODUCT_NAME,
 
   // A row with the person's id but no name: erased in the business (B232, B283).
   "person.removed": "Removed person",
@@ -123,8 +124,8 @@ export const en = {
     "Tech share is optional. Empty means each tech's own share, or the business default. Clear empties it. A single job can still get its own share.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
-  "usePhoneApp.title": "Use the Jovi phone app",
-  "usePhoneApp.body": "Technicians use the Jovi phone app",
+  "usePhoneApp.title": `Use the ${PRODUCT_NAME} phone app`,
+  "usePhoneApp.body": `Technicians use the ${PRODUCT_NAME} phone app`,
   "usePhoneApp.logOut": "Log out",
 
   // Owner web layout (B99): sidebar sections, shell and page states.
@@ -143,9 +144,9 @@ export const en = {
   "nav.openMenu": "Open menu",
   "nav.closeMenu": "Close menu",
   "nav.account": "Account menu",
-  "shell.logo": "jovi",
   // The logo's square shows the word's first letter (Logo takes it from the word).
-  "shell.logo.mark": "j",
+  "shell.logo": PRODUCT_NAME,
+  "shell.logo.mark": PRODUCT_NAME.charAt(0),
   "shell.owner": "Owner",
   "comingSoon.title": "Coming soon",
   "comingSoon.body": "This page is on its way.",
@@ -266,9 +267,8 @@ export const en = {
   // Get started card on Today (B330)
   "dashboard.subtitleSetUp": "{day}. Let's set up your business.",
   "dashboard.getStarted": "Get started",
-  "dashboard.getStarted.line": "{done} of {total} done. Finish these and Jovi runs your day.",
-  "dashboard.getStarted.lineMinutes":
-    "{done} of {total} done · about 5 minutes. Finish these and Jovi runs your day.",
+  "dashboard.getStarted.line": `{done} of {total} done. Finish these and ${PRODUCT_NAME} runs your day.`,
+  "dashboard.getStarted.lineMinutes": `{done} of {total} done · about 5 minutes. Finish these and ${PRODUCT_NAME} runs your day.`,
   "dashboard.getStarted.hide": "Hide",
   "dashboard.getStarted.hideFailed": "Couldn't hide this. Try again.",
   "dashboard.getStarted.start": "Start",
@@ -716,8 +716,8 @@ export const en = {
   "insights.export": "Export to Excel",
   "insights.exporting": "Exporting…",
   "insights.fileName": {
-    one: "Jovi · {month} · {jobs} job.xlsx",
-    other: "Jovi · {month} · {jobs} jobs.xlsx",
+    one: `${PRODUCT_NAME} · {month} · {jobs} job.xlsx`,
+    other: `${PRODUCT_NAME} · {month} · {jobs} jobs.xlsx`,
   },
   "insights.exported": {
     one: "Downloaded {jobs} job · {total}",
@@ -868,7 +868,7 @@ export const en = {
   "insights.techPayEmpty": "No tech pay this month",
   "insights.techPayError": "Tech pay couldn't load",
   "insights.techPayExport": "Export payroll",
-  "insights.techPayFileName": "Jovi · Tech pay · {month}.xlsx",
+  "insights.techPayFileName": `${PRODUCT_NAME} · Tech pay · {month}.xlsx`,
   "insights.techPayExported": {
     one: "Downloaded tech pay · {techs} tech · {total}",
     other: "Downloaded tech pay · {techs} techs · {total}",
@@ -1208,7 +1208,7 @@ export const en = {
   "settings.data.downloadHint": "Excel file with your jobs, customers and money",
   "settings.data.delete": "Delete my account",
   "settings.data.deleteHint": "Removes your login and personal details",
-  "settings.data.fileName": "jovi-jobs.xlsx",
+  "settings.data.fileName": `${PRODUCT_NAME} · Jobs.xlsx`,
   "settings.data.busy": "Making your file…",
   "settings.data.queued":
     "We're building your files. A notice tells you when they are ready. Wait for it before you delete your account: after that, you can't open them.",
@@ -1222,8 +1222,7 @@ export const en = {
   "settings.data.failed": "We couldn't make your file. Check your connection and try again.",
   // Delete my account (B324)
   "settings.delete.title": "Delete your account?",
-  "settings.delete.erased":
-    "This removes your login, name, email and phone from Jovi. It can't be undone.",
+  "settings.delete.erased": `This removes your login, name, email and phone from ${PRODUCT_NAME}. It can't be undone.`,
   "settings.delete.closes":
     "{business} closes too. Your techs lose access. Its jobs, customers and money records are kept, not erased, but no one can open them.",
   "settings.delete.moneyLines": "Your money lines stay with the business as “Removed person”.",
@@ -1311,7 +1310,7 @@ export const en = {
   "settings.network": "Check your connection and try again.",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
-  "start.error.title": "Jovi can't start",
+  "start.error.title": `${PRODUCT_NAME} can't start`,
   "start.error.body": "Something is wrong with this site's setup. Try again later.",
 } satisfies Record<string, TextEntry>;
 

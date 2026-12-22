@@ -7,7 +7,7 @@ import type {
   QueueJobsExportBody,
   SavedExport,
 } from "@jovi/shared";
-import { ApiFailure, EXPORT_INSTANT_MAX_JOBS, XLSX_MIME_TYPE } from "@jovi/shared";
+import { ApiFailure, EXPORT_INSTANT_MAX_JOBS, PRODUCT_NAME, XLSX_MIME_TYPE } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildingSheet,
@@ -108,7 +108,7 @@ describe("choose instant or queued (Month detail)", () => {
 });
 
 describe("building sheet", () => {
-  it('PQ4. Given the queue answers 202, when shown, then a sheet shows the XLSX tile, "Jovi · Nov 2026 · 2,480 jobs.xlsx", "Building your file…" and "Big exports are built in the background. We\'ll send you a notice when the file is ready, usually in a few minutes. You can leave this screen." with an OK button, and no share sheet opens', async () => {
+  it(`PQ4. Given the queue answers 202, when shown, then a sheet shows the XLSX tile, "${PRODUCT_NAME} · Nov 2026 · 2,480 jobs.xlsx", "Building your file…" and "Big exports are built in the background. We'll send you a notice when the file is ready, usually in a few minutes. You can leave this screen." with an OK button, and no share sheet opens`, async () => {
     const f = fakes();
 
     const shown = await press(f, totalsOf(2480));
@@ -116,7 +116,7 @@ describe("building sheet", () => {
     expect(shown).toBe("building");
     expect(buildingSheet("2026-11", 2480)).toEqual({
       tile: "XLSX",
-      fileName: "Jovi · Nov 2026 · 2,480 jobs.xlsx",
+      fileName: `${PRODUCT_NAME} · Nov 2026 · 2,480 jobs.xlsx`,
       title: "Building your file…",
       body: "Big exports are built in the background. We'll send you a notice when the file is ready, usually in a few minutes. You can leave this screen.",
       button: "OK",
@@ -204,7 +204,10 @@ describe("building sheet", () => {
 
     expect(f.queueExport).toHaveBeenCalledOnce();
     expect(f.exportJobs).toHaveBeenCalledWith(exportRequest(ctx, filters));
-    expect(f.device.writeFile).toHaveBeenCalledWith("Jovi · Nov 2026 · 142 jobs.xlsx", "UEsDBA==");
+    expect(f.device.writeFile).toHaveBeenCalledWith(
+      `${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx`,
+      "UEsDBA==",
+    );
     expect(f.device.share).toHaveBeenCalledWith("file:///cache/Jovi.xlsx", XLSX_MIME_TYPE);
     expect(shown).toBe("shared");
   });

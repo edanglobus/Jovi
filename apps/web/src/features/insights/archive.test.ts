@@ -12,7 +12,9 @@
 // - `archiveExportBody(businessId, year, timeZone)`: the `exportJobs` body (`JobFilters`) for a
 //   year (its bounds in the business time zone) or "all" (no bounds)
 // - `archiveFileName(year, jobs)`: the file name, from the `insights.fileName` words
+
 import type { HistoryMonth, JobFilters } from "@jovi/shared";
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import * as archive from "./archive";
 import { type ArchiveYear, archiveRows, archiveYear, yearChips } from "./archive";
@@ -253,14 +255,14 @@ describe("archive export ask", () => {
     expect(body).toEqual({ businessId: BUSINESS, statuses: ["done", "canceled"] });
   });
 
-  it('Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"', () => {
+  it(`Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "${PRODUCT_NAME} · All time · 1 job.xlsx"`, () => {
     const year = archiveYear({ year: 2026 }, YEARS);
 
     const named = archiveFileName(year, 1204);
     const allTime = archiveFileName("all", 1);
 
-    expect(named).toBe("Jovi · 2026 · 1,204 jobs.xlsx");
-    expect(allTime).toBe("Jovi · All time · 1 job.xlsx");
+    expect(named).toBe(`${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`);
+    expect(allTime).toBe(`${PRODUCT_NAME} · All time · 1 job.xlsx`);
   });
 });
 

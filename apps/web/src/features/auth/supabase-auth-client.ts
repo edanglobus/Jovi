@@ -16,7 +16,12 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js";
 import type { LiveJobs } from "./live-jobs";
-import { createSessionOwner, type OwnerClient, type SessionOwner } from "./session-owner";
+import {
+  createSessionOwner,
+  type LogOutCardState,
+  type OwnerClient,
+  type SessionOwner,
+} from "./session-owner";
 import { createTabSession, type TabTokens } from "./tab-session";
 import { createWebSessionApi, withinLimit } from "./web-session";
 
@@ -67,6 +72,17 @@ export const noRememberedSession: RememberedSession = {
   isOn: () => false,
   renewAfter401: async () => false,
   endAfter401: () => undefined,
+};
+
+/** The small card in place of the app (B442), for React's useSyncExternalStore. */
+export interface LogOutCardStore {
+  state(): LogOutCardState;
+  subscribe(listener: () => void): () => void;
+}
+
+export const noLogOutCard: LogOutCardStore = {
+  state: () => null,
+  subscribe: () => () => undefined,
 };
 
 /** A clear no (4xx), not "try again" (network, 5xx, 429). */
@@ -121,6 +137,7 @@ export function createSupabaseWeb(
   refresher: SessionRefresher;
   liveJobs: LiveJobs;
   remembered: RememberedSession;
+  logOutCard: LogOutCardStore;
 } {
   const pageKey = `jovi-page-${crypto.randomUUID()}`;
   // supabase-js's own default name, so sessions saved before B394 still open.
@@ -177,6 +194,7 @@ export function createSupabaseWeb(
       renewAfter401: owner.renewAfter401,
       endAfter401: owner.endAfter401,
     },
+    logOutCard: { state: owner.logOutCard, subscribe: owner.onChange },
   };
 }
 

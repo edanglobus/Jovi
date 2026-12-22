@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-1726-export-business-change (B217). The shared export hook on
 // its own, one mount, every render kept: the page tests wait for the screen to settle, so a wrong
 // first render on a new business would be hidden there.
-import { ApiFailure } from "@jovi/shared";
+import { ApiFailure, PRODUCT_NAME } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -204,7 +204,7 @@ async function retry() {
 }
 
 describe("export hook with the compare ask", () => {
-  it('CE12. Given months 2026-11 and 2025-11, when Export to Excel is pressed, then `exportCompare` gets the business id, month 2026-11 and with 2025-11, the bytes download as "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx", and the banner reads "Downloaded 246 jobs · $31,370.00"', async () => {
+  it(`CE12. Given months 2026-11 and 2025-11, when Export to Excel is pressed, then \`exportCompare\` gets the business id, month 2026-11 and with 2025-11, the bytes download as "${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 246 jobs.xlsx", and the banner reads "Downloaded 246 jobs · $31,370.00"`, async () => {
     api.answer = compareAnswer;
     await showCompare(A);
 
@@ -214,7 +214,7 @@ describe("export hook with the compare ask", () => {
     expect(api.exported).toEqual([]);
     expect(api.downloaded).toEqual([
       {
-        name: "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx",
+        name: `${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 246 jobs.xlsx`,
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         base64: "UEsDBA==",
       },
