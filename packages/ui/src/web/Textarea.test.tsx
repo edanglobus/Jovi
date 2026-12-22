@@ -20,6 +20,9 @@ describe("@jovi/ui/web Textarea", () => {
     expect(out).toContain('aria-invalid="true"');
     expect(out).toMatch(/<p[^>]*role="alert"[^>]*>Too long<\/p>/);
     expect(out).not.toContain("The hint");
+    const id = out.match(/<p[^>]*\sid="([^"]*)"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(out.match(/<textarea[^>]*>/)?.[0]).toContain(`aria-describedby="${id}"`);
   });
 });
 

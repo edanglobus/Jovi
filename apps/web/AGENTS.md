@@ -72,7 +72,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   changed fields. Logic in `business-details.ts`, state in `hooks/`. The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
-  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words
+  and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
+  `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
+  feedback (`createFeedbackSteps`, one key per message) and the version (`src/build-info.ts`: `package.json` and
+  the commit from the build arg). Terms and Privacy show once `LEGAL_PAGES.areLive`, all in `@jovi/shared`
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
   business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job

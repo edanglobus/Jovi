@@ -94,4 +94,14 @@ describe("@jovi/ui Input", () => {
     expect(view.host.textContent).toContain(SHOW);
     view.done();
   });
+
+  // B328, spec 2026-12-22-2308-help-screens.
+  it("Given multiline, then the field takes more than one line and keeps its label", () => {
+    const view = mount(<Input label="Send feedback" hideLabel multiline />);
+
+    const area = view.host.querySelector("textarea");
+
+    expect(area?.getAttribute("aria-label")).toBe("Send feedback");
+    view.done();
+  });
 });

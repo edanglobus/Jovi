@@ -2,6 +2,7 @@
 // props as @jovi/ui/web. Each icon comes from its own file: Metro does not tree-shake, so the
 // package root would ship every Lucide icon.
 import type { LucideIcon } from "lucide-react-native";
+import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import Bell from "lucide-react-native/icons/bell";
 import Bookmark from "lucide-react-native/icons/bookmark";
 import Briefcase from "lucide-react-native/icons/briefcase";
@@ -17,6 +18,7 @@ import House from "lucide-react-native/icons/house";
 import Info from "lucide-react-native/icons/info";
 import List from "lucide-react-native/icons/list";
 import Menu from "lucide-react-native/icons/menu";
+import MessageSquare from "lucide-react-native/icons/message-square";
 import Minus from "lucide-react-native/icons/minus";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
@@ -65,6 +67,8 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   more: Ellipsis,
   briefcase: Briefcase,
   menu: Menu,
+  message: MessageSquare,
+  "arrow-up-right": ArrowUpRight,
 };
 
 const MIRROR = { transform: [{ scaleX: -1 }] };
