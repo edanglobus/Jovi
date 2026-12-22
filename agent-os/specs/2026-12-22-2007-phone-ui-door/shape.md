@@ -41,14 +41,14 @@ folder both doors may import (the web folder is in another open PR today). No un
 
 ## Packages (exact versions, all MIT)
 
-| Package                        | Version | Where                                          |
-| ------------------------------ | ------- | ---------------------------------------------- |
-| `uniwind` (free)               | 1.14.1  | app; `@jovi/ui` optional peer + dev            |
-| `tailwindcss`                  | 4.3.5   | app (already in `@jovi/ui`)                    |
-| `react-native-reanimated`      | 4.7.1   | app; `@jovi/ui` optional peer + dev            |
-| `react-native-worklets`        | 0.13.3  | app; `@jovi/ui` optional peer + dev            |
-| `expo-haptics`                 | 58.0.8  | app; `@jovi/ui` optional peer + dev            |
-| `@react-native/metro-config`   | 0.88.2  | dev in both (else pnpm picks 0.89.0, learnings) |
+| Package                      | Version | Where                                           |
+| ---------------------------- | ------- | ----------------------------------------------- |
+| `uniwind` (free)             | 1.14.1  | app; `@jovi/ui` optional peer + dev             |
+| `tailwindcss`                | 4.3.5   | app (already in `@jovi/ui`)                     |
+| `react-native-reanimated`    | 4.7.1   | app; `@jovi/ui` optional peer + dev             |
+| `react-native-worklets`      | 0.13.3  | app; `@jovi/ui` optional peer + dev             |
+| `expo-haptics`               | 58.0.8  | app; `@jovi/ui` optional peer + dev             |
+| `@react-native/metro-config` | 0.88.2  | dev in both (else pnpm picks 0.89.0, learnings) |
 
 - Uniwind brings `culori` (MIT, ships in the app) and `lightningcss` (MPL-2.0, build time only, not shipped)
 - `expo` becomes an optional peer of `@jovi/ui`. The web install must stay free of React Native
@@ -70,12 +70,12 @@ folder both doors may import (the web folder is in another open PR today). No un
 
 `expo export`, iOS Hermes file. Android is within 0.1% of it.
 
-| Bundle                                                 | Size    | Against today |
-| ------------------------------------------------------ | ------- | ------------- |
-| Today                                                  | 5.71 MB |               |
-| + Uniwind and the theme                                | 5.99 MB | +5.0%         |
+| Bundle                                                  | Size    | Against today |
+| ------------------------------------------------------- | ------- | ------------- |
+| Today                                                   | 5.71 MB |               |
+| + Uniwind and the theme                                 | 5.99 MB | +5.0%         |
 | + Uniwind, haptics and Reanimated (what B350 will ship) | 7.06 MB | +23.7%        |
-| Spike report, Reanimated and all four sheet libraries  | 7.2 MB  |               |
+| Spike report, Reanimated and all four sheet libraries   | 7.2 MB  |               |
 
 The umbrella gate is 10% on web JS and on phone cold start; the spike set no number for the phone bundle.
 **Budget here: at most 10% over today.** B350 will pass 10% because of Reanimated, which ADR 0022 chose:
