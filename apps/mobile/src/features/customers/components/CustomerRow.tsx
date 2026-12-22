@@ -1,7 +1,7 @@
 // One row of the customers list (design Customers list / Default): name, phone · N jobs, and
 // what they paid on the right. A tap opens the card.
 import type { CustomerListItem } from "@jovi/shared";
-import { colors, space, textStyles, typography } from "@jovi/ui";
+import { colors, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { customerRow } from "../customers";
@@ -37,5 +37,5 @@ const styles = StyleSheet.create({
   who: { flex: 1, gap: space.xs },
   title: { ...textStyles.body, color: colors.ink },
   muted: { ...textStyles.subhead, color: colors.inkMuted },
-  money: { ...textStyles.headline, fontFamily: typography.monoFamily, color: colors.ink },
+  money: { ...textStyles.headline, fontVariant: ["tabular-nums"], color: colors.ink },
 });

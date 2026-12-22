@@ -1,16 +1,7 @@
-/* Registers the font under the same name the app uses ("Geist"), so stories render like the app. */
+/* Registers Inter under the name the app uses ("Inter"), so stories render like the app. Same
+   variable file the web self-hosts (@fontsource-variable/inter, B339). */
 @font-face {
-  font-family: "Geist";
-  font-weight: 400;
-  src: url("@fontsource/geist-sans/files/geist-sans-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Geist";
-  font-weight: 500;
-  src: url("@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Geist";
-  font-weight: 600;
-  src: url("@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2") format("woff2");
+  font-family: "Inter";
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
 }

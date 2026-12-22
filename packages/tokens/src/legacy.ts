@@ -33,9 +33,13 @@ export type TextStyle = {
   lineHeight?: number;
   fontWeight: "400" | "500" | "600";
   letterSpacing?: number;
+  // Digits of one width, so money lines up and does not jump as it changes (B339).
+  fontVariant?: readonly "tabular-nums"[];
 };
 
-const font = "Geist";
+// B339: Inter, embedded in the phone build and self-hosted on the web.
+const font = "Inter";
+const tabular = ["tabular-nums"] as const;
 
 // Line heights and spacing are from Figma where the style exposes them.
 export const textStyles = {
@@ -60,12 +64,11 @@ export const textStyles = {
   subhead: { fontFamily: font, fontSize: 14, lineHeight: 18, fontWeight: "500" },
   footnote: { fontFamily: font, fontSize: 13, fontWeight: "400" },
   caption: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "500" },
-  numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600" },
-  numberL: { fontFamily: font, fontSize: 24, fontWeight: "600" },
+  numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600", fontVariant: tabular },
+  numberL: { fontFamily: font, fontSize: 24, fontWeight: "600", fontVariant: tabular },
 } as const satisfies Record<string, TextStyle>;
 
 export const typography = {
-  fontFamily: "Geist",
-  monoFamily: "Geist Mono",
+  fontFamily: font,
   minSize: 12,
 } as const;

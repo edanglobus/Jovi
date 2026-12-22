@@ -29,10 +29,11 @@ describe("Undo arrow icon, @jovi/ui (B271)", () => {
   it("Given `Icon` with name `undo`, when it is typed, then `undo` is an accepted `IconName` (typecheck)", () => {
     const name: IconName = "undo";
 
-    const iconFile = read(new URL("Icon.tsx", uiDir));
+    // B340: names live in the shared map both doors use; `undo` is Lucide's undo-2.
+    const nameMap = read(new URL("../icons/names.ts", uiDir));
 
     expect(name).toBe("undo");
-    expect(iconFile).toMatch(/export type IconName =[^;]*"undo"/);
+    expect(nameMap).toMatch(/\bundo: \{ lucide: "undo-2", mirror: true \}/);
   });
 
   it("Given the Icon `Names` story, when it renders, then it shows the `undo` arrow as drawn in Figma `Icon/undo`, head to the start side (visual baseline `components-icon--names.png`)", () => {

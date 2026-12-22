@@ -89,7 +89,7 @@ export function WebSidebar({
             cursor: "pointer",
           }}
         >
-          <Icon name={collapsed ? "chevron-right" : "chevron-left"} flip />
+          <Icon name={collapsed ? "chevron-forward" : "chevron-back"} />
         </button>
       </div>
       {canCreate ? (

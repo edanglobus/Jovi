@@ -53,7 +53,7 @@ export function Toolbar({
           onClick={onBack}
           style={arrow}
         >
-          <Icon name="chevron-left" flip />
+          <Icon name="chevron-back" />
         </button>
         <h2 style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>{title}</h2>
         <button
@@ -62,7 +62,7 @@ export function Toolbar({
           onClick={onAhead}
           style={arrow}
         >
-          <Icon name="chevron-right" flip />
+          <Icon name="chevron-forward" />
         </button>
         <Button variant="ghost" onPress={onToday}>
           {t("calendar.today")}
