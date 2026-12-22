@@ -2,15 +2,42 @@
 // from its source. Prints "ok" or "fail" and the check's name, with names and numbers only:
 // a row value, url or password never reaches the log.
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
-// agent-os/specs/2026-12-22-1601-restore-reerase-people
+// agent-os/specs/2026-12-22-1601-restore-reerase-people,
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { createdSchemas, missingMigrations, pgEnv } from "./db-smoke.mjs";
+import { missingMigrations, pgEnv } from "./db-smoke.mjs";
 
 const PSQL_ARGS = ["-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1"];
+
+// Schemas Supabase makes. Every other schema is ours and gets backed up (B182), so a new schema is
+// never missed, whatever version of the migrations this code sits next to. One Supabase adds later
+// that the backup may not read fails the dump loudly: add it here.
+const SUPABASE_SCHEMAS = [
+  "_analytics",
+  "_realtime",
+  "_supavisor",
+  "auth",
+  "cron",
+  "extensions",
+  "graphql",
+  "graphql_public",
+  "information_schema",
+  "net",
+  "pgbouncer",
+  "pgmq",
+  "pgsodium",
+  "pgsodium_masks",
+  "public",
+  "realtime",
+  "storage",
+  "supabase_functions",
+  "supabase_migrations",
+  "vault",
+];
 
 /** psql settings from a url: the url and password go in env, never in argv. */
 export function psqlSettings(databaseUrl) {
@@ -39,7 +66,7 @@ function checkMigrations(manifest, copy, files) {
   const restored = new Set(copy.migrations);
   const expected = new Set(manifest.migrations);
   const problems = [];
-  const notRestored = missingMigrations(files, copy.migrations);
+  const notRestored = files ? missingMigrations(files, copy.migrations) : [];
   if (notRestored.length)
     problems.push(`migration files not in history: ${notRestored.join(", ")}`);
   const missing = manifest.migrations.filter((version) => !restored.has(version));
@@ -55,10 +82,12 @@ const MAY_GROW = new Set([
   "platform.erased_customers",
   "identity.erased_members",
   "identity.deleted_accounts",
+  "identity.closed_businesses",
   "audit.log",
 ]);
 // A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer,
-// but only when the replay erased someone (its count above 0): any other drop is lost data.
+// but only when the replay erased a member or account (its count above 0). A customer erase or a
+// close deletes no counted row (B398): any other drop is lost data.
 const MAY_SHRINK = new Set([
   "identity.user_logins",
   "identity.email_codes",
@@ -108,7 +137,7 @@ function checkSettlements(copy) {
   );
 }
 
-/** Listed customers, member erases and accounts that still hold personal data: ids and counts only, never a value. */
+/** Listed customers, member erases and accounts that still hold personal data, and listed businesses still open: ids and counts only, never a value. */
 function checkErased(copy) {
   const customers = (copy.erased ?? [])
     .filter((c) => c.personal_columns > 0 || c.unclean_jobs > 0)
@@ -128,13 +157,16 @@ function checkErased(copy) {
       (a) =>
         `account ${a.user_id} has ${a.personal_columns} personal columns, ${a.logins} logins and ${a.live_memberships} live memberships`,
     );
-  return [...customers, ...members, ...accounts];
+  const businesses = (copy.closed_businesses ?? [])
+    .filter((b) => b.still_open)
+    .map((b) => `business ${b.business_id} is still open`);
+  return [...customers, ...members, ...accounts, ...businesses];
 }
 
 /** The ok line of the erased check: how many of each list, zeros included. */
 function erasedCounts(copy) {
   const n = (list) => (list ?? []).length;
-  return `erased: ${n(copy.erased)} customers, ${n(copy.erased_members)} members, ${n(copy.deleted_accounts)} accounts`;
+  return `erased: ${n(copy.erased)} customers, ${n(copy.erased_members)} members, ${n(copy.deleted_accounts)} accounts, ${n(copy.closed_businesses)} businesses`;
 }
 
 /** Keeps the first line of an error and blanks out urls, quoted text and key values. */
@@ -172,20 +204,24 @@ export async function writeManifest({ read, write, log, env = {} }) {
 }
 
 /**
- * How many people `erased.sh apply` erased again, from the `re_erase_count` file it writes next to the
- * manifest. No file or not a number: 0, so no table may hold fewer rows.
+ * How many members and accounts `erased.sh apply` replayed, from the `re_erase_count`
+ * file it writes next to the manifest. Customers and businesses don't count (B398). No file or another form: 0, so
+ * no table may hold fewer rows.
  */
 export function reErasedNextTo(manifestPath) {
   const path = join(dirname(manifestPath), "re_erase_count");
   if (!existsSync(path)) return 0;
-  const text = readFileSync(path, "utf8").trim();
-  return /^\d+$/.test(text) ? Number(text) : 0;
+  const counts = /^customers=\d+ members=(\d+) accounts=(\d+) businesses=\d+$/.exec(
+    readFileSync(path, "utf8").trim(),
+  );
+  return counts ? counts.slice(1).reduce((sum, n) => sum + Number(n), 0) : 0;
 }
 
 /**
  * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
- * `files` are the migration file names; `env` only feeds the secrets to hide. `reErased` is how
- * many people the restore erased again (0 when unknown).
+ * `files` are the migration file names, or null for a stored backup (it may be older than the
+ * code; its own manifest says what it must hold); `env` only feeds the secrets to hide. `reErased`
+ * is how many members and accounts the restore replayed (0 when unknown).
  */
 export async function runCheck({ manifest, files, read, log, env = {}, reErased = 0 }) {
   const secrets = secretsOf(env);
@@ -215,14 +251,31 @@ export async function runCheck({ manifest, files, read, log, env = {}, reErased 
   return 1;
 }
 
-/** Runs one query on the database the env points at; one row per line. */
-function psqlRunner(settings) {
+/**
+ * Runs one query on the database the env points at; one row per line. With `snapshot` (dump.sh
+ * holds it open) the query sees the database as it was at that moment.
+ */
+function psqlRunner(settings, snapshot) {
   const run = promisify(execFile);
+  if (snapshot && !/^[0-9A-F-]+$/.test(snapshot)) throw new Error("bad snapshot id");
+  const at = (query) =>
+    snapshot
+      ? [
+          "begin isolation level repeatable read read only",
+          `set transaction snapshot '${snapshot}'`,
+          query,
+          "commit",
+        ]
+      : [query];
   return async (query) => {
-    const { stdout } = await run("psql", [...settings.args, "-c", query], {
-      env: { ...process.env, ...settings.env },
-      maxBuffer: 64 * 1024 * 1024,
-    }).catch((error) => {
+    const { stdout } = await run(
+      "psql",
+      [...settings.args, ...at(query).flatMap((q) => ["-c", q])],
+      {
+        env: { ...process.env, ...settings.env },
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    ).catch((error) => {
       throw new Error(
         String(error.stderr || "psql failed")
           .trim()
@@ -235,16 +288,21 @@ function psqlRunner(settings) {
 
 const quoteName = (name) => `"${name.replaceAll('"', '""')}"`;
 
+/** Names of the schemas that are ours, read from the database itself. */
+async function ourSchemas(sql) {
+  const skip = SUPABASE_SCHEMAS.map((name) => `'${name}'`).join(", ");
+  return sql(
+    `select nspname from pg_namespace where nspname !~ '^pg_' and nspname not in (${skip}) order by 1`,
+  );
+}
+
 /** Reads what the checks compare. With `settlements`, also each settlement vs its entries. */
-export async function readDatabase(sql, migrationTexts, { settlements = false } = {}) {
+export async function readDatabase(sql, { settlements = false } = {}) {
   const json = async (query) => JSON.parse((await sql(query)).join("\n"));
   const migrations = await sql(
     "select version from supabase_migrations.schema_migrations order by 1",
   );
-  // Safe in SQL: createdSchemas only matches plain names ([a-z_][a-z0-9_]*).
-  const schemas = createdSchemas(migrationTexts)
-    .map((s) => `'${s}'`)
-    .join(", ");
+  const schemas = (await ourSchemas(sql)).map((s) => `'${s.replaceAll("'", "''")}'`).join(", ");
   const names = schemas
     ? await sql(
         `select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and not c.relispartition and n.nspname in (${schemas}) order by 1`,
@@ -279,6 +337,9 @@ export async function readDatabase(sql, migrationTexts, { settlements = false } 
     result.deleted_accounts = await json(
       "select coalesce(json_agg(t order by t.user_id), '[]') from (select l.user_id, coalesce((select num_nonnulls(u.name, u.phone, u.username) from identity.users u where u.id = l.user_id), 0) + (select count(*) from auth.users a where a.id = l.user_id and a.phone is not null) as personal_columns, (select count(*) from identity.user_logins g where g.user_id = l.user_id) as logins, (select count(*) from identity.memberships m where m.user_id = l.user_id and m.deleted_at is null) as live_memberships from identity.deleted_accounts l) t",
     );
+    result.closed_businesses = await json(
+      "select coalesce(json_agg(t order by t.business_id), '[]') from (select l.business_id, exists (select 1 from identity.businesses b where b.id = l.business_id and b.deleted_at is null) as still_open from identity.closed_businesses l) t",
+    );
   }
   return result;
 }
@@ -289,21 +350,20 @@ const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 const isMain = import.meta.url === pathToFileURL(process.argv[1] ?? "").href;
 if (isMain) {
   const [mode, ...args] = process.argv.slice(2);
-  const dir = new URL("../supabase/migrations/", import.meta.url);
-  const files = readdirSync(dir)
-    .filter((name) => /^\d+_.+\.sql$/.test(name))
-    .sort();
-  const texts = () => files.map((name) => readFileSync(new URL(name, dir), "utf8"));
+  const files = () =>
+    readdirSync(new URL("../supabase/migrations/", import.meta.url))
+      .filter((name) => /^\d+_.+\.sql$/.test(name))
+      .sort();
   // Reads the database the PG* env vars point at (dump.sh and restore.sh set them).
-  const sql = psqlRunner({ args: PSQL_ARGS, env: {} });
+  const sql = psqlRunner({ args: PSQL_ARGS, env: {} }, process.env.PG_SNAPSHOT);
   const out = (line) => process.stdout.write(`${line}\n`);
 
   if (mode === "check" && args[0]) {
     const manifest = JSON.parse(readFileSync(args[0], "utf8"));
     const code = await runCheck({
       manifest,
-      files,
-      read: () => readDatabase(sql, texts(), { settlements: true }),
+      files: args[1] === "--stored" ? null : files(),
+      read: () => readDatabase(sql, { settlements: true }),
       log: out,
       env: process.env,
       reErased: reErasedNextTo(args[0]),
@@ -311,7 +371,7 @@ if (isMain) {
     process.exit(code);
   } else if (mode === "manifest" && args[0]) {
     const code = await writeManifest({
-      read: () => readDatabase(sql, texts()),
+      read: () => readDatabase(sql),
       write: (text) => writeFileSync(args[0], text),
       log: out,
       env: process.env,
@@ -328,7 +388,7 @@ if (isMain) {
       process.exit(1);
     }
   } else if (mode === "schemas") {
-    out(createdSchemas(texts()).join("\n"));
+    out((await ourSchemas(sql)).join("\n"));
   } else if (mode === "pg-env" && process.env.DATABASE_URL) {
     // For `eval` in dump.sh only: the output holds the password and must never be printed.
     if (!URL.canParse(process.env.DATABASE_URL)) {
@@ -344,7 +404,7 @@ if (isMain) {
     );
   } else {
     out(
-      "usage: restore-check.mjs check <manifest.json> | manifest <out.json> | same <a.json> <b.json> | schemas | pg-env",
+      "usage: restore-check.mjs check <manifest.json> [--stored] | manifest <out.json> | same <a.json> <b.json> | schemas | pg-env",
     );
     process.exit(2);
   }

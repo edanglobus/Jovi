@@ -69,6 +69,17 @@ const offerView = {
   area: "Brooklyn",
 };
 
+const myOffers = [
+  {
+    ...offerView,
+    address: "1 Main St",
+    customer: { name: "Carla", phone: "+15551112222" },
+    quoted_price_cents: 9500,
+    notes: "Gate 42",
+  },
+  { ...offerView, job_id: NO_OFFER_JOB, business_id: OTHER_BUSINESS, area: null },
+];
+
 function sendAnswer(params: Params) {
   const techs = (params[2] as string[] | null) ?? [ANN, DAN];
   if (params[1] === ACCEPTED_JOB) return { outcome: "not_open" };
@@ -103,6 +114,8 @@ const answers: Record<string, (params: Params) => unknown> = {
   assign_job: assignAnswer,
   offer_view: (params) =>
     params[1] === NO_OFFER_JOB ? { outcome: "not_found" } : { outcome: "found", offer: offerView },
+  // B376: Ann has two open offers, in two businesses; the others have none.
+  my_open_offers: (params) => (caller(params) === ANN ? myOffers : []),
   accept_offer: acceptAnswer,
   decline_offer: (params) => {
     if (params[1] === REFUSED_JOB) throw dbRefused();
@@ -968,3 +981,50 @@ describe("POST /v1/jobs/{jobId}/offer/distance cap per offer life (B209)", () =>
 function withoutTimes(lines: string[]): string {
   return lines.join("\n").replace(/"time":"[^"]*"/g, '"time":""');
 }
+
+// Spec: agent-os/specs/2026-12-22-1805-open-offers
+// Which offers are open, their order and businesses live in dispatch.my_open_offers
+// (supabase/tests/open_offers.sql). These tests check the route.
+describe("GET /v1/my-offers (B376)", () => {
+  it("given two open offers, then the API lists them with type, time, area and sent time, and no address, phone, customer name or price", async () => {
+    const { call } = setup();
+
+    const response = await call("GET", "/v1/my-offers", "ann");
+
+    expect(response.status).toBe(200);
+    const first = {
+      jobId: JOB,
+      businessId: BUSINESS,
+      jobType: { name: "Car lockout", icon: "car" },
+      urgent: true,
+      scheduledAt: null,
+      sentAt: "2026-12-14T00:20:00.123Z",
+      state: "open",
+      area: "Brooklyn",
+    };
+    expect(await response.json()).toEqual({
+      offers: [first, { ...first, jobId: NO_OFFER_JOB, businessId: OTHER_BUSINESS, area: null }],
+    });
+  });
+
+  it("given no open offer, then the list is empty, also for a person in no business", async () => {
+    const { call } = setup();
+
+    const responses = [
+      await call("GET", "/v1/my-offers", "dan"),
+      await call("GET", "/v1/my-offers", "nobody"),
+    ];
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    for (const response of responses) expect(await response.json()).toEqual({ offers: [] });
+  });
+
+  it("given no sign in, then the answer is 401", async () => {
+    const { call, db } = setup();
+
+    const response = await call("GET", "/v1/my-offers", null);
+
+    expect(response.status).toBe(401);
+    expect(db.calls).toHaveLength(0);
+  });
+});

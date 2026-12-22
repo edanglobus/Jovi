@@ -60,6 +60,7 @@ const job = (id: string): Job => ({
 const work = (id = JOB): JobWork => ({
   job: job(id),
   jobType: { name: "Car lockout", icon: "car" },
+  customFieldList: [],
   customer: { name: "Dana", phone: "+15555550100", email: null },
 });
 

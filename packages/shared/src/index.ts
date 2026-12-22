@@ -1,5 +1,7 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+// The apt note joined to the street, the same in both apps (B366).
+export { addressWithNote } from "./address";
 export {
   type AskCodeResult,
   type AuthClient,
@@ -212,6 +214,7 @@ export {
   getAvailability,
   getOffer,
   handBackJob,
+  listMyOffers,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,
@@ -339,6 +342,7 @@ export {
   pendingInviteSchema,
   previewInvite,
   refreshWebSession,
+  requestAccountDeletionCode,
   requestEmailChange,
   requestPasswordReset,
   resendInvite,
@@ -394,6 +398,7 @@ export {
   type CanceledJob,
   type CloseResult,
   type CorrectionPreview,
+  type CustomFieldList,
   type CustomFields,
   calendarJobPriceSchema,
   calendarJobSchema,
@@ -408,6 +413,7 @@ export {
   correctionTechPercentSchema,
   correctJobAmount,
   createJob,
+  customFieldListSchema,
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
@@ -470,6 +476,7 @@ export {
   listSavedFilters,
   MAX_CORRECTION_REASON,
   MAX_JOB_TYPES,
+  MAX_NEEDS_YOU,
   MAX_QUOTED_PRICE_CENTS,
   MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
@@ -508,7 +515,13 @@ export {
   setJobTypePercent,
   statusPointSchema,
   suggestAddresses,
+  type TodayItem,
+  type TodayReason,
+  type TodayTech,
   techClashSchema,
+  todayItemSchema,
+  todayReasons,
+  todayTechSchema,
 } from "./contract/jobs";
 export {
   type Balance,

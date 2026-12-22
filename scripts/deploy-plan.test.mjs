@@ -169,12 +169,13 @@ describe("the workflow never rebuilds per environment", () => {
   const deployJobs = jobs(deploy);
   const envJobs = ["dev", "staging", "prod"];
 
-  it("given the deploy workflows, docker build and push appear only in the image job", () => {
+  it("given the deploy workflows, docker build and push appear only in the image jobs, each its own image", () => {
     const withDocker = Object.entries(deployJobs)
       .filter(([, text]) => /docker (build|push)/.test(text))
       .map(([name]) => name);
 
-    assert.deepEqual(withDocker, ["image"]);
+    assert.deepEqual(withDocker, ["image", "backup-image"]);
+    assert.doesNotMatch(deployJobs["backup-image"], /apps\/api\/Dockerfile/);
     assert.doesNotMatch(deployEnv, /docker (build|push)/);
   });
 

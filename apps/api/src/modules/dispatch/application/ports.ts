@@ -50,6 +50,8 @@ export interface OffersRepo {
     allowOverlap: boolean,
   ): Promise<AssignOutcome>;
   view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
+  /** The caller's open offers in every business where they may accept jobs, newest sent first. */
+  listOpen(userId: string): Promise<OfferView[]>;
   /** Only for the API to work out miles; never sent to the phone. */
   point(userId: string, businessId: string, jobId: string): Promise<PointOutcome>;
   accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;

@@ -30,28 +30,69 @@ variable "keep_days" {
   description = "Delete objects under each prefix after this many days."
   type        = map(number)
   default = {
-    hourly  = 30 # retention keeps them 30 days anyway
-    daily   = 90
-    monthly = 2555 # 7 years
-    photos  = 2555
+    frequent = 30 # retention keeps them 30 days anyway
+    # Customer data stays 90 days at most (B231): 80, plus 7 days soft delete, plus a late clean-up.
+    daily   = 80
+    release = 80
+    monthly = 2555 # 7 years; everyone in it is erased
+    code    = 180
+    marks   = 30
+    hourly  = 30 # old name of frequent, on dev for a day; remove once that folder is empty
   }
 }
 
-variable "database_url_secret" {
-  description = "Secret id with a direct (not pooled) Postgres URL for pg_dump."
-  type        = string
+variable "keep_gone_files_days" {
+  description = "Delete the copy of a photo or receipt this many days after its mark. 90 days at most in all (B231), with room for missed nights."
+  type        = number
+  default     = 75
 }
 
-variable "backup_image" {
-  description = "Image with pg_dump that uploads to the bucket. Empty skips the job for now."
+variable "database_schedule" {
+  description = "When the regular database backup runs (cron, UTC). Each run downloads the whole database (B406). Empty: only the daily one."
   type        = string
   default     = ""
 }
 
-variable "schedule" {
-  description = "Cron schedule for pg_dump, UTC."
+variable "database" {
+  description = "The database to dump: session pooler host and user (IPv4; Supabase's direct host is IPv6 only) and the secret id of its password."
+  type = object({
+    host            = string
+    user            = string
+    password_secret = string
+  })
+}
+
+variable "supabase_url" {
+  description = "Supabase API URL, to read files from Storage."
   type        = string
-  default     = "7 * * * *"
+}
+
+variable "supabase_secret_key_secret" {
+  description = "Secret id of the sb_secret_ key. Only the files job reads it: Storage has no read-only key."
+  type        = string
+}
+
+variable "code_repository" {
+  description = "Git URL for the weekly code copy. Empty: no code copy here."
+  type        = string
+  default     = ""
+}
+
+variable "deployer_email" {
+  description = "Identity of the release workflow; it may start the release backup."
+  type        = string
+}
+
+variable "reader_principal" {
+  description = "Who may act as the backup reader (a workload identity principal set). Empty: no reader."
+  type        = string
+  default     = ""
+}
+
+variable "backup_image" {
+  description = "Image of scripts/backup/Dockerfile, tagged by scripts/backup/image.mjs. Empty: no jobs."
+  type        = string
+  default     = ""
 }
 
 variable "labels" {
@@ -61,7 +102,7 @@ variable "labels" {
 }
 
 variable "deletion_protection" {
-  description = "Block terraform destroy of the backup job."
+  description = "Block terraform destroy of the backup jobs."
   type        = bool
   default     = true
 }

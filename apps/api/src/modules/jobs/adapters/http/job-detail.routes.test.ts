@@ -70,6 +70,11 @@ const savedDetail = {
     address: "7101 Shore Rd, Bay Ridge 11209",
     notes: "Has a dog",
   },
+  custom_field_list: [
+    { key: "car_make", label: "Car make", value: "Honda" },
+    { key: "year", label: "Year", value: 2019 },
+    { key: "all_keys_lost", label: "All keys lost", value: false },
+  ],
   open_offers: [],
   declined_tech_ids: [],
   given_back: null,
@@ -193,6 +198,7 @@ describe("GET /v1/jobs/{jobId}", () => {
           address: "7101 Shore Rd, Bay Ridge 11209",
           notes: "Has a dog",
         },
+        customFieldList: savedDetail.custom_field_list,
         openOffers: [],
         declinedTechIds: [],
         givenBack: null,
@@ -214,6 +220,15 @@ describe("GET /v1/jobs/{jobId}", () => {
       },
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB] });
+  });
+
+  it("Given a job with custom fields, when the owner reads the job detail, then the answer lists each filled field's label and value in the job type's order", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB);
+
+    const { job } = (await response.json()) as { job: { customFieldList: unknown } };
+    expect(job.customFieldList).toEqual(savedDetail.custom_field_list);
   });
 
   it("given an offered job with open offers to Dani and Mike, when the owner reads it, then openOffers lists both with techId, techName and sentAt, oldest first", async () => {

@@ -3804,6 +3804,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/me/delete/codes:
+    post:
+      operationId: requestAccountDeletionCode
+      summary: Email a 6-digit code (valid 10 minutes) to the caller's login email, needed by
+        deleteMyAccount. A new code replaces the earlier one. Open balances and started jobs are
+        checked by the delete, not here
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "202":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resendAfterSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  expiresInSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                required:
+                  - resendAfterSeconds
+                  - expiresInSeconds
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: "no_login_email: The account has no login email to send a code to. Nothing was sent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
+            known or not
+
+
+            rate_limited: 5 codes to this address or 20 from this IP in the last hour, or the daily
+            cap for everyone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            email_unavailable: The email could not be sent. The code still counts against the
+            limits; ask again after 30 seconds
+
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/me/delete:
     post:
       operationId: deleteMyAccount
@@ -3811,13 +3892,26 @@ paths:
         "Delete the caller's account: login email, password, name, phone and username go, every
         session ends, and their data in every business they were ever in is erased as eraseMember
         does. Money, jobs and audit rows stay and read as a removed person (no name). A business the
-        caller is the sole owner of closes (soft deleted) and its members lose access. Sending it
-        again with a still valid token answers the first delete"
+        caller is the sole owner of closes (soft deleted) and its members lose access. Needs the
+        newest code of requestAccountDeletionCode; a refusal for a balance or a job does not spend
+        it. Sending it again with a still valid token answers the first delete"
       tags:
         - identity
       security:
         - bearer: []
       x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+              required:
+                - code
       responses:
         "200":
           description: Done
@@ -3841,6 +3935,12 @@ paths:
                   - deletedAt
                   - closedBusinessIds
                 additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -3858,12 +3958,31 @@ paths:
 
             started_job: The caller has a job on the way or arrived, or a business that would close
             has one (see getAccountDeletion). Nothing changed
+
+
+            no_login_email: The account has no login email, so no code can prove the delete. Nothing
+            changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "code_invalid: The code is wrong, expired, used, replaced, out of tries, for another
+            purpose or person, sent to an earlier login email, or none was sent. Checked before
+            balances and jobs. Ask for a new code"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          description: "rate_limited: Too many codes tried from this address in 15 minutes"
           content:
             application/json:
               schema:
@@ -8563,6 +8682,29 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description: null without customer.view, or once the customer is erased
+                      customFieldList:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                            label:
+                              type: string
+                            value:
+                              anyOf:
+                                - type: string
+                                  maxLength: 200
+                                - type: number
+                                - type: boolean
+                          required:
+                            - key
+                            - label
+                            - value
+                          additionalProperties: false
+                        description:
+                          Only the filled fields, in the job type's order; labels of the job's own type row. []
+                          when customer is null
                       timeline:
                         type: array
                         items:
@@ -8681,6 +8823,7 @@ paths:
                       - quotedPriceCents
                       - jobPercent
                       - customer
+                      - customFieldList
                       - timeline
                       - openOffers
                       - declinedTechIds
@@ -8898,6 +9041,27 @@ paths:
                       - name
                       - icon
                     additionalProperties: false
+                  customFieldList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        label:
+                          type: string
+                        value:
+                          anyOf:
+                            - type: string
+                              maxLength: 200
+                            - type: number
+                            - type: boolean
+                      required:
+                        - key
+                        - label
+                        - value
+                      additionalProperties: false
+                    description: Only the filled fields, in the job type's order; labels of the job's own type row
                   customer:
                     type: object
                     properties:
@@ -8921,6 +9085,7 @@ paths:
                 required:
                   - job
                   - jobType
+                  - customFieldList
                   - customer
                 additionalProperties: false
         "400":
@@ -9291,8 +9456,8 @@ paths:
     get:
       operationId: getBoard
       summary:
-        "The owner's board for one business: jobs open now, later today and closed today, by the
-        business time zone, and the day's revenue"
+        "The owner's board for one business: what needs the owner and why, each tech now, jobs open
+        now, later today and closed today, by the business time zone, and the day's totals"
       tags:
         - jobs
       security:
@@ -9579,6 +9744,643 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
+                  needsYou:
+                    maxItems: 50
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            reason:
+                              type: string
+                              const: late
+                            job:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                number:
+                                  type: integer
+                                  minimum: 1001
+                                  maximum: 9007199254740991
+                                  description: "Running number per business, shown as #1042; not the job id"
+                                customerName:
+                                  type:
+                                    - string
+                                    - "null"
+                                status:
+                                  type: string
+                                  enum:
+                                    - new
+                                    - offered
+                                    - accepted
+                                    - on_the_way
+                                    - arrived
+                                    - done
+                                    - canceled
+                                urgent:
+                                  type: boolean
+                                scheduledAt:
+                                  anyOf:
+                                    - type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    - type: "null"
+                                jobType:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    icon:
+                                      type: string
+                                  required:
+                                    - name
+                                    - icon
+                                  additionalProperties: false
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                techName:
+                                  type:
+                                    - string
+                                    - "null"
+                                since:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                offeredTo:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - id
+                                - number
+                                - customerName
+                                - status
+                                - urgent
+                                - scheduledAt
+                                - jobType
+                                - techId
+                                - techName
+                                - since
+                                - offeredTo
+                                - amountCents
+                              additionalProperties: false
+                            lateSince:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              description: UTC. Count the minutes late from here
+                            techPhone:
+                              description: Null without team.manage, or when none is saved
+                              type:
+                                - string
+                                - "null"
+                          required:
+                            - reason
+                            - job
+                            - lateSince
+                            - techPhone
+                          additionalProperties: false
+                          description: Call the tech; no button without a phone
+                        - type: object
+                          properties:
+                            reason:
+                              type: string
+                              const: no_tech
+                            job:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                number:
+                                  type: integer
+                                  minimum: 1001
+                                  maximum: 9007199254740991
+                                  description: "Running number per business, shown as #1042; not the job id"
+                                customerName:
+                                  type:
+                                    - string
+                                    - "null"
+                                status:
+                                  type: string
+                                  enum:
+                                    - new
+                                    - offered
+                                    - accepted
+                                    - on_the_way
+                                    - arrived
+                                    - done
+                                    - canceled
+                                urgent:
+                                  type: boolean
+                                scheduledAt:
+                                  anyOf:
+                                    - type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    - type: "null"
+                                jobType:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    icon:
+                                      type: string
+                                  required:
+                                    - name
+                                    - icon
+                                  additionalProperties: false
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                techName:
+                                  type:
+                                    - string
+                                    - "null"
+                                since:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                offeredTo:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - id
+                                - number
+                                - customerName
+                                - status
+                                - urgent
+                                - scheduledAt
+                                - jobType
+                                - techId
+                                - techName
+                                - since
+                                - offeredTo
+                                - amountCents
+                              additionalProperties: false
+                          required:
+                            - reason
+                            - job
+                          additionalProperties: false
+                          description: Assign
+                        - type: object
+                          properties:
+                            reason:
+                              type: string
+                              const: not_closed
+                            job:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                number:
+                                  type: integer
+                                  minimum: 1001
+                                  maximum: 9007199254740991
+                                  description: "Running number per business, shown as #1042; not the job id"
+                                customerName:
+                                  type:
+                                    - string
+                                    - "null"
+                                status:
+                                  type: string
+                                  enum:
+                                    - new
+                                    - offered
+                                    - accepted
+                                    - on_the_way
+                                    - arrived
+                                    - done
+                                    - canceled
+                                urgent:
+                                  type: boolean
+                                scheduledAt:
+                                  anyOf:
+                                    - type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    - type: "null"
+                                jobType:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    icon:
+                                      type: string
+                                  required:
+                                    - name
+                                    - icon
+                                  additionalProperties: false
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                techName:
+                                  type:
+                                    - string
+                                    - "null"
+                                since:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                offeredTo:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - id
+                                - number
+                                - customerName
+                                - status
+                                - urgent
+                                - scheduledAt
+                                - jobType
+                                - techId
+                                - techName
+                                - since
+                                - offeredTo
+                                - amountCents
+                              additionalProperties: false
+                              description: The oldest of them
+                            jobs:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            sinceDay:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              description: The day the oldest started, in the business time zone
+                            techName:
+                              description: Null when they are more than one tech's
+                              type:
+                                - string
+                                - "null"
+                          required:
+                            - reason
+                            - job
+                            - jobs
+                            - sinceDay
+                            - techName
+                          additionalProperties: false
+                          description: Every job left open from an earlier day, in one row. Review
+                        - type: object
+                          properties:
+                            reason:
+                              type: string
+                              const: question
+                            job:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                number:
+                                  type: integer
+                                  minimum: 1001
+                                  maximum: 9007199254740991
+                                  description: "Running number per business, shown as #1042; not the job id"
+                                customerName:
+                                  type:
+                                    - string
+                                    - "null"
+                                status:
+                                  type: string
+                                  enum:
+                                    - new
+                                    - offered
+                                    - accepted
+                                    - on_the_way
+                                    - arrived
+                                    - done
+                                    - canceled
+                                urgent:
+                                  type: boolean
+                                scheduledAt:
+                                  anyOf:
+                                    - type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    - type: "null"
+                                jobType:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    icon:
+                                      type: string
+                                  required:
+                                    - name
+                                    - icon
+                                  additionalProperties: false
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                techName:
+                                  type:
+                                    - string
+                                    - "null"
+                                since:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                offeredTo:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                amountCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - id
+                                - number
+                                - customerName
+                                - status
+                                - urgent
+                                - scheduledAt
+                                - jobType
+                                - techId
+                                - techName
+                                - since
+                                - offeredTo
+                                - amountCents
+                              additionalProperties: false
+                            techName:
+                              type:
+                                - string
+                                - "null"
+                            askedAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - reason
+                            - job
+                            - techName
+                            - askedAt
+                          additionalProperties: false
+                          description: A tech asked about their line of this job. Review. Only with balance.view_all
+                        - type: object
+                          properties:
+                            reason:
+                              type: string
+                              const: balance
+                            techId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            techName:
+                              type:
+                                - string
+                                - "null"
+                            balanceCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: "Below zero: the tech owes. Above: the business owes the tech"
+                            jobs:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                              description: Jobs not settled yet
+                            settledAt:
+                              anyOf:
+                                - type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                - type: "null"
+                              description: The last settle-up; null when none yet
+                          required:
+                            - reason
+                            - techId
+                            - techName
+                            - balanceCents
+                            - jobs
+                            - settledAt
+                          additionalProperties: false
+                          description: Only on the settle-up day. Settle up. Only with balance.view_all
+                    description: Late, no tech, not closed, question, balance; the oldest first, balances by tech name
+                  needsYouCount:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                    description: Every row under Needs you, past the listed ones too
+                  techs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type:
+                            - string
+                            - "null"
+                        phone:
+                          description: Null without team.manage, or when none is saved
+                          type:
+                            - string
+                            - "null"
+                        available:
+                          type: boolean
+                          description: False when the tech takes no offers now (B75)
+                        now:
+                          anyOf:
+                            - type: object
+                              properties:
+                                job:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    number:
+                                      type: integer
+                                      minimum: 1001
+                                      maximum: 9007199254740991
+                                      description: "Running number per business, shown as #1042; not the job id"
+                                    customerName:
+                                      type:
+                                        - string
+                                        - "null"
+                                    status:
+                                      type: string
+                                      enum:
+                                        - new
+                                        - offered
+                                        - accepted
+                                        - on_the_way
+                                        - arrived
+                                        - done
+                                        - canceled
+                                    urgent:
+                                      type: boolean
+                                    scheduledAt:
+                                      anyOf:
+                                        - type: string
+                                          format: date-time
+                                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        - type: "null"
+                                    jobType:
+                                      type: object
+                                      properties:
+                                        name:
+                                          type: string
+                                        icon:
+                                          type: string
+                                      required:
+                                        - name
+                                        - icon
+                                      additionalProperties: false
+                                    techId:
+                                      anyOf:
+                                        - type: string
+                                          format: uuid
+                                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                        - type: "null"
+                                    techName:
+                                      type:
+                                        - string
+                                        - "null"
+                                    since:
+                                      type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    offeredTo:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    amountCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        - type: "null"
+                                  required:
+                                    - id
+                                    - number
+                                    - customerName
+                                    - status
+                                    - urgent
+                                    - scheduledAt
+                                    - jobType
+                                    - techId
+                                    - techName
+                                    - since
+                                    - offeredTo
+                                    - amountCents
+                                  additionalProperties: false
+                                start:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              required:
+                                - job
+                                - start
+                              additionalProperties: false
+                            - type: "null"
+                          description: On the way, arrived, or accepted with its start passed; null when free
+                        freeUntil:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: Start of the next accepted job today; null when none, or when on a job
+                      required:
+                        - id
+                        - name
+                        - phone
+                        - available
+                        - now
+                        - freeUntil
+                      additionalProperties: false
+                    description: Everyone who can take jobs now, by name
+                  totals:
+                    type: object
+                    properties:
+                      jobs:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      done:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      inProgress:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: On the way or arrived
+                      bookedCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Amounts of done jobs plus quoted prices of open ones
+                      techsOweCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Null without balance.view_all
+                    required:
+                      - jobs
+                      - done
+                      - inProgress
+                      - bookedCents
+                      - techsOweCents
+                    additionalProperties: false
+                    description: Of jobs that start today, canceled ones left out; techs owe is of all time
+                  settleUpOn:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                    description: The next settle-up date; today on that weekday (B195)
                 required:
                   - timeZone
                   - day
@@ -9586,6 +10388,11 @@ paths:
                   - today
                   - closed
                   - revenueCents
+                  - needsYou
+                  - needsYouCount
+                  - techs
+                  - totals
+                  - settleUpOn
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
@@ -9918,6 +10725,13 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                             - type: "null"
                           description: UTC. Earliest start of the tech's jobs that day, after the job's start
+                        jobsThatDay:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description:
+                            Jobs the tech holds or closed in this business on the job's day, in its time zone, this
+                            job too when they hold it. Canceled jobs don't count
                         clashes:
                           type: array
                           items:
@@ -9947,6 +10761,7 @@ paths:
                         - overlapMinutes
                         - freeFrom
                         - freeUntil
+                        - jobsThatDay
                         - clashes
                       additionalProperties: false
                   job:
@@ -13850,6 +14665,119 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business or has no offer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/my-offers:
+    get:
+      operationId: listMyOffers
+      summary:
+        Your own open offers, newest sent first, across every business where you can accept jobs.
+        Same fields as getOffer
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  offers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        jobId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        jobType:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            icon:
+                              type: string
+                          required:
+                            - name
+                            - icon
+                          additionalProperties: false
+                        urgent:
+                          type: boolean
+                        scheduledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: UTC; null = now
+                        sentAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        state:
+                          type: string
+                          enum:
+                            - open
+                            - declined
+                            - accepted
+                            - taken
+                            - canceled
+                            - handed_back
+                        area:
+                          description: The job's city, else ZIP; null when the address was typed, not picked
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - jobId
+                        - businessId
+                        - jobType
+                        - urgent
+                        - scheduledAt
+                        - sentAt
+                        - state
+                        - area
+                      additionalProperties: false
+                required:
+                  - offers
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
               schema:

@@ -24,6 +24,7 @@ const answer: FreeTechs = {
       overlapMinutes: 30,
       freeFrom: null,
       freeUntil: null,
+      jobsThatDay: 0,
       clashes: [{ jobId: BUSY_JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60 }],
     },
   ],

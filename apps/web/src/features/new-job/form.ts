@@ -1,8 +1,10 @@
 // The New job drawer's form as plain data, so its rules are tested without React (F1). The API
 // checks everything again; this only keeps a half-filled job from being sent.
-// Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer. The phone has the same rules in
-// apps/mobile/src/features/new-job/form.ts with a bigger draft (apt note, urgent, kept tech).
+// Specs: agent-os/specs/2026-12-18-0900-web-new-job-drawer and 2026-12-22-1300-web-new-job-fields
+// (apt note, urgent, lead source, notes). The phone has the same rules in
+// apps/mobile/src/features/new-job/form.ts with a bigger draft (picked and kept techs).
 import {
+  addressWithNote,
   type CallInput,
   type CustomerLookup,
   type createJob,
@@ -11,6 +13,8 @@ import {
   formatDate,
   type JobType,
   jobLengthMinutesSchema,
+  type LeadSource,
+  leadSources,
   toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -32,6 +36,8 @@ export interface NewJobDraft {
   /** Optional; saved on the customer for the receipt and the review request. */
   email: string;
   address: string;
+  /** Apt, gate or parking; sent after the address, in the same field. */
+  aptNote: string;
   jobTypeId: string | null;
   /** Minutes picked under Length; null = the job type's length (B272). */
   durationMinutes: number | null;
@@ -42,6 +48,11 @@ export interface NewJobDraft {
   when: "now" | "scheduled";
   /** The picked time in UTC; null until one is picked. */
   scheduledAt: string | null;
+  urgent: boolean;
+  /** Where the customer found the business; null = not set. */
+  leadSource: LeadSource | null;
+  /** For the tech. */
+  notes: string;
   /** The suggestion the address came from (B207); sent only while the address is unchanged. */
   picked: { placeId: string; address: string } | null;
   who: Who;
@@ -52,25 +63,42 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown) => value === null || isText(value);
 
+/** Fields added after the first drafts (B272, B366): a draft saved before them reads as these. */
+const laterFields = {
+  durationMinutes: null,
+  aptNote: "",
+  urgent: false,
+  leadSource: null,
+  notes: "",
+} satisfies Partial<NewJobDraft>;
+
 /** A draft read back from the tab, or null when it no longer has the draft's shape. */
 export function asDraft(value: unknown): NewJobDraft | null {
   if (!isRecord(value)) return null;
-  const { customFields, picked } = value;
-  // A draft saved before Length (B272) has no field: it reads as the job type's length.
-  const durationMinutes = value.durationMinutes ?? null;
+  const draft: Record<string, unknown> = { ...laterFields, ...value };
+  const { customFields, picked, durationMinutes, leadSource } = draft;
   const ok =
-    [value.id, value.phone, value.customerName, value.email, value.address, value.price].every(
-      isText,
-    ) &&
-    isTextOrNull(value.jobTypeId) &&
-    isTextOrNull(value.scheduledAt) &&
+    [
+      draft.id,
+      draft.phone,
+      draft.customerName,
+      draft.email,
+      draft.address,
+      draft.aptNote,
+      draft.price,
+      draft.notes,
+    ].every(isText) &&
+    isTextOrNull(draft.jobTypeId) &&
+    isTextOrNull(draft.scheduledAt) &&
+    typeof draft.urgent === "boolean" &&
+    (leadSource === null || leadSources.includes(leadSource as LeadSource)) &&
     (durationMinutes === null || typeof durationMinutes === "number") &&
-    (value.when === "now" || value.when === "scheduled") &&
-    whoChoices.includes(value.who as Who) &&
+    (draft.when === "now" || draft.when === "scheduled") &&
+    whoChoices.includes(draft.who as Who) &&
     isRecord(customFields) &&
     Object.values(customFields).every((one) => isText(one) || typeof one === "boolean") &&
     (picked === null || (isRecord(picked) && isText(picked.placeId) && isText(picked.address)));
-  return ok ? ({ ...value, durationMinutes } as unknown as NewJobDraft) : null;
+  return ok ? (draft as unknown as NewJobDraft) : null;
 }
 
 /** Field path (as in the request body) to the words shown under it. */
@@ -92,13 +120,13 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   email: "",
   address: "",
   jobTypeId: null,
-  durationMinutes: null,
   customFields: {},
   price: "",
   when: "now",
   scheduledAt: null,
   picked: null,
   who: "free",
+  ...laterFields,
 });
 
 const blank = (value: string | boolean | undefined) =>
@@ -317,11 +345,14 @@ export function toCreateBody(
     phone: lookupPhone(draft.phone) ?? draft.phone,
     customerName: optional(draft.customerName),
     customerEmail: optional(draft.email),
-    address,
+    address: addressWithNote(address, draft.aptNote),
     jobTypeId: options.jobType.id,
     // "Now" sends no time, even if one was picked before.
     scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: priceCents(draft.price) ?? undefined,
+    urgent: draft.urgent,
+    leadSource: draft.leadSource ?? undefined,
+    notes: optional(draft.notes),
     customFields: customFieldValues(draft, options.jobType),
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),

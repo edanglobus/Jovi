@@ -73,6 +73,7 @@ const tech = (parts: Partial<FreeTech> = {}): FreeTech => ({
   overlapMinutes: 0,
   freeFrom: null,
   freeUntil: null,
+  jobsThatDay: 0,
   clashes: [],
   ...parts,
 });

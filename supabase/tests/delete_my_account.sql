@@ -7,8 +7,10 @@
 -- Answers (snake_case, the repo maps them):
 --   my_account_deletion() -> {can_delete, businesses: [{business_id, name, closes,
 --                             balances: [{tech_id, tech_name, balance_cents}], started_jobs}]}
---   delete_my_account()   -> {outcome: 'deleted', deleted_at, closed_business_ids}
+--   delete_my_account(code_ok) -> {outcome: 'deleted', deleted_at, closed_business_ids}
 --                            | {outcome: 'open_balance'} | {outcome: 'started_job'}
+--                            | {outcome: 'code_invalid'} (B391: code_ok is not true, a live person)
+-- B391 (spec 2026-12-22-1804-delete-account-code): the API says if the emailed code was right.
 -- Stand ins (the spec says "Dani" for several techs whose facts clash): Mike is the tech owed $85
 -- and the tech "in no other business"; Hal holds a job on the way; Ida holds an arrived job; Erin
 -- was erased in Bright Home before; Nora is in no business; Kim is a Key Pro tech owed $50; Leo
@@ -18,7 +20,7 @@
 -- sessions, filters, settings and her Lock Co membership were never cleaned.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(40);
 
 -- Ids end in 000323xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles 0003xx,
 -- customers and job types 0004xx, memberships 0005xx, sessions 0006xx, ledger 0007xx.
@@ -249,7 +251,7 @@ create function pg_temp.read(person uuid) returns jsonb language sql as $$
   select pg_temp.call(person, 'select identity.my_account_deletion()')
 $$;
 create function pg_temp.delete(person uuid) returns jsonb language sql as $$
-  select pg_temp.call(person, 'select identity.delete_my_account()')
+  select pg_temp.call(person, 'select identity.delete_my_account(true)')
 $$;
 -- One business of a read answer, by id.
 create function pg_temp.shows(answer jsonb, business uuid) returns jsonb language sql as $$
@@ -331,6 +333,9 @@ $$;
 
 -- Reads and refusals, before anyone settles.
 select pg_temp.keep('before', null);
+-- Nothing blocks Nora: only the code answer refuses her (B391).
+select pg_temp.keep('nora_false', pg_temp.call(pg_temp.nora(), 'select identity.delete_my_account(false)'));
+select pg_temp.keep('nora_null', pg_temp.call(pg_temp.nora(), 'select identity.delete_my_account(null)'));
 select pg_temp.keep('hal_read', pg_temp.read(pg_temp.hal()));
 select pg_temp.keep('ida_delete', pg_temp.delete(pg_temp.ida()));
 -- Hal's and Ida's started jobs end (canceled), else every Avi delete below is started_job.
@@ -643,8 +648,8 @@ select results_eq(
 );
 
 select results_eq(
-  $$select pg_temp.runners('identity.delete_my_account()'), pg_temp.runners('identity.my_account_deletion()'),
-           pg_temp.runners('identity.erase_member_data(uuid,uuid,timestamptz)'),
+  $$select pg_temp.runners('identity.delete_my_account(boolean)'), pg_temp.runners('identity.my_account_deletion()'),
+           pg_temp.runners('identity.erase_member_data(uuid,uuid,timestamptz,timestamptz)'),
            pg_temp.runners('identity.account_deletion(uuid)')$$,
   $$values (array['jovi_api'], array['jovi_api'], '{}'::text[], '{}'::text[])$$,
   'Given the definer, when anon, authenticated or service_role run identity.delete_my_account or identity.erase_member_data, then they are refused'
@@ -730,6 +735,21 @@ select results_eq(
      where i.token_hash in (sha256('uma-323-used'), sha256('uma-323-kp'))$$,
   $$values ('t t t, t t t')$$,
   'Given Uma''s phone was already cleared by an erase (B232) and Key Pro invited her phone, when she deletes her account, then the invite she used and the Key Pro invite keep no name and no phone and none is still open'
+);
+
+-- The emailed code (B391)
+
+select results_eq(
+  $$select f.answer, f.world = b.world, n.answer, n.world = b.world
+      from pg_temp.kept('before') b, pg_temp.kept('nora_false') f, pg_temp.kept('nora_null') n$$,
+  $$values ('{"outcome": "code_invalid"}'::jsonb, true, '{"outcome": "code_invalid"}'::jsonb, true)$$,
+  'Given delete_my_account(code_ok), when it runs with false or null for a live person, then it answers code_invalid and writes nothing'
+);
+
+select results_eq(
+  $$select pg_temp.runners('identity.delete_my_account(boolean)'), pg_temp.runners('identity.delete_my_account()')$$,
+  $$values (array['jovi_api'], '{}'::text[])$$,
+  'Given the functions, when anon, authenticated or service_role run delete_my_account(code_ok), or jovi_api runs delete_my_account() with no argument, then they are refused'
 );
 
 select * from finish();

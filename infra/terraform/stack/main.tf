@@ -98,10 +98,22 @@ module "api" {
 module "backup" {
   source = "../modules/backup"
 
-  project_id          = var.project_id
-  job_region          = var.region
-  database_url_secret = module.secrets.ids["database-url-direct"]
-  lock_retention      = var.backup.lock_retention
-  backup_image        = var.backup.image
+  project_id     = var.project_id
+  job_region     = var.region
+  lock_retention = var.backup.lock_retention
+  backup_image   = var.backup.image
+  database = {
+    host            = module.supabase.session_pooler_host
+    user            = "postgres.${module.supabase.project_ref}"
+    password_secret = module.supabase.db_password_secret
+  }
+  supabase_url               = module.supabase.api_url
+  supabase_secret_key_secret = module.secrets.ids["supabase-secret-key"]
+  code_repository            = var.backup.code_repository
+  database_schedule          = var.backup.database_schedule
+  deployer_email             = module.api.deployer_email
+  # The restore test runs in GitHub on dev data only. Prod backups are tested inside prod: the
+  # daily job restores its own.
+  reader_principal    = var.environment == "dev" ? "principalSet://iam.googleapis.com/${var.github_wif_pool}/attribute.env_ref/dev:refs/heads/${var.branch}" : ""
   deletion_protection = var.environment == "prod"
 }

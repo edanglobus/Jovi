@@ -2,7 +2,8 @@
 // Run by `pnpm test:restore` (not part of `pnpm verify`, like `test:db`). Needs psql, pg_dump and
 // a Postgres superuser reachable with the usual PG* variables. Never skipped: no Postgres fails.
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
-// agent-os/specs/2026-12-22-1601-restore-reerase-people
+// agent-os/specs/2026-12-22-1601-restore-reerase-people,
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -108,13 +109,18 @@ const bobLocks = "00000000-0000-0000-0000-00000001830b";
 const eli = "00000000-0000-0000-0000-0000000183f3";
 const gina = "00000000-0000-0000-0000-0000000183f4";
 // Ray was erased by Key Pro and Una deleted her account before the dump (seed). Dan (Bob Locks)
-// is erased and Zoe deletes her account on the source after the dump.
+// is erased, and Zoe and Wes delete their accounts on the source after the dump; Wes was the only
+// owner of Wes Keys, so it closes. Old Locks closed before the dump.
 const ray = "00000000-0000-0000-0000-0000000183a2";
 const una = "00000000-0000-0000-0000-0000000183a3";
 const dan = "00000000-0000-0000-0000-0000000183b1";
 const zoe = "00000000-0000-0000-0000-0000000183b2";
+const wes = "00000000-0000-0000-0000-0000000183b3";
+const wesKeys = "00000000-0000-0000-0000-00000001830c";
+const oldLocks = "00000000-0000-0000-0000-00000001830d";
 // Personal values of the people erased after the dump; none may reach a log.
-const peopleValues = /5550018311|5550018312|Zoe Zed|zoe\.b357|zoe-b357@example\.com|\bDan\b/;
+const peopleValues =
+  /5550018311|5550018312|5550018313|Wes Wye|Zoe Zed|zoe\.b357|zoe-b357@example\.com|\bDan\b/;
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const utcTime = "\\d{4}-\\d{2}-\\d{2}[ T][0-9:.]+(\\+00(:00)?|Z)?";
 // Gina's personal values in the seed; none may reach a log after her erase.
@@ -139,7 +145,7 @@ let erasedOnSource = false;
 
 /**
  * After the dump, once: the owner of Key Pro erases Gina, the owner of Bob Locks erases Dan, and
- * Zoe deletes her account, on the source, the way the API calls them.
+ * Zoe and Wes delete their accounts, on the source, the way the API calls them.
  */
 function eraseOnSourceOnce() {
   dump();
@@ -155,14 +161,16 @@ function eraseOnSourceOnce() {
      commit;`,
   );
   assert.match(member, /erased/);
-  const account = psql(
-    source,
-    `begin;
-     select set_config('request.jwt.claims', '{"sub":"${zoe}","role":"authenticated"}', true);
-     select identity.delete_my_account() ->> 'outcome';
-     commit;`,
-  );
-  assert.match(account, /deleted/);
+  for (const person of [zoe, wes]) {
+    const account = psql(
+      source,
+      `begin;
+       select set_config('request.jwt.claims', '{"sub":"${person}","role":"authenticated"}', true);
+       select identity.delete_my_account(true) ->> 'outcome';
+       commit;`,
+    );
+    assert.match(account, /deleted/);
+  }
   erasedOnSource = true;
 }
 
@@ -270,9 +278,12 @@ describe("restore end to end", () => {
     const { db: copy, out: restoreOut } = restoreWithLog("newer_lists", newer);
     const { code, out } = check(copy, newer);
 
-    assert.match(restoreOut, /^re-erase: 3 erased again$/m);
-    // The check reads it: only a replay that erased someone may leave fewer rows.
-    assert.equal(readFileSync(join(newer, "re_erase_count"), "utf8"), "3\n");
+    assert.match(restoreOut, /^re-erase: 5 erased again$/m);
+    // The check reads it: only a replay of a person or a business may leave fewer rows (B398).
+    assert.equal(
+      readFileSync(join(newer, "re_erase_count"), "utf8"),
+      "customers=1 members=1 accounts=2 businesses=1\n",
+    );
     assert.equal(
       psql(
         copy,
@@ -291,8 +302,12 @@ describe("restore end to end", () => {
       ),
       "true|0|0|0\ntrue|0|0|0",
     );
+    // B386: closed at the time it closed on the source.
+    const closedAt = `select deleted_at from identity.businesses where id = '${wesKeys}'`;
+    assert.notEqual(psql(copy, closedAt), "");
+    assert.equal(psql(copy, closedAt), psql(source, closedAt));
     assert.equal(code, 0, out);
-    assert.match(out, /^ok erased: 2 customers, 2 members, 2 accounts$/m);
+    assert.match(out, /^ok erased: 2 customers, 3 members, 3 accounts, 2 businesses$/m);
     assert.doesNotMatch(`${restoreOut}${out}`, ginaValues);
     assert.doesNotMatch(`${restoreOut}${out}`, peopleValues);
   });
@@ -318,7 +333,10 @@ describe("restore end to end", () => {
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /^re-erase: 3 erased again$/m);
     // restore-check.mjs reads it next to manifest.json.
-    assert.equal(readFileSync(join(manual, "re_erase_count"), "utf8"), "3\n");
+    assert.equal(
+      readFileSync(join(manual, "re_erase_count"), "utf8"),
+      "customers=1 members=1 accounts=1 businesses=0\n",
+    );
     assert.equal(
       psql(
         copy,
@@ -341,7 +359,7 @@ describe("restore end to end", () => {
     );
   });
 
-  it("Given `erased.sh export <dir>`, when it reads the source, then its session is read-only and it writes erased_customers.csv, erased_members.csv and deleted_accounts.csv holding only ids and times", () => {
+  it("Given `erased.sh export <dir>`, when it reads the source, then its session is read-only and it writes erased_customers.csv, erased_members.csv, deleted_accounts.csv and closed_businesses.csv holding only ids and times", () => {
     // A psql shim that logs the session options each call gets, then runs the real psql.
     const realPsql = run("bash", ["-c", "command -v psql"]).out.trim();
     const shimBin = join(work, "shim-bin");
@@ -375,6 +393,7 @@ describe("restore end to end", () => {
         `${keyPro},${ray},`,
       ],
       ["deleted_accounts.csv", "user_id,deleted_at", `^${uuid},${utcTime}$`, `${una},`],
+      ["closed_businesses.csv", "business_id,closed_at", `^${uuid},${utcTime}$`, `${oldLocks},`],
     ];
     for (const [name, header, shape, seeded] of files) {
       const path = join(dir, name);

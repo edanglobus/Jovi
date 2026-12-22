@@ -1,8 +1,17 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
-// agent-os/specs/2026-12-22-1601-restore-reerase-people
+// agent-os/specs/2026-12-22-1601-restore-reerase-people,
+// agent-os/specs/2026-12-22-1806-restore-closed-businesses
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -46,6 +55,8 @@ function restored(over = {}) {
     // Listed member erases and deleted accounts in the copy (B357), counts only too.
     erased_members: [],
     deleted_accounts: [],
+    // Listed closed businesses in the copy (B386).
+    closed_businesses: [],
     ...over,
   };
 }
@@ -74,7 +85,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
-      "ok erased: 0 customers, 0 members, 0 accounts",
+      "ok erased: 0 customers, 0 members, 0 accounts, 0 businesses",
     ]);
   });
 
@@ -173,7 +184,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
-      "ok erased: 0 customers, 0 members, 0 accounts",
+      "ok erased: 0 customers, 0 members, 0 accounts, 0 businesses",
     ]);
     assert.doesNotMatch(out, /skip/i);
   });
@@ -240,7 +251,6 @@ describe("restore check", () => {
     assert.doesNotMatch(argv, /hunter2pw|db\.example\.com|postgresql:/);
     const code = readFileSync(new URL("./restore-check.mjs", import.meta.url), "utf8");
     assert.match(code, /import \{[^}]*\bpgEnv\b[^}]*\} from "\.\/db-smoke\.mjs"/);
-    assert.match(code, /import \{[^}]*\bcreatedSchemas\b[^}]*\} from "\.\/db-smoke\.mjs"/);
   });
 
   it("Given a database password shorter than 8 characters, when a read error is printed, then ordinary words are not blanked out", async () => {
@@ -343,13 +353,18 @@ describe("restore check: erased customers", () => {
     assert.doesNotMatch(lines[0], /["'@]/);
   });
 
-  it("Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the three counts, zeros included", async () => {
+  it("Given a copy where every listed customer, member and account is clean, when the check runs, then it prints one ok line for erased with the four counts, zeros included", async () => {
     const three = ["01", "02", "03"].map((n) => listed(`00000000-0000-0000-0000-0000000230${n}`));
     const two = ["11", "12"].map((n) => listedMember(`00000000-0000-0000-0000-0000003570${n}`));
     const one = [listedAccount("00000000-0000-0000-0000-000035700021")];
 
     const some = await check({
-      copy: restored({ erased: three, erased_members: two, deleted_accounts: one }),
+      copy: restored({
+        erased: three,
+        erased_members: two,
+        deleted_accounts: one,
+        closed_businesses: [{ business_id: bizA, still_open: false }],
+      }),
     });
     const none = await check({
       copy: restored({ erased: [], erased_members: [], deleted_accounts: [] }),
@@ -358,12 +373,12 @@ describe("restore check: erased customers", () => {
     assert.equal(some.code, 0, some.out);
     assert.deepEqual(
       some.out.split("\n").filter((line) => /erased/.test(line)),
-      ["ok erased: 3 customers, 2 members, 1 accounts"],
+      ["ok erased: 3 customers, 2 members, 1 accounts, 1 businesses"],
     );
     assert.equal(none.code, 0, none.out);
     assert.deepEqual(
       none.out.split("\n").filter((line) => /erased/.test(line)),
-      ["ok erased: 0 customers, 0 members, 0 accounts"],
+      ["ok erased: 0 customers, 0 members, 0 accounts, 0 businesses"],
     );
   });
 
@@ -481,23 +496,120 @@ describe("restore check: erased customers", () => {
     }
   });
 
-  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from restore.sh sits next to the manifest, then the check reads it; with none, the count is 0", async () => {
+  it("Given `restore-check.mjs check <manifest>`, when a re_erase_count file from erased.sh sits next to the manifest, then it counts members and accounts, never customers or businesses", async () => {
     const { reErasedNextTo } = await restoreCheck();
     const dir = mkdtempSync(join(tmpdir(), "restore-check-"));
     try {
       const manifestPath = join(dir, "manifest.json");
       assert.equal(reErasedNextTo(manifestPath), 0);
-      writeFileSync(join(dir, "re_erase_count"), "3\n");
-      assert.equal(reErasedNextTo(manifestPath), 3);
-      writeFileSync(join(dir, "re_erase_count"), "three\n");
-      assert.equal(reErasedNextTo(manifestPath), 0);
+      for (const [text, people] of [
+        ["customers=9 members=1 accounts=2 businesses=3\n", 3],
+        ["customers=0 members=0 accounts=0 businesses=1\n", 0],
+        ["customers=3 members=0 accounts=0 businesses=0\n", 0],
+      ]) {
+        writeFileSync(join(dir, "re_erase_count"), text);
+        assert.equal(reErasedNextTo(manifestPath), people, text);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  /** Checks a copy that lost one login, with this text in re_erase_count (null: no file). */
+  async function checkFewerLogins(countFile) {
+    const { reErasedNextTo } = await restoreCheck();
+    const dir = mkdtempSync(join(tmpdir(), "restore-check-"));
+    try {
+      if (countFile !== null) writeFileSync(join(dir, "re_erase_count"), countFile);
+      const tables = { ...manifest().tables, "identity.user_logins": 3 };
+      return await check({
+        man: manifest({ tables }),
+        copy: restored({ tables: { ...tables, "identity.user_logins": 2 } }),
+        reErased: reErasedNextTo(join(dir, "manifest.json")),
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const fewerLogins = /^fail row counts\b.*identity\.user_logins manifest 3, restored 2/m;
+
+  it("Given a replay that erased only customers or closed only businesses, when the row count check runs, then a table with fewer rows than the manifest fails", async () => {
+    for (const counts of [
+      "customers=2 members=0 accounts=0 businesses=0\n",
+      "customers=0 members=0 accounts=0 businesses=2\n",
+    ]) {
+      const { code, out } = await checkFewerLogins(counts);
+      assert.equal(code, 1, counts);
+      assert.match(out, fewerLogins);
+    }
+  });
+
+  it("Given a replay that erased a member or an account, when the row count check runs, then the tables a replay deletes from may hold fewer rows", async () => {
+    for (const counts of [
+      "customers=0 members=1 accounts=0 businesses=0\n",
+      "customers=0 members=0 accounts=1 businesses=0\n",
+    ]) {
+      const { code, out } = await checkFewerLogins(counts);
+      assert.equal(code, 0, out);
+    }
+  });
+
+  it("Given a re_erase_count file that is missing or not in the four counts form, when the check reads it, then no table may hold fewer rows", async () => {
+    for (const counts of [null, "3\n", "customers=1 members=x accounts=1 businesses=1\n"]) {
+      const { code, out } = await checkFewerLogins(counts);
+      assert.equal(code, 1, String(counts));
+      assert.match(out, fewerLogins);
+    }
+  });
+});
+
+describe("restore check: closed businesses", () => {
+  it("Given a copy where a listed business is still open, when the check runs, then the erased check fails and names only its id", async () => {
+    const { code, out } = await check({
+      copy: restored({
+        closed_businesses: [
+          { business_id: bizA, still_open: true },
+          { business_id: bizB, still_open: false },
+        ],
+      }),
+    });
+
+    assert.equal(code, 1);
+    assert.match(out, new RegExp(`^fail erased: business ${bizA} is still open$`, "m"));
+    assert.ok(!out.includes(bizB), "a closed business is named");
+  });
+
+  it("Given a clean copy, when the check runs, then `identity.closed_businesses` may hold more rows than the manifest, never fewer", async () => {
+    const man = manifest({ tables: { "identity.closed_businesses": 1 } });
+
+    const more = await check({
+      man,
+      copy: restored({ tables: { "identity.closed_businesses": 2 } }),
+    });
+    const fewer = await check({
+      man,
+      copy: restored({ tables: { "identity.closed_businesses": 0 } }),
+      reErased: 1,
+    });
+
+    assert.equal(more.code, 0, more.out);
+    assert.match(fewer.out, /^fail row counts\b.*identity\.closed_businesses\b/m);
+  });
 });
 
 describe("restore runbook", () => {
+  it("Given the runbook in `infra/README.md`, when it is read, then it names closed_businesses.csv, says to migrate the copy first, how to keep a reopened business open, and to run the backfill once after the deploy", () => {
+    const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
+
+    const runbook = readme.split(/^## /m).find((part) => part.startsWith("Restore runbook")) ?? "";
+
+    assert.match(runbook, /closed_businesses\.csv/);
+    const migrate = runbook.search(/pending migrations/i);
+    assert.ok(migrate >= 0 && migrate < runbook.search(/erased\.sh apply/), "migrate is not first");
+    assert.match(runbook, /delete from identity\.closed_businesses where business_id/);
+    assert.match(runbook, /select identity\.backfill_closed_businesses\(\)/);
+  });
+
   it("Given the runbook in `infra/README.md`, when it is read, then it says to export the newest lists folder before any restore and to apply it and run the check before switching over", () => {
     const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
 
@@ -510,7 +622,12 @@ describe("restore runbook", () => {
 
     assert.match(runbook, /newest lists folder/i);
     assert.match(runbook, /before any restore/i);
-    for (const file of ["erased_customers.csv", "erased_members.csv", "deleted_accounts.csv"]) {
+    for (const file of [
+      "erased_customers.csv",
+      "erased_members.csv",
+      "deleted_accounts.csv",
+      "closed_businesses.csv",
+    ]) {
       assert.ok(runbook.includes(file), `the runbook does not name ${file}`);
     }
     assert.ok(at(/erased\.sh export/) >= 0, "no `erased.sh export` step");
@@ -663,6 +780,31 @@ describe("restore scripts (fake psql, no database)", () => {
   });
 });
 
+describe("restore scripts: list files", () => {
+  it("Given a dir with only some of the four list files, when `erased.sh apply` runs, then it fails before any psql call and names the missing files; with none it goes on", () => {
+    const tools = fakeTools();
+    const dir = join(tools.dir, "lists");
+    mkdirSync(dir);
+    const apply = () =>
+      runScript("scripts/restore/erased.sh", ["apply", "restored", dir], { tools });
+    try {
+      apply();
+      assert.match(tools.called(), /re_erase_counts/, "no lists: the copy's own are not used");
+      const before = tools.called();
+
+      writeFileSync(join(dir, "erased_customers.csv"), "business_id,customer_id,erased_at\n");
+      writeFileSync(join(dir, "erased_members.csv"), "business_id,user_id,erased_at\n");
+      const { code, out } = apply();
+
+      assert.equal(code, 1, out);
+      assert.match(out, /::error::.*deleted_accounts\.csv closed_businesses\.csv/);
+      assert.equal(tools.called(), before, "psql ran with some lists missing");
+    } finally {
+      tools.done();
+    }
+  });
+});
+
 /** The text of one job (two-space key under `jobs:`), up to the next job. */
 function jobText(workflow, name) {
   const jobs = workflow.slice(workflow.indexOf("\njobs:\n"));
@@ -702,7 +844,7 @@ describe("restore-test workflow", () => {
     assert.doesNotMatch(start, /environment:/);
   });
 
-  it("Given restore-test.yml, when it is read, then the restore job runs only on `develop`, in environment `dev`, one run at a time, with `contents: read`", () => {
+  it("Given restore-test.yml, when it is read, then the restore job runs only on `develop`, in environment `dev`, one run at a time, writing nothing in GitHub", () => {
     const workflow = readWorkflow();
 
     const job = jobText(workflow, "restore");
@@ -713,21 +855,21 @@ describe("restore-test workflow", () => {
     );
     assert.match(job, /environment: dev\n/);
     assert.match(job, /concurrency:\n\s+group: restore-test\n\s+cancel-in-progress: false/);
-    assert.match(job, /permissions:\n\s+contents: read\n/);
-    assert.doesNotMatch(job, /: write\b/);
+    // id-token: the Google login. Nothing in GitHub may be written.
+    assert.match(job, /permissions:\n\s+contents: read\n\s+id-token: write\n/);
+    assert.equal(job.match(/: write\b/g).length, 1);
   });
 
-  it("Given restore-test.yml, when it is read, then DATABASE_URL comes from secrets only in the dump step, is never echoed, and no step uploads an artifact or caches the dump", () => {
+  it("Given restore-test.yml, when it is read, then it restores the newest bucket backup with a read-only identity and never sees the dev url", () => {
     const workflow = readWorkflow();
 
     const steps = stepsOf(jobText(workflow, "restore"));
-    const withSecret = steps.filter((step) => step.includes("secrets.DATABASE_URL"));
+    const login = steps.find((step) => step.includes("google-github-actions/auth@"));
 
-    assert.equal(workflow.match(/secrets\.DATABASE_URL/g)?.length, 1);
-    assert.equal(withSecret.length, 1);
-    assert.match(withSecret[0], /scripts\/restore\/dump\.sh/);
-    assert.match(workflow, /::add-mask::/);
-    assert.doesNotMatch(workflow, /echo[^\n]*\$\{?DATABASE_URL/);
+    assert.match(login, /service_account: backup-reader@/);
+    assert.match(login, /create_credentials_file: false/);
+    assert.ok(steps.some((step) => step.includes("scripts/backup/fetch.mjs")));
+    assert.doesNotMatch(workflow, /DATABASE_URL/);
     assert.doesNotMatch(workflow, /^\s*set -[a-z]*x/m);
     assert.doesNotMatch(workflow, /actions\/upload-artifact|actions\/cache/);
     const cleanup = steps.find((step) => /rm -rf/.test(step));
@@ -735,18 +877,18 @@ describe("restore-test workflow", () => {
     assert.match(cleanup, /if: always\(\)/);
   });
 
-  it("Given restore-test.yml, when it is read, then the temporary Postgres is a service container whose major version matches the source, checked before the dump", () => {
+  it("Given restore-test.yml, when it is read, then the temporary Postgres is a service container whose major version matches the tools, checked before the restore", () => {
     const workflow = readWorkflow();
 
     const job = jobText(workflow, "restore");
     const steps = stepsOf(job);
     const major = job.match(/services:\n\s+postgres:\n\s+image: postgres:(\d+)/)?.[1];
-    const dumpAt = steps.findIndex((step) => step.includes("scripts/restore/dump.sh"));
+    const restoreAt = steps.findIndex((step) => step.includes("scripts/restore/restore.sh"));
     const checkAt = steps.findIndex((step) => step.includes("server_version"));
 
     assert.ok(major, "no postgres:<major> service container");
-    assert.ok(checkAt >= 0, "no step reads the source server_version");
-    assert.ok(checkAt < dumpAt, "the version check runs after the dump");
+    assert.ok(checkAt >= 0, "no step reads the server_version");
+    assert.ok(checkAt < restoreAt, "the version check runs after the restore");
     assert.match(steps[checkAt], new RegExp(`\\b${major}\\b|PG_MAJOR`));
     assert.match(steps[checkAt], /pg_dump --version/);
   });
@@ -780,19 +922,15 @@ describe("restore-test workflow", () => {
 });
 
 describe("restore permissions", () => {
-  it("Given the restore job, when it touches dev, then it only reads (dump and manifest); it never writes to dev", () => {
+  it("Given a dump of a source, when it is made, then every transaction only reads; the restore job never touches dev at all", () => {
     const dumpPath = new URL("./restore/dump.sh", import.meta.url);
     assert.ok(existsSync(dumpPath), "scripts/restore/dump.sh is missing");
     const dump = readFileSync(dumpPath, "utf8");
-    const steps = stepsOf(jobText(readWorkflow(), "restore"));
-
-    const devSteps = steps.filter((step) => /DATABASE_URL/.test(step));
-
-    // Every session on the source is read-only, so a stray write fails instead of landing.
-    assert.match(dump, /default_transaction_read_only=on/);
-    for (const step of devSteps) {
-      assert.doesNotMatch(step, /db push|restore\.sh|psql[^\n]*-c|supabase /);
-    }
+    // Every transaction on the source is read-only, so a stray write fails instead of landing.
+    assert.match(dump, /read_only="begin isolation level repeatable read read only"/);
+    const check = readFileSync(new URL("./restore-check.mjs", import.meta.url), "utf8");
+    assert.match(check, /"begin isolation level repeatable read read only"/);
+    assert.doesNotMatch(readWorkflow(), /DATABASE_URL|dump\.sh/);
   });
 
   it("Given a branch other than `develop`, when the restore job is started by hand, then it does not run and gets no `dev` secret", () => {

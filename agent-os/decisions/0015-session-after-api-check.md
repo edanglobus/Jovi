@@ -1,6 +1,6 @@
 # 0015 How the API makes a Supabase session, and who owns the SMS code
 
-Status: accepted (third secret key use, B173 Storage writer, approved by Edan on #515, 2026-12-20; fourth use, B318 `LogoReader`, approved by Edan on #574, 2026-12-21); point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
+Status: accepted (third secret key use, B173 Storage writer, approved by Edan on #515, 2026-12-20; fourth use, B318 `LogoReader`, approved by Edan on #574, 2026-12-21; fifth use, B182 job `backup-files`, reads every bucket but `exports` and `imports` for the nightly copy, outside the API and in its own identity, approved by Edan on 2026-12-22); point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
 Date: 2026-12-14
 
 ## Context
