@@ -1,7 +1,7 @@
+import { Icon } from "@jovi/ui/web";
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { t } from "../../i18n";
 import { drawerKeyDown, FOCUSABLE } from "./drawer";
-import { Icon } from "./Icon";
 import { DRAWER_WIDTH } from "./layout";
 import { text } from "./styles";
 

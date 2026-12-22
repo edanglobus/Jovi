@@ -23,7 +23,7 @@ export function TechBusyDialog({
   onAnyway,
 }: TechBusyProps) {
   return (
-    <Dialog title={dialog.title} onClose={onPickAnother} icon={<Icon name="alert" />}>
+    <Dialog title={dialog.title} onClose={onPickAnother} icon={<Icon name="warning" />}>
       <p style={{ ...text("body"), ...muted, margin: 0 }}>{dialog.body}</p>
       {dialog.freeAt ? (
         <div
