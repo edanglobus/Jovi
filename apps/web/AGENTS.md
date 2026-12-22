@@ -57,6 +57,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
   `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
   with the step's action (else home, never another business); no id: the only such business
+- `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
+  shown to anyone (`gateFor`). The token stays in the hash and the preview's body; the API's page answer
+  adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env
 - `src/features/notifications/` (B303): `NotificationsBell`, the bell in the shell's toolbar
   (top end of the content), opens the panel (`role="dialog"`, Escape or a click outside closes):
   the first page of `listNotifications`; an `export_ready` row reads its export by the row's own

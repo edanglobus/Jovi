@@ -115,7 +115,7 @@ const contactParams = (to: InviteContact) => [
 ];
 
 // Invite emails go out in our name to an address the owner types, so a business can't use us to
-// spam (B477). Per address over all businesses.
+// spam (B477). Per address over all businesses. The cap over all businesses together is B467.
 const EMAIL_WINDOW_MS = 24 * 60 * 60 * 1000;
 const EMAILS_PER_BUSINESS = 20;
 const EMAILS_PER_ADDRESS = 3;

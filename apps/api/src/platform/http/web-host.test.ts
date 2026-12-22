@@ -82,6 +82,37 @@ describe("pages and files", () => {
     expect(await response.text()).toBe(INDEX);
   });
 
+  // B478, spec agent-os/specs/2026-12-22-2345-invite-channels (Join page)
+  it("Given the join page, when a browser opens it, then no referrer leaves it and search engines skip it; other pages stay as they are", async () => {
+    const app = appWith(devEnv);
+
+    const joinPage = await app.request("/join");
+    const jobs = await app.request("/jobs");
+
+    expect(joinPage.status).toBe(200);
+    expect(joinPage.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(joinPage.headers.get("x-robots-tag")).toBe("noindex");
+    expect(jobs.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(jobs.headers.get("x-robots-tag")).toBeNull();
+  });
+
+  it("Given store addresses in the API's config, when /config.json is read, then it holds them; an http one is refused", async () => {
+    const stores = {
+      APP_STORE_URL: "https://apps.apple.com/app/id1",
+      PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=x",
+    };
+
+    const answer = await (await appWith({ ...devEnv, ...stores }).request("/config.json")).json();
+
+    expect(answer).toMatchObject({
+      EXPO_PUBLIC_APP_STORE_URL: stores.APP_STORE_URL,
+      EXPO_PUBLIC_PLAY_STORE_URL: stores.PLAY_STORE_URL,
+    });
+    expect(() => loadConfig({ ...devEnv, APP_STORE_URL: "http://apps.example" })).toThrow(
+      /APP_STORE_URL/,
+    );
+  });
+
   it("HW3. Given a web folder, when GET /jobs (a page of the router), then it answers index.html", async () => {
     const app = appWith(devEnv);
 

@@ -11,6 +11,7 @@
 - [x] Given an open invite for the same email in the business, when a new one is made, then the old link stops
 - [x] Given a phone or email of an active member, when invited, then the answer is 409 `already_member`
 - [x] Given a resend with another channel and address, when it is sent, then the new link works, the old one stops, and the list shows the new channel
+- [x] Given a resend with no channel (an installed app, or Copy link), when it is sent, then it makes a new link and sends nothing, also for an email invite
 - [x] Given 20 invite emails from a business or 3 to one address in a day, when one more is asked, then the answer is 429 and nothing is sent
 - [x] Given an invite with no phone, when a tech joins with it, then they become a tech with its share and their own phone is unchanged
 - [x] Given a tech, or an owner of another business, when they create, list, resend or cancel, then they are refused
@@ -18,10 +19,10 @@
 
 ## Join page
 
-- [ ] Given a live link, when it opens in a browser, then it names the business and the invited person, and Open the app opens `jovi://join` with the same token
-- [ ] Given a used, expired, replaced or canceled link, when it opens, then it says the link no longer works and to ask the owner for a new one
-- [ ] Given the page loads, when requests are made, then the token is in no path, query or referrer
-- [ ] Given no store addresses in config, when the page shows, then there are no store buttons
+- [x] Given a live link, when it opens in a browser, then it names the business and the invited person, and Open the app opens `jovi://join` with the same token
+- [x] Given a used, expired, replaced or canceled link, when it opens, then it says the link no longer works and to ask the owner for a new one
+- [x] Given the page loads, when requests are made, then the token is in no path, query or referrer
+- [x] Given no store addresses in config, when the page shows, then there are no store buttons
 
 ## Web and phone form
 

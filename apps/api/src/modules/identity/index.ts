@@ -117,8 +117,11 @@ export interface IdentityModuleDeps {
   sms: SmsSender;
   /** Sign up and reset codes (B132), and invites (B477). */
   email: CodeEmailSender;
-  /** The public web address: invite links open its join page (B477). It is the API's own (ADR 0021). */
-  webAddress: string;
+  /**
+   * The public web address: invite links open its join page (B477). It is the API's own (ADR 0021).
+   * Null when none is set: links open the app.
+   */
+  webAddress: string | null;
   sessions: LoginSessions;
   /** Not set: the Postgres stores on `db`. */
   emailCodes?: EmailCodeStore | undefined;

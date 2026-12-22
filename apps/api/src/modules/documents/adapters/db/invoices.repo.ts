@@ -1,5 +1,5 @@
-// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000 and
-// 20261223070000), with the Idempotency-Key claimed in the write's own transaction.
+// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
+// 20261223070000 and 20261223201000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -106,7 +106,7 @@ const invoiceRow = z
 
 const dbAnswer = z.union([
   z.object({
-    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "resent"]),
+    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "undone", "resent"]),
     invoice: invoiceRow,
   }),
   z.object({ outcome: z.enum(invoiceRefusals) }),
@@ -222,13 +222,14 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   /**
    * Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller.
    * `emails`: the call emails the customer. Only the first run counts, never a repeat or a refusal.
+   * `readAgainWith`: the read of a repeat, when the write needs more rights than reading.
    */
   const callOnce = async (
     userId: string,
     scope: { businessId: string } & OnceRequest,
     sql: string,
     params: unknown[],
-    { emails = false } = {},
+    { emails = false, readAgainWith = "documents.invoice($1, $2)" } = {},
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
@@ -238,7 +239,7 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
       },
       readAgain: async (query, stored) => {
         const { id } = storedAnswer.parse(stored).invoice;
-        return { invoice: await run(query, "documents.invoice($1, $2)", [scope.businessId, id]) };
+        return { invoice: await run(query, readAgainWith, [scope.businessId, id]) };
       },
     });
     return done.ok ? ok(done.value.value.invoice) : done;
@@ -282,6 +283,14 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
         invoiceId,
         paymentMethod,
       ]),
+    undoPaid: (userId, { businessId, invoiceId }, once) =>
+      callOnce(
+        userId,
+        { businessId, ...once },
+        "documents.undo_invoice_paid($1, $2)",
+        [businessId, invoiceId],
+        { readAgainWith: "documents.undone_invoice($1, $2)" },
+      ),
     resend: (userId, { businessId, invoiceId }, once) =>
       callOnce(
         userId,
