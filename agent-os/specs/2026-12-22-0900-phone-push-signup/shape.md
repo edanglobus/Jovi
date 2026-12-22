@@ -111,6 +111,10 @@ accepted).
   or after the next person's save, and move the token back until the next save on this phone
 - Accepted risk: a sign out with no network, or slower than 3 s, leaves the token on the server
   until the next log in on this phone
+- Accepted risk: a token read that fails at sign out (Firebase, Apple or Expo can't be reached)
+  sends no remove, so the server keeps the token and the signed-out phone can still get pushes
+  until the next log in on it. B388 makes this smaller: one more read, and delivery stopped on
+  the phone itself
 - Channel names and grouping come from `pushChannels` as B73 left them; needs-edan #634 may
   rename them in `@jovi/shared` only, the phone follows with no change here
 
