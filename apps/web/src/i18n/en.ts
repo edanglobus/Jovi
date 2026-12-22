@@ -874,6 +874,13 @@ export const en = {
   "newJob.address": "Address",
   "newJob.address.lastUsed": "Last used address",
   "newJob.address.suggestions": "Address suggestions",
+  // The phone's words (B366); the lead source names are jobs.detail.source.*.
+  "newJob.aptNote": "Apt, gate, parking",
+  "newJob.aptNote.placeholder": "Apt 4B · buzz 4B · street parking",
+  "newJob.urgent": "Urgent",
+  "newJob.urgent.hint": "Techs see a red Urgent tag",
+  "newJob.leadSource": "Where did they find you?",
+  "newJob.notes": "Notes for the tech",
   "newJob.found": "Found: {name} · {jobs}",
   "newJob.found.noName": "Known customer",
   "newJob.found.jobs": { one: "{count} job", other: "{count} jobs" },
