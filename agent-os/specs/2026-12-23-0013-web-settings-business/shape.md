@@ -11,17 +11,17 @@ Cancel. The "Business details" button and drawer go away. The business is the fi
 
 All details come from one `getBusinessDetails`. "Details" below is `updateBusinessDetails` with only that field.
 
-| Row            | Shows                                                                                   | Saved by                                                       | Needs             |
-| -------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------- |
+| Row            | Shows                                                                                   | Saved by                                                             | Needs             |
+| -------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------- |
 | Logo           | The logo, file name and size; else initials, "Your initials, until you add a logo"      | `startBusinessLogo`, PUT, `finishBusinessLogo`; `removeBusinessLogo` | `business.manage` |
-| Name           | The name                                                                                | Details `name`                                                 | `business.manage` |
-| Phone          | "(214) 555-0142"                                                                        | Details `phone`; blank sends null                              | `business.manage` |
-| Address        | One line (`addressLine`)                                                                | Details `address`, always whole                                | `business.manage` |
-| Google reviews | The place's name; under it the address and "The review email opens this page"           | Details `googlePlace`; search by `suggestBusinessPlaces`       | `business.manage` |
-| Tech share     | "35% of each job, after parts"; under it who has a set share                            | `setBusinessSplit`; read by `getBusinessSplit`, `listMembers`  | see Permissions   |
-| Settle-up day  | "Friday"; under it "This week closes Fri, Dec 25"                                       | Details `settleUpWeekday`                                      | `business.manage` |
-| Team           | "3 techs, 1 invite waiting"; Open Team goes to `/team`                                  | nothing; read by `listMembers`, `listInvites`                  | `team.manage`     |
-| Time zone      | "Central Time, Chicago" (the zone's own city); under it "Sets the day a job belongs to" | Details `timeZone`                                             | `business.manage` |
+| Name           | The name                                                                                | Details `name`                                                       | `business.manage` |
+| Phone          | "(214) 555-0142"                                                                        | Details `phone`; blank sends null                                    | `business.manage` |
+| Address        | One line (`addressLine`)                                                                | Details `address`, always whole                                      | `business.manage` |
+| Google reviews | The place's name; under it the address and "The review email opens this page"           | Details `googlePlace`; search by `suggestBusinessPlaces`             | `business.manage` |
+| Tech share     | "35% of each job, after parts"; under it who has a set share                            | `setBusinessSplit`; read by `getBusinessSplit`, `listMembers`        | see Permissions   |
+| Settle-up day  | "Friday"; under it "This week closes Fri, Dec 25"                                       | Details `settleUpWeekday`                                            | `business.manage` |
+| Team           | "3 techs, 1 invite waiting"; Open Team goes to `/team`                                  | nothing; read by `listMembers`, `listInvites`                        | `team.manage`     |
+| Time zone      | "Central Time, Chicago" (the zone's own city); under it "Sets the day a job belongs to" | Details `timeZone`                                                   | `business.manage` |
 
 Every route exists: no API route, contract or table changes.
 

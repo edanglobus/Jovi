@@ -8,8 +8,8 @@ Spec approved by: Edan on 2026-12-22, derived by autopilot from his approval of 
 - [ ] 2. Red: move the `splitJob` tests to `packages/shared/src/split.test.ts`, add `exampleSplit`
 - [ ] 3. Green: `packages/shared/src/split.ts`, exported; the ledger imports it and exports it on; API tests stay green
 - [ ] 4. Red: page tests from `acceptance.md`. The lines of `settings-page.dom.test.tsx` and
-     `BusinessDetailsDrawer.dom.test.tsx` move to the rows, none is dropped; `session-end.dom.test.tsx` opens Name
-     in place of the drawer
+      `BusinessDetailsDrawer.dom.test.tsx` move to the rows, none is dropped; `session-end.dom.test.tsx` opens Name
+      in place of the drawer
 - [ ] 5. Green: rows and one-open-at-a-time state, name, phone, address, time zone, settle-up day
 - [ ] 6. Green: logo and Google rows from the drawer's pieces; delete `BusinessDetailsDrawer`
 - [ ] 7. Green: tech share with its example, Team row
