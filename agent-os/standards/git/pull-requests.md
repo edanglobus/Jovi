@@ -6,6 +6,8 @@
 - Title = Conventional Commit (it becomes the squash commit on main)
 - `feat` and `fix` PRs link their spec folder: `Spec: agent-os/specs/<folder>`
 - `feat` and `fix` PRs change at least one test file. CI checks both
+- The `phone-bundle` check exports the phone app and fails when it is over 10% bigger than the base.
+  Meant to be? Add a line `Bundle-size: <reason>` to the PR body and re-run the job
 - Fill the template: what, why, how tested, screenshots for UI
 - The AI review workflow (`claude-review.yml`) reviews once, when a PR opens or turns ready.
   Fix its blockers, then add the `ai-review` label for one re-review. Answer nits, don't chase them
