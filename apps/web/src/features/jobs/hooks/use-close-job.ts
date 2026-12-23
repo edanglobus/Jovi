@@ -15,6 +15,7 @@ import {
   closeOf,
   closeShown,
   type FailedStep,
+  forAnotherTech,
   howOf,
   isQuote,
   mayHaveSaved,
@@ -50,11 +51,17 @@ const saidYesTo = (confirmed: DoneClose | null, close: DoneClose | null) =>
 /** What came of a send, on this job: its words follow what is known by then. */
 type Landed = { done: true } | { done: false; jobTitle: string; failed: FailedStep };
 
+/** Whose job it was when the form opened: the split, the money and the parts are theirs. */
+type FormTech = Pick<JobDetail, "techId" | "techName">;
+
 /** The job as last read; no status until it is. */
 const jobNow = (detail: JobDetailView) =>
   detail.state === "ready"
     ? { status: detail.job.status, quote: detail.job.quotedPriceCents }
     : { status: null, quote: null };
+
+const isAnotherTech = (detail: JobDetailView, tech: FormTech | null) =>
+  detail.state === "ready" && tech !== null && detail.job.techId !== tech.techId;
 
 /** Can't be closed any more, or no longer theirs to read: the form opened from a job that was read. */
 const isGone = (detail: JobDetailView, status: JobStatus | null, rights: CloseRights) =>
@@ -87,8 +94,8 @@ function noticeOf(
 }
 
 /** Who is who in the form's words, also while a name is not known. */
-const namesOf = (job: JobListItem | null, business: { name: string } | undefined) => ({
-  techName: (job && techFirstName(job)) ?? t("jobs.money.theTech"),
+const namesOf = (tech: FormTech | null, business: { name: string } | undefined) => ({
+  techName: (tech && techFirstName(tech)) ?? t("jobs.money.theTech"),
   businessName: business?.name ?? t("jobs.close.theBusiness"),
 });
 
@@ -106,6 +113,7 @@ export function useCloseJob(
   };
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState<CloseDraft | null>(null);
+  const [formTech, setFormTech] = useState<FormTech | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [asking, setAsking] = useState(false);
   const [gone, setGone] = useState(false);
@@ -117,6 +125,7 @@ export function useCloseJob(
   const clear = () => {
     setOpen(false);
     setTyped(null);
+    setFormTech(null);
     setFailed(null);
     setAsking(false);
     setGone(false);
@@ -164,7 +173,9 @@ export function useCloseJob(
   useEffect(() => {
     if (splitRefused) void client.invalidateQueries({ queryKey: ["jobs"] });
   }, [splitRefused, client]);
-  const changed = gone || (!sending && (splitRefused || isGone(detail, status, rights)));
+  const anotherTech = isAnotherTech(detail, formTech);
+  const movedOn = splitRefused || anotherTech || isGone(detail, status, rights);
+  const changed = gone || (!sending && movedOn);
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
   function landed(send: CloseSend) {
@@ -242,7 +253,7 @@ export function useCloseJob(
     open: isOpen,
     draft,
     ...looksOf(draft, quote),
-    ...namesOf(job, business),
+    ...namesOf(formTech, business),
     preview,
     photo,
     sending,
@@ -260,12 +271,16 @@ export function useCloseJob(
       }),
     ),
     onOpen: () => {
-      if (status === null) return;
-      setTyped((now) => now ?? START_CLOSE);
+      if (detail.state !== "ready") return;
+      const { techId, techName } = detail.job;
+      setFormTech({ techId, techName });
+      setTyped((now) => (now && anotherTech ? forAnotherTech(now) : (now ?? START_CLOSE)));
+      // The last failure and its Try again were about the last tech's close.
+      if (anotherTech) setFailed(null);
       setLandedHere(null);
       setOpen(true);
     },
-    /** Back or Cancel: what was typed stays for this job. */
+    /** Back or Cancel: what was typed stays for this job, and whose job it was. */
     onBack: () => {
       if (sending) return;
       setOpen(false);

@@ -39,8 +39,7 @@ Edan the same day. Pictures: `design/v4/side-panel/`, Figma 386:5890. Look: Ledg
 Close the job on accepted and on the way shows only with `job.view_all`: Edan said yes on 2026-12-23
 (issue 770, `../2026-12-23-0951-owner-close-early/`).
 
-Buttons still follow the permissions the drawer checks today. Until B321 lands, Close the job is
-not shown.
+Buttons still follow the permissions the drawer checks today.
 
 ## Kept from today's drawer, not all drawn
 

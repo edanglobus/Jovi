@@ -77,6 +77,9 @@ Each line becomes one test with the same words. Olive is the owner, Ann a tech w
 - [x] Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed
 - [x] Given an accepted or on the way job, then Close the job is the last button but not the main one, after Cancel job and Edit job; on arrived it is the main one
 - [x] Given the form is open on an accepted job, when the job is given back, canceled or done, then it says the job changed and the button is off
+- [x] Given the form is open on Dani's job, when it is read as Mike's, also after it was new in between, then it says the job changed, the button is off, and Mike's name is never beside Dani's split
+- [x] Given a form filled for Dani, who has the money, when it opens again on Mike's job, then the amount and the business's parts stay, and the method and Dani's parts are gone
+- [x] Given a form filled for Dani, where the business has the money, when it opens again on Mike's job, then the method stays and the split is asked again
 - [x] Given `jobs.close_tells_customer`, then no app role may run it (pgTAP)
 
 ## Out of scope

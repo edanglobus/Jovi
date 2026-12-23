@@ -74,6 +74,21 @@ export const withQuote = (draft: CloseDraft, quotedPriceCents: number | null): C
   return { ...draft, amount };
 };
 
+/** The form opened again for another tech: what the last one had or paid is not the new one's. */
+export const forAnotherTech = (draft: CloseDraft): CloseDraft => {
+  const { other, paymentMethod, paidTo, paidToByHand } =
+    draft.paidTo === "tech" ? START_CLOSE : draft;
+  return {
+    ...draft,
+    other,
+    paymentMethod,
+    paidTo,
+    paidToByHand,
+    parts: draft.parts.filter((part) => part.paidBy === "business"),
+    part: draft.part?.paidBy === "business" ? draft.part : null,
+  };
+};
+
 type How = "cash" | "card" | "zelle" | "other";
 
 export const howOptions = () =>

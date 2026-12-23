@@ -388,6 +388,76 @@ describe("the amount and the quote", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
+describe("another tech under the form", () => {
+  const MIKE = { techId: "0193b6a0-7c00-7000-8000-0000000000b7", techName: "Mike" };
+  const readAs = async (row: ReturnType<typeof omar>, parts: Parameters<typeof omar>[0]) => {
+    const now = { ...row, ...parts };
+    api.table = () => page([now]);
+    api.answers.getJobDetail = detailsOf([now]);
+    await readAgain();
+  };
+  const toMike = async (row: ReturnType<typeof omar>) => {
+    await readAs(row, MIKE);
+    await press(inPanel("Back to the job"));
+    api.answers.previewJobClose = () => ok(split({ techPercent: 50 }));
+    await startClose();
+    await wait(400);
+  };
+
+  it("Given the form is open on Dani's job, when it is read as Mike's, also after it was new in between, then it says the job changed, the button is off, and Mike's name is never beside Dani's split", async () => {
+    for (const between of [[], [{ status: "new", techId: null, techName: null } as const]]) {
+      const row = await filled();
+      const before = { off: isOff(closeButton()), said: panel() };
+      for (const parts of between) await readAs(row, parts);
+
+      await readAs(row, MIKE);
+      await press(closeButton());
+
+      expect(before.off).toBe(false);
+      expect(before.said).toContain("Dani keeps");
+      expect(panel()).toContain(CHANGED);
+      expect(isOff(closeButton())).toBe(true);
+      expect(panel()).not.toMatch(/Mike (keeps|gives|gets|has it)/);
+      expect(sentTo("closeJob")).toEqual([]);
+    }
+  });
+
+  it("Given a form filled for Dani, who has the money, when it opens again on Mike's job, then the amount and the business's parts stay, and the method and Dani's parts are gone", async () => {
+    const row = await filled();
+    await fill("Customer paid", "150.25");
+    await addPart("Deadbolt", "12.00");
+    await addPart("Safe", "20.00", 1, "tech");
+
+    await toMike(row);
+
+    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(panel()).toContain("Deadbolt");
+    expect(panel()).not.toContain("Safe");
+    expect(panel()).not.toContain("has it");
+    expect(panel()).not.toContain(CHANGED);
+    expect(isOff(closeButton())).toBe(true);
+    await pick("Cash");
+    await wait(400);
+    expect(panel()).toContain("Mike keeps");
+    expect(isOff(closeButton())).toBe(false);
+  });
+
+  it("Given a form filled for Dani, where the business has the money, when it opens again on Mike's job, then the method stays and the split is asked again", async () => {
+    api.answers.previewJobClose = () => ok(split({ paidTo: "business" }));
+    const row = await filled();
+    await pick("Card");
+    await wait(400);
+    const asked = sentTo("previewJobClose").length;
+
+    await toMike(row);
+
+    expect(sentTo("previewJobClose").length).toBe(asked + 1);
+    expect(panel()).toContain("50%");
+    expect(isOff(closeButton())).toBe(false);
+  });
+});
+
 describe("the parts question", () => {
   it("Given the parts question is open, when the job is read as done, then Close anyway is off and the question says why", async () => {
     const row = await filled();
