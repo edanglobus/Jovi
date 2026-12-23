@@ -7,6 +7,7 @@ import { type JobPanelView, useJobPanel } from "../../jobs";
 import { moneySettleHref } from "../../money";
 import { viewAllBusiness } from "../../ui";
 import { teamKey } from "../api";
+import type { BalancesView } from "../team";
 import { type TechFacts, useTechFacts } from "./use-tech-facts";
 
 export type TechJobView = {
@@ -38,6 +39,7 @@ export function useTechJob(
   businessId: string | null,
   techId: string | null,
   actions: readonly string[],
+  balances: BalancesView,
 ): TechJobView {
   const queryClient = useQueryClient();
   const businesses = useBusinesses();
@@ -49,7 +51,7 @@ export function useTechJob(
     setShownPerson(person);
     setOpenJobId(null);
   }
-  const facts = useTechFacts(businessId, techId, actions);
+  const facts = useTechFacts(businessId, techId, actions, balances);
   const today = facts.today?.state === "ready" ? facts.today : null;
   const job = useJobPanel({
     businessId,

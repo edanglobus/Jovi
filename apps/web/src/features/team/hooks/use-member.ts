@@ -35,7 +35,7 @@ import {
   shareChoiceOf,
   withShare,
 } from "../member";
-import { isGone } from "../team";
+import { type BalancesView, isGone } from "../team";
 import { type TechJobView, useTechJob } from "./use-tech-job";
 
 export type OpenJobs =
@@ -116,6 +116,7 @@ export function useMember(
   businessId: string | null,
   members: TeamMember[] | undefined,
   actions: readonly string[],
+  balances: BalancesView,
   onLost: () => void,
 ): MemberView {
   const queryClient = useQueryClient();
@@ -168,7 +169,7 @@ export function useMember(
     setShownBusiness(businessId);
     clear();
   }
-  const techJob = useTechJob(businessId, member?.userId ?? null, actions);
+  const techJob = useTechJob(businessId, member?.userId ?? null, actions, balances);
   const focus = useReturnFocus(openId);
 
   const isOpenNow = (action: Action) =>

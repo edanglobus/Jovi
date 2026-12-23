@@ -703,41 +703,50 @@ function closedDay(closedAt: string, timeZone: string, now: Date) {
   }).format(at);
 }
 
-/** Fewer than 10 jobs ever: the jobs themselves and how many to go, no charts. */
+/** Fewer than 10 jobs ever: the jobs themselves (null before the first) and how many to go, no charts. */
 export function firstJobsCards(first: FirstJobs, timeZone: string, now: Date) {
+  const isNew = first.jobsDone === 0;
   const most = first.jobs.find((job) => job.jobId === first.mostKeptJobId);
   return {
     kept: {
       topic: t("insights.keptSoFar"),
       title: money(first.keptCents),
-      line: t("insights.jobsCharged", {
-        count: first.jobsDone,
-        amount: money(first.chargedCents),
-      }),
+      line: isNew
+        ? t("insights.lineToCome")
+        : t("insights.jobsCharged", {
+            count: first.jobsDone,
+            amount: money(first.chargedCents),
+          }),
     },
-    jobs: {
-      head: head(
-        t("insights.firstJobs"),
-        most ? t("insights.jobKeptMost", { type: most.jobTypeName }) : null,
-      ),
-      rows: first.jobs.map((job): BarListRow => {
-        const day = closedDay(job.closedAt, timeZone, now);
-        return {
-          id: job.jobId,
-          label: job.jobTypeName,
-          line: job.techId
-            ? t("insights.techAndDay", { name: personName(job.techName), day })
-            : day,
-          value: money(job.keptCents),
-        };
-      }),
-    },
+    jobs: isNew
+      ? null
+      : {
+          head: head(
+            t("insights.firstJobs"),
+            most ? t("insights.jobKeptMost", { type: most.jobTypeName }) : null,
+          ),
+          rows: first.jobs.map((job): BarListRow => {
+            const day = closedDay(job.closedAt, timeZone, now);
+            return {
+              id: job.jobId,
+              label: job.jobTypeName,
+              line: job.techId
+                ? t("insights.techAndDay", { name: personName(job.techName), day })
+                : day,
+              value: money(job.keptCents),
+            };
+          }),
+        },
     next: {
       topic: t("insights.comingUp"),
-      title: t("insights.jobsToGo", { count: first.jobsToGo }),
+      title: isNew
+        ? t("insights.allJobsToGo", { count: first.jobsToGo })
+        : t("insights.jobsToGo", { count: first.jobsToGo }),
       done: first.jobsDone,
       of: MIN_JOBS_FOR_CHARTS,
-      body: t("insights.comingUpBody", { count: MIN_JOBS_FOR_CHARTS }),
+      body: isNew
+        ? t("insights.everyJobCounts")
+        : t("insights.comingUpBody", { count: MIN_JOBS_FOR_CHARTS }),
     },
   };
 }

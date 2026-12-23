@@ -19,6 +19,12 @@ export const OPENS = "cursor-pointer [&_:disabled]:pointer-events-auto!";
 
 const OPEN_BUTTON = "data-row-open";
 
+/** How this row opens; undefined when it can't. */
+export const opening = <Row extends object>(
+  rowOpen: DataTableRowOpen<Row> | undefined,
+  row: Row,
+): DataTableRowOpen<Row> | undefined => (rowOpen?.canOpen?.(row) === false ? undefined : rowOpen);
+
 /** Opens the row on a click, unless the click was on a control or in a menu opened from the row. */
 export function openOnClick<Row extends object>(
   rowOpen: DataTableRowOpen<Row> | undefined,

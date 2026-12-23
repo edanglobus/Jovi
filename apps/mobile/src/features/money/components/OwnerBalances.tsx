@@ -9,6 +9,7 @@ import { t } from "../../../i18n";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
 import { balancesTotal } from "../owner-balances";
+import { NoBalances } from "./NoBalances";
 import { SettleConfirm } from "./SettleConfirm";
 
 export function OwnerBalances({
@@ -26,7 +27,9 @@ export function OwnerBalances({
   const router = useRouter();
   const { query, view } = useOwnerBalances(businessId, actions);
   const settle = useSettle({ userId, businessId });
+  const isEmpty = view.state === "empty";
   const total = query.data ? balancesTotal(query.data) : null;
+  const underTotal = isEmpty ? t("money.owner.nothingOpen") : total?.youOwe;
   const settleWith = (techId: string) => {
     const tech = query.data?.find((one) => one.techId === techId);
     if (tech) settle.open(tech);
@@ -34,13 +37,13 @@ export function OwnerBalances({
   return (
     <View style={styles.block}>
       {number === null ? null : <FormNote>{t("money.businessNumber", { number })}</FormNote>}
-      {view.state === "ready" && total ? (
+      {(isEmpty || view.state === "ready") && total ? (
         <Card accessible>
           <Text style={styles.small}>{t("money.owner.owedToYou")}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
             {total.owedToYou}
           </Text>
-          {total.youOwe ? <Text style={styles.small}>{total.youOwe}</Text> : null}
+          {underTotal ? <Text style={styles.small}>{underTotal}</Text> : null}
         </Card>
       ) : (
         <NotReady
@@ -76,12 +79,13 @@ export function OwnerBalances({
           ))}
         </GroupCard>
       ) : null}
+      {isEmpty ? <NoBalances /> : null}
       <SettleConfirm settle={settle} />
     </View>
   );
 }
 
-/** Loading, no tech yet, offline or a failed read with no list; Try again where a read failed. */
+/** Loading, offline or a failed read with no list; Try again where a read failed. */
 function NotReady({ message, onRetry }: { message: string; onRetry: (() => void) | null }) {
   return (
     <Card>
