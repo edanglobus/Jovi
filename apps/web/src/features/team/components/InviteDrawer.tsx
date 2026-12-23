@@ -37,13 +37,14 @@ function CancelDialog({ view }: { view: CancelInviteView }) {
 
 /** The step's buttons, the next one last. */
 function buttonsOf(form: InviteView, cancel: CancelInviteView, onClose: () => void) {
+  const { label, onPress, busy } = form.main;
   if (form.isDone) {
+    // Off while a resend is on its way, or leaving would hide that it failed.
     return {
-      main: { label: t("team.ready.done"), onSelect: onClose },
-      actions: [{ label: t("team.ready.another"), onSelect: form.reset }],
+      main: { label: t("team.ready.done"), onSelect: onClose, disabled: busy },
+      actions: [{ label: t("team.ready.another"), onSelect: form.reset, disabled: busy }],
     };
   }
-  const { label, onPress, busy } = form.main;
   const first: DrawerAction = form.isWaiting
     ? {
         label: t("team.cancelInvite"),

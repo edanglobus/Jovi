@@ -579,6 +579,25 @@ describe("an invite that is ready", () => {
     expect(await copyLink()).toBe(lastLink());
   });
 
+  it("Given a resend is on its way, then Done and Invite another tech are off, so a failure is seen", async () => {
+    await inviteLuis("Email");
+    const off = () =>
+      ["Done", "Invite another tech"].map(
+        (name) =>
+          [...document.querySelectorAll("button")].find((one) => one.textContent === name)
+            ?.disabled,
+      );
+    const release = hold("resendInvite");
+
+    await press(readyWay("Send the email again"));
+    const during = off();
+    await act(async () => release());
+    await calm();
+
+    expect(during).toEqual([true, true]);
+    expect(off()).toEqual([false, false]);
+  });
+
   it("Given Invite another tech, then an empty form shows; given Done, X or Escape, then the panel closes and the link is nowhere on the page or in the cache", async () => {
     await inviteLuis("Text");
     const shownFirst = linkIsNowhere();
