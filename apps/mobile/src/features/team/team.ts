@@ -47,14 +47,13 @@ export interface TeamRead {
   businessName: string | null;
 }
 
-async function readBusinessName(call: Call, businessId: string): Promise<string | null> {
-  const mine = await call(listMyBusinesses, {});
-  if (!mine.ok) return null;
-  return mine.value.businesses.find(({ id }) => id === businessId)?.name ?? null;
-}
+const readBusinessName = (call: Call, businessId: string): Promise<string | null> =>
+  call(listMyBusinesses, {}).then((mine) =>
+    mine.ok ? (mine.value.businesses.find(({ id }) => id === businessId)?.name ?? null) : null,
+  );
 
 /** The access is gone, or the business is: nothing that was read may stay on screen. */
-export const isRefused = (code: string | null): boolean => code === "forbidden" || isGoneCode(code);
+const isRefused = (code: string | null): boolean => code === "forbidden" || isGoneCode(code);
 
 export const teamReadOptions = (options: {
   call: Call;
@@ -67,18 +66,17 @@ export const teamReadOptions = (options: {
   return queryOptions({
     queryKey: teamKey(businessId),
     enabled: canOpen && isFront,
-    queryFn: async (): Promise<TeamRead> => {
+    queryFn: (): Promise<TeamRead> => {
       const query = { businessId };
-      const [members, invites, businessName] = await Promise.all([
+      return Promise.all([
         call(listMembers, { query }),
         call(listInvites, { query }),
         readBusinessName(call, businessId),
-      ]);
-      return {
+      ]).then(([members, invites, businessName]) => ({
         members: valueOrThrow(members).members,
         invites: valueOrThrow(invites).invites,
         businessName,
-      };
+      }));
     },
     retry: (failedBefore, error) => failedBefore < 1 && !isRefused(codeOf(error)),
     // Who joined changes at any time, and names and phones leave memory with the page.
@@ -97,16 +95,14 @@ export const inviteFactsOptions = (options: {
   return queryOptions({
     queryKey: ["inviteFacts", businessId],
     enabled: canOpen,
-    queryFn: async () => {
-      const [businessName, split] = await Promise.all([
+    queryFn: () =>
+      Promise.all([
         readBusinessName(call, businessId),
         call(getBusinessSplit, { params: { businessId } }),
-      ]);
-      return {
+      ]).then(([businessName, split]) => ({
         businessName,
         defaultPercent: split.ok ? split.value.split.defaultTechPercent : null,
-      };
-    },
+      })),
     staleTime: 0,
   });
 };
@@ -120,18 +116,11 @@ export const inviteHref = (businessId: string, inviteId?: string) => {
   return inviteId === undefined ? form : (`${form}?inviteId=${inviteId}` as const);
 };
 
-const SENT_BY = {
-  text: "team.waiting.text",
-  whatsapp: "team.waiting.whatsapp",
-  email: "team.waiting.email",
-  link: "team.waiting.link",
-} as const;
-
 function waitingRow(invite: PendingInvite, businessId: string, now: Date) {
   const { id, name } = invite;
   const isExpired = isInviteExpired(invite, now);
   // An older app says no channel: its owner shared the link.
-  const way = t(SENT_BY[invite.channel ?? "link"]);
+  const way = t(`team.waiting.${invite.channel ?? "link"}`);
   const left = isExpired
     ? t("team.waiting.expired")
     : t("team.waiting.days", { count: inviteDaysLeft(invite, now) });
@@ -172,7 +161,7 @@ export interface Read {
   isPending: boolean;
 }
 
-export const refusedView = () => ({ kind: "refused" as const, text: t("team.refused") });
+const refusedView = () => ({ kind: "refused" as const, text: t("team.refused") });
 const failedView = () => ({
   kind: "failed" as const,
   text: t("team.failed"),

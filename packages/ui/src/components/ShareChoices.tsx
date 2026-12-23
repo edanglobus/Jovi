@@ -45,11 +45,11 @@ export function ShareChoices({ label, follow, custom, onPick, onStep }: ShareCho
         onPress={() => onPick("custom")}
       >
         {custom.picked ? (
-          <View className="ms-auto flex-row items-center pe-2">
+          <View className="ms-auto flex-row items-center px-1.5">
             <Step sign="−" name={custom.less} onPress={() => onStep(-1)} />
             <Text
               aria-live="polite"
-              className="min-w-14 text-center font-sans text-title tabular-nums text-text-primary"
+              className="min-w-11 text-center font-sans text-title tabular-nums text-text-primary"
             >
               {`${custom.percent}%`}
             </Text>
@@ -73,14 +73,14 @@ type ChoiceProps = {
 function Choice({ label, line, picked, onPress, children }: ChoiceProps) {
   return (
     <View
-      className={`min-h-16 flex-row flex-wrap items-center rounded-card border bg-bg-surface ${picked ? "border-border-brand" : "border-border-default"}`}
+      className={`flex-row flex-wrap items-center rounded-card border bg-bg-surface ${picked ? "border-border-brand" : "border-border-default"}`}
     >
       {/* `aria-checked`: react-native-web, which the tests draw with, drops `accessibilityState`. */}
       <Pressable
         role="radio"
         aria-checked={picked}
         onPress={onPress}
-        className="min-h-16 shrink grow basis-36 flex-row items-center gap-3 px-3.5 py-2.5"
+        className="min-h-12 shrink grow basis-40 flex-row items-center gap-3 px-3.5 py-3"
       >
         <View
           aria-hidden

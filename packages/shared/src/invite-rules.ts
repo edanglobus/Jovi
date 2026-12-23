@@ -2,7 +2,7 @@
 // web). No words here: each app has its own.
 // Spec: agent-os/specs/2026-12-23-1434-phone-team-invites
 import { customerEmailSchema } from "./contract/customers";
-import type { InviteChannel, PendingInvite } from "./contract/identity";
+import { INVITE_CHANNELS, type InviteChannel, type PendingInvite } from "./contract/identity";
 import { err, ok, type Result } from "./errors";
 import { smsUrl, toE164, whatsAppUrl } from "./phone";
 
@@ -38,12 +38,10 @@ export function inviteAppUrl(
   return channel === "text" ? smsUrl(phone, message) : whatsAppUrl(phone, message);
 }
 
-const WAYS: readonly InviteChannel[] = ["text", "whatsapp", "email"];
-
 /** Every way to send it, the one that was used first. */
 export const inviteWays = (used: InviteChannel): InviteChannel[] => [
   used,
-  ...WAYS.filter((way) => way !== used),
+  ...INVITE_CHANNELS.filter((way) => way !== used),
 ];
 
 /** The API's word, or the clock's: a link can run out while the page is open. */

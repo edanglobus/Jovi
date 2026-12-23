@@ -89,15 +89,7 @@ function Fields({ view, flow }: PartProps) {
           {...(name.error && { error: name.error })}
         />
       ) : null}
-      {sendBy ? (
-        <Segmented
-          field
-          label={sendBy.label}
-          options={sendBy.options}
-          value={sendBy.value}
-          onValueChange={flow.pickChannel}
-        />
-      ) : null}
+      {sendBy ? <Segmented field {...sendBy} onValueChange={flow.pickChannel} /> : null}
       {contact ? (
         <Input
           key={contact.kind}
@@ -109,15 +101,7 @@ function Fields({ view, flow }: PartProps) {
           {...(contact.error && { error: contact.error })}
         />
       ) : null}
-      {share ? (
-        <ShareChoices
-          label={share.label}
-          follow={share.follow}
-          custom={share.custom}
-          onPick={flow.pickShare}
-          onStep={flow.stepShare}
-        />
-      ) : null}
+      {share ? <ShareChoices {...share} onPick={flow.pickShare} onStep={flow.stepShare} /> : null}
       {message ? <NoteBox title={message.title}>{message.body}</NoteBox> : null}
     </>
   );
@@ -155,23 +139,30 @@ function Ways({ view, flow }: PartProps) {
 
 type CancelQuestion = NonNullable<InviteView["cancel"]>["dialog"];
 
+const NO_QUESTION = {
+  title: "",
+  body: "",
+  keep: "",
+  cancel: "",
+  failed: null,
+  loading: false,
+  isOver: false,
+};
+
 function CancelDialog({ dialog, flow }: { dialog: CancelQuestion; flow: InviteFlow }) {
+  const { title, body, keep, cancel, failed, loading, isOver } = dialog ?? NO_QUESTION;
   return (
     <Dialog
       visible={dialog !== null}
-      title={dialog?.title ?? ""}
-      body={dialog?.body ?? ""}
-      failed={dialog?.failed ?? null}
-      main={{
-        label: dialog?.keep ?? "",
-        disabled: dialog?.loading ?? false,
-        onPress: flow.keepInvite,
-      }}
+      title={title}
+      body={body}
+      failed={failed}
+      main={{ label: keep, disabled: loading, onPress: flow.keepInvite }}
       second={{
-        label: dialog?.cancel ?? "",
+        label: cancel,
         danger: true,
-        disabled: dialog?.isOver ?? false,
-        loading: dialog?.loading ?? false,
+        disabled: isOver,
+        loading,
         onPress: () => void flow.confirmCancel(),
       }}
       onClose={flow.keepInvite}

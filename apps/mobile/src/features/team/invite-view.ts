@@ -12,7 +12,6 @@ import {
   isInviteExpired,
   type PendingInvite,
   type ResendEnd,
-  resendEnd,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { InviteState, MadeInvite, WayKey } from "./invite-state";
@@ -27,41 +26,6 @@ export interface InviteFacts {
 type Facts = InviteFacts & { now: Date; canManage: boolean };
 
 type Key = Parameters<typeof t>[0];
-type ByChannel = Record<InviteChannel, Key>;
-
-const WAY: ByChannel = {
-  text: "team.way.text",
-  whatsapp: "team.way.whatsapp",
-  email: "team.way.email",
-};
-const OPEN: ByChannel = {
-  text: "team.open.text",
-  whatsapp: "team.open.whatsapp",
-  email: "team.open.email",
-};
-const AGAIN: ByChannel = {
-  text: "team.ready.again.text",
-  whatsapp: "team.ready.again.whatsapp",
-  email: "team.ready.again.email",
-};
-const OTHER: ByChannel = {
-  text: "team.ready.other.text",
-  whatsapp: "team.ready.other.whatsapp",
-  email: "team.ready.other.email",
-};
-const INVITED = {
-  text: "team.again.text",
-  whatsapp: "team.again.whatsapp",
-  email: "team.again.email",
-  link: "team.again.link",
-} as const;
-/** The app of this way didn't open. */
-export const NOT_OPENED: ByChannel = {
-  text: "team.ready.noMessages",
-  whatsapp: "team.ready.noWhatsapp",
-  email: "team.ready.emailFailed",
-};
-
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
 /** What the owner's message says. Never who invites or the percent (issue 539). */
@@ -76,28 +40,16 @@ const FAILURES: Record<string, Key> = {
   validation_failed: "team.invite.checkFields",
   service_unavailable: "team.invite.noAnswer",
 };
-/** Why no invite was made, or why a resend was refused before it changed anything. */
-export const createFailure = (code: string): string => t(FAILURES[code] ?? "team.invite.failed");
+/** Why a call failed when nothing changed, or when nobody can tell. */
+export function failureText(call: "create" | "resend" | "cancel", code: string): string {
+  if (call !== "cancel") return t(FAILURES[code] ?? "team.invite.failed");
+  return t(code === "service_unavailable" ? "team.invite.noAnswer" : "team.cancel.failed");
+}
 
 /** Why the old link can't be used anymore. */
 export function endText(how: Exclude<ResendEnd, "refused">, name: string): string {
   if (how === "used") return t("team.invite.used", { name: firstName(name) });
   return t(how === "gone" ? "team.invite.gone" : "team.invite.unsure");
-}
-
-export function cancelFailure(code: string, name: string): string {
-  const how = resendEnd(code);
-  if (how === "used" || how === "gone") return endText(how, name);
-  return t(code === "service_unavailable" ? "team.invite.noAnswer" : "team.cancel.failed");
-}
-
-/** For an alert: anyone may see it, so it names nobody. */
-export function lateFailure(what: "create" | "resend" | "cancel", code: string): string {
-  const how = resendEnd(code);
-  if (how === "used") return t("team.late.used");
-  if (what === "cancel") return cancelFailure(code, "");
-  if (what === "resend" && (how === "gone" || how === "unsure")) return endText(how, "");
-  return createFailure(code);
 }
 
 const dayOf = (at: string, { timeZone }: Facts) =>
@@ -107,7 +59,7 @@ const dayOf = (at: string, { timeZone }: Facts) =>
 function waitingLine(invite: PendingInvite, facts: Facts): string {
   const ends = isInviteExpired(invite, facts.now) ? "team.again.ended" : "team.again.ends";
   return t("team.again.line", {
-    sent: t(INVITED[invite.channel ?? "link"], { date: dayOf(invite.sentAt, facts) }),
+    sent: t(`team.again.${invite.channel ?? "link"}`, { date: dayOf(invite.sentAt, facts) }),
     ends: t(ends, { date: dayOf(invite.expiresAt, facts) }),
   });
 }
@@ -117,24 +69,18 @@ const untilLine = (made: MadeInvite, facts: Facts) =>
 
 const sendByView = ({ channel }: InviteState) => ({
   label: t("team.invite.sendBy"),
-  options: INVITE_CHANNELS.map((value) => ({ value, label: t(WAY[value]) })),
+  options: INVITE_CHANNELS.map((value) => ({ value, label: t(`team.way.${value}`) })),
   value: channel,
 });
 
 function contactView({ channel, phone, email, errors }: InviteState) {
-  return channel === "email"
-    ? {
-        kind: "email" as const,
-        label: t("team.invite.email"),
-        value: email,
-        error: errors.email ?? null,
-      }
-    : {
-        kind: "phone" as const,
-        label: t("team.invite.phone"),
-        value: phone,
-        error: errors.phone ?? null,
-      };
+  const kind = channel === "email" ? "email" : "phone";
+  return {
+    kind,
+    label: t(kind === "email" ? "team.way.email" : "team.invite.phone"),
+    value: kind === "email" ? email : phone,
+    error: errors[kind] ?? null,
+  } as const;
 }
 
 function shareView({ name, share, percent }: InviteState, { defaultPercent }: Facts) {
@@ -184,7 +130,7 @@ function waysView({ made, busy }: InviteState, used: InviteChannel): Way[] {
   const disabled = busy !== null;
   const ways: Way[] = inviteWays(used).map((key) => ({
     key,
-    label: t((key === used ? AGAIN : OTHER)[key]),
+    label: t(`team.ready.${key === used ? "again" : "other"}.${key}`),
     disabled,
   }));
   return [...ways, { key: "share", label: t("team.ready.share"), disabled }];
@@ -215,7 +161,7 @@ function formStep(state: InviteState, facts: Facts) {
     contact: contactView(state),
     share: shareView(state, facts),
     message: messageView(channel, facts.businessName),
-    main: { label: t(OPEN[channel]), loading: busy !== null, disabled: false },
+    main: { label: t(`team.open.${channel}`), loading: busy !== null, disabled: false },
     note: t(channel === "email" ? "team.invite.noteEmail" : "team.invite.note", {
       days: INVITE_DAYS,
     }),

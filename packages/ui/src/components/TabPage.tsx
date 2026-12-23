@@ -51,7 +51,7 @@ function Back({ label, onPress }: { label: string; onPress: () => void }) {
     <Pressable
       role="button"
       onPress={onPress}
-      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-3"
+      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-4"
     >
       <View aria-hidden>
         <Icon name="chevron-back" color={tokens.color.semantic.text.link} />

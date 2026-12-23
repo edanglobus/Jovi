@@ -19,16 +19,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { EMPTY, type InviteState, type MadeInvite, type WayKey } from "./invite-state";
-import {
-  cancelFailure,
-  createFailure,
-  endText,
-  type InviteFacts,
-  inviteMessage,
-  inviteView,
-  lateFailure,
-  NOT_OPENED,
-} from "./invite-view";
+import { endText, failureText, type InviteFacts, inviteMessage, inviteView } from "./invite-view";
 import { phoneText, teamKey } from "./team";
 
 type Reached = Pick<PendingInvite, "name" | "phone" | "email">;
@@ -47,10 +38,15 @@ const MIN_PERCENT = 0;
 const MAX_PERCENT = 100;
 
 type Call = "create" | "resend" | "cancel";
-/** What a failure means for the invite; a 404 of a new one is the business, so the access is gone. */
+type Ended = Exclude<ResendEnd, "refused">;
+/**
+ * What a failure means for the invite. A 404 of a new one is the business, so the access is gone; a
+ * cancel with no clear answer may be tried again.
+ */
 function endOf(call: Call, code: string): ResendEnd | null {
   const how = resendEnd(code);
-  return call === "create" && how === "gone" ? "refused" : how;
+  if (call === "create" && how === "gone") return "refused";
+  return call === "cancel" && how === "unsure" ? null : how;
 }
 
 type Ask =
@@ -104,8 +100,14 @@ export function createInviteFlow(options: InviteFlowOptions) {
     set({ ...EMPTY, step: "refused" });
     readAgain();
   };
+  /** Before each call, and after its answer: the access can end at any time. */
+  const isRefused = (): boolean => {
+    if (mayManage()) return false;
+    refuse();
+    return true;
+  };
   /** The old link and id may be dead: neither may be used again. */
-  const end = (how: Exclude<ResendEnd, "refused">) => {
+  const end = (how: Ended) => {
     const { name } = state;
     set({ ...EMPTY, step: "ended", name, failed: endText(how, name) });
   };
@@ -116,22 +118,29 @@ export function createInviteFlow(options: InviteFlowOptions) {
     options.close();
   };
 
-  /** Hands words to another app; a refusal shows its line, unless the sheet moved on. */
-  async function handOver(open: Promise<unknown>, line: string): Promise<void> {
+  /** Asked after an answer: was the sheet closed since? */
+  function lateSinceNow(): () => boolean {
     const mine = visit;
+    return () => !isOnScreen || mine !== visit;
+  }
+
+  /** Hands words to another app; a refusal shows its line, unless the sheet moved on. */
+  function handOver(open: Promise<unknown>, line: string): Promise<unknown> {
+    const isLate = lateSinceNow();
     const { made } = state;
-    try {
-      await open;
-    } catch {
-      if (isOnScreen && mine === visit && state.made === made) set({ failed: line });
-    }
+    return open.catch(() => {
+      if (!isLate() && state.made === made) set({ failed: line });
+    });
   }
 
   const messageOf = (made: MadeInvite) => inviteMessage(facts().businessName, made.link);
   const appUrl = (made: MadeInvite, channel: InviteChannel) =>
     inviteAppUrl(channel, made.phone, messageOf(made));
   const openApp = (url: string, channel: InviteChannel) =>
-    handOver(options.openUrl(url), t(NOT_OPENED[channel]));
+    handOver(
+      options.openUrl(url),
+      t(channel === "text" ? "team.ready.noMessages" : "team.ready.noWhatsapp"),
+    );
 
   function call(ask: Ask) {
     if (ask.kind === "resend") {
@@ -146,26 +155,19 @@ export function createInviteFlow(options: InviteFlowOptions) {
     });
   }
 
-  async function send(ask: Ask): Promise<void> {
-    if (state.busy) return;
-    if (!mayManage()) {
-      refuse();
-      return;
-    }
-    const mine = visit;
+  function send(ask: Ask): Promise<unknown> | undefined {
+    if (state.busy || isRefused()) return undefined;
+    const isLate = lateSinceNow();
     set({ busy: "send", errors: {}, failed: null });
-    const answer = await call(ask);
-    const isLate = !isOnScreen || mine !== visit;
-    if (answer.ok) {
+    return call(ask).then((answer) => {
+      if (!answer.ok) return onFailed(answer.error.code, ask.kind, isLate());
       if (ask.kind === "resend") isOpenedOver = true;
-      await onMade(answer.value, ask, isLate);
-      return;
-    }
-    onFailed(answer.error.code, ask, isLate);
+      return onMade(answer.value, ask, isLate());
+    });
   }
 
   type Answer = Extract<Awaited<ReturnType<typeof call>>, { ok: true }>["value"];
-  async function onMade(answer: Answer, ask: Ask, isLate: boolean): Promise<void> {
+  function onMade(answer: Answer, ask: Ask, isLate: boolean): Promise<unknown> | undefined {
     const { invite, link, emailSent } = answer;
     const channel = invite.channel ?? ask.contact.channel;
     const isEmailOut = channel !== "email" || emailSent !== false;
@@ -173,52 +175,46 @@ export function createInviteFlow(options: InviteFlowOptions) {
     if (isLate) {
       set({ busy: null });
       if (!isEmailOut) tellLate(t("team.late.send"), t("team.late.email"));
-      return;
+      return undefined;
     }
-    if (!mayManage()) {
-      refuse();
-      return;
-    }
+    if (isRefused()) return undefined;
     const { id, name, phone, email, expiresAt } = invite;
     const made = { id, name, channel, phone, email, expiresAt, link, isEmailOut };
     set({ ...EMPTY, step: "ready", name, made });
     const url = appUrl(made, channel);
-    if (url) await openApp(url, channel);
+    return url ? openApp(url, channel) : undefined;
   }
 
-  function onFailed(code: string, ask: Ask, isLate: boolean): void {
-    const how = endOf(ask.kind, code);
-    const isResendOver = ask.kind === "resend" && how !== null;
-    if (isResendOver) isOpenedOver = true;
-    if (isLate) {
-      set({ busy: null });
-      readAgain();
-      if (how !== "refused") tellLate(t("team.late.send"), lateFailure(ask.kind, code));
-      return;
-    }
-    if (how === "refused" || !mayManage()) {
-      refuse();
-      return;
-    }
-    if (isResendOver) end(how);
-    else set({ busy: null, failed: createFailure(code) });
-    // With no clear answer a new one may have been made.
-    if (how !== null) readAgain();
+  function onFailed(code: string, call: Call, isLate: boolean): void {
+    const how = endOf(call, code);
+    // A new invite has no old one to end.
+    const over = call === "create" || how === "refused" ? null : how;
+    if (over) isOpenedOver = true;
+    if (isLate) tellLateFailure(code, call, how);
+    else if (how === "refused") refuse();
+    else if (!isRefused()) showFailure(code, call, over);
+    // Who waits may have changed, or nobody can tell.
+    if (how !== null || isLate) readAgain();
   }
 
-  function onCancelFailed(code: string, name: string, isLate: boolean): void {
-    const how = endOf("cancel", code);
-    const ended = how === "used" || how === "gone" ? how : null;
-    if (ended) isOpenedOver = true;
-    if (isLate) {
-      set({ busy: null });
-      if (how !== "refused") tellLate(t("team.late.cancel"), lateFailure("cancel", code));
-    } else if (how === "refused" || !mayManage()) {
-      refuse();
-    } else {
-      set({ busy: null, dialog: { failed: cancelFailure(code, name), ended } });
+  function tellLateFailure(code: string, call: Call, how: ResendEnd | null): void {
+    set({ busy: null });
+    if (how === "refused") return;
+    const why = how && call !== "create" ? endText(how, "") : failureText(call, code);
+    tellLate(
+      t(call === "cancel" ? "team.late.cancel" : "team.late.send"),
+      how === "used" ? t("team.late.used") : why,
+    );
+  }
+
+  /** `cancel` fails in its dialog, the others in the sheet. */
+  function showFailure(code: string, call: Call, over: Ended | null): void {
+    if (over && call !== "cancel") {
+      end(over);
+      return;
     }
-    if (ended) readAgain();
+    const failed = over ? endText(over, state.name) : failureText(call, code);
+    set({ busy: null, ...(call === "cancel" ? { dialog: { failed, ended: over } } : { failed }) });
   }
 
   /** The sheet is gone, so an alert says it, naming nobody. Not to someone who lost the access. */
@@ -226,30 +222,23 @@ export function createInviteFlow(options: InviteFlowOptions) {
     if (mayManage()) options.alert(title, body);
   }
 
-  function pressForm(): Promise<void> | undefined {
+  /** The main button of the form, and of `again` for the invite it is about. */
+  function pressSend(invite: { id: string; name: string } | null): Promise<unknown> | undefined {
     const name = state.name.trim();
     const contact = checkInviteContact(state);
     const errors = {
-      name: name === "" ? t("team.invite.nameMissing") : undefined,
+      name: invite === null && name === "" ? t("team.invite.nameMissing") : undefined,
       ...contactErrors(contact),
     };
     if (!contact.ok || errors.name) {
       set({ errors, failed: null });
       return undefined;
     }
+    if (invite) {
+      return send({ kind: "resend", id: invite.id, name: invite.name, contact: contact.value });
+    }
     const techPercent = state.share === "custom" ? state.percent : null;
     return send({ kind: "create", name, contact: contact.value, techPercent });
-  }
-
-  function pressAgain(): Promise<void> | undefined {
-    const invite = state.made ?? state.waiting;
-    if (!invite) return undefined;
-    const contact = checkInviteContact(state);
-    if (!contact.ok) {
-      set({ errors: contactErrors(contact), failed: null });
-      return undefined;
-    }
-    return send({ kind: "resend", id: invite.id, name: invite.name, contact: contact.value });
   }
 
   return {
@@ -276,36 +265,29 @@ export function createInviteFlow(options: InviteFlowOptions) {
       set({ percent: Math.min(MAX_PERCENT, Math.max(MIN_PERCENT, state.percent + by)) });
     },
     /** The main button. */
-    async press(): Promise<void> {
-      if (state.busy) return;
-      if (state.step === "form") await pressForm();
-      else if (state.step === "again") await pressAgain();
-      else if (state.step === "ready") set(EMPTY);
+    press(): Promise<unknown> | undefined {
+      if (state.busy) return undefined;
+      if (state.step === "form") return pressSend(null);
+      if (state.step === "again") return pressSend(state.made ?? state.waiting);
+      if (state.step === "ready") set(EMPTY);
+      return undefined;
     },
     /** A way of the ready step. */
-    async way(key: WayKey): Promise<void> {
+    way(key: WayKey): Promise<unknown> | undefined {
       const { made } = state;
-      if (state.step !== "ready" || !made || state.busy) return;
-      if (!mayManage()) {
-        refuse();
-        return;
-      }
+      if (state.step !== "ready" || !made || state.busy || isRefused()) return undefined;
       set({ failed: null });
       if (key === "share") {
-        await handOver(options.share({ message: messageOf(made) }), t("team.ready.noShare"));
-        return;
+        return handOver(options.share({ message: messageOf(made) }), t("team.ready.noShare"));
       }
       const url = appUrl(made, key);
-      if (url) {
-        await openApp(url, key);
-        return;
-      }
+      if (url) return openApp(url, key);
       if (key === "email" && made.email !== null) {
         const contact = { channel: key, email: made.email };
-        await send({ kind: "resend", id: made.id, name: made.name, contact });
-        return;
+        return send({ kind: "resend", id: made.id, name: made.name, contact });
       }
       set(askAgain(made, key));
+      return undefined;
     },
     /** The link beside the title: Back to a live link, else it closes the sheet. */
     headPress(): void {
@@ -322,28 +304,19 @@ export function createInviteFlow(options: InviteFlowOptions) {
       if (ended) end(ended);
       else set({ dialog: null });
     },
-    async confirmCancel(): Promise<void> {
+    confirmCancel(): Promise<unknown> | undefined {
       const { waiting, dialog, busy } = state;
-      if (!waiting || !dialog || dialog.ended || busy) return;
-      if (!mayManage()) {
-        refuse();
-        return;
-      }
-      const mine = visit;
+      if (!waiting || !dialog || dialog.ended || busy || isRefused()) return undefined;
+      const isLate = lateSinceNow();
       set({ busy: "cancel", dialog: { failed: null, ended: null } });
-      const answer = await options.call(cancelInvite, {
-        params: { inviteId: waiting.id },
-        body: { businessId },
+      const input = { params: { inviteId: waiting.id }, body: { businessId } };
+      return options.call(cancelInvite, input).then((answer) => {
+        if (!answer.ok) return onFailed(answer.error.code, "cancel", isLate());
+        isOpenedOver = true;
+        set({ busy: null });
+        readAgain();
+        return isLate() ? undefined : close();
       });
-      const isLate = !isOnScreen || mine !== visit;
-      if (!answer.ok) {
-        onCancelFailed(answer.error.code, waiting.name, isLate);
-        return;
-      }
-      isOpenedOver = true;
-      set({ busy: null });
-      readAgain();
-      if (!isLate) close();
     },
     /** The sheet is on screen. React can close and open it again with this same flow. */
     open(): void {

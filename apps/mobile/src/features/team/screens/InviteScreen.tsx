@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { InviteSheet } from "../components/InviteSheet";
-import { closeSheet, useOpenedInvite } from "../hooks/use-invite";
-import { canManageTeam, refusedView } from "../team";
+import { backToMe, useOpenedInvite } from "../hooks/use-invite";
+import { canManageTeam } from "../team";
 
 type Props = {
   businessId: string;
@@ -17,7 +17,7 @@ type Props = {
 export function InviteScreen({ businessId, inviteId }: Props) {
   const signedIn = useSignedIn();
   if (!signedIn || !canManageTeam(businessId, signedIn.businesses)) {
-    return <Message text={refusedView().text} />;
+    return <Message text={t("team.refused")} />;
   }
   const { userId } = signedIn;
   const key = `${userId}.${businessId}.${inviteId}`;
@@ -47,7 +47,7 @@ function Message({ text, retry = null }: { text: string; retry?: Retry | null })
   return (
     <SheetPage
       title={t("team.invite.title")}
-      action={{ label: t("team.invite.close"), onPress: closeSheet }}
+      action={{ label: t("team.invite.close"), onPress: backToMe }}
       bottomInset={bottom}
     >
       <FormNote announce>{text}</FormNote>

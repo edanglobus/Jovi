@@ -31,9 +31,10 @@ export function useTeamRead(businessId: string) {
   };
   const { refetch } = query;
   // `refetch` asks also when the query is off.
-  const readAgain = useCallback(async () => {
-    if (canOpen) await refetch();
-  }, [canOpen, refetch]);
+  const readAgain = useCallback(
+    () => (canOpen ? refetch() : Promise.resolve()),
+    [canOpen, refetch],
+  );
   return { canOpen, read, readAgain, isReading: query.isFetching };
 }
 
@@ -46,16 +47,15 @@ export function useTeam(businessId: string) {
       void readAgain();
     }, [readAgain]),
   );
-  const pull = async () => {
+  const pull = () => {
     setIsPulled(true);
-    await readAgain();
-    setIsPulled(false);
+    void readAgain().finally(() => setIsPulled(false));
   };
   return {
     view: teamView({ read, now, canOpen, businessId }),
     isReading,
     isPulled,
-    pull: () => void pull(),
+    pull,
     readAgain: () => void readAgain(),
   };
 }

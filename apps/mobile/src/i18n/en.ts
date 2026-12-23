@@ -1344,7 +1344,6 @@ export const en = {
   "team.invite.name": "Name",
   "team.invite.sendBy": "Send it by",
   "team.invite.phone": "Mobile phone",
-  "team.invite.email": "Email",
   "team.way.text": "Text",
   "team.way.whatsapp": "WhatsApp",
   "team.way.email": "Email",

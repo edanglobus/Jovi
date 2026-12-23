@@ -12,7 +12,7 @@ import type { InviteFacts } from "../invite-view";
 import { canManageTeam, inviteFactsOptions, openedInvite } from "../team";
 import { useTeamRead } from "./use-team";
 
-export const closeSheet = () => (router.canGoBack() ? router.back() : router.replace("/me"));
+export const backToMe = () => (router.canGoBack() ? router.back() : router.replace("/me"));
 
 /** Asked at each step, not at the last render: the session can end while a call is on its way. */
 function isStillOwner(userId: string, businessId: string): boolean {
@@ -50,9 +50,9 @@ export function useInvite(options: {
       now: () => new Date(),
       mayManage: () => isStillOwner(userId, businessId),
       openUrl: (url) => Linking.openURL(url),
-      share: (content) => Share.share(content),
-      alert: (title, body) => Alert.alert(title, body),
-      close: closeSheet,
+      share: Share.share,
+      alert: Alert.alert,
+      close: backToMe,
     }),
   );
   useEffect(() => {

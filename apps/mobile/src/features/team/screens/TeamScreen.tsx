@@ -6,10 +6,9 @@ import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { backToMe } from "../hooks/use-invite";
 import { useTeam } from "../hooks/use-team";
 import type { TeamView, TechRow, WaitingRow } from "../team";
-
-const goBack = () => (router.canGoBack() ? router.back() : router.replace("/me"));
 
 export function TeamScreen({ businessId }: { businessId: string }) {
   const { view, isReading, isPulled, pull, readAgain } = useTeam(businessId);
@@ -20,7 +19,7 @@ export function TeamScreen({ businessId }: { businessId: string }) {
     <TabPage
       title={t("team.title")}
       subtitle={ready?.subtitle}
-      back={{ label: t("tabs.me"), onPress: goBack }}
+      back={{ label: t("tabs.me"), onPress: backToMe }}
       end={
         invite ? (
           <Button size="md" onPress={() => router.push(invite.href)}>
