@@ -30,8 +30,8 @@ gateway passes the header on and logs nothing of it. **Only the run on dev says*
 ## What we build
 
 1. **Key** `backup-storage-key`: Terraform makes it (`ephemeral` + `*_wo`, 48 characters). Nobody sees it
-2. **Migration** `20261223130000_backup_reads_files.sql`:
-   - table `platform.backup_storage_key`: at most one row, `key_hash` (sha256) and `set_at`. No
+2. **Migration** `20261223224000_backup_reads_files.sql`:
+   - table `platform.backup_storage_key`: at most one row, `key_hash` (sha256, `bytea`) and `set_at` (default now). No
      `business_id` (it belongs to no business); RLS on, no policy, no grant. **Empty = the rule opens nothing**
    - `files.backup_may_read(bucket text) returns boolean`, definer, run right for `anon` only: true when the
      bucket is `job-media`, `receipts`, `logos` or `invoices`, `storage.operation` is

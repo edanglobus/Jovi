@@ -1,9 +1,11 @@
 // The backups' read-only login on a local Postgres and a fake Google Storage. Run by
 // `pnpm test:restore` (same needs as restore.db.test.mjs). Logs in over TCP (127.0.0.1): there a
 // plain Postgres checks passwords, on the socket it does not.
-// Spec: agent-os/specs/2026-12-22-2102-backup-read-only-login
+// Spec: agent-os/specs/2026-12-22-2102-backup-read-only-login,
+// agent-os/specs/2026-12-23-0006-backup-files-read-only
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -28,6 +30,8 @@ const owner = `${prefix}owner`;
 const login = `${prefix}ro`;
 const ownerPassword = "owner-hunter2-password";
 const password = "login-hunter2-first";
+const publishableKey = "sb_publishable_login_test";
+const storageKey = "storage-hunter2-first";
 const work = mkdtempSync(join(tmpdir(), "jovi-login-test-"));
 const month = new Date().toISOString().slice(0, 7);
 const { NODE_TEST_CONTEXT, ...baseEnv } = process.env;
@@ -127,19 +131,30 @@ exit $code
 
 /**
  * Runs login.mjs like the job does: PG* is the owner, BACKUP_PGUSER (`<role>.<ref>`) and
- * BACKUP_PGPASSWORD the login to make.
+ * BACKUP_PGPASSWORD the login to make, BACKUP_STORAGE_KEY the key to store and check. `lets`: what
+ * Storage wrongly allows, see fakeKeyStorage.
  */
-async function makeLogin({ secret = password, by = owner, refuse = 0 } = {}) {
+async function makeLogin({
+  secret = password,
+  by = owner,
+  refuse = 0,
+  key = storageKey,
+  lets = "nothing",
+} = {}) {
   const pooler = fakePooler(refuse);
+  keyStorage.start(lets);
   const result = await node(["scripts/backup/login.mjs"], {
     ...as(`${by}.testref`, ownerPassword),
     BACKUP_PGUSER: `${login}.testref`,
     BACKUP_PGPASSWORD: secret,
+    BACKUP_STORAGE_KEY: key,
+    SUPABASE_PUBLISHABLE_KEY: publishableKey,
+    SUPABASE_URL: keyStorage.url,
     WAIT_TRIES: "3",
     WAIT_SECONDS: "0",
     PATH: pooler.path,
   });
-  return { ...result, sent: pooler.sent(), tries: pooler.tries() };
+  return { ...result, sent: pooler.sent(), tries: pooler.tries(), asked: keyStorage.asked() };
 }
 
 /** For tests that only need the login to be there. */
@@ -206,7 +221,7 @@ function makeSource() {
      insert into storage.buckets (id, name) values ('login-test', 'login-test');
      insert into storage.objects (bucket_id, name, metadata) values
        ('login-test', 'a/one.jpg', '{"mimetype": "image/jpeg"}'),
-       ('login-test', 'a/two.jpg', '{"mimetype": "image/jpeg"}');`,
+       ('job-media', 'a/two.jpg', '{"mimetype": "image/jpeg"}');`,
   );
 }
 
@@ -228,6 +243,7 @@ function dropLogin() {
 
 let gcs;
 let storage;
+let keyStorage;
 
 /** Runs a backup script like its job does, as this user. */
 const backup = (args, user, secret) =>
@@ -276,10 +292,92 @@ async function fakeStorage() {
   };
 }
 
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+/** The hashes of the stored storage keys, one per line. */
+const storedHashes = () =>
+  run("psql", ["-qAtX", "-c", "select encode(key_hash, 'hex') from platform.backup_storage_key"], {
+    db: source,
+  }).out.trim();
+
+const BACKED_UP = ["job-media", "receipts", "logos", "invoices"];
+const NOT_FOUND = [400, { statusCode: "404", error: "not_found", message: "Object not found" }];
+
+/** Is this `<bucket>/<path>` a file of a backed-up bucket? */
+function isBackedUp(file) {
+  const [bucket, ...name] = file.split("/");
+  const count = `select count(*) from storage.objects
+                  where bucket_id = '${bucket}' and name = '${name.join("/")}'`;
+  return BACKED_UP.includes(bucket) && psql(source, count) === "1";
+}
+
+function keyKind(key) {
+  if (!key) return "no key";
+  return sha256(key) === storedHashes() ? "right key" : "wrong key";
+}
+
+/** What Storage is asked to do, and with which file. */
+function askedFor(method, url) {
+  const path = decodeURIComponent(new URL(url, "http://fake").pathname);
+  const [, action = "read", file = ""] =
+    path.match(/^\/storage\/v1\/object\/(?:(list-v2|list|sign)\/|authenticated\/)?(.+)$/) ?? [];
+  const isKnown = method === (action === "read" ? "GET" : "POST") && file;
+  return { action: isKnown ? action : "other", file };
+}
+
+/**
+ * Storage as the access rule makes it: with the stored key a file of a backed-up bucket can be
+ * read, a list is empty (Storage answers 200) and no link is signed. `lets` opens one thing too
+ * many: `no key`, `wrong key`, `list` or `sign`. It keeps what it was asked.
+ */
+async function fakeKeyStorage() {
+  let lets = "nothing";
+  let asked = [];
+  const listed = () => (lets === "list" ? [{ name: "two.jpg" }] : []);
+  const answers = {
+    list: () => ["list", 200, listed()],
+    "list-v2": () => ["list", 200, { objects: listed(), folders: [] }],
+    sign: (file) => [
+      "sign",
+      ...(lets === "sign" ? [200, { signedURL: `/object/sign/${file}?token=t` }] : NOT_FOUND),
+    ],
+    read: (file, key) => {
+      const kind = keyKind(key);
+      const may = (kind === "right key" || kind === lets) && isBackedUp(file);
+      return [kind, ...(may ? [200, "photo"] : NOT_FOUND)];
+    },
+    other: () => ["other", ...NOT_FOUND],
+  };
+  const server = createServer((request, response) => {
+    request.resume();
+    const { action, file } = askedFor(request.method, request.url);
+    const [kind, status, body] =
+      request.headers.apikey === publishableKey
+        ? answers[action](file, request.headers["x-backup-key"])
+        : ["not the publishable key", 401, { message: "Invalid API key" }];
+    asked.push(kind);
+    response.writeHead(status);
+    response.end(typeof body === "string" ? body : JSON.stringify(body));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    start: (wrong) => {
+      lets = wrong;
+      asked = [];
+    },
+    asked: () => [...new Set(asked)].sort(),
+    close: () => new Promise((done) => server.close(done)),
+  };
+}
+
+const errorOf = (out) => out.split("\n").find((line) => line.startsWith("::error::backup login: "));
+
 describe("read-only backup login", () => {
   before(async () => {
     mkdirSync(work, { recursive: true });
     storage = await fakeStorage();
+    keyStorage = await fakeKeyStorage();
     makeSource();
   });
 
@@ -291,6 +389,7 @@ describe("read-only backup login", () => {
   after(async () => {
     await gcs?.close();
     await storage?.close();
+    await keyStorage?.close();
     psql("postgres", `drop database if exists ${source} with (force)`);
     dropRoles();
     rmSync(work, { recursive: true, force: true });
@@ -550,5 +649,66 @@ describe("read-only backup login", () => {
 
     assert.ok(all > 10);
     assert.equal(allowed, "");
+  });
+
+  it("Given an owner like Supabase's, when `backup-login` runs, then the hash of the key is stored, and a second run with a new key replaces it", async () => {
+    const first = await makeLogin();
+    const afterFirst = storedHashes();
+    const second = await makeLogin({ key: "storage-hunter2-second" });
+    const afterSecond = storedHashes();
+
+    assert.equal(first.code, 0, first.out);
+    assert.equal(afterFirst, sha256(storageKey));
+    assert.equal(second.code, 0, second.out);
+    assert.equal(afterSecond, sha256("storage-hunter2-second"));
+  });
+
+  it("Given Storage lets the key read one file and refuses the rest, when `backup-login` checks it, then it passes", async () => {
+    const { code, out, asked } = await makeLogin();
+
+    assert.equal(code, 0, out);
+    assert.deepEqual(asked, ["list", "no key", "right key", "sign", "wrong key"]);
+  });
+
+  it("Given Storage answers the same read without a key or with a wrong one, lists files or makes a signed link, when `backup-login` checks it, then it fails and names what is too much", async () => {
+    const tooMuch = [
+      ["no key", /without (a|the) key/],
+      ["wrong key", /wrong key/],
+      ["list", /\blist/],
+      ["sign", /signed link/],
+    ];
+
+    for (const [lets, name] of tooMuch) {
+      const { code, out } = await makeLogin({ lets });
+
+      assert.equal(code, 1, `${lets}: ${out}`);
+      assert.match(errorOf(out) ?? "", name, `${lets}: ${out}`);
+    }
+  });
+
+  it("Given no file in Storage, when `backup-login` checks the key, then it fails and says there is nothing to try it on", async () => {
+    psql(source, "create table public.kept as table storage.objects; delete from storage.objects");
+
+    const { code, out } = await makeLogin();
+    psql(source, "insert into storage.objects select * from public.kept; drop table public.kept");
+
+    assert.equal(code, 1, out);
+    assert.match(errorOf(out) ?? "", /no file .*to try/);
+  });
+
+  it("Given any run, when its log and the statements it sends are read, then they hold no key", async () => {
+    const passed = await makeLogin();
+    const failed = await makeLogin({ key: "storage-hunter2-second", lets: "list" });
+
+    assert.deepEqual([passed.code, failed.code], [0, 1], `${passed.out}${failed.out}`);
+    for (const [{ out, sent }, key] of [
+      [passed, storageKey],
+      [failed, "storage-hunter2-second"],
+    ]) {
+      // The statements were really caught: Postgres got the hash.
+      assert.ok(sent.includes(sha256(key)), "the hash was not sent");
+      assert.ok(!out.includes(key), "the log holds the key");
+      assert.ok(!sent.includes(key), "a statement holds the key");
+    }
   });
 });
