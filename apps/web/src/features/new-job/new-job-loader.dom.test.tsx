@@ -21,7 +21,9 @@ afterEach(() => {
 
 it("Given the form's file can't load, when New job is opened, then the panel says so with Reload the page, and X closes it", async () => {
   const onClose = vi.fn();
-  await act(async () => root.render(<NewJobDrawer businesses={{}} onClose={onClose} />));
+  await act(async () =>
+    root.render(<NewJobDrawer businesses={{}} onClose={onClose} onLate={vi.fn()} />),
+  );
   const panel = () => document.querySelector('[role="dialog"]');
   await vi.waitFor(() => expect(panel()).not.toBeNull());
   const buttons = [...(panel()?.querySelectorAll("button") ?? [])];

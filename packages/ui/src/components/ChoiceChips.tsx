@@ -1,7 +1,7 @@
-// One pick from a few words (lead source, payment method, who paid). Tapping the picked one clears it.
-
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, radius, space, textStyles } from "../tokens";
+// Phone ChoiceChips (design/v4/ux-review/phone-new-job.png): one pick from a few words (job type, lead
+// source, payment method). Tapping the picked one clears it.
+import { useState } from "react";
+import { Pressable, type PressableProps, Text, View } from "react-native";
 
 export interface Choice<T extends string> {
   value: T;
@@ -15,6 +15,7 @@ export function ChoiceChips<T extends string>({
   onPick,
   error,
   disabled = false,
+  more,
 }: {
   label: string;
   choices: readonly Choice<T>[];
@@ -23,47 +24,67 @@ export function ChoiceChips<T extends string>({
   error?: string | undefined;
   /** Read-only: the pick shows but taps do nothing (e.g. after it was sent). */
   disabled?: boolean;
+  /** A last chip that brings the rest of the choices ("More"). */
+  more?: { label: string; onMore: () => void } | undefined;
 }) {
   return (
-    <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.row}>
+    <View role="radiogroup" aria-label={label} className="gap-1.5">
+      <Text className="font-sans text-label font-[500] text-text-secondary">{label}</Text>
+      {/* The chips are 40 high in a 44 target, so the rows keep 8 between them. */}
+      <View className="-my-0.5 flex-row flex-wrap gap-x-2 gap-y-1">
         {choices.map((choice) => {
           const on = choice.value === picked;
           return (
-            <Pressable
+            <Chip
               key={choice.value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on, disabled }}
+              label={choice.label}
+              on={on}
+              role="radio"
+              aria-checked={on}
+              aria-disabled={disabled}
               disabled={disabled}
               onPress={() => onPick(on ? null : choice.value)}
-              style={[styles.chip, on && styles.chipOn]}
-            >
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>{choice.label}</Text>
-            </Pressable>
+            />
           );
         })}
+        {more ? (
+          <Chip
+            label={more.label}
+            on={false}
+            role="button"
+            disabled={disabled}
+            onPress={more.onMore}
+          />
+        ) : null}
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text role="alert" aria-live="polite" className="font-sans text-caption text-status-danger">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: space.sm },
-  label: { ...textStyles.subhead, color: colors.inkMuted },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  chip: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: space.lg,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  chipText: { ...textStyles.callout, color: colors.ink },
-  chipTextOn: { color: colors.accent },
-  error: { ...textStyles.footnote, color: colors.danger },
-});
+function Chip({ label, on, ...props }: PressableProps & { label: string; on: boolean }) {
+  const [pressed, setPressed] = useState(false);
+  const rest = pressed ? "bg-bg-selected" : "bg-bg-surface";
+  return (
+    <Pressable
+      {...props}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      className="min-h-11 max-w-full justify-center"
+    >
+      <View
+        className={`min-h-10 justify-center rounded-full border px-4 py-1.5 ${on ? "border-border-brand bg-status-info-bg" : `border-border-strong ${rest}`}`}
+      >
+        <Text
+          className={`font-sans text-label font-[500] ${on ? "text-text-link" : "text-text-secondary"}`}
+        >
+          {label}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}

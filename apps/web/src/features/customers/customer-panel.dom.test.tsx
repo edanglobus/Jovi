@@ -335,9 +335,10 @@ describe("New job for this customer", () => {
     // Any change saves the draft of the shown business.
     if (newJob()) await pick("jobTypeId", "Drain cleaning");
 
+    // Without its id: a random one can hold "201".
     const draftOfB = Object.keys(sessionStorage)
       .filter((key) => key.includes(B))
-      .map((key) => sessionStorage.getItem(key))
+      .map((key) => JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key) ?? "{}"), id: "" }))
       .join();
     expect(before).toContain("201-4410");
     expect(input("phone")?.value ?? "").toBe("");

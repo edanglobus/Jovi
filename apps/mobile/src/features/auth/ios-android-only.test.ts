@@ -78,8 +78,9 @@ describe("iOS and Android only", () => {
   it("given supabase-auth-client.ts, then the session storage is always the chunked secure-store and token refresh always follows AppState", () => {
     const source = read("src/features/auth/supabase-auth-client.ts");
 
+    // An option of the client itself (4 spaces in), never inside another `{ }`.
     const storageIsAlways =
-      /auth:\s*\{[^}]*?\n\s*storage:\s*createChunkedStorage\(SecureStore\),/.test(source);
+      /new \w+\(\{\n(?: {4}.*\n)*? {4}storage: createChunkedStorage\(SecureStore\),\n/.test(source);
 
     expect(storageIsAlways).toBe(true);
     expect(source).toMatch(/\n {2}AppState\.addEventListener\("change"/);
