@@ -263,9 +263,9 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
   `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways
 - `Textarea` (B334): `label`, `hint?`, `error?`, `textarea` props; the Input's look and rules
-- `LineItems` (B334, estimates; invoices next): `label`, `labels` `{item, quantity, price, total}`, `rows`
+- `LineItems` (B334, estimates and invoices): `label`, `labels` `{item, quantity, price, total}`, `rows`
   `{id, item, quantity, price, total, remove?}[]` (a cell is text or an `Input`), `add?`, `totals`
-  `{label, value, strong?}[]`, `note?`. Under 560 px of card a line folds into a block
+  `{label, value, strong?}[]`, `note?`, `plain?` (no box: it is on a card already, B336). Under 560 px of card a line folds into a block
 - Charts (B440, B460): `ChartCard` `title`, `topic?` (small line above, then the title is bigger),
   `line?`, `action?`, `tint?` (the page's one blue card), `note?`, `noteAction?`, `children` (its
   `ChartCardHead` is also a `DataTable`'s `header`). `size` is always 0 to 1, `render` is the
