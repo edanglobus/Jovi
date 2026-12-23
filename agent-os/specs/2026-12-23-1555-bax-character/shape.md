@@ -19,12 +19,28 @@ under ten words, the useful part first: "Quiet. Too quiet.", "Keep working. I sa
 - Never in tables or lists of amounts, payment problems, errors that lost work, or deleting something
 - Never on what the business's customers see (receipts, estimates, approve page, messages): those carry the business's name
 - He is decoration: hidden from screen readers. The title and text say everything without him
-- The name and every line go through i18n. `Bax` is easy to change, as `PRODUCT_NAME` is
+- Every line goes through i18n, and his name comes from `MASCOT_NAME`
+
+## One place (Edan, 2026-12-23: "remember to make things encapsulated")
+
+His name and look may still change after the trademark check. Then only the brand door changes, never a screen:
+
+- **Code name `Mascot`**, never "Bax", in components, files, keys and tests, as "jovi" is for the product
+- **Name**: `MASCOT_NAME` beside `PRODUCT_NAME` in `packages/shared/src/constants/product.ts`. Texts take it as a value
+- **Pictures**: `design/v4/bax/poses` and `moving` are the only source. `scripts/brand-mascot.mjs` draws the files of
+  both apps and the email from there, in the sizes each needs, as `scripts/brand-icons.mjs` does for the icon
+- **Door**: screens import `Mascot` from `features/brand` and pass a `pose` (what he does) and a `size`. They never name a
+  file, a frame count or a time. Pose names live once, in `@jovi/shared`
+- **Peeking** is `MascotPeek`, which wraps the card: it knows the edge, so no screen sets an offset
+- **Moving** is `MascotCheer`: it holds the order of the clips, the times and the reduced motion rule. The close job screen
+  only says "closed"
+- **Email and notices** ask one function of the API's brand code for the picture's address
+- Swap test: other pictures in the source folder and another `MASCOT_NAME`, run the script, and no screen file changes.
+  The steps go in `design/brand/README.md`
 
 ## Rows
 
-- **B540** One `Bax` component per app (web and phone), with `pose` and `size`, behind the UI door. It holds the
-  pictures, the peeking edge and the reduced motion rule. Pictures come from `design/v4/bax/poses`, in the size each app needs
+- **B540** One `Mascot` component per app, in `features/brand` beside `AppLogo`, with everything under "One place" below
 - **B541** Phone: start, welcome, first day, no jobs, no internet, help
 - **B542** Phone: new offer on the tech's Today
 - **B543** Phone: closing a job. `idle` while the tech checks the amounts, then `cheer` once, then `laugh`. The split shows

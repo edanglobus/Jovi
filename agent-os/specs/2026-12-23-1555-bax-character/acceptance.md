@@ -2,9 +2,12 @@
 
 ## Component (B540)
 
-- [ ] Given a pose and a size, when `Bax` renders, then it shows that picture, keeps its shape and is hidden from screen readers
-- [ ] Given the peeking pose on a card, when it renders at any size, then the cut under his body is on the card's top edge with no gap
-- [ ] Given both apps, when they show Bax, then the picture comes from the one component
+- [ ] Given a pose and a size, when `Mascot` renders, then it shows that picture, keeps its shape and is hidden from screen readers
+- [ ] Given `MascotPeek` around a card, when it renders at any size, then the cut under his body is on the card's top edge with no gap
+- [ ] Given another `MASCOT_NAME`, when any text that names him shows, then it has the new name
+- [ ] Given both apps' code, when a test reads it, then no file outside `features/brand` names a mascot picture, and "Bax" is only
+      in `MASCOT_NAME`
+- [ ] Given a changed picture in the source folder, when the brand script runs, then both apps' files and the email's follow
 
 ## Phone (B541, B542, B548)
 

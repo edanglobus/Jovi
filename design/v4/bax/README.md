@@ -23,3 +23,5 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/202
 
 `poses/` has the ready pictures (WebP, no background; also the Figma component set 414:60). `moving/` has the three
 clips for a closed job: `idle` (4 s, loops), `cheer` (1.4 s, once), `laugh` (0.8 s, loops). The names and amounts are made up.
+
+In code he is `Mascot`, behind `features/brand`: a new name or look must not touch a screen.
