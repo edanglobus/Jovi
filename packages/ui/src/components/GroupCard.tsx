@@ -9,6 +9,8 @@ export type GroupCardProps = Omit<NativeProps<ViewProps>, "children"> & {
   title?: string;
   /** How many, at the end of the band ("3"). */
   count?: string;
+  /** Money at the end of the band, strong: the rows' sum ("$161.00"). */
+  amount?: string;
   /** At the end of the band (a tertiary sm Button). */
   action?: ReactElement;
   /** ListRows, one by one or a list; rows in one fragment get no lines. */
@@ -23,6 +25,7 @@ const line = (index: number) => (index > 0 ? "border-t border-border-default" : 
 export function GroupCard({
   title,
   count,
+  amount,
   action,
   children,
   note,
@@ -46,6 +49,11 @@ export function GroupCard({
           {count ? (
             <Text className="font-sans text-body-small tabular-nums text-text-tertiary">
               {count}
+            </Text>
+          ) : null}
+          {amount ? (
+            <Text className="font-sans text-body font-[600] tabular-nums text-text-primary">
+              {amount}
             </Text>
           ) : null}
           {/* The action's words line up with the rows' end, not its padding. */}

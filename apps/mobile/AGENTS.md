@@ -38,6 +38,14 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
 
+## My month and My week (B462, `features/insights`)
+
+- An employer is a business where the person sees only their own balance (`balanceBusinesses` in `@jovi/shared`). It has My month;
+  This month (`insights.ts`) is for the other businesses
+- `my-month.ts`, `my-week.ts` and `compare.ts` ask, word and size; `own-pay.ts` is what they share. Never add two employers' money
+- A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
+  show another month's numbers
+
 ## Team and invites (B480, `features/team`)
 
 - `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules

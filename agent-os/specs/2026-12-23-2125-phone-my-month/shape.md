@@ -73,7 +73,7 @@ address: the API sends none. Rows open nothing, as in the picture.
   different months for a few hours: Compare then shows the earlier one, and a month too new for an employer
   (400, path `month`) asks its current one
 - **Large text and 320 wide**: numbers and compare columns stack, big amounts shrink to one line, and the calendar becomes
-  a list of the days worked (`useRoomy`). Nothing scrolls sideways but the chips
+  a list of the days worked (`useWide`). Nothing scrolls sideways but the chips
 - Read again when the screen or the app comes to the front
 
 ## Where it lives
@@ -81,11 +81,13 @@ address: the API sends none. Rows open nothing, as in the picture.
 - `features/insights`: `my-month.ts`, `my-week.ts`, `compare.ts` (plain: words, sizes, states); hooks `use-own-month`,
   `use-own-week`; `MyMonthScreen`, `MyWeekScreen` and their cards. Routes `my-month.tsx`, `my-week.tsx`
 - `packages/ui`, phone door, each with a story and a test, for B461 too. The web's names where the web has one:
-  `ChartCard`, `RunningChart`, `BarList`, `ColumnChart`, `StatStrip`, `DateStepper`; new: `MonthGrid`, `CompareTable`.
-  Drawn with views and the `react-native-svg` that the icons use. `GroupCard` gets `amount?`, strong, at the band's end
+  `ChartCard`, `RunningChart`, `BarList`, `ColumnChart`, `StatStrip`, `DateStepper`; new: `MonthGrid`, `CompareTable`,
+  `NumberColumns` (the employers in the blue card).
+  Drawn with views and the `react-native-svg` that the icons use. `GroupCard` gets `amount?`, strong, at the band's end;
+  `ListRow` gets `date?`, the small calendar page
 - `useBusinessName` moves from `settle-ups` to `shell` and gives every name; settle-ups uses it from there
 - The tech part of today's This month goes: `MyMonth.tsx`, `myMonthLine`, `myMonthBestDays`, `myMonthJobTypes`, their words
-- **Bundle**: 5.09 MB today, 0.31 MB under the limit of 5.40 MB (measured on this branch, both platforms). Aim: under 60 KB more
+- **Bundle**: 5.52 MB on both platforms, 0.07 MB more than before and 0.08 MB under the limit of 5.60 MB
 
 ## Our defaults (autopilot, easy to change)
 
@@ -98,6 +100,10 @@ address: the API sends none. Rows open nothing, as in the picture.
   screen reader gets the full amount
 - **Day squares** are 48 high but narrower than 44: seven don't fit in a phone's width. The touch area takes the gaps too,
   and any day of a week opens the same page
+- **The best day** is full blue, as the best bars are; the picture shows it as dark as the next ones
+- The best month is "your best month so far" while it runs
+- With 3 or more employers "$8 more" is against the next best one
+- A screen reader hears each chart line in one stop, day by day, not one stop per day
 - A name not read yet is "Business 1", as on Money
 
 ## Data the design needs and no route gives

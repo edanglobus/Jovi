@@ -35,10 +35,10 @@ layout only, no `className` (`src/native-props.ts`).
 | `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                    |
 | `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic |
 | `Card`        | `View` props; radius 24, padding 20                                                                                                                                                 |
-| `GroupCard`   | `title?`, `count?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                       |
+| `GroupCard`   | `title?`, `count?` or `amount?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                       |
 | `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                          |
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                     |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check)                             |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check)                             |
 
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
@@ -95,6 +95,23 @@ A page about one thing (B378, `phone-tech-job.png`):
 Invites (B480, `design/v4/invite-tech/phone-*.png`): `NoteBox` (`title`, `children`: words to look at before a press) and
 `ShareChoices` (`label?`, `follow`, `custom`, `onPick`, `onStep`: two radio cards, − and + beside the radio, never in it:
 VoiceOver reads a radio as one thing).
+
+Insights (B462, `design/v4/insights/phone-*.png`), the web's names where it has one. A `size` is 0 to 1, a `title` is the
+value in words, read aloud. The app words and sizes everything:
+
+| Name            | Props                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ChartCard`     | `title`, `topic?`, `line?`, `tint?` (the page's one blue card), `amount?` (false: its title is a sentence)          |
+| `RunningChart`  | `days`, `lines` `{id, label, look, points}[]`, `marks?`: along the bottom of the tinted card                        |
+| `BarList`       | `rows` `{id, label, value, line?, size?, isGray?}[]`, `top?` (the full blue one)                                    |
+| `ColumnChart`   | `columns` `{id, label, title, top, value?, bars}[]`, `legend?`; large text: a list                                  |
+| `StatStrip`     | `items` `{label, value, line?}[]`, two by two                                                                       |
+| `DateStepper`   | `title`, `back`, `forward` `{label, onPress?}` (none: the arrow is off)                                             |
+| `MonthGrid`     | `weekdays`, `startsOn`, `days` `{day, amount, title, size, isToday?, onPress?}[]`, `top?`; narrow: a list           |
+| `CompareTable`  | `columns`, `rows` `{id, label, line, cells}[]`; three names, long names or narrow: a list under each row            |
+| `NumberColumns` | `columns` `{id, name, tone?, amount, lines}[]`: a big number per name; never a total                                |
+
+`useWide()` (`src/use-wide.ts`) asks more room than `useRoomy()`: false at 320 wide too.
 
 - Large text: `useWindowDimensions().fontScale` decides when a row folds (`ListRow`, `Segmented field`). On the web it is
   always 1, so a story can't show it

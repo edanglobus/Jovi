@@ -1,6 +1,13 @@
 // Spec: agent-os/specs/2026-12-15-0715-web-money (Shared balance logic, moved down from the phone, B102)
 import { describe, expect, it } from "vitest";
-import { type Balance, balanceTotals, compareBalances, settleSide } from "./index";
+import {
+  type Balance,
+  balanceBusinesses,
+  balanceTotals,
+  compareBalances,
+  seesOwnOnly,
+  settleSide,
+} from "./index";
 
 const row = (techId: string, techName: string | null, balanceCents: number): Balance => ({
   techId,
@@ -59,5 +66,23 @@ describe("settleSide", () => {
     const sides = [settleSide(-41650), settleSide(6300), settleSide(0)];
 
     expect(sides).toEqual(["received", "paid", null]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2125-phone-my-month (B462): the rule of Money's own balance cards, moved
+// here from the phone, as My month needs it too.
+describe("an employer", () => {
+  it("Given `balance.view_own` and not `balance.view_all`, then the business is an employer, and the list is by id", () => {
+    const businesses = {
+      b2: ["balance.view_own", "job.accept"],
+      b1: ["balance.view_own"],
+      b3: ["job.create"],
+      b4: ["balance.view_own", "balance.view_all"],
+    } as const;
+
+    const rights = Object.values(businesses).map(seesOwnOnly);
+
+    expect(rights).toEqual([true, true, false, false]);
+    expect(balanceBusinesses(businesses as never)).toEqual(["b1", "b2"]);
   });
 });

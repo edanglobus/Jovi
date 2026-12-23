@@ -5,9 +5,9 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
+import { useBusinessName } from "../../shell";
 import { askMySettleUpDay, askMySettleUps, mySettleUpsState } from "../my-settle-ups";
 import { nextSettleUpsCursor } from "../settle-ups";
-import { useBusinessName } from "./use-business-name";
 
 export function useMySettleUps(businessId: string, userId: string) {
   const balances = useQuery({

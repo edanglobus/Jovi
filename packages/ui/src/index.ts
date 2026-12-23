@@ -3,12 +3,26 @@
 export { AmountInput, type AmountInputProps } from "./components/AmountInput";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
+export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
+export { ChartCard, type ChartCardProps } from "./components/ChartCard";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
+export {
+  ColumnChart,
+  type ColumnChartColumn,
+  type ColumnChartProps,
+  type ColumnChartTone,
+} from "./components/ColumnChart";
+export {
+  CompareTable,
+  type CompareTableCell,
+  type CompareTableProps,
+} from "./components/CompareTable";
 export { CountRow, type CountRowProps } from "./components/CountRow";
+export { type DateStep, DateStepper, type DateStepperProps } from "./components/DateStepper";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
@@ -44,12 +58,23 @@ export {
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { Logo, type LogoProps } from "./components/Logo";
 export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
+export { MonthGrid, type MonthGridDay, type MonthGridProps } from "./components/MonthGrid";
 export { MoreRow, type MoreRowProps } from "./components/MoreRow";
 export { NoteBox, type NoteBoxProps } from "./components/NoteBox";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
+export {
+  type NumberColumn,
+  NumberColumns,
+  type NumberColumnsProps,
+} from "./components/NumberColumns";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
+export {
+  RunningChart,
+  type RunningChartLine,
+  type RunningChartProps,
+} from "./components/RunningChart";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented";
 export {
   type ShareChoice,
@@ -59,6 +84,7 @@ export {
 export { SheetPage, type SheetPageProps } from "./components/SheetPage";
 export { StartPage, type StartPageProps } from "./components/StartPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
+export { StatStrip, type StatStripItem, type StatStripProps } from "./components/StatStrip";
 export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";
 export { TabPage, type TabPageProps } from "./components/TabPage";

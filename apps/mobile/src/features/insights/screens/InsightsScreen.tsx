@@ -1,5 +1,5 @@
 // Monthly Insights / This month (design owner-companion-monthly-insights and its states): the month
-// picker, "vs last month" and the number tiles. A tech (scope own) sees My month instead (B144).
+// picker, "vs last month" and the number tiles. A tech's month is My month (B462, MyMonthScreen).
 import { monthChoices } from "@jovi/shared";
 import {
   LegacyButton as Button,
@@ -16,7 +16,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { MyMonth } from "../components/MyMonth";
 import { useMonthInsights } from "../hooks/use-month-insights";
 import {
   type InsightTile,
@@ -120,8 +119,6 @@ function ThisMonth({ businessId }: { businessId: string }) {
             onPress={() => setPicking(true)}
           />
         </View>
-      ) : data.myMonth ? (
-        <MyMonth month={data} mine={data.myMonth} />
       ) : (
         <View style={styles.grid}>
           {insightTiles(data).map((tile) => (
