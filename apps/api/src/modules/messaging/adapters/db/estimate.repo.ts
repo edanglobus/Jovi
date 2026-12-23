@@ -1,5 +1,5 @@
 // Postgres side of EstimateRepo: messaging.estimate_email and estimate_page (migration
-// 20261223233000, B333). Both run with no caller: the outbox listener, and the page after the link
+// 20261224000000, B333). Both run with no caller: the outbox listener, and the page after the link
 // token checked out.
 import { centsSchema, estimateDecisions } from "@jovi/shared";
 import { z } from "zod";

@@ -110,7 +110,7 @@ waits for the next UTC day.
 - Words: "Estimate approved", "Estimate declined" (push, phone, web). Channel `jobs`. The row shows job and business, no amount
 - Tap on the phone: the owner's job screen with `job.view_all`, else the tech's
 
-## Database (one migration, version after `20261223232000`)
+## Database (one migration, version after `20261223239000`)
 
 - New, `security definer`, `jovi_api` only, no caller (42501 with one): `messaging.estimate_email`, `messaging.estimate_page`
 - New, as the caller, `jovi_api` only: `jobs.estimate_inbox`

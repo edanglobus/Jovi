@@ -1,6 +1,6 @@
 // Postgres side of EstimatesRepo: jobs.create_estimate, job_estimate, estimate, edit_estimate,
 // send_estimate, revise_estimate (migration 20261222140000), decide_estimate (20261223000000),
-// decide_estimate_by_hand (20261223120000) and estimate_inbox (20261223233000), with the
+// decide_estimate_by_hand (20261223120000) and estimate_inbox (20261224000000), with the
 // Idempotency-Key claimed in the write's own transaction.
 import {
   type Estimate,
