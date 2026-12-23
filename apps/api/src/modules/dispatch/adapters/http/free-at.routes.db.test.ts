@@ -143,13 +143,14 @@ describe("GET /v1/free-techs against the real database", () => {
     expect(await response.json()).toEqual({ techs: [] });
   });
 
-  it("Given `minutes` 4, 1441, 60.5 or left out, or a `start` that is not a UTC time, then 400 `validation_failed`", async () => {
+  it("Given `minutes` 4, 1441, 60.5 or left out, or a `start` that is not a UTC time or is in year 0000, then 400 `validation_failed`", async () => {
     const s = await shop(0);
     const wrong = [
       { minutes: "4" },
       { minutes: "1441" },
       { minutes: "60.5" },
       { start: "tomorrow" },
+      { start: "0000-01-01T00:00:00Z" },
     ];
 
     const answers = await Promise.all([
@@ -157,7 +158,7 @@ describe("GET /v1/free-techs against the real database", () => {
       call(s.owner, "GET", `/v1/free-techs?businessId=${s.businessId}&start=${TWO_PM}`),
     ]);
 
-    expect(answers.map((one) => one.status)).toEqual([400, 400, 400, 400, 400]);
+    expect(answers.map((one) => one.status)).toEqual([400, 400, 400, 400, 400, 400]);
     expect(new Set(await Promise.all(answers.map(codeOf)))).toEqual(new Set(["validation_failed"]));
   });
 });

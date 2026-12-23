@@ -14,5 +14,5 @@ Traces: `product-spec.md` F2 ("Owner picks one tech, several, or all"), F11 (job
 - [x] 3. Green: migration `20261224050000_techs_free_at.sql`, dispatch module, mount in `app.ts`
 - [x] 4. Green: `offerTo`, web `api.ts`, `who.ts`, `hooks/use-who.ts`, `WhoGetsIt`, one line in `en.ts`
 - [x] 5. Docs: `apps/web/AGENTS.md` (Who is free), `supabase/AGENTS.md`, a "done in B499" pointer in B380's `shape.md`
-- [ ] 6. First load budget (`scripts/web-bundle.mjs`), `pnpm verify`, pgTAP and db tests green, reviews (security,
+- [x] 6. First load budget (`scripts/web-bundle.mjs`), `pnpm verify`, pgTAP and db tests green, reviews (security,
       database), retro, PR ready

@@ -377,7 +377,11 @@ export const listTechsFreeAt = defineRoute({
   access: "job.assign",
   query: z.object({
     businessId: z.uuid(),
-    start: z.iso.datetime().describe("UTC. When the job would start"),
+    // Postgres has no year 0: it would answer a 500.
+    start: z.iso
+      .datetime()
+      .refine((value) => !value.startsWith("0000"), "No year 0")
+      .describe("UTC. When the job would start"),
     minutes: z.coerce.number().int().min(5).max(1440).describe("The job's length"),
   }),
   response: {

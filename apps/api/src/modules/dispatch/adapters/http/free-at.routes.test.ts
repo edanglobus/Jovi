@@ -83,9 +83,10 @@ describe("GET /v1/free-techs", () => {
     ["a start in words", { start: "tomorrow" }],
     ["a start with no zone", { start: "2031-01-06T14:30:00" }],
     ["a start with an offset", { start: "2031-01-06T14:30:00-05:00" }],
+    ["a start in year 0000", { start: "0000-01-01T00:00:00Z" }],
     ["no start", { start: null }],
   ] as [string, Record<string, string | null>][])(
-    "Given `minutes` 4, 1441, 60.5 or left out, or a `start` that is not a UTC time, then 400 `validation_failed` (%s)",
+    "Given `minutes` 4, 1441, 60.5 or left out, or a `start` that is not a UTC time or is in year 0000, then 400 `validation_failed` (%s)",
     async (_, wrong) => {
       const { app, db } = setup();
       const query = Object.entries({

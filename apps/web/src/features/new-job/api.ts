@@ -11,6 +11,7 @@ import {
   suggestAddresses,
   valueOrThrow,
 } from "@jovi/shared";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import { getApi } from "../../api";
 import type { DispatchCall } from "./dispatch";
 
@@ -47,22 +48,19 @@ export const techsQuery = (businessId: string) => ({
 });
 
 /** Who is free at the chosen time (B499). Never kept: another look at the same time asks again. */
-export const freeAtQuery = (
-  businessId: string,
-  asked: { start: string; minutes: number } | null,
-) => ({
-  queryKey: ["newJob", "freeAt", businessId, asked?.start, asked?.minutes] as const,
-  queryFn: async () =>
-    asked
-      ? valueOrThrow(await getApi().call(listTechsFreeAt, { query: { businessId, ...asked } }))
-          .techs
-      : [],
-  enabled: asked !== null,
-  gcTime: 0,
-  // The time may pass while the form is open.
-  refetchInterval: () =>
-    asked && Date.parse(asked.start) > Date.now() ? TECHS_REFRESH_MS : (false as const),
-});
+export const freeAtQuery = (businessId: string, asked: { start: string; minutes: number } | null) =>
+  queryOptions({
+    queryKey: ["newJob", "freeAt", businessId, asked?.start, asked?.minutes] as const,
+    queryFn: asked
+      ? async () =>
+          valueOrThrow(await getApi().call(listTechsFreeAt, { query: { businessId, ...asked } }))
+            .techs
+      : skipToken,
+    gcTime: 0,
+    // The time may pass while the form is open.
+    refetchInterval: () =>
+      asked && Date.parse(asked.start) > Date.now() ? TECHS_REFRESH_MS : (false as const),
+  });
 
 /** The customer with this E.164 phone, or null. The phone goes in the body, never the URL. */
 export const readCustomer = async (businessId: string, phone: string) =>

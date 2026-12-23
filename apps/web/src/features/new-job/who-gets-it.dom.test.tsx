@@ -1017,6 +1017,37 @@ describe("The time changes", () => {
     expect([first, afterMinute]).toEqual([1, 2]);
     expect(askedFree()).toHaveLength(2);
   });
+
+  // Hidden, so no minute read moves the form: only the clock does. A browser timer holds 24.8 days.
+  it.each([
+    ["later today", null, "2026-12-18T20:00:00.000Z"],
+    ["40 days away", "2027-01-27", "2027-01-27T20:00:00.000Z"],
+  ])(
+    "Given a list and nothing is touched, when the chosen time passes, then the list and the count are gone (%s)",
+    async (_, day, start) => {
+      await openLater();
+      if (day) {
+        await pick("when", "Pick a day");
+        await type("day", day);
+        await type("time", "14:00");
+      }
+      await afterPause();
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      const left = Date.parse(start) - Date.now();
+      await settle((left - 60_000) / 6);
+      const before = [rows(), clean(mainButton())];
+
+      await settle(10_100);
+
+      expect(before).toEqual([FREE_ROWS, "Send to 2 free techs"]);
+      expect(rows()).toEqual([]);
+      expect(who()).toContain(CHECK_LATER);
+      expect(clean(mainButton())).not.toContain("2");
+    },
+  );
 });
 
 describe("One tech, later", () => {

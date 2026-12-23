@@ -14,12 +14,13 @@ Each line becomes one test with the same words. (d) pgTAP, (a) API, (s) shared, 
 - [x] Given the caller can take jobs too, then they are not in the answer (d)
 - [x] Given a turned off member or one without `job.accept`, then they are not in the answer (d)
 - [x] Given an owner, a time and a length, then the API answers 200 with only `techId`, `isFree`, `freeUntil` and `takesOffers` (a)
-- [x] Given `minutes` 4, 1441, 60.5 or left out, or a `start` that is not a UTC time, then 400 `validation_failed` (a)
+- [x] Given `minutes` 4, 1441, 60.5 or left out, or a `start` that is not a UTC time or is in year 0000, then 400 `validation_failed` (a)
 
 ## Permissions
 
 - [x] Given a tech without `job.assign`, then 403 `permission_denied`; not signed in, then 401 (a)
 - [x] Given an owner of business A, when they ask for business B, then 404 `not_found` (a)
+- [x] Given an owner of business A, when they ask for business B, then the database refuses (d)
 - [x] Given `job.assign` was taken away after the token was issued, then the database refuses (d)
 - [x] Given `job.assign` without `job.view_all`, then `takesOffers` is null for everyone (d)
 - [x] Given techs of business B with jobs at that time, when A asks, then none of them is in the answer (d)
@@ -45,6 +46,7 @@ Each line becomes one test with the same words. (d) pgTAP, (a) API, (s) shared, 
 - [x] Given the answer for 2:00 PM comes after the one for 4:00 PM, then 4:00 PM's list stays (w)
 - [x] Given the job type or Length is changed, then it is asked again with the new minutes (w)
 - [x] Given When goes back to Now, then the board's free techs show and the send is as before (w)
+- [x] Given a list and nothing is touched, when the chosen time passes, then the list and the count are gone (w)
 - [x] Given the form stays open and visible for 60 seconds, then it is asked again; hidden, then it is not (w)
 
 ## One tech, later (web)

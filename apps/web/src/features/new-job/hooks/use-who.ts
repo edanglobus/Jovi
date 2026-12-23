@@ -14,6 +14,7 @@ import {
   whoOf,
   whoOptions,
 } from "../who";
+import { useRenderAt } from "./use-render-at";
 
 /** The chosen time and length once both can be asked about; null: not now, not whole, or passed. */
 function laterTime(draft: NewJobDraft, jobType: JobType | undefined) {
@@ -26,6 +27,8 @@ function laterTime(draft: NewJobDraft, jobType: JobType | undefined) {
 
 /** Who is free then: null when not asked or it failed; `isAsking` from the first key press on. */
 function useFreeAt(businessId: string, time: ReturnType<typeof laterTime>, visible: boolean) {
+  // Once the time passes, the owner's next render has none: the old list and count go.
+  useRenderAt(time?.start ?? null);
   const wanted = time && `${time.start} ${time.minutes}`;
   // Only the form's own time and length: an answer for an earlier one must never be counted.
   const isSettled = useSettled(wanted) === wanted;

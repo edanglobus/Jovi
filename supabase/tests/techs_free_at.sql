@@ -6,7 +6,7 @@
 -- Days are in January 2031 in New York (UTC-5, no clock needed). 2:00 PM NY = 19:00Z.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000499' || lpad(s, 6, '0'))::uuid
@@ -135,12 +135,12 @@ $$;
 create temp table answers (name text primary key, answer jsonb);
 grant all on answers to public;
 -- Asks and keeps the answer; a failure is kept as {error: sqlstate}, so each test fails on its own.
-create function pg_temp.ask(name text, starts timestamptz, minutes integer) returns void language plpgsql as $$
+create function pg_temp.ask(name text, starts timestamptz, minutes integer, shop text default 'a') returns void language plpgsql as $$
 declare
   answer jsonb;
 begin
   begin
-    execute 'select dispatch.techs_free_at($1, $2, $3)' into answer using pg_temp.id('a'), starts, minutes;
+    execute 'select dispatch.techs_free_at($1, $2, $3)' into answer using pg_temp.id(shop), starts, minutes;
   exception when others then
     answer := jsonb_build_object('error', sqlstate);
   end;
@@ -174,6 +174,7 @@ select pg_temp.ask('mon 1:00 for 90', '2031-01-06 18:00Z', 90);
 select pg_temp.ask('wed 2:00', '2031-01-08 19:00Z', 60);
 select pg_temp.ask('midnight', '2031-01-10 05:00Z', 60);
 select pg_temp.ask('tue 2:00', '2031-01-14 19:00Z', 60);
+select pg_temp.ask('olive in b', '2031-01-14 19:00Z', 60, 'b');
 select pg_temp.ask('saved ' || right(s.id::text, 4), s.starts, s.minutes) from saved s;
 create temp table saved_answers as
   select 'saved ' || right(s.id::text, 4) as name, jobs.free_techs(pg_temp.id('a'), s.id) as answer from saved s;
@@ -262,6 +263,11 @@ select is(
      from answers b, answers a where b.name = 'dex' and a.name = 'dex after'),
   'array 42501',
   'Given `job.assign` was taken away after the token was issued, then the database refuses'
+);
+select is(
+  (select a.answer ->> 'error' from answers a where a.name = 'olive in b'),
+  '42501',
+  'Given an owner of business A, when they ask for business B, then the database refuses'
 );
 select is(
   pg_temp.said('dex', 'takes_offers'),
