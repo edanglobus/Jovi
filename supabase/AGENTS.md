@@ -27,7 +27,8 @@
   `jobs.job_parts` and `identity.businesses`, RLS on, no grant). `audit.log` is
   append-only for every role, the owner too; no one reads it through the app yet. Each new
   column goes into `audit.columns` (personal or not), or the audit test fails
-- The app only reads (`authenticated` gets `select`); `anon` gets nothing
+- The app only reads (`authenticated` gets `select`); `anon` gets nothing but the file
+  backup's reads with its own key (B419, policy `backup_read` on `storage.objects`)
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
