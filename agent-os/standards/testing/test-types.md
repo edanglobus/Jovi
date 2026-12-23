@@ -17,5 +17,7 @@
 - Never refuse a short number in a text that holds a random id: it fails by chance. For an error
   answer, send your own `x-request-id` and use `errorTextWithoutId` (`platform/testing`)
 - No real network, no real vendors. Use the fakes
+- Fake timers with a set time: `vi.useFakeTimers({ now })`, not `setSystemTime` after. A clock moved back
+  makes one animation frame take up to 31 ms, so focus comes late by chance
 - Coverage floor is set in each `vitest.config.ts`. Money and permission code: 100% of branches
 - `*.db.test.ts` runs only with `pnpm test:db` (needs `TEST_DATABASE_URL`, a superuser url), never in `pnpm verify`. It fails without a database; never skip it

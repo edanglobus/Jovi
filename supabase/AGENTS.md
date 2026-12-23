@@ -58,6 +58,8 @@
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`. The 3-argument one calls it with null: drop it once no
   older version runs
+- `dispatch.techs_free_at(business, starts, minutes)` (B499, `jovi_api`, live `job.assign`): who is free before
+  a job exists. It gives `jobs.tech_busy_job_ids_at` the all-zero UUID: a null job makes everyone look free
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each

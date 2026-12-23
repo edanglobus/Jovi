@@ -49,9 +49,9 @@ type NextStep =
 export interface SendOptions {
   jobType: JobType;
   allowOpenJob?: boolean;
-  /** All free techs, now: the ones the owner saw. */
+  /** All free techs: the ones the owner saw. */
   freeTechIds?: readonly string[] | undefined;
-  /** All free techs, later: the API finds who is free then. With neither, there is no board. */
+  /** A chosen time: the API checks who is free then. With neither, there is no board. */
   isLater?: boolean;
   /** Whose job it is with Me. */
   me?: string;

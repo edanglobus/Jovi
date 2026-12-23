@@ -196,7 +196,7 @@ export function useNewJob({
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
-  const who = useWho({ businessId, held, userId, draft });
+  const who = useWho({ businessId, held, userId, draft, jobType });
 
   const readListsAgain = () => {
     for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });

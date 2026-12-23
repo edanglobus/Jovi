@@ -1,7 +1,7 @@
-// Who gets it, as plain data: the choices, who the board says is free now, and what the main button
+// Who gets it, as plain data: the choices, who is free now or at the chosen time, and what the main button
 // says. The API decides who may get the job; this only shows it.
-// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
-import type { TodayTech } from "@jovi/shared";
+// Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-23-2115-who-is-free-later
+import type { TechFreeAt, TodayTech } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { timeText } from "../ui";
 
@@ -39,24 +39,40 @@ export function whoOptions({ who, ...can }: WhoCan & { who: Who }): WhoOption[] 
     .map((id) => ({ id, selected: id === picked }));
 }
 
+const freeText = (freeUntil: string | null, timeZone: string) =>
+  freeUntil
+    ? t("calendar.assign.freeUntil", { time: timeText(new Date(freeUntil), timeZone) })
+    : t("calendar.assign.free");
+
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */
 export function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) return t("newJob.tech.onJob");
   if (!tech.available) return t("newJob.tech.off");
-  return tech.freeUntil
-    ? t("calendar.assign.freeUntil", { time: timeText(new Date(tech.freeUntil), timeZone) })
-    : t("calendar.assign.free");
+  return freeText(tech.freeUntil, timeZone);
 }
 
-/** The main button: what the press does. `freeNow` null: not known before the job exists. */
+/** The same at a chosen time (B499): "Free", "Free until 5:15 PM", "Busy then", "Not taking offers". */
+export function techThenLine(then: TechFreeAt, timeZone: string): string {
+  if (!then.isFree) return t("jobs.who.busy");
+  if (then.takesOffers === false) return t("newJob.tech.off");
+  return freeText(then.freeUntil, timeZone);
+}
+
+/** Who gets an offer for a chosen time: the board's techs, in its order, who are free then. */
+export const freeThen = (others: readonly TodayTech[], then: readonly TechFreeAt[]): TodayTech[] =>
+  others.filter((tech) =>
+    then.some((one) => one.techId === tech.id && one.isFree && one.takesOffers !== false),
+  );
+
+/** The main button: what the press does. `free` null: not known. */
 export function mainLabel(input: {
   who: Who;
-  freeNow: number | null;
+  free: number | null;
   techName: string | null | undefined;
 }): string {
-  const { who, freeNow, techName } = input;
-  if (who === "free" && freeNow === null) return t("newJob.sendFree");
-  if (who === "free" && freeNow !== 0) return t("newJob.sendFreeCount", { count: freeNow ?? 0 });
+  const { who, free, techName } = input;
+  if (who === "free" && free === null) return t("newJob.sendFree");
+  if (who === "free" && free !== 0) return t("newJob.sendFreeCount", { count: free ?? 0 });
   if (who === "one") {
     if (techName === undefined) return t("newJob.pickTech");
     const name = personName(techName);

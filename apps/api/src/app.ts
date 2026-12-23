@@ -45,6 +45,7 @@ import {
 import {
   createDispatchModule,
   mountDispatchRoutes,
+  mountFreeAtRoutes,
   mountHandBackRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
@@ -320,6 +321,7 @@ export function createApp(deps: AppDeps) {
   const dispatch = createDispatchModule({ db, outbox, rateLimits });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
+  mountFreeAtRoutes(app, dispatch);
   mountHandBackRoutes(app, dispatch);
   mountTakeBackRoutes(app, dispatch);
   mountPullBackRoutes(app, dispatch);

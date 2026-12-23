@@ -11,9 +11,11 @@ import {
   type Job,
   type JobType,
   listJobTypes,
+  listTechsFreeAt,
   lookupCustomer,
   sendOffers,
   suggestAddresses,
+  type TechFreeAt,
   type TodayTech,
 } from "@jovi/shared";
 import { board } from "./board.fake";
@@ -158,6 +160,12 @@ export const freeTechsOf = (techs: { id: string; name: string; overlapMinutes?: 
     job: { number: 1001, customerName: null, quotedPriceCents: null, offeredTo: 0 },
   });
 
+/** Who is free at a time (B499): free with no next job and taking offers, unless told. */
+export const freeAt = (...techs: (Partial<TechFreeAt> & { techId: string })[]) =>
+  ok({
+    techs: techs.map((one) => ({ isFree: true, freeUntil: null, takesOffers: true, ...one })),
+  });
+
 type Input = {
   params?: Record<string, string>;
   query?: Record<string, unknown>;
@@ -183,6 +191,7 @@ export const defaults = (): Record<string, Handler> => ({
       { id: DANI, name: "Dani Reyes" },
       { id: MIKE, name: "Mike Tan" },
     ]),
+  listTechsFreeAt: () => freeAt({ techId: MIKE }, { techId: DANI }),
   getBusinessSplit: () => ok({ split: { businessId: A, defaultTechPercent: 35 } }),
   getCalendar: () =>
     ok({ timeZone: "America/Chicago", from: "2026-12-18", days: 1, techs: [], jobs: [] }),
@@ -191,6 +200,7 @@ export const defaults = (): Record<string, Handler> => ({
 const routes = Object.fromEntries(
   [
     listJobTypes,
+    listTechsFreeAt,
     lookupCustomer,
     suggestAddresses,
     createJob,
