@@ -1,7 +1,7 @@
 import { t } from "../../../i18n";
 import { AppLink } from "../../ui";
 
-/** "Jobs / #1042", over the page's title. */
+/** Jobs and the job's number, over the page's title. */
 export function JobCrumb({ number }: { number: number }) {
   return (
     <>

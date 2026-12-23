@@ -13,5 +13,5 @@ B486 specs. Choices they leave open are "decided by autopilot" in `shape.md`.
 - [x] 5. Red: the draft's form, save, send, send as already paid, new version. Green
 - [x] 6. Red: changed meanwhile, offline, leaving, permissions, business change. Green
 - [x] 7. Red: "marked paid" only when paid; move the keys' comment. Green
-- [ ] 8. Look at 390, 900 and 1440 px in a real browser, the estimate page too
-- [ ] 9. `apps/web/AGENTS.md`; `pnpm verify` green, retro, PR filled. Report the proposed row
+- [x] 8. Look at 390, 900 and 1440 px in a real browser, the estimate page too
+- [x] 9. `apps/web/AGENTS.md`; `pnpm verify` green, retro, PR filled. Report the proposed row

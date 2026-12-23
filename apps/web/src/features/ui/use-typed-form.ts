@@ -58,8 +58,8 @@ export function useTypedForm<Form extends PricedForm, Saved, Body, Field extends
     },
     /** `answer` is the saved one now; text typed since `sent` went out stays. */
     landed: (answer: Saved, sent?: Form) => {
-      const left = now.current;
-      setTyped(left && left.form !== sent ? { form: left.form, base: answer } : null);
+      const typedNow = now.current;
+      setTyped(typedNow && typedNow.form !== sent ? { form: typedNow.form, base: answer } : null);
     },
     /** What is typed goes: the saved one shows. */
     drop: () => {

@@ -62,8 +62,8 @@ function formRows(fields: PricedFields, saved: Saved | null): LineItem[] {
       remove: {
         label: t("priced.remove", { item: name }),
         onRemove: () => {
-          const left = lines.filter((_, one) => one !== at);
-          fields.onLines(left.length > 0 ? left : [EMPTY_PRICED_LINE], Math.max(at - 1, 0));
+          const kept = lines.filter((_, one) => one !== at);
+          fields.onLines(kept.length > 0 ? kept : [EMPTY_PRICED_LINE], Math.max(at - 1, 0));
         },
       },
     };
