@@ -23,7 +23,7 @@ export function JobPanel({ view, ...place }: JobPanelProps) {
           : (jobId, status) => (
               <Fragment key={jobId}>
                 <EstimateCard businessId={documentsOf} jobId={jobId} status={status} />
-                <InvoiceCard businessId={documentsOf} jobId={jobId} />
+                <InvoiceCard businessId={documentsOf} jobId={jobId} status={status} />
               </Fragment>
             )
       }

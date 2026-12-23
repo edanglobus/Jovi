@@ -1,9 +1,10 @@
+import type { JobStatus } from "@jovi/shared";
 import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { AppLink, muted, text } from "../../ui";
+import { AppLink, centsText, muted, text } from "../../ui";
 import { invoiceQuery } from "../api";
-import { fixedBy, type HeldInvoice, invoiceHref, moneyText, STATUS_TONES } from "../invoices";
+import { fixedBy, type HeldInvoice, invoiceHref, STATUS_TONES } from "../invoices";
 
 const row = {
   display: "flex",
@@ -15,13 +16,29 @@ const row = {
 
 /**
  * The job drawer's Invoice card (B336): number, status, total and a failed email, and one link to
- * the page. Its own read, so a failure stays in the card. Only for who has `job.close` (display
- * only). Most jobs have no invoice, so nothing shows until one is there.
+ * the page; with no invoice yet a link to where one is made (B562). Its own read, so a failure stays
+ * in the card. Only for who has `job.close` (display only).
  */
-export function InvoiceCard({ businessId, jobId }: { businessId: string; jobId: string }) {
+export function InvoiceCard({
+  businessId,
+  jobId,
+  status,
+}: {
+  businessId: string;
+  jobId: string;
+  status: JobStatus;
+}) {
   const held = useQuery(invoiceQuery(businessId, jobId));
   if (held.data?.current) return <Shown held={held.data} jobId={jobId} />;
-  if (held.data !== undefined || !held.isError) return null;
+  if (held.data) {
+    return status === "canceled" ? null : (
+      <DrawerSection title={t("invoices.card")}>
+        <PageLink jobId={jobId} label={t("invoices.create")} />
+      </DrawerSection>
+    );
+  }
+  // null: refused.
+  if (held.data === null || !held.isError) return null;
   return (
     <DrawerSection title={t("invoices.card")}>
       <div style={row}>
@@ -39,8 +56,6 @@ export function InvoiceCard({ businessId, jobId }: { businessId: string; jobId: 
 function Shown({ held, jobId }: { held: HeldInvoice; jobId: string }) {
   const { current } = held;
   if (!current) return null;
-  const href = invoiceHref(jobId);
-  const label = t("invoices.view");
   const hasFailedEmail = current.emailFailedAt ?? fixedBy(held, current)?.emailFailedAt;
   return (
     <DrawerSection title={t("invoices.card")}>
@@ -52,20 +67,27 @@ function Shown({ held, jobId }: { held: HeldInvoice; jobId: string }) {
           </Badge>
         </span>{" "}
         <span data-money="" style={{ fontWeight: 600 }}>
-          {moneyText(current.totalCents)}
+          {centsText(current.totalCents)}
         </span>
       </div>
       {hasFailedEmail ? <Badge tone="error">{t("invoices.emailFailed")}</Badge> : null}
-      <div>
-        <ButtonLink
-          href={href}
-          variant="secondary"
-          size="sm"
-          render={<AppLink href={href}>{label}</AppLink>}
-        >
-          {label}
-        </ButtonLink>
-      </div>
+      <PageLink jobId={jobId} label={t("invoices.view")} />
     </DrawerSection>
+  );
+}
+
+function PageLink({ jobId, label }: { jobId: string; label: string }) {
+  const href = invoiceHref(jobId);
+  return (
+    <div>
+      <ButtonLink
+        href={href}
+        variant="secondary"
+        size="sm"
+        render={<AppLink href={href}>{label}</AppLink>}
+      >
+        {label}
+      </ButtonLink>
+    </div>
   );
 }

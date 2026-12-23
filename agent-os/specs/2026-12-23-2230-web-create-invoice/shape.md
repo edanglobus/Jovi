@@ -6,7 +6,7 @@ a sent invoice opens that form. Builds on B336 (`../2026-12-23-1930-web-invoice-
 
 ## Routes used
 
-New here: `createInvoice`, `editInvoice`, `getCustomer` (the email, with `customer.view`). As before: `getJobInvoice`,
+New here: `createInvoice`, `editInvoice`, `getCustomer` (the email, with `customer.view`), `getJobMoney` (how a done job was paid). As before: `getJobInvoice`,
 `getInvoice`, `sendInvoice`, `reviseInvoice`, `getJobDetail`.
 
 ## Create
@@ -29,6 +29,17 @@ New here: `createInvoice`, `editInvoice`, `getCustomer` (the email, with `custom
 - Send by email saves first when something is unsaved, then opens B336's check with the saved total
 - With no customer email, Send by email is off and a line says why; saving still works. An email that isn't known (no
   `customer.view`, or that read failed) blocks nothing: the API's 422 says it
+
+## Send as already paid
+
+- B335's rule: who paid at the close never gets a bill that says money is due. `sendInvoice` takes `paymentMethod` for
+  that, and the invoice goes out paid. An owner can now invoice every done job, so it is in scope here
+- The check asks how it was paid: Not paid yet, Cash, Card, Check, Zelle, Venmo. Not paid yet sends no `paymentMethod`
+- Done job: the payment method it was closed with is picked, read from `getJobMoney` (`job.view_all`) once a draft shows as
+  a form. While that loads or when it fails nothing is picked, and the send waits for a pick (decided by autopilot). Open
+  job: Not paid yet is picked. Either can be changed
+- The way is part of the send's Idempotency-Key action: another way is another send. After a lost answer the read before the
+  next Confirm finds it sent the way it was tried (`paid` with that method, or unpaid): that counts as sent
 
 ## What a version offers now (`invoiceActions`)
 
@@ -59,7 +70,7 @@ Paid, replaced, erased and canceled rows stay as in B336. A sent version of a ca
 - `packages/shared/src/priced-form.ts`: lines, tax and note as typed, their check, `changed`, blank lines, percent
   text; out of `estimate-form.ts`, which adds "valid for" and keeps its exports. Limits stay `estimateLimits`
 - `apps/web/src/features/ui`: the items table with fields, the tax and note fields with their problem words, the Send to card,
-  the leave check, `use-field-focus`, the customer email's query, and the typed state (form over its saved base, problems,
+  the leave check, `use-field-focus`, one action at a time (`use-one-action`), the customer email's query, and the typed state (form over its saved base, problems,
   focus). Words that both use move to shared keys; "estimate" or "invoice" comes in as a prop
 - `features/estimates` uses them from there: **no behavior or word changes, its tests stay as they are**
 - `features/invoices`: the create part, the draft's form, `invoiceActions`
@@ -78,16 +89,10 @@ Paid, replaced, erased and canceled rows stay as in B336. A sent version of a ca
 - No empty form before the create (unlike estimates): only the API knows the lines to start from
 - See version 1 from a draft with unsaved text keeps that text; coming back shows it. Leaving the page asks
 - A draft while another version is paid is read only (it had Send by email in B336, which the API always refused)
+- Typed text goes from view, unasked, once nothing can save it: the job is canceled, the customer erased or another
+  version paid. Over a draft someone else sent it stays, and Save draft says it changed
 - Read only drafts keep the paper and the Payment card, as in B336
-
-## Findings
-
-- **A done job was paid at the close, but Send by email always goes out unpaid, "Total due".** The API can send it as paid
-  (`paymentMethod`, B335: "must not get a bill that says money is due"). B336 left that out while only the API made invoices;
-  now an owner can do it from every done job. Not in this row's scope; proposed as the next row
 
 ## Proposed rows
 
-- Web: send an invoice as already paid (the check asks how the customer paid, suggested from a done job's payment
-  method), needs B562. Right after this one
 - API: `editInvoice` and `sendInvoice` refuse when it changed since the app read it (`updatedAt`), as B486 for estimates

@@ -1,4 +1,4 @@
-// Unsaved text (B334): a link or Back asks first, and so does closing or reloading the tab.
+// Unsaved text (B334, moved down from estimates in B562): a link or Back asks first, and so does closing or reloading the tab.
 import { useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 

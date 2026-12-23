@@ -1,13 +1,12 @@
 import { type Estimate, isJobOpen, type JobDetail } from "@jovi/shared";
 import { Badge, Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { AppLink, Banner } from "../../ui";
+import { AppLink, Banner, ConflictBanner, LeaveCheck, useLeaveCheck } from "../../ui";
 import { type HeldEstimate, numberText, STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
-import { useLeaveCheck } from "../hooks/use-leave-check";
-import { DecisionCheck, LeaveCheck, SendCheck } from "./EstimateChecks";
+import { DecisionCheck, SendCheck } from "./EstimateChecks";
 import { EstimateItems } from "./EstimateItems";
-import { AnswerCard, CustomerCard, DetailsCard, OptionsCard } from "./EstimateSide";
+import { AnswerCard, DetailsCard, OptionsCard, SendToCard } from "./EstimateSide";
 
 /** The loaded page: items and totals beside the customer, options and answer (Figma 309:2705). */
 export function EstimateScreen({
@@ -83,12 +82,7 @@ export function EstimateScreen({
             gap: "var(--space-xxl)",
           }}
         >
-          <CustomerCard
-            customer={job.customer}
-            email={email}
-            isDraft={isEditing}
-            needsEmail={actions.includes("send") && (hasNoEmail || editor.refusedEmail)}
-          />
+          <SendToCard editor={editor} customer={job.customer} email={email} />
           {isEditing ? (
             <OptionsCard editor={editor} />
           ) : shown ? (
@@ -103,7 +97,7 @@ export function EstimateScreen({
       {check && check.kind !== "send" ? (
         <DecisionCheck check={check} kind={check.kind} busy={editor.busy} />
       ) : null}
-      {leave ? <LeaveCheck {...leave} /> : null}
+      {leave ? <LeaveCheck body={t("estimates.leaveBody")} {...leave} /> : null}
     </div>
   );
 }
@@ -139,11 +133,11 @@ function HeaderActions({
           disabled={!canAct || !editor.changed}
           onClick={editor.onSave}
         >
-          {t("estimates.save")}
+          {t("priced.save")}
         </Button>
         {actions.includes("send") ? (
           <Button disabled={!canSend} onClick={editor.onAskSend}>
-            {t("estimates.send")}
+            {t("priced.send")}
           </Button>
         ) : null}
       </>
@@ -175,22 +169,17 @@ function Notices({
     <>
       {notice?.kind === "refused" ? <Banner type="warning" title={notice.line} body="" /> : null}
       {notice?.kind === "conflict" ? (
-        <Banner
-          type="warning"
+        <ConflictBanner
           title={t("estimates.conflict")}
-          body={t("estimates.conflictBody")}
-          action={{
-            label: t("estimates.showSaved"),
-            onPress: editor.onShowSaved,
-            disabled: !online || editor.busy,
-          }}
+          disabled={!online || editor.busy}
+          onShowSaved={editor.onShowSaved}
         />
       ) : null}
       {notice?.kind === "failed" ? (
         <Banner
           type="error"
           title={t("estimates.failed")}
-          body={t("estimates.failedBody")}
+          body={t("priced.textStays")}
           action={{
             label: t("ui.error.retry"),
             onPress: notice.onRetry,
