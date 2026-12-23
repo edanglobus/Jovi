@@ -98,6 +98,8 @@ const answers: Record<string, (params: Params) => unknown> = {
     outcome: "sent",
     job: sentJob,
     offers: [ANN, DAN].map((techId) => ({ tech_id: techId, sent_at: AT, state: "open" })),
+    asked_tech_ids: [ANN, DAN],
+    skipped: [],
   }),
   notify_offers: () => ({ outcome: "ok", notifications: [row(1, ANN), row(2, DAN)], words }),
 };
