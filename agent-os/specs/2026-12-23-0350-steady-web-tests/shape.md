@@ -71,3 +71,22 @@ lines are not tests, they are runs. They fail today:
 # from apps/web; the loops stop with the shell
 (trap 'kill 0' EXIT; for i in $(seq 16); do node -e 'for(;;);' & done; npx vitest run)
 ```
+
+## Results after the change
+
+| Run                                        | Before              | After                               |
+| ------------------------------------------ | ------------------- | ----------------------------------- |
+| `turbo run test --force`, 4 cores, 3 times | 12 failures, 184 s  | all pass, 225, 176 and 180 s        |
+| Web suite, 16 busy loops, first run        | 12 failures, 575 s  | 4 timeouts, 0 after them, 739 s     |
+| Web suite, 16 busy loops, after more trims | -                   | all pass, 604 s                     |
+| The two jobs files, limit 500 ms           | 1 timeout, 14 after | 6 timeouts, 0 after                 |
+| The two jobs files, limit 250 ms, twice    | -                   | 18 and 26 timeouts, 0 after         |
+| Both build tests together, 3 times         | failed 1 of 8       | all pass                            |
+
+The first loop run found two slow tests in `jobs-older` (trimmed: the filter change test draws 2 rows,
+not 40, and the 80 rows are drawn for one answer only) and two in the close job files, new from B321:
+5.1 s then, 4.0 and 4.3 s in the next run. They are not trimmed: each goes through the whole form 3
+to 5 times and every step is checked. They are the next to fail on a slower machine. The final code had one loop run,
+not two: other work shared the machine.
+
+The test of an `act` that never ends passed before the runner too. It keeps the runner's wait from hanging the run.
