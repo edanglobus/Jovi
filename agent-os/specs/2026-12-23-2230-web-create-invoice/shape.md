@@ -32,13 +32,13 @@ New here: `createInvoice`, `editInvoice`, `getCustomer` (the email, with `custom
 
 ## What a version offers now (`invoiceActions`)
 
-| Version shown                                       | Offers                                                 |
-| --------------------------------------------------- | ------------------------------------------------------ |
-| Draft                                               | the form: Save draft, Send by email                    |
-| Draft, job canceled, customer erased, or another version is paid | nothing, read only as the paper           |
-| Sent, the newest version                            | Download PDF, Resend, **Make a new version**, Mark as paid |
-| Sent and `wentOutPaid`, the newest version          | Download PDF, Make a new version, Mark as paid         |
-| Sent, a newer draft exists                          | as before, no Make a new version; See version 2        |
+| Version shown                                                    | Offers                                                     |
+| ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| Draft                                                            | the form: Save draft, Send by email                        |
+| Draft, job canceled, customer erased, or another version is paid | nothing, read only as the paper                            |
+| Sent, the newest version                                         | Download PDF, Resend, **Make a new version**, Mark as paid |
+| Sent and `wentOutPaid`, the newest version                       | Download PDF, Make a new version, Mark as paid             |
+| Sent, a newer draft exists                                       | as before, no Make a new version; See version 2            |
 
 Paid, replaced, erased and canceled rows stay as in B336. A sent version of a canceled job has no new version.
 
