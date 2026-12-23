@@ -32,7 +32,8 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 ## F3 Statuses
 
 - Statuses move only in legal order (accepted, on the way, arrived, done, or canceled). An illegal
-  jump is rejected by the server.
+  jump is rejected by the server. One exception (B508, Edan #770): someone who sees every job can
+  close it as done from accepted or on the way; no step is made up and no customer message goes out.
 - Every change is recorded with time, user and location (if allowed).
 - The owner sees the change on the board within 5 seconds without refresh.
 - A job "on the way" for more than 60 minutes is marked stuck.
