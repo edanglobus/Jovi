@@ -62,7 +62,8 @@ His name and look may still change after the trademark check. Then only the bran
 - Log in on web and phone: Edan saw him alone on yellow ("I liked more the login with the app and bax with it"), then in
   front of the picture of the app ("make them more synchronized together, and also the title above the phone"). So both
   are one 3D picture, "with-app": same floor and light, his hand on the phone, no word covered. The title is one line,
-  centered over the two. Every page of log in, reset and create account has the same panel (2026-12-23)
+  centered over the two. Every page of log in, reset and create account has the same panel (2026-12-23).
+  The phone holds 174 KB of him now (limit 180 KB, was 120): the picture of the app alone was 266 KB and is gone
 - Web Jobs with no job at all hides the search and filters, as drawn. "Bring in old jobs" is left out until the
   web can import (no row yet), and the text does not mention Excel. This replaces the B101 rule that the page said
   "No jobs match these filters" there; a test of `jobs-page.dom.test.tsx` changed with it

@@ -18,7 +18,7 @@ export function Mascot({
   pose,
   size = "100%",
 }: {
-  pose: keyof typeof pictures;
+  pose: Exclude<keyof typeof pictures, "with-app">;
   size?: number | "100%" | "start";
 }) {
   const side = size === "start" ? MASCOT_START[Platform.OS === "ios" ? "ios" : "android"] : size;

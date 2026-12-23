@@ -9,7 +9,13 @@ export const pictures = { asleep, peek, "with-app": withApp } satisfies Partial<
 >;
 
 /** The product's character. Decoration only: silent to screen readers, so words must say it all. */
-export function Mascot({ pose, size }: { pose: keyof typeof pictures; size: number }) {
+export function Mascot({
+  pose,
+  size,
+}: {
+  pose: Exclude<keyof typeof pictures, "with-app">;
+  size: number;
+}) {
   return (
     <img src={pictures[pose]} alt="" width={size} height={size} loading="lazy" decoding="async" />
   );
