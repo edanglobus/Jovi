@@ -264,6 +264,26 @@ describe("POST /v1/exports/jobs", () => {
     expect(spreadsheet.built).toHaveLength(1);
   });
 
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given jobs in each status, when they are exported to Excel, then the Status column has the shared words", async () => {
+    const statuses = ["new", "offered", "accepted", "on_the_way", "arrived", "done", "canceled"];
+    const { exportJobs, sheet } = setup(statuses.map((status, i) => row(i + 1, { status })));
+
+    await exportJobs({});
+
+    const { columns, rows } = sheet("Jobs");
+    const status = columns.indexOf("Status");
+    expect(rows.map((line) => line[status])).toEqual([
+      "Needs a tech",
+      "Needs a tech",
+      "Accepted",
+      "On the way",
+      "Arrived",
+      "Done",
+      "Canceled",
+    ]);
+  });
+
   it("given filters that match no job, when exported, then the file has the header row only and totals are empty", async () => {
     const { exportJobs, sheet } = setup([]);
 

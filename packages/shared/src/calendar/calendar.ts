@@ -113,25 +113,6 @@ export function lanes(
   return found;
 }
 
-/** The legend's five looks; each maps to token colors in the screen. */
-export type StatusLook = "offered" | "scheduled" | "on_the_way" | "in_progress" | "closed";
-
-export function statusLook(status: CalendarJob["status"]): StatusLook {
-  switch (status) {
-    case "new":
-    case "offered":
-      return "offered";
-    case "accepted":
-      return "scheduled";
-    case "on_the_way":
-      return "on_the_way";
-    case "arrived":
-      return "in_progress";
-    default:
-      return "closed";
-  }
-}
-
 /** Weekdays as lists show them (B195 design): Monday to Sunday, 0 is Sunday. */
 export const WEEK_MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 

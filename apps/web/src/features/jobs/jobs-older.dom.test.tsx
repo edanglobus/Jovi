@@ -255,7 +255,7 @@ describe("web Jobs v4 Show older jobs", () => {
     const changes: [() => Promise<void>, object][] = [
       // The Filter jobs drawer closes itself, so any dialog left is the job's.
       [() => filterBy("Dani"), { techIds: [DANI] }],
-      [() => press(view("In progress")), { statuses: ["accepted", "on_the_way", "arrived"] }],
+      [() => press(view("In progress")), { statuses: ["on_the_way", "arrived"] }],
       [() => search("Belmont"), { q: "Belmont" }],
     ];
     // Two pages of one row each: the rows are drawn again on every press (B446).
