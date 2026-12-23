@@ -26,6 +26,9 @@ import {
   stubBrowser,
 } from "../../../test/auth.fake";
 import { en } from "../../i18n/en";
+// The first load of the whole router builds every page. Load it here, before a test's 5 s starts
+// (B362, B409); each test still gets its own fresh copy from loadPage.
+import "../../router";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

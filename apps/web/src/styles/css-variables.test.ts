@@ -78,7 +78,7 @@ describe("toCssVariables", () => {
     try {
       const run = spawnSync(
         "pnpm",
-        ["exec", "vite", "build", "--outDir", outDir, "--emptyOutDir"],
+        ["exec", "vite", "build", "--bypass-lock", "--outDir", outDir, "--emptyOutDir"],
         {
           cwd: webRoot,
           encoding: "utf8",

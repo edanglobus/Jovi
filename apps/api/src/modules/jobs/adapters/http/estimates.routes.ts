@@ -56,7 +56,7 @@ const refusals: Record<string, () => AppError> = {
   total_changed: () =>
     conflict("total_changed", "The total changed. Check it with the customer and try again"),
   estimate_changed: () =>
-    conflict("estimate_changed", "The estimate changed. Read it again before you decide"),
+    conflict("estimate_changed", "The estimate changed. Read it again, then try again"),
   idempotency_key_reused: () =>
     conflict(
       "idempotency_key_reused",
@@ -115,7 +115,7 @@ export function mountEstimateRoutes(app: Hono<AppEnv>, deps: EstimateRouteDeps) 
     assertCan(caller, body.businessId, "job.close");
     const result = await deps.sendEstimate(
       caller.userId,
-      { businessId: body.businessId, estimateId: params.estimateId },
+      { ...body, estimateId: params.estimateId },
       { key: idempotencyKey, requestHash: requestHash(sendEstimateRoute.id, { params, body }) },
     );
     if (result.ok) return { estimate: result.value };

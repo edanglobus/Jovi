@@ -167,6 +167,9 @@ export const savedByAnother = (
 
 const jobClosed = () => server.jobStatus === "done" || server.jobStatus === "canceled";
 const byId = (input: Input) => server.estimates.find((e) => e.id === input.params?.estimateId);
+/** The call holds an `updatedAt`, and the estimate was saved since. */
+const isOld = (found: Estimate, { body }: Input) =>
+  body?.updatedAt !== undefined && body.updatedAt !== found.updatedAt;
 
 const routes: Record<string, (input: Input) => unknown> = {
   getCalendar: (input) =>
@@ -224,6 +227,7 @@ const routes: Record<string, (input: Input) => unknown> = {
     if (!found) return failed(404, "not_found");
     if (jobClosed()) return failed(409, "job_closed");
     if (found.status !== "draft") return failed(409, "estimate_frozen");
+    if (isOld(found, input)) return failed(409, "estimate_changed");
     return put(changed(found, input.body ?? {}));
   },
   sendEstimate: (input) => {
@@ -232,6 +236,7 @@ const routes: Record<string, (input: Input) => unknown> = {
     if (jobClosed()) return failed(409, "job_closed");
     if (found.status !== "draft") return failed(409, "estimate_frozen");
     if (found.lines.length === 0) return failed(422, "no_lines");
+    if (isOld(found, input)) return failed(409, "estimate_changed");
     if (!server.email) return failed(422, "no_customer_email");
     return put({
       ...found,
@@ -266,8 +271,7 @@ const routes: Record<string, (input: Input) => unknown> = {
     if (found.status === "approved") return failed(409, "already_decided");
     if (found.status === "replaced") return failed(409, "estimate_replaced");
     if (found.totalCents !== input.body?.totalCents) return failed(409, "total_changed");
-    const seenAt = input.body?.updatedAt;
-    if (seenAt !== undefined && seenAt !== found.updatedAt) return failed(409, "estimate_changed");
+    if (isOld(found, input)) return failed(409, "estimate_changed");
     const decision = input.body?.decision as "approved" | "declined";
     if (decision === "approved") server.quotedPriceCents = found.totalCents;
     return put({
