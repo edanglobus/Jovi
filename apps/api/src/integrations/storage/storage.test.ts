@@ -213,6 +213,24 @@ describe("a link for a file Storage already has", () => {
       }
     },
   );
+
+  it.each([
+    { said: "a Duplicate", status: 400, statusCode: "409", reason: "refused" },
+    { said: "HTTP 409", status: 409, statusCode: "409", reason: "unavailable" },
+  ])(
+    "given Storage answers $said to a read link request, when it is signed, then the failure is still `$reason`, never `already_there`",
+    async ({ status, statusCode, reason }) => {
+      const { storage } = adapter({
+        "POST /storage/v1/object/sign/": { status, body: { statusCode, error: "Duplicate" } },
+      });
+
+      const answer = await signed(() =>
+        storage.signRead({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN, seconds: 300 }),
+      );
+
+      expect(answer).toEqual({ ok: false, failure: { reason, step: "sign_read", status } });
+    },
+  );
 });
 
 describe("fake Storage", () => {

@@ -6,7 +6,7 @@ import type { PutAnswer } from "./photo-device";
 const freshLinkHelps = new Set([400, 403]);
 
 /** `body`: Storage's raw answer text when the PUT was not ok; read here only, never logged. */
-export function putAnswerFor(status: number, body = ""): PutAnswer {
+export function putAnswerFor(status: number, body: string): PutAnswer {
   if (status >= 200 && status < 300) return { kind: "ok" };
   if (isAlreadyStored(status, body)) return { kind: "already_there" };
   if (status >= 500 || freshLinkHelps.has(status)) return { kind: "unreachable" };

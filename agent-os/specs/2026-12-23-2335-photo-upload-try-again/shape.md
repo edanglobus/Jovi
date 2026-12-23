@@ -42,6 +42,7 @@ again that the file is in Storage. So "already there" never finishes someone els
 
 - The business logo is left alone: each try makes a new id, so it never meets its own earlier file. Its
   start keeps answering 404 when Storage refuses, also for `already_there`
+- A bare HTTP 409 on the link step was 503. Now it is 409 for photos and 404 for the logo
 
 ## Out of scope
 

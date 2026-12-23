@@ -12,4 +12,4 @@ Traces: backlog B500 (review finding of #767); `product-spec.md` offline rules (
 - [x] 3. Green: `storage-answer.ts` and its export; Storage port, adapter, fake and `signed.ts`; files
       `ports.ts`, `start-upload.ts` and `business-logo.ts` (stays 404); `put-answer.ts`,
       `expo-photo-device.ts`; `finished-photo.ts`; the contract's `when`, then `pnpm contract`
-- [ ] 4. `pnpm verify` green, reviews, retro, PR ready
+- [x] 4. `pnpm verify` green, reviews, retro, PR ready
