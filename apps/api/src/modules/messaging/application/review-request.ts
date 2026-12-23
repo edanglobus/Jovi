@@ -10,7 +10,12 @@ import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
-import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
+import {
+  composeCustomerEmail,
+  type LogoUrl,
+  notRetriedReason,
+  type WebAddress,
+} from "./customer-email";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
 
 interface Deps {
@@ -20,6 +25,7 @@ interface Deps {
   unsubscribeUrl: (businessId: string, email: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
+  webAddress: WebAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -35,7 +41,7 @@ export const reviewLink = (placeId: string) =>
  * the text.
  */
 export const sendReviewRequest =
-  ({ reviewRequests, email, unsubscribeUrl, logoUrl, logger, errorReporter }: Deps) =>
+  ({ reviewRequests, email, unsubscribeUrl, logoUrl, webAddress, logger, errorReporter }: Deps) =>
   async (item: QueueItem<{ jobId: string }>) => {
     const { businessId } = item;
     const { jobId } = item.payload;
@@ -59,8 +65,7 @@ export const sendReviewRequest =
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(ask)}</p><p><a href="${escapeHtml(link)}">Leave a review</a></p>`,
         idempotencyKey: `review-request-${jobId}`,
       },
-      unsubscribeUrl,
-      logoUrl,
+      { unsubscribeUrl, logoUrl, webAddress },
     );
     if (prepared.outcome === "skipped") {
       log.info("review request email skipped", { reason: prepared.reason });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobTypeIcons, tradePackKeys, tradePackSchema, tradePacks } from "../index";
+import { jobTypeIcons, type TradePack, tradePackKeys, tradePackSchema, tradePacks } from "../index";
 
 const pack = tradePacks.locksmith;
 
@@ -53,5 +53,152 @@ describe("trade packs", () => {
     const unknown = used.filter((icon) => !(jobTypeIcons as readonly string[]).includes(icon));
 
     expect(unknown).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0043-trade-packs (B471). The tables are the ones in shape.md.
+const TRADES = [
+  ["locksmith", "Locksmith", "key"],
+  ["plumbing", "Plumbing", "droplets"],
+  ["electrical", "Electrical", "zap"],
+  ["heating_and_air", "Heating and air", "air-vent"],
+  ["garage_doors", "Garage doors", "garage"],
+  ["appliance_repair", "Appliance repair", "washer"],
+  ["other", "Something else", "more"],
+] as const;
+
+const OTHER = ["other", "Other", "wrench", 60] as const;
+
+/** Key, name, icon, minutes. */
+const NEW_JOB_TYPES = {
+  plumbing: [
+    ["drain_cleaning", "Drain cleaning", "droplets", 60],
+    ["leak_repair", "Leak repair", "droplets", 90],
+    ["water_heater", "Water heater", "flame", 120],
+    ["toilet_repair", "Toilet repair", "toilet", 60],
+    ["faucet_or_sink", "Faucet or sink", "faucet", 60],
+    ["sewer_line", "Sewer line", "wrench", 180],
+    ["garbage_disposal", "Garbage disposal", "wrench", 60],
+    OTHER,
+  ],
+  electrical: [
+    ["outlet_or_switch", "Outlet or switch", "plug", 60],
+    ["light_fixture", "Light fixture", "lightbulb", 60],
+    ["breaker_repair", "Breaker repair", "zap", 60],
+    ["power_loss", "Power loss", "zap", 90],
+    ["ceiling_fan", "Ceiling fan", "fan", 90],
+    ["wiring", "Wiring", "plug", 180],
+    ["panel_upgrade", "Panel upgrade", "zap", 480],
+    ["ev_charger", "EV charger", "car", 240],
+    OTHER,
+  ],
+  heating_and_air: [
+    ["ac_repair", "AC repair", "snowflake", 90],
+    ["heating_repair", "Heating repair", "flame", 90],
+    ["tune_up", "Tune-up", "wrench", 60],
+    ["thermostat", "Thermostat", "thermometer", 60],
+    ["refrigerant", "Refrigerant", "snowflake", 60],
+    ["duct_work", "Duct work", "air-vent", 180],
+    ["system_install", "System install", "air-vent", 480],
+    OTHER,
+  ],
+  garage_doors: [
+    ["spring_replacement", "Spring replacement", "garage", 60],
+    ["opener_repair", "Opener repair", "garage", 60],
+    ["door_off_track", "Door off track", "garage", 90],
+    ["cable_or_roller", "Cable or roller", "garage", 60],
+    ["opener_install", "Opener install", "garage", 120],
+    ["panel_replacement", "Panel replacement", "garage", 120],
+    ["new_door", "New door", "garage", 240],
+    ["tune_up", "Tune-up", "wrench", 45],
+    OTHER,
+  ],
+  appliance_repair: [
+    ["refrigerator", "Refrigerator", "fridge", 90],
+    ["washer", "Washer", "washer", 60],
+    ["dryer", "Dryer", "washer", 60],
+    ["dishwasher", "Dishwasher", "droplets", 60],
+    ["oven_or_stove", "Oven or stove", "stove", 60],
+    ["microwave", "Microwave", "microwave", 60],
+    ["ice_maker", "Ice maker", "snowflake", 60],
+    OTHER,
+  ],
+} as const;
+
+const packOf = (key: string) => (tradePacks as Record<string, TradePack | undefined>)[key];
+const rowsOf = (key: string) =>
+  packOf(key)?.jobTypes.map((type) => [type.key, type.name, type.icon, type.durationMinutes]);
+
+describe("trade packs for six more trades (B471)", () => {
+  it.each(TRADES)(
+    "Given the trade key %s, when its pack is checked, then it passes tradePackSchema, names its own key, and no job type has a price",
+    (key, name, icon) => {
+      const found = packOf(key);
+
+      const parsed = tradePackSchema.safeParse(found);
+
+      expect(parsed.error?.issues ?? []).toEqual([]);
+      // The parsed answer, so the schema must know the icon too.
+      expect(parsed.data).toMatchObject({ key, name, icon });
+      const prices = found?.jobTypes.flatMap((type) => [type.priceMinCents, type.priceMaxCents]);
+      expect(prices?.filter((price) => price !== null)).toEqual([]);
+    },
+  );
+
+  it("Given the trade keys, then they are locksmith, plumbing, electrical, heating and air, garage doors, appliance repair and other, in this order", () => {
+    expect(tradePackKeys).toEqual(TRADES.map(([key]) => key));
+  });
+
+  it.each(Object.entries(NEW_JOB_TYPES))(
+    "Given the new trade %s, when its job types are read, then their keys, names, icons, minutes and order are the ones in shape.md, with Other last",
+    (key, rows) => {
+      const found = rowsOf(key);
+
+      expect(found).toEqual(rows);
+      expect(packOf(key)?.jobTypes.flatMap((type) => type.fields)).toEqual([]);
+    },
+  );
+
+  it("Given the locksmith pack, then its job types are the same as before", () => {
+    const vehicle = ["vehicle_make", "vehicle_model", "vehicle_year"];
+
+    const found = pack.jobTypes.map((type) => [
+      type.key,
+      type.name,
+      type.icon,
+      type.durationMinutes,
+      type.fields.map((field) => field.key),
+    ]);
+
+    expect(found).toEqual([
+      ["house_lockout", "House lockout", "home", 30, []],
+      ["car_lockout", "Car lockout", "car", 30, vehicle],
+      ["business_lockout", "Business lockout", "building", 45, []],
+      ["rekey", "Rekey", "key", 60, ["lock_count"]],
+      ["lock_change", "Lock change or install", "lock", 60, ["lock_count"]],
+      ["car_key", "Car key", "car-key", 60, vehicle],
+      ["safe_opening", "Safe opening", "safe", 90, []],
+      ["other", "Other", "wrench", 60, []],
+    ]);
+  });
+
+  it('Given "other", then its pack has no job types and still passes tradePackSchema', () => {
+    const other = packOf("other");
+
+    const parsed = tradePackSchema.safeParse(other);
+
+    expect(other?.jobTypes).toEqual([]);
+    expect(parsed.success).toBe(true);
+  });
+
+  it("Given every pack, then each job type icon is one an owner may pick (jobTypeIcons)", () => {
+    const wanted = Object.values(NEW_JOB_TYPES).flatMap((rows) => rows.map((row) => row[2]));
+    const used = Object.values(tradePacks).flatMap((each) => each.jobTypes.map((t) => t.icon));
+
+    const refused = [...wanted, ...used].filter(
+      (icon) => !(jobTypeIcons as readonly string[]).includes(icon),
+    );
+
+    expect([...new Set(refused)]).toEqual([]);
   });
 });

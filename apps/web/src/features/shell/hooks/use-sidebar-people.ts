@@ -2,10 +2,7 @@
 // failed shows no card or footer, and the page renders anyway.
 import type { BusinessActions } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { myBusinessesQuery, viewAllBusiness } from "../../ui";
-import { readMyLogin } from "../api";
-
-const FIVE_MINUTES = 5 * 60 * 1000;
+import { myBusinessesQuery, myLoginQuery, viewAllBusiness } from "../../ui";
 
 /** The business the pages show (first with `job.view_all`), never another one's name. */
 export function useBusinessCard(
@@ -17,13 +14,10 @@ export function useBusinessCard(
   return shown ? { name: shown.name, owner: shown.owner } : null;
 }
 
-/** The username (else the email) and the email under it; null on 404 or a failed read. */
+/** The name (else the username) over the email, else the email alone; null on 404 or a failed read. */
 export function useUserFooter(): { name: string; detail?: string } | null {
-  const { data } = useQuery({
-    queryKey: ["shell", "login"],
-    queryFn: readMyLogin,
-    staleTime: FIVE_MINUTES,
-  });
+  const { data } = useQuery(myLoginQuery);
   if (!data) return null;
-  return data.username ? { name: data.username, detail: data.email } : { name: data.email };
+  const name = data.name?.trim() || data.username;
+  return name ? { name, detail: data.email } : { name: data.email };
 }

@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nManager } from "react-native";
 import { afterEach, describe, expect, it } from "vitest";
+import { JOB_TYPE_ICONS, type JobTypeIconName } from "../icons/job-type-names";
 import { ICONS, type IconName } from "../icons/names";
 import { colors } from "../tokens";
 import { Icon } from "./Icon";
@@ -34,6 +35,12 @@ describe("@jovi/ui Icon (phone)", () => {
     expect(html(<Icon name="home" />)).not.toContain(MIRROR);
     setRtl(false);
     for (const name of NAMES) expect(html(<Icon name={name} />), name).not.toContain(MIRROR);
+  });
+
+  it("Given a trade or job type icon (B471), then it draws its own Lucide file", () => {
+    for (const name of Object.keys(JOB_TYPE_ICONS) as JobTypeIconName[]) {
+      expect(html(<Icon name={name} />), name).toContain(`lucide-${JOB_TYPE_ICONS[name].lucide}`);
+    }
   });
 
   it("Given the Storybook Components/Icon story, then it shows every name in the name map", () => {

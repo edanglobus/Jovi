@@ -1,4 +1,4 @@
-// Postgres side of job types: jobs.load_trade_pack (migration 20261213190000),
+// Postgres side of job types: jobs.load_trade_pack (migration 20261223222000),
 // jobs.list_job_types (20261214120000), add, edit and archive (20261215214000, B112), and the
 // tech percent per job type (20261220190000, B298).
 import {
@@ -97,7 +97,10 @@ class Refused extends Error {
 }
 
 export interface JobTypesRepo extends JobTypesReader, JobTypesWriter, JobTypePercents {
-  /** Adds the pack's job types the business lacks; answers all its live job types. */
+  /**
+   * Adds the pack's job types the business lacks, none when another pack came first (B471);
+   * answers all its live job types.
+   */
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
 }
 

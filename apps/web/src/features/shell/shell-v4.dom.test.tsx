@@ -9,6 +9,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { board } from "../../../test/board.fake";
+import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
+import { DashboardPage } from "../dashboard";
 import { loadNewJob } from "../new-job";
 import { PageHeader } from "../ui";
 import { AppShell } from ".";
@@ -47,10 +50,12 @@ vi.mock("../../api", () => ({
     },
   }),
 }));
+/** Only a page that listens for live jobs (Today) needs a port. */
+const live = vi.hoisted(() => ({ jobs: undefined as unknown }));
 vi.mock("../auth", () => ({
   useBusinesses: () => ({ [A]: OWNER_ALL }),
   useUserId: () => "user-1",
-  getWebAuth: () => ({ liveJobs: undefined }),
+  getWebAuth: () => ({ liveJobs: live.jobs }),
 }));
 
 const ok = (value: unknown): Answer => ({ ok: true, value });
@@ -117,6 +122,7 @@ const LABELS = ["Today", "Calendar", "Jobs", "Money", "Insights", "Customers", "
 beforeAll(loadNewJob);
 
 beforeEach(() => {
+  live.jobs = undefined;
   api.calls.length = 0;
   api.answers = {
     listNotifications: () => ok({ items: [], nextCursor: null }),
@@ -412,5 +418,65 @@ describe("design polish", () => {
     await withHeader("/");
     expect(nav()?.querySelector('img[src="/app-mark.svg"]')).not.toBeNull();
     expect(NAV_SECTIONS.find((one) => one.key === "jobs")?.icon).toBe("briefcase");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (Web sidebar)
+describe("the person's name in the footer (B483)", () => {
+  /** The words of each innermost element of the sidebar, in order. */
+  const navLines = () =>
+    [...(nav()?.querySelectorAll("*") ?? [])]
+      .filter((one) => one.children.length === 0)
+      .map((one) => words(one))
+      .filter((line) => line !== "");
+
+  it('Given a name, then the footer shows the avatar, "Avi Cohen" and the email under it, and no username', async () => {
+    api.answers.getMyLogin = () => ok({ email: EMAIL, username: "keys_77", name: "Avi Cohen" });
+
+    await mount("/");
+
+    const lines = navLines();
+    expect(avatars()).toContain("Avi Cohen");
+    expect(lines).toContain("Avi Cohen");
+    expect(lines.indexOf(EMAIL)).toBe(lines.indexOf("Avi Cohen") + 1);
+    expect(words(nav())).not.toContain("keys_77");
+  });
+
+  it.each([
+    ["null", { name: null }],
+    ["missing", {}],
+    ["blank", { name: "   " }],
+  ])(
+    "Given no name (%s), then the footer shows the username over the email; with no username, the email on one line",
+    async (_, parts) => {
+      api.answers.getMyLogin = () => ok({ email: EMAIL, username: "keys_77", ...parts });
+      await mount("/");
+      const named = { lines: navLines(), avatars: avatars() };
+      act(() => root.unmount());
+      root = createRoot(host);
+      client.clear();
+      api.answers.getMyLogin = () => ok({ email: EMAIL, username: null, ...parts });
+
+      await mount("/");
+
+      expect(named.avatars).toContain("keys_77");
+      expect(named.lines).toContain("keys_77");
+      expect(named.lines.indexOf(EMAIL)).toBe(named.lines.indexOf("keys_77") + 1);
+      expect(avatars()).toContain(EMAIL);
+      expect(navLines().filter((line) => line === EMAIL)).toHaveLength(1);
+    },
+  );
+
+  it("Given Today inside the shell, then the login is read once for both", async () => {
+    api.answers.getMyLogin = () => ok({ email: EMAIL, username: "keys_77", name: "Avi Cohen" });
+    api.answers.getBoard = () => ok(board());
+    live.jobs = createFakeLiveJobs("live").liveJobs;
+
+    await mount("/", { [A]: OWNER_ALL }, <DashboardPage />);
+
+    // The clock is real here, so any part of the day.
+    expect(words(main()?.querySelector("h1"))).toMatch(/^Good (morning|afternoon|evening), Avi$/);
+    expect(navLines()).toContain("Avi Cohen");
+    expect(api.calls.filter((route) => route === "getMyLogin")).toHaveLength(1);
   });
 });

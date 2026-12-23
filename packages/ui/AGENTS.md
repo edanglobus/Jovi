@@ -126,17 +126,19 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 ## Web form page (B449, `design/v4/login`)
 
-| Name            | Props                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px). Lays out any `<form>` inside |
-| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                        |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                             |
-| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                  |
-| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                  |
-| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
+| Name            | Props                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px), `foot?`. Lays out any `<form>` inside |
+| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                                 |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                                      |
+| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                           |
+| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                           |
+| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                       |
 
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
+- `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,
+  p, ul, strong and links inside (B325)
 - `Input`'s `labelEnd` comes after the field in the page, so Tab goes from the name to the password
 
 ## Web composites (B343, design v4 Jobs 303:1709)
@@ -255,6 +257,9 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - New name: one line in `names.ts` and one import in each `Icon.tsx`, from the icon's own file
   (`lucide-react/icons/<file>`, the canonical file, not an alias). Never the package root:
   Metro does not tree-shake. `names.test.ts` checks both doors and builds the web one
+- Trade and job type icons (B471) are in `src/icons/job-type-names.ts`. The phone's `Icon` draws them too; the web
+  has `JobTypeIcon` (same props) for them. Import it only from pages that load on demand: `Icon` is in the
+  web's first load
 - Storybook aliases `@react-native/assets-registry/registry` (imported by react-native-svg's web
   build, gone in RN 0.88) to react-native-web's registry (`.storybook/main.ts`)
 

@@ -42,7 +42,14 @@ export const jobTypeTemplateSchema = z
   });
 
 export const tradePackSchema = z
-  .object({ key, name: z.string().min(1), jobTypes: z.array(jobTypeTemplateSchema).min(1) })
+  .object({
+    key,
+    name: z.string().min(1),
+    /** Icon name of the trade's tile in setup. */
+    icon: z.string().min(1),
+    /** Empty for "Something else": the owner adds their own. */
+    jobTypes: z.array(jobTypeTemplateSchema),
+  })
   .refine((pack) => new Set(pack.jobTypes.map((type) => type.key)).size === pack.jobTypes.length, {
     message: "Job type keys must be unique",
     path: ["jobTypes"],

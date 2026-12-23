@@ -10,10 +10,10 @@
 
 ## API (B502, B503)
 
-- [ ] Given a caller with `customer.view`, when they read the calendar, then each job has the customer's name; without it the name is null
-- [ ] Given a late job, when the calendar is read, then `lateSince` matches the board and `techPhone` is null without `team.manage`
-- [ ] Given a canceled job, when the calendar is read without `includeCanceled`, then it is left out; with it, it is there
-- [ ] Given a customer with done jobs, when they are read, then `spentCents`, `lastJob` and `createdAt` match the customers list
+- [x] Given a caller with `customer.view`, when they read the calendar, then each job has the customer's name; without it the name is null
+- [x] Given a late job, when the calendar is read, then `lateSince` matches the board and `techPhone` is null without `team.manage`
+- [x] Given a canceled job, when the calendar is read without `includeCanceled`, then it is left out; with it, it is there
+- [x] Given a customer with done jobs, when they are read, then `spentCents`, `lastJob` and `createdAt` match the customers list
 - [ ] Given an owner, when they edit a name, phone, email or address, then it is saved and the audit log names the fields without the values
 - [ ] Given a phone another customer of the business has, when it is saved, then the answer is 409 and nothing changes
 - [ ] Given a tech, or an owner of another business, when they edit a customer, then they are refused

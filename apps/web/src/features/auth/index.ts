@@ -15,3 +15,4 @@ export { CreateAccountPage } from "./pages/create-account-page";
 export { holdSetUpPage } from "./setup-hold";
 export type { SessionRefresher } from "./supabase-auth-client";
 export { getWebAuth, logOut, pageFor, type WebPage } from "./web-auth";
+export { withinLimit } from "./web-session";

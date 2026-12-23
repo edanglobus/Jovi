@@ -1,6 +1,6 @@
 // What the customers use cases need from the outside. Adapters implement these.
 import type {
-  Customer,
+  CustomerCard,
   CustomerListItem,
   CustomerLookup,
   ErasedCustomer,
@@ -38,5 +38,5 @@ export interface CustomersRepo {
   /** The customers list (customers.search). Runs as the caller. */
   search(userId: string, request: CustomerSearchRequest): Promise<CustomerSearchRows>;
   /** One live customer of the business, or null (customers.by_id). Runs as the caller. */
-  byId(userId: string, businessId: string, customerId: string): Promise<Customer | null>;
+  byId(userId: string, businessId: string, customerId: string): Promise<CustomerCard | null>;
 }

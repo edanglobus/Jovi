@@ -1762,6 +1762,20 @@ export const hideGetStarted = defineRoute({
   errors: [...getStartedErrors],
 });
 
+// Spec: agent-os/specs/2026-12-23-0043-trade-packs (B471, B488)
+export const confirmGetStartedSetup = defineRoute({
+  id: "confirmGetStartedSetup",
+  method: "post",
+  path: "/v1/get-started/confirm-setup",
+  tag: "analytics",
+  summary:
+    "Continue in setup: the owner checked the job types and split, so that step is done even with nothing changed. Confirming again changes nothing. Answers the checklist",
+  access: "business.manage",
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: getStartedSchema },
+  errors: [...getStartedErrors],
+});
+
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
@@ -1783,4 +1797,5 @@ export const analyticsRoutes = [
   getSettleUp,
   getGetStarted,
   hideGetStarted,
+  confirmGetStartedSetup,
 ] as const;
