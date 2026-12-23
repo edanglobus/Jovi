@@ -1,12 +1,19 @@
 // The New job form: the draft, customer lookup, job types, who is free and Create job. Rules live in the
 // plain files beside (../form.ts, ../when.ts, ../who.ts, ../send.ts); this only wires them to React.
-import { businessClock, type Calendar, getCalendar, type JobType } from "@jovi/shared";
+import {
+  businessClock,
+  type Calendar,
+  type CustomerLookup,
+  getCalendar,
+  type JobType,
+} from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api } from "../../auth";
 import { type CustomerParams, draftOnOpen, type SlotParams } from "../assign";
+import { knownCustomer } from "../customer-lookup";
 import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../dispatch-flow";
 import {
   type FieldErrors,
@@ -15,15 +22,18 @@ import {
   formProblems,
   isMoreOpen,
   lookupPhone,
+  markSent,
   moreAfterEdit,
   moreAfterProblems,
   type NewJobDraft,
   startDraft,
   type Who,
   withJobType,
+  withPhone,
   withStreet,
 } from "../form";
 import { freeTechsKey } from "../free-techs-read";
+import { type OffersState, offersStateOf } from "../offers-state";
 import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
 import { chooseNow, type LaterWhen, withPick } from "../when";
@@ -70,12 +80,6 @@ export type AssignState =
   | { kind: "offline" }
   | { kind: "failed"; error: { code: string; message: string } };
 
-/** The job exists, but the offers did not go out . */
-export type OffersState =
-  | { kind: "no_techs" }
-  | { kind: "offline" }
-  | { kind: "failed"; error: { code: string; message: string } };
-
 /** The Pick techs step, shown once the job exists. */
 export interface PickState {
   ticked: readonly string[];
@@ -113,7 +117,8 @@ export function useNewJob({
   const [openJob, setOpenJob] = useState(false);
   /** null: not pressed yet, so the open part is open only with something typed in it. */
   const [morePressed, setMorePressed] = useState<boolean | null>(null);
-  const filledFor = useRef<string | null>(null);
+  /** Whose name and address were filled in last. */
+  const filledFrom = useRef<CustomerLookup | null>(null);
 
   const jobTypes = useJobTypes(businessId);
   const typeOf = useCallback(
@@ -137,10 +142,23 @@ export function useNewJob({
   );
 
   const update = useCallback(
-    <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) => {
+    <K extends Exclude<keyof NewJobDraft, "phone">>(key: K, value: NewJobDraft[K]) => {
       edit((current) => ({ ...current, [key]: value }), [PATHS[key] ?? key]);
+    },
+    [edit],
+  );
+  /** Another customer's number also takes out what the last one filled in. */
+  const typePhone = useCallback(
+    (text: string) => {
+      const known = filledFrom.current;
+      edit(
+        (current) => withPhone(current, text, { known, randomBytes: getRandomBytes }),
+        ["phone"],
+      );
+      const number = lookupPhone(text);
+      if (number !== null && number !== known?.phone) filledFrom.current = null;
       // The warning was for the old phone.
-      if (key === "phone") setOpenJob(false);
+      setOpenJob(false);
     },
     [edit],
   );
@@ -181,13 +199,11 @@ export function useNewJob({
 
   const phone = draft ? lookupPhone(draft.phone) : null;
   const lookup = useCustomerLookup(businessId, phone, canSeeCustomers);
-  const found = lookup.data ?? null;
-  // A read that is off still answers from memory.
-  const customer = canSeeCustomers && found && found.phone === phone ? found : null;
+  const customer = knownCustomer({ canSeeCustomers, found: lookup.data, phone });
   // A known customer fills empty name and address, once per phone (F1).
   useEffect(() => {
-    if (!customer || filledFor.current === customer.phone) return;
-    filledFor.current = customer.phone;
+    if (!customer || filledFrom.current?.phone === customer.phone) return;
+    filledFrom.current = customer;
     edit(
       (current) => fillFromCustomer(current, customer),
       customer.lastAddress ? ["address", "customerName"] : [],
@@ -228,11 +244,10 @@ export function useNewJob({
         call: callApi,
         businessId,
         selfId: userId,
-        canAssign,
         ...(lastBusiness ? { lastBusiness } : {}),
         onJobCreated: finish,
       }),
-    [businessId, userId, canAssign, finish, lastBusiness],
+    [businessId, userId, finish, lastBusiness],
   );
 
   /** The held day's calendar, for the overlap dialog's busy job; none: the short form. */
@@ -270,20 +285,15 @@ export function useNewJob({
           setPick({ ticked: [], message: null });
           return;
         case "no_techs":
-          setOffers({ kind: "no_techs" });
-          return;
-        // On Pick techs the ticks stay and Send again sends only the offers.
         case "offers_offline":
-          if (pickOpen.current) pickMessage(t("newJob.offline.short"));
-          else setOffers({ kind: "offline" });
-          return;
         case "offers_invalid":
-          pickMessage(outcome.message);
+        case "offers_failed": {
+          const state = offersStateOf(outcome);
+          // On Pick techs the ticks stay and Send again sends only the offers.
+          if (!pickOpen.current || !state || state.kind === "no_techs") setOffers(state);
+          else pickMessage(state.kind === "failed" ? state.message : t("newJob.offline.short"));
           return;
-        case "offers_failed":
-          if (pickOpen.current) pickMessage(errorMessage(outcome.error));
-          else setOffers({ kind: "failed", error: outcome.error });
-          return;
+        }
         case "tech_busy":
           setAssign({ ...outcome, calendar: await busyCalendar().catch(() => undefined) });
           return;
@@ -365,12 +375,15 @@ export function useNewJob({
     const view = { draft: current, can, techs };
     if (mainButton(view).disabled) return;
     setBanner(null);
-    send.mutate(() => flow.send(current, { jobType, allowOpenJob, ...sendTo(view) }));
+    // Saved with the draft: with no answer, the job may be made.
+    edit(markSent);
+    send.mutate(() => flow.send(current, { jobType, can, allowOpenJob, ...sendTo(view) }));
   };
 
   return {
     draft,
     update,
+    typePhone,
     setCustomField,
     errors,
     banner,

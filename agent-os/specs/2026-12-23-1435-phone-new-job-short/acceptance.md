@@ -25,6 +25,8 @@ Each line becomes one test with the same words. App lines test plain `.ts` rules
 - [ ] Given a number nobody has used, a known customer with no name, a failed lookup or half a number, then the Name field shows
 - [ ] Given a name or address was typed first, when the number is known, then what was typed stays and the Name field stays (web)
 - [ ] Given a typed name that becomes equal to the known one, then the field stays while it is open
+- [ ] Given a known customer filled in the name and address, when another number is typed, then both and the apt note of that address go, and the rest stays; given half a number, then nothing goes yet
+- [ ] Given a name or address the owner typed, when another number is typed, then it stays, with its apt note
 - [ ] Given a picked suggestion, then its `placeId` is sent; given the text is changed after, then none is
 
 ## When
@@ -46,6 +48,7 @@ Each line becomes one test with the same words. App lines test plain `.ts` rules
 - [ ] Given Now and nobody free, then the line says so, the button is Create job, and only `createJob` is sent
 - [ ] Given One tech, then the button is off and reads "Pick a tech" until one is picked, then "Assign to Mike" sends `assignJob` for Mike
 - [ ] Given One tech and Now, then each row says "Free", "Free until 5:15 PM", "On a job now" or "Not taking offers"; at a later time, then no line
+- [ ] Given the board is loading, then All free techs says "It goes to every tech who takes offers.", and One tech says it is loading, not that it failed
 - [ ] Given the board failed, then One tech says so with Try again
 - [ ] Given a calendar slot with Mike, then One tech is picked with Mike before the board answers; given the board answers without him, then nobody is picked; given the caller's own slot, then Me is picked
 - [ ] Given Me, then `assignJob` gets the caller's id; given Decide later, then only `createJob` is sent
@@ -60,9 +63,13 @@ Each line becomes one test with the same words. App lines test plain `.ts` rules
 - [ ] Given phone, address or job type is empty, when the main button is pressed, then each shows "Required" and nothing is sent
 - [ ] Given no connection, then everything typed is still there and the same job id is sent on the next try
 - [ ] Given the job was made and the offer or the assign got no answer, when Try again is pressed, then only that step is sent again with the same techs, never a second `createJob`
+- [ ] Given the job was made and the offers were refused (400) with Pick techs closed, then the form says so with Try again, and it sends only the offers
+- [ ] Given an answer to the offers, then only one that did not go out has words, and Try again is not offered when no tech is available
+- [ ] Given a send with no answer, when another customer's number is typed, then the next send has a new job id; the same number keeps it, also after the draft was saved and loaded
+- [ ] Given a send with no answer and the phone emptied, when New job opens from a customer's card, then the job id is new
 - [ ] Given an open job for that customer, then the warning shows and Create anyway sends the same job id with `allowOpenJob`
 - [ ] Given the phone refused to save the draft, then "We couldn't save the draft on this phone." shows and "Draft saved" does not
-- [ ] Given a saved draft, when New job opens from another customer's card, then their phone, name and address are in, the apt note, email, notes, price and custom fields are empty, the job id is new, and job type, When and Who gets it stay
+- [ ] Given a saved draft, when New job opens from another customer's card, then their phone, name and address are in, the apt note, email, notes, price, custom fields, source and Urgent are empty, the job id is new, and job type, When and Who gets it stay
 - [ ] Given the same, when the card is of the number in the draft, then everything typed and the job id stay
 
 ## Building blocks (ui)
@@ -71,15 +78,17 @@ Each line becomes one test with the same words. App lines test plain `.ts` rules
 - [ ] Given `ChoiceChips` with `more`, then a More button is last, is not one of the choices, and calls `onMore`
 - [ ] Given `Segmented` with `value` null, then no part is checked; when one is pressed, then `onValueChange` gets it
 - [ ] Given `MoreRow` closed, then its fields are not there and the link says it is collapsed; given open, then the title, Hide and the fields show
+- [ ] Given `ListRow` with `picked` in a radio group, then each row is a radio and the picked one is checked
+- [ ] Given `Input` with `hintEnd`, then it is across from the hint, inside the field's width
 - [ ] Given a 320 px wide phone and large text, then nothing is cut and every target is at least 44 high
 
 ## Permissions (display only; the API checks every call)
 
 - [ ] Given no `job.create` in any business, then the form does not show
 - [ ] Given no `job.assign`, then there is no Who gets it, the button is Create job and only `createJob` is sent; a kept tech or choice is dropped
-- [ ] Given no `job.accept`, then Me is not shown and a draft that kept it reads All free techs
-- [ ] Given no `job.view_all`, then One tech shows only for a kept tech, and All free techs works as with no board
-- [ ] Given no `customer.view`, then no lookup is sent and the Name field shows
+- [ ] Given no `job.accept`, then Me is not shown and a draft that kept it reads All free techs, and is sent so
+- [ ] Given no `job.view_all`, then One tech shows only for a kept tech, and All free techs works as with no board, also when One tech was kept with nobody picked
+- [ ] Given no `customer.view`, then no lookup is sent and the Name field shows; a customer still in memory is not shown
 - [ ] Given businesses A and B, when the job is for B, then its draft, board, lookup, offers and assign are B's
 
 ## Out of scope

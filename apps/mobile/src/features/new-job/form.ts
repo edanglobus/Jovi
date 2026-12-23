@@ -13,6 +13,7 @@ import {
   formatMoney,
   hasMoreProblem,
   hasMoreValue,
+  isLastAddress,
   type JobType,
   jobLengthMinutesSchema,
   type LeadSource,
@@ -60,6 +61,8 @@ export const draftSchema = z
     assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
     /** The suggestion the street came from (B207); sent only while the street is unchanged. */
     picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
+    /** The number the job was last sent for (B379): it may be made, even with no answer. */
+    sentFor: z.string().nullable().default(null),
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
@@ -103,6 +106,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   scheduledAt: null,
   assignTo: null,
   picked: null,
+  sentFor: null,
   who: "all",
 });
 
@@ -213,6 +217,37 @@ export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJob
     customer,
   );
   return { ...withStreet(draft, address), customerName: name };
+}
+
+/** Takes out the customer's name, and their address with the apt note that belongs to it. */
+const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobDraft => ({
+  ...(isLastAddress(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
+  customerName: draft.customerName === customer.name ? "" : draft.customerName,
+});
+
+/** Remembers whom the job is being sent for; see `withPhone`. */
+export const markSent = (draft: NewJobDraft): NewJobDraft => ({
+  ...draft,
+  sentFor: lookupPhone(draft.phone),
+});
+
+/**
+ * Another customer's full number: what the last known one filled in goes, and a job already sent gets a
+ * new id, or the API would answer with the first customer's job. Half a number changes nothing yet.
+ */
+export function withPhone(
+  draft: NewJobDraft,
+  phone: string,
+  options: { known: Customer | null; randomBytes: RandomBytes },
+): NewJobDraft {
+  const { known, randomBytes } = options;
+  const next = { ...draft, phone };
+  const number = lookupPhone(phone);
+  if (number === null) return next;
+  const own = known && known.phone !== number ? withoutCustomer(next, known) : next;
+  return own.sentFor === null || own.sentFor === number
+    ? own
+    : { ...own, id: uuidv7({ randomBytes }), sentFor: null };
 }
 
 /** Is something typed in the part under "Add price, notes or source"? */

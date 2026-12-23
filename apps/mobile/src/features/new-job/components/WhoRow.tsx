@@ -4,7 +4,7 @@ import { Button, FormNote, GroupCard, ListRow, Segmented, space } from "@jovi/ui
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { techRows, type Who, type WhoView, whoLine, whoLinks, whoOf, whoOptions } from "../who";
+import { techRows, type Who, type WhoView, whoLinks, whoNote, whoOf, whoOptions } from "../who";
 
 export function WhoRow({ form, view }: { form: NewJobForm; view: WhoView }) {
   const options = whoOptions(view);
@@ -61,19 +61,16 @@ function Techs({ form, view }: { form: NewJobForm; view: WhoView }) {
   );
 }
 
-/** The words under the choice. While the board loads, not yet that it failed or is not there. */
+/** The words under the choice. */
 function Line({ form, view }: { form: NewJobForm; view: WhoView }) {
-  const who = whoOf(view.draft, view.can);
-  if (form.techsLoading && (who === "all" || who === "assign")) {
-    const isListMissing = who === "assign" && view.draft.assignTo === null;
-    return isListMissing ? <FormNote announce>{t("newJob.who.loading")}</FormNote> : null;
-  }
-  const line = whoLine(view);
-  if (line === null) return null;
-  const isFailed = who === "assign" && view.techs === null;
+  const note = whoNote(view, form.techsLoading);
+  if (note === null) return null;
+  const isFailed = note.kind === "failed";
   return (
     <>
-      <FormNote tone={isFailed ? "error" : "neutral"}>{line}</FormNote>
+      <FormNote tone={isFailed ? "error" : "neutral"} announce={note.kind === "loading"}>
+        {note.text}
+      </FormNote>
       {isFailed ? (
         <Button variant="secondary" size="sm" style={styles.start} onPress={form.zone.readAgain}>
           {t("newJob.retry")}

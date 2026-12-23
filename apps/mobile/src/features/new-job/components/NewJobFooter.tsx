@@ -1,23 +1,16 @@
 // The end of New job: what the draft or the last send said, and the button for it.
 import { Button, FormNote } from "@jovi/ui";
-import { errorMessage, t } from "../../../i18n";
+import { t } from "../../../i18n";
 import { assignFailedNote } from "../assign";
 import { draftWords } from "../draft-saver";
 import type { NewJobForm } from "../hooks/use-new-job";
+import { offersNote } from "../offers-state";
 import { mainButton } from "../who";
 import { assigneeName } from "./BusyDialog";
 
 /** The job is made, but its next step did not go out; null: it is not made, or all is well. */
 function madeJobNote({ assign, offers, draft }: NewJobForm) {
-  if (offers) {
-    const text =
-      offers.kind === "no_techs"
-        ? t("newJob.offers.noTechs")
-        : offers.kind === "offline"
-          ? t("newJob.offers.offline")
-          : t("newJob.offers.failed", { message: errorMessage(offers.error) });
-    return { text, canRetry: offers.kind === "offline" };
-  }
+  if (offers) return offersNote(offers);
   const name = assigneeName(draft);
   if (!name || !assign || assign.kind === "tech_busy") return null;
   return assign.kind === "offline"

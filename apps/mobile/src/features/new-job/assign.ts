@@ -72,7 +72,8 @@ export function draftFromCustomer(
 ): NewJobDraft {
   const typed = lookupPhone(draft.phone);
   if (typed !== null && typed === lookupPhone(customer.phone)) return draft;
-  const isAnotherJob = draft.phone.trim() !== "";
+  // A job already sent may be made, so its id is never used for this one.
+  const isAnotherJob = draft.phone.trim() !== "" || draft.sentFor !== null;
   return {
     ...withStreet(draft, customer.address ?? ""),
     id: isAnotherJob ? uuidv7(randomBytes ? { randomBytes } : {}) : draft.id,
@@ -83,6 +84,9 @@ export function draftFromCustomer(
     notes: "",
     price: "",
     customFields: {},
+    leadSource: null,
+    urgent: false,
+    sentFor: null,
   };
 }
 

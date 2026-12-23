@@ -13,7 +13,14 @@ autopilot's, not Edan's words
 - [x] 6. One board read for zone and techs, then the hook, the rows and the screen; old components and words go
 - [x] 7. Compare with `phone-new-job.png`, both pictures in the PR; New job line in `apps/mobile/AGENTS.md`
 - [x] 8. App size: `expo export --clear --source-maps`, under `bundle-limit.json` (don't raise it)
-- [ ] 9. `pnpm verify` green (done 2026-12-23), reviews (not run yet), retro
+- [ ] 9. `pnpm verify` green (done 2026-12-23), reviews (run 2026-12-23, findings fixed), retro
+
+## After merge, on a real phone
+
+No test here can see these. Try them on an iPhone and an Android phone:
+
+- The main button stays above the keyboard while typing in the lowest field, also with the open part open
+- Later today and Pick a day open the phone's own pickers; closing one without a pick keeps the last choice
 
 ## Old test lines that change
 

@@ -55,16 +55,16 @@ with Change. No zone: the picker stays shut, the note says why, and Now works, a
 
 ## Who gets it
 
-| Choice             | Under it                                                                                                             | Main button                           | After `createJob`                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------- |
-| All free, Now      | nothing                                                                                                              | "Send job to 2 free techs"            | `sendOffers` with those ids, `only: "taking_offers"` |
-| the same, 0 free   | "No tech is free now. The job will wait for you in Needs you."                                                       | "Create job"                          | nothing                                              |
-| All free, later    | "We check who is free when you send it."                                                                             | "Send job to free techs"              | `sendOffers` with `only: "free"`                     |
-| All free, no board | "It goes to every tech who takes offers."                                                                            | "Send job to free techs"              | `sendOffers` with only `businessId`, as today        |
-| One tech           | every tech but the caller, one pick; "Free", "Free until 5:15 PM", "On a job now", "Not taking offers" with Now only | "Pick a tech" (off), "Assign to Mike" | `assignJob`                                          |
-| Me                 | nothing                                                                                                              | "Create job"                          | `assignJob` with the caller's id                     |
-| Pick a few techs   | "You pick who gets the offer once the job is made."                                                                  | "Create and pick techs"               | today's Pick techs step, unchanged                   |
-| Decide later       | "The job will wait for you in Needs you."                                                                            | "Create job"                          | nothing                                              |
+| Choice                            | Under it                                                                                                             | Main button                           | After `createJob`                                    |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------- |
+| All free, Now                     | nothing                                                                                                              | "Send job to 2 free techs"            | `sendOffers` with those ids, `only: "taking_offers"` |
+| the same, 0 free                  | "No tech is free now. The job will wait for you in Needs you."                                                       | "Create job"                          | nothing                                              |
+| All free, later                   | "We check who is free when you send it."                                                                             | "Send job to free techs"              | `sendOffers` with `only: "free"`                     |
+| All free, no board (also loading) | "It goes to every tech who takes offers."                                                                            | "Send job to free techs"              | `sendOffers` with only `businessId`, as today        |
+| One tech                          | every tech but the caller, one pick; "Free", "Free until 5:15 PM", "On a job now", "Not taking offers" with Now only | "Pick a tech" (off), "Assign to Mike" | `assignJob`                                          |
+| Me                                | nothing                                                                                                              | "Create job"                          | `assignJob` with the caller's id                     |
+| Pick a few techs                  | "You pick who gets the offer once the job is made."                                                                  | "Create and pick techs"               | today's Pick techs step, unchanged                   |
+| Decide later                      | "The job will wait for you in Needs you."                                                                            | "Create job"                          | nothing                                              |
 
 - With a quiet link picked, no part of the segment is picked. Without `job.assign`: no row 7, "Create job"
 - The techs come from `getBoard` (`job.view_all`), the read this form already makes for the time zone: one read
@@ -83,8 +83,12 @@ so every saved draft opens: `scheduled` is Pick a day, `assign` is One tech, `al
 meaning. No version step.
 
 **New job from a customer card**: when the number is another customer's, the web's rule also holds here: apt note,
-email, notes, price and custom fields go, and the job gets a new id. Today the last customer's email would be saved
+email, notes, price, custom fields, source and Urgent go (they tell of the old call), and the job gets a new id. Phone only. Today the last customer's email would be saved
 on this one, and in the short form nobody would see it. Same number: all of it stays.
+
+**Another number typed in the form**: once it is a full number, the name and address the last known customer filled
+in go, with the apt note of that address. What the owner typed stays. A job already sent (the draft keeps `sentFor`,
+its number) gets a new id: with no answer it may be made, and the API answers an old id with the old job.
 
 ## Shared with the web
 
@@ -132,6 +136,9 @@ It gets `form` and shows Who gets it only when `form.who` has options. The zone 
 - A known customer with no past job keeps the Name field: "New customer" has no name in it
 - The Name field stays from its first touch, not only from typing: a late lookup must not take it away
 - "Draft saved" shows only when something is typed
+- While the board loads the button is not held: the line says every tech is asked, and that is what is sent
+- A kept choice the person may not make is sent as the button shows it, All free techs
+- Offers the API refused (400) with Pick techs closed: the made-job note with Try again, as with no connection
 - A failed board read with an old answer counts as no board, as on the web
 - New job from a customer card over a draft with no phone yet: what was typed goes too, but the job id stays
 - The web's "Tech share 35%" line is not added: the phone never had it and it is not drawn

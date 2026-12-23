@@ -56,7 +56,7 @@ describe("Who gets it on the form", () => {
       selected: true,
     });
     expect(mainButton({ draft, can, techs: null }).label).toBe("Assign to Mike");
-    expect(whoOf(nobody)).toBe("assign");
+    expect(whoOf(nobody, can)).toBe("assign");
     expect(whoOptions({ draft: nobody, can, techs: null })).toContainEqual(
       expect.objectContaining({ id: "assign", selected: true }),
     );
@@ -69,7 +69,7 @@ describe("Who gets it on the form", () => {
 
     const back = await createDraftStore(storage, OWNER, BUSINESS).load();
 
-    expect(back && whoOf(back)).toBe("pick");
+    expect(back && whoOf(back, can)).toBe("pick");
   });
 
   it("Given a draft saved before this change, when New job opens, then it loads with One tech if it has a tech, else All free techs", async () => {
@@ -85,8 +85,8 @@ describe("Who gets it on the form", () => {
     const withTech = await saveOld({ ...old, assignTo: { id: MIKE, name: "Mike" } });
     const withoutTech = await saveOld(old);
 
-    expect(withTech && whoOf(withTech)).toBe("assign");
-    expect(withoutTech && whoOf(withoutTech)).toBe("all");
+    expect(withTech && whoOf(withTech, can)).toBe("assign");
+    expect(withoutTech && whoOf(withoutTech, can)).toBe("all");
   });
 });
 

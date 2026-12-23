@@ -26,8 +26,7 @@ export interface WhoView {
 type KeptTech = NonNullable<NewJobDraft["assignTo"]>;
 
 /** What is done after create; a kept choice the person may not make reads as All free techs. */
-export function whoOf(draft: NewJobDraft, can?: WhoCan): Who {
-  if (!can) return draft.who;
+export function whoOf(draft: NewJobDraft, can: WhoCan): Who {
   if (!can.canAssign) return "none";
   if (draft.who === "self" && !can.canAccept) return "all";
   if (draft.who === "assign" && !hasOneTech(draft, can)) return "all";
@@ -112,6 +111,23 @@ export function whoLine(view: WhoView): string | null {
     case "self":
       return null;
   }
+}
+
+export interface WhoNote {
+  text: string;
+  /** `failed` has Try again beside it. */
+  kind: "info" | "loading" | "failed";
+}
+
+/** `whoLine`, and for One tech whether its list is on its way or did not come. */
+export function whoNote(view: WhoView, isLoading: boolean): WhoNote | null {
+  const isOneTech = whoOf(view.draft, view.can) === "assign";
+  if (isOneTech && isLoading) {
+    return view.draft.assignTo ? null : { text: t("newJob.who.loading"), kind: "loading" };
+  }
+  const text = whoLine(view);
+  if (text === null) return null;
+  return { text, kind: isOneTech && !view.techs ? "failed" : "info" };
 }
 
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */

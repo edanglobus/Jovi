@@ -3,6 +3,7 @@
 //   draft-saver.ts: draftWords(saveFailed) -> { titleEnd, problem }: "Draft saved" by the title, the failure over the button
 //   assign.ts: draftOnOpen(draft, { customer, randomBytes, ... }): the new job id comes from `randomBytes`
 //     (the hook must pass expo-crypto's getRandomBytes: the phone has no global crypto)
+import type { ApiResult } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { draftOnOpen } from "./assign";
@@ -29,7 +30,15 @@ import {
   sarah,
   TWO_PM,
 } from "./fake-new-job";
-import { emptyDraft, formProblems, type NewJobDraft } from "./form";
+import {
+  emptyDraft,
+  fillFromCustomer,
+  formProblems,
+  markSent,
+  type NewJobDraft,
+  withPhone,
+} from "./form";
+import { offersNote, offersStateOf } from "./offers-state";
 import { mainButton, sendTo, whoLinks, whoOptions } from "./who";
 
 const can = { canAssign: true, canAccept: true, canList: true };
@@ -37,8 +46,8 @@ const view = (draft: NewJobDraft) => ({ draft, can, techs: board });
 const mike = { id: MIKE, name: "Mike Tan" };
 
 const flowOf = (api: ReturnType<typeof fakeCall>) =>
-  createDispatchFlow({ call: api.call, businessId: A, selfId: OWNER, canAssign: true });
-const jobFor = (draft: NewJobDraft) => ({ jobType: lockout, ...sendTo(view(draft)) });
+  createDispatchFlow({ call: api.call, businessId: A, selfId: OWNER });
+const jobFor = (draft: NewJobDraft) => ({ jobType: lockout, can, ...sendTo(view(draft)) });
 
 /** Every field of the form filled in. */
 const full: NewJobDraft = {
@@ -195,6 +204,106 @@ describe("Sending and drafts", () => {
     expect(assignApi.bodies("assignJob")).toEqual([mikes, mikes]);
   });
 
+  it("Given the job was made and the offers were refused (400) with Pick techs closed, then the form says so with Try again, and it sends only the offers", async () => {
+    const refused: ApiResult<unknown> = {
+      ok: false,
+      status: 400,
+      error: { code: "validation_failed", message: "Mike can't take jobs here" },
+    };
+    const api = fakeCall({ createJob: [created], sendOffers: [refused, offered(2)] });
+    const flow = flowOf(api);
+
+    const first = await flow.send(filled(), jobFor(filled()));
+    const state = offersStateOf(first);
+    const again = await flow.tryAgain();
+
+    expect(state && offersNote(state)).toEqual({
+      text: "The job was created, but the offers didn't go out. Mike can't take jobs here",
+      canRetry: true,
+    });
+    expect(again.kind).toBe("offers_sent");
+    expect(api.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
+  });
+
+  it("Given an answer to the offers, then only one that did not go out has words, and Try again is not offered when no tech is available", () => {
+    const failed = {
+      kind: "offers_failed",
+      error: { code: "x_new", message: "Try later" },
+    } as const;
+
+    const states = [failed, { kind: "offers_offline" }, { kind: "no_techs" }] as const;
+    const notes = states.map((one) => {
+      const state = offersStateOf(one);
+      return state && offersNote(state);
+    });
+
+    expect(notes).toEqual([
+      { text: "The job was created, but the offers didn't go out. Try later", canRetry: true },
+      { text: t("newJob.offers.offline"), canRetry: true },
+      { text: t("newJob.offers.noTechs"), canRetry: false },
+    ]);
+    expect(offersStateOf({ kind: "created" })).toBeNull();
+  });
+
+  describe("another customer's number typed over the first", () => {
+    const randomBytes = (n: number) => new Uint8Array(n).fill(7);
+    const ofSarah = fillFromCustomer(
+      { ...emptyDraft(JOB), phone: "(512) 201-4410", aptNote: "Gate 42", notes: "Dog" },
+      sarah,
+    );
+
+    it("Given a known customer filled in the name and address, when another number is typed, then both and the apt note of that address go, and the rest stays", () => {
+      const half = withPhone(ofSarah, "(512) 201-44", { known: sarah, randomBytes });
+      const other = withPhone(half, "(718) 555-0142", { known: sarah, randomBytes });
+
+      // Half a number may still become the same one.
+      expect(half).toEqual({ ...ofSarah, phone: "(512) 201-44" });
+      expect(withPhone(half, "5122014410", { known: sarah, randomBytes })).toEqual({
+        ...ofSarah,
+        phone: "5122014410",
+      });
+      expect(other).toEqual({
+        ...ofSarah,
+        phone: "(718) 555-0142",
+        customerName: "",
+        street: "",
+        aptNote: "",
+      });
+    });
+
+    it("Given a name or address the owner typed, when another number is typed, then it stays, with its apt note", () => {
+      const typed = { ...ofSarah, customerName: "Sara's mom", street: "9 Elm St" };
+
+      const other = withPhone(typed, "(718) 555-0142", { known: sarah, randomBytes });
+
+      expect(other).toEqual({ ...typed, phone: "(718) 555-0142" });
+    });
+
+    it("Given a send with no answer, when another customer's number is typed, then the next send has a new job id; the same number keeps it, also after the draft was saved and loaded", async () => {
+      const store = createDraftStore(memoryStorage(), OWNER, A);
+      await store.save(markSent(filled()));
+      const sent = (await store.load()) as NewJobDraft;
+
+      const same = withPhone(sent, "512-201-4410", { known: null, randomBytes });
+      const other = withPhone(sent, "(718) 555-0142", { known: null, randomBytes });
+      const unsent = withPhone(filled(), "(718) 555-0142", { known: null, randomBytes });
+
+      expect([same.id, unsent.id]).toEqual([JOB, JOB]);
+      expect(other.id).toMatch(/070707070707$/);
+      expect(other.sentFor).toBeNull();
+    });
+
+    it("Given a send with no answer and the phone emptied, when New job opens from a customer's card, then the job id is new", () => {
+      const sent = { ...markSent(filled()), phone: "" };
+      const card = { businessId: A, phone: "+17185550142" };
+
+      const draft = draftOnOpen(sent, { canAssign: true, customer: card, randomBytes });
+
+      expect(draft.id).not.toBe(JOB);
+      expect(draft.sentFor).toBeNull();
+    });
+  });
+
   it("Given an open job for that customer, then the warning shows and Create anyway sends the same job id with `allowOpenJob`", async () => {
     const api = fakeCall({ createJob: [hasOpenJob, created], sendOffers: [offered(2)] });
     const flow = flowOf(api);
@@ -240,7 +349,7 @@ describe("New job from a customer card over a saved draft", () => {
     randomBytes: (n: number) => new Uint8Array(n).fill(7),
   };
 
-  it("Given a saved draft, when New job opens from another customer's card, then their phone, name and address are in, the apt note, email, notes, price and custom fields are empty, the job id is new, and job type, When and Who gets it stay", () => {
+  it("Given a saved draft, when New job opens from another customer's card, then their phone, name and address are in, the apt note, email, notes, price, custom fields, source and Urgent are empty, the job id is new, and job type, When and Who gets it stay", () => {
     const tom = {
       businessId: A,
       phone: "+17185550142",
@@ -260,6 +369,8 @@ describe("New job from a customer card over a saved draft", () => {
       notes: "",
       price: "",
       customFields: {},
+      leadSource: null,
+      urgent: false,
       jobTypeId: LOCKOUT,
       when: "scheduled",
       scheduledAt: TWO_PM,

@@ -6,11 +6,11 @@
 //     whenNote({ timeZone, failed }): the line under When while there is no zone, else null
 //   who.ts: every rule takes one `view`: { draft, can: { canAssign, canAccept, canList }, techs }
 //       `techs` is shared's techsOf(board.techs, me), or null for no board (loading, failed, no job.view_all)
-//     whoOf(draft, can?), whoOptions(view) -> the segment's { id, label, selected }[], whoLinks(view) -> the same for the links
+//     whoOf(draft, can), whoOptions(view) -> the segment's { id, label, selected }[], whoLinks(view) -> the same for the links
 //     whoLine(view): the words under it or null, techRows({ ...view, timeZone }) -> { id, name, line, picked }[]
 //     mainButton(view) -> { label, disabled }, sendTo(view) -> { freeTechIds?, isLater } for dispatch
 //     withTech(draft, { id, name }), dropMissingTech(draft, techs)
-//   dispatch-flow.ts: send(draft, { jobType, allowOpenJob?, freeTechIds?, isLater? })
+//   dispatch-flow.ts: send(draft, { jobType, can, allowOpenJob?, freeTechIds?, isLater? })
 //   assign.ts: draftOnOpen(draft, { slot, customer, canAssign, canAccept, selfId, randomBytes })
 import type { ApiResult, BusinessActions, FreeTechs, TodayTech } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -53,6 +53,7 @@ import {
   techRows,
   whoLine,
   whoLinks,
+  whoNote,
   whoOf,
   whoOptions,
   withTech,
@@ -88,9 +89,9 @@ async function press(
     call: api.call,
     businessId,
     selfId: OWNER,
-    canAssign: shown.can.canAssign,
   });
-  const outcome = await flow.send(shown.draft, { jobType: lockout, ...sendTo(shown) });
+  const job = { jobType: lockout, can: shown.can, ...sendTo(shown) };
+  const outcome = await flow.send(shown.draft, job);
   return { api, flow, outcome };
 }
 
@@ -257,13 +258,30 @@ describe("Who gets it", () => {
     expect(laterRows.map(({ line }) => line)).toEqual([null, null, null, null]);
   });
 
+  it('Given the board is loading, then All free techs says "It goes to every tech who takes offers.", and One tech says it is loading, not that it failed', async () => {
+    const free = view({}, null);
+    const oneTech = view({ who: "assign" }, null);
+    const kept = view({ who: "assign", assignTo: mike }, null);
+
+    const notes = [free, oneTech, kept].map((shown) => whoNote(shown, true));
+    const { api } = await press(free);
+
+    expect(notes).toEqual([
+      { text: "It goes to every tech who takes offers.", kind: "info" },
+      { text: t("newJob.who.loading"), kind: "loading" },
+      null,
+    ]);
+    // What the line says is what is sent: busy techs are asked too.
+    expect(api.bodies("sendOffers")).toEqual([{ businessId: A }]);
+  });
+
   it("Given the board failed, then One tech says so with Try again", () => {
     const failed = view({ who: "assign" }, null);
 
-    const line = whoLine(failed);
+    const note = whoNote(failed, false);
 
-    // WhoRow puts Try again beside this line and reads the board again.
-    expect(line).toBe("We couldn't load your techs.");
+    // WhoRow puts Try again beside a failed note and reads the board again.
+    expect(note).toEqual({ text: "We couldn't load your techs.", kind: "failed" });
     expect(techRows({ ...failed, timeZone: CHICAGO })).toEqual([]);
     expect(t("newJob.retry")).toBe("Try again");
   });
@@ -381,14 +399,19 @@ describe("Permissions", () => {
     expect(api.routes()).toEqual(["createJob"]);
   });
 
-  it("Given no `job.accept`, then Me is not shown and a draft that kept it reads All free techs", () => {
+  it("Given no `job.accept`, then Me is not shown and a draft that kept it reads All free techs, and is sent so", async () => {
     const shown = view({ who: "self" }, board, { ...all, canAccept: false });
 
     const options = whoOptions(shown);
+    const { api } = await press(shown);
 
     expect(labels(options)).toEqual(["All free techs", "One tech"]);
     expect(picked(options)).toEqual(["all"]);
     expect(mainButton(shown).label).toBe("Send job to 2 free techs");
+    expect(api.routes()).toEqual(["createJob", "sendOffers"]);
+    expect(api.bodies("sendOffers")).toEqual([
+      { businessId: A, techIds: [MIKE, DANI], only: "taking_offers" },
+    ]);
   });
 
   it("Given no `job.view_all`, then One tech shows only for a kept tech, and All free techs works as with no board", async () => {
@@ -398,6 +421,7 @@ describe("Permissions", () => {
     const nobodyKept = view({ who: "assign" }, null, can);
 
     const { api } = await press(fresh);
+    const nobody = await press(nobodyKept);
 
     expect(labels(whoOptions(fresh))).toEqual(["All free techs", "Me"]);
     expect(picked(whoOptions(kept))).toEqual(["assign"]);
@@ -407,6 +431,8 @@ describe("Permissions", () => {
     expect(whoLine(kept)).toBeNull();
     expect(picked(whoOptions(nobodyKept))).toEqual(["all"]);
     expect(api.bodies("sendOffers")).toEqual([{ businessId: A }]);
+    expect(mainButton(nobodyKept).label).toBe("Send job to free techs");
+    expect(nobody.api.bodies("sendOffers")).toEqual([{ businessId: A }]);
   });
 
   it("Given no `customer.view`, then no lookup is sent and the Name field shows", () => {

@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), Permissions: the lookup's rules, which
 // useCustomerLookup hands to TanStack Query as they are.
 import { describe, expect, it } from "vitest";
-import { customerLookupOptions } from "./customer-lookup";
+import { customerLookupOptions, knownCustomer } from "./customer-lookup";
 import { A, B, fakeCall, sarah } from "./fake-new-job";
 
 const answered = () => fakeCall({ lookupCustomer: [{ ok: true, value: { customer: sarah } }] });
@@ -15,6 +15,21 @@ describe("customer lookup of New job", () => {
     const full = customerLookupOptions({ ...ask, canSeeCustomers: true });
 
     expect([without.enabled, half.enabled, full.enabled]).toEqual([false, false, true]);
+  });
+
+  it("Given no `customer.view` or another number, then a customer still in memory is not shown", () => {
+    const ask = { canSeeCustomers: true, found: sarah, phone: sarah.phone };
+
+    const shown = knownCustomer(ask);
+    const hidden = [
+      knownCustomer({ ...ask, canSeeCustomers: false }),
+      knownCustomer({ ...ask, phone: "+17185550142" }),
+      knownCustomer({ ...ask, phone: null }),
+      knownCustomer({ ...ask, found: undefined }),
+    ];
+
+    expect(shown).toEqual(sarah);
+    expect(hidden).toEqual([null, null, null, null]);
   });
 
   it("Given businesses A and B, when the job is for B, then the lookup asks B and is not held for A", async () => {

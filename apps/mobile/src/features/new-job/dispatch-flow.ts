@@ -16,7 +16,7 @@ import {
 import { t } from "../../i18n";
 import { type AssignOutcome, createAssignFlow } from "./assign";
 import type { NewJobDraft, Who } from "./form";
-import { whoOf } from "./who";
+import { type WhoCan, whoOf } from "./who";
 
 export type DispatchOutcome =
   | AssignOutcome
@@ -80,14 +80,12 @@ export function createDispatchFlow(options: {
   businessId: string;
   /** The person sending: Me assigns to them. */
   selfId: string;
-  /** `job.assign` here: without it only Create job is sent. */
-  canAssign: boolean;
   /** After Create job succeeded: the screen clears the draft here. */
   onJobCreated?: () => Promise<void>;
   /** Last used business on New job (B80): saved once the job is created. */
   lastBusiness?: { save(businessId: string): Promise<void> };
 }) {
-  const { call, businessId, selfId, canAssign, lastBusiness } = options;
+  const { call, businessId, selfId, lastBusiness } = options;
   const assignFlow = createAssignFlow({
     call,
     businessId,
@@ -115,6 +113,8 @@ export function createDispatchFlow(options: {
       draft: NewJobDraft,
       job: {
         jobType: JobType;
+        /** What the button was drawn with, so what is sent is what it said. */
+        can: WhoCan;
         allowOpenJob?: boolean;
         /** All free techs, now: the ones the owner saw. */
         freeTechIds?: readonly string[];
@@ -122,18 +122,18 @@ export function createDispatchFlow(options: {
         isLater?: boolean;
       },
     ): Promise<DispatchOutcome> {
-      const { freeTechIds, isLater, ...create } = job;
-      const who = canAssign ? whoOf(draft) : null;
-      const tech = who === null ? null : techFor(who, draft, selfId);
+      const { can, freeTechIds, isLater, ...create } = job;
+      const who = whoOf(draft, can);
+      const tech = techFor(who, draft, selfId);
       const outcome: DispatchOutcome = await assignFlow.create(
         { ...draft, assignTo: tech },
         create,
       );
       if (tech) last = { kind: "assign" };
-      if (outcome.kind !== "created" || tech || !who) return outcome;
+      if (outcome.kind !== "created" || tech) return outcome;
       jobId = draft.id;
       if (who === "pick") return { kind: "pick_techs" };
-      // Nobody is free now, Decide later, or One tech with none picked: the job waits in Needs you.
+      // Nobody is free now, Decide later, or no `job.assign`: the job waits in Needs you.
       const to = who === "all" ? offerTo({ freeTechIds, isLater }) : null;
       return to ? offer(to) : outcome;
     },

@@ -21,7 +21,7 @@ export function CustomerRows({ form, draft }: { form: NewJobForm; draft: NewJobD
       <Input
         label={t("newJob.phone")}
         value={draft.phone}
-        onChangeText={(value) => form.update("phone", value)}
+        onChangeText={form.typePhone}
         {...(customer && { hint: customerChipText(customer) })}
         hintEnd={
           isNameShown ? undefined : <TextLink onPress={keepName}>{t("newJob.changeName")}</TextLink>
