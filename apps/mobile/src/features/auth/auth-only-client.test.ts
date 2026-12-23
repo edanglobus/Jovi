@@ -1,0 +1,304 @@
+// Spec: agent-os/specs/2026-12-23-1431-phone-auth-client (B530): the phone loads only Supabase's auth
+// client. The old client (all of supabase-js) runs next to ours on the phone's own session storage
+// and a fake server. A difference in what is saved would log everyone out.
+import type { PhoneE164 } from "@jovi/shared";
+import { createClient } from "@supabase/supabase-js";
+import * as SecureStore from "expo-secure-store";
+import { AppState } from "react-native";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createChunkedStorage } from "./chunked-storage";
+import { createSupabaseAuthClient } from "./supabase-auth-client";
+
+const phone = vi.hoisted(() => {
+  // Before any import: supabase-js reads it once, when it loads.
+  Object.defineProperty(globalThis, "navigator", {
+    value: { product: "ReactNative" },
+    configurable: true,
+  });
+  return {
+    keychain: new Map<string, string>(),
+    appStateListeners: new Set<(state: string) => void>(),
+  };
+});
+vi.mock("expo-secure-store", () => ({
+  getItemAsync: async (key: string) => phone.keychain.get(key) ?? null,
+  setItemAsync: async (key: string, value: string) => void phone.keychain.set(key, value),
+  deleteItemAsync: async (key: string) => void phone.keychain.delete(key),
+}));
+vi.mock("react-native", () => ({
+  AppState: {
+    addEventListener: (_event: string, listener: (state: string) => void) => {
+      phone.appStateListeners.add(listener);
+      return { remove: () => phone.appStateListeners.delete(listener) };
+    },
+  },
+}));
+
+const URL_HOSTED = "https://project.supabase.co";
+const ADDRESSES = [
+  URL_HOSTED,
+  "  https://project.supabase.co/  ",
+  "http://127.0.0.1:54321",
+  "https://example.com/supabase",
+];
+const KEY = "sb_publishable_test";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
+const PHONE = "+15125550123" as PhoneE164;
+const CODE = "123456";
+const NOW = new Date("2026-12-23T12:00:00Z");
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+const base64Url = (value: unknown) =>
+  btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+const user = { id: DANI, aud: "authenticated", phone: PHONE, created_at: "2026-12-01T00:00:00Z" };
+
+/** Dani's tokens for the next hour. `name` tells one pair from another. */
+function tokens(name: string) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub: DANI, iat: now, exp: now + 3600, name };
+  return {
+    accessToken: `${base64Url({ alg: "HS256", typ: "JWT" })}.${base64Url(claims)}.c2ln`,
+    refreshToken: `refresh-${name}`,
+  };
+}
+
+interface SentRequest {
+  address: string;
+  method: string | undefined;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+/** Supabase's auth server: answers like the real one and keeps every request. */
+function fakeServer() {
+  const requests: SentRequest[] = [];
+  let given = 0;
+  const newSession = () => {
+    given += 1;
+    const { accessToken, refreshToken } = tokens(`server-${given}`);
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user,
+    };
+  };
+  const answer = (path: string): unknown => {
+    if (path.endsWith("/verify") || path.endsWith("/token")) return newSession();
+    return path.endsWith("/user") ? user : {};
+  };
+  vi.stubGlobal("fetch", async (input: string | URL | Request, init: RequestInit = {}) => {
+    const address = input instanceof Request ? input.url : String(input);
+    requests.push({
+      address,
+      method: init.method,
+      headers: Object.fromEntries(new Headers(init.headers).entries()),
+      body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,
+    });
+    return new Response(JSON.stringify(answer(new URL(address).pathname)), {
+      headers: { "content-type": "application/json" },
+    });
+  });
+  return requests;
+}
+
+/** What the phone did before B530: all of supabase-js, with the phone's options. */
+function startOldClient(url: string) {
+  const { auth } = createClient(url, KEY, {
+    auth: {
+      storage: createChunkedStorage(SecureStore),
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
+  });
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") auth.startAutoRefresh();
+    else auth.stopAutoRefresh();
+  });
+  return {
+    sendCode: (to: string) => auth.signInWithOtp({ phone: to }),
+    verifyCode: (to: string, token: string) => auth.verifyOtp({ phone: to, token, type: "sms" }),
+    adoptSession: (pair: { accessToken: string; refreshToken: string }) =>
+      auth.setSession({ access_token: pair.accessToken, refresh_token: pair.refreshToken }),
+    refreshSession: () => auth.refreshSession(),
+    async getSession() {
+      const { session } = (await auth.getSession()).data;
+      return session && { accessToken: session.access_token, userId: session.user.id };
+    },
+    signOut: () => auth.signOut({ scope: "local" }),
+  };
+}
+const startNewClient = (url: string) => createSupabaseAuthClient(url, KEY);
+type StartClient = typeof startOldClient | typeof startNewClient;
+
+/** Lets the client finish what it began by itself. setImmediate is not faked. */
+async function settle() {
+  for (let turn = 0; turn < 20; turn += 1) {
+    await new Promise<void>((done) => setImmediate(() => done()));
+  }
+}
+
+function changeAppState(state: "active" | "background") {
+  for (const listener of phone.appStateListeners) listener(state);
+}
+
+/** The app is closed: its timers and listeners are gone, the keychain stays. */
+function closeApp() {
+  vi.clearAllTimers();
+  phone.appStateListeners.clear();
+}
+
+/** Runs the same steps on a clean phone with a new server. */
+async function onCleanPhone<T>(steps: (requests: SentRequest[]) => Promise<T>): Promise<T> {
+  closeApp();
+  phone.keychain.clear();
+  vi.setSystemTime(NOW);
+  return steps(fakeServer());
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    now: NOW,
+    toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+  });
+});
+
+afterEach(() => {
+  closeApp();
+  phone.keychain.clear();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("Nobody is logged out (B530)", () => {
+  it("Given a session the old client saved, when the app starts with the new client, then the same person is signed in with the same token and nothing is asked from the server", async () => {
+    const requests = fakeServer();
+    const saved = tokens("saved");
+    await startOldClient(URL_HOSTED).adoptSession(saved);
+    closeApp();
+    requests.length = 0;
+
+    const session = await startNewClient(URL_HOSTED).getSession();
+    await settle();
+
+    expect(session).toEqual({ accessToken: saved.accessToken, userId: DANI });
+    expect(requests).toEqual([]);
+  });
+
+  it("Given a session the old client saved that has expired, when the app starts with the new client, then it refreshes with the saved refresh token and the person stays signed in", async () => {
+    const requests = fakeServer();
+    const saved = tokens("saved");
+    await startOldClient(URL_HOSTED).adoptSession(saved);
+    closeApp();
+    requests.length = 0;
+    vi.setSystemTime(NOW.getTime() + 2 * HOUR);
+
+    const session = await startNewClient(URL_HOSTED).getSession();
+    await settle();
+
+    expect(requests.map(({ address, body }) => ({ address, body }))).toEqual([
+      {
+        address: `${URL_HOSTED}/auth/v1/token?grant_type=refresh_token`,
+        body: { refresh_token: saved.refreshToken },
+      },
+    ]);
+    expect(session?.userId).toBe(DANI);
+    expect(session?.accessToken).not.toBe(saved.accessToken);
+  });
+
+  it("Given a session the new client saved, when the old client starts, then the same person is signed in", async () => {
+    const requests = fakeServer();
+    const saved = tokens("saved");
+    await startNewClient(URL_HOSTED).adoptSession(saved);
+    closeApp();
+    requests.length = 0;
+
+    const session = await startOldClient(URL_HOSTED).getSession();
+    await settle();
+
+    expect(session).toEqual({ accessToken: saved.accessToken, userId: DANI });
+    expect(requests).toEqual([]);
+  });
+
+  it.each(ADDRESSES)(
+    "Given a hosted address, one with spaces and a last `/`, a local one with a port and one with a path, when a session is saved, then the saved keys and values are the same as the old client's (%j)",
+    async (url) => {
+      const savedBy = (start: StartClient) =>
+        onCleanPhone(async () => {
+          await start(url).adoptSession(tokens("saved"));
+          await settle();
+          return Object.fromEntries(phone.keychain);
+        });
+
+      const before = await savedBy(startOldClient);
+      const now = await savedBy(startNewClient);
+
+      expect(Object.keys(before)).not.toEqual([]);
+      expect(now).toEqual(before);
+    },
+  );
+
+  it.each(ADDRESSES)(
+    "Given the same address and key, when a code is asked for and typed, a session is adopted and refreshed, and the person logs out, then every request has the same address, method, headers and body as the old client's (%j)",
+    async (url) => {
+      const sentBy = (start: StartClient) =>
+        onCleanPhone(async (requests) => {
+          const client = start(url);
+          await client.sendCode(PHONE);
+          await client.verifyCode(PHONE, CODE);
+          await client.adoptSession(tokens("adopted"));
+          await client.refreshSession();
+          await client.signOut();
+          await settle();
+          return requests;
+        });
+
+      const before = await sentBy(startOldClient);
+      const now = await sentBy(startNewClient);
+
+      expect(before.map(({ address }) => new URL(address).pathname.split("/").at(-1))).toEqual([
+        "otp",
+        "verify",
+        "user",
+        "token",
+        "logout",
+      ]);
+      expect(before[0]?.headers["x-client-info"]).toMatch(/; framework=react-native$/);
+      expect(now).toEqual(before);
+    },
+  );
+
+  it("Given a signed-in person, when the app goes to the back and to the front again, then token refresh stops and starts as before", async () => {
+    const refreshesOf = (start: StartClient) =>
+      onCleanPhone(async (requests) => {
+        const refreshesAfter = async (time: number) => {
+          requests.length = 0;
+          await vi.advanceTimersByTimeAsync(time);
+          await settle();
+          return requests.filter(({ address }) => address.includes("grant_type=refresh_token"))
+            .length;
+        };
+        await start(URL_HOSTED).adoptSession(tokens("saved"));
+        await settle();
+        const inFront = await refreshesAfter(59 * MINUTE + 30_000);
+        changeAppState("background");
+        await settle();
+        const inBack = await refreshesAfter(3 * HOUR);
+        changeAppState("active");
+        await settle();
+        const inFrontAgain = await refreshesAfter(MINUTE);
+        return { inFront, inBack, inFrontAgain };
+      });
+
+    const before = await refreshesOf(startOldClient);
+    const now = await refreshesOf(startNewClient);
+
+    expect(now).toEqual({ inFront: 1, inBack: 0, inFrontAgain: 1 });
+    expect(now).toEqual(before);
+  });
+});
