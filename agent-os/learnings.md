@@ -1081,3 +1081,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-23 [ui] (#758) a `relative` cell in a row covered by its link's `after:inset-0` takes the clicks -> keep cells unpositioned, and press them in `visual/keys.spec.ts`
 - 2026-12-23 [web] (#766) In `session-owner.ts` a value read before waiting for the log in on its way can be a held token of a session that has ended -> wait first, then read; test a call that starts between the end and the settled log in
 - 2026-12-23 [web] (#766) A value read across an `await` can be older than what an event set meanwhile -> note the current value before the read and only write if it is unchanged; test by starting the read at each microtask around the save
+- 2026-12-23 [specs] (#767) a design's status table can promise a button the API refuses (Close the job from Accepted: `jobs.close_check` wants `arrived`) -> check each status against the SQL before approving the table
+- 2026-12-23 [money] (#767) `businessShareCents` includes the business's own parts, `businessKeepsCents` does not -> never label the first "You keep" when the business paid for parts
+- 2026-12-23 [testing] (#767) a photo test that waited a fixed 20 turns of the loop failed on a busy machine, as `crypto.subtle` answers from another thread -> wait until the screen says it is done, with a limit
+- 2026-12-23 [web] (#767) a part typed but not added would be lost by the main button -> when a form has a small form inside, stop the main button until the small one is added or cleared
+- 2026-12-23 [web] (#767) a panel that finds its job in the list goes away, with what was typed, once a filter drops the row -> hold the open row (`use-open-job.ts`) and test forms with a view that drops the result
+- 2026-12-23 [web] (#767) "may have been saved" kept in a form's state is lost when the form closes -> keep it by business and id until an answer is sure
+- 2026-12-23 [ui] (#767) Playwright asks for a newer browser than the container has -> `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell` for `test:visual`
+- 2026-12-23 [storage] (#767) hosted Supabase Storage sends "already exists" as HTTP 400 with `statusCode` 409 in the body (supabase/storage #1689) -> read the body, not only the HTTP status (B500)
