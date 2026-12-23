@@ -18,7 +18,7 @@ import {
 export type { FakeFileStorage, FakeLogoReader, FakeStorageCall } from "./fake";
 export type { FileStorage, LogoReader, SignedLink, StorageRemover, StorageWriter } from "./port";
 export { StorageRefused, StorageUnavailable } from "./port";
-export { type Signed, signed } from "./signed";
+export { type Signed, type SignedUpload, signed, signedRead } from "./signed";
 export {
   createFakeFileStorage,
   createFakeLogoReader,

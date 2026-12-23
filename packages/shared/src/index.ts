@@ -910,6 +910,7 @@ export {
   statusTexts,
   statusWord,
 } from "./status-words";
+export { isAlreadyStored } from "./storage-answer";
 export {
   colors,
   radius,

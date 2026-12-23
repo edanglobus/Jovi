@@ -61,7 +61,8 @@ function adapter(userId: string): PhotoDevice {
           headers: { "Content-Type": mimeType },
           body,
         });
-        return putAnswerFor(answer.status);
+        const said = answer.ok ? "" : await answer.text().catch(() => "");
+        return putAnswerFor(answer.status, said);
       } catch {
         return { kind: "unreachable" };
       }

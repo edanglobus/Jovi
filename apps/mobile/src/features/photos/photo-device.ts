@@ -4,9 +4,9 @@
 import type { PhotoSize } from "./photo-size";
 
 /**
- * What Storage answered a PUT (`putAnswerFor`): `already_there` is its 409 (an earlier PUT
- * landed), `unreachable` a network error, a 5xx, or a 400 or 403 (the signed link ran out; try
- * again later with a fresh one), `refused` any other 4xx.
+ * What Storage answered a PUT (`putAnswerFor`): `already_there` is its 409, also as a 400
+ * Duplicate (an earlier PUT landed), `unreachable` a network error, a 5xx, or any other 400 or
+ * 403 (the signed link ran out; try again later with a fresh one), `refused` any other 4xx.
  */
 export type PutAnswer =
   | { kind: "ok" | "already_there" | "unreachable" }

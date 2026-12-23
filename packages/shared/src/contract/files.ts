@@ -100,7 +100,7 @@ export const startAttachmentUpload = defineRoute({
     {
       status: 409,
       code: "attachment_id_taken",
-      when: "The id is already used for another job, kind or person, or the file is finished",
+      when: "The id is already used for another job, kind or person, or the file is finished, or its file is already in Storage: finish it",
     },
     {
       status: 429,

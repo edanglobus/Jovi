@@ -67,6 +67,8 @@ export class StorageRefused extends Error {
   constructor(
     readonly step: string,
     readonly status?: number,
+    /** An upload link was refused because the path already has a file (B500). */
+    readonly alreadyThere = false,
   ) {
     super(`Storage ${step} refused${status === undefined ? "" : ` (${status})`}`);
   }
