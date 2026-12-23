@@ -49,6 +49,9 @@ npx expo-doctor              # diagnose dependency and config issues
   (`eas build --profile development`)
 - Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
+- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
+  Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
+  and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits the session over several keys)
@@ -78,15 +81,22 @@ npx expo-doctor              # diagnose dependency and config issues
   expo-notifications and expo-device; `fake-push-device.ts` in tests). Only the explainer asks
   the phone (F17); `usePushSignUp` in the tabs layout saves the token, kept in memory only and
   never logged. `followSignedInRun` removes it in an `onBeforeSignOut` step (it needs the session;
-  3 s cap) and forgets it when the session ends: a 401 sign out runs no before step (B359)
+  3 s cap), also stops delivery on the phone (`stopDelivery`, on again at the next token read,
+  B388), and forgets it when the session ends. A 401 or a session that ends by itself runs no
+  before step (B359): `sessionEnded` then stops delivery on the phone, but the server keeps the
+  token. `signUp` does nothing with nobody signed in (B495)
 - An answer from a push button (Accept, Can't) waits in memory (`tech-job/offer-press.ts`) and never
   in a route param: a link must not accept a job. It is sent only in front, within 30 s, by the
-  person the push was for (`notifications/offer-press.ts`, B361)
+  person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
+  screen's buttons, refreshes the session and sends it once more, by the same rules (B395)
 - Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
+- Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,
+  `feedback-steps.ts`). No `EXPO_PUBLIC_SUPPORT_EMAIL` in the build, no Email us. A new question is one line in
+  `helpQuestions` and its words in each app
 - Delete my account (B324, `features/me`): the shell's `accountWipe` marks the phone before the
   delete is sent and wipes only once the account is known to be gone. A feature that keeps a
   person's work on the phone adds its wipe with `onAccountWipe(` at module load, or it stays behind

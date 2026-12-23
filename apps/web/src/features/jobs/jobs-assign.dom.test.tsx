@@ -2,15 +2,19 @@
 // belongs to one job. The whole page with its hooks in happy-dom; the API and the signed in person
 // are fakes (test/jobs-page.fake.tsx).
 // Spec: agent-os/specs/2026-12-22-2302-web-assign-follow-ups (B443): late failed answers, two waiting
-// jobs, an erased tech. Titles use `${}`: a hash and four digits in a source file reads as a color.
-import type { FreeTechs, JobDetail } from "@jovi/shared";
+// jobs, an erased tech.
+// Spec: agent-os/specs/2026-12-23-0011-web-side-panel-job (B374): the techs show in the job's panel,
+// each with Assign, which sends at once; there is no list to open, no pick and no Back. Titles use `${}`: a hash and four digits in a source file reads as a color.
+import type { FreeTechs } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
+  assignTo,
   auth,
   B,
   DANI,
+  detailsOf,
   dialog,
   failed,
   freeTechs,
@@ -18,12 +22,12 @@ import {
   kevin,
   lines,
   MIKE,
-  NOW,
   named,
   OWNER,
   ok,
   open,
   openFresh,
+  PANEL,
   page,
   press,
   readAgain,
@@ -34,7 +38,7 @@ import {
   setUp,
   shown,
   tearDown,
-  techButton,
+  techRows,
   wait,
   words,
 } from "../../../test/jobs-page.fake";
@@ -47,6 +51,7 @@ const first = kevin({ customerName: "Job A" });
 const second = kevin({ customerName: "Job B" });
 const busy = () => document.querySelector('[role="alertdialog"]');
 const title = () => words(dialog()?.querySelector("h2"));
+/** Assign tech in the row opens the job's panel, with its techs. */
 const openList = (name: string) => press(named(rowOf(name), `Assign tech to ${name}`));
 
 /** `assignJob` waits; the answers are given by hand, in the order of the calls. */
@@ -62,25 +67,25 @@ function holdAnswers() {
 beforeEach(() => {
   setUp();
   api.answers.getFreeTechs = freeTechs;
+  api.answers.getJobDetail = detailsOf([first, second]);
   api.table = () => page([first, second]);
 });
 afterEach(tearDown);
 
-describe("web Jobs v4 Choose a tech belongs to one job", () => {
-  it("Given an assign on job A is waiting and the list is open for job B, when A's answer comes (done, busy or failed), then B's list, its pick and its words stay", async () => {
+describe("web Jobs v4 an assign belongs to one job", () => {
+  it("Given an assign on job A is waiting and the panel is open on job B, when A's answer comes (done, busy or failed), then B's panel, its techs and its words stay", async () => {
     for (const answer of [ok({ job: {}, techNotified: true }), failed("tech_busy"), failed("x")]) {
       const reply = holdAnswers();
       await openFresh(<JobsPage />);
       await openList("Job A");
-      await press(techButton("Dani"));
-      await press(inDialog("Assign to Dani"));
+      await press(assignTo("Dani"));
       await openList("Job B");
-      await press(techButton("Mike"));
 
       await reply(0, answer);
 
       expect(busy()).toBeNull();
-      expect(techButton("Mike")?.getAttribute("aria-pressed")).toBe("true");
+      expect(title()).toBe("Job B");
+      expect(assignTo("Mike")?.disabled).toBe(false);
       expect(shown()).not.toContain("Couldn't assign the job");
     }
   });
@@ -89,14 +94,12 @@ describe("web Jobs v4 Choose a tech belongs to one job", () => {
     const reply = holdAnswers();
     await open(<JobsPage />);
     await openList("Job A");
-    await press(techButton("Dani"));
-    await press(inDialog("Assign to Dani"));
+    await press(assignTo("Dani"));
     api.sent.length = 0;
     await openList("Job B");
-    await press(techButton("Mike"));
 
-    await press(inDialog("Assign to Mike"));
-    await press(inDialog("Assign to Mike"));
+    await press(assignTo("Mike"));
+    await press(assignTo("Mike"));
     await reply(0, failed("tech_busy"));
     const early = busy();
     await reply(1, failed("tech_busy"));
@@ -108,33 +111,34 @@ describe("web Jobs v4 Choose a tech belongs to one job", () => {
     expect(words(busy())).toContain("Mike");
   });
 
-  it("Given another tech is picked while an assign is waiting, when the answer is busy, then the check is about the tech that was sent", async () => {
+  it("Given Assign on another tech is pressed while an assign is waiting, when the answer is busy, then only the first was sent and the check is about that tech", async () => {
     const reply = holdAnswers();
     await open(<JobsPage />);
     await openList("Job A");
-    await press(techButton("Dani"));
-    await press(inDialog("Assign to Dani"));
-    await press(techButton("Mike"));
+    await press(assignTo("Dani"));
+    await press(assignTo("Mike"));
 
     await reply(0, failed("tech_busy"));
+    const check = words(busy());
     await press(named(busy() as Element, "Assign anyway"));
 
-    expect(sentTo("assignJob").at(-1)?.input.body).toEqual({
-      businessId: A,
-      techId: DANI,
-      allowOverlap: true,
-    });
+    expect(check).toContain("Dani is busy then");
+    expect(sentTo("assignJob").map(({ input }) => input.body)).toEqual([
+      { businessId: A, techId: DANI },
+      { businessId: A, techId: DANI, allowOverlap: true },
+    ]);
   });
 
-  it("Given the Choose a tech list, when the drawer closes, another row is clicked or the job leaves the table, then a later click on the row shows the job", async () => {
-    // `readAgain` waits for every answer, so the detail must come.
-    api.answers.getJobDetail = () => failed("internal");
+  it("Given a job's Tech busy check, when the panel closes, another row is clicked or the job leaves the table, then a later click on the row shows the job without it", async () => {
+    api.answers.assignJob = () => failed("tech_busy");
     const ways = [
       () => press(inDialog("Close")),
       () => press(rowOf("Job B")),
       async () => {
         api.table = () => page([second]);
         await readAgain();
+        // The panel stays without its row (B321), so it is closed by hand.
+        await press(inDialog("Close"));
         api.table = () => page([first, second]);
         await readAgain();
       },
@@ -142,15 +146,17 @@ describe("web Jobs v4 Choose a tech belongs to one job", () => {
     for (const leave of ways) {
       await openFresh(<JobsPage />);
       await openList("Job A");
-      const listed = techButton("Dani") !== undefined;
-      await press(techButton("Dani"));
+      await press(assignTo("Dani"));
+      const asked = busy() !== null;
 
       await leave();
       await press(rowOf("Job A"));
 
-      expect(listed).toBe(true);
-      expect(techButton("Dani")).toBeUndefined();
-      expect(title()).toContain(String(first.number));
+      expect(asked).toBe(true);
+      expect(busy()).toBeNull();
+      expect(title()).toBe("Job A");
+      expect(words(dialog())).toContain(String(first.number));
+      expect(assignTo("Dani")?.disabled).toBe(false);
     }
   });
 });
@@ -164,7 +170,7 @@ const CHANGED = "The job just changed. Check the calendar and pick a tech again.
 /** The late failure banners of the page: not the ones inside a drawer. */
 const banners = () =>
   [...document.querySelectorAll<HTMLElement>('[role="alert"]')].filter(
-    (one) => one.closest('[role="dialog"]') === null && words(one).includes("Couldn't assign"),
+    (one) => one.closest(PANEL) === null && words(one).includes("Couldn't assign"),
   );
 /** Each banner as [title, body], from the top. */
 const bannerWords = () => banners().map((one) => lines(one).slice(0, 2));
@@ -172,21 +178,20 @@ const bannerTitles = () => banners().map((one) => lines(one)[0]);
 const bannerOf = (job: { number: number }) =>
   banners().find((one) => lines(one)[0] === failedTitle(job));
 
-/** Opens the job's list, picks the tech and presses Assign; the answer waits. */
+/** Opens the job's panel and presses the tech's Assign; the answer waits. */
 async function sendTo(name: string, tech: string) {
   await openList(name);
-  await press(techButton(tech));
-  await press(inDialog(`Assign to ${tech}`));
+  await press(assignTo(tech));
 }
 
-/** The ways job A's list is left while its assign is waiting. */
+/** The ways job A's panel is left while its assign is waiting. */
 const LEAVE: [string, () => Promise<void>][] = [
-  ["the drawer is closed", () => press(inDialog("Close"))],
-  ["Back is pressed", () => press(inDialog("Back"))],
-  ["the list is open for job B", () => openList("Job B")],
+  ["the panel is closed", () => press(inDialog("Close"))],
+  ["job B's row is clicked", () => press(rowOf("Job B"))],
+  ["Assign tech is pressed on job B", () => openList("Job B")],
 ];
 
-/** For each way: job A's assign is sent, its list is left, then its answer comes. */
+/** For each way: job A's assign is sent, its panel is left, then its answer comes. */
 async function lateAnswers(answer: unknown) {
   const seen = [];
   for (const [way, leave] of LEAVE) {
@@ -214,14 +219,14 @@ const eachWay = (parts: { banners: string[][] }) =>
   LEAVE.map(([way]) => ({ way, busy: false, readAgain: true, sentAgain: 0, ...parts }));
 
 function setUpLate() {
-  api.answers.getJobDetail = () => failed("internal");
+  api.answers.getJobDetail = detailsOf([jobA, jobB]);
   api.table = () => page([jobA, jobB]);
 }
 
 describe("web assign follow-ups: a late failed answer", () => {
   beforeEach(setUpLate);
 
-  it(`Given an assign on job A is waiting and the drawer is closed, Back is pressed or the list is open for job B, when A's answer is job_not_open, then the page shows "${failedTitle(jobA)}" with "${CHANGED}" and the jobs are read again`, async () => {
+  it(`Given an assign on job A is waiting and the panel is closed or shows job B, when A's answer is job_not_open, then the page shows "${failedTitle(jobA)}" with "${CHANGED}" and the jobs are read again`, async () => {
     const seen = await lateAnswers(failed("job_not_open"));
 
     expect(seen).toEqual(eachWay({ banners: [[failedTitle(jobA), CHANGED]] }));
@@ -249,6 +254,8 @@ describe("web assign follow-ups: a late failed answer", () => {
     await sendTo("Job A", "Dani");
     api.table = () => page([jobB]);
     await readAgain();
+    // The panel stays without its row (B321), so it is closed by hand.
+    await press(inDialog("Close"));
     const inTable = shown().includes("Job A");
 
     await reply(0, failed("job_not_open"));
@@ -276,14 +283,8 @@ describe("web assign follow-ups: a late failed answer", () => {
     expect(bannerTitles()).toEqual([failedTitle(jobB)]);
   });
 
-  it("Given job A's banner, when its Choose a tech list is opened again, then the banner goes", async () => {
-    const ways = [
-      () => openList("Job A"),
-      async () => {
-        await press(rowOf("Job A"));
-        await press(inDialog("Choose a tech"));
-      },
-    ];
+  it("Given job A's banner, when its panel is opened again, then the banner goes", async () => {
+    const ways = [() => openList("Job A"), () => press(rowOf("Job A"))];
     const seen = [];
     for (const openAgain of ways) {
       const reply = holdAnswers();
@@ -295,14 +296,14 @@ describe("web assign follow-ups: a late failed answer", () => {
 
       await openAgain();
 
-      seen.push({ before, listed: techButton("Dani") !== undefined, after: bannerTitles() });
+      seen.push({ before, listed: assignTo("Dani") !== undefined, after: bannerTitles() });
     }
 
     const gone = { before: [failedTitle(jobA)], listed: true, after: [] };
     expect(seen).toEqual([gone, gone]);
   });
 
-  it("Given A's list is open, when its answer fails, then the list shows the banner or the Tech busy check as before, and the page shows none", async () => {
+  it("Given A's panel is open, when its answer fails, then the panel shows the banner or the Tech busy check as before, and the page shows none", async () => {
     const seen = [];
     for (const code of ["job_not_open", "tech_busy"]) {
       const reply = holdAnswers();
@@ -312,19 +313,19 @@ describe("web assign follow-ups: a late failed answer", () => {
       await reply(0, failed(code));
 
       seen.push({
-        inList: words(dialog()).includes("Couldn't assign the job"),
+        inPanel: words(dialog()).includes("Couldn't assign the job"),
         busy: words(busy()).includes("Dani is busy then"),
         onPage: bannerTitles(),
       });
     }
 
     expect(seen).toEqual([
-      { inList: true, busy: false, onPage: [] },
-      { inList: false, busy: true, onPage: [] },
+      { inPanel: true, busy: false, onPage: [] },
+      { inPanel: false, busy: true, onPage: [] },
     ]);
   });
 
-  it("Given an assign on job A is waiting and the drawer is closed, when A's answer is done, then no banner shows and the jobs are read again", async () => {
+  it("Given an assign on job A is waiting and the panel is closed, when A's answer is done, then no banner shows and the jobs are read again", async () => {
     const reply = holdAnswers();
     await open(<JobsPage />);
     await sendTo("Job A", "Dani");
@@ -341,14 +342,13 @@ describe("web assign follow-ups: a late failed answer", () => {
 describe("web assign follow-ups: two waiting jobs", () => {
   beforeEach(setUpLate);
 
-  /** Opens the job's list and picks the tech: is Assign off? */
+  /** Opens the job's panel: is the tech's Assign off? */
   async function assignIsOff(name: string, tech: string) {
     await openList(name);
-    await press(techButton(tech));
-    return inDialog(`Assign to ${tech}`)?.disabled;
+    return assignTo(tech)?.disabled;
   }
 
-  it("Given assigns on job A and then job B are waiting, when either list is opened and a tech is picked, then its Assign button is off", async () => {
+  it("Given assigns on job A and then job B are waiting, when either panel is opened, then its Assign button is off", async () => {
     holdAnswers();
     await open(<JobsPage />);
     await sendTo("Job A", "Dani");
@@ -367,7 +367,7 @@ describe("web assign follow-ups: two waiting jobs", () => {
 
     await reply(1, failed("job_not_open"));
     const off = { a: await assignIsOff("Job A", "Dani"), b: await assignIsOff("Job B", "Mike") };
-    await press(inDialog("Assign to Mike"));
+    await press(assignTo("Mike"));
 
     expect(off).toEqual({ a: true, b: false });
     expect(sentTo("assignJob").map(({ input }) => input.params?.jobId)).toEqual([
@@ -389,61 +389,24 @@ describe("web assign follow-ups: an erased tech", () => {
     };
   });
 
-  it('Given a free tech whose name the API answers as "", then the Choose a tech row reads "Removed person", the button "Assign to Removed person" and the check "Removed person is busy then"', async () => {
+  it('Given a free tech whose name the API answers as "", then their row in Who can take it reads "Removed person" with Assign, and the check "Removed person is busy then"', async () => {
     api.answers.assignJob = () => failed("tech_busy");
     await open(<JobsPage />);
     await openList("Job A");
     // Dani comes first in the API's order.
-    const row = dialog()?.querySelector<HTMLElement>("button[aria-pressed]");
-    const rowName = lines(row)[0];
+    const row = techRows()[0];
 
-    await press(row);
-    const main = [...(dialog()?.querySelectorAll("button") ?? [])].find((one) =>
-      words(one).startsWith("Assign to"),
-    );
-    const mainWords = words(main);
-    await press(main);
+    await press(assignTo("Removed person"));
 
-    expect({ rowName, mainWords, check: words(busy()?.querySelector("h2")) }).toEqual({
-      rowName: "Removed person",
-      mainWords: "Assign to Removed person",
-      check: "Removed person is busy then",
-    });
+    expect(row).toContain("Removed person");
+    expect(sentTo("assignJob").map(({ input }) => input.body?.techId)).toEqual([DANI]);
+    expect(words(busy()?.querySelector("h2"))).toBe("Removed person is busy then");
   });
 
   it('Given the same tech, then the Resend to list reads "Removed person"', async () => {
     const offered = kevin({ status: "offered", customerName: "Job C" });
-    const detail: JobDetail = {
-      id: offered.id,
-      number: offered.number,
-      businessId: A,
-      status: "offered",
-      urgent: false,
-      scheduledAt: offered.start,
-      createdAt: NOW,
-      leadSource: null,
-      jobTypeId: offered.id,
-      durationMinutes: 60,
-      jobType: {
-        name: "Car key",
-        icon: "car",
-        priceMinCents: null,
-        priceMaxCents: null,
-        durationMinutes: 60,
-      },
-      techId: null,
-      techName: null,
-      quotedPriceCents: null,
-      jobPercent: null,
-      customer: null,
-      customFieldList: [],
-      timeline: [],
-      openOffers: [],
-      declinedTechIds: [],
-      givenBack: null,
-    };
     api.table = () => page([offered]);
-    api.answers.getJobDetail = () => ok({ job: detail });
+    api.answers.getJobDetail = detailsOf([offered]);
     await open(<JobsPage />);
     await press(rowOf("Job C"));
 

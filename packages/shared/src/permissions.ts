@@ -6,6 +6,8 @@ import { z } from "zod";
  */
 export const permissionKeys = [
   "job.create",
+  // B435: a tech adds a job for a business they work for, and holds it at once.
+  "job.add_own",
   "job.assign",
   "job.view_all",
   "job.accept",

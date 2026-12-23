@@ -142,6 +142,7 @@ describe("Expo push sender", () => {
       fix_requested: "Fix requested",
       job_closed: "Job closed",
       job_stuck: "Job stuck",
+      job_added: "Job added by a tech",
       evening_summary: "Evening summary",
       new_device_login: "New sign-in on another device",
       export_ready: "Excel file ready",

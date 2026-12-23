@@ -76,10 +76,15 @@ function fakeKeys() {
   };
 }
 
+/** Ann's live balance: what her newest settlement took. */
+const ANN_BALANCE = -2000;
+
 /** Answers like ledger.close_settlement, settlements_page and settlement_view. */
 function answerFor(text: string, params: readonly unknown[]) {
   if (text.includes("close_settlement")) {
     if (params[1] === DAN) return { outcome: "nothing_to_settle" };
+    const seen = params[2] ?? null;
+    if (seen !== null && seen !== ANN_BALANCE) return { outcome: "balance_changed" };
     return { outcome: "closed", settlement: annSettlements[0] };
   }
   if (text.includes("settlements_page")) {
@@ -180,6 +185,79 @@ describe("POST /v1/settlements", () => {
     expect(tech.status).toBe(403);
     expect(outside.status).toBe(404);
     expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0001-settle-up-seen-amount (B441)
+describe("POST /v1/settlements with the amount seen", () => {
+  const seen = (seenBalanceCents: unknown, businessId = BUSINESS) => ({
+    ...close(ANN, businessId),
+    seenBalanceCents,
+  });
+  const settleCalls = (db: ReturnType<typeof setup>["db"]) =>
+    db.calls.filter((call) => call.text.includes("close_settlement")).map((call) => call.params);
+
+  it("Given `seenBalanceCents` equal to the balance, when the owner posts a settlement, then they get 201 and that amount reached the database function", async () => {
+    const { post, db } = setup();
+
+    const response = await post(seen(ANN_BALANCE));
+
+    expect(response.status).toBe(201);
+    expect(settleCalls(db)).toEqual([[BUSINESS, ANN, ANN_BALANCE]]);
+  });
+
+  it("Given a balance that changed, when the owner posts the amount they saw, then they get 409 `balance_changed` and the error has no amount", async () => {
+    const { post } = setup();
+
+    const response = await post(seen(-1500));
+
+    expect(response.status).toBe(409);
+    const error = await errorOf(response);
+    expect(error.code).toBe("balance_changed");
+    expect(error.message).not.toMatch(/\d/);
+    expect(Object.keys(error).sort()).toEqual(["code", "message", "requestId"]);
+  });
+
+  it("Given no `seenBalanceCents` (an older phone build), when posted, then they get 201 as before", async () => {
+    const { post, db } = setup();
+
+    const response = await post(close());
+
+    expect(response.status).toBe(201);
+    expect(settleCalls(db).map((params) => params[2] ?? null)).toEqual([null]);
+  });
+
+  it("Given `seenBalanceCents` that is not a whole number, when posted, then they get 400 `validation_failed` and nothing is settled", async () => {
+    const { post, closes } = setup();
+
+    const half = await post(seen(-2000.5));
+    const text = await post(seen("-2000"));
+
+    expect([half.status, text.status]).toEqual([400, 400]);
+    expect((await errorOf(half)).code).toBe("validation_failed");
+    expect((await errorOf(text)).code).toBe("validation_failed");
+    expect(closes()).toBe(0);
+  });
+
+  it("Given a tech, when they post a settlement with an amount, right or wrong, then they get 403 and never `balance_changed`", async () => {
+    const { post, closes } = setup();
+
+    const right = await post(seen(ANN_BALANCE), { token: "ann" });
+    const wrong = await post(seen(-1500), { token: "ann" });
+
+    expect([right.status, wrong.status]).toEqual([403, 403]);
+    expect((await errorOf(right)).code).toBe("permission_denied");
+    expect((await errorOf(wrong)).code).toBe("permission_denied");
+    expect(closes()).toBe(0);
+  });
+
+  it("Given business A's owner, when they post a settlement with an amount in business B, then they get 404", async () => {
+    const { post, closes } = setup();
+
+    const response = await post(seen(ANN_BALANCE, OTHER_BUSINESS));
+
+    expect(response.status).toBe(404);
+    expect(closes()).toBe(0);
   });
 });
 

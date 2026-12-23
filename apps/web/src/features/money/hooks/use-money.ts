@@ -171,8 +171,10 @@ export function useMoney(url?: MoneyUrl) {
     urlDrawer.onClosed();
   };
   const settleUp = (id: string) => {
+    const tech = shown?.find((one) => one.techId === id);
+    if (!tech) return;
     setSelected({ kind: "tech", techId: id });
-    settle.open(id);
+    settle.open(tech);
   };
   const showQuestions = () => {
     settle.reset();
@@ -214,8 +216,8 @@ export function useMoney(url?: MoneyUrl) {
     disputed: disputedIds(questions.asks ?? []),
     canSettle,
     canLookBack: mayLookBack(businesses, businessId),
-    // Offline (or the API unreachable) nothing can be sent. Stale too: closeSettlement settles
-    // the live balance, which may differ from the held one shown.
+    // Offline (or the API unreachable) nothing can be sent. Stale too: the held amount
+    // may be old, and closeSettlement refuses an amount that is not the live balance.
     canSend: online && state !== "offline" && state !== "stale",
     onSelectTech: (id: string) => {
       urlDrawer.onOpened();

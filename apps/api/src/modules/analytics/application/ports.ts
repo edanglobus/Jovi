@@ -1,5 +1,7 @@
 // What the analytics module needs from outside: month numbers, the job list, time zones, files.
 import type {
+  CallAgain,
+  CancelKind,
   GetStarted,
   HistoryMonths,
   JobFilters,
@@ -9,12 +11,19 @@ import type {
   MonthBreakdowns,
   MonthByArea,
   MonthInsights,
+  OwnerInsights,
+  OwnJobPay,
   Result,
+  ReturningCustomers,
   Settlement,
   SettleUp,
   SettleUpJob,
   TechPay,
 } from "@jovi/shared";
+import type { FirstJobs } from "../domain/came-back";
+import type { Sums } from "../domain/numbers";
+import type { OwnDay, OwnSums, PayType } from "../domain/own-pay";
+import type { BusyBlock } from "../domain/titles";
 
 export interface MonthNumbersRepo {
   /** One month (null: the business's current month) and the month before. Not a member: 42501. */
@@ -29,6 +38,161 @@ export interface MonthBreakdownsRepo {
 export interface MonthByAreaRepo {
   /** One month (null: the business's current month) by area. Not a member: 42501. */
   read(userId: string, businessId: string, month: string | null): Promise<MonthByArea>;
+}
+
+/** The raw sums of one month, of the business or one tech (analytics.owner_insights). Any order. */
+export interface OwnerSums {
+  timeZone: string;
+  month: string;
+  isRunning: boolean;
+  throughDay: number;
+  /** The business's default tech percent; null: none set. */
+  businessPercent: number | null;
+  /** null: the whole business. */
+  tech: OwnerInsights["tech"];
+  /** Only days with a closed job. */
+  days: (Sums & { day: number })[];
+  /** The whole month before. */
+  beforeDays: (Sums & { day: number })[];
+  /** The month and the 5 before, zeros for an empty one. */
+  months: (Sums & { month: string })[];
+  jobTypes: {
+    jobTypeId: string;
+    name: string;
+    jobsDone: number;
+    chargedCents: number;
+    keptCents: number;
+    /** The other techs' jobs of this type; 0 for the whole business. */
+    othersJobsDone: number;
+    othersChargedCents: number;
+  }[];
+  /** Every tech of the business, also when one tech was asked. techId null: jobs with no tech. */
+  techs: (Sums & { techId: string | null; name: string | null })[];
+  /** Blocks with a job only. */
+  busy: BusyBlock[];
+  gotAway: {
+    reason: Exclude<CancelKind, "made_by_mistake">;
+    jobs: number;
+    quotedCents: number;
+    jobsWithoutPrice: number;
+  }[];
+  areas: { area: string | null; jobsDone: number; chargedCents: number; keptCents: number }[];
+  leadSources: OwnerInsights["leadSources"]["rows"];
+  payments: (OwnerInsights["payments"]["rows"][number] & {
+    paidTo: "tech" | "business" | null;
+  })[];
+  /** Open jobs that start this month, with the percents a close would pick from. */
+  booked: {
+    day: number;
+    quotedPriceCents: number | null;
+    jobPercent: number | null;
+    jobTypePercent: number | null;
+    techPercent: number | null;
+  }[];
+  /** Jobs done ever by the business. */
+  jobsEver: number;
+  /** All of them while there are few; empty after that. closedAt is an ISO time in UTC. */
+  firstJobs: (NonNullable<OwnerInsights["firstJobs"]>["jobs"][number] & { chargedCents: number })[];
+}
+
+export interface OwnerInsightsRepo {
+  /**
+   * One month (null: the business's current month) of the business or one tech (null: everyone).
+   * not_found: not a member, or a tech who never was one. No analytics.view_all, live: 42501.
+   */
+  read(
+    userId: string,
+    ask: { businessId: string; month: string | null; techId: string | null },
+  ): Promise<Result<OwnerSums, "not_found" | "future_month">>;
+}
+
+/** The raw sums of "Customers who come back" (analytics.returning_customers). */
+export interface ReturningSums
+  extends Pick<
+    OwnerSums,
+    "timeZone" | "month" | "isRunning" | "throughDay" | "businessPercent" | "jobsEver" | "booked"
+  > {
+  /** Only days with a done job: one row for past customers' jobs, one for new ones. */
+  days: CustomerDay[];
+  /** The whole month before. */
+  beforeDays: CustomerDay[];
+  /** The month and the 5 before, oldest first, zeros for an empty one. */
+  months: ReturningCustomers["newAndReturning"]["months"];
+  /** First jobs of the rate's months, by type and by tech. Any order. */
+  jobTypes: (FirstJobs & { id: string; name: string })[];
+  techs: FirstJobs[];
+  /** Customers to call again today, whatever the month. */
+  callAgain: number;
+  /** Most jobs first; null: the caller may not see customers. */
+  bestCustomers: NonNullable<ReturningCustomers["bestCustomers"]>["rows"] | null;
+}
+interface CustomerDay {
+  day: number;
+  cameBack: boolean;
+  jobsDone: number;
+  chargedCents: number;
+  keptCents: number;
+}
+
+export interface ReturningCustomersRepo {
+  /**
+   * One month (null: the business's current month). not_found: not a member. No
+   * analytics.view_all, live: 42501. No customer.view, live: bestCustomers null.
+   */
+  read(
+    userId: string,
+    ask: { businessId: string; month: string | null },
+  ): Promise<Result<ReturningSums, "not_found" | "future_month">>;
+  /** not_found: not a member. No customer.view or no analytics.view_all, live: 42501. */
+  callAgain(userId: string, businessId: string): Promise<Result<CallAgain, "not_found">>;
+}
+
+/** The raw sums of a tech's own month (analytics.own_month). Any order. */
+export interface OwnMonthSums
+  extends Pick<
+    OwnerSums,
+    "timeZone" | "month" | "isRunning" | "throughDay" | "businessPercent" | "booked"
+  > {
+  /** Their own percent now; null: none set. */
+  techPercent: number | null;
+  /** Only days with a closed job. */
+  days: OwnDay[];
+  /** The whole month before. */
+  beforeDays: OwnDay[];
+  /** The month and the 5 before, zeros for an empty one. */
+  months: (OwnSums & { month: string })[];
+  jobTypes: PayType[];
+  /** Jobs done ever by the tech in this business. */
+  jobsEver: number;
+  /** All of them while there are few; empty after that. */
+  firstJobs: OwnJobPay[];
+}
+
+/** The done jobs of a tech's own week (analytics.own_week). Any order. */
+export interface OwnWeekSums {
+  timeZone: string;
+  /** Monday and Sunday. */
+  from: string;
+  to: string;
+  isRunning: boolean;
+  through: string;
+  jobs: (OwnJobPay & { day: string })[];
+  /** The whole week before, only days with a done job. */
+  beforeDays: { day: string; earningsCents: number; jobsDone: number }[];
+}
+
+/** Always the caller's own pay. not_found: not a member. No balance.view_own, live: 42501. */
+export interface OwnPayRepo {
+  /** One month; null: the business's current month. */
+  month(
+    userId: string,
+    ask: { businessId: string; month: string | null },
+  ): Promise<Result<OwnMonthSums, "not_found" | "future_month">>;
+  /** The week that holds `day`; null: today there. */
+  week(
+    userId: string,
+    ask: { businessId: string; day: string | null },
+  ): Promise<Result<OwnWeekSums, "not_found" | "future_week">>;
 }
 
 export interface TechPayRepo {

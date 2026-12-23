@@ -1,4 +1,4 @@
-// The Me tab's "Login & security" row (B44), same card as the notification rows.
+// The Me tab's Account (B44) and Help (B328) rows, same card as the notification rows.
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";

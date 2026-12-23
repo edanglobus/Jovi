@@ -25,6 +25,11 @@ export type CorrectionView =
   | { shown: false }
   | {
       shown: true;
+      /** The form is open in the panel, in place of the job (B374). */
+      open: boolean;
+      onOpen: () => void;
+      /** Back or Cancel: drops what was typed and sends nothing. */
+      onBack: () => void;
       preview: CorrectionPreviewView;
       amount: string;
       amountInvalid: boolean;
@@ -73,6 +78,7 @@ export function useCorrection(
   const queryClient = useQueryClient();
   const shown = businessId !== null && job !== undefined && showsCorrection(job, actions);
   const jobId = job?.id ?? null;
+  const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [percent, setPercent] = useState<number | null>(null);
@@ -83,14 +89,18 @@ export function useCorrection(
   const sent = useRef<Save | null>(null);
   // Another job starts clean, set during render so its drawer never shows A's amount.
   const [shownJob, setShownJob] = useState(jobId);
-  if (shownJob !== jobId) {
-    setShownJob(jobId);
+  const clear = () => {
+    setOpen(false);
     setAmount("");
     setReason("");
     setPercent(null);
     setFailed(null);
     setConfirmCents(null);
     sent.current = null;
+  };
+  if (shownJob !== jobId) {
+    setShownJob(jobId);
+    clear();
   }
   const settled = useSettled(correctionCents(amount));
   // A cleared or broken amount asks for no split at once, so no stale split shows.
@@ -127,12 +137,7 @@ export function useCorrection(
         save.confirmed,
       ),
     onSuccess: () => {
-      sent.current = null;
-      setConfirmCents(null);
-      setAmount("");
-      setReason("");
-      setPercent(null);
-      setFailed(null);
+      clear();
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (error, save) => {
@@ -154,6 +159,9 @@ export function useCorrection(
   const canSave = toSave !== null && !mutation.isPending;
   return {
     shown: true,
+    open,
+    onOpen: () => setOpen(true),
+    onBack: clear,
     preview,
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,

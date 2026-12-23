@@ -105,6 +105,24 @@ describe("AppShell", () => {
 });
 
 describe("WebSidebar", () => {
+  // Spec: agent-os/specs/2026-12-22-2350-logo-inside-the-apps.
+  it("Given the sidebar, open or collapsed, then the app icon heads it", () => {
+    for (const collapsed of [false, true]) {
+      const page = renderToString(
+        withQueries(
+          <WebSidebar
+            pathname="/"
+            businesses={OWNER_ALL}
+            collapsed={collapsed}
+            onToggle={() => undefined}
+          />,
+        ),
+      );
+
+      expect(page.match(/<img\b[^>]*src="\/app-mark\.svg"/g)).toHaveLength(1);
+    }
+  });
+
   it("Given the sidebar, when it shows, then it lists the eight sections in order with an icon each", () => {
     const page = sidebar("/");
 

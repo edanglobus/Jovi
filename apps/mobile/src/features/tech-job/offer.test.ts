@@ -63,6 +63,23 @@ describe("offerCard", () => {
   it("Given an offer the tech accepted, when it opens, then it goes to the job screen", () => {
     expect(offerCard({ ...offer, state: "accepted" }, zone)).toEqual({ kind: "accepted" });
   });
+
+  // Spec: agent-os/specs/2026-12-23-0005-tech-job-details (B369)
+  it("Given an offer that isn't accepted, when its card is built, then it has no price, notes or custom fields, even if an answer carried them", () => {
+    const carried = {
+      ...offer,
+      quotedPriceCents: 18550,
+      notes: "Gate code 4411",
+      customFields: { make: "Honda" },
+      customFieldList: [{ key: "make", label: "Car make", value: "Honda" }],
+    };
+
+    const cards = (["open", "taken", "declined", "canceled"] as const).map((state) =>
+      offerCard({ ...carried, state }, zone),
+    );
+
+    expect(JSON.stringify(cards)).not.toMatch(/18550|185\.50|4411|Honda|price|notes|customField/i);
+  });
 });
 
 describe("acceptOutcome", () => {

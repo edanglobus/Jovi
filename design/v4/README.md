@@ -20,6 +20,14 @@ screens in `screens-ledger.png`.
 
 `insights/` has the approved analytics screens for owners and techs, web and phone.
 
+`side-panel/` has the approved web side panel: job, close the job, New job, customer and tech. It wins over the
+small job panel in `jobs-table-job-open.png`.
+
+`onboarding/` has the approved setup steps and business settings, web and phone.
+
+`invite-tech/` has the approved invite form (text, WhatsApp, email), the phone Team screen, the join page and the
+invite email.
+
 `tech-accounts/` has the approved screens for techs: adding a job for an owner, and techs on the web.
 
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move

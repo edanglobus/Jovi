@@ -58,3 +58,29 @@ export const tableCard: CSSProperties = {
   background: "var(--color-surface)",
   overflow: "hidden",
 };
+
+/** A card in a drawer (design: soft panel, headline title). */
+export const drawerCard: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-sm)",
+  padding: "var(--space-lg)",
+  borderRadius: "var(--radius-lg)",
+  background: "var(--color-soft)",
+};
+export const drawerCardTitle: CSSProperties = {
+  ...text("headline"),
+  margin: 0,
+  color: "var(--color-ink)",
+};
+
+/** Card look of owner pages (design web 01): white card, thin border, round corners. */
+export const cardStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-xs)",
+  padding: "var(--space-lg)",
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--color-separator)",
+  background: "var(--color-surface)",
+};

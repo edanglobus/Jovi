@@ -2,6 +2,7 @@
 // (TanStack Query); Create job goes through `dispatchCall` and sorts the answers itself.
 import {
   type AddressSuggestion,
+  getBoard,
   getBusinessSplit,
   HELD_READ_MS,
   listJobTypes,
@@ -23,12 +24,25 @@ export const jobTypesQuery = (businessId: string) => ({
   staleTime: HELD_READ_MS,
 });
 
-/** The business default percent for the Who gets it line (B187); held like the job types. */
+/** The business default percent for the tech share line (B187); held like the job types. */
 export const splitQuery = (businessId: string) => ({
   queryKey: ["newJob", "split", businessId] as const,
   queryFn: async () =>
     valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } })).split,
   staleTime: HELD_READ_MS,
+});
+
+/** Who is free changes as techs work, so the open drawer asks again this often. */
+const TECHS_REFRESH_MS = 60_000;
+
+/** The board's techs and time zone. Its own key: the Today page's board is another read. */
+export const techsQuery = (businessId: string) => ({
+  queryKey: ["newJob", "board", businessId] as const,
+  queryFn: async () => {
+    const board = valueOrThrow(await getApi().call(getBoard, { query: { businessId } }));
+    return { techs: board.techs, timeZone: board.timeZone };
+  },
+  refetchInterval: TECHS_REFRESH_MS,
 });
 
 /** The customer with this E.164 phone, or null. The phone goes in the body, never the URL. */

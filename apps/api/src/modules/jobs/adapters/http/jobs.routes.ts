@@ -1,7 +1,6 @@
 // HTTP side of jobs (spec 2026-12-13-2230-create-job).
 import { createJob as createJobRoute } from "@jovi/shared";
 import type { Hono } from "hono";
-import { AppError, conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import { createAddressLimiter, type RateLimits } from "../../../../platform/rate-limit";
 import type { createJob } from "../../application/create-job";
@@ -32,6 +31,8 @@ import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes"
 import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
 import { type JobsTableRouteDeps, mountJobsTableRoutes } from "./jobs-table.routes";
 import { type MyScheduleRouteDeps, mountMyScheduleRoutes } from "./my-schedule.routes";
+import { newJobRefused } from "./new-job-refused";
+import { mountOwnJobRoutes, type OwnJobRouteDeps } from "./own-jobs.routes";
 import { mountSavedFiltersRoutes, type SavedFiltersRouteDeps } from "./saved-filters.routes";
 
 export interface JobRouteDeps
@@ -52,6 +53,7 @@ export interface JobRouteDeps
     CalendarRouteDeps,
     FreeTechsRouteDeps,
     MyScheduleRouteDeps,
+    OwnJobRouteDeps,
     JobSearchRouteDeps,
     JobsTableRouteDeps,
     SavedFiltersRouteDeps,
@@ -82,6 +84,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountCalendarRoutes(app, deps);
   mountFreeTechsRoutes(app, deps);
   mountMyScheduleRoutes(app, deps);
+  mountOwnJobRoutes(app, deps, addressLimit);
   mountJobSearchRoutes(app, deps);
   mountJobsTableRoutes(app, deps);
   mountSavedFiltersRoutes(app, deps);
@@ -93,20 +96,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
     const placeId =
       body.placeId && (await addressLimit.hit(caller.userId)) ? body.placeId : undefined;
     const result = await deps.createJob(caller.userId, { ...body, placeId });
-    if (result.ok) return result.value;
-    switch (result.error.code) {
-      case "invalid":
-        throw validationFailed(result.error.problems);
-      case "open_job_exists":
-        // The app shows the warning, then sends again with allowOpenJob (F1).
-        throw new AppError({
-          kind: "conflict",
-          code: "open_job_exists",
-          message: "This phone already has an open job. Send again to create another one",
-          details: result.error.openJobIds.map((id) => ({ path: "openJobIds", message: id })),
-        });
-      case "job_id_taken":
-        throw conflict("job_id_taken", "This job id is already used. Make a new id and try again");
-    }
+    if (!result.ok) throw newJobRefused(result.error);
+    return result.value;
   });
 }

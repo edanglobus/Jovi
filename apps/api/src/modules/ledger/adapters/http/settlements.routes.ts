@@ -29,6 +29,9 @@ export function mountSettlementRoutes(app: Hono<AppEnv>, deps: SettlementRouteDe
     switch (result.error) {
       case "nothing_to_settle":
         throw conflict("nothing_to_settle", "This tech has nothing left to settle");
+      case "balance_changed":
+        // No amount: the app reads the balance again.
+        throw conflict("balance_changed", "The balance changed, so nothing was settled");
       case "idempotency_key_reused":
         throw conflict(
           "idempotency_key_reused",

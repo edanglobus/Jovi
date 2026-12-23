@@ -14,7 +14,7 @@ Then review `git diff origin/pre-develop...HEAD` for:
 - Tenant isolation: every table has `business_id` and RLS; policies use the JWT claim; tests prove
   business A can't read B and tech A can't read tech B
 - Permissions: action checks (`can(user, "x.y", resource)`), deny by default, route declares it
-- Customer data on tech side: visible only on the active job and 24h after close
+- Customer data on tech side: visible only on their own open job
 - Input: zod at every edge, parameterized SQL, webhook signatures verified before parsing
 - Secrets: none in code, app bundle or logs; env read only in `platform/config.ts`
 - Service role key: never in the app, only named background jobs

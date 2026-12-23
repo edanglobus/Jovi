@@ -17,8 +17,14 @@ import { defineRoute, pageOf, pageQuerySchema } from "./route";
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
 export const monthScopes = ["business", "own"] as const;
 
-/** A month as `yyyy-mm`, read in the business time zone. Year 0000 is no date, so it is refused. */
-export const monthSchema = z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
+/**
+ * A month as `yyyy-mm`, read in the business time zone. Year 0000 is no date. Year 0001 is refused
+ * too: a page reads months before the asked one and would reach year 0.
+ */
+export const monthSchema = z.string().regex(/^(?!000[01])\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
+
+/** A month an answer reached back to from the asked one: may be in year 0001. */
+const earlierMonthSchema = z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
 
 export const monthNumbersSchema = z.object({
   /** Sum of amounts of jobs done (closed, not canceled) in the month. */
@@ -164,10 +170,10 @@ export const getMonthBreakdowns = defineRoute({
       scope: z.enum(monthScopes),
       /** The month and the 5 before, oldest first: revenue of jobs done (as getMonthInsights). */
       revenueByMonth: z
-        .array(z.object({ month: monthSchema, revenueCents: z.int() }))
+        .array(z.object({ month: earlierMonthSchema, revenueCents: z.int() }))
         .length(BREAKDOWN_TREND_MONTHS),
       /** The month of revenueByMonth with the most revenue (latest on a tie); null when all are 0. */
-      bestMonth: monthSchema.nullable(),
+      bestMonth: earlierMonthSchema.nullable(),
       /**
        * Business profit (business share minus parts the business paid) of done jobs per job type,
        * most first, then name, then id; no row for 0 jobs. Only in scope business, else null.
@@ -299,6 +305,876 @@ export const getMonthByArea = defineRoute({
 });
 
 export type MonthByArea = z.infer<typeof getMonthByArea.response.schema>;
+
+// Owner insights (B458): the month of the business, or of one tech in it, for the v4 Insights pages.
+// One answer draws the whole page; words live in i18n, the API sends each title's kind and values.
+// Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
+
+/** A row with fewer done jobs than this is shown but never named the best. */
+export const MIN_JOBS_TO_NAME = 3;
+
+/** Done jobs a business needs, ever, before Insights shows charts. */
+export const MIN_JOBS_FOR_CHARTS = 10;
+
+/** Months the busy hours count: the asked month and the 2 before it. */
+export const BUSY_MONTHS = 3;
+
+/** Hours in one busy hours block; blocks start at 0, 2, 4 ... 22. */
+export const BUSY_BLOCK_HOURS = 2;
+
+/**
+ * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
+ * text, erased) is other: the text itself is never in an answer.
+ */
+export const cancelKinds = [
+  "customer_canceled",
+  "found_someone_else",
+  "customer_not_there",
+  "price_too_high",
+  "made_by_mistake",
+  "other",
+] as const;
+export type CancelKind = (typeof cancelKinds)[number];
+
+/** Columns of the techs table that can hold a best number. */
+export const techBestColumns = ["jobs", "average", "canceled", "kept"] as const;
+
+/** keptCents + techPayCents + partsCents = chargedCents, always. */
+export const insightNumbersSchema = z.object({
+  /** Sum of amounts of done jobs. */
+  chargedCents: z.int(),
+  /** Business share less the parts the business paid; below 0 when parts cost more. */
+  keptCents: z.int(),
+  /** Techs' share less the parts they paid. */
+  techPayCents: z.int(),
+  /** Every part line, whoever paid. */
+  partsCents: z.int(),
+  jobsDone: z.int().min(0),
+  /** Every canceled job, "Made by mistake" too (as getMonthInsights). */
+  jobsCanceled: z.int().min(0),
+  /** chargedCents / jobsDone, half up; null with no job done. */
+  averageCents: z.int().nullable(),
+  /** Canceled / (done + canceled) in basis points, half up; null with none closed. */
+  cancelRateBasisPoints: z.int().nullable(),
+});
+export type InsightNumbers = z.infer<typeof insightNumbersSchema>;
+
+const dayOfMonth = z.int().min(1).max(31);
+const nothingToName = [
+  /** Jobs were done, but no row has enough of them (MIN_JOBS_TO_NAME) to be named. */
+  z.object({ kind: z.literal("not_enough_jobs") }),
+  z.object({ kind: z.literal("no_jobs") }),
+] as const;
+
+export const ownerInsightsSchema = z.object({
+  /** IANA zone of the business; days, hours and months follow it. */
+  timeZone: z.string(),
+  /** The month asked, or the business's current month. */
+  month: monthSchema,
+  /** The month is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today's day in a running month, else the month's last day. */
+  throughDay: dayOfMonth,
+  /** The tech asked for; null: the whole business. Never says the tech works elsewhere. */
+  tech: z
+    .object({
+      techId: z.uuid(),
+      /** null: erased in this business. */
+      name: z.string().nullable(),
+      /** Their own percent, also while turned off; null: none set, or they left (membership deleted). */
+      techPercent: z.int().min(0).max(100).nullable(),
+    })
+    .nullable(),
+  numbers: insightNumbersSchema,
+  /**
+   * The month before, day 1 to throughDay (its last day when it is shorter); a finished month
+   * gets the whole month before. null: no job was done or canceled in the whole month before.
+   */
+  before: z
+    .object({ month: earlierMonthSchema, throughDay: dayOfMonth, numbers: insightNumbersSchema })
+    .nullable(),
+  /** Kept so far plus booked jobs with a quoted price; null in a finished month. */
+  expected: z
+    .object({
+      /** numbers.keptCents + each priced booked job less the usual pay. Parts are not known yet. */
+      keptCents: z.int(),
+      /** Booked jobs with a quoted price: the ones added. */
+      jobsAdded: z.int().min(0),
+      /** Booked jobs with no quoted price: not added. */
+      jobsWithoutPrice: z.int().min(0),
+    })
+    .nullable(),
+  /** The money kept as running totals: each day holds everything up to and with that day. */
+  keptByDay: z.object({
+    /** Day 1 to throughDay. */
+    month: z.array(z.object({ day: dayOfMonth, keptCents: z.int() })),
+    /** throughDay to the last day, with booked jobs added; empty in a finished month. */
+    booked: z.array(z.object({ day: dayOfMonth, keptCents: z.int() })),
+    /** Every day of the month before; empty when `before` is null. */
+    before: z.array(z.object({ day: dayOfMonth, keptCents: z.int() })),
+  }),
+  whereMoneyWent: z.object({
+    title: z.discriminatedUnion("kind", [
+      /** "You keep $55 of every $100 you charge": 5500, half up. */
+      z.object({ kind: z.literal("kept_share"), keptBasisPoints: z.int().min(1).max(10_000) }),
+      /** Nothing charged, or nothing kept of it. */
+      z.object({ kind: z.literal("nothing_kept") }),
+    ]),
+    /** The asked month and the 5 before, oldest first. */
+    months: z
+      .array(insightNumbersSchema.extend({ month: earlierMonthSchema }))
+      .length(BREAKDOWN_TREND_MONTHS),
+    /** The one with the most kept (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs or kept 0 or less. */
+    bestMonth: earlierMonthSchema.nullable(),
+  }),
+  jobTypes: z.object({
+    /** null: no type kept more than 0, so none is the best. */
+    title: z
+      .discriminatedUnion("kind", [
+        /** "Lockouts bring the most. A safe opening keeps you 2.8 times more per job." */
+        z.object({
+          kind: z.literal("most_kept_and_best_per_job"),
+          mostKeptId: z.uuid(),
+          bestPerJobId: z.uuid(),
+          /** Its kept per job against mostKeptId's, in tenths (28 = 2.8 times), half up. */
+          timesTenths: z.int().min(11),
+        }),
+        z.object({ kind: z.literal("most_kept"), mostKeptId: z.uuid() }),
+        ...nothingToName,
+      ])
+      .nullable(),
+    /** Up to 2 types with the most jobs: "Mostly lockouts and car keys". */
+    mostDoneIds: z.array(z.uuid()).max(2),
+    /** Most kept first, then name, then id. Versions of a renamed type are one row (B238). */
+    rows: z.array(
+      z.object({
+        jobTypeId: z.uuid(),
+        name: z.string(),
+        jobsDone: z.int().min(1),
+        keptCents: z.int(),
+        /** Half up. */
+        keptPerJobCents: z.int(),
+        isBestPerJob: z.boolean(),
+      }),
+    ),
+  }),
+  /** Only for the whole business; null for one tech. */
+  techs: z
+    .object({
+      title: z.discriminatedUnion("kind", [
+        /** "Dani brought in the most. Carlos has the biggest average job." May be the same tech. */
+        z.object({
+          kind: z.literal("most_charged"),
+          techId: z.uuid(),
+          biggestAverageTechId: z.uuid(),
+        }),
+        /** Only one tech did jobs: nothing to compare. */
+        z.object({ kind: z.literal("one_tech"), techId: z.uuid() }),
+        ...nothingToName,
+      ]),
+      /** Techs with a done or canceled job. Most kept first, then name, then id; techId null last. */
+      rows: z.array(
+        insightNumbersSchema.extend({
+          /** null: jobs closed with no tech, one row. */
+          techId: z.uuid().nullable(),
+          name: z.string().nullable(),
+          /** Columns where this row holds the best number; more rows can share one. */
+          best: z.array(z.enum(techBestColumns)),
+        }),
+      ),
+    })
+    .nullable(),
+  /** Only for one tech, next to the others of this business; null for the whole business. */
+  nextToTechs: z
+    .object({
+      /**
+       * Averages over every tech with a done or canceled job, and always this one. null when
+       * fewer than two techs have such a job.
+       */
+      team: z
+        .object({
+          techs: z.int().min(2),
+          /** Done jobs per tech in tenths (290 = 29), half up. */
+          jobsDoneTenths: z.int(),
+          /** Canceled jobs per tech in tenths (17 = 1.7), half up. */
+          jobsCanceledTenths: z.int(),
+          /** Charged per done job of all these techs, half up; null with no job done. */
+          averageCents: z.int().nullable(),
+          /** This tech against the team: "More jobs than the team average, and a bigger bill". */
+          jobs: z.enum(["more", "same", "fewer"]),
+          /** null: this tech did no job. */
+          bill: z.enum(["bigger", "same", "smaller"]).nullable(),
+        })
+        .nullable(),
+      sameJob: z.object({
+        title: z.discriminatedUnion("kind", [
+          /** The job type with the biggest price difference, above or below the others. */
+          z.object({
+            kind: z.enum(["charges_more", "charges_less"]),
+            jobTypeId: z.uuid(),
+            differenceCents: z.int().min(1),
+          }),
+          z.object({ kind: z.literal("same_price") }),
+          ...nothingToName,
+        ]),
+        /** This tech's job types: most jobs first, then name, then id. */
+        rows: z.array(
+          z.object({
+            jobTypeId: z.uuid(),
+            name: z.string(),
+            jobsDone: z.int().min(1),
+            /** Average charged, half up. */
+            averageCents: z.int(),
+            /** The other techs together; null when they did none. */
+            othersAverageCents: z.int().nullable(),
+            /** This tech or the others have fewer than MIN_JOBS_TO_NAME: "Too few to compare". */
+            isTooFew: z.boolean(),
+          }),
+        ),
+      }),
+    })
+    .nullable(),
+  /** Done jobs by start (scheduled, else created) over BUSY_MONTHS months, no canceled ones. */
+  busyHours: z.object({
+    fromMonth: earlierMonthSchema,
+    title: z.discriminatedUnion("kind", [
+      /** "Friday, 4 to 8 PM": the two touching blocks of one day with the most jobs. */
+      z.object({
+        kind: z.literal("busiest"),
+        weekday: z
+          .int()
+          .min(0)
+          .max(WEEKDAYS - 1),
+        fromHour: z
+          .int()
+          .min(0)
+          .max(DAY_HOURS - 2 * BUSY_BLOCK_HOURS),
+        /** Not counted itself; 24 is midnight. */
+        toHour: z
+          .int()
+          .min(2 * BUSY_BLOCK_HOURS)
+          .max(DAY_HOURS),
+        jobs: z.int().min(MIN_JOBS_TO_NAME),
+        /** The part of numbers.jobsDone that started in those hours. */
+        jobsInMonth: z.int().min(0),
+      }),
+      ...nothingToName,
+    ]),
+    /** Every block of the week: weekday 0 (Sunday) to 6, then startHour 0 to 22. */
+    blocks: z
+      .array(
+        z.object({
+          weekday: z
+            .int()
+            .min(0)
+            .max(WEEKDAYS - 1),
+          startHour: z
+            .int()
+            .min(0)
+            .max(DAY_HOURS - 1),
+          jobs: z.int().min(0),
+        }),
+      )
+      .length((WEEKDAYS * DAY_HOURS) / BUSY_BLOCK_HOURS),
+  }),
+  /** Canceled jobs of the month, without "Made by mistake". */
+  gotAway: z.object({
+    jobs: z.int().min(0),
+    /** Sum of their quoted prices. */
+    quotedCents: z.int().min(0),
+    /** Counted in jobs, add no money. */
+    jobsWithoutPrice: z.int().min(0),
+    /** Most money first, then most jobs, then cancelKinds order. */
+    byReason: z.array(
+      z.object({
+        reason: z.enum(cancelKinds).exclude(["made_by_mistake"]),
+        jobs: z.int().min(1),
+        quotedCents: z.int().min(0),
+        jobsWithoutPrice: z.int().min(0),
+      }),
+    ),
+  }),
+  areas: z.object({
+    /** null: no named area kept more than 0, so none is the best. */
+    title: z
+      .discriminatedUnion("kind", [
+        z.object({ kind: z.literal("most_kept"), area: z.string(), keptCents: z.int() }),
+        ...nothingToName,
+      ])
+      .nullable(),
+    /** Most kept first, then area A to Z; area null ("no area", as getMonthByArea) last. */
+    rows: z.array(
+      z.object({
+        area: z.string().nullable(),
+        jobsDone: z.int().min(1),
+        chargedCents: z.int(),
+        keptCents: z.int(),
+        /** Half up. */
+        keptPerJobCents: z.int(),
+      }),
+    ),
+  }),
+  leadSources: z.object({
+    title: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("most_jobs"), leadSource: z.enum(leadSources), jobs: z.int() }),
+      ...nothingToName,
+    ]),
+    /** Most jobs first, then most charged, then leadSources order; null ("not set") last. */
+    rows: z.array(
+      z.object({
+        leadSource: z.enum(leadSources).nullable(),
+        jobsDone: z.int().min(1),
+        chargedCents: z.int(),
+      }),
+    ),
+  }),
+  /** Who the customer paid. The two sums add up to numbers.chargedCents. */
+  payments: z.object({
+    paidToTechsCents: z.int(),
+    paidToBusinessCents: z.int(),
+    /** Most charged first, then paymentMethods order; null last. */
+    rows: z.array(
+      z.object({
+        method: z.enum(paymentMethods).nullable(),
+        jobsDone: z.int().min(1),
+        chargedCents: z.int(),
+      }),
+    ),
+  }),
+  /**
+   * Set while the business has done fewer than MIN_JOBS_FOR_CHARTS jobs, ever: the page shows
+   * these and no charts. null after that, and for one tech.
+   */
+  firstJobs: z
+    .object({
+      jobsDone: z
+        .int()
+        .min(0)
+        .max(MIN_JOBS_FOR_CHARTS - 1),
+      jobsToGo: z.int().min(1).max(MIN_JOBS_FOR_CHARTS),
+      /** Sums over all of them, whatever the month. */
+      chargedCents: z.int(),
+      keptCents: z.int(),
+      /** The one job with the most kept, "A rekey kept you the most"; null on a tie, under 2, or 0 or less. */
+      mostKeptJobId: z.uuid().nullable(),
+      /** Last closed first. No customer and no address. */
+      jobs: z
+        .array(
+          z.object({
+            jobId: z.uuid(),
+            jobTypeName: z.string(),
+            techId: z.uuid().nullable(),
+            techName: z.string().nullable(),
+            closedAt: z.iso.datetime(),
+            keptCents: z.int(),
+          }),
+        )
+        .max(MIN_JOBS_FOR_CHARTS - 1),
+    })
+    .nullable(),
+});
+export type OwnerInsights = z.infer<typeof ownerInsightsSchema>;
+
+export const getOwnerInsights = defineRoute({
+  id: "getOwnerInsights",
+  method: "get",
+  path: "/v1/insights/owner",
+  tag: "analytics",
+  summary:
+    "The Insights page of one business, or of one tech in it (techId): what was charged, kept, paid to techs and spent on parts, against the same days of the month before, with job types, techs, areas, busy hours, canceled jobs and what booked jobs should add",
+  access: "analytics.view_all",
+  query: z.object({
+    businessId: z.uuid(),
+    month: monthSchema.optional(),
+    techId: z.uuid().optional(),
+  }),
+  response: { status: 200, schema: ownerInsightsSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId, month or techId is wrong, or month is after the business's current month (path month)",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see every analytics (no analytics.view_all), checked live",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or the tech never was; the same answer for a tech of another business",
+    },
+  ],
+});
+
+// Customers who come back (B464): the page behind the v4 Insights, and the customers to call again.
+// Spec: agent-os/specs/2026-12-23-0007-returning-customers-api
+
+/** A first job counts as come back when the customer's next finished job is within these months. */
+export const COME_BACK_MONTHS = 2;
+
+/** First jobs of these many months are in the come back rate; the last is 3 before the asked one. */
+export const COME_BACK_RATE_MONTHS = 3;
+
+/** A customer with no finished job for this long is quiet. */
+export const QUIET_MONTHS = 3;
+
+/** Finished jobs a customer needs to be a best customer or one to call again. */
+export const MIN_JOBS_OF_GOOD_CUSTOMER = 2;
+
+/** Most rows of the best customers card. */
+export const MAX_BEST_CUSTOMERS = 5;
+
+/** Most customers one call again answer lists; `total` still counts all. */
+export const MAX_CALL_AGAIN = 100;
+
+/** Finished jobs only; a canceled job is in none of these numbers. */
+export const customerNumbersSchema = z.object({
+  jobsDone: z.int().min(0),
+  chargedCents: z.int(),
+  /** Business share less the parts the business paid; below 0 when parts cost more. */
+  keptCents: z.int(),
+  /** chargedCents / jobsDone, half up; null with no job. */
+  averageCents: z.int().nullable(),
+});
+export type CustomerNumbers = z.infer<typeof customerNumbersSchema>;
+
+/** The two add up to the month's done jobs, charged and kept in getOwnerInsights. */
+const newAndReturning = {
+  /** Jobs whose customer had a finished job in this business before. */
+  cameBack: customerNumbersSchema,
+  /** Each customer's first finished job in this business. */
+  new: customerNumbersSchema,
+};
+
+const comeBackCounts = {
+  /** Customers whose first finished job was in the rate's months. */
+  firstJobs: z.int().min(1),
+  /** Those with another finished job within COME_BACK_MONTHS. */
+  cameBack: z.int().min(0),
+  /** cameBack / firstJobs in basis points (3500 = 35%), half up. */
+  rateBasisPoints: z.int().min(0).max(10_000),
+};
+
+export const returningCustomersSchema = z.object({
+  /** IANA zone of the business; days and months follow it. */
+  timeZone: z.string(),
+  /** The month asked, or the business's current month. */
+  month: monthSchema,
+  /** The month is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today's day in a running month, else the month's last day. */
+  throughDay: dayOfMonth,
+  /** The business did MIN_JOBS_FOR_CHARTS jobs or more, ever. false: show no charts. */
+  hasCharts: z.boolean(),
+  numbers: z.object(newAndReturning),
+  /** The same days of the month before, as getOwnerInsights; null when it had no finished job. */
+  before: z
+    .object({ month: earlierMonthSchema, throughDay: dayOfMonth, ...newAndReturning })
+    .nullable(),
+  /** Kept from past customers so far, plus their booked jobs; null in a finished month. */
+  expected: ownerInsightsSchema.shape.expected,
+  /** Kept from past customers as running totals, as getOwnerInsights. */
+  keptByDay: ownerInsightsSchema.shape.keptByDay,
+  newAndReturning: z.object({
+    title: z.discriminatedUnion("kind", [
+      /** "23 of 100 jobs are from past customers, same as November". */
+      z.object({
+        kind: z.literal("share"),
+        /** Jobs from past customers of all done jobs, half up. */
+        shareBasisPoints: z.int().min(0).max(10_000),
+        /** Against `before`, in whole percents; null when `before` has under MIN_JOBS_TO_NAME jobs. */
+        against: z.enum(["more", "same", "fewer"]).nullable(),
+      }),
+      ...nothingToName,
+    ]),
+    /** The asked month and the 5 before, oldest first. */
+    months: z
+      .array(z.object({ month: earlierMonthSchema, cameBack: z.int().min(0), new: z.int().min(0) }))
+      .length(BREAKDOWN_TREND_MONTHS),
+  }),
+  /** First jobs of COME_BACK_RATE_MONTHS months, all old enough, and who came back in time. */
+  comeBackRate: z.object({
+    fromMonth: earlierMonthSchema,
+    toMonth: earlierMonthSchema,
+    firstJobs: z.int().min(0),
+    cameBack: z.int().min(0),
+    /** null with no first job. */
+    rateBasisPoints: z.int().min(0).max(10_000).nullable(),
+    /** By the type of the first job. Highest rate first, then most first jobs, name, id. */
+    jobTypes: z.object({
+      /** null: nobody came back, so no type is the best. */
+      title: z
+        .discriminatedUnion("kind", [
+          /** "After a smart lock install, 35 of 100 customers come back". */
+          z.object({
+            kind: z.literal("comes_back_most"),
+            jobTypeId: z.uuid(),
+            rateBasisPoints: z.int().min(1).max(10_000),
+          }),
+          ...nothingToName,
+        ])
+        .nullable(),
+      /** Versions of a renamed type are one row (B238). */
+      rows: z.array(z.object({ jobTypeId: z.uuid(), name: z.string(), ...comeBackCounts })),
+    }),
+    /** By the tech on the first job, in the same order; techId null (no tech) last. */
+    techs: z.object({
+      /** null: nobody came back, so no tech is the best. */
+      title: z
+        .discriminatedUnion("kind", [
+          /** "Customers come back most after Carlos". */
+          z.object({ kind: z.literal("comes_back_most"), techId: z.uuid() }),
+          /** Only one tech did first jobs: nothing to compare. */
+          z.object({ kind: z.literal("one_tech"), techId: z.uuid() }),
+          ...nothingToName,
+        ])
+        .nullable(),
+      rows: z.array(
+        z.object({
+          techId: z.uuid().nullable(),
+          /** null: no tech, or erased in this business. */
+          name: z.string().nullable(),
+          ...comeBackCounts,
+        }),
+      ),
+    }),
+  }),
+  /** How many listCallAgain has in total, today, whatever the month. */
+  callAgain: z.int().min(0),
+  /**
+   * Customers with MIN_JOBS_OF_GOOD_CUSTOMER or more finished jobs up to the month's last day,
+   * without erased ones. null: the caller has no customer.view.
+   */
+  bestCustomers: z
+    .object({
+      title: z.discriminatedUnion("kind", [
+        /** "Hill Country Rentals used you 9 times". */
+        z.object({
+          kind: z.literal("used_most"),
+          customerId: z.uuid(),
+          jobsDone: z.int().min(MIN_JOBS_TO_NAME),
+        }),
+        ...nothingToName,
+      ]),
+      /** Most jobs first, then most charged, then id. */
+      rows: z
+        .array(
+          z.object({
+            customerId: z.uuid(),
+            /** null: saved without a name. */
+            name: z.string().nullable(),
+            jobsDone: z.int().min(MIN_JOBS_OF_GOOD_CUSTOMER),
+            chargedCents: z.int(),
+            /** When their last finished job was closed. */
+            lastJobAt: z.iso.datetime(),
+          }),
+        )
+        .max(MAX_BEST_CUSTOMERS),
+    })
+    .nullable(),
+});
+export type ReturningCustomers = z.infer<typeof returningCustomersSchema>;
+
+export const getReturningCustomers = defineRoute({
+  id: "getReturningCustomers",
+  method: "get",
+  path: "/v1/insights/returning-customers",
+  tag: "analytics",
+  summary:
+    "Customers who come back to one business: what past customers brought this month next to new ones, how many come back within 2 months by job type and tech of the first job, and the best customers (only with customer.view)",
+  access: "analytics.view_all",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: { status: 200, schema: returningCustomersSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId or month is wrong, or month is after the business's current month (path month)",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see every analytics (no analytics.view_all), checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export const callAgainSchema = z.object({
+  /** IANA zone of the business: "last in August" follows it. */
+  timeZone: z.string(),
+  /** Every customer to call again, also past MAX_CALL_AGAIN. */
+  total: z.int().min(0),
+  /** Most charged first, then most jobs, then id. */
+  customers: z
+    .array(
+      z.object({
+        customerId: z.uuid(),
+        /** null: saved without a name. */
+        name: z.string().nullable(),
+        phone: z.string().describe("E.164"),
+        jobsDone: z.int().min(MIN_JOBS_OF_GOOD_CUSTOMER),
+        /** When their last finished job was closed. */
+        lastJobAt: z.iso.datetime(),
+      }),
+    )
+    .max(MAX_CALL_AGAIN),
+});
+export type CallAgain = z.infer<typeof callAgainSchema>;
+
+export const listCallAgain = defineRoute({
+  id: "listCallAgain",
+  method: "get",
+  path: "/v1/insights/call-again",
+  tag: "analytics",
+  summary:
+    "Good customers who went quiet, as of today: 2 or more finished jobs, none in the last 3 months and nothing booked. Needs analytics.view_all too",
+  access: "customer.view",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: callAgainSchema },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller has no customer.view or no analytics.view_all, checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+// A tech's own month and week (B459): what they earned by day, week and job type in one business, for
+// the v4 My month and My week. Only the caller's own jobs, whatever they may see of others.
+// Spec: agent-os/specs/2026-12-23-0031-tech-pay-days
+
+const ownNumbersSchema = z.object({
+  /** The caller's tech share less the parts they paid, of done jobs. Can be below 0 (shared loss). */
+  earningsCents: z.int(),
+  jobsDone: z.int().min(0),
+  jobsCanceled: z.int().min(0),
+  /** Days with a done job, by closed_at in the business time zone. */
+  daysWorked: z.int().min(0),
+  /** earningsCents / jobsDone, half up; null with no job done. */
+  averageEarningsCents: z.int().nullable(),
+  /** earningsCents / daysWorked, half up; null with no day worked. */
+  earningsPerDayCents: z.int().nullable(),
+});
+
+/** One done job and how its pay adds up. No customer and no address. */
+export const ownJobPaySchema = z.object({
+  jobId: z.uuid(),
+  jobTypeName: z.string(),
+  closedAt: z.iso.datetime(),
+  /** What the customer paid, as last closed or corrected. */
+  amountCents: z.int(),
+  /** Every part line, whoever paid; it comes off before the split. */
+  partsCents: z.int().min(0),
+  /** The percent saved on this job. */
+  techPercent: z.int().min(0).max(100),
+  /** techPercent of (amountCents - partsCents), as the close or correction saved it. */
+  earningsCents: z.int(),
+});
+export type OwnJobPay = z.infer<typeof ownJobPaySchema>;
+
+/** Running total: everything earned up to and with that day. */
+const earningsLine = z.array(z.object({ day: dayOfMonth, earningsCents: z.int() }));
+
+export const ownMonthSchema = z.object({
+  /** IANA zone of the business; days and months follow it. */
+  timeZone: z.string(),
+  /** The month asked, or the business's current month. */
+  month: monthSchema,
+  /** The month is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today's day in a running month, else the month's last day. */
+  throughDay: dayOfMonth,
+  /** The caller's share now, for a job with no percent of its own: theirs, else the business default. */
+  techPercent: z.int().min(0).max(100),
+  numbers: ownNumbersSchema,
+  /**
+   * The same days of the month before, as getOwnerInsights. null: the caller had no done or
+   * canceled job in the whole month before.
+   */
+  before: z
+    .object({ month: earlierMonthSchema, throughDay: dayOfMonth, numbers: ownNumbersSchema })
+    .nullable(),
+  /** Earned so far plus the caller's booked jobs with a quoted price; null in a finished month. */
+  expected: z
+    .object({
+      /** Parts are not known yet, so they are not taken off. */
+      earningsCents: z.int(),
+      /** Booked jobs with a quoted price: the ones added. */
+      jobsAdded: z.int().min(0),
+      /** Booked jobs with no quoted price: not added. */
+      jobsWithoutPrice: z.int().min(0),
+    })
+    .nullable(),
+  earningsByDay: z.object({
+    /** Day 1 to throughDay. */
+    month: earningsLine,
+    /** throughDay to the last day, with booked jobs added; empty in a finished month. */
+    booked: earningsLine,
+    /** Every day of the month before; empty when `before` is null. */
+    before: earningsLine,
+  }),
+  days: z.object({
+    /** The day with the most earned (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs or earned 0 or less. */
+    bestDay: dayOfMonth.nullable(),
+    /** Day 1 to throughDay, each day once. jobsDone 0: no pay that day, not a day of $0 pay. */
+    rows: z.array(z.object({ day: dayOfMonth, earningsCents: z.int(), jobsDone: z.int().min(0) })),
+  }),
+  jobTypes: z.object({
+    /** null: no type with enough jobs paid more than 0. */
+    title: z
+      .discriminatedUnion("kind", [
+        /** "Smart lock installs pay you $77 a job". */
+        z.object({
+          kind: z.literal("pays_best"),
+          jobTypeId: z.uuid(),
+          averageEarningsCents: z.int().min(1),
+        }),
+        ...nothingToName,
+      ])
+      .nullable(),
+    /** Most per job first, then most earned, name, id. Versions of a renamed type are one row (B238). */
+    rows: z.array(
+      z.object({
+        jobTypeId: z.uuid(),
+        /** The same type has the same key in every business: Compare matches rows by it. */
+        key: z.string(),
+        name: z.string(),
+        jobsDone: z.int().min(1),
+        earningsCents: z.int(),
+        /** Half up. */
+        averageEarningsCents: z.int(),
+        /** Fewer than MIN_JOBS_TO_NAME jobs: "too few to compare". */
+        isTooFew: z.boolean(),
+      }),
+    ),
+  }),
+  /** The asked month and the 5 before, oldest first; a month before is always whole. */
+  months: z
+    .array(ownNumbersSchema.extend({ month: earlierMonthSchema }))
+    .length(BREAKDOWN_TREND_MONTHS),
+  /** The one with the most earned, by the same rule as bestDay. */
+  bestMonth: earlierMonthSchema.nullable(),
+  /**
+   * Set while the caller has done fewer than MIN_JOBS_FOR_CHARTS jobs in this business, ever: the
+   * page shows these and no charts.
+   */
+  firstJobs: z
+    .object({
+      jobsToGo: z.int().min(1).max(MIN_JOBS_FOR_CHARTS),
+      /** Last closed first. */
+      jobs: z.array(ownJobPaySchema).max(MIN_JOBS_FOR_CHARTS - 1),
+    })
+    .nullable(),
+});
+export type OwnMonth = z.infer<typeof ownMonthSchema>;
+
+const ownPayQuery = z.object({
+  businessId: z.uuid(),
+  techId: z.uuid().optional().describe("Only the caller's own id; any other is 404"),
+});
+
+const ownPayErrors = [
+  {
+    status: 403,
+    code: "permission_denied",
+    when: "The caller may not see their own money (dispatcher: no balance.view_own), checked live",
+  },
+  {
+    status: 404,
+    code: "not_found",
+    when: "The caller is not in the business, or techId is another person's",
+  },
+] as const;
+
+export const getOwnMonth = defineRoute({
+  id: "getOwnMonth",
+  method: "get",
+  path: "/v1/insights/own-month",
+  tag: "analytics",
+  summary:
+    "My month of a tech in one business: what they earned by day and job type, against the same days of the month before, with what booked jobs should add. Only the caller's own jobs",
+  access: "balance.view_own",
+  query: ownPayQuery.extend({ month: monthSchema.optional() }),
+  response: { status: 200, schema: ownMonthSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId, month or techId is wrong, or month is after the business's current month (path month)",
+    },
+    ...ownPayErrors,
+  ],
+});
+
+/** A calendar day. Years 0000 and 0001 are refused, as in monthSchema. */
+const daySchema = z.iso.date().refine((day) => day >= "0002", "year 0002 or later");
+
+export const ownWeekSchema = z.object({
+  /** IANA zone of the business; days follow it. */
+  timeZone: z.string(),
+  /** Monday and Sunday of the week that holds the asked day. */
+  from: z.iso.date(),
+  to: z.iso.date(),
+  /** The week is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today in a running week, else `to`. */
+  through: z.iso.date(),
+  /** Sum of the days. */
+  earningsCents: z.int(),
+  jobsDone: z.int().min(0),
+  /** The same days of the week before; null when the caller did no job in that whole week. */
+  before: z
+    .object({
+      from: z.iso.date(),
+      through: z.iso.date(),
+      earningsCents: z.int(),
+      jobsDone: z.int().min(0),
+    })
+    .nullable(),
+  /** The day with the most earned, by the same rule as in getOwnMonth. */
+  bestDay: z.iso.date().nullable(),
+  /** Monday to Sunday, always 7; a day with no done job, or after `through`, has no jobs. */
+  days: z
+    .array(
+      z.object({
+        day: z.iso.date(),
+        /** Sum of its jobs. */
+        earningsCents: z.int(),
+        /** Last closed first. */
+        jobs: z.array(ownJobPaySchema),
+      }),
+    )
+    .length(WEEKDAYS),
+});
+export type OwnWeek = z.infer<typeof ownWeekSchema>;
+
+export const getOwnWeek = defineRoute({
+  id: "getOwnWeek",
+  method: "get",
+  path: "/v1/insights/own-week",
+  tag: "analytics",
+  summary:
+    "My week of a tech in one business, Monday to Sunday: each day's done jobs and how each one's pay adds up, against the same days of the week before. Only the caller's own jobs",
+  access: "balance.view_own",
+  query: ownPayQuery.extend({
+    day: daySchema.optional().describe("Any day of the week, business time zone; default today"),
+  }),
+  response: { status: 200, schema: ownWeekSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId, day or techId is wrong, or the week starts after the business's today (path day)",
+    },
+    ...ownPayErrors,
+  ],
+});
 
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
@@ -890,6 +1766,11 @@ export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
   getMonthByArea,
+  getOwnerInsights,
+  getReturningCustomers,
+  listCallAgain,
+  getOwnMonth,
+  getOwnWeek,
   exportJobs,
   queueJobsExport,
   getExport,

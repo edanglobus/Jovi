@@ -167,6 +167,40 @@ export const en = {
   "me.data.refused": "You can't download the jobs of {names}. See them in History, month by month.",
   "me.data.unnamed": "one of your businesses",
   "me.data.failed": "We couldn't make your file. Check your connection and try again.",
+  // Help (B328, design v0-release/phone-help). Never a promise of how soon we answer
+  "me.help.title": "Help",
+  "me.help.heading": "How can we help?",
+  "me.help.emailUs": "Email us",
+  "me.help.emailFailed": "We couldn't open an email app. Write to {address}.",
+  "me.help.feedback": "Send feedback",
+  "me.help.placeholder": "Tell us what to fix or add…",
+  "me.help.send": "Send",
+  "me.help.sent": "Thanks. We got your feedback.",
+  "me.help.needAnswer": "Need an answer? Email us.",
+  "me.help.tooLong": {
+    one: "Too long. Cut 1 character.",
+    other: "Too long. Cut {count} characters.",
+  },
+  "me.help.limited": "You've sent a lot of feedback. Try again later.",
+  "me.help.unknown": "We couldn't check that it was sent. Try again.",
+  "me.help.failed": "We couldn't send it. Try again.",
+  "me.help.questions": "Common questions",
+  "me.help.q.invite": "How do I invite a tech?",
+  "me.help.a.invite":
+    "Go to Me and tap Invite a tech. Add their name and mobile number, then share the link. It works for {days} days, only for that number.",
+  "me.help.q.split": "How is the money split worked out?",
+  "me.help.a.split":
+    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default.",
+  "me.help.q.settle": "How do I settle up with a tech?",
+  "me.help.a.settle":
+    "Pay or collect the money first, outside the app. Then go to Money, tap the tech's name and tap Close week. Their balance starts again at $0.",
+  "me.help.q.offline": "Can I close a job without internet?",
+  "me.help.a.offline":
+    "Yes, if the job is already open on your phone. Close it as usual: it's saved on your phone and sends when you're back online with the app open.",
+  "me.help.about": "About",
+  "me.help.terms": "Terms of Service",
+  "me.help.privacy": "Privacy Policy",
+  "me.help.version": "App version",
   // Delete my account (B324)
   "me.delete.title": "Delete your account?",
   "me.delete.erased": `This removes your login, name, email and phone from ${PRODUCT_NAME}. It can't be undone.`,
@@ -426,11 +460,16 @@ export const en = {
   "techJob.closeJob": "Close job",
   "techJob.moved": "This job changed. Here is where it is now.",
   "techJob.noJob": "This job is no longer yours or it was closed.",
+  "techJob.today": "Today {time}",
+  // What to know before the job (B369)
+  "techJob.know": "Know before you go",
+  "techJob.know.time": "Time",
+  "techJob.know.note": "Note from the office",
+  "techJob.know.price": "Price told on the phone",
   // The tech's job the owner canceled (B244). Design Job / Canceled by owner / Default.
   "techJob.canceled.header": "#{number} · {business}",
   "techJob.canceled.title": "Job canceled",
   "techJob.canceled.meta": "{jobType} · {when}",
-  "techJob.canceled.today": "Today {time}",
   "techJob.canceled.by": "Canceled by {business}",
   "techJob.canceled.reason": "{time} · Reason: {reason}",
   "techJob.canceled.money": "Money",
@@ -671,6 +710,8 @@ export const en = {
   "money.question.back": "Back",
   "money.settle.failed": "Couldn't complete settlement",
   "money.settle.already": "Already settled",
+  "money.settle.changed":
+    "The balance changed, so this didn't go through. Check the amount and try again.",
   // Get started card on Today (B330)
   "getStarted.title": "Get started",
   "getStarted.line": "{done} of {total} done",
@@ -952,6 +993,7 @@ export const en = {
   "notifications.category.fix_requested": "Fix requested",
   "notifications.category.job_closed": "Job closed",
   "notifications.category.job_stuck": "Job stuck",
+  "notifications.category.job_added": "Job added by a tech",
   "notifications.category.evening_summary": "Evening summary",
   // B262: always on, for whoever logged in; no job, so a tap only marks it read.
   "notifications.category.new_device_login": "New sign-in on another device",

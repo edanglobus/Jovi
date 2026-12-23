@@ -2,6 +2,8 @@
 // page state helpers. Shell and every web page take them from here.
 import "./ui.css";
 
+// Typed money: moved down to shared for the estimate form (B334).
+export { centsOfText } from "@jovi/shared";
 export { Icon, type IconName } from "@jovi/ui/web";
 // Calendar and job drawer assign (B263): moved down from both features.
 export {
@@ -54,6 +56,17 @@ export {
   type SentInvite,
   sendInvite,
 } from "./invite";
+// Setup and Settings, Job types (B475): the checks of a job type, moved down from setup.
+export {
+  ADDED_ICON,
+  ADDED_MINUTES,
+  lineText,
+  nameLine,
+  percentOfText,
+  percentText,
+  priceLine,
+  priceText,
+} from "./job-type";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,
@@ -68,27 +81,38 @@ export {
 export { LoadingState } from "./LoadingState";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
-// Job drawer correction (B240): moved down from the New job price. Range words (B310).
-export { centsOfText, priceRangeText } from "./money-text";
+// Range words (B310).
+export { priceRangeText } from "./money-text";
+export { myBusinessesQuery } from "./my-businesses";
 // New owner home (B286): a page opens the shell's New job drawer.
-export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
+export { type NewJobCustomer, NewJobOpener, useOpenNewJob } from "./new-job-opener";
+// The job panel (B374): what still opens over it.
+export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
 // Job drawer tech share (B260): the stepper moved down from team.
 export { PercentStepper } from "./PercentStepper";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";
-// Insights on web (B106): StatCard moved down from the dashboard.
-export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
-export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
+export {
+  CELL_MAX_WIDTH,
+  cardStyle,
+  drawerCard,
+  drawerCardTitle,
+  muted,
+  oneLine,
+  tableCard,
+  text,
+} from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";

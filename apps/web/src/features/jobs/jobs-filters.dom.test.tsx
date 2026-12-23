@@ -153,6 +153,14 @@ describe("web Jobs v4 filter row", () => {
     expect(shown()).toContain("Showing 8 of 128 jobs");
   });
 
+  it("Given every job matches (23 of 23), then no Showing line", async () => {
+    api.table = () => page([job()], { totals: { jobs: 23 }, allJobs: 23 });
+
+    await open(<JobsPage />);
+
+    expect(shown()).not.toContain("Showing");
+  });
+
   it('Given a date, a status, two techs and a payment, then each has its own chip, and its x (named "Remove Dani") drops only that one and asks page one again', async () => {
     await open(<JobsPage />);
     await filterBy("This week", "Open", "Carlos Mendez", "Dani", "Cash");

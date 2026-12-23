@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   apiRoutes,
+  listedNotificationSchema,
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,
@@ -43,6 +44,7 @@ describe("messaging contract", () => {
       "fix_requested",
       "job_closed",
       "job_stuck",
+      "job_added",
       "evening_summary",
       "new_device_login",
       "export_ready",
@@ -91,6 +93,46 @@ describe("messaging contract", () => {
     expect(setNotificationSetting.params.safeParse({ category: "offer_canceled" }).success).toBe(
       false,
     );
+  });
+
+  // B435. Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
+  it("given a tech can add a job, when the categories are read, then `job_added` is an owner category with its own switch", () => {
+    const audience: Record<string, string> = notificationAudience;
+
+    const switches: readonly string[] = notificationSwitches;
+
+    expect(audience.job_added).toBe("owner");
+    expect(switches).toContain("job_added");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  it("given a `job_added` row, when it is parsed, then `addedJob` holds the tech's name, the start and the open job flag only, never a customer", () => {
+    const row = {
+      id: BUSINESS,
+      businessId: BUSINESS,
+      category: "job_added",
+      jobId: BUSINESS,
+      createdAt: "2026-12-23T10:00:00.000Z",
+      readAt: null,
+      businessName: "Key Pro",
+      jobTitle: "Rekey",
+      jobNumber: null,
+      amountCents: null,
+      exportId: null,
+    };
+    const addedJob = {
+      techName: "Ann",
+      startsAt: "2026-12-23T12:00:00.000Z",
+      customerHasOpenJob: true,
+    };
+
+    const parsed = listedNotificationSchema.parse({
+      ...row,
+      addedJob: { ...addedJob, customerName: "Carla", phone: "+15551234567" },
+    });
+
+    expect(parsed.addedJob).toEqual(addedJob);
+    expect(listedNotificationSchema.parse({ ...row, addedJob: null }).addedJob).toBeNull();
   });
 
   it("given no business, when the list query is parsed, then it passes with the page defaults", () => {

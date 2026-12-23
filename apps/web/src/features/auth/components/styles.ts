@@ -16,7 +16,6 @@ export const authStyles = {
     color: "var(--color-ink)",
     fontFamily: "var(--font-family)",
   },
-  logo: { ...text("title2", "title2"), margin: 0, color: "var(--color-ink)" },
   card: {
     maxWidth: 440,
     margin: "var(--space-xxxl) auto 0",

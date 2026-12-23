@@ -1,7 +1,8 @@
-// Web Input (Figma 287:36): 40 high (lg 48), radius 8. A label always names it (hide it, never drop it).
+// Web Input (Figma 287:36): 40 high (lg 48), radius 8, a search box a pill. A label always names it (hide it, never drop it).
 import { type InputHTMLAttributes, type ReactNode, useId } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
+import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
@@ -10,28 +11,63 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   hideLabel?: boolean;
   /** Icon at the start, e.g. search. */
   icon?: IconName;
+  /** One sign inside the field at the start, e.g. "$" before an amount. */
+  start?: string;
   /** md 40 px, lg 48 px with 16 px text (a page with one form). */
   size?: "md" | "lg";
+  /** `end`: numbers and money, so their digits line up. */
+  align?: "start" | "end";
   /** A short line under the field; an error takes its place. */
   hint?: string;
   /** Error text under the field; marks the field invalid and is read out at once. */
-  error?: string;
+  error?: string | undefined;
+  /** The request field the error is about (`data-error` on its line). */
+  errorPath?: string;
   /** Across from the label, e.g. a "Forgot password?" link. Tab reaches it after the field. */
   labelEnd?: ReactNode;
   /** Inside the field at the end, e.g. Show. Needs its own room: keep it to one short word. */
   end?: ReactNode;
 };
 
+/** A search box is a pill, like the buttons by it (Figma 327:2679). */
+const cornerOf = (type: string | undefined) =>
+  type === "search" ? "rounded-full" : "rounded-control";
+
+type BeforeProps = { icon: IconName | undefined; start: string | undefined };
+
+const roomBefore = (icon: IconName | undefined, start: string | undefined) =>
+  icon ? "ps-10" : start && "ps-5 max-[600px]:ps-5.5";
+
+/** The icon or the sign inside the field; the label says what the field is. */
+function Before({ icon, start }: BeforeProps) {
+  if (!icon && !start) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute start-3 top-1/2 flex -translate-y-1/2",
+        icon ? "text-fg-icon" : "text-body-small text-text-primary max-[600px]:text-body",
+      )}
+    >
+      {icon ? <Icon name={icon} size={18} /> : start}
+    </span>
+  );
+}
+
 export function Input({
   label,
   hideLabel,
   icon,
+  start,
   size = "md",
+  align = "start",
   hint,
   error,
+  errorPath,
   labelEnd,
   end,
   id,
+  type,
   className,
   "aria-describedby": describedBy,
   ...props
@@ -51,20 +87,19 @@ export function Input({
         {label}
       </label>
       <div className="relative">
-        {icon ? (
-          <span className="pointer-events-none absolute start-3 top-1/2 flex -translate-y-1/2 text-fg-icon">
-            <Icon name={icon} size={18} />
-          </span>
-        ) : null}
+        <Before icon={icon} start={start} />
         <input
           id={inputId}
+          type={type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByAll || undefined}
           className={cn(
-            "m-0 box-border w-full rounded-control border border-border-strong bg-bg-surface font-sans text-text-primary outline-none",
+            "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none",
+            cornerOf(type),
             size === "lg" ? "h-12 px-3.5 text-body" : "h-10 px-3 text-body-small",
             "placeholder:text-text-placeholder focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
-            icon && "ps-10",
+            align === "end" && "text-end tabular-nums",
+            roomBefore(icon, start),
             end && "pe-18",
             error && "border-status-danger",
           )}
@@ -77,25 +112,7 @@ export function Input({
       {labelEnd !== undefined ? (
         <span className="absolute end-0 top-0 flex h-5 items-center">{labelEnd}</span>
       ) : null}
-      <InputLine id={lineId} hint={hint} error={error} />
+      <FieldLine id={lineId} {...{ hint, error, errorPath }} />
     </div>
   );
-}
-
-/** The one line under a field: its error, else its hint. */
-type InputLineProps = { [Key in "id" | "hint" | "error"]: string | undefined };
-
-function InputLine({ id, hint, error }: InputLineProps) {
-  if (error) {
-    return (
-      <p id={id} role="alert" className="m-0 text-caption text-status-danger">
-        {error}
-      </p>
-    );
-  }
-  return hint ? (
-    <p id={id} className="m-0 text-caption font-[400] text-text-tertiary">
-      {hint}
-    </p>
-  ) : null;
 }

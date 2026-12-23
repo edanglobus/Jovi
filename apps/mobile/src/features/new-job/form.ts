@@ -3,6 +3,7 @@
 import {
   addressWithNote,
   type Customer,
+  centsOfText,
   type createJob,
   customerEmailSchema,
   type FieldProblem,
@@ -11,7 +12,6 @@ import {
   type LeadSource,
   leadSources,
   type RandomBytes,
-  toCents,
   toE164,
   uuidv7,
 } from "@jovi/shared";
@@ -122,14 +122,6 @@ export function lookupPhone(phone: string): string | null {
 const isNumber = (value: string | boolean) =>
   typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim());
 
-/** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
-function priceCents(price: string): number | null | undefined {
-  const compact = price.replace(/[$,\s]/g, "");
-  if (compact === "") return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(compact)) return undefined;
-  return toCents(Number(compact));
-}
-
 /** Required custom fields left empty and number fields holding text. */
 function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
   const problems: Record<string, FormProblem> = {};
@@ -159,7 +151,7 @@ export function formProblems(
   // Picked, but not in the loaded list (still loading, failed, or deleted since the draft).
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, customFieldProblems(draft, jobType));
-  if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (centsOfText(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
   if (
     draft.durationMinutes !== null &&
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
@@ -233,7 +225,7 @@ export function toCreateBody(
   options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
 ): z.input<typeof createJob.body> {
   const street = draft.street.trim();
-  const cents = priceCents(draft.price);
+  const cents = centsOfText(draft.price);
   const body: z.input<typeof createJob.body> = {
     id: draft.id,
     businessId: options.businessId,

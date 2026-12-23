@@ -54,7 +54,10 @@
   `messaging.alert_stuck_job`, from the stuck alert queue item; B73 `messaging.push_tokens_of`
   and `messaging.forget_push_tokens`, from the push sender; B360 `messaging.keep_push_tickets`,
   `messaging.due_push_tickets` and `messaging.settle_push_tickets`, from the push sender and the
-  receipts queue item; B410 `documents.invoice_to_email`, from the invoice email queue item)
+  receipts queue item; B410 `documents.invoice_to_email`, from the invoice email queue item; B435
+  `messaging.tell_job_added`, from the added job queue item)
+- `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
+  holds tells whether the business knew a customer, which the tech must never learn
 - A no-caller function that reads or deletes a person's data refuses (42501) when
   `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
   `jovi_api` with claims

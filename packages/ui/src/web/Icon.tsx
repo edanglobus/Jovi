@@ -1,10 +1,12 @@
 // The web door's Icon: Lucide behind the shared name map. Each icon comes from its own file, so
 // only mapped icons ship (names.test.ts builds this file and counts them).
 import type { LucideIcon } from "lucide-react";
+import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Bell from "lucide-react/icons/bell";
 import Bookmark from "lucide-react/icons/bookmark";
 import Briefcase from "lucide-react/icons/briefcase";
 import Calendar from "lucide-react/icons/calendar";
+import Camera from "lucide-react/icons/camera";
 import ChartColumn from "lucide-react/icons/chart-column";
 import Check from "lucide-react/icons/check";
 import ChevronLeft from "lucide-react/icons/chevron-left";
@@ -15,8 +17,11 @@ import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import List from "lucide-react/icons/list";
+import MapPin from "lucide-react/icons/map-pin";
 import Menu from "lucide-react/icons/menu";
+import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
+import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
 import Search from "lucide-react/icons/search";
 import Settings from "lucide-react/icons/settings";
@@ -62,6 +67,11 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   more: Ellipsis,
   briefcase: Briefcase,
   menu: Menu,
+  message: MessageSquare,
+  phone: Phone,
+  map: MapPin,
+  "arrow-up-right": ArrowUpRight,
+  camera: Camera,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

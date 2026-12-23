@@ -82,6 +82,37 @@ describe("pages and files", () => {
     expect(await response.text()).toBe(INDEX);
   });
 
+  // B478, spec agent-os/specs/2026-12-22-2345-invite-channels (Join page)
+  it("Given the join page, when a browser opens it, then no referrer leaves it and search engines skip it; other pages stay as they are", async () => {
+    const app = appWith(devEnv);
+
+    const joinPage = await app.request("/join");
+    const jobs = await app.request("/jobs");
+
+    expect(joinPage.status).toBe(200);
+    expect(joinPage.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(joinPage.headers.get("x-robots-tag")).toBe("noindex");
+    expect(jobs.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(jobs.headers.get("x-robots-tag")).toBeNull();
+  });
+
+  it("Given store addresses in the API's config, when /config.json is read, then it holds them; an http one is refused", async () => {
+    const stores = {
+      APP_STORE_URL: "https://apps.apple.com/app/id1",
+      PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=x",
+    };
+
+    const answer = await (await appWith({ ...devEnv, ...stores }).request("/config.json")).json();
+
+    expect(answer).toMatchObject({
+      EXPO_PUBLIC_APP_STORE_URL: stores.APP_STORE_URL,
+      EXPO_PUBLIC_PLAY_STORE_URL: stores.PLAY_STORE_URL,
+    });
+    expect(() => loadConfig({ ...devEnv, APP_STORE_URL: "http://apps.example" })).toThrow(
+      /APP_STORE_URL/,
+    );
+  });
+
   it("HW3. Given a web folder, when GET /jobs (a page of the router), then it answers index.html", async () => {
     const app = appWith(devEnv);
 
@@ -176,6 +207,60 @@ describe("pages and files", () => {
   });
 });
 
+describe("one address", () => {
+  const navigate = { "sec-fetch-mode": "navigate" };
+
+  it("HW19. Given PUBLIC_API_URL on another host, when a browser opens a page on the old host, then it answers 302 to the same path and query on PUBLIC_API_URL, no-store", async () => {
+    const response = await appWith(devEnv).request("http://old.example.run.app/jobs?day=1", {
+      headers: navigate,
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://jovi-api.example.run.app/jobs?day=1");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("HW20. Given the PUBLIC_API_URL host, or no PUBLIC_API_URL, when a browser opens a page, then it answers the page", async () => {
+    const { PUBLIC_API_URL: _, ...noUrl } = devEnv;
+
+    const right = await appWith(devEnv).request("http://jovi-api.example.run.app/jobs", {
+      headers: navigate,
+    });
+    const withPort = await appWith(devEnv).request("http://jovi-api.example.run.app:443/jobs", {
+      headers: navigate,
+    });
+    const unset = await appWith(noUrl).request("http://old.example.run.app/jobs", {
+      headers: navigate,
+    });
+
+    expect(await right.text()).toBe(INDEX);
+    expect(await withPort.text()).toBe(INDEX);
+    expect(await unset.text()).toBe(INDEX);
+  });
+
+  it("HW21. Given the old host, when the API, /config.json or an asset is asked, or a page by something that is not a browser, then nothing redirects", async () => {
+    const app = appWith(devEnv);
+    const old = "http://old.example.run.app";
+
+    expect((await app.request(`${old}/health`, { headers: navigate })).status).toBe(200);
+    expect((await app.request(`${old}/v1/jobs`, { headers: navigate })).status).toBe(401);
+    expect((await app.request(`${old}/config.json`, { headers: navigate })).status).toBe(200);
+    expect((await app.request(`${old}/assets/index-abc123.js`, { headers: navigate })).status).toBe(
+      200,
+    );
+    // The deploy test reads the page on the new version's own url, without browser headers.
+    expect((await app.request(`${old}/`)).status).toBe(200);
+  });
+
+  it("HW22. Given a path that looks like another site (//evil.example), when a browser opens it on the old host, then the redirect stays on PUBLIC_API_URL", async () => {
+    const response = await appWith(devEnv).request("http://old.example.run.app//evil.example/x", {
+      headers: navigate,
+    });
+
+    expect(new URL(response.headers.get("location") ?? "").host).toBe("jovi-api.example.run.app");
+  });
+});
+
 describe("config for the web", () => {
   it('HW10. Given APP_ENV dev, PUBLIC_API_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and WEB_STAY_LOGGED_IN on, when GET /config.json, then it answers no-store JSON with exactly the five keys and stay logged in "on", which the shared app schema accepts', async () => {
     const response = await appWith(devEnv).request("/config.json");
@@ -259,5 +344,22 @@ describe("permissions", () => {
     expect((await app.request("/")).status).toBe(200);
     expect((await app.request("/config.json")).status).toBe(200);
     expect((await app.request("/v1/jobs")).status).toBe(401);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-22-2308-help-screens (B328).
+describe("Support address in /config.json", () => {
+  const configJson = async (env: Record<string, string>) =>
+    (await (await appWith(env).request("/config.json")).json()) as Record<string, string>;
+
+  it("Given the API has `SUPPORT_EMAIL`, when `/config.json` is read, then `EXPO_PUBLIC_SUPPORT_EMAIL` holds it; not set, then the key is left out", async () => {
+    const set = await configJson({ ...devEnv, SUPPORT_EMAIL: "support@example.com" });
+    const unset = await configJson(devEnv);
+
+    expect(set.EXPO_PUBLIC_SUPPORT_EMAIL).toBe("support@example.com");
+    expect(unset).not.toHaveProperty("EXPO_PUBLIC_SUPPORT_EMAIL");
+    // The web refuses keys it does not know: what the API serves must load there.
+    expect(() => parseAppConfig(set)).not.toThrow();
+    expect(parseAppConfig(set)).toHaveProperty("EXPO_PUBLIC_SUPPORT_EMAIL", "support@example.com");
   });
 });

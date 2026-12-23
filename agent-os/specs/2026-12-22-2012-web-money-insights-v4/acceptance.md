@@ -74,50 +74,50 @@ The test writer changes only these; every other old Money test stays, changed on
 - `2026-12-15-0715-web-money`: the Settle up menu line; the label "Owed to you"; the wide history row's
   "Closed Dec 5, 2026 · 14 lines" (now two lines); in "Settle up is off" the row's button is `aria-disabled`
 
-# Part 2: Insights (the next PR)
+# Part 2: Insights (PR 710)
 
 ## This month
 
-- [ ] Given a month, then the strip shows Revenue, Business profit, Jobs, Avg. ticket and Cancel rate with the values and change lines of before
-- [ ] Given good and bad news, then a change line is green or red; "Same as Oct" is gray; no value to compare, no line
-- [ ] Given highlights, then the Highlights card has a row each, in the API's order, and See jobs opens the same `/jobs` link as before; given none, no card
-- [ ] Given the month button is pressed, then the menu offers the same 12 months with the shown one marked, works with arrow keys and Escape, and a pick changes the URL as before
-- [ ] Given breakdowns, then the seven cards show in the same order with the same titles, rows, amounts and subtitles
-- [ ] Given a bar, row or column with a value, then it is a link with the same href and name as before; "Not set" and no tech stay plain
-- [ ] Given a column chart, then only the top (or asked) bar is ink, and each bar's words can be read by a screen reader
-- [ ] Given the breakdowns are loading or failed, then only their place says so, with Try again
+- [x] Given a month, then the strip shows Revenue, Business profit, Jobs, Avg. ticket and Cancel rate with the values and change lines of before
+- [x] Given good and bad news, then a change line is green or red; "Same as Oct" is gray; no value to compare, no line
+- [x] Given highlights, then the Highlights card has a row each, in the API's order, and See jobs opens the same `/jobs` link as before; given none, no card
+- [x] Given the month button is pressed, then the menu offers the same 12 months with the shown one marked, works with arrow keys and Escape, and a pick changes the URL as before
+- [x] Given breakdowns, then the seven cards show in the same order with the same titles, rows, amounts and subtitles
+- [x] Given a bar, row or column with a value, then it is a link with the same href and name as before; "Not set" and no tech stay plain
+- [x] Given a column chart, then only the top (or asked) bar is ink, and each bar's words can be read by a screen reader
+- [x] Given the breakdowns are loading or failed, then only their place says so, with Try again
 
 ## Technician payroll
 
-- [ ] Given tech pay, then the table has a row per tech in the API's order, and the strip shows the API's total for Jobs, Revenue, Parts paid back and Tech share; nothing is added up in the app
-- [ ] Given a share of -350, then the row reads "−$3.50"
-- [ ] Given Export payroll is pressed, then `exportTechPay` gets the same month and business as before; given no tech line, offline or an export running, then the button is off
-- [ ] Given loading, failed or no tech pay, then the card keeps its title with the same words as before
+- [x] Given tech pay, then the table has a row per tech in the API's order, and the strip shows the API's total for Jobs, Revenue, Parts paid back and Tech share; nothing is added up in the app
+- [x] Given a share of -350, then the row reads "−$3.50"
+- [x] Given Export payroll is pressed, then `exportTechPay` gets the same month and business as before; given no tech line, offline or an export running, then the button is off
+- [x] Given loading, failed or no tech pay, then the card keeps its title with the same words as before
 
 ## History and Compare
 
-- [ ] Given the years, then `Segmented` offers them newest first, then All time, with the URL's year picked; a pick changes the URL as before
-- [ ] Given a month's row, then it shows the same seven values; a click, or Enter on its open button, opens `/insights?month=2026-11`
-- [ ] Given two months, then Compare shows the same three cards and five numbers, with the Difference green for good news and red for bad
-- [ ] Given Same month last year, Full year and both month menus, then each goes where it went before
+- [x] Given the years, then `Segmented` offers them newest first, then All time, with the URL's year picked; a pick changes the URL as before
+- [x] Given a month's row, then it shows the same seven values; a click, or Enter on its open button, opens `/insights?month=2026-11`
+- [x] Given two months, then Compare shows the same three cards and five numbers, with the Difference green for good news and red for bad
+- [x] Given Same month last year, Full year and both month menus, then each goes where it went before
 
 ## Exports, states and layout
 
-- [ ] Given Export to Excel on each page, then what is asked, the file, "Exporting…", "Building file…" and each banner are as before
-- [ ] Given loading, error, empty, offline, a failed reload or no access on each page, then it shows what it showed before, in the same words
-- [ ] Given 899 px, then the payroll and History tables show as cards with every value named
-- [ ] Real browser at 390, 700, 900 and 1440 px: no sideways page scroll, no value cut without its whole text in the page
+- [x] Given Export to Excel on each page, then what is asked, the file, "Exporting…", "Building file…" and each banner are as before
+- [x] Given loading, error, empty, offline, a failed reload or no access on each page, then it shows what it showed before, in the same words
+- [x] Given 899 px, then the payroll and History tables show as cards with every value named
+- [x] Real browser at 390, 700, 900 and 1440 px: no sideways page scroll, no value cut without its whole text in the page
 
 ## Shared parts (`packages/ui`)
 
-- [ ] Given `BarList` and `ColumnChart`, then a row or column with `href` is a link with its `name`, one without is plain, and `size` 0 to 1 sets the bar
-- [ ] Given `StatStrip` `lineTone`, `ListRow` `amountTone` and `MenuItem` `checked`, then left out they look as before
+- [x] Given `BarList` and `ColumnChart`, then a row or column with `href` is a link with its `name`, one without is plain, and `size` 0 to 1 sets the bar
+- [x] Given `StatStrip` `lineTone`, `ListRow` `amountTone` and `MenuItem` `checked`, then left out they look as before
 
 ## Permissions
 
-- [ ] Given no `analytics.view_all`, then "No access to insights" shows and nothing is asked
-- [ ] Given no `export.run`, then no export button; given `export.run` with no `job.view_all`, then only Export payroll
-- [ ] Given the business changes, then no number, name or export banner of the first shows
+- [x] Given no `analytics.view_all`, then "No access to insights" shows and nothing is asked
+- [x] Given no `export.run`, then no export button; given `export.run` with no `job.view_all`, then only Export payroll
+- [x] Given the business changes, then no number, name or export banner of the first shows
 
 ## Old line this replaces
 

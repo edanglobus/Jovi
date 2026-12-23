@@ -1,11 +1,16 @@
-// The New job drawer's state: the draft (kept in the tab), job types, the customer lookup,
-// address suggestions, the business time zone and Create job. Logic lives in the plain .ts files.
-// Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer
-import { type BusinessActions, type JobType, uuidv7 } from "@jovi/shared";
+// The New job drawer's state: the draft (kept in the tab), job types, the customer lookup, address
+// suggestions, who is free, the business time zone and Create job. Logic lives in the plain .ts files.
+// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
+import { type BusinessActions, type CustomerLookup, type JobType, uuidv7 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUserId } from "../../auth";
-import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
+import {
+  firstBusinessWith,
+  type NewJobCustomer,
+  SEARCH_DEBOUNCE_MS,
+  useBusinessDay,
+} from "../../ui";
 import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions, splitQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
@@ -15,14 +20,17 @@ import {
   fillFromCustomer,
   fillFromPick,
   formProblems,
+  hasMoreProblem,
+  hasMoreValue,
+  isLastAddress,
   lookupPhone,
   type NewJobDraft,
   problemText,
-  whoLine,
-  whoOf,
   withAddress,
+  withCustomer,
   withJobType,
 } from "../form";
+import { useWho } from "./use-who";
 
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
 const SUGGEST_MIN_LENGTH = 3;
@@ -30,8 +38,9 @@ const SUGGEST_MIN_LENGTH = 3;
 const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"]] as const;
 
 /** Outcomes after Create job succeeded. */
-export const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([
+const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([
   "no_techs",
+  "tech_busy",
   "dispatch_offline",
   "dispatch_failed",
 ]);
@@ -40,12 +49,12 @@ const tab = (): Storage => sessionStorage;
 // Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.
 const newSessionToken = () => crypto.randomUUID();
 
-/** The address as asked for suggestions, 250 ms after the last key; none for a picked one. */
-function useSuggestText(draft: NewJobDraft): string | null {
+/** The address as asked for suggestions, 250 ms after the last key; none for a known one. */
+function useSuggestText(draft: NewJobDraft, customer: CustomerLookup | null): string | null {
+  // Picked from the list, or the customer's last one: nothing to suggest for it.
+  const isKnown = draft.picked !== null || isLastAddress(draft, customer);
   const wanted =
-    draft.picked === null && draft.address.trim().length >= SUGGEST_MIN_LENGTH
-      ? draft.address.trim()
-      : null;
+    !isKnown && draft.address.trim().length >= SUGGEST_MIN_LENGTH ? draft.address.trim() : null;
   const [asked, setAsked] = useState<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setAsked(wanted), SEARCH_DEBOUNCE_MS);
@@ -54,45 +63,72 @@ function useSuggestText(draft: NewJobDraft): string | null {
   return wanted === null ? null : asked;
 }
 
+/** Works in the customer's business; without `job.create` there, the opening is a plain one. */
+function openingFor(businesses: BusinessActions, asked: NewJobCustomer | undefined) {
+  const customer = asked && businesses[asked.businessId]?.includes("job.create") ? asked : null;
+  const businessId = customer?.businessId ?? firstBusinessWith(businesses, ["job.create"]) ?? "";
+  return { businessId, customer };
+}
+
+type Saved = "none" | "saved" | "refused";
+
+function openDraft(kept: NewJobDraft | null, startWith: NewJobCustomer | null) {
+  const draft = kept ?? emptyDraft(uuidv7());
+  const saved: Saved = kept && !startWith ? "saved" : "none";
+  return { draft: startWith ? withCustomer(draft, startWith) : draft, saved };
+}
+
 export function useNewJob({
   businesses,
+  customer: openedFor,
   onClose,
 }: {
   businesses: BusinessActions;
+  customer?: NewJobCustomer | undefined;
   onClose: () => void;
 }) {
   const userId = useUserId() ?? "";
-  const businessId = firstBusinessWith(businesses, ["job.create"]) ?? "";
+  const { businessId, customer: startWith } = openingFor(businesses, openedFor);
   const held = businesses[businessId] ?? [];
-  const can = { canAssign: held.includes("job.assign") };
   const canLookup = held.includes("customer.view");
-  // getBusinessSplit is team.manage: without it the Who gets it line shows the time only.
+  // getBusinessSplit is team.manage: without it there is no tech share line.
   const canSeeSplit = held.includes("team.manage");
   const client = useQueryClient();
 
-  const [draft, setDraft] = useState<NewJobDraft>(
-    () => readDraft(tab(), userId, businessId) ?? emptyDraft(uuidv7()),
-  );
+  const [opened] = useState(() => openDraft(readDraft(tab(), userId, businessId), startWith));
+  const [draft, setDraft] = useState<NewJobDraft>(opened.draft);
+  const [saved, setSaved] = useState<Saved>(opened.saved);
   const [errors, setErrors] = useState<FieldErrors>({});
+  /** Counts the refused sends, so the form can go to the first problem each time. */
+  const [refusals, setRefusals] = useState(0);
+  /** null: not pressed yet, so it is open only with something typed in it. */
+  const [morePressed, setMorePressed] = useState<boolean | null>(null);
   const [outcome, setOutcome] = useState<SendOutcome | null>(null);
   const [sending, setSending] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  // State comes too late for the second of two quick presses.
+  const isSending = useRef(false);
   const [sessionToken] = useState(newSessionToken);
   // One flow while the drawer is open: the created job is kept for Try again.
   const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
+  const jobExists = outcome !== null && JOB_EXISTS.has(outcome.kind);
 
+  const jobTypes = useQuery({ ...jobTypesQuery(businessId), enabled: businessId !== "" });
+  const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
+  const hasMore = hasMoreValue(draft, jobType);
+  const moreOpen = morePressed ?? hasMore;
+
+  /** A made job's draft is gone for good: keeping it would offer to make that job again. */
+  const keep = (next: NewJobDraft) => {
+    if (!jobExists) setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
+  };
   const update = (next: NewJobDraft) => {
     // The open job warning was for the old phone.
     if (next.phone !== draft.phone && outcome?.kind === "open_job") setOutcome(null);
+    // Emptying its last field must not close the part under the person's hands.
+    if (moreOpen) setMorePressed(true);
     setDraft(next);
-    setSaveFailed(!saveDraft(tab(), userId, businessId, next));
+    keep(next);
   };
-
-  const jobTypes = useQuery({
-    ...jobTypesQuery(businessId),
-    enabled: businessId !== "",
-  });
-  const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
 
   const phone = lookupPhone(draft.phone);
   const lookup = useQuery({
@@ -108,12 +144,12 @@ export function useNewJob({
     filledFor.current = customer.id;
     setDraft((current) => {
       const next = fillFromCustomer(current, customer);
-      setSaveFailed(!saveDraft(tab(), userId, businessId, next));
+      setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
       return next;
     });
   }, [customer, userId, businessId]);
 
-  const suggestText = useSuggestText(draft);
+  const suggestText = useSuggestText(draft, customer);
   const suggestions = useQuery({
     queryKey: ["newJob", "suggest", businessId, suggestText],
     queryFn: () => readSuggestions(businessId, suggestText ?? "", sessionToken),
@@ -122,6 +158,7 @@ export function useNewJob({
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
+  const who = useWho({ businessId, held, userId, draft });
 
   const finish = () => {
     clearDraft(tab(), userId, businessId);
@@ -129,68 +166,85 @@ export function useNewJob({
     onClose();
   };
 
+  const refuse = (problems: FieldErrors) => {
+    setErrors(problems);
+    if (Object.keys(problems).length === 0) return;
+    if (hasMoreProblem(problems, jobType)) setMorePressed(true);
+    setRefusals((count) => count + 1);
+  };
+
   const show = (next: SendOutcome) => {
     if (next.kind === "sent") return finish();
-    // The job exists; only the offer is left. The draft must not make it again.
+    // The job exists; only its next step is left. The draft must not make it again.
     if (JOB_EXISTS.has(next.kind)) clearDraft(tab(), userId, businessId);
-    if (next.kind === "invalid") setErrors(next.fieldErrors);
+    if (next.kind === "invalid") refuse(next.fieldErrors);
     setOutcome(next);
   };
 
   async function run(step: () => Promise<SendOutcome>) {
+    if (isSending.current) return;
+    isSending.current = true;
     setSending(true);
     try {
       show(await step());
     } finally {
+      isSending.current = false;
       setSending(false);
     }
   }
 
-  async function submit() {
+  function submit() {
     const problems = formProblems(draft, jobType, new Date());
-    const shown = Object.fromEntries(
-      Object.entries(problems).map(([path, problem]) => [path, problemText(problem)]),
+    refuse(
+      Object.fromEntries(
+        Object.entries(problems).map(([path, problem]) => [path, problemText(problem)]),
+      ),
     );
-    setErrors(shown);
-    if (Object.keys(shown).length > 0 || !jobType) return;
+    if (Object.keys(problems).length > 0 || !jobType) return;
     const allowOpenJob = outcome?.kind === "open_job";
-    const who = whoOf(draft, can);
-    await run(() => dispatch.send({ ...draft, who }, { jobType, allowOpenJob }));
+    void run(() =>
+      dispatch.send({ ...draft, who: who.who }, { jobType, allowOpenJob, ...who.sendTo }),
+    );
   }
 
+  /** Not while a send is on its way: its answer would have no one to tell. */
+  const whenIdle = (leave: () => void) => () => {
+    if (!isSending.current) leave();
+  };
+
   return {
-    businessId,
     draft,
     errors,
+    refusals,
     outcome,
+    jobExists,
     sending,
-    saveFailed,
-    can,
+    saved,
     jobTypes,
     jobType,
     customer,
     suggestions: suggestText === null ? [] : (suggestions.data ?? []),
     zone,
-    whoLine: whoLine({
-      draft,
-      timeZone: zone.timeZone,
-      defaultTechPercent: split.data?.defaultTechPercent ?? null,
-    }),
+    who,
+    // A read that is off still answers from memory.
+    techPercent: canSeeSplit ? (split.data?.defaultTechPercent ?? null) : null,
+    more: { open: moreOpen, hasValue: hasMore, setOpen: setMorePressed },
     update,
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>
       update({ ...draft, [key]: value }),
     /** Another job type starts again from its length (B272). */
-    setJobType: (id: string | null) => update(withJobType(draft, id)),
+    setJobType: (id: string) => update(withJobType(draft, id)),
     setAddress: (text: string) => update(withAddress(draft, text)),
     pick: (pick: { text: string; placeId: string }) => update(fillFromPick(draft, pick)),
     setCustomField: (key: string, value: string | boolean) =>
       update({ ...draft, customFields: { ...draft.customFields, [key]: value } }),
-    submit: () => void submit(),
+    submit,
     tryAgain: () => void run(dispatch.tryAgain),
-    /** Done after an offer note: the job exists, the draft goes. */
-    done: finish,
-    /** The X and Cancel: once the job exists they close like Done, else the draft stays in the tab. */
-    close: () => (outcome && JOB_EXISTS.has(outcome.kind) ? finish() : onClose()),
+    assignAnyway: () => void run(dispatch.assignAnyway),
+    /** Done after a note about the made job: the draft goes. */
+    done: whenIdle(finish),
+    /** X, Escape and Cancel: once the job exists they close like Done, else the draft stays. */
+    close: whenIdle(jobExists ? finish : onClose),
   };
 }
 

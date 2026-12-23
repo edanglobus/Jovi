@@ -1,85 +1,39 @@
 // The split preview before close (B90): the body to ask with, which answer is current, and the
 // text lines. The numbers shown are the API's, never the app's own split.
 // Spec: agent-os/specs/2026-12-14-2105-close-split-preview
-import type { ApiResult, Cents, ClosePreview, previewJobClose } from "@jovi/shared";
+// The wait, the asks and their answers moved down to @jovi/shared, for the web too (B321).
+import {
+  type Cents,
+  type ClosePreview,
+  donePreviewBody,
+  type PreviewBody,
+  type PreviewView,
+} from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 import { amountCents, type CloseForm } from "./close-form";
 import { balanceMove } from "./close-send";
 
-/** Ask again this long after the last change of amount, method, paid to or parts. */
-export const CLOSE_PREVIEW_DEBOUNCE_MS = 300;
-
-export type PreviewBody = (typeof previewJobClose)["body"]["_input"];
+export {
+  askPreview,
+  CLOSE_PREVIEW_DEBOUNCE_MS,
+  type PreviewBody,
+  type PreviewState,
+  type PreviewView,
+  previewAnswered,
+  startPreview,
+} from "@jovi/shared";
 
 /** The body for the preview, or null before the amount and method are set. */
 export function previewBody(businessId: string, form: CloseForm): PreviewBody | null {
   if (form.amountText === "" || !form.paymentMethod) return null;
-  return {
+  const { parts, paymentMethod, paidTo } = form;
+  return donePreviewBody({
     businessId,
     amountCents: amountCents(form.amountText),
-    parts: form.parts.map((part) => ({
-      name: part.name.trim(),
-      quantity: part.count,
-      costCents: part.eachCents * part.count,
-      paidBy: part.paidBy,
-    })),
-    paymentMethod: form.paymentMethod,
-    paidTo: form.paidTo,
-  };
-}
-
-export type PreviewView =
-  | { kind: "waiting" }
-  | { kind: "loading" }
-  | { kind: "ready"; preview: ClosePreview }
-  | { kind: "failed" }
-  | { kind: "offline" }
-  /** 404 or 409: the job moved on or is no longer the tech's. */
-  | { kind: "changed" };
-
-export interface PreviewState {
-  /** The ticket of the newest ask; any other answer is old and dropped. */
-  current: number | null;
-  last: number;
-  view: PreviewView;
-}
-
-export const startPreview = (): PreviewState => ({
-  current: null,
-  last: 0,
-  view: { kind: "waiting" },
-});
-
-/** A new ask for this body, or none (and old answers dropped) when the body is not ready. */
-export function askPreview(
-  state: PreviewState,
-  body: PreviewBody | null,
-): { state: PreviewState; ticket: number | null } {
-  if (!body) return { state: { ...state, current: null, view: { kind: "waiting" } }, ticket: null };
-  const ticket = state.last + 1;
-  return { state: { current: ticket, last: ticket, view: { kind: "loading" } }, ticket };
-}
-
-export function previewAnswered(
-  state: PreviewState,
-  ticket: number,
-  result: ApiResult<{ preview: ClosePreview }>,
-): PreviewState {
-  if (ticket !== state.current) return state;
-  return { ...state, view: viewOf(result) };
-}
-
-function viewOf(result: ApiResult<{ preview: ClosePreview }>): PreviewView {
-  if (result.ok) return { kind: "ready", preview: result.value.preview };
-  switch (result.error.code) {
-    case "not_found":
-    case "illegal_status_change":
-      return { kind: "changed" };
-    case "service_unavailable":
-      return { kind: "offline" };
-    default:
-      return { kind: "failed" };
-  }
+    parts,
+    paymentMethod,
+    paidTo,
+  });
 }
 
 export type PreviewCard =

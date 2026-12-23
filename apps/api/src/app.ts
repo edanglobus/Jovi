@@ -31,6 +31,9 @@ import {
   mountExportRoutes,
   mountGetStartedRoutes,
   mountInsightsRoutes,
+  mountOwnerInsightsRoutes,
+  mountOwnPayRoutes,
+  mountReturningCustomersRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
@@ -73,7 +76,7 @@ import {
   subscribeMessaging,
 } from "./modules/messaging";
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
-import { emailLinks } from "./platform/config";
+import { emailLinks, realAddress } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -148,6 +151,8 @@ export interface AppDeps {
   loginAttempts?: LoginAttemptStore;
   /** Not set: the fake knows a few leaked passwords (server.ts picks the adapter from config). */
   leakedPasswords?: LeakedPasswords;
+  /** The waits that hide if an email was sent (B132, B468). Not set: a real timer. */
+  sleep?: (ms: number) => Promise<void>;
   /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
@@ -269,6 +274,7 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     rateLimits,
   });
+  const links = deps.emailLinks ?? emailLinks({});
   const identity = createIdentityModule({
     db,
     jobTypes: jobs.jobTypes,
@@ -276,12 +282,14 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
     sms,
     email,
+    webAddress: realAddress(links),
     sessions,
     smsCodes: deps.smsCodes,
     emailCodes: deps.emailCodes,
     userLogins: deps.userLogins,
     loginAttempts: deps.loginAttempts,
     leakedPasswords,
+    sleep: deps.sleep,
     trustedProxyCount,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
     reservedNamesHmacSecret: deps.reservedNamesHmacSecret ?? randomBytes(32).toString("hex"),
@@ -308,6 +316,9 @@ export function createApp(deps: AppDeps) {
     storage,
   });
   mountInsightsRoutes(app, analytics);
+  mountOwnerInsightsRoutes(app, analytics);
+  mountOwnPayRoutes(app, analytics);
+  mountReturningCustomersRoutes(app, analytics);
   mountExportRoutes(app, analytics);
   mountExportQueueRoutes(app, analytics);
   mountArchiveRoutes(app, analytics);
@@ -315,7 +326,6 @@ export function createApp(deps: AppDeps) {
   mountExportCompareRoutes(app, analytics);
   mountSettleUpRoutes(app, analytics);
   mountGetStartedRoutes(app, analytics);
-  const links = deps.emailLinks ?? emailLinks({});
   const files = createFilesModule({ db, storage, rateLimits, logoReader, emailLinks: links });
   const messaging = createMessagingModule({
     db,

@@ -13,11 +13,14 @@ const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const TIA = "0193b6a0-7c00-7000-8000-0000000000a2";
 const TOKEN = "0193b6a0-7c00-7000-8000-0000000000aa";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+  // B435: a tech who may add a job.
+  tia: { userId: TIA, businesses: { [BUSINESS]: ["job.accept", "job.add_own"] } },
 };
 
 // The live job.create check (jobs.check_job_create) passes unless a test says no.
@@ -220,9 +223,38 @@ describe("address lookup limit on the shared store", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (B435, "Adding")
+describe("address search for a tech who adds a job (B435)", () => {
+  it.each(["suggest", "resolve"] as const)(
+    "Given a tech, when they ask for address suggestions or an address (%s), then it works with the same limits as an owner's",
+    async (which) => {
+      const { suggest, resolve, maps } = setup();
+      const ask = () =>
+        which === "suggest" ? suggest("412 7th", "tia") : resolve("fake-412-7th-ave", "tia");
+
+      for (let i = 0; i < 60; i++) expect((await ask()).status).toBe(200);
+      const before = maps.calls.length;
+      const over = await ask();
+
+      expect(over.status).toBe(429);
+      expect((await errorOf(over)).code).toBe("rate_limited");
+      expect(maps.calls).toHaveLength(before);
+    },
+  );
+
+  it("Given a tech with the right in one business, when they ask for another business, then 404 and the provider is not called", async () => {
+    const { suggest, maps } = setup();
+
+    const response = await suggest("412 7th", "tia", OTHER_BUSINESS);
+
+    expect(response.status).toBe(404);
+    expect(maps.calls).toHaveLength(0);
+  });
+});
+
 describe("address routes permissions", () => {
   it.each(["suggest", "resolve"] as const)(
-    "Given a tech without job.create, when they call %s, then it is 403 permission_denied and the provider is not called",
+    "Given a person with neither job.create nor job.add_own (B435), when they call %s, then it is 403 permission_denied and the provider is not called",
     async (which) => {
       const { suggest, resolve, maps } = setup();
 

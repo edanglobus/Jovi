@@ -28,6 +28,11 @@ const CREATE_ACCOUNT = "/create-account";
 const LOG_IN = "/log-in";
 /** A new owner holds no business yet. */
 const NO_BUSINESS = {};
+const LEAKED_ANSWER = {
+  status: 422,
+  code: "password_rejected",
+  details: [{ path: "password", message: "leaked" }],
+};
 const RETRY = /try again/i;
 const FEW_MINUTES = /few minutes/i;
 
@@ -247,10 +252,27 @@ describe("create account form (B275)", () => {
       await press("Email me a code");
 
       await vi.waitFor(() => expect(codeInput()).not.toBeNull());
-      expect(passwordCalls(CODES)).toEqual([{ email }]);
+      expect(passwordCalls(CODES)).toEqual([{ email, password: PASSWORD }]);
       expect(button("Create account")).toBeDefined();
     },
   );
+
+  it('Given a leaked password, when "Email me a code" is pressed, then the line shows under the password, no code step opens and every field is kept', async () => {
+    await openCreateAccount({ auth: { signUpCode: LEAKED_ANSWER } });
+    await fillForm({ phone: "(555) 214-0198" });
+
+    await press("Email me a code");
+
+    await vi.waitFor(() => expect(alertText()).toMatch(/data leak/i));
+    expect(field("Password")?.getAttribute("aria-invalid")).toBe("true");
+    expect(codeInput()).toBeNull();
+    expect(formValues()).toEqual({
+      name: NAME,
+      email: EMAIL,
+      phone: "(555) 214-0198",
+      password: PASSWORD,
+    });
+  });
 
   it.each([
     ["resend_too_soon", { status: 429, code: "resend_too_soon" }, /wait/i],
@@ -325,8 +347,29 @@ describe("code step (B275)", () => {
 
     expect(waiting).toContain("0:24");
     await vi.waitFor(() =>
-      expect(passwordCalls(CODES)).toEqual([{ email: EMAIL }, { email: EMAIL }]),
+      expect(passwordCalls(CODES)).toEqual([
+        { email: EMAIL, password: PASSWORD },
+        { email: EMAIL, password: PASSWORD },
+      ]),
     );
+  });
+
+  it("Given the password is turned down on resend, then the form shows again with the password line", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(Date.parse("2026-12-19T10:00:00Z"));
+    const auth: AuthAnswers = {};
+    await openCreateAccount({ auth });
+    await toCodeStep();
+    await act(async () => {
+      vi.advanceTimersByTime(31000);
+    });
+
+    auth.signUpCode = LEAKED_ANSWER;
+    await press("Resend code");
+
+    await vi.waitFor(() => expect(alertText()).toMatch(/data leak/i));
+    expect(codeInput()).toBeNull();
+    expect(formValues()).toMatchObject({ name: NAME, email: EMAIL, password: PASSWORD });
   });
 
   it('Given fewer than 6 digits, when "Create account" is pressed, then a line asks for the code and no API call is made', async () => {

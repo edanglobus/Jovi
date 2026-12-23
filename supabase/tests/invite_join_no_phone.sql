@@ -5,7 +5,7 @@
 -- is deleted after its invite. Nora signed up by email with no phone at all; Pia has a contact
 -- phone and no verified one; Kai takes a used link; Gil has no identity user; Ray was removed.
 -- The API calls join_invite as jovi_api with the caller's claims, preview_invite with none.
--- preview_invite answers { business_name, invited_name } for a live invite, else null.
+-- preview_invite answers { business_name, invited_name, expires_at } for a live invite, else null.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
@@ -261,12 +261,12 @@ reset role;
 select results_eq(
   $$select answer ->> 'business_name', answer ->> 'invited_name',
            (select array_agg(k order by k) from jsonb_object_keys(answer) k),
-           position('15550380050' in answer::text) = 0 and position('25' in answer::text) = 0
+           position('15550380050' in answer::text) = 0 and position('25' in (answer - 'expires_at')::text) = 0
              and position('Olive' in answer::text) = 0
              and position((select id::text from identity.invites
                             where token_hash = pg_temp.hash('tok-live')) in answer::text) = 0
       from live_preview$$,
-  $$values ('Key Pro', 'Quinn', array['business_name', 'invited_name'], true)$$,
+  $$values ('Key Pro', 'Quinn', array['business_name', 'expires_at', 'invited_name'], true)$$,
   'Given a live invite token, when the preview is asked, then the answer is the business name and the invited name, and no phone, percent, inviter or invite id'
 );
 

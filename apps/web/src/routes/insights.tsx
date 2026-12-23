@@ -1,10 +1,11 @@
 import { createRoute } from "@tanstack/react-router";
-import { InsightsPage, insightsSearch } from "../features/insights";
+import { insightsSearch } from "../features/insights";
+import { lazyPage } from "../lazy-page";
 import { shellRoute } from "./shell";
 
 export const insightsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/insights",
   validateSearch: insightsSearch,
-  component: InsightsPage,
+  component: lazyPage(() => import("./pages/insights"), "InsightsPage"),
 });

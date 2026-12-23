@@ -2,7 +2,19 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as shared from "../index";
-import { apiRoutes, exportCompare, exportJobs, getMonthByArea, myMonthSchema } from "../index";
+import {
+  apiRoutes,
+  exportCompare,
+  exportJobs,
+  getMonthByArea,
+  getOwnerInsights,
+  getOwnMonth,
+  getOwnWeek,
+  getReturningCustomers,
+  listCallAgain,
+  monthSchema,
+  myMonthSchema,
+} from "../index";
 import { buildOpenApi } from "./openapi";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -83,6 +95,38 @@ describe("analytics contract: month by area", () => {
     const badMonth = getMonthByArea.query.safeParse({ businessId: BUSINESS, month: "2026-13" });
 
     expect([badBusiness.success, badMonth.success]).toEqual([false, false]);
+  });
+});
+
+// B458 acceptance, contract side: the owner insights route.
+// Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
+describe("analytics contract: owner insights", () => {
+  it("given the route list, when it is read, then getOwnerInsights is served as GET /v1/insights/owner for analytics.view_all, with 400, 403 and 404", () => {
+    const codes = getOwnerInsights.errors.map((error) => [error.status, error.code]);
+
+    expect(apiRoutes).toContain(getOwnerInsights);
+    expect([getOwnerInsights.method, getOwnerInsights.path, getOwnerInsights.access]).toEqual([
+      "get",
+      "/v1/insights/owner",
+      "analytics.view_all",
+    ]);
+    expect(codes).toEqual([
+      [400, "validation_failed"],
+      [403, "permission_denied"],
+      [404, "not_found"],
+    ]);
+  });
+
+  it("given a wrong businessId, techId or month, when the query is parsed, then it fails", () => {
+    const queries = [
+      { businessId: "nope" },
+      { businessId: BUSINESS, techId: "nope" },
+      { businessId: BUSINESS, month: "2026-13" },
+    ];
+
+    const passed = queries.map((query) => getOwnerInsights.query.safeParse(query).success);
+
+    expect(passed).toEqual([false, false, false]);
   });
 });
 
@@ -191,5 +235,52 @@ describe("analytics contract: instant export limit (B304)", () => {
     expect(tooLarge?.when).toContain("queueJobsExport");
     expect(built).toContain(tooLarge?.when);
     expect(openapi).toContain(`export_too_large: ${tooLarge?.when}`);
+  });
+});
+
+// B464 acceptance, contract side.
+// Spec: agent-os/specs/2026-12-23-0007-returning-customers-api
+describe("analytics contract: customers who come back", () => {
+  it("given the route list, when it is read, then getReturningCustomers and listCallAgain are served", () => {
+    const served = [getReturningCustomers, listCallAgain].map((route) => apiRoutes.includes(route));
+
+    expect(served).toEqual([true, true]);
+  });
+
+  it("given month `0001-03` or `0000-11`, then the month is refused; `0002-01` passes", () => {
+    const passed = ["0000-11", "0001-03", "0002-01"].map((m) => monthSchema.safeParse(m).success);
+
+    expect(passed).toEqual([false, false, true]);
+  });
+});
+
+// B459 acceptance, contract side.
+// Spec: agent-os/specs/2026-12-23-0031-tech-pay-days
+describe("analytics contract: a tech's own pay", () => {
+  it("given the route list, when it is read, then getOwnMonth and getOwnWeek are served to `balance.view_own`", () => {
+    const routes = [getOwnMonth, getOwnWeek];
+
+    const served = routes.map((route) => apiRoutes.includes(route));
+
+    expect(served).toEqual([true, true]);
+    expect(routes.map((route) => [route.method, route.path, route.access])).toEqual([
+      ["get", "/v1/insights/own-month", "balance.view_own"],
+      ["get", "/v1/insights/own-week", "balance.view_own"],
+    ]);
+  });
+
+  it("given a wrong businessId, techId, month or day (February 30, year 0001), when the query is parsed, then it fails", () => {
+    const wrong = [
+      getOwnMonth.query.safeParse({ businessId: "nope" }),
+      getOwnMonth.query.safeParse({ businessId: BUSINESS, techId: "nope" }),
+      getOwnMonth.query.safeParse({ businessId: BUSINESS, month: "2026-13" }),
+      getOwnMonth.query.safeParse({ businessId: BUSINESS, month: "0001-03" }),
+      getOwnWeek.query.safeParse({ businessId: BUSINESS, day: "2026-02-30" }),
+      getOwnWeek.query.safeParse({ businessId: BUSINESS, day: "0001-06-01" }),
+    ];
+
+    const passed = wrong.map((query) => query.success);
+
+    expect(passed).toEqual(Array(wrong.length).fill(false));
   });
 });

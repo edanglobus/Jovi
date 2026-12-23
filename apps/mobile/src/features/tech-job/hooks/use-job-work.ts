@@ -1,13 +1,15 @@
 // The tech's own active job and its one next step (F3). The API keeps the legal order. With no
 // network the move is saved and sent later, and the job shows from its saved copy (F15, B94).
-import { type JobWork, type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
+import { type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { ApiFailure, api, useSignedIn } from "../../auth";
-import { type Read, readSavedJobWork } from "../../my-schedule";
+import { readSavedJobWork } from "../../my-schedule";
 import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
+import { jobWorkReadOptions } from "../job-details";
+import { keepHeld, showMovedJob, workKey, workKeyFor } from "../moved-job";
 import { answerDenied, answerExplainer, type MovePlan, moveBody, planMove } from "../status-point";
 import { afterMove } from "../work";
 import { phoneLocation } from "./phone-location";
@@ -16,14 +18,6 @@ import { sendRound, useCloseOutbox } from "./use-close-outbox";
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
 
-/** The job's reads for every person: invalidate with it. */
-export const workKey = (businessId: string, jobId: string) => ["jobWork", businessId, jobId];
-/** One person's read of the job (a saved copy is theirs only): read and set with it. */
-export const workKeyFor = (userId: string | undefined, businessId: string, jobId: string) => [
-  ...workKey(businessId, jobId),
-  userId,
-];
-
 export function useJobWork(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
   const userId = useSignedIn()?.userId;
@@ -31,12 +25,17 @@ export function useJobWork(businessId: string, jobId: string) {
   const [moved, setMoved] = useState<MoveOrSave | null>(null);
   const [locationView, setLocationView] = useState<LocationView>(null);
   const [reading, setReading] = useState(false);
+  const queryKey = workKeyFor(userId, businessId, jobId);
   const read = useQuery({
-    queryKey: workKeyFor(userId, businessId, jobId),
-    queryFn: userId ? () => readSavedJobWork(userId, businessId, jobId) : skipToken,
-    // The address and phone leave memory as soon as the job screen closes (8.6). While it is
-    // open, a 404 shows "gone" before any held data (../screen-state.ts).
-    gcTime: 0,
+    queryKey,
+    queryFn: userId
+      ? async () => {
+          const answer = await readSavedJobWork(userId, businessId, jobId);
+          return keepHeld(queryClient.getQueryData(queryKey), answer);
+        }
+      : skipToken,
+    // While the page is open, a 404 shows "gone" before any held data (../screen-state.ts).
+    ...jobWorkReadOptions,
   });
 
   const move = useMutation({
@@ -61,9 +60,7 @@ export function useJobWork(businessId: string, jobId: string) {
       setMoved(queue ? await moveOrSave(result, entry, queue.outbox) : step.outcome);
       const { job } = step;
       if (job) {
-        queryClient.setQueryData<Read<JobWork>>(workKeyFor(userId, businessId, jobId), (old) =>
-          old ? { ...old, value: { ...old.value, job } } : old,
-        );
+        await showMovedJob(queryClient, queryKey, job);
       }
       if (step.reread)
         await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });

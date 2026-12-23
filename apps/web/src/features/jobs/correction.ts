@@ -4,7 +4,7 @@
 import { type Cents, type CorrectionPreview, formatMoney, type JobListItem } from "@jovi/shared";
 import { t } from "../../i18n";
 import { changeText, correctionCents } from "../ui";
-import { jobTechName, shortDateTime } from "./jobs";
+import { jobTechName, shortDateTime, techFirstName } from "./jobs";
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { correctionCents, correctionErrorText } from "../ui";
@@ -54,6 +54,45 @@ export function moneyCard(
         value: t("jobs.money.percent", { percent: preview.techPercent }),
       },
       { kind: "techGets", label: techGets(job), value: money(preview.now.techShareCents) },
+    ],
+  };
+}
+
+export interface DoneMoney {
+  /** "Cash, Dani has it" */
+  who: string;
+  amount: string;
+  lines: { key: string; label: string; value: string; look?: "positive" }[];
+}
+
+/** The Money part of a done job (B374): every number as the API sent it, no sums here. */
+export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMoney {
+  const { now, partsCents, paidTo, techPercent } = preview;
+  const name = techFirstName(job) ?? t("jobs.money.theTech");
+  const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
+  const techHasIt = paidTo === "tech";
+  const yours = techHasIt ? now.businessShareCents : now.businessKeepsCents;
+  const techLine = techHasIt ? "jobs.money.keeps" : "jobs.money.youGive";
+  return {
+    who: t(techHasIt ? "jobs.money.techHasIt" : "jobs.money.youHaveIt", { method, name }),
+    amount: money(now.amountCents),
+    lines: [
+      ...(partsCents === 0
+        ? []
+        : [{ key: "parts", label: t("jobs.money.parts"), value: money(partsCents) }]),
+      {
+        key: "share",
+        label: t("jobs.money.share"),
+        value: t("jobs.money.percent", { percent: techPercent }),
+      },
+      { key: "tech", label: t(techLine, { name }), value: money(now.techShareCents) },
+      {
+        key: "you",
+        label: techHasIt ? t("jobs.money.givesYou", { name }) : t("jobs.money.youKeep"),
+        value: money(yours),
+        // Green is money that comes to you: a loss stays dark.
+        ...(yours >= 0 && { look: "positive" as const }),
+      },
     ],
   };
 }

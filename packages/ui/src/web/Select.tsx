@@ -1,0 +1,73 @@
+// Web Select: the Input's look over the browser's own list, so keys, screen readers and a phone's
+// picker work as people know them.
+import { type SelectHTMLAttributes, useId } from "react";
+import { cn } from "./cn";
+import { FieldLine } from "./FieldLine";
+import { Icon } from "./Icon";
+
+export type SelectOption = { value: string; label: string };
+
+export type SelectProps = Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  "children" | "multiple" | "size"
+> & {
+  label: string;
+  options: readonly SelectOption[];
+  /** A short line under the field; an error takes its place. */
+  hint?: string;
+  /** Error text under the field; marks the field invalid and is read out at once. */
+  error?: string | undefined;
+  /** The request field the error is about (`data-error` on its line). */
+  errorPath?: string;
+};
+
+export function Select({
+  label,
+  options,
+  hint,
+  error,
+  errorPath,
+  id,
+  className,
+  ...props
+}: SelectProps) {
+  const ownId = useId();
+  const fieldId = id ?? ownId;
+  const lineId = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
+  return (
+    <div className={cn("flex flex-col gap-1.5 font-sans", className)}>
+      <label htmlFor={fieldId} className="text-label text-text-primary">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={fieldId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={lineId}
+          className={cn(
+            "m-0 box-border h-10 w-full cursor-pointer appearance-none rounded-control border border-solid border-border-strong bg-bg-surface ps-3 pe-9 font-sans text-body-small text-text-primary outline-none",
+            "focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:cursor-default disabled:opacity-50",
+            error && "border-status-danger",
+          )}
+          {...props}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {/* The forward chevron turned down; it mirrors in right-to-left, so it turns the other way. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-fg-icon"
+        >
+          <span className="flex rotate-90 rtl:-rotate-90">
+            <Icon name="chevron-forward" size={16} />
+          </span>
+        </span>
+      </div>
+      <FieldLine id={lineId} {...{ hint, error, errorPath }} />
+    </div>
+  );
+}

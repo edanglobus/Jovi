@@ -1,6 +1,7 @@
 // Runs push sign-up while the tabs are open (mounted once, in the tabs layout, so only signed
 // in): channels and a save at start and each time the app comes back to the front. The token is
-// removed before sign out and forgotten when the session ends. Spec: agent-os/specs/2026-12-22-0900-phone-push-signup
+// removed before sign out; when the session ends it is forgotten and delivery stops.
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0036-push-stops-with-session
 import { registerPushToken, removePushToken, valueOrThrow } from "@jovi/shared";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -20,6 +21,7 @@ export const pushSignUp = createPushSignUp({
   remove: async (token) => {
     valueOrThrow(await api.call(removePushToken, { body: { token } }));
   },
+  isSignedIn: () => sessionStore.state().status === "signed_in",
   timeoutMs: REMOVE_TIMEOUT_MS,
 });
 
@@ -30,7 +32,7 @@ export function usePushSignUp() {
   const userId = useSignedIn()?.userId;
   useEffect(() => {
     if (userId === undefined) return;
-    void pushSignUp.channels().then(pushSignUp.signUp);
+    void pushSignUp.start();
     const onState = AppState.addEventListener("change", (state) => {
       if (state === "active") void pushSignUp.signUp();
     });

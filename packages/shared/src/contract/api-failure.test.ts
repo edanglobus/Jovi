@@ -1,6 +1,6 @@
 // The shared door's api failure, used by web pages and plain .ts queries (B279).
 import { describe, expect, it } from "vitest";
-import { ApiFailure, codeOf, valueOrThrow } from "../index";
+import { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "../index";
 
 describe("shared api failure", () => {
   it("Given an ok result, when valueOrThrow reads it, then its value comes back", () => {
@@ -35,5 +35,13 @@ describe("shared api failure", () => {
 
     expect(code).toBe("forbidden");
     expect(otherCode).toBeNull();
+  });
+
+  it("Given a code, when isGoneCode reads it, then only not_found, permission_denied and no_business are gone", () => {
+    const codes = ["not_found", "permission_denied", "no_business", "internal_error", null];
+
+    const gone = codes.map(isGoneCode);
+
+    expect(gone).toEqual([true, true, true, false, false]);
   });
 });

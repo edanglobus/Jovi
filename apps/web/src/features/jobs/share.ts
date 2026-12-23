@@ -20,13 +20,11 @@ export interface PriceRange {
 }
 
 /**
- * The Price row: the quote "$180" (whole dollars when no cents), else the job type's range
- * "$180 to $420" when both ends are set (B310), else null: no Price row. Missing means none.
+ * The price of an open job: the quote "$150.00" as in its table row (B374), else the job type's
+ * range "$180 to $420" when both ends are set (B310), else null: no price. Missing means none.
  */
 export function priceText(quotedPriceCents: number | null, range: PriceRange = {}): string | null {
-  if (quotedPriceCents !== null) {
-    return formatMoney(quotedPriceCents as Cents, "en-US", "USD", { trimZeroCents: true });
-  }
+  if (quotedPriceCents !== null) return formatMoney(quotedPriceCents as Cents);
   const { priceMinCents: min, priceMaxCents: max } = range;
   return min == null || max == null ? null : priceRangeText(min, max);
 }

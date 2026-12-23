@@ -59,9 +59,9 @@ export function TechDrawer({
 }) {
   if (!tech || timeZone === null) return null;
   const name = personName(tech.techName);
-  const confirming = settle.confirming === tech.techId;
+  const words = settle.confirming?.techId === tech.techId ? settle.confirming.words : null;
   const note = settle.note?.techId === tech.techId ? settle.note.text : null;
-  const showClose = canSettle && tech.balanceCents !== 0 && !confirming;
+  const showClose = canSettle && tech.balanceCents !== 0 && !words;
   return (
     <Drawer
       open
@@ -69,7 +69,7 @@ export function TechDrawer({
       onClose={onClose}
       footer={
         showClose ? (
-          <Button onPress={() => settle.open(tech.techId)}>{t("money.closeWeek")}</Button>
+          <Button onPress={() => settle.open(tech)}>{t("money.closeWeek")}</Button>
         ) : undefined
       }
     >
@@ -87,8 +87,8 @@ export function TechDrawer({
             {note}
           </p>
         ) : null}
-        {confirming && canSettle ? (
-          <SettleConfirm tech={tech} settle={settle} canSend={canSend} />
+        {words && canSettle ? (
+          <SettleConfirm words={words} settle={settle} canSend={canSend} />
         ) : null}
         <Lines lines={lines} timeZone={timeZone} />
       </div>

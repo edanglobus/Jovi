@@ -38,6 +38,8 @@ export interface PushDevice extends PhonePermission {
    * one.
    */
   token(): Promise<string>;
+  /** This install gets no remote push until token() is read again. */
+  stopDelivery(): Promise<void>;
   /** The buttons every push of this category shows, in this order. */
   setButtons(category: string, buttons: readonly PushButton[]): Promise<void>;
   /**
@@ -60,6 +62,7 @@ export const unavailablePushDevice: PushDevice = {
   token: async () => {
     throw new Error("no push module in this build");
   },
+  stopDelivery: async () => undefined,
   setButtons: async () => undefined,
   onResponse: () => () => undefined,
   clearResponse: async () => undefined,

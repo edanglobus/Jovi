@@ -38,6 +38,11 @@ const NAMES = [
   "more",
   "briefcase",
   "menu",
+  "message",
+  "phone",
+  "map",
+  "arrow-up-right",
+  "camera",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */

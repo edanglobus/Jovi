@@ -9,7 +9,7 @@
 // "Send invite", "Skip, I work alone", "Copy link" (then "Copied") and "Done" are buttons; the join
 // link shows as text or as a read-only input's value; page lines are role="alert".
 import { readdirSync, readFileSync } from "node:fs";
-import { inviteLink, type PhoneE164 } from "@jovi/shared";
+import type { PhoneE164 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
@@ -33,7 +33,7 @@ const LOGIN_PHONE = "+15552140198" as PhoneE164;
 const API_URL = "https://api.example.com";
 const PATH = "/setup/invite";
 const TOKEN = "k7Qx9-setup-invite-token";
-const LINK = inviteLink(TOKEN);
+const LINK = `https://app.example.com/join#t=${TOKEN}`;
 const INVITE_ID = "0193b6a0-7c00-7000-8000-0000000002e5";
 const FAILED = "The invite didn't go out. Try again.";
 const ALREADY = "This phone is already on your team";
@@ -62,11 +62,14 @@ function stubInvites(
         id: INVITE_ID,
         businessId: body.businessId,
         phone: "+13475550112",
+        email: null,
+        channel: null,
         name: body.name,
         techPercent: body.techPercent ?? 40,
         expiresAt: "2026-12-26T18:00:00.000Z",
       },
       token: TOKEN,
+      link: LINK,
     });
   };
   fetch.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {

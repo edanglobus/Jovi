@@ -1,0 +1,108 @@
+// What just happened, on top of the job panel's parts (B374): a cancel (B227), a tech share that
+// came too late (B296), why a tech gave the job back (B198), who was asked (B255) and failed sends.
+import type { JobDetail } from "@jovi/shared";
+import { DrawerSection } from "@jovi/ui/web";
+import { t } from "../../../i18n";
+import { type Action, Banner, type BannerType } from "../../ui";
+import type { CancelView } from "../hooks/use-cancel";
+import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { CloseNotice } from "../hooks/use-close-job";
+import type { ShareView } from "../hooks/use-job-share";
+import type { ResendView } from "../hooks/use-resend";
+import type { SendFreeView } from "../hooks/use-send-free";
+import { givenBackText, offerBanner } from "../offers";
+
+type Shown = { key: string; type: BannerType; title: string; body: string; action?: Action };
+
+const tryAgain = (onRetry: (() => void) | undefined): Pick<Shown, "action"> =>
+  onRetry ? { action: { label: t("calendar.assign.tryAgain"), onPress: onRetry } } : {};
+
+/** A failed assign or send, with Try again only when no answer came. */
+function failures(
+  choose: ChooseTechView | undefined,
+  sendFree: SendFreeView | undefined,
+): (Shown | null)[] {
+  const assign = choose?.failure;
+  const send = sendFree?.failure;
+  return [
+    assign
+      ? {
+          key: "assign",
+          type: "error",
+          title: t("calendar.assign.failed"),
+          body: assign.reason,
+          ...tryAgain(assign.onRetry),
+        }
+      : null,
+    send
+      ? { key: "send", type: "error", title: send.message, body: "", ...tryAgain(send.onRetry) }
+      : null,
+  ];
+}
+
+export function PanelBanners({
+  job,
+  cancel,
+  closeNotice,
+  share,
+  choose,
+  sendFree,
+  resend,
+  timeZone,
+  now,
+}: {
+  job: JobDetail;
+  cancel: CancelView | undefined;
+  /** "Job closed", or an older try that failed (B321). */
+  closeNotice: CloseNotice | null | undefined;
+  share: ShareView | undefined;
+  choose: ChooseTechView | undefined;
+  sendFree: SendFreeView | undefined;
+  resend: ResendView | undefined;
+  timeZone: string;
+  now: Date;
+}) {
+  const canceled = cancel?.banner;
+  const given = givenBackText(job.givenBack, timeZone, now);
+  const offer = offerBanner(job, now, false);
+  const failed = resend?.outcome?.message;
+  const all: (Shown | null)[] = [
+    canceled
+      ? {
+          key: "cancel",
+          type: canceled.done ? "success" : "warning",
+          title: canceled.text,
+          body: "",
+        }
+      : null,
+    closeNotice
+      ? {
+          key: "close",
+          type: closeNotice.done ? "success" : "error",
+          title: closeNotice.title,
+          body: closeNotice.body,
+        }
+      : null,
+    share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,
+    ...failures(choose, sendFree),
+    given ? { key: "given", type: "info", ...given } : null,
+    offer
+      ? {
+          key: "offer",
+          type: failed ? "warning" : "info",
+          title: offer.title,
+          body: failed ?? offer.body,
+        }
+      : null,
+  ];
+  const shown = all.filter((one) => one !== null);
+  if (shown.length === 0) return null;
+  return (
+    // Each banner brings its own space under it.
+    <DrawerSection style={{ paddingBlockEnd: "var(--space-xs)" }}>
+      {shown.map(({ key, ...banner }) => (
+        <Banner key={key} {...banner} />
+      ))}
+    </DrawerSection>
+  );
+}

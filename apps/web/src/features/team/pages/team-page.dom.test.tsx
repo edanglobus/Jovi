@@ -24,7 +24,7 @@ const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const TECH_FIRST = "0193b6a0-7c00-7000-8000-000000000001";
 const OWNER = ["team.manage", "business.manage", "job.view_all"] as const;
 const TOKEN = "k7Qx9-invite-token";
-const LINK = `jovi://join#t=${TOKEN}`;
+const LINK = `https://app.example.com/join#t=${TOKEN}`;
 
 type Input = {
   query?: { businessId: string };
@@ -88,6 +88,8 @@ const invite = (parts: Partial<PendingInvite> = {}): PendingInvite => ({
   id: id(),
   name: "Rosa Lima",
   phone: "+19295550144",
+  email: null,
+  channel: null,
   techPercent: 35,
   // Midday UTC: Dec 15 in every US time zone.
   sentAt: "2026-12-15T18:00:00.000Z",
@@ -130,6 +132,7 @@ const world = {
         expiresAt: "2026-12-22T18:00:00.000Z",
       },
       token: TOKEN,
+      link: LINK,
     },
   }),
 };
@@ -257,6 +260,7 @@ beforeEach(() => {
         expiresAt: "2026-12-22T18:00:00.000Z",
       },
       token: TOKEN,
+      link: LINK,
     },
   });
   clipboard.writeText.mockClear();
@@ -464,7 +468,7 @@ describe("team page invite", () => {
     expect(field("Phone number").getAttribute("aria-invalid")).toBe("true");
   });
 
-  it('Given the invite answers 201 with a token, when it lands, then the dialog shows the join link `inviteLink(token)`, "Copy link", and says to send it to Carlos by text or chat, that it works for 7 days and only for that phone; the invites are asked again', async () => {
+  it('Given the invite answers 201 with a token, when it lands, then the dialog shows the join link of the answer, "Copy link", and says to send it to Carlos by text or chat, that it works for 7 days and only for that phone; the invites are asked again', async () => {
     await open();
     await fill();
     const invitesBefore = callsOf("listInvites").length;

@@ -9,9 +9,10 @@ import { getStartedStepKeys, PRODUCT_NAME } from "@jovi/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
+import { loadNewJob } from "../new-job";
 import { AppShell } from "../shell";
 import { DashboardPage } from ".";
 
@@ -217,7 +218,7 @@ const control = (scope: Element | null | undefined, name: string) =>
   controls(scope).find((one) => nameOf(one) === name || words(one) === name);
 /** Where the step's one link goes. */
 const hrefOf = (title: string) => controls(step(title)).map((one) => one.getAttribute("href"));
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const hide = () => control(card(), "Hide");
 
 const callsOf = (route: string) =>
@@ -252,6 +253,9 @@ async function setVisible(next: boolean) {
   });
   await settle();
 }
+
+// The New job form is a file of its own; the shell has it by the time a person presses.
+beforeAll(loadNewJob);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -394,12 +398,12 @@ describe("get started card", () => {
 });
 
 describe("get started: each step opens its screen", () => {
-  it("Given the web, when job types or invite is pressed, then `/setup/job-types` or `/setup/invite` opens with this business's id", async () => {
+  it("Given Get started's first step, then it opens `/settings/job-types`, not setup; invite opens `/setup/invite` with this business's id", async () => {
     world.started = () => ok(checklist([]));
 
     await open();
 
-    expect(hrefOf("Job types and split")).toEqual([`/setup/job-types?businessId=${A}`]);
+    expect(hrefOf("Job types and split")).toEqual(["/settings/job-types"]);
     expect(hrefOf("Invite a tech")).toEqual([`/setup/invite?businessId=${A}`]);
   });
 
@@ -419,6 +423,16 @@ describe("get started: each step opens its screen", () => {
       expect(words(drawer()?.querySelector("h2"))).toBe("New job");
     },
   );
+
+  it("Given Settings would show another business than the card's, then the step has no button", async () => {
+    world.started = () => ok(checklist([]));
+
+    await open({ [EARLIER]: ["business.manage"], [A]: OWNER });
+
+    expect(callsOf("getGetStarted")[0]?.query?.businessId).toBe(A);
+    expect(step("Job types and split")).toBeDefined();
+    expect(controls(step("Job types and split"))).toEqual([]);
+  });
 
   it("Given the web, when close a job or settle up is pressed, then `/jobs` or `/money` opens", async () => {
     await open();

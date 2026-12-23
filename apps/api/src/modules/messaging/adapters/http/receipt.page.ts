@@ -12,8 +12,8 @@ import {
   showReceipt,
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
+import { escapeHtml } from "../../../../platform/html";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
-import { escapeHtml } from "../../application/html";
 import type { ReceiptPage } from "../../application/receipt";
 
 export interface ReceiptPageDeps {

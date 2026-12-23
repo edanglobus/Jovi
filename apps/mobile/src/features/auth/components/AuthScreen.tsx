@@ -1,9 +1,9 @@
-import { FormPage, Logo } from "@jovi/ui";
+import { FormPage } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { appMark } from "./pictures";
+import { AppLogo } from "../../brand";
 
 /** Frame of the login screens (B450, design/v4/login): back, the logo, the title, then the form. */
 export function AuthScreen(props: {
@@ -18,7 +18,7 @@ export function AuthScreen(props: {
   return (
     <FormPage
       {...props}
-      logo={<Logo label={t("app.name")} mark={appMark} />}
+      logo={<AppLogo />}
       onBack={() => router.back()}
       backLabel={t("common.back")}
       insets={insets}

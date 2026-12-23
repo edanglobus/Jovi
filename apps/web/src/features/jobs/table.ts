@@ -92,8 +92,10 @@ export const totalsStrip = ({ totals }: JobsTablePage): DataTableTotals => ({
 });
 
 /** "Showing 8 of 128 jobs" */
-export const shownText = (page: JobsTablePage): string =>
-  t("jobs.shown", { shown: page.totals.jobs, count: page.allJobs });
+export const shownText = (page: JobsTablePage): string | undefined =>
+  page.totals.jobs === page.allJobs
+    ? undefined
+    : t("jobs.shown", { shown: page.totals.jobs, count: page.allJobs });
 
 /** "8 of 8 jobs from the last 7 days" */
 export const heldText = (page: JobsTablePage, date: DateFilter | null): string =>
@@ -173,6 +175,14 @@ const STATUS_LOOK: Record<JobStatus, { word: TextKey; tone: BadgeTone }> = {
   done: { word: "status.done", tone: "success" },
   canceled: { word: "status.canceled", tone: "error" },
 };
+
+/** The status in the panel's head: the row's, but an offered job says so (B374). */
+export const headStatus = (
+  job: Pick<JobsTableRow, "status">,
+): { words: string; tone: BadgeTone } => ({
+  words: t(job.status === "offered" ? "status.offered" : STATUS_LOOK[job.status].word),
+  tone: STATUS_LOOK[job.status].tone,
+});
 
 export function statusText(job: JobsTableRow): { words: string; tone: BadgeTone } {
   const { word, tone } = STATUS_LOOK[job.status];

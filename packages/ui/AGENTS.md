@@ -39,6 +39,9 @@ layout only, no `className` (`src/native-props.ts`).
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330) |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`        |
 
+`DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
+`Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
+
 Form pages (B450, `design/v4/login/phone-*.png`):
 
 | Name            | Props                                                                                              |
@@ -48,8 +51,8 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                               |
 | `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
 | `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
-| `FormNote`      | `tone?` error, `children` (a string)                                                               |
-| `Logo`          | `label`, `mark` (picture)                                                                          |
+| `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                       |
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
@@ -81,15 +84,15 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 Same names on the phone (B350, above). Each takes its native element's props too, plus
 `className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
 
-| Name        | Props                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                            |
-| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                  |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `end?`                      |
-| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`            |
-| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                        |
-| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?` |
-| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                          |
+| Name        | Props                                                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                                                                                           |
+| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
+| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
+| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                                                                                       |
+| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
+| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
 - `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
   (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
@@ -105,6 +108,11 @@ Same names on the phone (B350, above). Each takes its native element's props too
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
 
+- `Select` (B380): `label`, `options` `{value, label}[]`, `hint?`, `error?`, native `select` props; the Input's look
+- `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is
+  pressed again, `error?`, `disabled?`) and `more?` `{label, onMore}`, a last chip that brings the rest
+- `errorPath` on a field puts the request's field name on its error line (`data-error`)
+
 ## Web form page (B449, `design/v4/login`)
 
 | Name            | Props                                                                                               |
@@ -113,9 +121,11 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                        |
 | `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                             |
 | `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                  |
-| `TextLink`      | `href` (a link) or `onClick` (a button), `align?`                                                   |
+| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                  |
 | `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
 
+- `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
+  `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `Input`'s `labelEnd` comes after the field in the page, so Tab goes from the name to the password
 
 ## Web composites (B343, design v4 Jobs 303:1709)
@@ -124,15 +134,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                               |
-| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                |
-| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                             |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                               |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                            |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                 |
+| Name            | Props                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                                                                      |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
+| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                   |
+| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                                                                           |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                                               |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                                                                    |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
@@ -143,7 +153,7 @@ string, `packages/ui` never calls `t()`.
   (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
   `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
   pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`
-- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?}` opens on a click anywhere but a
+- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?, beside?}` opens on a click anywhere but a
   control, and gives each row one real button (seen only as a focus ring). `rowAction`
   `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}`, `{label, name, href}` (a
   real link, `tel:` too) or `null`. A click on a row puts the focus on its open button first, so a
@@ -153,13 +163,30 @@ string, `packages/ui` never calls `t()`.
 - Under 900 px of window (not of card) `card(row)` `{start, end?, note?, status?}` replaces the
   table and `totals.short` replaces `totals.items`. No `card`, or `selection`: the table stays.
   A story tagged `small-screen` is screenshotted at 390 px
+- With a row open (`openId`) in a looking `Drawer` (`beside: true`, from 1200 px), a column shows only in a table as wide
+  as its `besideNeeds` (`medium` 560 px, `wide` 860 px), the row action only from 860 px: no side scroll
 - Table files: `use-data-table.ts` (TanStack), `DataTableGrid` (table), `DataTableCards`,
   `DataTableParts` (shared by both), `data-table-types.ts`
 - Memoize `rows` or `groups` (`useMemo`): a new array each render rebuilds every row. A later `pageSize`
   applies at once (only the page index is state)
+- `Drawer` is the one side panel (B374, design/v4/side-panel), 560 px, the whole screen under 600 px.
+  `modal` (typing) is always dimmed and only its buttons and Escape close it. `modal={false}` (looking)
+  sits beside the page from 1200 px: a region with no focus trap, and the page keeps room with
+  `className={DRAWER_ROOM}`. `subject` is what it shows (a job's id): a new one takes the focus in. `startAt` / `returnTo` give another element for the focus on opening / closing (B475).
+  Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
+  to what replaced it
+- A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
+  `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto` (all in `DrawerParts.tsx`): the app can't
+  style with classes, so a new look goes there
+- A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
+  over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`
+  (people: a list, or one to pick with `onPick`), all in `DrawerForm.tsx` (B380)
+- Every open Base UI dialog hears Escape. `Drawer` ignores one pressed inside another modal
+- `use-media.ts` `useMedia(query)` for what classes alone can't do (another role, a menu)
+- A `Menu` item gives the focus back to the button before its action, so a dialog it opens keeps it
 - Dialog's card is `max-h-full overflow-y-auto`: on short or zoomed windows it scrolls and the
   footer buttons stay reachable. `useToast().show` is the same function every render
-- Base UI's Dialog popup sets no `aria-modal`; Dialog and Drawer add `aria-modal="true"`
+- Base UI's Dialog popup sets no `aria-modal`; Dialog and a dimmed Drawer add `aria-modal="true"`
 - Focus trap, Escape, focus back and menu arrows are checked in `visual/keys.spec.ts`
 
 ## Web shell pieces (B344, design v4 303:1709)
@@ -167,21 +194,43 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                          |
-| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                             |
-| `StatStrip`   | `items` `{label, value, line?}[]`: numbers in one card (B346)                                                                                                      |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                         |
-| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330) |
-| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                              |
-| `GroupCard`   | `title`, `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                           |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column) (B346)                     |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                  |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                            |
-| `Logo`        | `label` ("Servlex", read once), `collapsed?` (square only, the word stays for screen readers)                                                                      |
-| `PageHeader`  | `title` (`<h1>` heading-1), `subtitle?`, `actions?` (row at the end); 32 px under it                                                                               |
+| Name          | Props                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                     |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                        |
+| `StatStrip`   | `items` `{label, value, line?, bars?}[]`: numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460)                          |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                    |
+| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)            |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                         |
+| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                  |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad (B346)     |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                             |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                       |
+| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                    |
+| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it |
 
+- A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
+  `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways
+- `Textarea` (B334): `label`, `hint?`, `error?`, `textarea` props; the Input's look and rules
+- `LineItems` (B334, estimates; invoices next): `label`, `labels` `{item, quantity, price, total}`, `rows`
+  `{id, item, quantity, price, total, remove?}[]` (a cell is text or an `Input`), `add?`, `totals`
+  `{label, value, strong?}[]`, `note?`. Under 560 px of card a line folds into a block
+- Charts (B440, B460): `ChartCard` `title`, `topic?` (small line above, then the title is bigger),
+  `line?`, `action?`, `tint?` (the page's one blue card), `note?`, `noteAction?`, `children` (its
+  `ChartCardHead` is also a `DataTable`'s `header`). `size` is always 0 to 1, `render` is the
+  router's link, `name` hides the words in a link, so `ChartLink` reads the value too
+  (`aria-describedby`)
+  - `BarList` `rows` `{id, label, line?, lineWords?, value, size?, href?, name?}[]`,
+    `top?` (the row in full blue; else none), `lineBelow?`
+  - `ColumnChart` `columns` `{id, label, title, top, parts, tip?, href?, name?}[]`, `scale` (stacked from `parts`; a plain
+    column with a `tip` is a Tab stop); `ChartLegend` `items` `{label, tone}[]`
+  - `RunningChart` (in a tinted card) `days`, `lines` `{id, label, look, points}[]`, `marks?`,
+    `dayLabel?`; `HeatGrid` `columns`, `rows`, with `HeatLegend`; `SplitBar` `parts`;
+    `RankTable` `columns`, `rows` (cells can be `marked`: the best one; nothing in a cell may be
+    `relative`, or it takes the row link's clicks)
+  - `PeriodPicker` `label`, `value`, `items`, `back`, `forward`: a `Menu` between two arrows
+  - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
+    techs' pay striped, parts gray. Only charts use them; a meaning is never by color alone
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
   the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off
@@ -206,7 +255,8 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - `pnpm storybook` to look at it; `pnpm build-storybook && pnpm test:visual` screenshots every
   story and compares it to `visual/__screenshots__` (CI job `visual`). Change a baseline only for
   an intended visual change: `pnpm test:visual --update-snapshots`, and say so in the PR. A new
-  baseline made locally can fail CI on text anti-aliasing: take `*-actual.png` from the failed
+  baseline made locally can fail CI on text anti-aliasing (run it with the Chromium of this Playwright version:
+  `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw pnpm exec playwright install chromium-headless-shell`), else take `*-actual.png` from the failed
   run's `visual-report` artifact (`gh api .../actions/artifacts/<id>/zip`) as the baseline
 - One component per file, exported through `src/index.ts`
 - Standards: `@agent-os/standards/mobile/components.md`, `@agent-os/standards/mobile/ui-and-design.md`

@@ -42,5 +42,7 @@
   other), table `identity.user_logins` or
   `identity.users`, row the person, before and after null. Written by the identity definer that
   saves the change (`identity.audit_login_change`), never through a client
+- `jobs.tech_adds` (B435, what a tech typed on a job they added) has the audit trigger but
+  `undone_at` instead of `deleted_at`: an undone add keeps its row, its personal values wiped
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

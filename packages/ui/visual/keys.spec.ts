@@ -81,6 +81,70 @@ test("web-drawer keys: Escape closes, Tab stays inside, focus returns to the tri
   await expect(trigger).toBeFocused();
 });
 
+// B374 (agent-os/specs/2026-12-23-0011-web-side-panel-job). Stories: "Beside" and "Dimmed" each
+// have a button "Open job #1042" that opens the panel "Kevin Brooks" (`modal` false and true) and a
+// second button on the page, "Another job", after it.
+async function openPanel(page: Page, story: "beside" | "dimmed", width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  await open(page, `web-drawer--${story}`);
+  const trigger = page.getByRole("button", { name: "Open job #1042" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const panel = page
+    .getByRole("dialog", { name: "Kevin Brooks" })
+    .or(page.getByRole("region", { name: "Kevin Brooks" }));
+  await expect(panel).toBeVisible();
+  return { trigger, panel };
+}
+
+test("web-drawer size: Given a page under 600 px, then the panel fills the screen and nothing scrolls sideways", async ({
+  page,
+}) => {
+  for (const width of [599, 390]) {
+    const { panel } = await openPanel(page, "beside", width);
+
+    // It slides in first.
+    await expect.poll(async () => (await panel.boundingBox())?.x).toBe(0);
+    const box = await panel.boundingBox();
+    const sideways = await page.evaluate(() => {
+      const all = [document.documentElement, ...document.querySelectorAll("[aria-labelledby] *")];
+      return all.filter((one) => one.scrollWidth > one.clientWidth && one.clientWidth > 0).length;
+    });
+
+    expect(box).toEqual({ x: 0, y: 0, width, height: 800 });
+    expect(sideways).toBe(0);
+  }
+});
+
+test("web-drawer keys: Given a keyboard, then Escape closes the panel and focus goes back to what opened it; Tab stays inside a dimmed panel and can leave one beside the page", async ({
+  page,
+}) => {
+  const leaves = [];
+  for (const [story, width] of [
+    ["dimmed", 1440],
+    ["beside", 1199],
+    ["beside", 1440],
+  ] as const) {
+    const { trigger, panel } = await openPanel(page, story, width);
+    await expect(panel.locator(":focus").or(panel.and(page.locator(":focus")))).toHaveCount(1);
+
+    let left = false;
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press("Tab");
+      left ||= (await panel.locator(":focus").count()) === 0;
+    }
+    leaves.push(left);
+    // From inside again, as Escape belongs to the panel.
+    await panel.getByRole("button", { name: "Close" }).focus();
+    await page.keyboard.press("Escape");
+
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+
+  expect(leaves).toEqual([false, false, true]);
+});
+
 test("web-navsheet keys: Escape closes, Tab stays inside, focus returns to the trigger", async ({
   page,
 }) => {
@@ -117,6 +181,27 @@ test("web-menu keys: Enter opens on the first item, arrows move, Escape closes a
 
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Open job" })).toBeFocused();
+});
+
+test("web-ranktable click: a press on any number of a linked row opens it", async ({ page }) => {
+  await open(page, "web-ranktable--wide-and-narrow");
+  const row = page.getByRole("row").filter({ hasText: "$7,135 charged" }).first();
+  for (const number of ["32", "$223", "$4,047"]) {
+    await page.evaluate(() => window.location.replace("#none"));
+    // A real press at that spot: whatever is on top gets it.
+    const box = await row.getByText(number, { exact: true }).boundingBox();
+    if (!box) throw new Error(`no ${number}`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(/#dani$/);
+  }
+});
+
+test("web-columnchart keys: Tab reaches a plain column and shows its numbers", async ({ page }) => {
+  await open(page, "web-columnchart--stacked");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("group", { name: /^Jul: Charged/ }).first()).toBeFocused();
+  await expect(page.locator(":focus + div")).toBeVisible();
+  await expect(page.locator(":focus + div")).toContainText("Charged");
 });
 
 // Web/Button "Variants" draws each variant in sm, md and xl, so its "Default" buttons come in
@@ -257,3 +342,33 @@ for (const story of ["web-datatable--groups", "web-datatable--groups-small-scree
     await expect(openButton).toHaveAttribute("aria-current", "true");
   });
 }
+
+// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short, line (k). The story is the drawer with the
+// new job form's controls.
+test("web-drawer new job: Given a page under 600 px, then the panel fills the screen, nothing scrolls sideways and the main button stays in view", async ({
+  page,
+}) => {
+  for (const width of [599, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await open(page, "web-drawer--new-job");
+    const panel = page.getByRole("dialog", { name: "New job" });
+    await expect(panel).toBeVisible();
+
+    await expect.poll(async () => (await panel.boundingBox())?.width).toBe(width);
+    expect((await panel.boundingBox())?.x).toBe(0);
+    expect(
+      await panel.evaluate(
+        (node) =>
+          [node, ...node.querySelectorAll("*")].filter(
+            (one) =>
+              ["auto", "scroll"].includes(getComputedStyle(one).overflowX) &&
+              one.scrollWidth > one.clientWidth,
+          ).length,
+      ),
+    ).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await expect(panel.getByRole("button", { name: "Send to 2 free techs" })).toBeInViewport();
+  }
+});

@@ -5,8 +5,10 @@ Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New l
 
 - **App icon** (`app-icon.svg`, `app-icon-1024.png`): a white S on the brand blue gradient. The S is
   a road and the dot is the job at its end. Never add text or a transparent background (App Store rule)
-- **Name**: Inter Semi Bold beside the icon, written "Servlex", drawn by `Logo` in `@jovi/ui`. The
-  sidebar shows a blue square with the name's first letter, taken from the name
+- **Name**: Inter Semi Bold beside the icon, written "Servlex", drawn by `Logo` in `@jovi/ui`
+- **In the apps**: always `AppLogo` from `features/brand` (web and phone have their own), with
+  `collapsed` for the icon alone. Never a letter in a square, never a second copy of the picture.
+  The phone's start screen is `splash-icon.png`; Expo Go shows its own icon, only a real build shows ours
 
 ## Change the name or the icon
 

@@ -3,17 +3,20 @@
 // design/web/04-new-job (address list). The shell with its New job button and the drawer with
 // its hooks, in happy-dom. No network: getApi is a fake that answers by route id.
 // Assumed markup: the sidebar's `<button>` "New job"; the drawer is the shared Drawer
-// (`role="dialog"`); each card is a `<section>` with an `<h3>`; each field's wrapper carries
+// (`role="dialog"` on `document.body`); each field's wrapper carries
 // `data-field` in screen order; inputs carry `name` (customerName, phone, customerEmail,
-// address, jobTypeId (a `<select>`), price, scheduledAt, customFields.<key>); Who gets it is
-// `<input type="radio" name="who">`; When is `<button aria-pressed>` chips; a field's problem
+// address, price, day, time, customFields.<key>); job types, When, Who gets it and lead sources are
+// `role="radio"`; price, length, apt, email, notes, source and urgent need the open part (B380);
+// a field's problem
 // is `[data-error="<path>"]`; a suggestion is a `<button data-place="<placeId>">`.
 import { type CustomerLookup, isUuidV7, type JobType } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { board } from "../../../test/board.fake";
 import { AppShell } from "../shell";
+import { loadNewJob } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,6 +24,16 @@ const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const AC = "0193b6a0-7c00-7000-8000-0000000000e1";
 const DRAIN = "0193b6a0-7c00-7000-8000-0000000000e2";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
+const freeTech = (id: string, name: string) => ({
+  id,
+  name,
+  phone: null,
+  available: true,
+  now: null,
+  freeUntil: null,
+});
 
 type Result =
   | { ok: true; value: unknown }
@@ -116,6 +129,12 @@ function answer(route: string, _input: unknown): Result | Promise<Result> {
   if (route === "createJob") return world.create();
   if (route === "sendOffers") return world.offers();
   if (route === "getBusinessSplit") return world.split();
+  if (route === "getBoard") {
+    return {
+      ok: true,
+      value: board({ techs: [freeTech(DANI, "Dani Reyes"), freeTech(MIKE, "Mike Tan")] }),
+    };
+  }
   if (route === "getCalendar") {
     return {
       ok: true,
@@ -155,7 +174,7 @@ function render(businesses: Record<string, readonly string[]> = OWNER) {
 
 const clean = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const buttonIn = (scope: Element | null, name: string) =>
   [...(scope?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
     (one) => clean(one) === name || one.getAttribute("aria-label") === name,
@@ -173,10 +192,22 @@ async function press(target: HTMLElement | undefined | null) {
   await settle();
 }
 
+/** Opens "Price, notes and source" when it is closed. */
+async function openMore() {
+  const link =
+    buttonIn(drawer(), "Add price, notes or source") ??
+    buttonIn(drawer(), "Show price, notes and source");
+  if (link) await press(link);
+}
+
+const IN_OPEN_PART = ["price", "aptNote", "customerEmail", "notes", "durationMinutes"];
+
 async function type(name: string, value: string) {
+  if (IN_OPEN_PART.includes(name) && !input(name)) await openMore();
   const field = input(name);
   if (!field) throw new Error(`no field ${name}`);
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  const proto = Object.getPrototypeOf(field);
+  const setValue = Object.getOwnPropertyDescriptor(proto, "value")?.set;
   act(() => {
     setValue?.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -184,22 +215,37 @@ async function type(name: string, value: string) {
   await settle();
 }
 
-/** Picks an option of a `<select>` by its value. */
-async function choose(name: string, value: string) {
-  const field = input(name);
-  if (!(field instanceof HTMLSelectElement)) throw new Error(`no list ${name}`);
-  act(() => {
-    field.value = value;
-    field.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await settle();
+const chipsIn = (field: string) => [
+  ...(drawer()?.querySelectorAll<HTMLElement>(`[data-field="${field}"] [role="radio"]`) ?? []),
+];
+const nameOfChip = (one: HTMLElement) => clean(one.closest("label") ?? one);
+const chipIn = (field: string, label: string) =>
+  chipsIn(field).find((one) => nameOfChip(one) === label);
+const isPicked = (one: HTMLElement | undefined) => one?.getAttribute("aria-checked") === "true";
+
+const TYPE_NAMES: Record<string, string> = {
+  [AC]: "AC service call",
+  [DRAIN]: "Drain cleaning",
+  "0193b6a0-7c00-7000-8000-0000000000e4": "Water heater repair",
+  "0193b6a0-7c00-7000-8000-0000000000e5": "Riser",
+};
+
+/** Presses a job type's chip. */
+async function choose(field: "jobTypeId", id: string) {
+  await press(chipIn(field, TYPE_NAMES[id] ?? ""));
 }
 
-const radio = (value: string) =>
-  drawer()?.querySelector<HTMLInputElement>(`input[type="radio"][name="who"][value="${value}"]`) ??
-  null;
-const optionNames = () =>
-  [...(input("jobTypeId")?.querySelectorAll("option") ?? [])].map((one) => clean(one));
+const who = (label: string) => chipIn("who", label);
+const optionNames = () => chipsIn("jobTypeId").map(nameOfChip);
+const MAIN = /^(Send to (\d+ )?free techs?|Create job|Create anyway)$/;
+const mainButton = () =>
+  [...(drawer()?.querySelectorAll("button") ?? [])].find((one) => MAIN.test(clean(one)));
+
+async function pickDay(day: string, time: string) {
+  await press(chipIn("when", "Pick a day"));
+  await type("day", day);
+  await type("time", time);
+}
 
 async function openDrawer(businesses?: Record<string, readonly string[]>) {
   render(businesses);
@@ -213,6 +259,9 @@ async function fillJob() {
   await choose("jobTypeId", AC);
   await type("customFields.unit", "Honda Civic 2019");
 }
+
+// The form is a file of its own; the shell has asked for it by the time a person presses.
+beforeAll(loadNewJob);
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: false });
@@ -248,47 +297,19 @@ describe("Opening", () => {
     expect(buttonIn(host, "New job")).toBeUndefined();
   });
 
-  it("Given the New job button, when it is pressed, then the drawer opens with the Customer, Job and Who gets it cards, then Cancel and Create job", async () => {
+  it("Given the New job button, when it is pressed, then the drawer opens with the rows, then Cancel and the main button", async () => {
     await openDrawer();
 
     const fields = [...(drawer()?.querySelectorAll("[data-field]") ?? [])].map((one) =>
       one.getAttribute("data-field"),
     );
-    const cards = [...(drawer()?.querySelectorAll("section h3") ?? [])].map(clean);
     expect(clean(drawer()?.querySelector("h2"))).toBe("New job");
-    expect(cards).toEqual(["Customer", "Job", "Who gets it"]);
-    expect(fields).toEqual([
-      "customerName",
-      "phone",
-      "customerEmail",
-      "address",
-      "aptNote",
-      "jobTypeId",
-      "quotedPriceCents",
-      "when",
-      "urgent",
-      "leadSource",
-      "notes",
-      "who",
-    ]);
-    for (const word of [
-      "Name",
-      "Phone",
-      "Email (optional)",
-      "For the receipt and the review request.",
-      "Address",
-      "Job type",
-      "Price",
-      "When",
-      "Apt, gate, parking",
-      "Urgent",
-      "Where did they find you?",
-      "Notes for the tech",
-    ]) {
+    expect(fields).toEqual(["phone", "customerName", "address", "jobTypeId", "when", "who"]);
+    for (const word of ["Name", "Phone", "Address", "Job type", "When", "Who gets it"]) {
       expect(clean(drawer())).toContain(word);
     }
     expect(buttonIn(drawer(), "Cancel")).toBeDefined();
-    expect(buttonIn(drawer(), "Create job")).toBeDefined();
+    expect(clean(mainButton())).toBe("Send to 2 free techs");
   });
 });
 
@@ -296,7 +317,7 @@ describe("F1 Create a job", () => {
   it("Given phone, address or job type is empty, when Create job is pressed, then no request is sent and each empty field shows Required", async () => {
     await openDrawer();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(asked("createJob")).toHaveLength(0);
     expect(errorOf("phone")).toBe("Required");
@@ -310,13 +331,13 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(errorOf("address")).toBe("Address too long");
     expect(drawer()).not.toBeNull();
   });
 
-  it("Given the phone of a known customer, when it is typed in full, then name and last address fill in, Found shows and the address reads Last used address", async () => {
+  it("Given the phone of a known customer, when it is typed in full, then name and last address fill in, the past jobs show and the address reads Same as last time", async () => {
     world.lookup = () => ({ ok: true, value: { customer: maria } });
     await openDrawer();
 
@@ -324,8 +345,8 @@ describe("F1 Create a job", () => {
 
     expect((input("customerName") as HTMLInputElement).value).toBe("Maria Lopez");
     expect((input("address") as HTMLInputElement).value).toBe(maria.lastAddress);
-    expect(clean(drawer())).toContain("Found: Maria Lopez · 3 jobs");
-    expect(clean(drawer())).toContain("Last used address");
+    expect(clean(drawer())).toContain("3 past jobs, last $180.00");
+    expect(clean(drawer())).toContain("Same as last time");
     expect(bodyOf("lookupCustomer")).toEqual({ businessId: A, phone: "+17185550142" });
   });
 
@@ -333,7 +354,7 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob")).toMatchObject({ phone: "+17185550142", businessId: A });
   });
@@ -343,7 +364,7 @@ describe("F1 Create a job", () => {
     await fillJob();
 
     await type("customerEmail", "maria@example.com");
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob")).toMatchObject({ customerEmail: "maria@example.com" });
   });
@@ -358,7 +379,7 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
     const warned = clean(drawer());
     await press(buttonIn(drawer(), "Create anyway"));
 
@@ -378,10 +399,10 @@ describe("F1 Create a job", () => {
     };
     await openDrawer();
     await fillJob();
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     await type("phone", "(718) 555-0199");
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob", 1)).toMatchObject({ phone: "+17185550199", allowOpenJob: false });
   });
@@ -391,7 +412,7 @@ describe("F1 Create a job", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
     await openDrawer();
     await fillJob();
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     await press(buttonIn(drawer(), "Close"));
     await press(buttonIn(host, "New job"));
@@ -406,22 +427,23 @@ describe("F1 Create a job", () => {
     await type("address", "412 7th Ave");
 
     await choose("jobTypeId", AC);
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(clean(drawer())).toContain("Make, model, year");
     expect(errorOf("customFields.unit")).toBe("Required");
     expect(asked("createJob")).toHaveLength(0);
   });
 
-  it("Given a type with a price range, when it is picked, then Price shows $95 to $185 as its placeholder and $150 is sent as 15000 cents", async () => {
+  it("Given a type with a price range, when it is picked, then Usually $95 to $185 shows under Price and $150 is sent as 15000 cents", async () => {
     await openDrawer();
     await fillJob();
-    const placeholder = input("price")?.getAttribute("placeholder");
+    await openMore();
+    const range = clean(drawer()?.querySelector('[data-field="quotedPriceCents"]'));
 
     await type("price", "$150");
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
-    expect(placeholder).toBe("$95 to $185");
+    expect(range).toContain("Usually $95 to $185");
     expect(clean(drawer())).not.toContain("Enter an amount");
     expect(bodyOf("createJob")).toMatchObject({ quotedPriceCents: 15000 });
   });
@@ -431,7 +453,7 @@ describe("F1 Create a job", () => {
     await fillJob();
 
     await type("price", "abc");
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(errorOf("quotedPriceCents")).toBe("Enter an amount like 150 or 150.50.");
     expect(asked("createJob")).toHaveLength(0);
@@ -460,7 +482,7 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
     const closed = drawer();
     await press(buttonIn(host, "New job"));
 
@@ -485,7 +507,7 @@ describe("Address (B82, B207)", () => {
     await press(drawer()?.querySelector<HTMLElement>('[data-place="place_1"]'));
     const filled = (input("address") as HTMLInputElement).value;
     await choose("jobTypeId", DRAIN);
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(shown).toBe(2);
     expect(filled).toBe("5200 McKinney Ave, Dallas, TX 75205");
@@ -504,7 +526,7 @@ describe("Address (B82, B207)", () => {
 
     await type("address", "5200 McKinney Ave, Dallas, TX 75205 · Gate 2");
     await choose("jobTypeId", DRAIN);
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob")).not.toHaveProperty("placeId");
   });
@@ -521,7 +543,7 @@ describe("Address (B82, B207)", () => {
     await settle();
     const shown = drawer()?.querySelectorAll("[data-place]").length;
     await choose("jobTypeId", DRAIN);
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(shown).toBe(0);
     expect(bodyOf("createJob")).toMatchObject({ address: "5200 McKinney" });
@@ -533,18 +555,17 @@ describe("When (B81)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob")).not.toHaveProperty("scheduledAt");
   });
 
-  it("Given Pick date & time and a business in America/Chicago, when 2026-12-19 14:00 is picked, then scheduledAt is 2026-12-19T20:00:00.000Z", async () => {
+  it("Given Pick a day and a business in America/Chicago, when 2026-12-19 14:00 is picked, then scheduledAt is 2026-12-19T20:00:00.000Z", async () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Pick date & time"));
-    await type("scheduledAt", "2026-12-19T14:00");
-    await press(buttonIn(drawer(), "Create job"));
+    await pickDay("2026-12-19", "14:00");
+    await press(mainButton());
 
     expect(bodyOf("createJob")).toMatchObject({ scheduledAt: "2026-12-19T20:00:00.000Z" });
   });
@@ -553,9 +574,8 @@ describe("When (B81)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Pick date & time"));
-    await type("scheduledAt", "2026-12-18T08:00");
-    await press(buttonIn(drawer(), "Create job"));
+    await pickDay("2026-12-18", "08:00");
+    await press(mainButton());
 
     expect(asked("createJob")).toHaveLength(0);
     expect(errorOf("scheduledAt")).toBe("Pick a time later than now");
@@ -563,25 +583,26 @@ describe("When (B81)", () => {
 });
 
 describe("Who gets it (B79)", () => {
-  it("Given job.assign, when the drawer opens, then Who gets it shows Send to free techs (chosen) and Leave unassigned", async () => {
+  it("Given job.assign, when the drawer opens, then Who gets it shows All free techs (chosen) and Decide later", async () => {
     await openDrawer();
 
-    const who = clean(drawer()?.querySelector('[data-field="who"]'));
-    expect(who).toContain("Send to free techs");
-    expect(who).toContain("Leave unassigned");
-    expect(who).not.toContain("I'll take it");
-    expect(radio("free")?.checked).toBe(true);
-    expect(radio("none")?.checked).toBe(false);
+    const shown = clean(drawer()?.querySelector('[data-field="who"]'));
+    expect(shown).toContain("All free techs");
+    expect(shown).toContain("Decide later");
+    expect(shown).not.toContain("I'll take it");
+    expect(isPicked(who("All free techs"))).toBe(true);
+    expect(isPicked(who("Decide later"))).toBe(false);
   });
 
-  it("Given Send to free techs, when Create job is pressed, then the job is created and then offered with no techIds", async () => {
+  it("Given All free techs, when the main button is pressed, then the job is created and then offered to the free techs", async () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(api.calls.map((one) => one.route)).toContain("sendOffers");
-    expect(bodyOf("sendOffers")).toEqual({ businessId: A });
+    expect(bodyOf("sendOffers")).toMatchObject({ businessId: A });
+    expect([...((bodyOf("sendOffers")?.techIds as string[]) ?? [])].sort()).toEqual([MIKE, DANI]);
   });
 
   it("Given no tech can take it (409 no_techs), when the offer answer comes back, then the note shows with Done, and no second job is made", async () => {
@@ -589,7 +610,7 @@ describe("Who gets it (B79)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
     const note = clean(drawer());
     await press(buttonIn(drawer(), "Done"));
 
@@ -608,7 +629,7 @@ describe("Who gets it (B79)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
     await press(buttonIn(drawer(), "Try again"));
 
     expect(asked("createJob")).toHaveLength(1);
@@ -616,12 +637,12 @@ describe("Who gets it (B79)", () => {
     expect(drawer()).toBeNull();
   });
 
-  it("Given Leave unassigned, when Create job is pressed, then only createJob is sent", async () => {
+  it("Given Decide later, when Create job is pressed, then only createJob is sent", async () => {
     await openDrawer();
     await fillJob();
 
-    await press(radio("none"));
-    await press(buttonIn(drawer(), "Create job"));
+    await press(who("Decide later"));
+    await press(mainButton());
 
     expect(asked("createJob")).toHaveLength(1);
     expect(asked("sendOffers")).toHaveLength(0);
@@ -629,26 +650,18 @@ describe("Who gets it (B79)", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187). Design jobs-new-job-drawer
-// (212:10536): under the "Who gets it" title, `{when} · tech share 35% (business default)`, read
-// only, from getBusinessSplit. When is Now until a time is picked.
-describe("Who gets it tech share line (B187)", () => {
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187). The line is read only, from
+// getBusinessSplit, in the open part (B380).
+describe("Tech share line (B187)", () => {
   const OWNER_WITH_TEAM = { [A]: [...OWNER[A], "team.manage"] } as const;
-  /** The Who gets it card's words, title first. */
-  /** The read-only line under the "Who gets it" title. */
-  const whoLine = () =>
-    clean(
-      [...(drawer()?.querySelectorAll("section") ?? [])]
-        .find((card) => clean(card.querySelector("h3")) === "Who gets it")
-        ?.querySelector("h3 + p"),
-    );
+  const LINE = "Tech share 35% (business default)";
 
-  it('Given a business default of 35%, when the owner opens New job, then "Who gets it" reads `{when} · tech share 35% (business default)`', async () => {
+  it('Given a business default of 35%, when the owner opens the part, then it reads "Tech share 35% (business default)"', async () => {
     await openDrawer(OWNER_WITH_TEAM);
 
-    const line = whoLine();
+    await openMore();
 
-    expect(line).toBe("Now · tech share 35% (business default)");
+    expect(clean(drawer())).toContain(LINE);
     expect(
       (asked("getBusinessSplit")[0]?.input as { params?: unknown } | undefined)?.params,
     ).toEqual({
@@ -660,16 +673,18 @@ describe("Who gets it tech share line (B187)", () => {
     ["loading", (): Promise<Result> => new Promise<Result>(() => undefined)],
     ["failed", (): Result => failed("service_unavailable")],
   ])(
-    'Given the default read is loading or failed (%s), when New job shows, then "Who gets it" shows the time only and the form still works',
+    "Given the default read is loading or failed (%s), when the part shows, then there is no tech share line and the form still works",
     async (_, split) => {
       world.split = split;
       await openDrawer(OWNER_WITH_TEAM);
       await fillJob();
 
-      const line = whoLine();
-      await press(buttonIn(drawer(), "Create job"));
+      await openMore();
+      const shown = clean(drawer());
+      await press(mainButton());
 
-      expect(line).toBe("Now");
+      expect(shown).toContain("Price, notes and source");
+      expect(shown).not.toContain("Tech share");
       expect(asked("createJob")).toHaveLength(1);
     },
   );
@@ -683,7 +698,7 @@ describe("States", () => {
     await type("phone", "7185550142");
 
     expect(drawer()?.querySelector('[data-field="jobTypeId"] [role="status"]')).not.toBeNull();
-    expect(input("jobTypeId")).toBeNull();
+    expect(chipsIn("jobTypeId")).toHaveLength(0);
     expect((input("phone") as HTMLInputElement).value).toBe("7185550142");
   });
 
@@ -706,7 +721,7 @@ describe("States", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(clean(drawer())).toContain("No connection. Your draft is saved; try again soon.");
     expect((input("phone") as HTMLInputElement).value).toBe("(718) 555-0142");
@@ -719,7 +734,7 @@ describe("Permissions", () => {
     await fillJob();
 
     const who = drawer()?.querySelector('[data-field="who"]');
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(who).toBeNull();
     expect(api.calls.map((one) => one.route)).not.toContain("sendOffers");
@@ -766,13 +781,21 @@ describe("Length chips (B272)", () => {
     durationMinutes: 45,
   };
   const lengthRow = () => drawer()?.querySelector<HTMLElement>('[data-field="durationMinutes"]');
-  const chipNames = () =>
-    [...(lengthRow()?.querySelectorAll("button") ?? [])].map((one) => clean(one));
-  const pickedChips = () =>
-    [...(lengthRow()?.querySelectorAll('button[aria-pressed="true"]') ?? [])].map((one) =>
-      clean(one),
-    );
-  const chip = (name: string) => buttonIn(lengthRow() ?? null, name);
+  const lengthList = () =>
+    lengthRow()?.querySelector<HTMLSelectElement>('select[name="length"]') ?? null;
+  const chipNames = () => [...(lengthList()?.options ?? [])].map((one) => clean(one));
+  const pickedChips = () => [...(lengthList()?.selectedOptions ?? [])].map((one) => clean(one));
+  async function chooseLength(label: string) {
+    await openMore();
+    const list = lengthList();
+    const option = [...(list?.options ?? [])].find((one) => clean(one) === label);
+    if (!list || !option) throw new Error(`no length ${label}`);
+    act(() => {
+      list.value = option.value;
+      list.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+  }
 
   /** Phone, address and Water heater repair: a job that may be sent. */
   async function fillHeaterJob() {
@@ -791,6 +814,7 @@ describe("Length chips (B272)", () => {
   describe("Length chips", () => {
     it("Given no job type is picked, when the drawer shows, then no Length row shows", async () => {
       await openDrawer();
+      await openMore();
 
       const row = lengthRow();
 
@@ -802,24 +826,26 @@ describe("Length chips (B272)", () => {
       await openDrawer();
 
       await choose("jobTypeId", HEATER);
+      await openMore();
 
       expect(clean(lengthRow())).toContain("Length");
       expect(chipNames()).toEqual(["1 h", "1 h 30 min", "2 h", "Other"]);
       expect(pickedChips()).toEqual(["1 h 30 min"]);
     });
 
-    it('Given a job type of 45 minutes, when it is picked, then Other is picked and reads "Other · 45 min"', async () => {
+    it('Given a job type of 45 minutes, when it is picked, then Length shows "45 min"', async () => {
       await openDrawer();
 
       await choose("jobTypeId", RISER);
+      await openMore();
 
-      expect(pickedChips()).toEqual(["Other · 45 min"]);
+      expect(pickedChips()).toEqual(["45 min"]);
     });
 
     it("Given the owner clicked 2 h, when they pick another job type, then the length goes back to that job type's length", async () => {
       await openDrawer();
       await choose("jobTypeId", HEATER);
-      await press(chip("2 h"));
+      await chooseLength("2 h");
 
       await choose("jobTypeId", DRAIN);
 
@@ -829,7 +855,7 @@ describe("Length chips (B272)", () => {
     it("Given the owner clicked 2 h, when they pick the same job type again, then 2 h stays picked", async () => {
       await openDrawer();
       await choose("jobTypeId", HEATER);
-      await press(chip("2 h"));
+      await chooseLength("2 h");
 
       await choose("jobTypeId", HEATER);
 
@@ -842,7 +868,7 @@ describe("Length chips (B272)", () => {
       await openDrawer();
       await choose("jobTypeId", HEATER);
 
-      await press(chip("Other"));
+      await chooseLength("Other");
 
       expect((input("durationMinutes") as HTMLInputElement | null)?.value).toBe("90");
     });
@@ -850,10 +876,10 @@ describe("Length chips (B272)", () => {
     it("Given the owner types 150 in Other, when Create job is pressed, then createJob is sent with `durationMinutes` 150", async () => {
       await openDrawer();
       await fillHeaterJob();
-      await press(chip("Other"));
+      await chooseLength("Other");
 
       await type("durationMinutes", "150");
-      await press(buttonIn(drawer(), "Create job"));
+      await press(mainButton());
 
       expect(bodyOf("createJob")).toMatchObject({ durationMinutes: 150 });
     });
@@ -863,10 +889,10 @@ describe("Length chips (B272)", () => {
       async (typed) => {
         await openDrawer();
         await fillHeaterJob();
-        await press(chip("Other"));
+        await chooseLength("Other");
 
         await type("durationMinutes", typed);
-        await press(buttonIn(drawer(), "Create job"));
+        await press(mainButton());
 
         expect(asked("createJob")).toHaveLength(0);
         expect(errorOf("durationMinutes")).toBe("Enter 5 to 1440 minutes.");
@@ -879,7 +905,7 @@ describe("Length chips (B272)", () => {
       await openDrawer();
       await fillHeaterJob();
 
-      await press(buttonIn(drawer(), "Create job"));
+      await press(mainButton());
 
       expect(errorOf("durationMinutes")).toBe("Too long a job");
       expect(lengthRow()?.querySelector('[data-error="durationMinutes"]')).not.toBeNull();
@@ -891,7 +917,7 @@ describe("Length chips (B272)", () => {
       await openDrawer();
       await fillHeaterJob();
 
-      await press(buttonIn(drawer(), "Create job"));
+      await press(mainButton());
 
       expect(bodyOf("createJob")).toMatchObject({ jobTypeId: HEATER, durationMinutes: 90 });
     });
@@ -900,8 +926,8 @@ describe("Length chips (B272)", () => {
       await openDrawer();
       await fillHeaterJob();
 
-      await press(chip("2 h"));
-      await press(buttonIn(drawer(), "Create job"));
+      await chooseLength("2 h");
+      await press(mainButton());
 
       expect(bodyOf("createJob")).toMatchObject({ durationMinutes: 120 });
     });
@@ -909,11 +935,12 @@ describe("Length chips (B272)", () => {
     it("Given the owner clicked 2 h, when the drawer is closed and opened again, then 2 h is still picked", async () => {
       await openDrawer();
       await choose("jobTypeId", HEATER);
-      await press(chip("2 h"));
+      await chooseLength("2 h");
 
       await press(buttonIn(drawer(), "Cancel"));
       await press(buttonIn(host, "New job"));
 
+      // A picked length opens the part by itself.
       expect(pickedChips()).toEqual(["2 h"]);
     });
 
@@ -937,9 +964,10 @@ describe("Length chips (B272)", () => {
       );
 
       await openDrawer();
+      await openMore();
       const shown = (input("address") as HTMLInputElement | null)?.value;
       const chips = pickedChips();
-      await press(buttonIn(drawer(), "Create job"));
+      await press(mainButton());
 
       expect(shown).toBe("412 7th Ave");
       expect(chips).toEqual(["1 h 30 min"]);
@@ -961,8 +989,8 @@ describe("Length chips (B272)", () => {
       await openDrawer({ [B]: ["job.create", "job.view_all"], [A]: ["job.view_all"] });
       await fillHeaterJob();
 
-      await press(chip("2 h"));
-      await press(buttonIn(drawer(), "Create job"));
+      await chooseLength("2 h");
+      await press(mainButton());
 
       expect(bodyOf("createJob")).toMatchObject({ businessId: B, durationMinutes: 120 });
     });
@@ -977,7 +1005,7 @@ describe("UUIDv7 job ids (B287)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     const id = String(bodyOf("createJob")?.id);
     expect(isUuidV7(id)).toBe(true);
@@ -1003,7 +1031,7 @@ describe("UUIDv7 job ids (B287)", () => {
     );
     await openDrawer();
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob")).toMatchObject({ id: V4 });
   });
@@ -1018,7 +1046,7 @@ describe("UUIDv7 job ids (B287)", () => {
     });
     await settle();
     await choose("jobTypeId", DRAIN);
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     const token = (asked("suggestAddresses")[0]?.input as Input | undefined)?.body?.sessionToken;
     const jobId = bodyOf("createJob")?.id;
@@ -1078,12 +1106,15 @@ describe("The draft is its writer's (B390)", () => {
 // `<button aria-pressed>` chips; problems are `[data-error="address"]` and `[data-error="notes"]`.
 describe("Web New job gets the phone's missing fields (B366)", () => {
   const sources = () => drawer()?.querySelector<HTMLElement>('[data-field="leadSource"]') ?? null;
-  const sourceChips = () => [...(sources()?.querySelectorAll("button") ?? [])];
-  const pickedSources = () =>
-    sourceChips()
-      .filter((one) => one.getAttribute("aria-pressed") === "true")
-      .map(clean);
-  const urgentBox = () => drawer()?.querySelector<HTMLInputElement>('input[name="urgent"]') ?? null;
+  const sourceChips = () => chipsIn("leadSource");
+  const pickedSources = () => sourceChips().filter(isPicked).map(nameOfChip);
+  const urgentBox = () =>
+    drawer()?.querySelector<HTMLElement>(
+      '[data-field="urgent"] [role="checkbox"], [data-field="urgent"] input',
+    ) ?? null;
+  const isUrgent = () =>
+    urgentBox()?.getAttribute("aria-checked") === "true" ||
+    (urgentBox() as HTMLInputElement | null)?.checked === true;
   const shownValue = (name: string) => input(name)?.value;
 
   /** A whole job with a type that has no fields of its own. */
@@ -1093,24 +1124,21 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     await choose("jobTypeId", DRAIN);
   }
 
-  it('Given the New job drawer, when it opens, then the Customer card ends with "Apt, gate, parking" after Address, the Job card has Urgent (off), "Where did they find you?" (none chosen) and "Notes for the tech" after When, in that order, and Who gets it stays the last card', async () => {
+  it('Given the open part, when it opens, then "Apt or gate", Email, "Notes for the tech", "Where did they find you?" (none chosen) and Urgent (off) show in that order', async () => {
     await openDrawer();
 
-    const cards = [...(drawer()?.querySelectorAll("section") ?? [])];
-    const fieldsOf = (title: string) =>
-      [
-        ...(cards
-          .find((card) => clean(card.querySelector("h3")) === title)
-          ?.querySelectorAll("[data-field]") ?? []),
-      ].map((one) => one.getAttribute("data-field"));
+    await openMore();
+    const fields = [...(drawer()?.querySelectorAll("[data-field]") ?? [])].map((one) =>
+      one.getAttribute("data-field"),
+    );
 
-    expect(fieldsOf("Customer").slice(-2)).toEqual(["address", "aptNote"]);
-    expect(fieldsOf("Job").slice(-4)).toEqual(["when", "urgent", "leadSource", "notes"]);
-    expect(clean(cards.at(-1)?.querySelector("h3"))).toBe("Who gets it");
-    expect(clean(drawer())).toContain("Apt, gate, parking");
-    expect(input("aptNote")?.getAttribute("placeholder")).toBe("Apt 4B · buzz 4B · street parking");
-    expect(urgentBox()?.type).toBe("checkbox");
-    expect(urgentBox()?.checked).toBe(false);
+    expect(fields.slice(-5)).toEqual(["aptNote", "customerEmail", "notes", "leadSource", "urgent"]);
+    expect(clean(drawer())).toContain("Apt or gate");
+    expect(input("aptNote")?.getAttribute("placeholder")).toBe("Unit, floor, gate code");
+    expect(input("customerEmail")?.getAttribute("placeholder")).toBe("For the receipt");
+    expect(urgentBox()).not.toBeNull();
+    expect(isUrgent()).toBe(false);
+    expect(clean(drawer()?.querySelector('[data-field="urgent"]'))).toContain("Urgent");
     expect(clean(drawer()?.querySelector('[data-field="urgent"]'))).toContain(
       "Techs see a red Urgent tag",
     );
@@ -1121,12 +1149,13 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
 
   it('Given "Where did they find you?", when it shows, then its choices are Google, Yelp, Repeat, Referral and Other; pressing one chooses only it, and pressing it again clears it', async () => {
     await openDrawer();
+    await openMore();
 
-    const choices = sourceChips().map(clean);
-    await press(buttonIn(sources(), "Google"));
-    await press(buttonIn(sources(), "Yelp"));
+    const choices = sourceChips().map(nameOfChip);
+    await press(chipIn("leadSource", "Google"));
+    await press(chipIn("leadSource", "Yelp"));
     const chosen = pickedSources();
-    await press(buttonIn(sources(), "Yelp"));
+    await press(chipIn("leadSource", "Yelp"));
     const cleared = pickedSources();
 
     expect(choices).toEqual(["Google", "Yelp", "Repeat", "Referral", "Other"]);
@@ -1140,9 +1169,9 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
 
     await type("aptNote", "Apt 4B");
     await press(urgentBox());
-    await press(buttonIn(sources(), "Referral"));
+    await press(chipIn("leadSource", "Referral"));
     await type("notes", "Dog in the yard");
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(bodyOf("createJob")).toMatchObject({
       urgent: true,
@@ -1158,7 +1187,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     await choose("jobTypeId", DRAIN);
 
     await type("aptNote", "Apt 4B");
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(asked("createJob")).toHaveLength(0);
     expect(errorOf("address")).toBe("Required");
@@ -1174,7 +1203,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     await fillPlainJob();
     await type("notes", "Dog in the yard");
 
-    await press(buttonIn(drawer(), "Create job"));
+    await press(mainButton());
 
     expect(errorOf("address")).toBe("Address too long");
     expect(errorOf("notes")).toBe("Notes too long");
@@ -1187,14 +1216,14 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     await openDrawer();
     await type("aptNote", "Apt 4B");
     await press(urgentBox());
-    await press(buttonIn(sources(), "Yelp"));
+    await press(chipIn("leadSource", "Yelp"));
     await type("notes", "Dog in the yard");
 
     await press(buttonIn(drawer(), "Cancel"));
     await press(buttonIn(host, "New job"));
 
     expect(shownValue("aptNote")).toBe("Apt 4B");
-    expect(urgentBox()?.checked).toBe(true);
+    expect(isUrgent()).toBe(true);
     expect(pickedSources()).toEqual(["Yelp"]);
     expect(shownValue("notes")).toBe("Dog in the yard");
   });
@@ -1220,12 +1249,13 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     );
 
     await openDrawer();
+    await openMore();
 
     expect(shownValue("phone")).toBe("7185550142");
     expect(shownValue("address")).toBe("412 7th Ave");
     expect(shownValue("price")).toBe("150");
     expect(shownValue("aptNote")).toBe("");
-    expect(urgentBox()?.checked).toBe(false);
+    expect(isUrgent()).toBe(false);
     expect(pickedSources()).toEqual([]);
     expect(shownValue("notes")).toBe("");
   });

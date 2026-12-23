@@ -63,3 +63,57 @@ describe("bundle size", () => {
     assert.deepEqual(readdirSync(dist), ["index.html"]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-0014-web-split-bundle (Build and size check)
+describe("first load size", () => {
+  // Loaded per test, so a missing function fails each test with its own reason.
+  const measureFirstLoad = async (dist) => (await import("./bundle.mjs")).measureFirstLoad(dist);
+  const entry = "import './vendor-def.js';\n".repeat(40);
+  const vendor = "export const vendor = 1;\n".repeat(60);
+  const css = ".btn { color: red; }\n".repeat(30);
+  /** The page as Vite writes it, with other links a first load does not count as code. */
+  const page = `<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/svg+xml" href="/app-mark.svg" />
+    <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="module" crossorigin src="/assets/index-abc.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-def.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-abc.css">
+  </head>
+  <body><div id="root"></div></body>
+</html>`;
+
+  it("Given a build folder, when the first load is measured, then it is the gzip size of the script, `modulepreload` and stylesheet files `index.html` names, and no section file", async () => {
+    const dist = makeDist({
+      "index.html": page,
+      "app-mark.svg": "<svg></svg>",
+      "fonts/inter.woff2": Buffer.alloc(1234, 7),
+      "assets/index-abc.js": entry,
+      "assets/vendor-def.js": vendor,
+      "assets/index-abc.css": css,
+      "assets/money-ghi.js": "export const section = 1;\n".repeat(90),
+      "assets/money-ghi.css": ".section { color: blue; }\n".repeat(90),
+    });
+
+    const bytes = await measureFirstLoad(dist);
+
+    assert.equal(bytes, gz(entry) + gz(vendor) + gz(css));
+  });
+
+  it("Given an `index.html` that names a missing file, or no script, when measured, then it fails and says so", async () => {
+    const missingFile = makeDist({
+      "index.html": page,
+      "assets/index-abc.js": entry,
+      "assets/index-abc.css": css,
+    });
+    const noScript = makeDist({
+      "index.html": page.replace(/<script.*<\/script>/, ""),
+      "assets/vendor-def.js": vendor,
+      "assets/index-abc.css": css,
+    });
+
+    await assert.rejects(measureFirstLoad(missingFile), /vendor-def\.js/);
+    await assert.rejects(measureFirstLoad(noScript), /no script/i);
+  });
+});
