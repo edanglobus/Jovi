@@ -1,74 +1,80 @@
-import type { CustomerListItem } from "@jovi/shared";
-import type { CSSProperties } from "react";
+import type { CustomerListItem, CustomerSearchPage } from "@jovi/shared";
+import { DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { type Column, oneLine, phoneText, Table } from "../../ui";
-import { lastJobText, moneyText, nameText } from "../customers";
+import { useNow } from "../../ui";
+import { cardLine, customerText, heldText, lastJobText, moneyText } from "../customers";
 
-const right: CSSProperties = { display: "block", textAlign: "end", whiteSpace: "nowrap" };
-
-/** Long words stay on one line cut with "…"; the full text is in the title (Long content). */
-function Cut({ words }: { words: string }) {
-  return (
-    <span style={oneLine} title={words}>
-      {words}
-    </span>
-  );
-}
-
-const columns = (timeZone: string): Column<CustomerListItem>[] => [
+// Widths of the design (387:6005), where all four stand beside an open panel.
+const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>[] => [
   {
-    key: "customer",
+    id: "customer",
     header: t("customers.column.customer"),
-    cell: (customer) => <Cut words={nameText(customer)} />,
+    width: 220,
+    minWidth: 120,
+    cell: (customer) => <DataTableText {...customerText(customer)} />,
   },
   {
-    key: "phone",
-    header: t("customers.column.phone"),
-    cell: (customer) => <span style={{ whiteSpace: "nowrap" }}>{phoneText(customer.phone)}</span>,
-  },
-  {
-    key: "address",
-    header: t("customers.column.address"),
-    cell: (customer) => <Cut words={customer.lastAddress ?? t("customers.none")} />,
-  },
-  {
-    key: "lastJob",
+    id: "lastJob",
     header: t("customers.column.lastJob"),
-    cell: (customer) => <Cut words={lastJobText(customer, timeZone)} />,
+    width: 130,
+    minWidth: 110,
+    cell: (customer) => <DataTableText {...lastJobText(customer, timeZone, now)} />,
   },
   {
-    key: "jobs",
+    id: "jobs",
     header: t("customers.column.jobs"),
-    cell: (customer) => <span style={right}>{customer.pastJobCount}</span>,
+    width: 90,
+    cell: (customer) => customer.pastJobCount,
   },
   {
-    key: "spent",
+    id: "spent",
     header: t("customers.column.spent"),
-    cell: (customer) => <span style={right}>{moneyText(customer.spentCents)}</span>,
+    align: "end",
+    width: 110,
+    cell: (customer) => <DataTableText top={moneyText(customer.spentCents)} />,
   },
 ];
 
-/** One row per customer (design Customers list); a click or Enter opens their drawer. */
+/** One row per customer (design/v4/side-panel/web-customer.png); under 900 px they are cards. */
 export function CustomersTable({
-  customers,
+  page,
   timeZone,
-  selectedId,
+  openId,
   onSelect,
+  isLoadingMore,
+  onMore,
 }: {
-  customers: CustomerListItem[];
+  page: CustomerSearchPage;
   timeZone: string;
-  selectedId: string | null;
+  /** The customer in the panel, in the list or not. */
+  openId: string | undefined;
   onSelect: (id: string) => void;
+  isLoadingMore: boolean;
+  onMore: () => void;
 }) {
+  // Ticks each minute: at midnight "Today" becomes a date.
+  const now = useNow();
   return (
-    // Beside an open panel the columns may not fit: they scroll, none is cut off (until B348).
-    <div style={{ overflowX: "auto" }}>
-      <Table
-        columns={columns(timeZone)}
-        rows={customers}
-        selectedId={selectedId ?? undefined}
-        onSelect={onSelect}
-      />
-    </div>
+    <DataTable
+      label={t("customers.title")}
+      columns={columns(timeZone, now)}
+      rows={page.items}
+      rowId={(customer) => customer.id}
+      rowOpen={{
+        label: (customer) => t("customers.open", { name: customerText(customer).top }),
+        onOpen: (customer) => onSelect(customer.id),
+        openId,
+        beside: true,
+      }}
+      card={(customer) => ({
+        start: <DataTableText {...customerText(customer)} />,
+        end: <DataTableText top={moneyText(customer.spentCents)} />,
+        note: cardLine(customer, timeZone, now),
+      })}
+      footerNote={heldText(page)}
+      {...(page.nextCursor !== null && {
+        loadMore: { label: t("customers.more"), onLoad: onMore, loading: isLoadingMore },
+      })}
+    />
   );
 }

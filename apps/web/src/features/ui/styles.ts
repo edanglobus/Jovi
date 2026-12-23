@@ -49,16 +49,6 @@ export const muted: CSSProperties = {
   color: "var(--color-ink-muted)",
 };
 
-/** The card that holds a table's count, rows and paging footer. */
-export const tableCard: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  borderRadius: "var(--radius-lg)",
-  border: "1px solid var(--color-separator)",
-  background: "var(--color-surface)",
-  overflow: "hidden",
-};
-
 /** A card in a drawer (design: soft panel, headline title). */
 export const drawerCard: CSSProperties = {
   display: "flex",

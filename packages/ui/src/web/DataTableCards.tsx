@@ -1,6 +1,6 @@
 // The web DataTable under 900 px (design/v4/jobs-table-small-screen.png): one white card per group.
 import { cn } from "./cn";
-import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
+import { ActionButton, BandText, OPENS, OpenButton, opening, openOnClick } from "./DataTableParts";
 import type {
   DataTableCard,
   DataTableRowAction,
@@ -41,7 +41,7 @@ export function DataTableCards<Row extends object>({
             row={row}
             content={card(row)}
             isOpen={rowOpen?.openId === id}
-            rowOpen={rowOpen}
+            rowOpen={opening(rowOpen, row)}
             rowAction={rowAction}
           />
         ))}

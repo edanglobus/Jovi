@@ -47,7 +47,7 @@ export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
-export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps } from "./Drawer";
+export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps, openDrawer } from "./Drawer";
 export {
   DrawerField,
   type DrawerFieldProps,
@@ -120,7 +120,7 @@ export {
 } from "./NoticePage";
 export { OutlineChart, type OutlineChartProps } from "./OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./OutlineRows";
-export { PageHeader, type PageHeaderProps } from "./PageHeader";
+export { PageHeader, type PageHeaderProps, pageHeading } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";
