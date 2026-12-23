@@ -384,14 +384,14 @@ export const closeSchema = z.object({
 });
 export type JobClose = z.infer<typeof closeSchema>;
 
-// Spec: agent-os/specs/2026-12-14-0400-close-job
+// Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
   method: "post",
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts, or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
+    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no receipt or review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -430,7 +430,7 @@ export const closeJob = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "Done needs an arrived job; customer canceled needs an accepted, on the way or arrived job",
+      when: "Done needs an arrived job, or with job.view_all an accepted, on the way or arrived one; customer canceled needs an accepted, on the way or arrived job",
     },
     {
       status: 409,

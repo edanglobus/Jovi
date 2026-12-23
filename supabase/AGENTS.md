@@ -95,7 +95,8 @@
   transaction, starts with `set constraints all immediate;` (else "pending trigger events")
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
-  that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
+  that need a done job walk it there (accepted, on_the_way, arrived, done), never jump. The one
+  jump is an early close (B508), only inside `jobs.close_job` through the guarded flag `jobs.closing_early`
 - Close (B16): `jobs.close_view` locks the job and gives the percents (job, tech, business
   default; B65 `jobs.set_job_percent` also locks the job), the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
@@ -105,6 +106,9 @@
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
+- Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
+  way with `job.view_all`). Whether a done close sends the receipt and the review request is only
+  `jobs.close_tells_customer` (from arrived). Both granted to no one
 - Sweeps (B22, B23): a function with no caller check. `messaging.alert_unanswered_offers` alerts
   owners of an offered job nobody took in `OFFER_ALERT_MINUTES`; `messaging.remind_scheduled_jobs`
   reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job. pg_cron runs them every minute

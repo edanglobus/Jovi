@@ -115,6 +115,7 @@ token, `messaging.receipt_page`, asSystem, 7 days from the close).
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 `messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).
+A close that skipped Arrived (B508) sends neither: both triggers ask `jobs.close_tells_customer`.
 The stuck job alert (B201): trigger `jobs.plan_stuck_alert` plans a `messaging.stuck_job_alert`
 queue item 60 minutes after the move on the way; the handler runs `messaging.alert_stuck_job`
 (job_stuck to each `job.assign` holder once, `NotificationSaved` for the push).
