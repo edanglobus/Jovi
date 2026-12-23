@@ -28,7 +28,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given that caller holds an open job, when they read the calendar, then that job has its address, and once it is done it is `""`
 - [x] Given the same jobs, when that caller reads the calendar and the Jobs table, then the same jobs show an address
 - [x] Given an answer with `address` `""`, when it is parsed with the contract, then it passes
-- [x] Given a job with no address, when the web Day block draws, then the second line is the price or "offered to 2" alone, or empty, with no "·"
+- [x] Given a job with no address, when the web Day block draws, then its second line is the job type alone, or empty when the title says it, with no loose "," (the v4 block, B504; it has no price)
 - [x] Given a job with no address, when the web assign drawer opens, then there is no Where row
 - [x] Given a job with no address, when the phone block draws, then its label is the job type alone and there is no second line
 

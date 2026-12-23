@@ -130,9 +130,9 @@ describe("The job was made", () => {
 
     expect(before).not.toBeNull();
     expect(sessionStorage.getItem(draftKey())).toBeNull();
+    // The calendar's reads are under "jobs" (B504).
     expect(readAgain.mock.calls.map(([one]) => one?.queryKey)).toEqual([
       ["dashboard"],
-      ["calendar"],
       ["jobs"],
       ["customers"],
     ]);

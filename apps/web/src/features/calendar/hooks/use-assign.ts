@@ -16,6 +16,7 @@ import {
   type PreviewBlock,
   previewBlock,
 } from "../assign";
+import { CALENDAR } from "../calendar";
 import type { AssignDrawerProps, TechList } from "../components/AssignDrawer";
 import type { TechBusyProps } from "../components/TechBusyDialog";
 
@@ -77,7 +78,7 @@ export function useAssign(
   const jobId = opened?.job.id ?? null;
 
   const free = useQuery({
-    queryKey: ["calendar", businessId, FREE, jobId],
+    queryKey: ["jobs", CALENDAR, businessId, FREE, jobId],
     queryFn: () => readFreeTechs(businessId as string, jobId as string),
     enabled: opened !== null,
     staleTime: 0,
@@ -112,10 +113,10 @@ export function useAssign(
       ),
     onSuccess: (_answer, send) => {
       if (send.jobId === jobId) close();
-      // The calendar only: the drawer is closing, its list is not asked again.
+      // The drawer is closing: its list is not asked again.
       void client.invalidateQueries({
-        queryKey: ["calendar", send.businessId],
-        predicate: (query) => query.queryKey[2] !== FREE,
+        queryKey: ["jobs"],
+        predicate: ({ queryKey }) => queryKey[1] !== CALENDAR || queryKey[3] !== FREE,
       });
       start?.onChanged();
     },
@@ -132,7 +133,7 @@ export function useAssign(
         setFailure({ code, send });
       }
       // Something changed: ask the tech list and the calendar again.
-      void client.invalidateQueries({ queryKey: ["calendar", send.businessId] });
+      void client.invalidateQueries({ queryKey: ["jobs"] });
       start?.onChanged();
     },
   });

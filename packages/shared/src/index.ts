@@ -662,14 +662,12 @@ export {
 export {
   type ClientListedNotification,
   type ClientNotification,
-  confirmUnsubscribe,
   getQuietHours,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,
-  messagingPages,
   type Notification,
   type NotificationCategory,
   type NotificationSetting,
@@ -697,9 +695,16 @@ export {
   removePushToken,
   setNotificationSetting,
   setQuietHours,
+} from "./contract/messaging";
+export {
+  answerEstimate,
+  confirmUnsubscribe,
+  estimateAnswerFormSchema,
+  messagingPages,
+  showEstimate,
   showReceipt,
   showUnsubscribe,
-} from "./contract/messaging";
+} from "./contract/messaging-pages";
 export { buildOpenApi } from "./contract/openapi";
 export {
   definePage,

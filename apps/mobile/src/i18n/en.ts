@@ -1004,6 +1004,8 @@ export const en = {
   "notifications.category.job_added": "Job added by a tech",
   "notifications.category.invoice_email_failed": "Invoice email failed",
   "notifications.category.evening_summary": "Evening summary",
+  "notifications.category.estimate_approved": "Estimate approved",
+  "notifications.category.estimate_declined": "Estimate declined",
   // B262: always on, for whoever logged in; no job, so a tap only marks it read.
   "notifications.category.new_device_login": "New sign-in on another device",
   // B173: the large Excel export the person queued is saved.

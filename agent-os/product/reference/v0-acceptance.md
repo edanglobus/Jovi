@@ -69,7 +69,7 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 
 - The board shows Open now, Today and Closed by the business time zone, not the device's.
 - In the calendar a scheduled job shows in the tech's column at the right time and length. A job
-  not yet taken shows under Unassigned.
+  not yet taken shows under Needs a tech.
 - Assigning over an existing job shows an overlap warning.
 - A tech gets a reminder 30 minutes before a scheduled job unless they turned the category off.
 

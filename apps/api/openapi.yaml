@@ -14504,7 +14504,7 @@ paths:
     post:
       operationId: sendEstimate
       summary: "Freeze a draft and send it: sets sentAt and validUntil, the version it fixes becomes
-        replaced, and EstimateSent goes out (the email is B333)"
+        replaced, and the customer gets an email with a link to approve or decline"
       tags:
         - jobs
       security:
@@ -14773,16 +14773,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "422":
-          description: |-
+          description: >-
             no_lines: The estimate has no lines
 
+
             no_customer_email: The job's customer has no email to send the estimate to
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          description:
+            "rate_limited: Too many estimate emails in an hour: for this job (all versions), to
+            this address or by this caller. Nothing was sent. Retry-After says when to try again; a
+            repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -19263,6 +19271,8 @@ paths:
                             - job_added
                             - invoice_email_failed
                             - evening_summary
+                            - estimate_approved
+                            - estimate_declined
                             - new_device_login
                             - export_ready
                           description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
@@ -19461,6 +19471,8 @@ paths:
                           - job_added
                           - invoice_email_failed
                           - evening_summary
+                          - estimate_approved
+                          - estimate_declined
                           - new_device_login
                           - export_ready
                         description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
@@ -19581,11 +19593,14 @@ paths:
                             - job_added
                             - invoice_email_failed
                             - evening_summary
+                            - estimate_approved
+                            - estimate_declined
                         audience:
                           type: string
                           enum:
                             - tech
                             - owner
+                            - everyone
                         enabled:
                           type: boolean
                         locked:
@@ -19672,6 +19687,8 @@ paths:
               - job_added
               - invoice_email_failed
               - evening_summary
+              - estimate_approved
+              - estimate_declined
       requestBody:
         required: true
         content:
@@ -19716,11 +19733,14 @@ paths:
                           - job_added
                           - invoice_email_failed
                           - evening_summary
+                          - estimate_approved
+                          - estimate_declined
                       audience:
                         type: string
                         enum:
                           - tech
                           - owner
+                          - everyone
                       enabled:
                         type: boolean
                       locked:

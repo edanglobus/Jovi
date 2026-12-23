@@ -1,0 +1,210 @@
+// Web CalendarDay (design v4 web-calendar-day): the hours at the start and a column per tech, each
+// job placed by its time. Scrolls sideways when the columns have no room; the hours stay.
+import { Avatar } from "./Avatar";
+import {
+  BLOCK_GAP,
+  blockHeight,
+  type CalendarBlock,
+  CalendarBlockView,
+  HOUR_HEIGHT,
+} from "./CalendarBlock";
+
+export type CalendarDayColumn = {
+  id: string;
+  /** The tech, or "Needs a tech". */
+  name: string;
+  /** "2 jobs, free until 5:15" */
+  line: string;
+  /** A tech: their Avatar before the name. */
+  isPerson: boolean;
+  /** Blocks that would cover each other share the width. */
+  blocks: readonly (CalendarBlock & { lane: { lane: number; of: number } })[];
+  /** Where the job of an open assign would land. */
+  preview?: { startMinute: number; minutes: number; title: string; line: string } | undefined;
+};
+
+export type CalendarDayProps = {
+  /** Names the grid: "Tuesday, December 22". */
+  label: string;
+  /** The first hour, 0 to 23. */
+  fromHour: number;
+  /** "8 AM" and on, the end of the last hour too. */
+  hours: readonly string[];
+  /** Today only. */
+  now?: { minute: number; label: string } | undefined;
+  columns: readonly CalendarDayColumn[];
+};
+
+const HEAD_HEIGHT = 68;
+/** The first hour's words sit under the head's line, not on it. */
+const FIRST_LABEL_TOP = 12;
+/** Under the last hour's line, for its words. */
+const FOOT = 20;
+/** An hour this close to the now line would touch its words. */
+const NOW_ROOM_MINUTES = 18;
+/** Room for a status and Assign tech side by side. */
+const LANE_WIDTH = 240;
+
+export function CalendarDay({ label, fromHour, hours, now, columns }: CalendarDayProps) {
+  const topOf = (minute: number) => ((minute - fromHour * 60) / 60) * HOUR_HEIGHT;
+  const blocks = columns.flatMap((column) => column.blocks);
+  // A short job at the end of the day is taller than its time.
+  const bodyHeight = Math.max(
+    (hours.length - 1) * HOUR_HEIGHT + FOOT,
+    ...blocks.map((one) => topOf(one.startMinute) + blockHeight(one) + 2 * BLOCK_GAP),
+  );
+  const shownNow =
+    now && topOf(now.minute) >= 0 && now.minute <= (fromHour + hours.length - 1) * 60 ? now : null;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
+    <div
+      role="group"
+      aria-label={label}
+      className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans"
+    >
+      <div className="relative flex min-w-fit">
+        {shownNow ? (
+          // Before the columns in the page, so every job is over it.
+          <div
+            aria-hidden="true"
+            data-now-minute={shownNow.minute}
+            style={{ insetBlockStart: HEAD_HEIGHT + topOf(shownNow.minute) }}
+            className="absolute inset-x-0 h-px bg-text-primary"
+          />
+        ) : null}
+        <div className="sticky start-0 z-[2] w-16 shrink-0 bg-bg-surface">
+          <div
+            style={{ blockSize: HEAD_HEIGHT }}
+            className="box-border border-0 border-b border-solid border-border-default"
+          />
+          {hours.map((hour, index) =>
+            shownNow &&
+            Math.abs((fromHour + index) * 60 - shownNow.minute) < NOW_ROOM_MINUTES ? null : (
+              <span
+                key={hour}
+                style={{ insetBlockStart: HEAD_HEIGHT + (index * HOUR_HEIGHT || FIRST_LABEL_TOP) }}
+                className="absolute end-3 -translate-y-1/2 text-caption font-[400] whitespace-nowrap text-text-quaternary"
+              >
+                {hour}
+              </span>
+            ),
+          )}
+          {shownNow ? (
+            <span
+              style={{ insetBlockStart: HEAD_HEIGHT + topOf(shownNow.minute) }}
+              className="absolute end-1.5 -translate-y-1/2 rounded-full bg-text-primary px-1.5 text-[11px] leading-5 font-[600] whitespace-nowrap text-text-on-action tabular-nums"
+            >
+              {shownNow.label}
+            </span>
+          ) : null}
+        </div>
+        {columns.map((column) => (
+          <Column key={column.id} {...{ column, bodyHeight, topOf }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Column({
+  column,
+  bodyHeight,
+  topOf,
+}: {
+  column: CalendarDayColumn;
+  bodyHeight: number;
+  topOf: (minute: number) => number;
+}) {
+  const { blocks, preview } = column;
+  const lanes = Math.max(1, ...blocks.map((one) => one.lane.of));
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
+    <div
+      role="group"
+      aria-label={column.name}
+      data-column={column.name}
+      style={{ minInlineSize: lanes * LANE_WIDTH }}
+      className="flex-1 border-0 border-s border-solid border-border-default"
+    >
+      <div
+        data-head=""
+        style={{ blockSize: HEAD_HEIGHT }}
+        className="box-border flex items-center gap-3 border-0 border-b border-solid border-border-default px-4"
+      >
+        <CalendarHead name={column.name} line={column.line} isPerson={column.isPerson} />
+      </div>
+      <div
+        style={{
+          blockSize: bodyHeight,
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR_HEIGHT - 1}px, var(--color-bg-selected) ${HOUR_HEIGHT - 1}px ${HOUR_HEIGHT}px)`,
+        }}
+        className="relative"
+      >
+        {blocks.map((block) => (
+          <CalendarBlockView
+            key={block.id}
+            block={block}
+            top={topOf(block.startMinute)}
+            lane={block.lane}
+          />
+        ))}
+        {preview ? <Preview preview={preview} top={topOf(preview.startMinute)} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** The name over its line, after a tech's Avatar: a Day column's and a Week row's head. */
+export function CalendarHead({
+  name,
+  line,
+  isPerson,
+}: Pick<CalendarDayColumn, "name" | "line" | "isPerson">) {
+  return (
+    <>
+      {isPerson ? (
+        // The name is beside it.
+        <span aria-hidden="true" className="flex max-[600px]:hidden">
+          <Avatar name={name} className="bg-bg-selected text-text-tertiary" />
+        </span>
+      ) : null}
+      <div className="min-w-0">
+        <p title={name} className="m-0 truncate text-[15px] leading-5 font-[600] text-text-primary">
+          {name}
+        </p>{" "}
+        <p
+          title={line}
+          className="m-0 truncate text-[13px] leading-[18px] font-[400] text-text-tertiary"
+        >
+          {line}
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** Dashed, over the tech's other jobs; the drawer says the same in words. */
+function Preview({
+  preview,
+  top,
+}: {
+  preview: NonNullable<CalendarDayColumn["preview"]>;
+  top: number;
+}) {
+  return (
+    <div
+      data-preview=""
+      data-start-minute={preview.startMinute}
+      data-minutes={preview.minutes}
+      aria-hidden="true"
+      style={{
+        insetBlockStart: top + BLOCK_GAP,
+        minBlockSize: (preview.minutes / 60) * HOUR_HEIGHT - 2 * BLOCK_GAP,
+      }}
+      className="pointer-events-none absolute inset-x-[7px] box-border rounded-control border border-dashed border-fg-brand bg-bg-brand-selected px-3 py-2 text-text-link"
+    >
+      <p className="m-0 truncate text-label">{preview.title}</p>{" "}
+      <p className="m-0 truncate text-[13px] leading-[18px]">{preview.line}</p>
+    </div>
+  );
+}

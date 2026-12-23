@@ -199,7 +199,7 @@ debounce, server paging, filters in URL and state, RLS enforces access.
 
 Calendar shows the jobs themselves, so it is always current and needs no sync.
 
-- Owner: day view with a column per tech plus "Unassigned"; week view; blocks colored by status;
+- Owner: day view with a column per tech plus "Needs a tech"; week view; blocks colored by status;
   "now" line; tap an empty slot to create a job with time and tech filled; overlap warning.
 - Tech: "My schedule" list for today and week; push 30 minutes before a scheduled job.
 - V1: drag to move, availability and time off, suggest only free techs. V2: Google Calendar sync.
@@ -281,9 +281,10 @@ location in the audit log.
 The phone decides if Jovi may notify at all; inside the app the user picks categories.
 
 - Tech: new job offer (always on, cannot turn off), reminder before a scheduled job, change or
-  cancel on my job, week closed.
+  cancel on my job, estimate approved or declined (B333), week closed.
 - Owner: job taken, job not taken in X minutes, job closed (with amount), stuck job, a job
-  added by a tech (B435), an invoice email that failed (B451), evening summary.
+  added by a tech (B435), an invoice email that failed (B451), an estimate approved or declined
+  by the customer (B333), evening summary.
 - Quiet hours (only urgent); unavailable tech gets no offers; in-app notification center.
 - Ask for permission only after an explainer screen; if off, banner with a link to phone settings.
 - Tech: `notification_preferences` per user and category, checked by Messaging. iOS

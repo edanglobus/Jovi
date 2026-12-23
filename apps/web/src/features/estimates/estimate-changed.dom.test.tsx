@@ -62,7 +62,7 @@ describe("saves and sends hold what the person saw", () => {
     for (const typedFirst of [false, true]) {
       await draft();
       if (typedFirst) await type("price", "50");
-      await press(button("Mark as sent"));
+      await press(button("Send by email"));
       expect(words(check())).toContain(typedFirst ? "$480.63" : "$469.81");
       const shownAt = newest().updatedAt;
 
@@ -78,7 +78,7 @@ describe("saves and sends hold what the person saw", () => {
 
 describe("saved by another person between the read and the write", () => {
   it("Given another person saves between the page's own read and its write, when a save answers 409 estimate_changed, then the typed text stays, a banner says it changed since it was opened, and Show the saved one loads it", async () => {
-    for (const action of ["Save draft", "Mark as sent"]) {
+    for (const action of ["Save draft", "Send by email"]) {
       await draft();
       await type("note", "My words");
       server.answers.editEstimate = (input) => {
@@ -101,7 +101,7 @@ describe("saved by another person between the read and the write", () => {
 
   it("Given the same, when a send answers 409 estimate_changed, then the check closes, the estimate is read again and a banner says it changed; nothing is sent by itself", async () => {
     await draft();
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
     let readsBefore = Number.POSITIVE_INFINITY;
     server.answers.sendEstimate = (input) => {
       savedByAnother();
@@ -172,7 +172,7 @@ describe("tried again", () => {
   it("Given a send that failed with no answer and a draft saved since, when it is sent again from a new check, then it has a new Idempotency-Key; Confirm again in the same check uses the same key", async () => {
     await draft();
     server.answers.sendEstimate = offlineFailure;
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
     await press(inCheck("Confirm"));
     await press(inCheck("Confirm"));
     await press(inCheck("Cancel"));
@@ -180,7 +180,7 @@ describe("tried again", () => {
     await press(button("Save draft"));
     server.answers = {};
 
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
     await press(inCheck("Confirm"));
 
     const [first, sameCheck, newCheck, ...more] = sentTo("sendEstimate").map(

@@ -16,8 +16,8 @@ export const COUNTED_EMAILS_PER_DAY = 40;
 
 /** Below the total, so one business can't use up everyone's day. */
 const PER_BUSINESS = 30;
-/** The last ones of a day are only for what a customer paid for: receipts and invoices. */
-const KEPT_FOR_PAID = 10;
+/** The last ones of a day are only for papers a customer waits for: receipts, invoices, estimates. */
+const KEPT_FOR_PAPERS = 10;
 /** 80% of the 30 where the first emails are held back. */
 const NEAR = 24;
 
@@ -26,7 +26,14 @@ const DAY_MS = 24 * 60 * 60_000;
 const AFTER_MIDNIGHT_MS = 60_000;
 
 export interface CountedEmail {
-  kind: "receipt" | "invoice" | "on_the_way" | "review_request" | "invite" | "feedback";
+  kind:
+    | "receipt"
+    | "invoice"
+    | "estimate"
+    | "on_the_way"
+    | "review_request"
+    | "invite"
+    | "feedback";
   businessId: string;
   /** The email's idempotency key: a retry with the same one counts once a day. */
   key: string;
@@ -38,7 +45,8 @@ export interface HeldBack {
   at: Date;
 }
 
-const isPaidFor = (kind: CountedEmail["kind"]) => kind === "receipt" || kind === "invoice";
+const isPaper = (kind: CountedEmail["kind"]) =>
+  kind === "receipt" || kind === "invoice" || kind === "estimate";
 
 export type EmailCap = ReturnType<typeof createEmailCap>;
 
@@ -57,7 +65,7 @@ export function createEmailCap(deps: {
     const now = Date.now();
     const midnight = (Math.floor(now / DAY_MS) + 1) * DAY_MS;
     const day = new Date(now).toISOString().slice(0, 10);
-    const kept = isPaidFor(kind) ? 0 : KEPT_FOR_PAID;
+    const kept = isPaper(kind) ? 0 : KEPT_FOR_PAPERS;
     // The day is in the key: a window starts at its first hit, so it always outlives that day.
     const check = (name: string, limit: number, key = day): RateLimitCheck => ({
       name,
