@@ -1,7 +1,8 @@
 // B73 API acceptance: push tokens. Spec: agent-os/specs/2026-12-22-1500-real-push
 // The rules (move, cap of 10, account delete, grants) are pgTAP supabase/tests/push_tokens.sql.
 // Assumed database calls (the value is read as `answer`):
-//   select messaging.register_push_token($1) | messaging.remove_push_token($1)   as the caller
+//   select messaging.register_push_token($1, $2) (B512: token, session or null)  as the caller
+//   select messaging.remove_push_token($1)                                       as the caller
 //   select messaging.push_tokens_of($1) as answer                                asSystem, text[]
 //   select messaging.forget_push_tokens($1)                                      asSystem
 import type { ApiError } from "@jovi/shared";
@@ -27,6 +28,9 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const NOTIFICATION = "0193b6a0-7c00-7000-8000-0000000000d1";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const SESSION = "0193b6a0-7c00-7000-8000-0000000000e1";
+const NEW_SESSION = "0193b6a0-7c00-7000-8000-0000000000e2";
+const TABLET_SESSION = "0193b6a0-7c00-7000-8000-0000000000e3";
 const PHONE = "ExponentPushToken[phone-aaaaaaaa]";
 const TABLET = "ExpoPushToken[tablet-bbbbbbbb]";
 
@@ -78,13 +82,13 @@ function tokenDb(answer: (text: string) => unknown[] | undefined = () => undefin
   return { db, owners };
 }
 
-function setup() {
+function setup(signedIn: Record<string, Caller> = callers) {
   const { db, owners } = tokenDb();
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
     verifyToken: async (token) => {
-      const caller = callers[token];
+      const caller = signedIn[token];
       if (!caller) throw new Error("unknown test token");
       return caller;
     },
@@ -127,7 +131,7 @@ function setup() {
     });
     return to;
   };
-  return { save, remove, pushedTo, db, owners };
+  return { post, save, remove, pushedTo, db, owners };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -140,7 +144,7 @@ describe("save and remove a push token", () => {
 
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [PHONE] });
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [PHONE, null] });
     expect(await pushedTo(ANN)).toEqual([PHONE]);
     expect(db.calls.find((call) => call.text.includes("push_tokens_of"))).toMatchObject({
       userId: "system",
@@ -207,7 +211,7 @@ describe("save and remove a push token", () => {
     const response = await save("nora");
 
     expect(response.status).toBe(204);
-    expect(db.calls).toMatchObject([{ userId: NORA, params: [PHONE] }]);
+    expect(db.calls).toMatchObject([{ userId: NORA, params: [PHONE, null] }]);
   });
 });
 
@@ -242,9 +246,83 @@ describe("push token permissions", () => {
 
       expect([saved.status, removed.status]).toEqual([204, 204]);
       expect(db.calls).toMatchObject([
-        { userId, params: [PHONE] },
+        { userId, params: [PHONE, null] },
         { userId, params: [PHONE] },
       ]);
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-23-2110-push-stops-dead-session (B512). Which tokens a push goes to
+// once a session ended is pgTAP supabase/tests/push_tokens.sql.
+describe("a push token remembers its session", () => {
+  /** The same person with an access token of this session (`session_id` claim). */
+  const inSession = (caller: Caller | undefined, sessionId: string) =>
+    ({ ...caller, sessionId }) as Caller;
+  const { olive, ann, mia, ben } = callers;
+
+  it("Given a save, when the API stores it, then the session is the verified access token's `session_id`, never one from the body", async () => {
+    const { db, post } = setup({ ann: inSession(ann, SESSION) });
+
+    await post("/v1/push-tokens", "ann", { token: PHONE });
+    await post("/v1/push-tokens", "ann", {
+      token: PHONE,
+      session_id: NEW_SESSION,
+      sessionId: NEW_SESSION,
+    });
+
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [PHONE, SESSION] });
+    expect(JSON.stringify(db.calls)).not.toContain(NEW_SESSION);
+  });
+
+  it("Given a save, when the access token's `session_id` claim is missing or not a UUID, then the session is stored as none", async () => {
+    const { save, db } = setup({
+      missing: { userId: ANN, businesses: {} },
+      notUuid: inSession(ann, "not-a-uuid"),
+      almost: inSession(ann, `${SESSION}0`),
+    });
+
+    const answers = [await save("missing"), await save("notUuid"), await save("almost")];
+
+    expect(answers.map((answer) => answer.status)).toEqual([204, 204, 204]);
+    expect(db.calls.map((call) => call.params)).toEqual([
+      [PHONE, null],
+      [PHONE, null],
+      [PHONE, null],
+    ]);
+  });
+
+  it("Given a person with two phones who logs in again on one, when each phone saves its token, then each is stored with the session it came with", async () => {
+    const { save, db } = setup({
+      phone: inSession(ann, SESSION),
+      tablet: inSession(ann, TABLET_SESSION),
+      phoneAgain: inSession(ann, NEW_SESSION),
+    });
+
+    await save("phone", PHONE);
+    await save("tablet", TABLET);
+    await save("phoneAgain", PHONE);
+
+    expect(db.calls.map((call) => call.params)).toEqual([
+      [PHONE, SESSION],
+      [TABLET, TABLET_SESSION],
+      [PHONE, NEW_SESSION],
+    ]);
+  });
+
+  it.each([
+    ["owner of A", olive],
+    ["tech of A", ann],
+    ["manager of A", mia],
+    ["owner of B", ben],
+  ])(
+    "Given an owner or a tech, in business A or B, when they save a token, then it is stored with their session the same way: no role and no business is read (%s)",
+    async (_, caller) => {
+      const { save, db } = setup({ person: inSession(caller, SESSION) });
+
+      await save("person");
+
+      expect(db.calls).toMatchObject([{ userId: caller?.userId, params: [PHONE, SESSION] }]);
     },
   );
 });

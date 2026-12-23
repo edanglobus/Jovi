@@ -834,7 +834,7 @@ select is(
         'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
         'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
-        'messaging.register_push_token(text)',
+        'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',
         'messaging.review_request_email(uuid,uuid)',

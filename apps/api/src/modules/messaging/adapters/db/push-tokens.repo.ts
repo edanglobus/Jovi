@@ -1,4 +1,5 @@
-// Postgres side of push tokens: messaging.* functions (migration 20261222150000, B73).
+// Postgres side of push tokens: messaging.* functions (migrations 20261222150000, B73,
+// and 20261224030000, B512).
 // Save and remove run as the caller; tokensOf, forget and keepTickets (B360) as the system
 // (sending has no caller).
 import { z } from "zod";
@@ -10,9 +11,9 @@ const tokensAnswer = z.array(z.string()).nullable();
 
 export function createPushTokensRepo(db: Db): PushTokensRepo {
   return {
-    register: (userId, token) =>
+    register: (userId, token, sessionId) =>
       db.asCaller(userId, async (query) => {
-        await query("select messaging.register_push_token($1)", [token]);
+        await query("select messaging.register_push_token($1, $2)", [token, sessionId]);
       }),
     remove: (userId, token) =>
       db.asCaller(userId, async (query) => {

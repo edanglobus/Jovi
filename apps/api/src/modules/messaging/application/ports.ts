@@ -352,8 +352,11 @@ export interface EmailPort {
 
 /** A person's push tokens (B73). Tokens are never logged. */
 export interface PushTokensRepo {
-  /** Saves the token for the caller, or moves it to them; keeps their 10 newest. */
-  register(userId: string, token: string): Promise<void>;
+  /**
+   * Saves the token for the caller, or moves it to them; keeps their 10 newest. Pushes go to it
+   * only while the session lives (B512); null when the access token names none.
+   */
+  register(userId: string, token: string, sessionId: string | null): Promise<void>;
   /** Deletes the caller's own row only. */
   remove(userId: string, token: string): Promise<void>;
 }

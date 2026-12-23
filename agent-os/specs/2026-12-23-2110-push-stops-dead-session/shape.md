@@ -24,15 +24,17 @@ Two gaps B495 left. No new route, screen or words.
 
 Migration `20261224030000_push_token_session.sql` (check again before the push):
 
-- `messaging.push_tokens.session_id uuid`, null = not known. No foreign key: `auth.sessions` is
+- `messaging.push_tokens.session_id uuid`, null = not known: it counts while the person has any
+  live session. No foreign key: `auth.sessions` is
   Supabase's own table, and ours must not block or slow its deletes
 - `register_push_token(token text, session_id uuid default null)` replaces the one-argument one
   (dropped and made again in the same file, same body, grants and refusals). The API version still
   running calls it with one argument and keeps working. A save always writes the session it came
   with, also over an older one
-- `push_tokens_of(person)` also asks: `session_id` is null, or a row in `auth.sessions` with that
-  id, the same `user_id`, and `not_after` null or in the future. Read by primary key; the plan
-  test in `hot_query_plans.sql` gets the new body
+- `push_tokens_of(person)` also asks for a live row in `auth.sessions` (`not_after` null or in the
+  future) of the same `user_id`: the token's own session, or any one when `session_id` is null.
+  Read through Supabase's own index on `user_id`. `hot_query_plans.sql` gets the new body and makes
+  that index, as the local stub has none (the stub is part of the backup image)
 
 API (`modules/messaging`): `PushTokensRepo.register(userId, token, sessionId | null)`; the route
 passes `caller.sessionId` when it is a UUID, else null.
@@ -45,7 +47,7 @@ gains "Pushes stop when the session that saved it ends" (`pnpm contract`).
 auth-js itself knows the difference: when Supabase refuses the refresh it deletes the saved
 session; with no network or a 5xx it keeps it. So the question is only "is a session still saved?".
 
-- `supabase-auth-client.ts`: `hasSavedSession()` reads the same storage under the same
+- `supabase-auth-client.ts`: `hasSavedSession()` reads the same keychain storage under the same
   `storageKey`. `app-auth.ts` exports it from the feature's door; with no Supabase it answers true
 - `push-sign-up.ts`: until someone is signed in in this app run, each `signed_out` from the session
   store (and the state at the start) asks `hasSavedSession()`. False: `stopUnlessNeeded` once, then
@@ -58,10 +60,14 @@ session; with no network or a 5xx it keeps it. So the question is only "is a ses
 
 - A signed-out phone stops delivery at every app open, not only after a dead session: it is safe to
   repeat, and it repairs a stop that failed before
-- Old rows with no session keep working until the phone's next app start, so no one loses pushes
+- An old row with no session counts while its person has some live session, until the phone's next
+  app start adds the session. So nobody logged in loses pushes, and a tech turned off before this
+  change stops getting them
 
 ## Accepted risks
 
+- An old row with no session on a logged-out phone still gets pushes while the same person is
+  logged in elsewhere, until that phone opens the app (it stops itself)
 - Supabase refuses a refresh but keeps the session row (a reused refresh token): the server can't
   see it. The phone stops itself at the refusal, or at the next app open
 - Log out with no network: the row and session stay on the server; the phone stops itself (B388)

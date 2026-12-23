@@ -114,8 +114,9 @@ npx expo-doctor              # diagnose dependency and config issues
   never logged. `followSignedInRun` removes it in an `onBeforeSignOut` step (it needs the session;
   3 s cap), also stops delivery on the phone (`stopDelivery`, on again at the next token read,
   B388), and forgets it when the session ends. A 401 or a session that ends by itself runs no
-  before step (B359): `sessionEnded` then stops delivery on the phone, but the server keeps the
-  token. `signUp` does nothing with nobody signed in (B495)
+  before step (B359): `sessionEnded` then stops delivery on the phone; the server sends nothing
+  to a token whose session is gone. At app open "signed out" can also be no network, so it stops only
+  when `hasSavedSession()` says no (B512). `signUp` does nothing with nobody signed in (B495)
 - An answer from a push button (Accept, Can't) waits in memory (`tech-job/offer-press.ts`) and never
   in a route param: a link must not accept a job. It is sent only in front, within 30 s, by the
   person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the

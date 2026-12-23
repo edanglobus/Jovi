@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(11);
+select plan(12);
 
 create schema hot_test;
 
@@ -97,6 +97,21 @@ insert into messaging.push_tokens (user_id, token, updated_at)
   select p.tech_id, 'ExponentPushToken[hot-' || p.b || '-' || p.t || '-' || n || ']',
          now() - (n || ' days')::interval
     from seed_people p, generate_series(1, 10) n;
+-- B512: the session of each phone. Dynamic, so a missing column fails its own check below.
+insert into auth.sessions (id, user_id) select md5(token)::uuid, user_id from messaging.push_tokens;
+-- Supabase's own index, not in our stub: the stub is part of the backup image, whose tag would change.
+create index if not exists sessions_user_id_idx on auth.sessions (user_id);
+-- And 100 other log ins per tech: in a small table a Seq Scan is the right plan.
+insert into auth.sessions (user_id) select p.tech_id from seed_people p, generate_series(1, 100);
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'messaging' and table_name = 'push_tokens'
+                and column_name = 'session_id') then
+    execute 'update messaging.push_tokens set session_id = md5(token)::uuid';
+  end if;
+end
+$$;
 
 -- B177: one summary row per business, month, tech and job type, 18 months. Dynamic, so a
 -- missing table fails its own check below, not the whole file.
@@ -147,6 +162,7 @@ analyze ledger.settlement_entries;
 analyze messaging.notifications;
 analyze ledger.fix_requests;
 analyze messaging.push_tokens;
+analyze auth.sessions;
 analyze audit.log;
 analyze identity.businesses;
 
@@ -244,16 +260,33 @@ select is(
   'Given seeded data, when the month read of `analytics.stats_numbers` is planned, then it reads `analytics.monthly_stats` only through `monthly_stats_key`'
 );
 
--- B73: the body of messaging.push_tokens_of, the read before every push.
-select is(
-  hot_test.reads(format(
+-- B73, B512: the body of messaging.push_tokens_of, the read before every push. Keep both the same.
+create function hot_test.push_tokens_reads(schema_name text, table_name text) returns text[]
+language plpgsql as $$
+begin
+  return hot_test.reads(format(
     $q$select coalesce(array_agg(p.token order by p.updated_at desc, p.id desc), '{}')
          from messaging.push_tokens p
          join identity.users u on u.id = p.user_id and u.deleted_at is null
-        where p.user_id = %L$q$,
-    md5('tech 7 3')::uuid), 'messaging', 'push_tokens'),
+        where p.user_id = %L
+          and exists (select 1 from auth.sessions s
+                       where s.user_id = p.user_id
+                         and (p.session_id is null or s.id = p.session_id)
+                         and (s.not_after is null or s.not_after > now()))$q$,
+    md5('tech 7 3')::uuid), schema_name, table_name);
+exception when undefined_column then
+  return '{messaging.push_tokens.session_id missing}';
+end
+$$;
+select is(
+  hot_test.push_tokens_reads('messaging', 'push_tokens'),
   '{push_tokens_user_updated}'::text[],
   'Given seeded push tokens, when the read of `messaging.push_tokens_of` is planned, then it reads `messaging.push_tokens` only through `push_tokens_user_updated`'
+);
+select is(
+  hot_test.push_tokens_reads('auth', 'sessions'),
+  '{sessions_user_id_idx}'::text[],
+  'Given seeded push tokens, when the read of `messaging.push_tokens_of` is planned, then it reads `auth.sessions` only through the person''s index'
 );
 
 -- B358: the two audit.log probes of analytics.get_started, as written in their functions.

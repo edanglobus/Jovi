@@ -8,10 +8,17 @@ import { version } from "@supabase/auth-js/dist/main/lib/version";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import { createChunkedStorage } from "./chunked-storage";
+import { deviceStorage } from "./device-storage";
 
 /** Gets a new access token now, so claims the API just changed (a joined business) show. */
 export interface SessionRefresher {
   refreshSession(): Promise<void>;
+}
+
+/** Tells "signed out for good" from "no network at app open": auth-js keeps the session then. */
+export interface SavedSessionReader {
+  /** Is a session still saved on this phone? Rejects when the read fails. */
+  hasSavedSession(): Promise<boolean>;
 }
 
 const toSession = (session: Session | null): AuthSession | null =>
@@ -20,11 +27,12 @@ const toSession = (session: Session | null): AuthSession | null =>
 export function createSupabaseAuthClient(
   url: string,
   publishableKey: string,
-): AuthClient & SessionAdopter & SessionRefresher {
+): AuthClient & SessionAdopter & SessionRefresher & SavedSessionReader {
   // Address, saved name and headers are the same as supabase-js makes them: another `storageKey`
   // would log everyone out.
   const address = url.trim();
   const base = new URL(address.endsWith("/") ? address : `${address}/`);
+  const storageKey = `sb-${base.hostname.split(".")[0]}-auth-token`;
   const auth = new SupabaseAuth({
     url: new URL("auth/v1", base).href,
     headers: {
@@ -32,7 +40,7 @@ export function createSupabaseAuthClient(
       apikey: publishableKey,
       "X-Client-Info": `supabase-js/${version}; framework=react-native`,
     },
-    storageKey: `sb-${base.hostname.split(".")[0]}-auth-token`,
+    storageKey,
     // The session stays in the keychain or keystore, never AsyncStorage.
     storage: createChunkedStorage(SecureStore),
     autoRefreshToken: true,
@@ -78,6 +86,10 @@ export function createSupabaseAuthClient(
       // An error here (bad saved session) means nobody is signed in: Welcome shows, fail closed.
       const { data } = await auth.getSession();
       return toSession(data.session);
+    },
+    async hasSavedSession() {
+      // The same keychain storage the client saves in.
+      return (await deviceStorage.getItem(storageKey)) !== null;
     },
     onSessionChange(listener) {
       const { data } = auth.onAuthStateChange((_event, session) => listener(toSession(session)));
