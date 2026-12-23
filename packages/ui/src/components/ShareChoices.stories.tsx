@@ -1,6 +1,4 @@
-// Tech share choices. Figma "Business settings / Job types / Tech share sheet" (252:9341), the
-// same card as "Owner job / Tech share / Sheet" (208:8595).
-// Picture: design/mobile/new-close-photo-big-exports-invite-and-job-edits/business-settings-job-types-tech-share-sheet.png
+// Tech share choices in v4 (design/v4/invite-tech/phone-invite-whatsapp.png), here with Job types' words.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { colors, space } from "../tokens";
@@ -23,7 +21,7 @@ const custom = {
 
 export const Picks: StoryObj = {
   parameters: {
-    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=252-9341",
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=392-6518",
   },
   render: () => (
     // On a sheet: the card's fill shows against the surface.

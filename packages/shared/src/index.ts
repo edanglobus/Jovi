@@ -795,6 +795,18 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+// What an invite form and its waiting list decide (B480, moved down from the web).
+export {
+  checkInviteContact,
+  type InviteContact,
+  type InviteContactError,
+  inviteAppUrl,
+  inviteDaysLeft,
+  inviteWays,
+  isInviteExpired,
+  type ResendEnd,
+  resendEnd,
+} from "./invite-rules";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,

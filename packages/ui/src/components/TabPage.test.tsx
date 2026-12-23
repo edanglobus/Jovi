@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Tab page). Looks: visual/phone-shell.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount, readAloud } from "../../testing/phone";
+import { mount, press, readAloud } from "../../testing/phone";
 import { Badge, Button, Logo, TabPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
@@ -67,6 +67,28 @@ describe("@jovi/ui TabPage", () => {
     const order = [isBefore(logo, heading), isBefore(heading, view.one("button"))];
 
     expect(order).toEqual([true, true]);
+    view.done();
+  });
+
+  // B480, spec 2026-12-23-1434-phone-team-invites.
+  it("Given back, then it is a button above the title; given a `TabPage` without it, then it looks as before", () => {
+    const onPress = vi.fn();
+    const page = (back?: { label: string; onPress: () => void }) => (
+      <TabPage title="Team" topInset={59} {...(back ? { back } : {})}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>
+    );
+    const view = mount(page());
+    const without = { lines: lines(view.host), buttons: view.all("button").length };
+
+    view.show(page({ label: "Me", onPress }));
+    const back = view.one("button");
+    press(back);
+
+    expect(without).toEqual({ lines: ["Team", "Rows"], buttons: 0 });
+    expect(readAloud(back)).toContain("Me");
+    expect(isBefore(back, view.one("heading"))).toBe(true);
+    expect(onPress).toHaveBeenCalledTimes(1);
     view.done();
   });
 });

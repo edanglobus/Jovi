@@ -153,7 +153,7 @@ describe("Common questions (B328)", () => {
       "Can I close a job without internet?",
     ]);
     expect(questions.map((one) => one.answer)).toEqual([
-      expect.stringMatching(/^Go to Me and tap Invite a tech\./),
+      expect.stringMatching(/^Go to Me, then Team, and tap Invite\./),
       expect.stringMatching(/^Parts are paid back first/),
       expect.stringMatching(/tap Close week/),
       expect.stringMatching(/^Yes, if the job is already open on your phone\./),
@@ -169,6 +169,8 @@ describe("Common questions (B328)", () => {
     const invite = phone.help.view().questions.find((one) => one.key === "invite");
 
     expect(invite?.answer).toContain(`works for ${INVITE_DAYS} days`);
+    // Whoever holds the link joins, since B130.
+    expect(invite?.answer).not.toContain("only for that number");
   });
 
   it(`Given every question and answer, then none names a trade or an estimate (the phone can't send one yet), and none says "${PRODUCT_NAME}"`, () => {

@@ -167,7 +167,7 @@ describe("content and the bar", () => {
 });
 
 describe("sheet and links", () => {
-  it("Given the root layout, then `new-job` uses `sheetOptions`, and `delete-account` and `team/invite` are still `modal`", () => {
+  it("Given the root layout, then `new-job` and `team/invite` use `sheetOptions`, and `delete-account` is still `modal`", () => {
     const [newJob, deleteAccount, invite] = [
       "new-job",
       "delete-account",
@@ -176,7 +176,7 @@ describe("sheet and links", () => {
 
     expect(newJob).toContain("options={sheetOptions()}");
     expect(deleteAccount).toContain('presentation: "modal"');
-    expect(invite).toContain('presentation: "modal"');
+    expect(invite).toContain("options={sheetOptions()}");
   });
 
   it("Given New job opened from a calendar slot or a customer card, then the route still passes the same values", () => {

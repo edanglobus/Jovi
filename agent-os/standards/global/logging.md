@@ -34,6 +34,10 @@ Logs answer "what happened to this request, for this business?" in seconds. Code
 
 - Errors: Sentry (free tier) for API and app. API reports through the `ErrorReporter` port,
   app through `@sentry/react-native` in the root `ErrorBoundary`. Same `requestId` as a tag
-- Logs and metrics: Cloud Logging + Cloud Monitoring (built into Cloud Run). Alerts on 5xx
+- Logs and metrics: Cloud Logging + Cloud Monitoring (built into Cloud Run). Planned alerts: 5xx
   rate, p95 latency, and any `CRITICAL` line
+- **Emails stopped**: Google emails a person (`infra/terraform/bootstrap/alerts.tf`, on after a person's
+  apply). A new line that means emails can't go out is named `email_<what>_failed` or `_reached`, is
+  `warn` or `error`, and goes in `email_stopped_events` there. A customer email that failed logs
+  `logger.error("<kind> email failed", { error, reason })`: the alert reads both fields
 - Uptime: Cloud Monitoring uptime check on `/health`
