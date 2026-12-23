@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, revise, and the customer's decision, by link or marked by hand). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
+// Module: jobs. Create jobs, a tech's own add and its undo, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, revise, and the customer's decision, by link or marked by hand). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -27,11 +27,13 @@ import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createJobsTableRepo } from "./adapters/db/jobs-table.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createOwnJobsRepo } from "./adapters/db/own-jobs.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
 import { addJobType } from "./application/add-job-type";
+import { addOwnJob } from "./application/add-own-job";
 import { archiveJobType } from "./application/archive-job-type";
 import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
@@ -68,6 +70,7 @@ import { searchJobsTable } from "./application/search-jobs-table";
 import { setJobPercent } from "./application/set-job-percent";
 import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
+import { undoOwnJob } from "./application/undo-own-job";
 
 export type { JobTypesRepo };
 export { jobRow, mountJobRoutes };
@@ -92,6 +95,7 @@ export function createJobsModule(deps: {
     picks,
     logger: deps.logger,
   });
+  const ownJobs = createOwnJobsRepo(deps.db);
   const jobTypes = createJobTypesRepo(deps.db);
   const estimates = createEstimatesRepo(deps.db);
   return {
@@ -102,6 +106,8 @@ export function createJobsModule(deps: {
     listJobTypePercents: listJobTypePercents({ jobTypes }),
     setJobTypePercent: setJobTypePercent({ jobTypes }),
     createJob: createJob({ jobs, places }),
+    addOwnJob: addOwnJob({ jobs, ownJobs, places }),
+    undoOwnJob: undoOwnJob({ ownJobs }),
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger), outbox: deps.outbox }),

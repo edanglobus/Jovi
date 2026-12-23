@@ -150,6 +150,14 @@
   once per call. A new read or answer with a name, phone, address, note or custom field asks it, or
   goes through `jobs.matching_jobs`, `jobs.job_answer` or `jobs.estimate_note_shown`. Only the write
   `jobs.save_customer_email` keeps 24 hours
+- A job a tech added (B435): `jobs.add_own_job`, `jobs.undo_own_job` (`jovi_api`, `job.add_own` live) and
+  `messaging.tell_job_added` (no caller, queue). `jobs.tech_adds` (no grant) keeps what they typed. Nothing
+  the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
+  to no one. A new answer with a customer's name, email or id asks `jobs.contact_seen` or
+  `jobs.customer_id_seen`; one that differs by a saved value (like "no email") asks it too. A new personal
+  value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
+  (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
+  then jobs): safe only because it refuses open jobs, and an undo takes only an open one
 - Jobs table (B371): `jobs.jobs_table` (`jovi_api`, job.view_all live). It and `jobs.search_jobs`
   read one filter, `jobs.matching_jobs`, and one row, `jobs.list_row`: a new filter or a "who sees
   what" change goes there. When a job is late or needs the owner is only in `jobs.late_since` and
