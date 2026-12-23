@@ -23,11 +23,11 @@ Every route exists: no API route, contract or table changes.
 
 ## The table
 
-| Column      | Shows                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| Job type    | The name                                                                                        |
+| Column      | Shows                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| Job type    | The name                                                                                                   |
 | Usual price | "$120 to $250"; one side only: "From $120" or "Up to $250"; both the same: "$120"; none: a link, Add price |
-| Tech share  | "25%" over "Own share"; or the default, "35%" over "Business default"                           |
+| Tech share  | "25%" over "Own share"; or the default, "35%" over "Business default"                                      |
 
 - `DataTable`; a row opens the panel, Add price opens it with the focus on the price. Under 900 px: cards
 - The line under the title is the picture's. With `team.manage`, a line under the table says techs with a
