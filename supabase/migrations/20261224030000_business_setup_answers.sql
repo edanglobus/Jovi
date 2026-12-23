@@ -139,8 +139,7 @@ language sql immutable set search_path = '' as $$
     'trade', saved.trade, 'works_alone', saved.works_alone)
 $$;
 
-drop function
-  identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint);
+drop function identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint);
 
 -- As 20261221063000, plus new_works_alone: null keeps the answer.
 create function identity.update_business(
