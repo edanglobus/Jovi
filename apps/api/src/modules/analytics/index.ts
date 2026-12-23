@@ -11,6 +11,7 @@ import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createExportAuditRepo } from "./adapters/db/export-audit.repo";
 import { createGetStartedRepo } from "./adapters/db/get-started.repo";
 import { createMonthNumbersRepo } from "./adapters/db/month.repo";
+import { createOwnPayRepo } from "./adapters/db/own-pay.repo";
 import { createOwnerInsightsRepo } from "./adapters/db/owner-insights.repo";
 import { createReturningCustomersRepo } from "./adapters/db/returning-customers.repo";
 import { createSavedExportsRepo } from "./adapters/db/saved-exports.repo";
@@ -23,6 +24,7 @@ import { mountExportCompareRoutes } from "./adapters/http/export-compare.routes"
 import { mountExportQueueRoutes } from "./adapters/http/export-queue.routes";
 import { mountGetStartedRoutes } from "./adapters/http/get-started.routes";
 import { mountInsightsRoutes } from "./adapters/http/insights.routes";
+import { mountOwnPayRoutes } from "./adapters/http/own-pay.routes";
 import { mountOwnerInsightsRoutes } from "./adapters/http/owner-insights.routes";
 import { mountReturningCustomersRoutes } from "./adapters/http/returning-customers.routes";
 import { mountSettleUpRoutes } from "./adapters/http/settle-ups.routes";
@@ -37,6 +39,8 @@ import { getExport } from "./application/get-export";
 import { getMonthBreakdowns } from "./application/get-month-breakdowns";
 import { getMonthByArea } from "./application/get-month-by-area";
 import { getMonthInsights } from "./application/get-month-insights";
+import { getOwnMonth } from "./application/get-own-month";
+import { getOwnWeek } from "./application/get-own-week";
 import { getOwnerInsights } from "./application/get-owner-insights";
 import { getReturningCustomers } from "./application/get-returning-customers";
 import { getSettleUp } from "./application/get-settle-up";
@@ -57,6 +61,7 @@ export {
   mountGetStartedRoutes,
   mountInsightsRoutes,
   mountOwnerInsightsRoutes,
+  mountOwnPayRoutes,
   mountReturningCustomersRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
@@ -77,6 +82,7 @@ export function createAnalyticsModule(deps: {
   const exports = createSavedExportsRepo(deps.db);
   const getStarted = createGetStartedRepo(deps.db);
   const returningSums = createReturningCustomersRepo(deps.db);
+  const ownPay = createOwnPayRepo(deps.db);
   const jobsFile = {
     searchJobs: deps.searchJobs,
     timeZones: createTimeZoneRepo(deps.db),
@@ -92,6 +98,8 @@ export function createAnalyticsModule(deps: {
     getMonthByArea: getMonthByArea({ areas: createMonthByAreaRepo(deps.db) }),
     getOwnerInsights: getOwnerInsights({ ownerSums: createOwnerInsightsRepo(deps.db) }),
     getReturningCustomers: getReturningCustomers({ returningSums }),
+    getOwnMonth: getOwnMonth({ ownPay }),
+    getOwnWeek: getOwnWeek({ ownPay }),
     listCallAgain: listCallAgain({ returningSums }),
     exportJobs: exportJobs(jobsFile),
     queueJobsExport: queueJobsExport({ searchJobs: deps.searchJobs, exports }),

@@ -33,3 +33,12 @@ export const listed =
   <T, V>(list: readonly V[], value: (row: T) => V): Order<T> =>
   (a, b) =>
     list.indexOf(value(a)) - list.indexOf(value(b));
+/** Closed jobs, the last one first. */
+export const lastClosedFirst = <T extends { closedAt: string; jobId: string }>(
+  jobs: readonly T[],
+) =>
+  inOrder(
+    jobs,
+    mostFirst((job) => Date.parse(job.closedAt)),
+    byText((job) => job.jobId),
+  );

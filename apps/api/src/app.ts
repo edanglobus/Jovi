@@ -32,6 +32,7 @@ import {
   mountGetStartedRoutes,
   mountInsightsRoutes,
   mountOwnerInsightsRoutes,
+  mountOwnPayRoutes,
   mountReturningCustomersRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
@@ -313,6 +314,7 @@ export function createApp(deps: AppDeps) {
   });
   mountInsightsRoutes(app, analytics);
   mountOwnerInsightsRoutes(app, analytics);
+  mountOwnPayRoutes(app, analytics);
   mountReturningCustomersRoutes(app, analytics);
   mountExportRoutes(app, analytics);
   mountExportQueueRoutes(app, analytics);

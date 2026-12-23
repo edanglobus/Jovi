@@ -153,6 +153,10 @@
   `jobs.needs_you` (they take the moment; reuse them, B375); the 60 minutes on the way also stand in
   `jobs.stuck_since`, `jobs_table.sql` keeps them equal. All granted to no one, like
   `identity.member_phone`, which keeps the erase and rejoin rule of `identity.member_name`
+- A tech's own pay (B459): `analytics.own_month` and `analytics.own_week` (`jovi_api`,
+  `balance.view_own` live through `analytics.may_read_own_pay`, the tech is always `auth.uid()`). Sums
+  from `own_month_on` and `own_week_on`, which take `today` for the tests. They read
+  `jobs.closed_by_tech_in`: the same filter and money as `jobs.closed_rows_in`, keep them in step
 - Today (B375): `jobs.board` answers `jobs.board_at` plus `jobs.today_at` (needs you, techs now,
   totals; both take the moment). Questions and balances show only with `balance.view_all` and
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum

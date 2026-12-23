@@ -15,7 +15,7 @@ type SameJob = NonNullable<OwnerInsights["nextToTechs"]>["sameJob"];
 export const NOT_ENOUGH_JOBS = { kind: "not_enough_jobs" } as const;
 export const NO_JOBS = { kind: "no_jobs" } as const;
 
-const hasEnoughJobs = (row: { jobsDone: number }) => row.jobsDone >= MIN_JOBS_TO_NAME;
+export const hasEnoughJobs = (row: { jobsDone: number }) => row.jobsDone >= MIN_JOBS_TO_NAME;
 
 /** The first row with the highest score. */
 export function topOf<T>(rows: readonly T[], score: (row: T) => number): T | undefined {
@@ -33,13 +33,18 @@ export function whereMoneyWentTitle(sums: {
   return keptBasisPoints > 0 ? { kind: "kept_share", keptBasisPoints } : { kind: "nothing_kept" };
 }
 
-/** The month with the most kept, above 0; the latest on a tie. Months come oldest first. */
-export function bestMonth(
-  months: readonly { month: string; jobsDone: number; keptCents: number }[],
-): string | null {
-  const top = topOf(months.toReversed(), (row) => row.keptCents);
-  return top && top.keptCents > 0 && hasEnoughJobs(top) ? top.month : null;
+/** The day or month with the most money, above 0; the latest on a tie. Rows come oldest first. */
+export function bestTime<T extends { jobsDone: number }>(
+  rows: readonly T[],
+  money: (row: T) => number,
+): T | null {
+  const top = topOf(rows.toReversed(), money);
+  return top && money(top) > 0 && hasEnoughJobs(top) ? top : null;
 }
+
+export const bestMonth = (
+  months: readonly { month: string; jobsDone: number; keptCents: number }[],
+): string | null => bestTime(months, (row) => row.keptCents)?.month ?? null;
 
 const keptPerJob = (row: { keptCents: number; jobsDone: number }) => row.keptCents / row.jobsDone;
 
