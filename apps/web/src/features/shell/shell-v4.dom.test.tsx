@@ -8,7 +8,8 @@ import { Drawer } from "@jovi/ui/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadNewJob } from "../new-job";
 import { PageHeader } from "../ui";
 import { AppShell } from ".";
 import { NAV_SECTIONS } from "./nav";
@@ -111,6 +112,9 @@ async function press(target: HTMLElement | undefined | null) {
 }
 
 const LABELS = ["Today", "Calendar", "Jobs", "Money", "Insights", "Customers", "Team", "Settings"];
+
+// The New job form is a file of its own; the shell has it by the time a person presses.
+beforeAll(loadNewJob);
 
 beforeEach(() => {
   api.calls.length = 0;

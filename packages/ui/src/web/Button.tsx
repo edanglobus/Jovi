@@ -1,5 +1,5 @@
 // Web Button (Figma 287:448): white pill, four variants, three sizes. Same props as the phone (B350).
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
@@ -15,6 +15,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
   /** Icon before the label. */
   icon?: IconName;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 // Press sets its fill too (`active:`): a touch screen has no hover.

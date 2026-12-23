@@ -59,6 +59,8 @@ export type DrawerProps = {
   moreLabel?: string;
   /** Free content in place of `main` and `actions` (a form's buttons). */
   footer?: ReactNode;
+  /** What the last save or send said, read out, before `footer`. A long one takes its own line. */
+  footerNote?: string | null;
   className?: string;
 };
 
@@ -92,6 +94,11 @@ function useOpener(subject: string, isClosed: boolean, startAt?: () => HTMLEleme
   return { popup, goBackTo, onChange };
 }
 
+function isInOtherDialog(event: Event, own: HTMLElement | null) {
+  const dialog = (event.target as Element | null)?.closest?.('[aria-modal="true"]');
+  return dialog != null && dialog !== own;
+}
+
 export function Drawer({
   title,
   eyebrow,
@@ -112,6 +119,7 @@ export function Drawer({
   actions = [],
   moreLabel,
   footer,
+  footerNote,
   className,
 }: DrawerProps) {
   const wide = useMedia(BESIDE);
@@ -123,7 +131,12 @@ export function Drawer({
     <Base.Root
       open={open}
       defaultOpen={defaultOpen}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
+        // Every open dialog hears Escape: one pressed in another (New job over a job) is not ours.
+        if (details.reason === "escape-key" && isInOtherDialog(details.event, popup.current)) {
+          details.cancel();
+          return;
+        }
         onChange(next);
         onOpenChange?.(next);
       }}
@@ -176,12 +189,31 @@ export function Drawer({
           </div>
           {buttons ? (
             <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
-              {buttons}
+              <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
             </footer>
           ) : null}
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+/** The note is drawn empty too: a screen reader reads out only what changes in a line it knows. */
+function NoteAndButtons({
+  note,
+  children,
+}: {
+  note: string | null | undefined;
+  children: ReactNode;
+}) {
+  if (note === undefined) return children;
+  return (
+    <>
+      <p role="status" className="m-0 min-w-0 flex-auto text-body-small text-text-tertiary">
+        {note}
+      </p>
+      <div className="ms-auto flex flex-wrap justify-end gap-2">{children}</div>
+    </>
   );
 }
 

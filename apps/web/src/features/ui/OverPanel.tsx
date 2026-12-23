@@ -7,15 +7,8 @@ import { createPortal } from "react-dom";
 /** Above the panel (50) and its dimmed page, with the toasts (60). */
 const OVER_PANEL = 60;
 
-export function OverPanel({
-  children,
-  inPlace = false,
-}: {
-  children: ReactNode;
-  /** For the shell, which nothing covers: stays where it is, not at the end of the body. */
-  inPlace?: boolean;
-}) {
-  const layer = (
+export function OverPanel({ children }: { children: ReactNode }) {
+  return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: stops a key on its way up, does nothing itself
     <div
       role="presentation"
@@ -25,7 +18,7 @@ export function OverPanel({
       style={{ position: "relative", zIndex: OVER_PANEL, fontFamily: "var(--font-family)" }}
     >
       {children}
-    </div>
+    </div>,
+    document.body,
   );
-  return inPlace ? layer : createPortal(layer, document.body);
 }
