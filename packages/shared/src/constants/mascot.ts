@@ -20,7 +20,7 @@ export const MASCOT_POSES = [
 
 export type MascotPose = (typeof MASCOT_POSES)[number];
 
-/** The "with-app" picture is wide: he waves with a hand on a phone that shows the app. All others are square. */
+/** The "with-app" picture is wide: he waves beside a phone that shows the app. All others are square. */
 export const MASCOT_WITH_APP = { width: 720, height: 600 } as const;
 
 /**

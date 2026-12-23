@@ -65,7 +65,7 @@ describe("Terms and Privacy on Welcome and create account (B325)", () => {
     expect(openUrl.mock.calls).toEqual([[TERMS], [PRIVACY]]);
   });
 
-  it("Given Welcome, then the mascot waves with a hand on the app; he does not peek (B541)", () => {
+  it("Given Welcome, then the mascot waves beside the app; he does not peek (B541)", () => {
     const welcome = new URL("./screens/WelcomeScreen.tsx", import.meta.url);
 
     expect(fs.readFileSync(welcome, "utf8")).toContain("<MascotWithApp />");

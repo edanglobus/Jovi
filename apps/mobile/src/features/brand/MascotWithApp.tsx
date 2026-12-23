@@ -5,7 +5,7 @@ import { pictures } from "./Mascot";
 const { width, height } = MASCOT_WITH_APP;
 const WIDE = { width: "100%", maxHeight: "100%", aspectRatio: width / height } as const;
 
-/** The mascot waving with a hand on a phone that shows the app, one wide picture. Decoration only. */
+/** The mascot waving beside a phone that shows the app, one wide picture. Decoration only. */
 export function MascotWithApp() {
   return (
     <Image

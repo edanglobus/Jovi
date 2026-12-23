@@ -18,7 +18,7 @@ function LegalFoot() {
 
 /**
  * The page look of log in, create account and reset (design/v4/bax/web-log-in.png): the form beside the
- * mascot, who waves with a hand on a phone with the Today screen. A new name, icon or mascot:
+ * mascot, who waves beside a phone with the Today screen. A new name, icon or mascot:
  * `design/brand/README.md`.
  */
 export function AuthPage(props: { title: string; subtitle?: ReactNode; children: ReactNode }) {

@@ -6,7 +6,7 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/202
 | Picture                   | Figma    | Row  | Shows                                                  |
 | ------------------------- | -------- | ---- | ------------------------------------------------------ |
 | `phone-start`             | 413:310  | B541 | Bax waves while the app opens                          |
-| `phone-welcome`           | 413:334  | B541 | Waves with a hand on a phone that shows the app        |
+| `phone-welcome`           | 413:334  | B541 | Waves beside a phone that shows the app                |
 | `phone-first-day`         | 413:426  | B541 | Peeks over Get started                                 |
 | `phone-no-jobs`           | 413:529  | B541 | Asleep, New job                                        |
 | `phone-no-internet`       | 413:735  | B541 | Unplugged, Try again                                   |
@@ -22,7 +22,7 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/202
 | `email-invite-a-tech`     | 413:1367 | B546 | Waves in the invite email                              |
 | `phone-notifications`     | 413:934  | B547 | Face beside three notices                              |
 
-Log in and Welcome: he and the phone are one 3D picture (`poses/with-app.webp`): same floor and light, a hand on the
+Log in and Welcome: he and the phone are one 3D picture (`poses/with-app.webp`): same floor and light, he stands beside the
 phone, no word covered (Edan, 2026-12-23, after the approval). A new Today screen in the app needs a new picture.
 
 `poses/` has the ready pictures (WebP, no background; also the Figma component set 414:60). `moving/` has the three
