@@ -1,18 +1,42 @@
 import type { PastMember } from "@jovi/shared";
-import type { CSSProperties } from "react";
+import { ChartCardHead, DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
+import { useMemo } from "react";
 import { t } from "../../../i18n";
-import { Button, type Column, muted, OverPanel, Table, tableCard, text } from "../../ui";
 import type { PastMembersView } from "../hooks/use-past-members";
+import { firstName } from "../member";
 import { type PastMemberRow, pastMemberRow } from "../past-members";
 import { EraseDialog } from "./EraseDialog";
 
-const nowrap: CSSProperties = { whiteSpace: "nowrap" };
+const Person = ({ row }: { row: PastMemberRow }) => (
+  <DataTableText top={row.name} {...(row.phone !== null && { bottom: row.phone })} />
+);
 
-type Row = PastMemberRow & { id: string };
+// Left and What stays go on two lines when there is no room, so the button stays in view.
+const columns: DataTableColumn<PastMemberRow>[] = [
+  {
+    id: "person",
+    header: t("team.past.column.person"),
+    width: 220,
+    minWidth: 140,
+    cell: (row) => <Person row={row} />,
+  },
+  {
+    id: "left",
+    header: t("team.past.column.left"),
+    width: 190,
+    cell: (row) => row.leftOn,
+  },
+  {
+    id: "stays",
+    header: t("team.past.column.stays"),
+    width: 190,
+    cell: (row) => row.stays,
+  },
+];
 
 /**
- * Team / Team / Past members (design 254:13008): techs who left on their own, under the team.
- * Erase data opens the B282 confirm; erased rows show "Removed person" and no button.
+ * Techs who left on their own, under the team (B305). Erase data opens the B282 confirm; erased
+ * rows show "Removed person" and no button.
  */
 export function PastMembers({
   members,
@@ -23,64 +47,43 @@ export function PastMembers({
   timeZone: string;
   view: PastMembersView;
 }) {
-  const byId = new Map(members.map((member) => [member.userId, member]));
-  const columns: Column<Row>[] = [
-    {
-      key: "person",
-      header: t("team.past.column.person"),
-      cell: (row) => (
-        <>
-          <span style={{ display: "block" }}>{row.name}</span>
-          {row.phone === null ? null : (
-            <>
-              {" "}
-              <span style={{ ...muted, ...nowrap, display: "block" }}>{row.phone}</span>
-            </>
-          )}
-        </>
-      ),
-    },
-    { key: "left", header: t("team.past.column.left"), cell: (row) => row.leftOn },
-    {
-      key: "stays",
-      header: t("team.past.column.stays"),
-      cell: (row) => <span style={nowrap}>{row.stays}</span>,
-    },
-    {
-      key: "action",
-      header: "",
-      cell: (row) => {
-        const member = byId.get(row.key);
-        if (row.erased || !member) return <span style={muted}>{t("team.past.erased")}</span>;
-        return (
-          <Button variant="danger" onPress={() => view.onErase(member)}>
-            {t("team.past.erase")}
-          </Button>
-        );
-      },
-    },
-  ];
+  const rows = useMemo(
+    () => members.map((member) => pastMemberRow(member, timeZone)),
+    [members, timeZone],
+  );
+  const eraseButton = (row: PastMemberRow) => {
+    const member = members.find((one) => one.userId === row.key);
+    if (row.erased || !member) return null;
+    return {
+      label: t("team.past.erase"),
+      name: t("team.erase.button", { name: firstName(member) }),
+      onSelect: () => view.onErase(member),
+    };
+  };
   return (
-    <section style={{ ...tableCard, marginBlockStart: "var(--space-lg)" }}>
-      <div style={{ padding: "var(--space-md) var(--space-lg)" }}>
-        <h2 style={{ ...text("headline"), margin: 0 }}>{t("team.past.title")}</h2>
-        <p style={{ ...text("subhead"), ...muted, margin: 0 }}>{t("team.past.sub")}</p>
-      </div>
-      <Table
+    <>
+      <DataTable
+        label={t("team.past.title")}
+        header={<ChartCardHead title={t("team.past.title")} line={t("team.past.sub")} />}
         columns={columns}
-        rows={members.map((member) => ({ ...pastMemberRow(member, timeZone), id: member.userId }))}
+        rows={rows}
+        rowId={(row) => row.key}
+        rowAction={{ columnLabel: t("team.past.erase"), forRow: eraseButton }}
+        card={(row) => ({
+          start: <Person row={row} />,
+          note: t("team.past.cardLine", { date: row.leftOn, stays: row.stays }),
+        })}
       />
       {view.erasing ? (
-        <OverPanel>
-          <EraseDialog
-            name={view.erasing.name}
-            busy={view.busy}
-            failed={view.failed}
-            onKeep={view.onKeep}
-            onConfirm={view.onConfirm}
-          />
-        </OverPanel>
+        <EraseDialog
+          name={view.erasing.name}
+          busy={view.busy}
+          failed={view.failed}
+          returnTo={view.returnTo}
+          onKeep={view.onKeep}
+          onConfirm={view.onConfirm}
+        />
       ) : null}
-    </section>
+    </>
   );
 }

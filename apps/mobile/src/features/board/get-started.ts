@@ -42,7 +42,8 @@ export const getStartedOptions = (
 ) =>
   queryOptions({
     queryKey: keyOf(businessId),
-    queryFn: async () => valueOrThrow(await api.call(getGetStarted, { query: { businessId } })),
+    queryFn: async () =>
+      valueOrThrow(await api.call(getGetStarted, { query: { businessId, steps: "needed" } })),
     enabled: ({ state }) =>
       view.focused &&
       view.appActive &&

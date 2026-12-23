@@ -22,6 +22,8 @@ export type DialogProps = {
   onOpenChange?: (open: boolean) => void;
   /** The button that opens it (focus comes back to it on close). */
   trigger?: ReactElement;
+  /** Where the focus goes on closing when what opened it goes away; back to that by default. */
+  returnTo?: () => HTMLElement | null;
   children?: ReactNode;
   /** The buttons, at the end of the card. */
   footer?: ReactNode;
@@ -38,6 +40,7 @@ export function Dialog({
   defaultOpen,
   onOpenChange,
   trigger,
+  returnTo,
   children,
   footer,
   className,
@@ -56,6 +59,7 @@ export function Dialog({
         <Parts.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <Parts.Popup
             aria-modal="true"
+            finalFocus={() => returnTo?.() ?? true}
             className={cn(
               "m-0 box-border flex max-h-full w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-sheet bg-bg-surface p-6 font-sans text-text-primary outline-none",
               "transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",

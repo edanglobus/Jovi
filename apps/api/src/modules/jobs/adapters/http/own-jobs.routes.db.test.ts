@@ -1646,7 +1646,18 @@ describe("the technician role of an old business", () => {
         expect(response.status, await response.clone().text()).toBe(201);
         return businessId;
       };
-      const before = await made();
+      // By the call of that time: today's API sends the trade too (B537), which this database can't take.
+      const before = randomUUID();
+      await old
+        .openDb(1)
+        .asCaller(await old.signUp(nextPhone()), (query) =>
+          query("select identity.create_business($1, $2, $3, $4::smallint)", [
+            before,
+            "Key Pro",
+            "America/Chicago",
+            35,
+          ]),
+        );
 
       await old.migrateRest();
       const after = await made();

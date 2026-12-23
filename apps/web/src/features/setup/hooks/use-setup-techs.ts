@@ -1,6 +1,12 @@
-// Setup step 4's state (B472): techs or alone, the typed share, and Continue (one at a time). The answers
-// wait in the page's QueryClient (kept.ts), so Back keeps them.
-import { confirmGetStartedSetup, setBusinessSplit } from "@jovi/shared";
+// Setup step 4's state (B472): techs or alone (saved since B537), the typed share, and Continue (one at a
+// time). The answers wait in the page's QueryClient (kept.ts), so Back keeps them.
+import {
+  confirmGetStartedSetup,
+  getBusinessDetails,
+  setBusinessSplit,
+  updateBusinessDetails,
+  valueOrThrow,
+} from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -15,13 +21,20 @@ import { watchSession } from "../watch-session";
 /** How long Continue waits for the confirm, so that a hung call holds no page. */
 const CONFIRM_LIMIT_MS = 5 * 1000;
 
+/** What the API holds when the step opens. */
+interface Saved {
+  percent: number;
+  /** null: not answered yet. */
+  worksAlone: boolean | null;
+}
+
 export function useSetupTechs(businessId: string) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [answer, setAnswer] = useState<TechsAnswer>(
-    () => keptOf(client, businessId).techs ?? { isAlone: false, typed: null },
+    () => keptOf(client, businessId).techs ?? { isAlone: null, typed: null },
   );
-  const [saved, setSaved] = useState<number | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
   const split = splitQuery(businessId);
   const read = useQuery({
     ...split,
@@ -29,14 +42,33 @@ export function useSetupTechs(businessId: string) {
     enabled: saved === null,
     staleTime: 0,
   });
-  if (saved === null && read.isSuccess && read.isFetchedAfterMount) {
-    setSaved(read.data.split.defaultTechPercent);
+  const business = useQuery({
+    queryKey: ["setup", "works-alone", businessId],
+    queryFn: async () =>
+      valueOrThrow(await getApi().call(getBusinessDetails, { params: { businessId } })).business,
+    enabled: saved === null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const reads = [read, business];
+  if (
+    saved === null &&
+    read.data &&
+    business.data &&
+    reads.every((one) => one.isFetchedAfterMount)
+  ) {
+    setSaved({
+      percent: read.data.split.defaultTechPercent,
+      worksAlone: business.data.worksAlone ?? null,
+    });
   }
+  /** `worksAlone` was sent and failed: the API may hold it, so the next try always sends. */
+  const [isUnsure, setUnsure] = useState(false);
   const [isWrong, setWrong] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);
   const { busy, once } = useOnce();
-  const { isAlone } = answer;
-  const typed = answer.typed ?? String(saved ?? "");
+  const isAlone = answer.isAlone ?? saved?.worksAlone ?? false;
+  const typed = answer.typed ?? String(saved?.percent ?? "");
 
   const change = (next: TechsAnswer) => {
     // What is on its way is what the step ends with.
@@ -47,8 +79,9 @@ export function useSetupTechs(businessId: string) {
     setError(null);
   };
 
-  /** Sent also when it did not change: the owner has now said it. True when saved. */
+  /** Sent also when it did not change: the owner has now said it. True when saved, or not asked. */
   const saveShare = async (isOver: () => boolean) => {
+    if (isAlone) return true;
     const defaultTechPercent = shareOf(typed);
     setWrong(defaultTechPercent === null);
     if (defaultTechPercent === null) return false;
@@ -63,7 +96,26 @@ export function useSetupTechs(businessId: string) {
     }
     // Step 5 shows it. The API's from here on, not what was typed.
     client.setQueryData(split.queryKey, result.value);
-    keep(client, businessId, { techs: undefined });
+    keep(client, businessId, { techs: { ...answer, typed: null } });
+    return true;
+  };
+
+  /** Unlike the confirm it must be saved: Ready and Get started follow it. True when it is. */
+  const saveAlone = async (isOver: () => boolean) => {
+    if (saved?.worksAlone !== isAlone || isUnsure) {
+      const result = await getApi().call(updateBusinessDetails, {
+        params: { businessId },
+        body: { worksAlone: isAlone },
+      });
+      if (isOver()) return false;
+      if (!result.ok) {
+        setUnsure(true);
+        setError("settings.saveFailed");
+        return false;
+      }
+    }
+    const { techs } = keptOf(client, businessId);
+    keep(client, businessId, { techs: techs && { ...techs, isAlone: null } });
     return true;
   };
 
@@ -72,22 +124,30 @@ export function useSetupTechs(businessId: string) {
       if (saved === null) return;
       const isOver = watchSession();
       setError(null);
-      if (!isAlone && !(await saveShare(isOver))) return;
+      if (!(await saveShare(isOver)) || !(await saveAlone(isOver))) return;
       // B488: Continue counts as checked. A failure or no answer is ignored on purpose: it only
       // leaves the step open in Get started.
       const confirm = getApi().call(confirmGetStartedSetup, { body: { businessId } });
       await withinLimit(confirm, CONFIRM_LIMIT_MS).catch(() => null);
       if (isOver()) return;
-      await (isAlone
-        ? navigate({ to: SETUP_READY_PATH, search: { businessId, alone: true } })
-        : navigate({ to: SETUP_INVITE_PATH, search: { businessId } }));
+      await navigate({
+        to: isAlone ? SETUP_READY_PATH : SETUP_INVITE_PATH,
+        search: { businessId },
+      });
     });
 
   return {
-    state: saved !== null ? "ready" : read.isError && !read.isFetching ? "failed" : "loading",
-    retry: () => void read.refetch(),
+    state:
+      saved !== null
+        ? "ready"
+        : reads.some((one) => one.isError && !one.isFetching)
+          ? "failed"
+          : "loading",
+    retry: () => {
+      for (const one of reads) if (one.isError) void one.refetch();
+    },
     /** What the API holds; the example shows it while what is typed is no share. */
-    saved: saved ?? 0,
+    saved: saved?.percent ?? 0,
     isAlone,
     typed,
     isWrong,

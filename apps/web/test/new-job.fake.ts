@@ -39,8 +39,9 @@ const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: fa
 
 export function setUp() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  vi.useFakeTimers({ shouldAdvanceTime: false });
-  vi.setSystemTime(NOW);
+  // `now` here and not `setSystemTime` after: a clock moved back makes a frame take up to 31 ms, longer
+  // than one `settle`, so the focus came late about 1 time in 16.
+  vi.useFakeTimers({ shouldAdvanceTime: false, now: NOW });
   api.calls = [];
   api.answers = defaults();
   api.off = [OFF];

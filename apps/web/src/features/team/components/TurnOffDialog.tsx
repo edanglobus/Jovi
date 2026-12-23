@@ -1,7 +1,8 @@
 import type { JobListItem, JobStatus } from "@jovi/shared";
+import { Button, Dialog, FormNote } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { Button, Dialog, muted, text } from "../../ui";
+import { muted, text } from "../../ui";
 import type { MemberView, OpenJobs } from "../hooks/use-member";
 import { openJobLine } from "../member";
 
@@ -83,24 +84,27 @@ function OpenJobsBox({ count, name, jobs }: { count: number; name: string; jobs:
 export function TurnOffDialog({ view, name }: { view: MemberView; name: string }) {
   const count = view.member?.openJobs ?? 0;
   return (
-    <Dialog title={t("team.member.confirmTitle", { name })} onClose={view.onKeepOn}>
-      <p style={{ ...text("body"), ...muted, margin: 0 }}>
-        {t("team.member.confirmBody", { name })}
-      </p>
+    <Dialog
+      role="alertdialog"
+      open
+      onOpenChange={(open) => {
+        if (!open) view.onKeepOn();
+      }}
+      title={t("team.member.confirmTitle", { name })}
+      description={t("team.member.confirmBody", { name })}
+      footer={
+        <>
+          <Button size="sm" variant="secondary" onClick={view.onKeepOn} disabled={view.busy}>
+            {t("team.member.keepOn", { name })}
+          </Button>
+          <Button size="sm" variant="destructive" onClick={view.onConfirmOff} disabled={view.busy}>
+            {t("team.member.confirmOff")}
+          </Button>
+        </>
+      }
+    >
       <OpenJobsBox count={count} name={name} jobs={view.confirm.openJobs} />
-      {view.confirm.failed ? (
-        <p role="alert" style={{ ...text("subhead"), margin: 0, color: "var(--color-danger)" }}>
-          {view.confirm.failed}
-        </p>
-      ) : null}
-      <div style={{ display: "flex", gap: "var(--space-sm)", alignSelf: "flex-end" }}>
-        <Button variant="ghost" onPress={view.onKeepOn} disabled={view.busy}>
-          {t("team.member.keepOn", { name })}
-        </Button>
-        <Button variant="danger" onPress={view.onConfirmOff} disabled={view.busy}>
-          {t("team.member.confirmOff")}
-        </Button>
-      </div>
+      {view.confirm.failed ? <FormNote tone="error">{view.confirm.failed}</FormNote> : null}
     </Dialog>
   );
 }

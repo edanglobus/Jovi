@@ -13,6 +13,7 @@ function mount(node: React.ReactElement) {
   act(() => root.render(node));
   return {
     host,
+    rerender: (next: React.ReactElement) => act(() => root.render(next)),
     done: () => {
       act(() => root.unmount());
       host.remove();
@@ -83,5 +84,34 @@ describe("@jovi/ui/web Dialog", () => {
     expect(onOpenChange.mock.calls[0]?.[0]).toBe(true);
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Phone number");
     view.done();
+  });
+
+  it("Given `returnTo`, when the dialog closes, then the focus goes to that element, or back to what had it when it answers null", async () => {
+    const seen = [];
+    for (const answers of [true, false]) {
+      const node = (open: boolean) => (
+        <>
+          <button type="button">Opener</button>
+          <button type="button">Panel</button>
+          {open ? (
+            <Dialog
+              open
+              title="Erase it?"
+              returnTo={() => (answers ? (view.host.querySelectorAll("button")[1] ?? null) : null)}
+            />
+          ) : null}
+        </>
+      );
+      const view = mount(node(false));
+      act(() => view.host.querySelector("button")?.focus());
+      view.rerender(node(true));
+      await act(() => new Promise((done) => setTimeout(done, 50)));
+      view.rerender(node(false));
+      await act(() => new Promise((done) => setTimeout(done, 50)));
+      seen.push(document.activeElement?.textContent);
+      view.done();
+    }
+
+    expect(seen).toEqual(["Panel", "Opener"]);
   });
 });

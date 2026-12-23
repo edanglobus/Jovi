@@ -2,9 +2,9 @@
 // Permissions). The whole page with its hooks in happy-dom: what it asks the API as the owner
 // types and presses. No network: getApi is a fake; the signed in person is a fake.
 // The business time zone comes from getCalendar (America/Chicago, UTC-6 in December).
-// Assumed markup: the search box is an <input> with placeholder "Search name, phone or street";
-// paging arrows have aria-label "Previous page" / "Next page" and `disabled` when off; body rows
-// are focusable `<tr>` with `aria-selected`; the customer drawer is the shared panel of @jovi/ui/web (B469:
+// Assumed markup: the search box is an <input> with placeholder "Search name, phone or address";
+// B348: more pages come with "Show more customers"; body rows are `<tr>` of a `DataTable` with an open
+// button (`data-row-open`, `aria-current` when open); the customer drawer is the shared panel of @jovi/ui/web (B469:
 // role="region" beside the page, "dialog" over it; title in <h2>, × with aria-label "Close"); loading is the shared LoadingState
 // (`data-skeleton` blocks); "Show more jobs" and "Try again" are buttons.
 import {
@@ -227,11 +227,15 @@ const inDialog = (name: string) => {
   return panel ? named(panel, name) : undefined;
 };
 const searchBox = () =>
-  host.querySelector<HTMLInputElement>('input[placeholder="Search name, phone or street"]');
+  host.querySelector<HTMLInputElement>('input[placeholder="Search name, phone or address"]');
 const rowOf = (text: string) =>
   [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].find((row) =>
     words(row).includes(text),
   );
+/** The keyboard's way into a row (the browser turns Enter into its click). */
+const openerOf = (text: string) =>
+  rowOf(text)?.querySelector<HTMLButtonElement>("button[data-row-open]");
+const isMarked = (text: string) => openerOf(text)?.getAttribute("aria-current") === "true";
 const shown = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
 const lastSearch = () => api.searched.at(-1) ?? {};
 const loading = (scope: ParentNode = document) => scope.querySelector("[data-skeleton]") !== null;
@@ -359,75 +363,64 @@ describe("customers page search", () => {
     expect(window.location.href).not.toContain("Ross");
   });
 
-  it("Given the owner is on page 2, when the search text changes, then page one is asked (no cursor)", async () => {
+  it("Given more were loaded, when the search text changes, then page one is asked (no cursor)", async () => {
     api.search = fortyCustomers();
     await open();
-    await press(button("Next page"));
-    const onPageTwo = lastSearch().cursor;
+    await press(button("Show more customers"));
+    const more = lastSearch().cursor;
 
     type("Ross");
     await wait(300);
     await settle();
 
-    expect(onPageTwo).toBe("c2");
+    expect(more).toBe("c2");
     expect(lastSearch().q).toBe("Ross");
     expect("cursor" in lastSearch()).toBe(false);
   });
 });
 
 describe("customers page paging", () => {
-  it('Given a first page of 25 with `nextCursor` and `total` 40, when the page shows, then the footer reads "Showing 1–25 of 40 customers", ahead is on and back is off', async () => {
+  it('Given a first page of 25 with `nextCursor` and `total` 40, when the page shows, then the footer reads "25 of 40 customers" with Show more customers', async () => {
     api.search = fortyCustomers();
 
     await open();
 
     expect(lastSearch().limit).toBe(25);
-    expect(shown()).toContain("Showing 1–25 of 40 customers");
-    expect(button("Next page")?.hasAttribute("disabled")).toBe(false);
-    expect(button("Previous page")?.hasAttribute("disabled")).toBe(true);
+    expect(shown()).toContain("25 of 40 customers");
+    expect(button("Show more customers")).toBeDefined();
   });
 
-  it('Given the owner goes ahead, when the next page shows, then it is asked with the answer\'s `nextCursor` and the footer reads "Showing 26–40 of 40 customers" with ahead off; back asks page one again', async () => {
+  it('Given the owner presses Show more customers, when the next page shows, then it is asked with the answer\'s `nextCursor` and the footer reads "40 of 40 customers" with no button; the first page stays', async () => {
     api.search = fortyCustomers();
     await open();
 
-    await press(button("Next page"));
-    const ahead = lastSearch();
-    const footer = shown();
-    const aheadOff = button("Next page")?.hasAttribute("disabled");
-    const before = api.searched.length;
-    await press(button("Previous page"));
+    await press(button("Show more customers"));
 
-    expect(ahead.cursor).toBe("c2");
-    expect(footer).toContain("Showing 26–40 of 40 customers");
-    expect(aheadOff).toBe(true);
-    expect(shown()).toContain("Showing 1–25 of 40 customers");
-    expect(api.searched.length).toBeGreaterThan(before);
-    expect("cursor" in lastSearch()).toBe(false);
+    expect(lastSearch().cursor).toBe("c2");
+    expect(shown()).toContain("40 of 40 customers");
+    expect(button("Show more customers")).toBeUndefined();
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(40);
   });
 });
 
 describe("customers page customer drawer", () => {
-  it("Given a row is clicked or Enter is pressed on it, when the drawer opens, then its title is the customer's name, the phone is in the head and the address in Details; the row is selected", async () => {
+  it("Given a row is clicked or Enter is pressed on its open button, when the drawer opens, then its title is the customer's name, the phone is in the head and the address in Details; the row is selected", async () => {
     api.search = () => listOf([customer(), customer({ name: "Ana Ruiz", phone: "+17185550100" })]);
     await open();
 
     await press(rowOf("Tom Becker"));
     const title = dialog()?.querySelector("h2")?.textContent;
     const text = dialog() ? words(dialog() as HTMLElement) : "";
-    const selected = rowOf("Tom Becker")?.getAttribute("aria-selected");
+    const selected = isMarked("Tom Becker");
     await press(inDialog("Close"));
-    const ana = rowOf("Ana Ruiz");
-    if (!ana) throw new Error("no Ana row");
-    key(ana, "Enter");
-    await settle();
+    await press(openerOf("Ana Ruiz"));
 
     expect(title).toBe("Tom Becker");
     expect(text).toMatch(/Tom Becker ?\(718\) 555-0199/);
     expect(text).toMatch(/Details.*Address ?88 Bay Ridge Pkwy/);
-    expect(selected).toBe("true");
+    expect(selected).toBe(true);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Ana Ruiz");
-    expect(rowOf("Ana Ruiz")?.getAttribute("aria-selected")).toBe("true");
+    expect(isMarked("Ana Ruiz")).toBe(true);
   });
 
   it("Given the drawer opens, when jobs are asked, then `searchJobs` gets the page's `businessId` and the row's `customerId`", async () => {
@@ -603,37 +596,62 @@ describe("customers page customer drawer", () => {
     expect(text).not.toContain("More jobs couldn't load");
   });
 
-  it("Given the drawer is open, when Esc or × is pressed, then it closes and focus goes back to the row", async () => {
+  it("Given the drawer is open, when Esc or × is pressed, then it closes and focus goes back to the row's open button", async () => {
     await open();
-    const row = rowOf("Tom Becker") as HTMLTableRowElement;
+    const openIt = async () => {
+      act(() => openerOf("Tom Becker")?.focus());
+      await press(openerOf("Tom Becker"));
+    };
 
-    act(() => row.focus());
-    key(row, "Enter");
-    await settle();
+    await openIt();
     key(dialog() as HTMLElement, "Escape");
     await settle();
     const closedByEsc = dialog() === null;
     const afterEsc = document.activeElement;
-    act(() => row.focus());
-    key(row, "Enter");
-    await settle();
+    await openIt();
     await press(inDialog("Close"));
 
     expect(closedByEsc).toBe(true);
-    expect(afterEsc).toBe(rowOf("Tom Becker"));
+    expect(afterEsc).toBe(openerOf("Tom Becker"));
     expect(dialog()).toBeNull();
-    expect(document.activeElement).toBe(rowOf("Tom Becker"));
+    expect(document.activeElement).toBe(openerOf("Tom Becker"));
   });
 });
 
 describe("customers page states", () => {
-  it('Given no customers and no search, when the page shows, then "No customers yet" and "New callers are added when you create their first job." show', async () => {
+  // B560, spec 2026-12-23-2100-empty-states: this page keeps its table when empty.
+  it('Given no customers and no search, when the page shows, then the heads are there and the first row says "Your first customer shows here", with nothing to search yet', async () => {
     api.search = () => listOf([], 0);
 
     await open();
 
-    expect(shown()).toContain("No customers yet");
-    expect(shown()).toContain("New callers are added when you create their first job.");
+    expect([...host.querySelectorAll("th")].map((head) => head.textContent)).toContain("Last job");
+    expect(shown()).toContain("Your first customer shows here");
+    expect(shown()).toContain("Each one is saved when you make their job.");
+    expect(host.querySelectorAll('tr[aria-hidden="true"]').length).toBeGreaterThan(1);
+    expect(host.querySelector('input[type="search"]')).toBeNull();
+  });
+
+  it("Given a search with no match, then the heads and the search stay, and Clear search brings the list back", async () => {
+    const everyone = api.search;
+    await open();
+    api.search = () => listOf([], 0);
+    type("zzz");
+    await wait(300);
+    await settle();
+    const heads = host.querySelectorAll("th").length;
+    api.search = everyone;
+
+    await press(button("Clear search"));
+    const cleared = shown();
+    await wait(300);
+    await settle();
+
+    // While the list is on its way back, no words about a search that is gone.
+    expect(cleared).not.toContain("No customer matches");
+    expect(heads).toBeGreaterThan(1);
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("");
+    expect(shown()).toContain("Tom Becker");
   });
 
   it('Given a search "(718) 555-01" with no match, when the page shows, then "No customer matches “(718) 555-01”" and "Try the full number or a street name. New callers are added when you create their first job." show', async () => {
@@ -649,7 +667,7 @@ describe("customers page states", () => {
     expect(shown()).toContain(
       "Try the full number or a street name. New callers are added when you create their first job.",
     );
-    expect(shown()).not.toContain("No customers yet");
+    expect(shown()).not.toContain("Your first customer shows here");
   });
 
   it('Given the list fails to load, when the page shows, then "Customers couldn\'t load" with Try again shows, and loading shows while it (or the business time zone) loads', async () => {
@@ -794,7 +812,7 @@ describe("customers page customer from the URL (B255)", () => {
     await open(`/customers?customer=${ana.id}`);
 
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Ana Ruiz");
-    expect(rowOf("Ana Ruiz")?.getAttribute("aria-selected")).toBe("true");
+    expect(isMarked("Ana Ruiz")).toBe(true);
     expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: ana.id });
   });
 

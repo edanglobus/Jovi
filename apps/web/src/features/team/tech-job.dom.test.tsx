@@ -28,6 +28,7 @@ import {
   jobRows,
   link,
   numbered,
+  openerOf,
   openPage,
   openSarahJob,
   pageRow,
@@ -192,7 +193,7 @@ describe("a tech's job in the same panel", () => {
       await leave();
       seen.push({
         panels: panels().length,
-        focused: document.activeElement === pageRow("Dani Reyes"),
+        focused: document.activeElement === openerOf(pageRow("Dani Reyes")),
       });
     }
 

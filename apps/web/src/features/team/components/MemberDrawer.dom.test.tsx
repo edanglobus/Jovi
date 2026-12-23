@@ -299,9 +299,10 @@ describe("member drawer", () => {
     expect(byOwner).toBeNull();
     expect(words(drawer()?.querySelector("h2"))).toBe("Rosa Lima");
     expect(words(drawer())).not.toContain("Tech share");
-    expect(rowOf("Avi Cohen")?.getAttribute("tabindex")).toBeNull();
-    expect(rowOf("Rosa Lima")?.getAttribute("tabindex")).toBeNull();
-    expect(rowOf("Dani Levi")?.getAttribute("tabindex")).toBe("0");
+    const openers = ["Avi Cohen", "Rosa Lima", "Dani Levi"].map(
+      (name) => rowOf(name)?.querySelectorAll("button[data-row-open]").length,
+    );
+    expect(openers).toEqual([0, 1, 1]);
   });
 
   it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Only for Dani" is picked at "40%" and "Business default" reads "35%"', async () => {

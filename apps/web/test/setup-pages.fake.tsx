@@ -249,16 +249,19 @@ function create(body: Body, userId: string) {
   if (before && before.ownerId !== userId) throw new Refused(409, "business_id_taken");
   const own = Object.values(world.businesses).filter((one) => one.ownerId === userId);
   if (!before && own.length >= MAX_BUSINESSES) throw new Refused(409, "business_limit_reached");
+  const sent = body.tradePack as TradePackKey;
   if (!before) {
     hasBusiness(
       id,
-      { name: String(body.name), phone: null, timeZone: String(body.timeZone) },
+      { name: String(body.name), phone: null, timeZone: String(body.timeZone), trade: sent },
       [],
       OWNER,
     );
   }
   const business = businessOf(id);
-  loadPack(business, body.tradePack as TradePackKey);
+  // B537: the first trade stays, unless it was other; a business from before keeps none.
+  if (business.details.trade === "other") business.details.trade = sent;
+  loadPack(business, business.details.trade ?? sent);
   const { name, timeZone } = business.details;
   return {
     business: { id, name, timeZone, defaultTechPercent: Number(body.defaultTechPercent) },
@@ -889,8 +892,11 @@ export async function atStep4(page: Page) {
   await until(() => expect(trades(), "step 4's choices").toHaveLength(2));
 }
 /** Opens step 4 of a business with this default share. */
-export async function openStep4(percent = DEFAULT_TECH_PERCENT) {
-  hasBusiness(A);
+export async function openStep4(
+  percent = DEFAULT_TECH_PERCENT,
+  parts: Partial<BusinessDetails> = {},
+) {
+  hasBusiness(A, parts);
   businessOf(A).percent = percent;
   const page = await open(step4(A));
   await atStep4(page);
