@@ -1,10 +1,10 @@
-# Tasks: {Feature name}
+# Tasks: Forgot password hides a failed send (B468)
 
-Status: draft | approved | in progress | done
-Spec approved by: {person} on {date}
+Status: approved
+Spec approved by: Edan OK'd "neutral answers everywhere" (B132 choice 3, issue #210, 2026-12-18).
+Derived from it by autopilot on 2026-12-23. The 2 s is a technical default he has not seen
 
-- [ ] 1. Save spec documentation
-- [ ] 2. Write failing tests for {area} (red)
-- [ ] 3. Make them pass (green), refactor
-- [ ] 4. ...
-- [ ] N. `pnpm verify` green, retro done, PR opened
+- [x] 1. Spec, contract, notes in the B132 spec
+- [ ] 2. Red: the lines of `acceptance.md`; replace the two old reset padding tests
+- [ ] 3. Green: `requestPasswordReset` and its send in `email-codes.ts`, the wait passed in
+- [ ] 4. `pnpm verify` green, reviews (security too), retro, PR ready

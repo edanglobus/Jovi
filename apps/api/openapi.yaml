@@ -3277,7 +3277,8 @@ paths:
       operationId: requestPasswordReset
       summary:
         Email a 6-digit reset code to the account's login email for an email or username. The same
-        answer for a known and an unknown name, and never the email
+        answer for a known and an unknown name, also when the email could not be sent, and never the
+        email
       tags:
         - identity
       security: []
@@ -3346,12 +3347,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: >-
-            email_unavailable: The email could not be sent. The code still counts against the
-            limits; ask again after 30 seconds
-
-
-            database_busy: The database took too long. Nothing was saved; retry
+          description: "database_busy: The database took too long. Nothing was saved; retry"
           content:
             application/json:
               schema:
