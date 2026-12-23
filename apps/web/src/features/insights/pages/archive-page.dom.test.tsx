@@ -5,8 +5,8 @@
 // root gives the router's link, as the shell does.
 // Assumed: `ArchivePage` reads `year` from the URL search with TanStack Router
 // (`useSearch({ strict: false })`) and a chip press navigates. Markup: the title is the page's
-// <h1>; each year chip is a button with aria-pressed reading its year or "All time"; the months
-// are a <table>, one <tr> per month, its Month cell a link to This month; banners are the shared
+// <h1>; each year chip is a role="radio" (`Segmented`) reading its year or "All time"; the months
+// are a <table>, one <tr> per month, and a click on a row opens This month; banners are the shared
 // Banner; This month's month chip is a button with aria-haspopup="menu" whose menu is role="menu"
 // with one role="menuitemradio" per month.
 // B211 (agent-os/specs/2026-12-15-1700-archive-export): Export to Excel is the B106 button in the
@@ -36,6 +36,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { finishedValue } from "../../../../test/owner-insights.fake";
 import { type LinkComponent, LinkProvider } from "../../ui";
 import * as insights from "..";
 
@@ -84,9 +85,12 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
     api.historyAsked.push(input);
     return api.history(input.query ?? {});
   },
-  getMonthInsights: (input) => {
+  getMonthInsights: (input) => monthAnswer(input.query ?? {}),
+  // This month reads the owner's Insights (B460).
+  getOwnerInsights: (input) => {
+    const { month } = input.query ?? {};
     api.monthAsked.push(input.query ?? {});
-    return monthAnswer(input.query ?? {});
+    return { ok: true, value: finishedValue(typeof month === "string" ? month : "2026-12") };
   },
   getMonthBreakdowns: (input) => noBreakdowns(input.query ?? {}),
   // Tech pay (B235) has its own tests: here a month with no tech line.
@@ -314,7 +318,7 @@ const button = (name: string) =>
   [...document.querySelectorAll("button")].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
-const yearChips = () => [...document.querySelectorAll<HTMLElement>("button[aria-pressed]")];
+const yearChips = () => [...document.querySelectorAll<HTMLElement>('[role="radio"]')];
 const yearChip = (name: string) => yearChips().find((one) => words(one) === name);
 const monthRows = () =>
   [...document.querySelectorAll<HTMLElement>("tr")].filter((one) => one.querySelector("td"));
@@ -352,9 +356,7 @@ function cutOnOneLine(text: string) {
     .filter((one) => words(one) === text)
     .at(-1);
   for (let at: HTMLElement | null = own ?? null; at; at = at.parentElement) {
-    const { whiteSpace, overflow, textOverflow } = at.style;
-    if (whiteSpace === "nowrap" && overflow === "hidden" && textOverflow === "ellipsis")
-      return true;
+    if (at.classList.contains("truncate")) return true;
     if (at.tagName === "TD") return false;
   }
   return false;
@@ -446,7 +448,7 @@ describe("archive page months", () => {
       router = makeRouter(url);
       await open(url);
 
-      expect(yearChip("2026")?.getAttribute("aria-pressed"), url).toBe("true");
+      expect(yearChip("2026")?.getAttribute("aria-checked"), url).toBe("true");
       expect(monthRow("November 2026"), url).toBeDefined();
       expect(monthRow("December 2025"), url).toBeUndefined();
     }
@@ -482,8 +484,8 @@ describe("archive page months", () => {
 
     expect(location().pathname).toBe("/insights/history");
     expect(String(search().year)).toBe("2025");
-    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
-    expect(yearChip("2026")?.getAttribute("aria-pressed")).toBe("false");
+    expect(yearChip("2025")?.getAttribute("aria-checked")).toBe("true");
+    expect(yearChip("2026")?.getAttribute("aria-checked")).toBe("false");
     expect(monthRow("December 2025")).toBeDefined();
   });
 });
@@ -511,11 +513,11 @@ describe("archive page open a month", () => {
     expect(String(search().month)).toBe("2026-11");
   });
 
-  it('Given `/insights?month=2026-11`, when This month asks, then `getMonthInsights` gets month 2026-11 and the title reads "November 2026"', async () => {
+  it('Given `/insights?month=2026-11`, when This month asks, then `getOwnerInsights` gets month 2026-11 and the month reads "November 2026"', async () => {
     await open("/insights?month=2026-11");
 
     expect(api.monthAsked).toContainEqual({ businessId: A, month: "2026-11" });
-    expect(title()).toBe("November 2026");
+    expect(words(monthChip() as HTMLElement)).toContain("November 2026");
   });
 
   it("Given This month, when the owner picks October 2026 in the month menu, then the URL becomes `/insights?month=2026-10`", async () => {
@@ -526,7 +528,7 @@ describe("archive page open a month", () => {
 
     expect(location().pathname).toBe("/insights");
     expect(String(search().month)).toBe("2026-10");
-    expect(title()).toBe("October 2026");
+    expect(words(monthChip() as HTMLElement)).toContain("October 2026");
   });
 });
 
@@ -838,7 +840,7 @@ describe("archive page export to excel", () => {
     await press(yearChip("2025"));
 
     expect(before).toBeDefined();
-    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(yearChip("2025")?.getAttribute("aria-checked")).toBe("true");
     expect(bannerWith("Downloaded")).toBeUndefined();
   });
 
@@ -892,7 +894,7 @@ describe("archive page chip press while exporting", () => {
 
     const running = button("Exporting…") as HTMLButtonElement | undefined;
     expect(String(search().year)).toBe("2025");
-    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(yearChip("2025")?.getAttribute("aria-checked")).toBe("true");
     expect(running).toBeDefined();
     expect(running?.disabled).toBe(true);
   });
@@ -923,7 +925,7 @@ describe("archive page chip press while exporting", () => {
       `${PRODUCT_NAME} · 2026 · 1,204 jobs.xlsx`,
     ]);
     expect(api.exported).toHaveLength(1);
-    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(yearChip("2025")?.getAttribute("aria-checked")).toBe("true");
     expect(bannerWith("Downloaded")).toBeUndefined();
   });
 
@@ -938,7 +940,7 @@ describe("archive page chip press while exporting", () => {
     await held.give(failed("internal"));
 
     expect(api.exported).toHaveLength(1);
-    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(yearChip("2025")?.getAttribute("aria-checked")).toBe("true");
     expect(bannerWith("Export failed")).toBeUndefined();
     expect(button("Try again")).toBeUndefined();
   });
@@ -975,7 +977,7 @@ describe("archive page chip press while exporting", () => {
     await press(yearChip("2025"));
 
     expect(before).toBeDefined();
-    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(yearChip("2025")?.getAttribute("aria-checked")).toBe("true");
     expect(bannerWith("Downloaded")).toBeUndefined();
   });
 });

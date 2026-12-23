@@ -59,6 +59,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] =
     id: "when",
     header: t("jobs.column.when"),
     width: 160,
+    besideNeeds: "medium",
     cell: (job) => <DataTableText {...whenText(job, timeZone, now).cell} />,
   },
   {
@@ -66,6 +67,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] =
     header: t("jobs.column.tech"),
     width: 164,
     minWidth: 132,
+    besideNeeds: "wide",
     cell: (job) => <Tech job={job} />,
   },
   {
@@ -79,6 +81,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] =
     header: t("jobs.column.amount"),
     align: "end",
     width: 92,
+    besideNeeds: "medium",
     cell: (job) => <DataTableText {...amountText(job)} />,
   },
 ];
@@ -134,6 +137,7 @@ export function JobsTable({
         label: openLabel,
         onOpen: (job) => onSelect(job.id),
         openId: selectedId ?? undefined,
+        beside: true,
       }}
       rowAction={{
         columnLabel: t("jobs.column.button"),

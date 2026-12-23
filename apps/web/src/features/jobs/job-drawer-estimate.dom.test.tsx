@@ -8,6 +8,7 @@ import {
   auth,
   button,
   canceledJob,
+  detailsOf,
   dialog,
   doneJob,
   failed,
@@ -43,6 +44,7 @@ const noEstimate = () => failed("not_found");
 
 async function openDrawer(row = job()) {
   api.table = () => page([row]);
+  api.answers.getJobDetail = detailsOf([row]);
   await openFresh(<JobsPage />);
   await press(openButton(rowOf(row.customerName as string)));
   return row;

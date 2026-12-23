@@ -12,6 +12,8 @@ permissions. No React, no Node-only APIs, no I/O.
   the same steps on web and phone; a message is a key, the words are each app's
 - `src/estimate-form.ts` (B334): an estimate as typed text, its check into the request body or problem codes by
   field, and `estimateActions`. For web and phone; it never adds up money
+- `src/split.ts` (B474): `splitJob`, the one split rule, and `exampleSplit` for the share screens. Which
+  percent counts stays in the API's ledger
 - `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,
   `nowLine`, `shiftDay`, `statusLook`. Days by the business time zone, never the device's
 - `src/ids.ts`: `uuidv7` and `isUuidV7` (B184), the one maker of new record ids on the phone; `isUuid` (B292) checks any version, any case.

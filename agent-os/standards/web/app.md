@@ -5,6 +5,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Layout**: `src/routes/` holds thin TanStack Router routes (code-based, wired in
   `src/router.ts`), each rendering a page from a feature. `src/features/<f>/` has `index.ts`
   (the door), `pages/`, `components/`, `hooks/`, `api.ts`. `src/i18n/` holds every word
+- **One file per section** (B484): a new page is a route plus a one-line page file in
+  `src/routes/pages/`, loaded with `lazyPage` (steps in `apps/web/AGENTS.md`). CI fails when the first
+  load passes the budget in `scripts/web-bundle.mjs`
 - **Config**: `src/config.ts` fetches `/config.json` once at startup (no cache) and checks it
   with `parseAppConfig` from `@jovi/shared`: the same names and schema as the phone app's
   `EXPO_PUBLIC_*` values, and refuses unknown keys. Pages read it with `getConfig()`. Bad or missing config shows the "can't start" page and logs the bad
@@ -45,6 +48,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **A session that dies after that press** (a 401, or supabase-js finds it dead) takes the data and
   the tokens away, not the retry: the page shows only the small `LogOutCard` (B442). With "1" or no
   flag a 401 ends the tab's session and log in shows
+- **A 401 is compared with the newest token** of this person that the tab handed out or holds, also one
+  that supabase-js got while a log in runs (B491). A 401 for an older one is late and does nothing
 - **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
@@ -71,10 +76,10 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   or sidebar control at 390 px too. Under 600 px is a phone (`usePhoneWindow`, B415): the sidebar opens
   over the page. Phone looks of shared parts are the one media block in `features/ui/ui.css` (B416):
   table rows become labeled lines, so give every `Column` a `header`. A new section page swaps one
-  `routes/<section>.tsx` from `ComingSoonPage` to its page
+  `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
-  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has
+  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. `Table` without `onSelect` has
   read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
   (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,
   `useBusinessDay` (time zone) and `firstBusinessWith(businesses, actions)`. Links use `AppLink` (plain `<a>` in tests, the router's

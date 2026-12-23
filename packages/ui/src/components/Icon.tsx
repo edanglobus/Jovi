@@ -17,9 +17,11 @@ import Ellipsis from "lucide-react-native/icons/ellipsis";
 import House from "lucide-react-native/icons/house";
 import Info from "lucide-react-native/icons/info";
 import List from "lucide-react-native/icons/list";
+import MapPin from "lucide-react-native/icons/map-pin";
 import Menu from "lucide-react-native/icons/menu";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import Minus from "lucide-react-native/icons/minus";
+import Phone from "lucide-react-native/icons/phone";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
@@ -68,6 +70,8 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   briefcase: Briefcase,
   menu: Menu,
   message: MessageSquare,
+  phone: Phone,
+  map: MapPin,
   "arrow-up-right": ArrowUpRight,
 };
 

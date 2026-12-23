@@ -1,6 +1,8 @@
 // Code-based routes (no generated file). Each route lives in src/routes/ and stays thin.
 // Owner section pages hang on the shell layout route; /log-in, /create-account, /join and /setup/invite are bare pages under the root.
 import { createRouter } from "@tanstack/react-router";
+import { LoadingState } from "./features/ui";
+import { PageError } from "./lazy-page";
 import { calendarRoute } from "./routes/calendar";
 import { createAccountRoute } from "./routes/create-account";
 import { customersRoute } from "./routes/customers";
@@ -8,6 +10,7 @@ import { indexRoute } from "./routes/index";
 import { insightsRoute } from "./routes/insights";
 import { insightsCompareRoute } from "./routes/insights-compare";
 import { insightsHistoryRoute } from "./routes/insights-history";
+import { insightsTechRoute } from "./routes/insights-tech";
 import { jobEstimateRoute } from "./routes/job-estimate";
 import { jobsRoute } from "./routes/jobs";
 import { joinRoute } from "./routes/join";
@@ -34,6 +37,7 @@ export const routeTree = rootRoute.addChildren([
     insightsRoute,
     insightsCompareRoute,
     insightsHistoryRoute,
+    insightsTechRoute,
     teamRoute,
     settingsRoute,
     settingsAccountRoute,
@@ -47,7 +51,16 @@ export const routeTree = rootRoute.addChildren([
   setupInviteRoute,
 ]);
 
-export const router = createRouter({ routeTree });
+export const router = createRouter({
+  routeTree,
+  // A link's section loads on hover, focus or touch (B484). Routes have no loader: no data is asked.
+  defaultPreload: "intent",
+  // The page before stays this long, then the loading look; the new page shows as soon as it is there.
+  defaultPendingMs: 200,
+  defaultPendingMinMs: 0,
+  defaultPendingComponent: LoadingState,
+  defaultErrorComponent: PageError,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

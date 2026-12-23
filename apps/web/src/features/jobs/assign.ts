@@ -1,10 +1,15 @@
-// Choose a tech from the job drawer (B255; design calendar-week-and-assign: Assign tech drawer,
-// Tech busy, Assign error): when it shows and the Tech busy buttons. The rows, button, busy words
-// and error reason are the calendar's, shared from features/ui (B263). Plain, tested in node.
+// Who can take it in the job panel (B374, before: Choose a tech, B255): when it shows, each tech in
+// words, who gets the offer, and the Tech busy buttons. The busy words and error reasons are the
+// calendar's, shared from features/ui (B263). Plain, tested in node.
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
-import type { FreeTech, FreeTechs, JobStatus } from "@jovi/shared";
+import { businessClock, type FreeTech, type FreeTechs, type JobStatus } from "@jovi/shared";
 import { t } from "../../i18n";
-import { assignErrorReason, busyText as sharedBusy, mainButton as sharedButton } from "../ui";
+import {
+  assignErrorReason,
+  busyText as sharedBusy,
+  mainButton as sharedButton,
+  timeText,
+} from "../ui";
 
 export {
   assignErrorReason,
@@ -49,3 +54,83 @@ export function busyText(tech: FreeTech, free: FreeTechs): { title: string; body
   });
   return { title, body };
 }
+
+const MINUTE_MS = 60_000;
+
+export interface PanelTech {
+  id: string;
+  name: string;
+  /** "Free until 5:15 PM · 2 jobs today". */
+  line: string;
+  /** Already holds the job: nothing to assign. */
+  current: boolean;
+}
+
+type PanelInput = {
+  free: Pick<FreeTechs, "techs" | "timeZone" | "start">;
+  now: Date;
+  /** Techs who hold an open offer. */
+  offered: readonly string[];
+  /** Techs who declined this job. */
+  declined: readonly string[];
+  /** Techs the last send was refused for. */
+  refused: readonly string[];
+};
+
+const isFree = (tech: FreeTech): boolean => !tech.current && tech.overlapMinutes === 0;
+
+/** "Free until 5:15 PM", "Busy until 4:15 PM" (the end of their last clash), "Has this job now". */
+function timeWords(tech: FreeTech, timeZone: string): string {
+  const time = (at: Date) => timeText(at, timeZone);
+  if (tech.current) return t("calendar.assign.hasJob");
+  if (isFree(tech)) {
+    return tech.freeUntil
+      ? t("calendar.assign.freeUntil", { time: time(new Date(tech.freeUntil)) })
+      : t("calendar.assign.free");
+  }
+  const ends = tech.clashes.map(({ start, minutes }) => Date.parse(start) + minutes * MINUTE_MS);
+  return ends.length > 0
+    ? t("jobs.who.busyUntil", { time: time(new Date(Math.max(...ends))) })
+    : t("jobs.who.busy");
+}
+
+function jobsWords(count: number, today: boolean): string {
+  if (count === 0) return t(today ? "jobs.who.noJobsToday" : "jobs.who.noJobsThatDay");
+  return t(today ? "jobs.who.jobsToday" : "jobs.who.jobsThatDay", { count });
+}
+
+/** Every tech, free first, else in the API's order. */
+export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
+  const { techs, timeZone, start } = free;
+  const day = (at: Date) => businessClock(at, timeZone).day;
+  const today = day(new Date(start)) === day(now);
+  return [...techs.filter(isFree), ...techs.filter((tech) => !isFree(tech))].map((tech) => ({
+    id: tech.id,
+    name: tech.name,
+    current: tech.current,
+    line: [
+      timeWords(tech, timeZone),
+      jobsWords(tech.jobsThatDay, today),
+      marks.offered.includes(tech.id) ? t("jobs.who.hasOffer") : null,
+      marks.declined.includes(tech.id) ? t("jobs.who.declined") : null,
+      marks.refused.includes(tech.id) ? t("jobs.who.refused") : null,
+    ]
+      .filter((part) => part !== null)
+      .join(" · "),
+  }));
+}
+
+/** Who "Send to 2 free techs" asks: free, and not the caller, declined or refused in this send. */
+export const freeToSend = (
+  techs: readonly FreeTech[],
+  not: { callerId: string | null; declined: readonly string[]; refused: readonly string[] },
+): string[] =>
+  techs
+    .filter(
+      (tech) =>
+        isFree(tech) &&
+        tech.id !== not.callerId &&
+        !not.declined.includes(tech.id) &&
+        !not.refused.includes(tech.id),
+    )
+    .map((tech) => tech.id);

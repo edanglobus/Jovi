@@ -2,8 +2,9 @@
 // ways to find and press things. Never shipped. A test file mocks the api and the auth door with
 // `fakeApi` and `fakeAuth` from here, and passes the page in.
 // Assumed markup: views are radios (`Segmented`); a job is a `<tr>` with no `<th>`, or a `<li>` under
-// 900 px; its first button is the open button (`DataTable`); the drawers are `role="dialog"`.
-import type { JobsTableRow } from "@jovi/shared";
+// 900 px; its first button is the open button (`DataTable`); the drawers are `role="dialog"`. The job's
+// panel beside the page (B374) may be a `role="region"` named by its title instead.
+import type { CorrectionPreview, FreeTech, JobDetail, JobsTableRow } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cloneElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -212,8 +213,9 @@ let root: Root;
 let client: QueryClient;
 let shownPage: ReactElement;
 
+/** Long enough for the panel to open and take the focus (two frames of 16 ms). */
 export async function settle() {
-  for (let i = 0; i < 5; i += 1) await wait(5);
+  for (let i = 0; i < 9; i += 1) await wait(5);
 }
 
 export async function wait(ms: number) {
@@ -319,7 +321,9 @@ export const named = (scope: ParentNode, name: string) =>
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
 export const button = (name: string) => named(document, name);
-export const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+/** A drawer or the job's panel, dimmed or beside the page. */
+export const PANEL = '[role="dialog"], [role="region"][aria-labelledby]';
+export const dialog = () => document.querySelector<HTMLElement>(PANEL);
 export const inDialog = (name: string) => {
   const panel = dialog();
   return panel ? named(panel, name) : undefined;
@@ -345,11 +349,140 @@ export const freeTechs = ({ params }: Input) =>
       clashes: [],
     })),
   });
-/** A tech in the Choose a tech list; undefined when the drawer shows the job. */
-export const techButton = (name: string) =>
-  [...(dialog()?.querySelectorAll<HTMLElement>("button[aria-pressed]") ?? [])].find((one) =>
-    words(one).startsWith(name),
+/** One tech of `getFreeTechs`: free all day, no job yet. */
+export const tech = (id: string, name: string, parts: Partial<FreeTech> = {}): FreeTech => ({
+  id,
+  name,
+  current: false,
+  overlapMinutes: 0,
+  freeFrom: null,
+  freeUntil: null,
+  jobsThatDay: 0,
+  clashes: [],
+  ...parts,
+});
+/** `getFreeTechs` with these techs, in this order; the job is at 3:00 PM for an hour. */
+export const techsAnswer =
+  (...techs: FreeTech[]) =>
+  ({ params }: Input) =>
+    ok({
+      jobId: params?.jobId,
+      timeZone: CHICAGO,
+      start: "2026-12-22T21:00:00.000Z",
+      minutes: 60,
+      techs,
+      job: { number: 1001, customerName: null, quotedPriceCents: null, offeredTo: 0 },
+    });
+
+/** The detail the API gives for a table row, with nothing more filled in. */
+export const detailOf = (row: JobsTableRow, parts: Partial<JobDetail> = {}): JobDetail => ({
+  id: row.id,
+  number: row.number,
+  businessId: row.businessId,
+  status: row.status,
+  urgent: row.urgent,
+  scheduledAt: row.start,
+  createdAt: "2026-12-22T19:48:00.000Z",
+  leadSource: null,
+  jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+  durationMinutes: 60,
+  jobType: { ...row.jobType, priceMinCents: null, priceMaxCents: null, durationMinutes: 60 },
+  techId: row.techId,
+  techName: row.techName,
+  quotedPriceCents: row.quotedPriceCents,
+  jobPercent: null,
+  customer: {
+    id: row.customerId,
+    name: row.customerName,
+    phone: "+15128702291",
+    address: row.address ?? "",
+    notes: null,
+  },
+  customFieldList: [],
+  timeline: [
+    { fromStatus: null, toStatus: "new", byName: "Avi Cohen", at: "2026-12-22T19:48:00.000Z" },
+  ],
+  openOffers: [],
+  declinedTechIds: [],
+  givenBack: null,
+  ...parts,
+});
+/** `getJobDetail` for these rows, each with the same parts. */
+export const detailsOf =
+  (rowsNow: JobsTableRow[], parts: Partial<JobDetail> = {}) =>
+  ({ params }: Input) => {
+    const row = rowsNow.find((one) => one.id === params?.jobId);
+    return row ? ok({ job: detailOf(row, parts) }) : failed("not_found");
+  };
+/** `previewJobPercent`: the job follows 35%. */
+export const sharePreview = ({ params }: Input) =>
+  ok({
+    preview: {
+      jobId: params?.jobId,
+      jobPercent: null,
+      followPercent: 35,
+      techName: null,
+      percent: 35,
+      quotedPriceCents: 15_000,
+      partsCents: 0,
+      split: null,
+    },
+  });
+/** `previewJobCorrection` with this saved money. The numbers don't add up on purpose: the app
+ * must show them as sent, never its own sum. */
+export const moneyPreview = (parts: Partial<CorrectionPreview> = {}): CorrectionPreview => ({
+  techPercent: 35,
+  partsCents: 1_200,
+  paidTo: "tech",
+  now: {
+    amountCents: 18_500,
+    techShareCents: 7_255,
+    businessShareCents: 11_246,
+    businessKeepsCents: 11_047,
+  },
+  after: null,
+  ...parts,
+});
+
+/** The panel's part under this heading. Assumed: a `<section>` with an `h2` or `h3`. */
+export const section = (title: string) =>
+  [...(dialog()?.querySelectorAll<HTMLElement>("section") ?? [])].find(
+    (one) => words(one.querySelector("h2, h3")) === title,
   );
+/** The names of the panel's parts, from the top. */
+export const sections = () =>
+  [...(dialog()?.querySelectorAll("section") ?? [])].map((one) =>
+    words(one.querySelector("h2, h3")),
+  );
+/** The panel's action bar, first to last. */
+export const footerButtons = () =>
+  [...(dialog()?.querySelectorAll("footer button") ?? [])].map((one) => words(one));
+
+const WHO = "Who can take it";
+const assignButtons = (scope: ParentNode) =>
+  [...scope.querySelectorAll("button")].filter((one) => /^Assign( |$)/.test(words(one)));
+/** The part of Who can take it that holds one Assign button and no other. */
+function rowAround(assign: HTMLElement): HTMLElement {
+  let row = assign;
+  while (
+    row.parentElement &&
+    row.parentElement !== section(WHO) &&
+    assignButtons(row.parentElement).length === 1
+  ) {
+    row = row.parentElement;
+  }
+  return row;
+}
+/** Every tech in Who can take it, from the top, with the Assign button. */
+const techs = () => {
+  const part = section(WHO);
+  return (part ? assignButtons(part) : []).map((assign) => ({ assign, row: rowAround(assign) }));
+};
+export const techRows = () => techs().map(({ row }) => words(row));
+export const techRow = (name: string) => techRows().find((one) => one.includes(name));
+/** A tech's Assign button; undefined when the panel does not offer it. */
+export const assignTo = (name: string) =>
+  techs().find(({ row }) => words(row).includes(name))?.assign;
 
 export const views = () => [...host.querySelectorAll<HTMLElement>('[role="radio"]')];
 export const view = (name: string) => views().find((one) => words(one).startsWith(name));
