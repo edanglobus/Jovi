@@ -78,7 +78,16 @@ export interface InvoicesRepo {
   pdf(userId: string, input: OneInvoice): Promise<Result<InvoiceFile, InvoiceRefusal>>;
   /** For the queue handler, with no caller. */
   toEmail(input: OneInvoice): Promise<InvoiceToEmailAnswer>;
+  /** For the queue handlers, with no caller: how this email ended (B451). A failed newest email marks
+   * the invoice and tells the owner once; one that went out clears the mark. */
+  settleEmail(input: OneInvoice & { emailId: string; failed: boolean }): Promise<SettledEmail>;
 }
+
+/** What documents.settle_invoice_email answers. unchanged: already so, or not the newest email. */
+export type SettledEmail =
+  | { outcome: "failed"; notifications: number }
+  | { outcome: "cleared" }
+  | { outcome: "unchanged" };
 
 /** Where an invoice's PDF lives in Storage. */
 export interface InvoiceFile {
