@@ -7,11 +7,18 @@ export { Card, type CardProps } from "./components/Card";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
+export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
+export {
+  HeadCard,
+  type HeadCardAction,
+  type HeadCardProps,
+  type HeadCardSteps,
+} from "./components/HeadCard";
 export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
   IconButton,
@@ -20,6 +27,7 @@ export {
   type IconButtonSize,
   type IconButtonStyle,
 } from "./components/IconButton";
+export { InfoRow, type InfoRowProps } from "./components/InfoRow";
 export { Input, type InputProps } from "./components/Input";
 export {
   LegacyButton,

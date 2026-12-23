@@ -1,11 +1,12 @@
 // The Assign drawer for one job, outside the calendar page (B346, Today's Assign). It reads the
 // calendar of the job's own day for what the drawer needs.
 import type { Calendar, CalendarJob } from "@jovi/shared";
+import { Drawer } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { Button, Drawer, muted, text } from "../../ui";
+import { Button, muted, text } from "../../ui";
 import { drawerKind } from "../assign";
-import { useAssign } from "../hooks/use-assign";
+import { type AssignStart, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 import { AssignDrawer } from "./AssignDrawer";
 import { TechBusyDialog } from "./TechBusyDialog";
@@ -20,21 +21,33 @@ export interface AssignJobProps {
   onClose: () => void;
   /** An assign went through, or failed because something changed: read the page again. */
   onChanged: () => void;
+  /** An assign that failed after this closed: for the page's `LateAssigns`. */
+  onLate: AssignStart["onLate"];
+  /** Where the focus goes on closing: the button that opened it. */
+  returnTo: () => HTMLElement | null;
 }
 
-export function AssignJob({ jobId, day, title, now, onClose, onChanged }: AssignJobProps) {
+export function AssignJob({ jobId, day, title, ...open }: AssignJobProps) {
   const { calendar, state, retry } = useCalendar("day", day);
   // Kept once found: a tech may take the job, or its time may move, while the drawer is open.
   const [job, setJob] = useState<CalendarJob | null>(null);
   const found = calendar?.jobs.find((one) => one.id === jobId && drawerKind(one.status) !== null);
   if (!job && found) setJob(found);
   if (job) {
-    return (
-      <OpenJob job={job} calendar={calendar} now={now} onClose={onClose} onChanged={onChanged} />
-    );
+    return <OpenJob job={job} calendar={calendar} {...open} />;
   }
   return (
-    <Drawer open title={title} onClose={onClose}>
+    <Drawer
+      open
+      modal={false}
+      subject={jobId}
+      title={title}
+      closeLabel={t("ui.close")}
+      returnTo={open.returnTo}
+      onOpenChange={(next) => {
+        if (!next) open.onClose();
+      }}
+    >
       {state === "loading" ? (
         <p role="status" style={{ ...text("subhead"), ...muted, margin: 0 }}>
           {t("ui.loading")}
@@ -59,14 +72,16 @@ function OpenJob({
   now,
   onClose,
   onChanged,
-}: Pick<AssignJobProps, "now" | "onClose" | "onChanged"> & {
+  onLate,
+  returnTo,
+}: Pick<AssignJobProps, "now" | "onClose" | "onChanged" | "onLate" | "returnTo"> & {
   job: CalendarJob;
   calendar: Calendar | undefined;
 }) {
-  const { drawer, busy } = useAssign(calendar, now, { job, onClose, onChanged });
+  const { drawer, busy } = useAssign(calendar, now, { job, onClose, onChanged, onLate });
   return (
     <>
-      {drawer ? <AssignDrawer {...drawer} /> : null}
+      {drawer ? <AssignDrawer {...drawer} returnTo={returnTo} /> : null}
       {busy ? <TechBusyDialog {...busy} /> : null}
     </>
   );

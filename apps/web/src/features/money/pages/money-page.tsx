@@ -1,6 +1,8 @@
 // `/money`: who owes whom now, each tech's open lines, Close week and the settlement history
 // (v4 B347, `StatStrip`, `DataTable`, `GroupCard`). The API decides every number.
+import { DRAWER_ROOM } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import type { ReactElement } from "react";
 import { personName, t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { LookBack } from "../components/LookBack";
@@ -48,7 +50,7 @@ function MissedSettleUp({ view }: { view: MoneyView }) {
 }
 
 /** What shows under the header for each state. */
-function Body({ view }: { view: MoneyView }) {
+function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) {
   const { state, balances, timeZone } = view;
   if (state === "loading") return <LoadingState label={t("money.loading")} />;
   if (state === "error" || (state !== "offline" && !balances)) {
@@ -71,6 +73,7 @@ function Body({ view }: { view: MoneyView }) {
           timeZone={timeZone}
           disputed={view.disputed}
           selectedId={view.selected?.kind === "tech" ? view.selected.techId : null}
+          isPanelOpen={isPanelOpen}
           canSettle={view.canSettle}
           canSend={view.canSend}
           onSelect={view.onSelectTech}
@@ -89,69 +92,76 @@ function Body({ view }: { view: MoneyView }) {
   );
 }
 
-/** The open drawer: a tech's, an old settlement's or the questions. Only one. */
-function Drawers({ view }: { view: MoneyView }) {
-  const { selected, balances } = view;
-  if (!selected || !balances) return null;
+/** The open panel: a tech's, an old settlement's or the questions. Only one; null shows none. */
+function openPanel(view: MoneyView): ReactElement | null {
+  const { selected, balances, timeZone, state } = view;
+  if (state === "no_access" || !selected || !balances) return null;
+  const place = { onClose: view.onCloseDrawer, returnTo: view.returnTo };
   if (selected.kind === "questions") {
     return (
       <QuestionsDrawer
         questions={view.questions}
         accept={view.accept}
-        timeZone={view.timeZone}
-        onClose={view.onCloseDrawer}
+        timeZone={timeZone}
+        {...place}
       />
     );
   }
+  if (timeZone === null) return null;
   if (selected.kind === "tech") {
-    return (
+    const tech = balances.find((one) => one.techId === selected.techId);
+    return tech ? (
       <TechDrawer
-        tech={balances.find((one) => one.techId === selected.techId)}
+        tech={tech}
         lines={view.lines}
         settle={view.settle}
-        timeZone={view.timeZone}
+        timeZone={timeZone}
         canSettle={view.canSettle}
         canSend={view.canSend}
-        onClose={view.onCloseDrawer}
+        {...place}
       />
-    );
+    ) : null;
   }
   const settlement =
     view.history.settlements.find((one) => one.id === selected.settlementId) ??
     view.settlement.data?.settlement;
-  const tech = balances.find((one) => one.techId === settlement?.techId);
+  if (!settlement) return null;
+  const tech = balances.find((one) => one.techId === settlement.techId);
   return (
     <SettlementDrawer
       settlement={settlement}
       name={personName(tech?.techName)}
       view={view.settlement}
-      timeZone={view.timeZone}
-      onClose={view.onCloseDrawer}
+      timeZone={timeZone}
+      {...place}
     />
   );
 }
 
 /** The page without the data hook, so it renders from any view. */
 export function MoneyPanel({ view }: { view: MoneyView }) {
-  const { state } = view;
+  const panel = openPanel(view);
   return (
     <>
-      <PageHeader title={t("money.title")} subtitle={t("money.subtitle")} />
-      {state === "no_access" ? (
-        <EmptyState icon="user" title={t("money.noAccess")} body={t("money.noAccessBody")} />
-      ) : (
-        <>
-          {view.balances ? (
-            <QuestionsLine
-              count={view.questions.asks?.length ?? 0}
-              more={view.questions.hasMore}
-              onPress={view.onOpenQuestions}
-            />
-          ) : null}
-          <Body view={view} />
-          <Drawers view={view} />
-        </>
-      )}
+      {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
+      <div className={panel ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
+        <PageHeader title={t("money.title")} subtitle={t("money.subtitle")} />
+        {view.state === "no_access" ? (
+          <EmptyState icon="user" title={t("money.noAccess")} body={t("money.noAccessBody")} />
+        ) : (
+          <>
+            {view.balances ? (
+              <QuestionsLine
+                count={view.questions.asks?.length ?? 0}
+                more={view.questions.hasMore}
+                onPress={view.onOpenQuestions}
+              />
+            ) : null}
+            <Body view={view} isPanelOpen={panel !== null} />
+          </>
+        )}
+      </div>
+      {panel}
     </>
   );
 }

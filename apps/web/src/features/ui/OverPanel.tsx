@@ -1,6 +1,6 @@
-// Puts today's drawers and dialogs over the side panel (B374), whose layer is above the page. An
+// Puts the old dialogs and the photo over the side panel (B374), whose layer is above the page. An
 // Escape pressed in here is theirs: the panel listens on the document and must not close too.
-// Goes away once its last user is a `@jovi/ui/web` Dialog or Drawer (B470).
+// Goes away once its last user is a `@jovi/ui/web` Dialog (part 2 of B470).
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 

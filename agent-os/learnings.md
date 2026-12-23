@@ -1192,3 +1192,14 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-23 [web] (#825) a job number written as "#" and 3 or 4 digits in a file under `apps/web/src` fails the raw hex color test -> build it from the number, as `numbered` in `test/people-panel.fake.tsx`
 - 2026-12-23 [api] (#839) a picture in an Expo push (`richContent.image`) shows on Android only; iPhone needs a notification service extension in the app -> plan an app build for it
 - 2026-12-23 [testing] (#839) a deleted app picture broke a file test in `scripts/` that no app test run shows -> search `scripts/` too before you delete an asset
+- 2026-12-23 [web] (#817) the built API kept serving the old web build after `vite build` in the e2e stack, so new CSS looked broken -> restart the API after each web build
+- 2026-12-23 [web] (#817) a page that starts to read its address (`useSearch`) breaks tests that draw it with no router -> grep for tests that render the page itself, not only the fakes
+- 2026-12-23 [web] (#817) a test that looks for a word anywhere on the page (`not.toContain("Edit")`) hit the page's own subtitle -> look for the link or button by role
+- 2026-12-23 [web] (#817) a merge with no conflicts still broke the types: `NewJobDrawer` got a required prop while a new caller was on this branch -> run `pnpm typecheck` after each merge of pre-develop
+- 2026-12-23 [tests] (#831) a new required field in a contract answer makes every route of it answer 500 in the red step, which hides the real reason -> let the repo answer a fixed value first, then see the tests fail on behavior (B494)
+- 2026-12-23 [web] (#830) a button turned off while it sends loses the focus, so a check that opens then can't give it back -> `Dialog` falls back to the panel under it; try Escape and then Tab in a real browser
+- 2026-12-23 [web] (#830) a check moved out of its form into `OverPanel` also shows after the form closed -> draw it only while the form is open
+- 2026-12-23 [web] (#830) `text()` sets no line height and the shared Drawer's body is 20 px, so a big number sat on the line above it -> use `DrawerAmount`
+- 2026-12-23 [web-tests] (#830) a focus check passed alone and failed in the full run, as the panel takes the focus a frame later -> wait for the focus with `vi.waitFor`
+- 2026-12-23 [web] (#830) a panel beside the page lets the owner open job B while A's send waits, and a detached mutation keeps the callbacks of its last render -> compare the sent job with a ref of the open one, wait per job (`useMutationState`), say a late failure on the page (`useLateAssigns`)
+- 2026-12-23 [web] (#830) a form that can be closed while it sends got the old answer in the next form -> count the form's visits and drop an answer of an older one

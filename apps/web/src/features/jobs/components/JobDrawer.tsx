@@ -1,7 +1,14 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
-// needs the owner now, details, money and history. Forms open in its place or over it.
+// needs the owner now, details, money and history. Forms open in its place.
 import type { JobListItem, JobStatus } from "@jovi/shared";
-import { Badge, Button, Drawer, type DrawerAction, EmptyState } from "@jovi/ui/web";
+import {
+  Badge,
+  Button,
+  Drawer,
+  type DrawerAction,
+  type DrawerProps,
+  EmptyState,
+} from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { ContactLinks, LoadingState, useNow } from "../../ui";
@@ -25,14 +32,14 @@ import { CancelDialog } from "./CancelDialog";
 import { CloseJobFooter, CloseJobForm } from "./CloseJob";
 import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
-import { EditJobDrawer } from "./EditJob";
+import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
 import { PanelBanners } from "./PanelBanners";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
 import { PhotoOverlay } from "./PhotoOverlay";
-import { ResendDrawer } from "./ResendTechs";
+import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
 import { TechBusyCheck, WhoCanTakeIt } from "./WhoCanTakeIt";
 
@@ -77,22 +84,6 @@ type OpenJob = JobDrawerProps & { job: JobListItem };
 
 export function JobDrawer({ job, ...props }: JobDrawerProps & { job: JobListItem | undefined }) {
   if (!job) return null;
-  const { detail, edit, resend, timeZone, userId = null, onClose } = props;
-  if (edit?.open) {
-    return <EditJobDrawer edit={edit} timeZone={timeZone} userId={userId} onClose={onClose} />;
-  }
-  if (resend?.open) {
-    return (
-      <ResendDrawer
-        title={jobTitle(job)}
-        resend={resend}
-        openOffers={detail.state === "ready" ? detail.job.openOffers : []}
-        declinedTechIds={detail.state === "ready" ? detail.job.declinedTechIds : []}
-        userId={userId}
-        onClose={onClose}
-      />
-    );
-  }
   return <OpenJobPanel {...props} job={job} />;
 }
 
@@ -147,8 +138,59 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
   };
 }
 
+type FormView = Pick<DrawerProps, "subject" | "title" | "back" | "footer" | "children">;
+
+/** The form open in the job's place; null while the job itself shows. */
+function openForm(props: OpenJob, now: Date): FormView | null {
+  const { job, detail, edit, resend, correction, close, timeZone, userId = null } = props;
+  const ready = detail.state === "ready" ? detail.job : null;
+  const toJob = t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
+  if (edit?.open) {
+    return {
+      subject: `${job.id} edit`,
+      title: t("jobs.edit.title", { number: job.number }),
+      footer: <EditJobFooter edit={edit} timeZone={timeZone} />,
+      children: <EditJobForm edit={edit} timeZone={timeZone} userId={userId} now={now} />,
+    };
+  }
+  if (resend?.open) {
+    const { openOffers = [], declinedTechIds = [] } = ready ?? {};
+    const picking = { resend, openOffers, declinedTechIds, userId, now };
+    return {
+      subject: `${job.id} resend`,
+      title: jobTitle(job),
+      footer: <ResendFooter {...picking} />,
+      children: <ResendForm {...picking} />,
+    };
+  }
+  if (correction.shown && correction.open) {
+    return {
+      subject: `${job.id} correction`,
+      title: t("jobs.correct.title"),
+      back: { label: toJob, onBack: correction.onBack, disabled: correction.saving },
+      footer: <CorrectionFooter correction={correction} />,
+      children: (
+        <div style={{ display: "grid", gap: "var(--space-lg)" }}>
+          <CorrectionCards job={job} correction={correction} timeZone={timeZone} />
+        </div>
+      ),
+    };
+  }
+  if (close?.open) {
+    return {
+      subject: `${job.id} close`,
+      title: t("jobs.close.title"),
+      back: { label: toJob, onBack: close.onBack, disabled: close.sending },
+      footer: <CloseJobFooter close={close} />,
+      children: <CloseJobForm close={close} />,
+    };
+  }
+  return null;
+}
+
 function OpenJobPanel(props: OpenJob) {
-  const { job, detail, correction, choose, cancel, closePhoto, timeZone, userId = null } = props;
+  const { job, detail, correction, choose, cancel, edit, close, closePhoto, timeZone } = props;
+  const { userId = null } = props;
   const now = useNow();
   const { techs, toSend } = techsOf(props, now);
   const sending = (choose?.sending ?? false) || (props.sendFree?.sending ?? false);
@@ -159,36 +201,17 @@ function OpenJobPanel(props: OpenJob) {
     closeLabel: t("ui.close"),
     returnTo: props.returnTo,
     onOpenChange: (open: boolean) => {
-      if (!open) props.onClose();
+      if (open) return;
+      if (edit?.open) edit.onCancel();
+      props.onClose();
     },
   };
-  const form = correction.shown && correction.open ? correction : null;
-  const { close } = props;
-  const toJob = t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
+  const form = openForm(props, now);
   return (
     <>
+      {/* Both in one place, so it is one panel that knows what opened it, with or without a form. */}
       {form ? (
-        <Drawer
-          {...shared}
-          subject={`${job.id} correction`}
-          title={t("jobs.correct.title")}
-          back={{ label: toJob, onBack: form.onBack, disabled: form.saving }}
-          footer={<CorrectionFooter correction={form} />}
-        >
-          <div style={{ display: "grid", gap: "var(--space-lg)" }}>
-            <CorrectionCards job={job} correction={form} timeZone={timeZone} />
-          </div>
-        </Drawer>
-      ) : close?.open ? (
-        <Drawer
-          {...shared}
-          subject={`${job.id} close`}
-          title={t("jobs.close.title")}
-          back={{ label: toJob, onBack: close.onBack, disabled: close.sending }}
-          footer={<CloseJobFooter close={close} />}
-        >
-          <CloseJobForm close={close} />
-        </Drawer>
+        <Drawer {...shared} {...form} />
       ) : (
         <Drawer
           {...shared}
@@ -205,6 +228,7 @@ function OpenJobPanel(props: OpenJob) {
         </Drawer>
       )}
       {choose ? <TechBusyCheck choose={choose} /> : null}
+      {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}
       <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
       <PartsChecks correction={correction} close={close} />
       {cancel ? (

@@ -1,7 +1,19 @@
 // "Today 10:30 AM", or the date and time on another day, for the job page (B369) and the canceled
 // page (B244).
-import { businessClock, type DateFormat, formatDate, formatTime } from "@jovi/shared";
+import {
+  businessClock,
+  type DateFormat,
+  DEFAULT_LOCALE,
+  formatDate,
+  formatTime,
+} from "@jovi/shared";
 import { t } from "../../i18n";
+
+/** The phone's own zone: "Today" is the tech's today. */
+export const phoneZone: DateFormat = {
+  locale: DEFAULT_LOCALE,
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+};
 
 /** The day of a time in the zone, as YYYY-MM-DD, to tell the phone's today. */
 const dayOf = (at: string | Date, timeZone: string): string =>

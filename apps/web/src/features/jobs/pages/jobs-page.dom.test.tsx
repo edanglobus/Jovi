@@ -455,6 +455,7 @@ describe("jobs page quick views and filters", () => {
       expect(text).toContain(group);
     }
     await press(inDialog("Close"));
+    await settle();
     expect(dialog()).toBeNull();
   });
 
@@ -475,6 +476,7 @@ describe("jobs page quick views and filters", () => {
     }
     expect(view("All jobs")?.getAttribute("aria-checked")).toBe("true");
     await press(inDialog("Show 23 jobs"));
+    await settle();
     expect(dialog()).toBeNull();
   });
 });

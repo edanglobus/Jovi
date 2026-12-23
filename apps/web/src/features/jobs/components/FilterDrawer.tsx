@@ -1,7 +1,8 @@
 import { paymentMethods } from "@jovi/shared";
+import { Button, Drawer } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Button, Drawer, text } from "../../ui";
+import { text } from "../../ui";
 import {
   DATE_PRESETS,
   type JobFilters,
@@ -33,7 +34,7 @@ function Choice({ on, label, onPress }: { on: boolean; label: string; onPress: (
 }
 
 /**
- * Filter jobs (shared filter sheet, as a Drawer on web): Date, Status, Technician, Payment.
+ * Filter jobs in the shared side panel (B470): Date, Status, Technician, Payment.
  * Choices apply at once; the button shows the live answer's count and closes the drawer.
  */
 export function FilterDrawer({
@@ -55,14 +56,25 @@ export function FilterDrawer({
 }) {
   const footer = (
     <>
-      <Button variant="ghost" onPress={onReset}>
+      <Button variant="secondary" size="sm" onClick={onReset}>
         {t("jobs.reset")}
       </Button>
-      <Button onPress={onClose}>{t("jobs.show", { count })}</Button>
+      <Button size="sm" onClick={onClose}>
+        {t("jobs.show", { count })}
+      </Button>
     </>
   );
   return (
-    <Drawer open={open} title={t("jobs.filters")} onClose={onClose} footer={footer}>
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      subject="filters"
+      title={t("jobs.filters")}
+      closeLabel={t("ui.close")}
+      footer={footer}
+    >
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>
         <Group name={t("jobs.group.date")}>
           {DATE_PRESETS.map((date) => (

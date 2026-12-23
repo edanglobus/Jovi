@@ -35,6 +35,7 @@ export const ICONS = {
   message: { lucide: "message-square" },
   phone: { lucide: "phone" },
   map: { lucide: "map-pin" },
+  directions: { lucide: "navigation" },
   "arrow-up-right": { lucide: "arrow-up-right" },
   camera: { lucide: "camera" },
   chat: { lucide: "message-circle" },

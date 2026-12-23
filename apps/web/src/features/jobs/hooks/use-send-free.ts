@@ -9,8 +9,7 @@ import { resendTo } from "../api";
 import { jobTitle } from "../jobs";
 import { lateSendFailure, sendOutcome } from "../offers";
 import { refusedTechIds } from "../resend";
-import type { LateFailure } from "./use-choose-tech";
-import { useLateFailures } from "./use-late-failures";
+import { type LateFailure, useLateFailures } from "./use-late-failures";
 
 export interface SendFreeView {
   /** Techs the API refused in this send: not counted, not sent again. */
