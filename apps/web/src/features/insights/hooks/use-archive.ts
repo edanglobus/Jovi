@@ -65,6 +65,9 @@ export function useArchive() {
       // No banner from another year.
       exporter.reset();
     },
+    onOpenMonth: (href: string) => {
+      void navigate({ href });
+    },
     onRetry: () => {
       void query.refetch();
     },

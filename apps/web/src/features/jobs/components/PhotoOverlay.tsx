@@ -3,7 +3,7 @@
 import type { JobListItem } from "@jovi/shared";
 import { useEffect, useId, useRef } from "react";
 import { t } from "../../../i18n";
-import { drawerKeyDown, FOCUSABLE, Icon, muted, text } from "../../ui";
+import { drawerKeyDown, FOCUSABLE, Icon, muted, OverPanel, text } from "../../ui";
 import { photoOverlay } from "../close-photo";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
 
@@ -18,10 +18,12 @@ export function PhotoOverlay({
 }) {
   if (!closePhoto?.overlayOpen || !closePhoto.photo) return null;
   return (
-    <OpenOverlay
-      view={photoOverlay(job, closePhoto.photo, timeZone)}
-      onClose={closePhoto.onCloseOverlay}
-    />
+    <OverPanel>
+      <OpenOverlay
+        view={photoOverlay(job, closePhoto.photo, timeZone)}
+        onClose={closePhoto.onCloseOverlay}
+      />
+    </OverPanel>
   );
 }
 

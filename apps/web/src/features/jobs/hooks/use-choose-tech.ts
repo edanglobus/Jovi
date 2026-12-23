@@ -1,38 +1,37 @@
-// Choose a tech in the job drawer (B255): the tech list in place of the job, the picked tech,
-// the free techs query and the assign call. A 409 tech_busy opens the Tech busy check; other
-// failures show the Assign error banner and read the list again. Words come from assign.ts.
-// An assign that fails once its job's list is closed is kept in `late`, for the page (B443).
+// Who can take it in the job panel (B374, before: Choose a tech, B255): the free techs, asked when
+// the job opens, and the assign call. A 409 tech_busy opens the Tech busy check; other failures show
+// the Assign error banner and read the list again. Words come from assign.ts.
+// An assign that fails once its job's panel is closed is kept in `late`, for the page (B443).
 import { codeOf, type FreeTech, type FreeTechs, type JobListItem } from "@jovi/shared";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { assignTech, readFreeTechs } from "../api";
 import { failureView, lateFailure } from "../assign";
 import { jobTitle } from "../jobs";
+import { useLateFailures } from "./use-late-failures";
 
-/** The tech list: loading, failed (with Try again), or the API's answer. */
+/** The techs: loading, failed (with Try again), or the API's answer. */
 export type TechList =
   | { state: "loading" }
   | { state: "error"; onRetry: () => void }
   | { state: "ready"; free: FreeTechs };
 
+/** One of the page's banners for a call that failed after its panel closed. */
+export type LateFailure = { jobId: string; title: string; reason: string; onClose: () => void };
+
 export interface ChooseTechView {
-  /** The drawer shows the tech list instead of the job. */
-  open: boolean;
+  /** The panel has Who can take it. */
+  shown: boolean;
   list: TechList;
-  picked: FreeTech | null;
-  /** The Tech busy check is up for the picked tech. */
-  busy: boolean;
+  /** The Tech busy check is up for this tech. */
+  busy: FreeTech | null;
   /** "Couldn't assign the job" banner; Try again only when no answer came. */
   failure: { reason: string; onRetry?: () => void } | null;
   sending: boolean;
-  /** Assigns that failed after their list closed: one per job, newest first. */
-  late: { jobId: string; title: string; reason: string; onClose: () => void }[];
-  onOpen: () => void;
-  /** Opens the list for a job the drawer is just opening on (Assign tech in its row, B345). */
-  onOpenFor: (jobId: string) => void;
-  onBack: () => void;
-  onPick: (techId: string) => void;
-  onAssign: (allowOverlap: boolean) => void;
+  /** Assigns that failed after their panel closed: one per job, newest first. */
+  late: LateFailure[];
+  onAssign: (techId: string) => void;
+  onAssignAnyway: () => void;
   onPickAnother: () => void;
 }
 
@@ -47,55 +46,45 @@ type Send = {
 
 const ASSIGN_KEY = ["jobs", "assign"];
 
-/** `job` is the one the drawer is open on. */
+/** `job` is the one the panel is open on; `shown`: it waits for a tech and the person may assign. */
 export function useChooseTech(
   businessId: string | null,
   job: Pick<JobListItem, "id" | "number" | "jobType"> | null,
+  shown: boolean,
 ): ChooseTechView {
-  const jobId = job?.id ?? null;
   const client = useQueryClient();
-  // The job the list is open for.
-  const [openFor, setOpenFor] = useState<string | null>(null);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const jobId = job?.id ?? null;
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
-  const [late, setLate] = useState<{ code: string | null; send: Send }[]>([]);
-  const open = openFor !== null && openFor === jobId && businessId !== null;
+  const { late, add: addLate, drop: dropLate } = useLateFailures<Send>(businessId, jobId);
+  const asks = shown && businessId !== null && jobId !== null;
 
   const free = useQuery({
     queryKey: ["jobs", "free-techs", businessId, jobId],
     queryFn: () => readFreeTechs(businessId as string, jobId as string),
-    enabled: open,
+    enabled: asks,
     staleTime: 0,
-    // Tech names leave memory once the list closes.
+    // Tech names leave memory with the panel.
     gcTime: 0,
   });
-  const techs = free.data?.techs ?? [];
 
   const reset = () => {
-    setPickedId(null);
-    setBusy(false);
+    setBusyId(null);
     setFailure(null);
   };
-  const back = () => {
-    setOpenFor(null);
+
+  // Another job in the panel, or none, starts clean, set during render so B never shows A's check.
+  const [shownJob, setShownJob] = useState(jobId);
+  if (shownJob !== jobId) {
+    setShownJob(jobId);
     reset();
-  };
-
-  // Another job in the drawer, or none, closes the list: a later click on the row shows the job.
-  if (openFor !== null && openFor !== jobId) back();
-
-  // A late failure belongs to its business: another one never shows it.
-  if (late.some(({ send }) => send.businessId !== businessId)) {
-    setLate(late.filter(({ send }) => send.businessId === businessId));
   }
-  const dropLate = (id: string) => setLate((all) => all.filter(({ send }) => send.jobId !== id));
 
-  // An answer can come after the list opened for another job: it acts only on its own job's list.
-  const listJob = useRef<string | null>(null);
+  // An answer can come after the panel opened on another job: it acts only on its own job's.
+  const openJob = useRef<string | null>(null);
   useEffect(() => {
-    listJob.current = open ? jobId : null;
-  }, [open, jobId]);
+    openJob.current = jobId;
+  }, [jobId]);
 
   // The jobs with a call on its way. Set at once, before React shows the call as pending: two
   // quick presses send one call.
@@ -108,25 +97,21 @@ export function useChooseTech(
       inFlight.current.delete(send.jobId);
     },
     onSuccess: (_answer, send) => {
-      if (send.jobId === listJob.current) back();
+      if (send.jobId === openJob.current) reset();
       void client.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (error, send) => {
       const code = codeOf(error);
-      if (send.jobId !== listJob.current) {
-        dropLate(send.jobId);
-        setLate((all) => [{ code, send }, ...all]);
+      if (send.jobId !== openJob.current) {
+        addLate({ code, send });
         void client.invalidateQueries({ queryKey: ["jobs"] });
         return;
       }
       if (code === "tech_busy" && !send.allowOverlap) {
-        // The check is about the tech that was sent, also when another one was picked since.
-        setPickedId(send.techId);
-        setBusy(true);
+        setBusyId(send.techId);
         return;
       }
-      setPickedId(null);
-      setBusy(false);
+      setBusyId(null);
       setFailure({ code, send });
       // Something changed: the list, the detail and the jobs read again.
       void client.invalidateQueries({ queryKey: ["jobs"] });
@@ -142,13 +127,12 @@ export function useChooseTech(
   const fire = (send: Send) => {
     if (inFlight.current.has(send.jobId)) return;
     inFlight.current.add(send.jobId);
+    setFailure(null);
     assign.mutate(send);
   };
-
-  const openList = (id: string) => {
-    reset();
-    dropLate(id);
-    setOpenFor(id);
+  const sendTo = (techId: string, allowOverlap: boolean) => {
+    if (businessId === null || job === null) return;
+    fire({ businessId, jobId: job.id, jobTitle: jobTitle(job), techId, allowOverlap });
   };
 
   const list: TechList = free.data
@@ -158,43 +142,20 @@ export function useChooseTech(
       : { state: "loading" };
 
   return {
-    open,
+    shown: asks,
     list,
-    picked: techs.find((tech) => tech.id === pickedId) ?? null,
-    busy: open && busy,
-    failure: failureView(failure, (send) => {
-      setFailure(null);
-      fire(send);
-    }),
+    busy: (asks && free.data?.techs.find((tech) => tech.id === busyId)) || null,
+    failure: failureView(failure, fire),
     sending: jobId !== null && waiting.includes(jobId),
     late: late.map(({ code, send }) => ({
       jobId: send.jobId,
       ...lateFailure(send.jobTitle, code),
       onClose: () => dropLate(send.jobId),
     })),
-    onOpen: () => {
-      if (jobId !== null) openList(jobId);
+    onAssign: (techId) => sendTo(techId, false),
+    onAssignAnyway: () => {
+      if (busyId !== null) sendTo(busyId, true);
     },
-    onOpenFor: openList,
-    onBack: back,
-    onPick: (techId) => {
-      setPickedId(techId);
-      setBusy(false);
-      setFailure(null);
-    },
-    onAssign: (allowOverlap) => {
-      if (businessId === null || job === null || pickedId === null) return;
-      fire({
-        businessId,
-        jobId: job.id,
-        jobTitle: jobTitle(job),
-        techId: pickedId,
-        allowOverlap,
-      });
-    },
-    onPickAnother: () => {
-      setBusy(false);
-      setPickedId(null);
-    },
+    onPickAnother: () => setBusyId(null),
   };
 }

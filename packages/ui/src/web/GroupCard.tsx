@@ -5,6 +5,8 @@ import { LINE_SHADOW } from "./layer";
 
 export type GroupCardProps = {
   title: string;
+  /** Under the title, on the band. */
+  line?: string | null;
   /** At the end of the band (a tertiary ButtonLink). */
   action?: ReactElement;
   /** ListRows. */
@@ -13,9 +15,14 @@ export type GroupCardProps = {
   note?: string;
 };
 
-export function GroupCard({ title, action, children, note }: GroupCardProps) {
+export function GroupCard({ title, line, action, children, note }: GroupCardProps) {
   const titleId = useId();
   const hasRows = Children.toArray(children).length > 0;
+  const heading = (
+    <h2 id={titleId} className="m-0 text-body font-[600] text-text-primary">
+      {title}
+    </h2>
+  );
   return (
     <section
       aria-labelledby={titleId}
@@ -30,9 +37,14 @@ export function GroupCard({ title, action, children, note }: GroupCardProps) {
           action ? "py-[18px]" : "py-3.5",
         )}
       >
-        <h2 id={titleId} className="m-0 text-body font-[600] text-text-primary">
-          {title}
-        </h2>
+        {line ? (
+          <div className="min-w-0">
+            {heading}
+            <p className="m-0 text-body-small text-text-tertiary">{line}</p>
+          </div>
+        ) : (
+          heading
+        )}
         {/* Wrapped under the title, the action's words line up with it, not its padding. */}
         {action ? <div className="-ms-3.5 flex">{action}</div> : null}
       </div>

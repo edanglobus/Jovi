@@ -16,9 +16,9 @@ changes by Edan on 2026-12-22 (decision card in the project thread)"). The v4 lo
 - [x] 6. Look at 390, 700, 900 and 1440 px in a real browser; what was seen is in the PR
 - [x] 7. `apps/web/AGENTS.md`, `pnpm verify` green, retro, PR ready
 
-## Part 2: Insights (next PR, its own backlog row)
+## Part 2: Insights (B440, PR 710)
 
-- [ ] 8. Failing tests for every part 2 line (red)
-- [ ] 9. `packages/ui`: `ChartCard`, `BarList`, `ColumnChart`, the three small props, stories and pictures
-- [ ] 10. This month, payroll, History, Compare on the new pieces; old parts removed
-- [ ] 11. Look at it in a real browser; both `AGENTS.md`; `pnpm verify` green, retro, PR ready
+- [x] 8. Failing tests for every part 2 line (red)
+- [x] 9. `packages/ui`: `ChartCard`, `BarList`, `ColumnChart`, the three small props, stories and pictures
+- [x] 10. This month, payroll, History, Compare on the new pieces; old parts removed
+- [x] 11. Look at it in a real browser; both `AGENTS.md`; `pnpm verify` green, retro, PR ready

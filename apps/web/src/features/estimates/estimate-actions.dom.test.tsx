@@ -306,7 +306,7 @@ describe("decided by hand", () => {
     expect(shown()).toContain("Dec 22");
     expect(shown()).toMatch(/by phone/i);
     const drawer = await openJobDrawer();
-    expect(drawer).toContain("Price");
+    expect(drawer).toContain("Quote");
     expect(drawer).toContain("$469.81");
     expect(drawer).not.toContain("$130");
   });

@@ -74,6 +74,8 @@ export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./lin
 export { priceRangeText } from "./money-text";
 // New owner home (B286): a page opens the shell's New job drawer.
 export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
+// The job panel (B374): what still opens over it.
+export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
@@ -85,14 +87,13 @@ export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";
-// Insights on web (B106): StatCard moved down from the dashboard.
-export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
 export {
   CELL_MAX_WIDTH,
+  cardStyle,
   drawerCard,
   drawerCardTitle,
   muted,

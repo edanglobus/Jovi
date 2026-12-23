@@ -4,11 +4,14 @@ import {
   exportJobs,
   exportTechPay,
   getExport,
-  getMonthBreakdowns,
   getMonthInsights,
+  getOwnerInsights,
   getTechPay,
   type JobFilters,
+  listBalances,
   listHistoryMonths,
+  listMembers,
+  listMyBusinesses,
   type QueueJobsExportBody,
   queueJobsExport,
   searchJobs,
@@ -19,8 +22,23 @@ import { getApi } from "../../api";
 export const readMonth = async (query: { businessId: string; month?: string }) =>
   valueOrThrow(await getApi().call(getMonthInsights, { query }));
 
-export const readBreakdowns = async (query: { businessId: string; month?: string }) =>
-  valueOrThrow(await getApi().call(getMonthBreakdowns, { query }));
+/** Insights, or one tech's page with `techId` (B458). */
+export const readOwnerInsights = async (query: {
+  businessId: string;
+  month?: string;
+  techId?: string;
+}) => valueOrThrow(await getApi().call(getOwnerInsights, { query }));
+
+export const readBalances = async (query: { businessId: string }) =>
+  valueOrThrow(await getApi().call(listBalances, { query })).balances;
+
+export const readMembers = async (query: { businessId: string }) =>
+  valueOrThrow(await getApi().call(listMembers, { query })).members;
+
+export const readBusinessName = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listMyBusinesses, {})).businesses.find(
+    (business) => business.id === businessId,
+  )?.name ?? null;
 
 export const readExport = async (body: JobFilters) =>
   valueOrThrow(await getApi().call(exportJobs, { body }));
