@@ -8,27 +8,28 @@ const meta: Meta = {
 };
 export default meta;
 
-const TONES: [BadgeTone, string][] = [
+const TONES: [BadgeTone, string, hollow?: boolean][] = [
+  ["warning", "Needs a tech"],
+  ["neutral", "Accepted"],
+  ["info", "On the way", true],
+  ["info", "Arrived"],
   ["success", "Done"],
-  ["warning", "On the way"],
   ["error", "Canceled"],
-  ["info", "Scheduled"],
-  ["neutral", "New"],
 ];
 
 export const Tones: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-4 bg-bg-page p-6 font-sans">
       <div className="flex flex-wrap items-center gap-5 rounded-card bg-bg-surface p-4">
-        {TONES.map(([tone, label]) => (
-          <Badge key={tone} tone={tone}>
+        {TONES.map(([tone, label, hollow]) => (
+          <Badge key={label} tone={tone} hollow={hollow}>
             {label}
           </Badge>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-5 p-4">
-        {TONES.map(([tone, label]) => (
-          <Badge key={tone} tone={tone}>
+        {TONES.map(([tone, label, hollow]) => (
+          <Badge key={label} tone={tone} hollow={hollow}>
             {label}
           </Badge>
         ))}

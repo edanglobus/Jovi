@@ -22,7 +22,7 @@ export type UndoCall = (
 
 export interface UndoDeps {
   call: UndoCall;
-  /** Read Today's views (board, calendar) again, so the job shows under Unassigned (B250). */
+  /** Read Today's views (board, calendar) again, so the job shows under Needs a tech (B250). */
   rereads: readonly ((businessId: string) => Promise<unknown>)[];
 }
 

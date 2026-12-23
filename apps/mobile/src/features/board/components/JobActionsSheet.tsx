@@ -1,4 +1,4 @@
-// Job actions after a tap on an In progress or Later today job (design owner-companion-today-and-
+// Job actions after a tap on a With a tech or Later today job (design owner-companion-today-and-
 // dispatch, Job actions / Menu). Only Cancel job for now; what shows comes from ../cancel.ts.
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";

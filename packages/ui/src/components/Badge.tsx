@@ -9,6 +9,8 @@ export type BadgeProps = Omit<NativeProps<ViewProps>, "children"> & {
   children: string;
   /** The status color of the dot; the text stays gray. */
   tone?: BadgeTone;
+  /** A ring, not a full dot (On the way, B481). */
+  hollow?: boolean | undefined;
 };
 
 const DOTS: Record<BadgeTone, string> = {
@@ -19,10 +21,21 @@ const DOTS: Record<BadgeTone, string> = {
   neutral: "bg-status-neutral",
 };
 
-export function Badge({ children, tone = "neutral", ...props }: BadgeProps) {
+const RINGS: Record<BadgeTone, string> = {
+  success: "border-status-success",
+  warning: "border-status-warning",
+  error: "border-status-danger",
+  info: "border-status-info",
+  neutral: "border-status-neutral",
+};
+
+export function Badge({ children, tone = "neutral", hollow = false, ...props }: BadgeProps) {
   return (
     <View {...props} className="flex-row items-center gap-1.5">
-      <View aria-hidden className={`size-1.5 rounded-full ${DOTS[tone]}`} />
+      <View
+        aria-hidden
+        className={`size-1.5 rounded-full ${hollow ? `border-[1.5px] ${RINGS[tone]}` : DOTS[tone]}`}
+      />
       <Text className="shrink font-sans text-caption text-text-secondary">{children}</Text>
     </View>
   );

@@ -9,6 +9,7 @@ import {
   assignTo,
   auth,
   B,
+  badgeIn,
   bands,
   button,
   CARLOS_PHONE,
@@ -40,6 +41,8 @@ import {
   pressEscape,
   rowOf,
   rows,
+  STATUS_BADGES,
+  STATUSES,
   sentTo,
   setUp,
   setWindowWidth,
@@ -62,9 +65,6 @@ const numberOf = (row: Row) => jobNumber(row.number);
 const leaf = (row: Element, text: string) =>
   [...row.querySelectorAll<HTMLElement>("*")].filter((one) => words(one) === text).at(-1);
 const isRed = (one: Element | undefined) => one?.closest('[class*="text-status-danger"]') != null;
-/** The status cell's dot (an avatar's tint is a status color too). */
-const dotOf = (row: Element) =>
-  row.querySelectorAll("td")[3]?.querySelector('[class*="bg-status-"]')?.className ?? "";
 /** One line cut with "…". */
 const isCut = (one: Element | undefined) =>
   one?.classList.contains("truncate") ||
@@ -217,6 +217,53 @@ describe("web Jobs v4 rows", () => {
     expect(day).toBe("Mon, Dec 21, 1 day late");
   });
 
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B482). Carlos left at 9:24 AM for 9:00 PM.
+  const early = () =>
+    linda({ start: "2026-12-23T03:00:00.000Z", lateSince: "2026-12-22T15:24:00.000Z" });
+
+  it('Given a job on the way for 4 h 46 min whose start is later, when the Jobs table shows it, then When says "On the way for 4 h 46 min", not in red, in the wide and the short line', async () => {
+    const row = await showRow(early());
+    const wide = cell(row, "when");
+    const wideRed = isRed(leaf(row, "Today · On the way for 4 h 46 min"));
+    setWindowWidth(899);
+    await openFresh(<JobsPage />);
+
+    const card = rowOf("Linda Park");
+    const short = "9:00 PM · On the way for 4 h 46 min";
+
+    expect(wide).toEqual(["9:00 PM", "Today · On the way for 4 h 46 min"]);
+    expect(wideRed).toBe(false);
+    expect(lines(card)).toContain(short);
+    expect(isRed(leaf(card, short))).toBe(false);
+  });
+
+  it("Given the page stays open while the start passes, then the job says how late it is from its start, never the drive's time", async () => {
+    // Starts in one minute.
+    const row = await showRow(
+      linda({ start: "2026-12-22T20:11:00.000Z", lateSince: "2026-12-22T15:24:00.000Z" }),
+    );
+    const before = cell(row, "when")[1];
+
+    await wait(120_000);
+
+    expect(before).toBe("Today · On the way for 4 h 46 min");
+    expect(cell(rowOf("Linda Park"), "when")[1]).toBe("Today, 1 min late");
+  });
+
+  it('Given a late job, when the Jobs table shows it, then the status word stays and "40 min late" is a red note in When', async () => {
+    const row = await showRow(linda());
+
+    expect(cell(row, "status")).toEqual(["On the way"]);
+    expect(isRed(leaf(row, "Today, 40 min late"))).toBe(true);
+  });
+
+  it("Given a job on the way for over 60 minutes before its start, when Jobs shows, then it stays in Needs you with its Call button", async () => {
+    const row = await showRow(early());
+
+    expect(bands().map(([title]) => title)).toEqual(["Needs you"]);
+    expect(words(row.querySelector("td:last-child a"))).toBe("Call Carlos");
+  });
+
   it('Given a job with no tech later today, then its line is "Today, in 50 min"; once its start has passed, "Today"', async () => {
     const soon = await showRow(kevin());
     const line = cell(soon, "when");
@@ -257,32 +304,16 @@ describe("web Jobs v4 rows", () => {
     expect(cell(friday, "when")).toEqual(["11:30 PM", "Fri, Dec 18"]);
   });
 
-  it('Given each status, then the word and dot are as the table in `shape.md`, and an urgent job adds "Urgent"', async () => {
-    const seen: Record<string, [string, string | undefined]> = {};
-    for (const status of [
-      "new",
-      "offered",
-      "accepted",
-      "on_the_way",
-      "arrived",
-      "done",
-      "canceled",
-    ] as const) {
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it('Given a job in each status, when the Jobs table shows it, then it has its shared word and dot, and an urgent job adds "Urgent"', async () => {
+    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
+    for (const status of STATUSES) {
       const row = await showRow(job({ status }));
-      const tone = /bg-status-(success|warning|danger|info|neutral)\b/.exec(dotOf(row))?.[1];
-      seen[status] = [cell(row, "status").join(" "), tone];
+      seen[status] = badgeIn(row.querySelectorAll("td")[3]);
     }
     const urgent = await showRow(job({ urgent: true }));
 
-    expect(seen).toEqual({
-      new: ["Needs a tech", "warning"],
-      offered: ["Needs a tech", "warning"],
-      accepted: ["Accepted", "neutral"],
-      on_the_way: ["On the way", "info"],
-      arrived: ["Arrived", "info"],
-      done: ["Done", "success"],
-      canceled: ["Canceled", "danger"],
-    });
+    expect(seen).toEqual(STATUS_BADGES);
     expect(words(urgent.querySelectorAll("td")[3])).toBe("Accepted · Urgent");
   });
 

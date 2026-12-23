@@ -1,8 +1,7 @@
 // One job block: job type, then address, colored by status (design Day by technician).
-import type { CalendarJob } from "@jovi/shared";
+import { type CalendarJob, statusWord } from "@jovi/shared";
 import { radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
-import { statusLook } from "../calendar";
 import { looks } from "./looks";
 
 export function Block({
@@ -14,7 +13,7 @@ export function Block({
   style: ViewStyle;
   showText?: boolean;
 }) {
-  const look = looks[statusLook(job.status)];
+  const look = looks[statusWord(job.status)];
   return (
     <View
       accessible

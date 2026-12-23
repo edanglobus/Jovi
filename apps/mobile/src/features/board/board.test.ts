@@ -1,5 +1,6 @@
 import type { Board, BoardJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
 import {
   assignLabel,
   BOARD_REFRESH_MS,
@@ -14,6 +15,7 @@ import {
   unavailableIdsOf,
   unavailableRefreshEvery,
 } from "./board";
+import { jobActions } from "./cancel";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -175,26 +177,49 @@ describe("boardState", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+describe("status words on the board", () => {
+  it("Given a taken job in each status, when the Today board and its job actions show it, then it has the shared word, under With a tech", () => {
+    const taken = (["accepted", "on_the_way", "arrived"] as const).map((one) => job("c1", one));
+
+    const rows = taken.map((one) => inProgressDetail(one, []));
+    const sheets = taken.map((one) => jobActions(one, A, {}).status);
+
+    expect(rows).toEqual(["Ann · Accepted", "Ann · On the way", "Ann · Arrived"]);
+    expect(sheets).toEqual(["Accepted", "On the way", "Arrived"]);
+    expect(boardSections(board({ openNow: taken })).inProgress).toEqual(taken);
+    expect(t("board.inProgress")).toBe("With a tech");
+    expect(t("board.inProgressHint")).toBe("Techs have these jobs now");
+  });
+
+  it('Given a job with no tech, when the Today board shows it, then its card says Needs a tech and how long it waits, and "Offered to 2 techs" stays a note', () => {
+    const waits = elapsedText("2026-12-14T15:00:00.000Z", new Date("2026-12-14T15:04:00.000Z"));
+
+    expect(t("board.noTechYet", { time: waits })).toBe("Needs a tech · 4 min");
+    expect(t("board.offeredTo", { count: 2 })).toBe("Offered to 2 techs");
+  });
+});
+
 // Spec: agent-os/specs/2026-12-15-0800-unavailable-mark (acceptance "Board (Today)").
 describe("unavailable mark on the board (B149)", () => {
   const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
   const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
   const danisJob: BoardJob = { ...job("c2", "on_the_way"), techName: "Dani", techId: DANI };
 
-  it('Given an In progress job of an unavailable tech, when the board shows, then the row reads "Dani · on the way · Unavailable"', () => {
+  it('Given a job on the way of an unavailable tech, when the board shows, then the row reads "Dani · On the way · Unavailable"', () => {
     const unavailable = unavailableIdsOf({ techIds: [DANI] });
 
     const detail = inProgressDetail(danisJob, unavailable);
 
-    expect(detail).toBe("Dani · on the way · Unavailable");
+    expect(detail).toBe("Dani · On the way · Unavailable");
   });
 
-  it('Given an In progress job of an available tech, when the board shows, then the row reads "Dani · on the way"', () => {
+  it('Given a job on the way of an available tech, when the board shows, then the row reads "Dani · On the way"', () => {
     const unavailable = unavailableIdsOf({ techIds: [MIKE] });
 
     const detail = inProgressDetail(danisJob, unavailable);
 
-    expect(detail).toBe("Dani · on the way");
+    expect(detail).toBe("Dani · On the way");
   });
 
   it("Given the unavailable list fails, when the board shows, then the rows show with no mark and the board does not show an error", () => {
@@ -204,7 +229,7 @@ describe("unavailable mark on the board (B149)", () => {
     const state = boardState({ isPending: false, hasData: true, errorCode: null });
 
     expect(unavailable).toEqual([]);
-    expect(detail).toBe("Dani · on the way");
+    expect(detail).toBe("Dani · On the way");
     expect(state).toBe("ready");
   });
 

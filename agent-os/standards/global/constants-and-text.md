@@ -15,9 +15,10 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
   (`jobs.close.title`), and screens call `t("jobs.close.title")` (a wrong key fails typecheck).
   No text in JSX. Params are `{name}`; plurals are `{ one, other }` with `{count}`. English (US)
   only for V0; `he.ts` (Hebrew, Israel market) is a `Partial` of `en`, English fills the gaps. The
-  engine (`createTranslator`, `errorText`) is in `@jovi/shared`
+  engine (`createTranslator`, `errorText`) is in `@jovi/shared`. On the web write a key whole or with its
+  section first (`` `jobs.status.${status}` ``): the build loads each word with the code that names it (B518)
 - **One exception, legal text**: the long Terms and Privacy words are data in
-  `apps/web/src/features/legal/content/` (B325), so the first load doesn't carry them
+  `apps/web/src/features/legal/content/` (B325), so `en.ts` stays short
 - **Plurals, numbers, money, dates** are formatted by helpers that take the locale and the
   business time zone (`formatMoney`, `formatDate` in `@jovi/shared`), never by string building
 - **The product's name** is `PRODUCT_NAME` from `@jovi/shared`, also in tests: it may still change

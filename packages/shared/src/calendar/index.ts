@@ -1,4 +1,4 @@
-// Calendar time both apps use (F11): business day and minute, blocks, lanes, looks.
+// Calendar time both apps use (F11): business day and minute, blocks, lanes.
 
 export { businessTimeToUtc, monthBounds, monthChoices } from "./business-time";
 export {
@@ -10,9 +10,7 @@ export {
   nextSettleUpOn,
   nowLine,
   placeBlock,
-  type StatusLook,
   shiftDay,
-  statusLook,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,

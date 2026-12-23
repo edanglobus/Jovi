@@ -1,5 +1,5 @@
 // The owner web's calendar (F11, design web dispatch-board "Day by technician"): one business
-// day, a column per tech plus Unassigned. The API picks the jobs by the business day; the time
+// day, a column per tech plus Needs a tech. The API picks the jobs by the business day; the time
 // code is shared with the phone (@jovi/shared). This decides columns, hours, words and states.
 // Spec: agent-os/specs/2026-12-14-2350-web-calendar
 import {
@@ -23,25 +23,23 @@ export {
   lanes,
   nowLine,
   placeBlock,
-  type StatusLook,
   shiftDay,
-  statusLook,
   weekDays,
   weekStart,
 } from "@jovi/shared";
 
 export interface DayColumn {
-  /** null = Unassigned (not taken yet). */
+  /** null = Needs a tech (not taken yet). */
   techId: string | null;
   name: string;
   jobs: CalendarJob[];
 }
 
-/** Unassigned first, then one column per tech in the API's order (by name), jobs or not. */
+/** Needs a tech first, then one column per tech in the API's order (by name), jobs or not. */
 export function dayColumns(calendar: Calendar): DayColumn[] {
   const of = (techId: string | null) => calendar.jobs.filter((job) => job.techId === techId);
   return [
-    { techId: null, name: t("calendar.unassigned"), jobs: of(null) },
+    { techId: null, name: t("status.needs_tech"), jobs: of(null) },
     ...calendar.techs.map((tech) => ({
       techId: tech.id,
       name: personName(tech.name),
@@ -78,7 +76,7 @@ export const gridHours = (calendar: Calendar): { from: number; to: number } =>
 export const weekHours = (calendar: Calendar): { from: number; to: number } =>
   hoursOf(calendar, (job) => startDay(calendar, job));
 
-/** Only one tech's jobs (null = All techs, Unassigned included). Client side, from `techs`. */
+/** Only one tech's jobs (null = All techs, Needs a tech included). Client side, from `techs`. */
 export const byTech = (calendar: Calendar, techId: string | null): Calendar =>
   techId === null
     ? calendar
@@ -139,12 +137,12 @@ export const shortTime = (minute: number): string =>
     minute: String(minute % 60).padStart(2, "0"),
   });
 
-/** A week block's second line: "Mike · 9:30" or "Unassigned · 3:00" (start in business time). */
+/** A week block's second line: "Mike · 9:30" or "Needs a tech · 3:00" (start in business time). */
 export function weekBlockLine(calendar: Calendar, job: CalendarJob): string {
   const tech = calendar.techs.find((one) => one.id === job.techId);
   const { startMinute } = placeBlock(job, startDay(calendar, job), calendar.timeZone);
   return t("calendar.blockLine", {
-    who: tech ? personName(tech.name) : t("calendar.unassigned"),
+    who: tech ? personName(tech.name) : t("status.needs_tech"),
     time: shortTime(startMinute),
   });
 }
