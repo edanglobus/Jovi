@@ -94,7 +94,8 @@ const find = (text: string) => searchFor("Search name or phone", text);
 /** The first line of each row on the page, by table. */
 const people = () =>
   [...host.querySelectorAll("table")].map((table) =>
-    [...table.querySelectorAll("tbody tr")].map((row) => cellsOf(row)[0]?.[0]),
+    // Outline rows show no one (B560).
+    [...table.querySelectorAll("tbody tr:not([aria-hidden])")].map((row) => cellsOf(row)[0]?.[0]),
   );
 
 describe("web Team v4 search", () => {
@@ -146,7 +147,11 @@ describe("web Team v4 search", () => {
     expect(people()).toEqual([]);
     expect(shown()).toContain("No one matches “xyz”");
     expect(shown()).not.toContain("Past members");
-    expect(shown()).not.toContain("Add your first tech");
+    expect(shown()).not.toContain("Your first tech goes here");
+    await press(
+      [...host.querySelectorAll("button")].find((one) => one.textContent === "Clear search"),
+    );
+    expect(people()).not.toEqual([]);
   });
 
   it("Given a tech is open, when the search drops their row, then the panel stays open", async () => {
@@ -171,7 +176,7 @@ describe("web Team v4 search", () => {
     expect(
       host.querySelector<HTMLInputElement>('input[placeholder="Search name or phone"]')?.value,
     ).toBe("");
-    expect(people()).toEqual([["Avi Cohen"]]);
+    expect(people()).toEqual([["Avi Cohen", "Your first tech goes here"]]);
   });
 });
 

@@ -9,12 +9,15 @@ export type DataTableEmptyProps = {
   empty: ReactNode;
   outline?: boolean | undefined;
   picture?: DataTablePicture | undefined;
+  /** How many outline rows: fewer under rows that are there. */
+  outlines?: number | undefined;
 };
 
 /** The table's body: under the same column heads as with rows. */
 export function EmptyTableBody<Row extends object>({
   empty,
   outline,
+  outlines = OUTLINE_FADE.length,
   columns,
   columnCount,
   cell,
@@ -33,7 +36,7 @@ export function EmptyTableBody<Row extends object>({
         </td>
       </tr>
       {outline
-        ? OUTLINE_FADE.map((opacity, i) => (
+        ? OUTLINE_FADE.slice(-outlines).map((opacity, i) => (
             // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a plain row, nothing in it takes the focus
             <tr
               key={opacity}
@@ -55,11 +58,16 @@ export function EmptyTableBody<Row extends object>({
 }
 
 /** Under 900 px: the same in one card, without heads. */
-export function EmptyCard({ empty, outline, picture }: DataTableEmptyProps) {
+export function EmptyCard({
+  empty,
+  outline,
+  picture,
+  outlines = OUTLINE_FADE.length,
+}: DataTableEmptyProps) {
   return (
     <>
       {empty}
-      {outline ? <OutlineRows rows={OUTLINE_FADE.length} /> : null}
+      {outline ? <OutlineRows rows={outlines} /> : null}
       {picture ? <EmptyPicture {...picture} onOutline={outline} /> : null}
     </>
   );

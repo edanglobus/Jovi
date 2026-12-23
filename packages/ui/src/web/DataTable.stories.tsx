@@ -241,6 +241,41 @@ export const Jobs: StoryObj = {
   ),
 };
 
+/** A list that only starts: `next` is the row after the ones that are there (Team with the owner). */
+export const Next: StoryObj = {
+  render: () => (
+    <div className="bg-bg-page p-6 font-sans">
+      <DataTable
+        label="All people"
+        columns={[
+          {
+            id: "name",
+            header: "Name",
+            outline: "person",
+            cell: (row: { name: string }) => row.name,
+          },
+          { id: "status", header: "Status", outline: "line", width: 160, cell: () => "Active" },
+        ]}
+        rows={OWNER}
+        rowId={(row) => row.name}
+        outline
+        next={
+          <EmptyRow
+            icon="user"
+            title="Your first tech goes here"
+            body="Send a link by text, WhatsApp or email."
+          >
+            <Button variant="secondary" size="sm" icon="plus">
+              Invite a tech
+            </Button>
+          </EmptyRow>
+        }
+      />
+    </div>
+  ),
+};
+const OWNER = [{ name: "Avi Cohen" }];
+
 export const Empty: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">

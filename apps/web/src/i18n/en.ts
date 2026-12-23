@@ -257,6 +257,7 @@ export const en = {
   "ui.priceRange": "{min} to {max}",
   "ui.error.title": "Something went wrong",
   "ui.error.body": "We couldn't load this page. Check your connection and try again.",
+  "ui.clearSearch": "Clear search",
   "ui.error.retry": "Try again",
   // Whole-percent stepper (B260): moved down from the member drawer.
   "ui.percent.lower": "Lower share",
@@ -1104,8 +1105,8 @@ export const en = {
   "customers.loading": "Loading customers…",
   "customers.error": "Customers couldn't load",
   "customers.errorBody": "Check your connection and try loading this list again.",
-  "customers.empty": "No customers yet",
-  "customers.emptyBody": "New callers are added when you create their first job.",
+  "customers.first": "Your first customer shows here",
+  "customers.firstBody": "You don't add customers. Each one is saved when you make their job.",
   "customers.noMatch": "No customer matches “{q}”",
   "customers.noMatchBody":
     "Try the full number or a street name. New callers are added when you create their first job.",
@@ -1696,7 +1697,8 @@ export const en = {
   "team.noShare": "—",
   "team.status.active": "Active",
   "team.status.disabled": "Disabled",
-  "team.firstTech": "Add your first tech: press Invite a tech and send them the join link.",
+  "team.first": "Your first tech goes here",
+  "team.firstBody": "Send a link by text, WhatsApp or email.",
   "team.loading": "Loading your team…",
   "team.error": "Your team couldn't load",
   "team.errorBody": "Check your connection and try loading the team again.",
