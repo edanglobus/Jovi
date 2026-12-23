@@ -31,6 +31,8 @@ type Ask = {
 
 export interface JobsPages {
   page: JobsTablePage | undefined;
+  /** When `page` was last read. */
+  readAt: number;
   /** The date filter `page` was asked with: not yet the new one while its answer is awaited. */
   shownDate: DateFilter | null;
   state: JobsPageState;
@@ -124,6 +126,7 @@ export function useJobsPages(ask: Ask): JobsPages {
 
   return {
     page,
+    readAt: query.dataUpdatedAt,
     shownDate,
     state,
     older: page && (hasMore || pastDate || loadingPastDate) ? { onLoad, loading } : null,

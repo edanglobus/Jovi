@@ -235,11 +235,11 @@ $$;
 select has_index('jobs', 'jobs', 'jobs_business_tech_start', 'Given the migration, when it ran, then jobs.jobs has the tech list index');
 select has_index('jobs', 'jobs', 'jobs_customer_start', 'Given the migration, when it ran, then jobs.jobs has the customer history index');
 select is(
-  (select case when to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz)') is null then 'missing'
+  (select case when to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)') is null then 'missing'
      else coalesce(string_agg(r, ',' order by r), 'none') end
      from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
-    where to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz)') is null
-       or has_function_privilege(r, to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz)')::oid, 'EXECUTE')),
+    where to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)') is null
+       or has_function_privilege(r, to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)')::oid, 'EXECUTE')),
   'jovi_api',
   'Given the migration, when it ran, then only jovi_api may call jobs.search_jobs'
 );

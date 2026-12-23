@@ -1,13 +1,15 @@
 // The Team page's API calls through the web's typed client. A failure throws its error code.
 import {
+  cancelInvite,
   disableMember,
   enableMember,
   eraseMember,
-  getBusinessSplit,
+  listBalances,
   listInvites,
   listMembers,
   listPastMembers,
   searchJobs,
+  searchJobsTable,
   setMemberPercent,
   valueOrThrow,
 } from "@jovi/shared";
@@ -47,9 +49,35 @@ export const pastMembersQuery = (businessId: string) => ({
 export const readInvites = async (businessId: string) =>
   valueOrThrow(await getApi().call(listInvites, { query: { businessId } }));
 
-/** The business default tech percent (B254). */
-export const readSplit = async (businessId: string) =>
-  valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } }));
+/** Its link stops working (B479). Making and sending again are features/ui's (`useInvite`). */
+export const stopInvite = async (businessId: string, inviteId: string) =>
+  valueOrThrow(await getApi().call(cancelInvite, { params: { inviteId }, body: { businessId } }));
+
+/** Every tech with entries, with `balance.view_all` (B469). */
+export const readBalances = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listBalances, { query: { businessId } }));
+
+/** Most jobs of a day the tech panel lists (one page). */
+const TODAY_SHOWN = 25;
+
+/** A tech's jobs from `from` to before `to`, with the quote of open ones (B469). */
+export const readTechJobs = async (ask: {
+  businessId: string;
+  techId: string;
+  from: string;
+  to: string;
+}) =>
+  valueOrThrow(
+    await getApi().call(searchJobsTable, {
+      body: {
+        businessId: ask.businessId,
+        techIds: [ask.techId],
+        from: ask.from,
+        to: ask.to,
+        limit: TODAY_SHOWN,
+      },
+    }),
+  );
 
 /** null: the tech follows the business default. */
 export const setPercent = async (businessId: string, userId: string, techPercent: number | null) =>

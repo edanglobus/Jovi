@@ -1,5 +1,5 @@
 // Code-based routes (no generated file). Each route lives in src/routes/ and stays thin.
-// Owner section pages hang on the shell layout route; /log-in, /create-account, /join and /setup/invite are bare pages under the root.
+// Owner section pages hang on the shell layout route; /log-in, /create-account, /join, /setup and the legal pages are bare pages under the root.
 import { createRouter } from "@tanstack/react-router";
 import { LoadingState } from "./features/ui";
 import { PageError } from "./lazy-page";
@@ -17,15 +17,19 @@ import { joinRoute } from "./routes/join";
 import { logInRoute } from "./routes/log-in";
 import { moneyRoute } from "./routes/money";
 import { notFoundRoute } from "./routes/not-found";
+import { privacyRoute } from "./routes/privacy";
 import { rootRoute } from "./routes/root";
 import { settingsRoute } from "./routes/settings";
 import { settingsAccountRoute } from "./routes/settings-account";
 import { settingsHelpRoute } from "./routes/settings-help";
 import { settingsJobTypesRoute } from "./routes/settings-job-types";
+import { setupRoute } from "./routes/setup";
+import { setupBusinessRoute } from "./routes/setup-business";
 import { setupInviteRoute } from "./routes/setup-invite";
 import { setupJobTypesRoute } from "./routes/setup-job-types";
 import { shellRoute } from "./routes/shell";
 import { teamRoute } from "./routes/team";
+import { termsRoute } from "./routes/terms";
 
 export const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
@@ -44,12 +48,16 @@ export const routeTree = rootRoute.addChildren([
     settingsAccountRoute,
     settingsHelpRoute,
     settingsJobTypesRoute,
-    setupJobTypesRoute,
     notFoundRoute,
   ]),
   logInRoute,
   createAccountRoute,
   joinRoute,
+  termsRoute,
+  privacyRoute,
+  setupRoute,
+  setupBusinessRoute,
+  setupJobTypesRoute,
   setupInviteRoute,
 ]);
 

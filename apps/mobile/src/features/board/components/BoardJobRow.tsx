@@ -1,9 +1,9 @@
 // One job on the board: a card for jobs that need the owner, a row for the rest (design Today).
 import { type BoardJob, type Cents, DEFAULT_LOCALE, formatDate, formatMoney } from "@jovi/shared";
-import { colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { elapsedText, inProgressDetail, type RowKind } from "../board";
+import { assignLabel, elapsedText, inProgressDetail, type RowKind } from "../board";
 
 function detail(
   job: BoardJob,
@@ -36,6 +36,7 @@ export function BoardJobRow({
   timeZone,
   unavailableIds,
   onPress,
+  onAssign,
 }: {
   job: BoardJob;
   kind: RowKind;
@@ -45,6 +46,8 @@ export function BoardJobRow({
   unavailableIds: readonly string[];
   /** In progress and Later today rows open Job actions (B220). */
   onPress?: (() => void) | undefined;
+  /** Opens "Who should take it?" from a Needs you card (B377); none: no Assign button. */
+  onAssign?: (() => void) | undefined;
 }) {
   if (kind === "needsYou") {
     return (
@@ -56,6 +59,15 @@ export function BoardJobRow({
         </View>
         <Text style={styles.title}>{job.jobType.name}</Text>
         <Text style={styles.muted}>{detail(job, kind, timeZone, unavailableIds)}</Text>
+        {onAssign ? (
+          <Button
+            variant="tinted"
+            size="medium"
+            label={t("whoTakesIt.assign")}
+            accessibilityLabel={assignLabel(job)}
+            onPress={onAssign}
+          />
+        ) : null}
       </View>
     );
   }

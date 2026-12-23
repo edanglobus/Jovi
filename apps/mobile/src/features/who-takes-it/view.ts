@@ -1,0 +1,232 @@
+// What "Who should take it?" shows (B377): the techs in words, who an offer asks, and each state.
+// Spec: agent-os/specs/2026-12-23-1046-who-should-take-it
+import {
+  businessClock,
+  DEFAULT_LOCALE,
+  type FreeTech,
+  formatTime,
+  freeFirst,
+  freeToOffer,
+  isFreeTech,
+  waitsForTech,
+} from "@jovi/shared";
+import { t } from "../../i18n";
+import { lengthText, overlapDialog, shortTime, timeSpan } from "../job-time";
+import { failureText } from "./failure";
+import type { WhoRead } from "./read";
+import type { SendState } from "./send";
+
+export interface TechRow {
+  id: string;
+  name: string;
+  /** "Free at 3:00 · 1 job today". */
+  line: string;
+  tone: "neutral" | "warning";
+  assign: {
+    label: string;
+    /** Read aloud: "Assign to Carlos Mendez". */
+    spoken: string;
+    variant: "secondary" | "tertiary";
+    loading: boolean;
+    disabled: boolean;
+  };
+}
+
+export interface ListView {
+  kind: "list";
+  subtitle: string;
+  rows: TechRow[];
+  offer: { label: string; techIds: string[]; loading: boolean; disabled: boolean } | null;
+  /** In the offer button's place when nobody can get one. */
+  noOffer: string | null;
+  problem: { text: string; action: string | null } | null;
+  overlap: ReturnType<typeof overlapDialog> | null;
+}
+
+/** Everything but the list: one line, and its button. */
+export interface MessageView {
+  kind: "loading" | "failed" | "offline" | "none" | "taken" | "closed" | "gone";
+  text: string;
+  action: string | null;
+}
+
+export interface ViewInput {
+  read: { isPending: boolean; data: WhoRead | undefined; errorCode: string | null };
+  send: SendState;
+  selfId: string | null;
+  now: Date;
+  canOpen: boolean;
+}
+
+const HOUR = 60;
+const MINUTE_MS = 60_000;
+const NO_ANSWER = "service_unavailable";
+
+const lostAccess = (code: string | null) => code === "permission_denied" || code === "not_found";
+
+const message = (kind: MessageView["kind"], text: string, action: string | null): MessageView => ({
+  kind,
+  text,
+  action,
+});
+
+/** "1 hr", "45 min", "1 hr 30 min". */
+const shortLength = (minutes: number) =>
+  minutes % HOUR === 0 ? t("whoTakesIt.hours", { hours: minutes / HOUR }) : lengthText(minutes);
+
+const isToday = ({ free }: WhoRead, now: Date) => {
+  const day = (at: Date) => businessClock(at, free.timeZone).day;
+  return day(new Date(free.start)) === day(now);
+};
+
+/** "now", "3:00 PM", or "Dec 24, 3:00 PM" on another day. */
+function whenText(data: WhoRead, now: Date): string {
+  const { start, timeZone } = data.free;
+  if (data.job.scheduledAt === null) return t("whoTakesIt.now");
+  const time = formatTime(start, { locale: DEFAULT_LOCALE, timeZone });
+  if (isToday(data, now)) return time;
+  const day = new Intl.DateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric", timeZone });
+  return t("whoTakesIt.dayTime", { day: day.format(new Date(start)), time });
+}
+
+function subtitleOf(data: WhoRead, now: Date): string {
+  const { free, job } = data;
+  const customer = free.job.customerName;
+  const words = {
+    job: job.jobType.name,
+    when: whenText(data, now),
+    length: shortLength(free.minutes),
+  };
+  return customer
+    ? t("whoTakesIt.subtitleNamed", { ...words, customer })
+    : t("whoTakesIt.subtitle", words);
+}
+
+function timeWords(tech: FreeTech, { free, job }: WhoRead): string {
+  if (isFreeTech(tech)) {
+    return job.scheduledAt === null
+      ? t("whoTakesIt.freeNow")
+      : t("whoTakesIt.freeAt", { time: shortTime(new Date(free.start), free.timeZone) });
+  }
+  if (tech.clashes.length === 0) return t("whoTakesIt.busyThen");
+  const starts = tech.clashes.map(({ start }) => Date.parse(start));
+  const ends = tech.clashes.map(({ start, minutes }) => Date.parse(start) + minutes * MINUTE_MS);
+  const [from, to] = [new Date(Math.min(...starts)), new Date(Math.max(...ends))];
+  return t("whoTakesIt.busy", timeSpan(from, to, free.timeZone));
+}
+
+function jobsWords(count: number, today: boolean): string {
+  if (count === 0) return t(today ? "whoTakesIt.noJobsToday" : "whoTakesIt.noJobsThatDay");
+  return t(today ? "whoTakesIt.jobsToday" : "whoTakesIt.jobsThatDay", { count });
+}
+
+function lineOf(tech: FreeTech, data: WhoRead, send: SendState, today: boolean): string {
+  const { job, unavailableIds } = data;
+  const parts = [
+    timeWords(tech, data),
+    isFreeTech(tech) && jobsWords(tech.jobsThatDay, today),
+    unavailableIds.includes(tech.id) && t("whoTakesIt.noOffers"),
+    job.openOffers.some((offer) => offer.techId === tech.id) && t("whoTakesIt.hasOffer"),
+    job.declinedTechIds.includes(tech.id) && t("whoTakesIt.declined"),
+    send.refused.includes(tech.id) && t("whoTakesIt.refused"),
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+function rowsOf(data: WhoRead, send: SendState, now: Date): TechRow[] {
+  const today = isToday(data, now);
+  const { sending, isDone } = send;
+  return freeFirst(data.free.techs).map((tech) => {
+    const free = isFreeTech(tech);
+    const loading = sending?.kind === "assign" && sending.techId === tech.id;
+    return {
+      id: tech.id,
+      name: tech.name,
+      line: lineOf(tech, data, send, today),
+      tone: free ? "neutral" : "warning",
+      assign: {
+        label: t("whoTakesIt.assign"),
+        spoken: t("whoTakesIt.assignTo", { name: tech.name }),
+        variant: free ? "secondary" : "tertiary",
+        loading,
+        disabled: isDone || (sending !== null && !loading),
+      },
+    };
+  });
+}
+
+function offerLabel(count: number): string {
+  if (count === 1) return t("whoTakesIt.offerOne");
+  if (count === 2) return t("whoTakesIt.offerBoth");
+  return t("whoTakesIt.offerAll", { count });
+}
+
+function offerOf({ free, job, unavailableIds }: WhoRead, send: SendState, selfId: string | null) {
+  const techIds = freeToOffer(free.techs, {
+    callerId: selfId,
+    declined: job.declinedTechIds,
+    refused: send.refused,
+    unavailable: unavailableIds,
+  });
+  if (techIds.length === 0) return null;
+  const loading = send.sending?.kind === "offer";
+  return {
+    label: offerLabel(techIds.length),
+    techIds,
+    loading,
+    disabled: send.isDone || (send.sending !== null && !loading),
+  };
+}
+
+function listView(data: WhoRead, { send, selfId, now }: ViewInput): ListView {
+  const offer = offerOf(data, send, selfId);
+  return {
+    kind: "list",
+    subtitle: subtitleOf(data, now),
+    rows: rowsOf(data, send, now),
+    offer,
+    noOffer: offer ? null : t("whoTakesIt.noOffer"),
+    problem: send.failed
+      ? {
+          text: failureText(send.failed),
+          action: send.failed === NO_ANSWER ? t("whoTakesIt.tryAgain") : null,
+        }
+      : null,
+    overlap: send.overlap
+      ? overlapDialog({
+          techName: send.overlap.name,
+          busyJobIds: [],
+          calendar: undefined,
+          scheduledAt: data.free.start,
+          durationMinutes: data.free.minutes,
+        })
+      : null,
+  };
+}
+
+export function whoTakesItView(input: ViewInput): ListView | MessageView {
+  const { read, send, canOpen } = input;
+  const close = t("whoTakesIt.close");
+  if (!canOpen || lostAccess(read.errorCode) || lostAccess(send.failed)) {
+    return message("gone", t("whoTakesIt.gone"), close);
+  }
+  const { data } = read;
+  if (!data) {
+    if (read.isPending) return message("loading", t("whoTakesIt.loading"), null);
+    const again = t("whoTakesIt.tryAgain");
+    return read.errorCode === NO_ANSWER
+      ? message("offline", t("whoTakesIt.offline"), again)
+      : message("failed", t("whoTakesIt.failed"), again);
+  }
+  const { status, techName } = data.job;
+  if (status === "done" || status === "canceled") {
+    return message("closed", t("whoTakesIt.closed"), close);
+  }
+  // The API said it is taken: the list goes at once, the name comes with the next read.
+  if (!waitsForTech(status) || send.failed === "job_not_open") {
+    const text = techName ? t("whoTakesIt.taken", { name: techName }) : t("whoTakesIt.takenNoName");
+    return message("taken", text, close);
+  }
+  if (data.free.techs.length === 0) return message("none", t("whoTakesIt.none"), null);
+  return listView(data, input);
+}

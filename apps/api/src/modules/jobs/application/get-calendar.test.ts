@@ -14,7 +14,7 @@ const calendar: Calendar = {
 };
 
 describe("getCalendar", () => {
-  it("given a business and days, when the calendar is read, then the repo's calendar comes back for that caller, business and days", async () => {
+  it("given a business and days, when the calendar is read, then the repo's calendar comes back for that caller, business, days and choice of canceled jobs", async () => {
     const asked: unknown[][] = [];
     const read = getCalendar({
       calendars: {
@@ -24,7 +24,10 @@ describe("getCalendar", () => {
         },
       },
     });
-    expect(await read(OLIVE, BUSINESS, "2026-12-14", 7)).toEqual(calendar);
-    expect(asked).toEqual([[OLIVE, BUSINESS, "2026-12-14", 7]]);
+
+    const answer = await read(OLIVE, BUSINESS, "2026-12-14", 7, true);
+
+    expect(answer).toEqual(calendar);
+    expect(asked).toEqual([[OLIVE, BUSINESS, "2026-12-14", 7, true]]);
   });
 });

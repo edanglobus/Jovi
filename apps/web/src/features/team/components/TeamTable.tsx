@@ -34,16 +34,11 @@ const columns: Column<TeamRow & { id: string }>[] = [
     header: t("team.column.status"),
     cell: (row) => <Pill label={row.status} tone={row.tone} />,
   },
-  {
-    key: "sent",
-    header: t("team.column.sent"),
-    cell: (row) => <span style={nowrap}>{row.sent ?? ""}</span>,
-  },
 ];
 
 /**
- * Members, then pending invites (design Team & roles). A tech's row opens the member drawer
- * (B245); rows of those who manage and invites are read only.
+ * The members (design Team & roles). A tech's row opens the member drawer (B245); rows of those
+ * who manage are read only.
  */
 export function TeamTable({
   rows,
@@ -58,23 +53,28 @@ export function TeamTable({
 }) {
   return (
     <section style={tableCard}>
-      <Table
-        columns={columns}
-        rows={rows.map((row) => ({ ...row, id: row.key }))}
-        selectedId={openId}
-        onSelect={onOpen}
-        canSelect={(row) => row.opens}
-      />
-      <p
-        style={{
-          ...text("footnote"),
-          margin: 0,
-          padding: "var(--space-md) var(--space-lg)",
-          color: "var(--color-ink-muted)",
-        }}
-      >
-        {firstTech ? t("team.firstTech") : t("team.note")}
-      </p>
+      {/* Beside an open panel the columns may not fit: they scroll, none is cut off (until B348). */}
+      <div style={{ overflowX: "auto" }}>
+        <Table
+          columns={columns}
+          rows={rows.map((row) => ({ ...row, id: row.key }))}
+          selectedId={openId}
+          onSelect={onOpen}
+          canSelect={(row) => row.opens}
+        />
+      </div>
+      {firstTech ? (
+        <p
+          style={{
+            ...text("footnote"),
+            margin: 0,
+            padding: "var(--space-md) var(--space-lg)",
+            color: "var(--color-ink-muted)",
+          }}
+        >
+          {t("team.firstTech")}
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import {
   type Estimate,
   type EstimateDecision,
   type EstimateForm,
+  type EstimateFormBody,
   type EstimateFormField,
   type EstimateFormProblems,
   estimateActions,
@@ -171,6 +172,33 @@ export function useEstimateEditor({
     setTyped(now && now.form !== sent ? { form: now.form, base: answer } : null);
   }
 
+  /** Edits the draft the person saw; null when someone else saved it since. */
+  async function editOver(from: Estimate, body: EstimateFormBody): Promise<Estimate | null> {
+    try {
+      return await editDraft(businessId, from, body);
+    } catch (error) {
+      if (codeOf(error) !== "estimate_changed") throw error;
+      // The change may be this same save from before: its answer got lost and it landed late.
+      const now = (await readNow())?.newest ?? null;
+      return holdsBody(now, body) ? now : null;
+    }
+  }
+
+  /** Saves over the estimate the typed text started from; null when that one moved. */
+  async function saveOver(from: Estimate, sent: EstimateForm, body: EstimateFormBody) {
+    const saved = await readNow();
+    if (!saved) return null;
+    let answer: Estimate | null = null;
+    if (holdsBody(saved.newest, body)) answer = saved.newest;
+    else if (!hasMoved(saved.newest, from)) answer = await editOver(from, body);
+    if (!answer) {
+      setNotice({ kind: "conflict" });
+      return null;
+    }
+    await hold(answer, saved.previous, sent);
+    return answer;
+  }
+
   /** Saves what is typed; null when it was not saved, and the page says why. */
   async function save(): Promise<Estimate | null> {
     const now = typedNow.current;
@@ -190,17 +218,7 @@ export function useEstimateEditor({
       await hold(answer, null, now.form);
       return answer;
     }
-    const saved = await readNow();
-    if (!saved) return null;
-    const isSaved = holdsBody(saved.newest, body);
-    if (hasMoved(saved.newest, now.base) && !isSaved) {
-      setNotice({ kind: "conflict" });
-      return null;
-    }
-    const answer =
-      isSaved && saved.newest ? saved.newest : await editDraft(businessId, now.base.id, body);
-    await hold(answer, saved.previous, now.form);
-    return answer;
+    return saveOver(now.base, now.form, body);
   }
 
   /** The saved estimate a check may ask about, with nothing left unsaved. */
@@ -225,7 +243,9 @@ export function useEstimateEditor({
   };
 
   const confirmSend = async ({ estimate }: EstimateCheck) => {
-    const wasTried = keys.has(["send", estimate.id]);
+    // With updatedAt: a send of another saved draft is another action, with its own key.
+    const action = ["send", estimate.id, estimate.updatedAt];
+    const wasTried = keys.has(action);
     const now = await readNow();
     if (!now) return;
     if (hasMoved(now.newest, estimate)) {
@@ -235,9 +255,7 @@ export function useEstimateEditor({
       if (!(wasTried && isSent)) saysChanged();
       return;
     }
-    const answer = await keys.withKey(["send", estimate.id], (key) =>
-      markSent(businessId, estimate.id, key),
-    );
+    const answer = await keys.withKey(action, (key) => markSent(businessId, estimate, key));
     await hold(answer, null);
     setCheck(null);
     setRefusedEmail(false);

@@ -1,946 +1,745 @@
-// B285 acceptance: business setup step 2, job types and typical price ranges, in a real DOM on the
-// real router (root AuthGate, shell layout) with the real Supabase adapter and the web API client
-// on a stubbed fetch (no network).
-// Spec: agent-os/specs/2026-12-19-1130-web-setup-job-types
-// Design: design/web/new-business-setup-team-and-roles/setup-job-types-and-prices-step-2.png
-// Assumed markup: the page title is the <h1> inside <main>; the table has the column headers in
-// <th>; each job type is one <tbody><tr> with three inputs in order: name, min price, max price.
-// A row's line is a role="alert" inside the row or the note an input's aria-describedby points
-// to (as TextField does); page lines are role="alert" outside the table.
-import { readFileSync } from "node:fs";
-import { MAX_QUOTED_PRICE_CENTS, type PhoneE164 } from "@jovi/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+// Setup step 3 (B322): the ticked job types and their usual prices, what Continue saves and in which
+// order, and the ways out. Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps. The business pick
+// is B291's, the confirm B488's. Real router, gate and session; how to find things on the page is in
+// test/setup-pages.fake.tsx.
+import { tradePacks } from "@jovi/shared";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
-  type ApiAnswer,
-  CODE,
-  CONFIGURED,
-  loadPage,
-  OWNER,
-  OWNER_ACTIONS,
-  stubBrowser,
-} from "../../../test/auth.fake";
+  atPath,
+  atStep2,
+  atStep3,
+  B,
+  BUSY,
+  businessOf,
+  button,
+  C,
+  callsOf,
+  type Failure,
+  fail,
+  field,
+  fillBusiness,
+  hasBusiness,
+  hold,
+  isOff,
+  isTicked,
+  jobType,
+  lines,
+  main,
+  nameOf,
+  newNameField,
+  offered,
+  open,
+  openStep2,
+  openStep3,
+  type Page,
+  pictureTypes,
+  press,
+  pressContinue,
+  preview,
+  prices,
+  reload,
+  row,
+  rowLines,
+  rowNames,
+  rows,
+  settle,
+  setUp,
+  setupCalls,
+  shown,
+  shows,
+  step3,
+  tearDown,
+  tick,
+  trades,
+  typeIn,
+  typeNamed,
+  typePrice,
+  until,
+  words,
+  world,
+  writes,
+} from "../../../test/setup-pages.fake";
 import { en } from "../../i18n/en";
-// The first load of the whole router builds every page. Load it here, before a test's 5 s starts
-// (B362); each test still gets its own fresh copy from loadPage.
+// First load is slow: here, not in the first test's time (B362).
 import "../../router";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 20_000 });
 
-const LOGIN_PHONE = "+15552140198" as PhoneE164;
-const API_URL = "https://api.example.com";
-const PATH = "/setup/job-types";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RETRY = /try again/i;
-const TAKEN = "Another job type has this name.";
-const LOCKOUT = "0193b6a0-7c00-7000-8000-0000000001c3";
-const CAR = "0193b6a0-7c00-7000-8000-0000000001a1";
-const SAFE = "0193b6a0-7c00-7000-8000-0000000001b2";
-const NEW_ID = "0193b6a0-7c00-7000-8000-0000000001d4";
-
-interface JobTypeRow {
-  id: string;
-  key: string;
-  name: string;
-  icon: string;
-  durationMinutes: number;
-  priceMinCents: number | null;
-  priceMaxCents: number | null;
-  fields: unknown[];
+const CONFIRM = "confirmGetStartedSetup";
+const ADD = "+ Add your own";
+const NAMES = pictureTypes().map((one) => one.name);
+const atInvite = (page: Page) => atPath(page, "/setup/invite");
+const failed = () => until(() => expect(lines()).toMatch(RETRY));
+/** Presses "+ Add your own" and types the name. */
+async function addOwn(name: string) {
+  await press(ADD);
+  await typeIn(newNameField(), name);
 }
 
-const jobType = (
-  id: string,
-  name: string,
-  priceMinCents: number | null = null,
-  priceMaxCents: number | null = null,
-): JobTypeRow => ({
-  id,
-  key: name.toLowerCase().replace(/\W+/g, "_"),
-  name,
-  icon: "key",
-  durationMinutes: 45,
-  priceMinCents,
-  priceMaxCents,
-  fields: [],
-});
+beforeEach(setUp);
+afterEach(tearDown);
 
-/** The business's live job types in the order the API answers them (not by id). */
-const LIVE = [
-  jobType(LOCKOUT, "House lockout"),
-  jobType(CAR, "Car lockout"),
-  jobType(SAFE, "Safe opening", 9500, 15000),
-];
+describe("step 3, jobs and prices", () => {
+  it('Given a business, then its live job types show ticked, in order, with their prices, "Step 3 of 4", and no sidebar or tech share', async () => {
+    await openStep3();
 
-/** "hold": the call never answers. A list: answered with those job types. */
-type ListAnswer = ApiAnswer | "hold" | JobTypeRow[];
-/** `{ newId }`: the edit answers a new job type (jobs use the old one). */
-type EditAnswer = ApiAnswer | { newId: string };
-
-interface JobTypeAnswers {
-  /** GET /v1/job-types, one per call (the last repeats). Default LIVE. */
-  list?: ListAnswer[];
-  /** PATCH /v1/job-types/{id}, one per call (the last repeats). Default 200 with the change. */
-  edit?: EditAnswer | EditAnswer[];
-  /** POST /v1/job-types, one per call (the last repeats). Default 201. */
-  add?: ApiAnswer | ApiAnswer[];
-  /** Writes wait for this before they answer. */
-  holdWrites?: () => Promise<void>;
-}
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-
-function nth<T>(list: T | T[] | undefined, index: number): T | undefined {
-  if (list === undefined) return undefined;
-  const all = [list].flat() as T[];
-  return all[Math.min(index, all.length - 1)];
-}
-
-/** A listed failure as a Response (or a thrown fetch), else null for the good answer. */
-function failure(given: unknown): Response | null {
-  if (given === "network") throw new TypeError("fetch failed");
-  if (given && typeof given === "object" && "status" in given) {
-    const { status, code, details } = given as Exclude<ApiAnswer, "network">;
-    if (status >= 300) {
-      return json(status, {
-        error: { code: code ?? "failed", message: "No", ...(details ? { details } : {}) },
-      });
-    }
-  }
-  return null;
-}
-
-const newIdOf = (given: EditAnswer | undefined) =>
-  given && typeof given === "object" && "newId" in given ? given.newId : null;
-
-/** A request as the job type fake reads it. */
-interface Sent {
-  method: string;
-  path: string;
-  body: Record<string, unknown>;
-}
-
-/**
- * The jobs module's job type routes (B112) on top of the auth fake's fetch: list, edit, add. B300:
- * the owner's percents read (none set) and the business split (35), so the column loads.
- * Every other call goes to the auth fake.
- */
-function stubJobTypes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: JobTypeAnswers) {
-  const other = fetch.getMockImplementation();
-  const stored = new Map(LIVE.map((each) => [each.id, { ...each }]));
-  const count = { list: 0, edit: 0, add: 0 };
-
-  const list = () => {
-    const given = nth(answers.list, count.list) ?? LIVE;
-    count.list += 1;
-    if (given === "hold") return new Promise<Response>(() => undefined);
-    if (Array.isArray(given)) return json(200, { jobTypes: given });
-    return failure(given) ?? json(200, { jobTypes: LIVE });
-  };
-
-  const edit = async (id: string, body: Record<string, unknown>) => {
-    await answers.holdWrites?.();
-    const given = nth(answers.edit, count.edit);
-    count.edit += 1;
-    const failed = failure(given);
-    if (failed) return failed;
-    const { businessId: _business, ...changes } = body;
-    const next = {
-      ...(stored.get(id) ?? jobType(id, "Job")),
-      ...changes,
-      id: newIdOf(given) ?? id,
-    } as JobTypeRow;
-    stored.set(next.id, next);
-    return json(200, { jobType: next });
-  };
-
-  const add = async (body: Record<string, unknown>) => {
-    await answers.holdWrites?.();
-    const given = nth(answers.add, count.add);
-    count.add += 1;
-    const failed = failure(given);
-    if (failed) return failed;
-    const { businessId: _business, ...fields } = body;
-    return json(201, { jobType: { ...jobType(crypto.randomUUID(), "Job"), ...fields } });
-  };
-
-  const percents = () =>
-    json(200, {
-      percents: [...stored.values()].map((each) => ({
-        jobTypeId: each.id,
-        name: each.name,
-        techPercent: null,
-      })),
-    });
-
-  const split = (path: string) => {
-    const match = /^\/v1\/businesses\/([^/]+)\/split$/.exec(path);
-    return match ? json(200, { split: { businessId: match[1], defaultTechPercent: 35 } }) : null;
-  };
-
-  const reads = (path: string) => (path === "/v1/job-types/percents" ? percents() : split(path));
-
-  const route = ({ method, path, body }: Sent): Promise<Response> | Response | null => {
-    if (method === "GET" && path === "/v1/job-types") return list();
-    if (method === "GET") return reads(path);
-    if (method === "POST" && path === "/v1/job-types") return add(body);
-    const editMatch = /^\/v1\/job-types\/([^/]+)$/.exec(path);
-    if (method === "PATCH" && editMatch) return edit(editMatch[1] ?? "", body);
-    return null;
-  };
-
-  fetch.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(String(input instanceof Request ? input.url : input), "http://x");
-    const answer = String(url).startsWith(API_URL)
-      ? route({
-          method: (init?.method ?? "GET").toUpperCase(),
-          path: url.pathname,
-          body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
-        })
-      : null;
-    if (answer) return answer;
-    if (!other) throw new Error("No fetch to fall back to");
-    return other(input, init);
+    expect(rowNames()).toEqual(NAMES);
+    expect(rows().every(isTicked)).toBe(true);
+    expect(prices("Drain cleaning")).toEqual(["120", "250"]);
+    expect(prices("Water heater")).toEqual(["900", "1800"]);
+    expect(prices("Toilet repair")).toEqual(["", ""]);
+    expect(shown()).toContain("Step 3 of 4");
+    expect(main()?.querySelector("h1")?.textContent).toBe("Check your jobs and prices");
+    expect(document.querySelector("nav")).toBeNull();
+    expect(shown()).not.toMatch(/tech share/i);
+    expect(callsOf("listJobTypePercents")).toEqual([]);
   });
-}
 
-let host: HTMLElement;
-let root: Root;
-
-beforeEach(() => {
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
-});
-
-afterEach(() => {
-  act(() => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  setter?.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
-const words = (one: Element | null | undefined) =>
-  one?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const buttons = () => [...host.querySelectorAll<HTMLButtonElement>("button")];
-const button = (label: string) => buttons().find((each) => words(each) === label);
-const addButton = () => buttons().find((each) => words(each).includes("Add a job type"));
-const rows = () => [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")];
-const inputs = (row: number) => [...(rows()[row]?.querySelectorAll("input") ?? [])];
-const values = () => rows().map((_, index) => inputs(index).map((each) => each.value));
-
-/** The row's line: alerts in it and the notes its inputs point to. */
-function rowLine(row: number): string {
-  const tr = rows()[row];
-  if (!tr) return "";
-  const alerts = [...tr.querySelectorAll('[role="alert"]')].map(words);
-  const notes = [...tr.querySelectorAll("input[aria-describedby]")].map((input) =>
-    words(document.getElementById(input.getAttribute("aria-describedby") ?? "")),
-  );
-  return [...alerts, ...notes].filter((each) => each !== "").join(" ");
-}
-
-/** Page lines: alerts outside the table. */
-const pageLines = () =>
-  [...host.querySelectorAll('[role="alert"]')]
-    .filter((each) => !each.closest("table"))
-    .map(words)
-    .join(" ");
-
-/** Typed dollars back to cents ("$95.00", "95" -> 9500), blank -> null. */
-function centsOf(typed: string): number | null {
-  const compact = typed.replace(/[$,\s]/g, "");
-  return compact === "" ? null : Math.round(Number(compact) * 100);
-}
-
-async function fillRow(row: number, cell: 0 | 1 | 2, value: string) {
-  const input = inputs(row)[cell];
-  if (!input) throw new Error(`No input ${cell} in row ${row}`);
-  await act(async () => type(input, value));
-}
-
-async function press(target: HTMLButtonElement | undefined, name: string) {
-  if (!target) throw new Error(`No "${name}" button on the page`);
-  await act(async () => {
-    if (target.type === "submit" && target.form) target.form.requestSubmit(target);
-    else target.click();
-  });
-}
-
-const pressContinue = () => press(button("Continue"), "Continue");
-const pressAdd = () => press(addButton(), "+ Add a job type");
-
-interface OpenOptions {
-  /** The token's businesses. Default: business A with the owner's actions. */
-  businesses?: Record<string, readonly string[]>;
-  jobTypes?: JobTypeAnswers;
-  /** Where the router starts. Default the step 2 path. */
-  at?: string;
-}
-
-/** Signed in, on the real router (root gate, shell) at the step 2 path. */
-async function open(options: OpenOptions = {}) {
-  const browser = stubBrowser({
-    businesses: (options.businesses ?? { [A]: OWNER_ACTIONS }) as never,
-  });
-  stubJobTypes(browser.fetch, options.jobTypes ?? {});
-  const { auth } = await loadPage(CONFIGURED);
-  const { authClient, sessionStore } = auth.getWebAuth();
-  await act(async () => {
-    await sessionStore.start();
-    await authClient.verifyCode(LOGIN_PHONE, CODE);
-  });
-  // A variable path, imported after loadPage so the router shares its auth module.
-  const door = "../../router";
-  const { routeTree } = (await import(/* @vite-ignore */ door)) as typeof import("../../router");
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [options.at ?? PATH] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await act(async () =>
-    root.render(
-      <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    ),
-  );
-  /** Calls to a job type path with method, query, headers and parsed body, in order. */
-  const callsTo = (method: string, path: RegExp | string) =>
-    browser.fetch.mock.calls
-      .map(([input, init]) => ({
-        url: new URL(String(input instanceof Request ? input.url : input), "http://x"),
-        init,
-      }))
-      .filter(({ url, init }) => {
-        if (!String(url).startsWith(API_URL)) return false;
-        const same = typeof path === "string" ? url.pathname === path : path.test(url.pathname);
-        return same && (init?.method ?? "GET").toUpperCase() === method;
-      })
-      .map(({ url, init }) => ({
-        path: url.pathname,
-        query: Object.fromEntries(url.searchParams),
-        headers: new Headers(init?.headers),
-        body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
-      }));
-  const lists = () => callsTo("GET", "/v1/job-types");
-  const edits = () => callsTo("PATCH", /^\/v1\/job-types\/[^/]+$/);
-  const adds = () => callsTo("POST", "/v1/job-types");
-  const writes = () => [...edits(), ...adds()];
-  const pathname = () => router.state.location.pathname;
-  return { ...browser, router, pathname, lists, edits, adds, writes };
-}
-
-/** Open the step 2 page and wait for the job type rows. */
-async function openLoaded(options: OpenOptions = {}) {
-  const page = await open(options);
-  await vi.waitFor(() => expect(rows().length).toBeGreaterThanOrEqual(LIVE.length));
-  return page;
-}
-
-const atHome = (page: { pathname: () => string }) =>
-  vi.waitFor(() => expect(page.pathname()).toBe("/"));
-
-/** B290: once step 2 is done, step 3 (invite the first technician) shows, not the web home. */
-const atStep3 = (page: { pathname: () => string }) =>
-  vi.waitFor(() => expect(page.pathname()).toBe("/setup/invite"));
-
-describe("from step 1 (B285)", () => {
-  it('Given setup step 1 with good fields, when "Continue" saves the business and its phone, then `/setup/job-types` shows, not the web home', async () => {
-    const page = await open({ businesses: {}, at: "/" });
-    await vi.waitFor(() => expect(button("Continue")).toBeDefined());
-    const field = (label: string) =>
-      [...host.querySelectorAll("label")]
-        .map((each) => {
-          const id = each.getAttribute("for");
-          return words(each) === label
-            ? id
-              ? host.querySelector<HTMLInputElement>(`#${CSS.escape(id)}`)
-              : each.querySelector("input")
-            : null;
-        })
-        .find(Boolean);
-    const name = field("Business name");
-    const phone = field("Business phone");
-    if (!name || !phone) throw new Error("No step 1 fields");
-    await act(async () => type(name, "Lopez Lock & Key"));
-    await act(async () => type(phone, "(555) 300-1234"));
+  it("Given a job type is unticked, when Continue is pressed, then it is archived after every price and new row is saved, and New job no longer offers it", async () => {
+    const page = await openStep3();
+    const sewer = typeNamed(A, "Sewer line").id;
+    await tick("Sewer line");
+    await typePrice("Toilet repair", "from", "80");
+    await addOwn("Gas line");
 
     await pressContinue();
 
-    await vi.waitFor(() => expect(page.pathname()).toBe(PATH));
-    await vi.waitFor(() =>
-      expect(host.querySelector("main h1")?.textContent).toBe("Job types & prices"),
+    await atInvite(page);
+    expect(writes()).toEqual(["editJobType", "addJobType", "archiveJobType", CONFIRM]);
+    expect(callsOf("archiveJobType")[0]?.params.jobTypeId).toBe(sewer);
+    expect(offered(A)).toEqual([...NAMES.filter((name) => name !== "Sewer line"), "Gas line"]);
+  });
+
+  it("Given no prices, then Continue works", async () => {
+    const page = await openStep3([jobType("Drain cleaning"), jobType("Leak repair")]);
+
+    await pressContinue();
+
+    await atInvite(page);
+    expect(lines()).toBe("");
+  });
+
+  it("Given from above to, then the line shows and nothing is sent", async () => {
+    const page = await openStep3();
+    await typePrice("Leak repair", "from", "500");
+    await typePrice("Toilet repair", "from", "abc");
+
+    await pressContinue();
+
+    await until(() =>
+      expect(rowLines("Leak repair")).toContain("The lowest price must not be above the highest."),
     );
+    // Every wrong row at once.
+    expect(rowLines("Toilet repair")).toContain("Enter prices in dollars, like 95 or 95.50.");
+    expect(rowLines("Drain cleaning")).toBe("");
+    expect(writes()).toEqual([]);
+    expect(page.path()).toBe("/setup/job-types");
   });
 
-  it('Given setup step 1 and step 2, when they show, then their subtitles start "Step 1 of 3 ·" and "Step 2 of 3 ·"', async () => {
-    await open({ businesses: {}, at: "/" });
-    await vi.waitFor(() => expect(button("Continue")).toBeDefined());
-    const step1 = words(host.querySelector("main"));
-    act(() => root.unmount());
-    root = createRoot(host);
+  it("Given an unticked row with a bad price, when Continue is pressed, then the row is not checked and only archived", async () => {
+    const page = await openStep3();
+    await typePrice("Leak repair", "from", "abc");
+    await tick("Leak repair");
 
-    await openLoaded();
+    await pressContinue();
 
-    const step2 = words(host.querySelector("main"));
-    expect(step1).toContain("Step 1 of 3 · Used on emails and receipts your customers get.");
-    expect(step2).toContain("Step 2 of 3 · Ready from your trade pack. Edit any line.");
-  });
-});
-
-describe("page (B285)", () => {
-  it('Given an owner on `/setup/job-types`, when the page shows, then it has "Job types & prices", "Step 2 of 3 · Ready from your trade pack. Edit any line.", the columns "Job type" and "Typical price", "+ Add a job type" and "Continue", inside the workspace sidebar', async () => {
-    const page = await openLoaded();
-
-    const main = host.querySelector("main");
-    const headers = [...host.querySelectorAll("th")].map(words);
-
-    expect(page.pathname()).toBe(PATH);
-    expect(host.querySelector("nav")).not.toBeNull();
-    expect(main?.querySelector("h1")?.textContent).toBe("Job types & prices");
-    expect(words(main)).toContain("Step 2 of 3 · Ready from your trade pack. Edit any line.");
-    expect(headers).toEqual(expect.arrayContaining(["Job type", "Typical price"]));
-    expect(words(addButton())).toBe("+ Add a job type");
-    expect(button("Continue")).toBeDefined();
-    expect(main?.contains(button("Continue") ?? null)).toBe(true);
+    await atInvite(page);
+    expect(writes()).toEqual(["archiveJobType", CONFIRM]);
   });
 
-  it("Given the business's live job types, when the page shows, then `GET /v1/job-types` is asked with the business id and there is one row per job type in the answered order, each with its name and its min and max price as dollars (blank when null)", async () => {
-    const page = await openLoaded();
+  it("Given an unticked row with a bad price, when it is ticked again, then its typed prices are back", async () => {
+    await openStep3();
+    await typePrice("Leak repair", "from", "abc");
 
-    const shown = values();
+    await tick("Leak repair");
+    const hidden = prices("Leak repair");
+    await tick("Leak repair");
 
-    expect(page.lists()[0]?.query).toEqual({ businessId: A });
-    expect(rows()).toHaveLength(LIVE.length);
-    expect(shown.map((row) => row[0])).toEqual(["House lockout", "Car lockout", "Safe opening"]);
-    expect(shown.map((row) => [centsOf(row[1] ?? ""), centsOf(row[2] ?? "")])).toEqual([
-      [null, null],
-      [null, null],
-      [9500, 15000],
+    expect(hidden).toEqual([undefined, undefined]);
+    expect(prices("Leak repair")).toEqual(["abc", "400"]);
+  });
+
+  it('Given "$120" and "$250" typed, when Continue is pressed, then that type is saved with 12000 and 25000 cents and only the fields that changed', async () => {
+    const page = await openStep3();
+    const [toilet, leak] = [typeNamed(A, "Toilet repair").id, typeNamed(A, "Leak repair").id];
+    await typePrice("Toilet repair", "from", "$120");
+    await typePrice("Toilet repair", "to", "$250");
+    await typePrice("Leak repair", "to", "$450");
+
+    await pressContinue();
+
+    await atInvite(page);
+    // In row order.
+    expect(callsOf("editJobType").map(({ params, body }) => [params.jobTypeId, body])).toEqual([
+      [leak, { businessId: A, priceMaxCents: 45_000 }],
+      [toilet, { businessId: A, priceMinCents: 12_000, priceMaxCents: 25_000 }],
     ]);
-    expect(shown[2]?.[1]).toMatch(/95/);
-    expect(shown[2]?.[1]).not.toMatch(/9500/);
   });
 
-  it("Given job types are being read, when the page shows, then a loading state shows; given the read fails, then an error state with a retry shows", async () => {
-    await open({ jobTypes: { list: ["hold"] } });
-
-    await vi.waitFor(() => expect(host.querySelector('main [role="status"]')).not.toBeNull());
-
-    expect(rows()).toHaveLength(0);
-    act(() => root.unmount());
-    root = createRoot(host);
-    const failing = await open({
-      jobTypes: { list: [{ status: 503, code: "database_busy" }, LIVE] },
-    });
-    await vi.waitFor(() => expect(button("Try again")).toBeDefined());
-    expect(pageLines()).not.toBe("");
-    await press(button("Try again"), "Try again");
-    await vi.waitFor(() => expect(rows()).toHaveLength(LIVE.length));
-    expect(failing.lists()).toHaveLength(2);
-  });
-
-  it("Given a signed-in person whose token holds no business with `business.manage`, when `/setup/job-types` opens, then the web home shows and no job type call is made", async () => {
-    const page = await open({ businesses: OWNER });
-
-    await atHome(page);
-
-    expect(page.lists()).toEqual([]);
-    expect(page.writes()).toEqual([]);
-  });
-});
-
-describe("edit and add (B285)", () => {
-  it('Given a row, when its name or prices are typed, then only that row changes on screen and no API call is made before "Continue"', async () => {
-    const page = await openLoaded();
-    const before = values();
-    const callsBefore = page.fetch.mock.calls.filter(([input]) =>
-      String(input).startsWith(API_URL),
-    ).length;
-
-    await fillRow(1, 0, "Car lockout 24/7");
-    await fillRow(1, 1, "80");
-    await fillRow(1, 2, "140");
-
-    const after = values();
-    // The fourth box is the owner's Tech share (B300), empty here.
-    expect(after[1]).toEqual(["Car lockout 24/7", "80", "140", ""]);
-    expect(after[0]).toEqual(before[0]);
-    expect(after[2]).toEqual(before[2]);
-    expect(page.writes()).toEqual([]);
-    expect(
-      page.fetch.mock.calls.filter(([input]) => String(input).startsWith(API_URL)).length,
-    ).toBe(callsBefore);
-  });
-
-  it('Given "+ Add a job type" is pressed, when the table shows, then a new empty row is under the last one with the name box focused', async () => {
-    await openLoaded();
-
-    await pressAdd();
-
-    expect(rows()).toHaveLength(LIVE.length + 1);
-    expect(values()[LIVE.length]).toEqual(["", "", "", ""]);
-    expect(document.activeElement).toBe(inputs(LIVE.length)[0]);
-  });
-
-  it('Given an empty name, a name over 60 characters, a price that is not money, a price over `MAX_QUOTED_PRICE_CENTS`, or a min above the max, when "Continue" is pressed, then each such row shows its line at once and no API call is made', async () => {
-    const page = await openLoaded();
-    await fillRow(0, 0, "");
-    await fillRow(1, 0, "x".repeat(61));
-    await fillRow(2, 1, "abc");
-    await pressAdd();
-    await fillRow(3, 0, "Rekey");
-    await fillRow(3, 1, ((MAX_QUOTED_PRICE_CENTS + 1) / 100).toFixed(2));
-    await pressAdd();
-    await fillRow(4, 0, "Car key");
-    await fillRow(4, 1, "200");
-    await fillRow(4, 2, "100");
+  it("Given Add your own, then a ticked row with a focused name field shows; when Continue is pressed, then it is added once, also after a retry", async () => {
+    const page = await openStep3();
+    await press(ADD);
+    const added = rows().at(-1);
+    const focused = document.activeElement;
+    const focusedName = focused && nameOf(focused);
+    await typeIn(newNameField(), "Gas line");
+    await typePrice("Gas line", "from", "$80");
+    fail("addJobType", "lost");
+    await pressContinue();
+    await until(() => expect(lines()).not.toBe(""));
 
     await pressContinue();
 
-    expect([0, 1, 2, 3, 4].map((row) => rowLine(row) !== "")).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
-    expect(page.writes()).toEqual([]);
-    expect(page.pathname()).toBe(PATH);
-  });
-
-  it('Given a new row with no name and no prices, when "Continue" is pressed, then it is skipped and no line shows', async () => {
-    const page = await openLoaded();
-    await pressAdd();
-
-    await pressContinue();
-
-    await atStep3(page);
-    expect(page.adds()).toEqual([]);
-    expect(page.writes()).toEqual([]);
-  });
-});
-
-describe("continue (B285)", () => {
-  it('Given setup step 2 with nothing changed, when "Continue" is pressed, then `/setup/invite` shows and no write call is made', async () => {
-    const page = await openLoaded();
-
-    await pressContinue();
-
-    await atStep3(page);
-    expect(page.writes()).toEqual([]);
-  });
-
-  it('Given a renamed row and a changed price on another row, when "Continue" is pressed, then `PATCH /v1/job-types/{jobTypeId}` is sent once per changed row, in table order, with the business id and only the changed fields (prices in cents, blank as null), then `/setup/invite` shows', async () => {
-    const page = await openLoaded();
-    await fillRow(0, 0, "Home lockout");
-    await fillRow(1, 1, "$95");
-    await fillRow(2, 2, "");
-
-    await pressContinue();
-
-    await atStep3(page);
-    expect(page.edits().map(({ path, body }) => ({ path, body }))).toEqual([
-      { path: `/v1/job-types/${LOCKOUT}`, body: { businessId: A, name: "Home lockout" } },
-      { path: `/v1/job-types/${CAR}`, body: { businessId: A, priceMinCents: 9500 } },
-      { path: `/v1/job-types/${SAFE}`, body: { businessId: A, priceMaxCents: null } },
-    ]);
-    expect(page.adds()).toEqual([]);
-  });
-
-  it('Given a new row named "Rekey" priced "$80" to "$120", when "Continue" is pressed, then `POST /v1/job-types` gets the business id, the name, icon `wrench`, 60 minutes, 8000 and 12000 cents and an Idempotency-Key, after the edits, then `/setup/invite` shows', async () => {
-    const page = await openLoaded();
-    await pressAdd();
-    await fillRow(3, 0, "Rekey");
-    await fillRow(3, 1, "$80");
-    await fillRow(3, 2, "$120");
-    await fillRow(0, 0, "Home lockout");
-
-    await pressContinue();
-
-    await atStep3(page);
-    expect(page.adds()).toHaveLength(1);
-    expect(page.adds()[0]?.body).toEqual({
+    await atInvite(page);
+    expect(added && isTicked(added)).toBe(true);
+    expect(added?.contains(focused)).toBe(true);
+    expect(focusedName).toBe("Job type name");
+    const [first, second] = callsOf("addJobType");
+    expect(first?.body).toEqual({
       businessId: A,
-      name: "Rekey",
+      name: "Gas line",
       icon: "wrench",
       durationMinutes: 60,
       priceMinCents: 8000,
-      priceMaxCents: 12000,
+      priceMaxCents: null,
     });
-    expect(page.adds()[0]?.headers.get("idempotency-key")).toMatch(UUID);
-    const order = page.callOrder();
-    expect(order.indexOf("POST /v1/job-types")).toBeGreaterThan(
-      order.indexOf(`PATCH /v1/job-types/${LOCKOUT}`),
-    );
-    expect(order.indexOf(`PATCH /v1/job-types/${LOCKOUT}`)).toBeGreaterThanOrEqual(0);
+    expect(second?.key).toBe(first?.key);
+    expect(offered(A).filter((name) => name === "Gas line")).toHaveLength(1);
   });
 
-  it('Given `PATCH` answers 409 `job_type_name_taken` for a row, when it shows, then that row says "Another job type has this name.", the page stays and every typed value is kept', async () => {
-    const page = await openLoaded({
-      jobTypes: { edit: { status: 409, code: "job_type_name_taken" } },
-    });
-    await fillRow(1, 0, "House lockout");
-    await fillRow(1, 1, "70");
-    const typed = values();
+  it("Given an added row that was saved but its answer got lost, when its name is changed and Continue is pressed, then that row is renamed, not added twice", async () => {
+    const page = await openStep3();
+    await addOwn("Gas line");
+    fail("addJobType", "lost");
+    await pressContinue();
+    await failed();
+    await typeIn(newNameField(), "Gas line repair");
 
     await pressContinue();
+    await shows("Your job types changed. Check them and press Continue again.");
+    const shownNames = rowNames();
+    await pressContinue();
 
-    await vi.waitFor(() => expect(rowLine(1)).toContain(TAKEN));
-    expect(rowLine(0)).toBe("");
-    expect(page.pathname()).toBe(PATH);
-    expect(values()).toEqual(typed);
+    await atInvite(page);
+    expect(shownNames).toEqual([...NAMES, "Gas line repair"]);
+    expect(offered(A)).toEqual([...NAMES, "Gas line repair"]);
   });
 
-  it("Given `PATCH` answers 400 with path `priceMinCents`, when it shows, then that row shows the min above max line", async () => {
-    const page = await openLoaded({
-      jobTypes: {
-        edit: {
-          status: 400,
-          code: "validation_failed",
-          details: [{ path: "priceMinCents", message: "Min price is above max price" }],
-        },
-      },
-    });
-    // The line the page's own check shows for a min above the max on this row.
-    await fillRow(1, 1, "200");
-    await fillRow(1, 2, "100");
+  /** An add the API kept, but its answer got lost. */
+  async function loseAnAdd() {
+    const page = await openStep3();
+    await addOwn("Gas line");
+    fail("addJobType", "lost");
     await pressContinue();
-    const minAboveMax = rowLine(1);
-    expect(minAboveMax).not.toBe("");
-    await fillRow(1, 2, "");
-
-    await pressContinue();
-
-    await vi.waitFor(() => expect(page.edits()).toHaveLength(1));
-    await vi.waitFor(() => expect(rowLine(1)).toBe(minAboveMax));
-    expect(page.pathname()).toBe(PATH);
-  });
-
-  it("Given `POST` answers 409 `job_types_full`, when it shows, then a page line says the business has the most job types it can have", async () => {
-    const page = await openLoaded({ jobTypes: { add: { status: 409, code: "job_types_full" } } });
-    await pressAdd();
-    await fillRow(3, 0, "Rekey");
-
-    await pressContinue();
-
-    await vi.waitFor(() => expect(pageLines()).toMatch(/most job types/i));
-    expect(pageLines()).not.toMatch(RETRY);
-    expect(page.pathname()).toBe(PATH);
-  });
+    await failed();
+    return page;
+  }
 
   it.each([
-    ["answers 403", { status: 403, code: "forbidden" }],
-    ["answers 404", { status: 404, code: "not_found" }],
-    ["answers 503", { status: 503, code: "database_busy" }],
-    ["fails on the network", "network"],
-  ] as [string, ApiAnswer][])(
-    'Given a write %s, when "Continue" is pressed, then the retry line shows and the page stays with every typed value',
-    async (_case, answer) => {
-      const page = await openLoaded({ jobTypes: { edit: answer, add: answer } });
-      await fillRow(0, 0, "Home lockout");
-      await pressAdd();
-      await fillRow(3, 0, "Rekey");
-      await fillRow(3, 1, "80");
-      const typed = values();
+    ["unticked", () => tick("Gas line")],
+    ["emptied", () => typeIn(newNameField(), "")],
+  ])(
+    "Given an added row that was saved but its answer got lost, when it is %s and Continue is pressed, then it is archived",
+    async (_case, drop) => {
+      const page = await loseAnAdd();
+      await drop();
 
       await pressContinue();
 
-      await vi.waitFor(() => expect(pageLines()).toMatch(RETRY));
-      expect(page.pathname()).toBe(PATH);
-      expect(values()).toEqual(typed);
+      await atInvite(page);
+      expect(callsOf("addJobType")).toHaveLength(1);
+      expect(callsOf("archiveJobType")).toHaveLength(1);
+      expect(offered(A)).toEqual(NAMES);
     },
   );
 
+  it("Given an added row that never reached the API, when it is unticked and a new row gets its name, then the new one stays", async () => {
+    const page = await openStep3();
+    await addOwn("Gas line");
+    fail("addJobType", "network");
+    await pressContinue();
+    await failed();
+    await tick("Gas line");
+    await addOwn("Gas line");
+
+    await pressContinue();
+
+    await atInvite(page);
+    expect(callsOf("archiveJobType")).toEqual([]);
+    expect(offered(A)).toEqual([...NAMES, "Gas line"]);
+  });
+
+  it("Given a lost add that is unticked, when the list can't be read, then the step stays, and the next Continue archives it", async () => {
+    const page = await loseAnAdd();
+    await tick("Gas line");
+    fail("listJobTypes", BUSY);
+
+    await pressContinue();
+    await failed();
+    const path = page.path();
+    await pressContinue();
+
+    await atInvite(page);
+    expect(path).toBe("/setup/job-types");
+    expect(offered(A)).toEqual(NAMES);
+  });
+
+  it("Given an added row that is empty or unticked, when Continue is pressed, then it is skipped", async () => {
+    const page = await openStep3();
+    await press(ADD);
+    await addOwn("Gas line");
+    await tick("Gas line");
+
+    await pressContinue();
+
+    await atInvite(page);
+    expect(writes()).toEqual([CONFIRM]);
+  });
+
+  it("Given Something else, then the list opens with one empty row", async () => {
+    await openStep3([]);
+
+    expect(rowNames()).toEqual([""]);
+    expect(rows().every(isTicked)).toBe(true);
+    expect(newNameField().value).toBe("");
+  });
+
   it.each([
-    [
-      "an edit",
-      { edit: [{ status: 200 }, { status: 503, code: "database_busy" }, { status: 200 }] },
-      { edits: [LOCKOUT, CAR, CAR], adds: 0 },
-      () => fillRow(1, 0, "Car lockout 24/7"),
-    ],
-    [
-      "a new row",
-      { add: [{ status: 503, code: "database_busy" }, { status: 201 }] },
-      { edits: [LOCKOUT], adds: 2 },
-      async () => {
-        await pressAdd();
-        await fillRow(3, 0, "Rekey");
-      },
-    ],
-  ] as [string, JobTypeAnswers, { edits: string[]; adds: number }, () => Promise<void>][])(
-    'Given the first row saved and the second failed (%s), when "Continue" is pressed again, then only the second row (and later ones) is sent, a new row again with the same Idempotency-Key',
-    async (_case, answers, expected, changeSecond) => {
-      const page = await openLoaded({ jobTypes: answers });
-      await fillRow(0, 0, "Home lockout");
-      await changeSecond();
-      await pressContinue();
-      await vi.waitFor(() => expect(pageLines()).toMatch(RETRY));
+    ["every row is unticked", () => pictureTypes().slice(0, 2), ["Drain cleaning", "Leak repair"]],
+    ["the only row is empty", () => [], []],
+  ])(
+    'Given no ticked row with a name (%s), when Continue is pressed, then "Pick at least one job type." shows and nothing is sent',
+    async (_case, types, untick) => {
+      const page = await openStep3(types());
+      for (const name of untick) await tick(name);
 
       await pressContinue();
 
-      await atStep3(page);
-      expect(page.edits().map((call) => call.path)).toEqual(
-        expected.edits.map((id) => `/v1/job-types/${id}`),
-      );
-      const keys = page.adds().map((call) => call.headers.get("idempotency-key"));
-      expect(keys).toHaveLength(expected.adds);
-      expect(new Set(keys).size).toBe(expected.adds === 0 ? 0 : 1);
-      expect(keys.every((key) => UUID.test(key ?? ""))).toBe(true);
+      await shows("Pick at least one job type.");
+      expect(writes()).toEqual([]);
+      expect(page.path()).toBe("/setup/job-types");
     },
   );
 
-  it("Given `PATCH` answers a job type with a new id (jobs use the old one), when that row is changed again and saved, then the new id is used", async () => {
-    const page = await openLoaded({
-      jobTypes: {
-        edit: [{ newId: NEW_ID }, { status: 503, code: "database_busy" }, { status: 200 }],
-      },
-    });
-    await fillRow(0, 0, "Home lockout");
-    await fillRow(1, 0, "Car lockout 24/7");
+  it("Given the third call fails, when Continue is pressed again, then only what is not saved yet is sent, and archived rows are gone from the list", async () => {
+    const page = await openStep3();
+    const sewer = typeNamed(A, "Sewer line").id;
+    await typePrice("Toilet repair", "from", "80");
+    await tick("Faucet or sink");
+    await tick("Sewer line");
+    const release = hold("archiveJobType");
     await pressContinue();
-    await vi.waitFor(() => expect(pageLines()).toMatch(RETRY));
+    await until(() => expect(callsOf("archiveJobType")).toHaveLength(1));
+    // The first archive is on its way: the next one, the third call, fails.
+    fail("archiveJobType", BUSY);
+    release();
+    await failed();
+    const left = rowNames();
 
-    await fillRow(0, 0, "Home lockout 24/7");
     await pressContinue();
 
-    await atStep3(page);
-    const sent = page.edits().map(({ path, body }) => ({ path, body }));
-    expect(sent[0]?.path).toBe(`/v1/job-types/${LOCKOUT}`);
-    expect(sent).toContainEqual({
-      path: `/v1/job-types/${NEW_ID}`,
-      body: { businessId: A, name: "Home lockout 24/7" },
-    });
-    expect(sent.filter((call) => call.path === `/v1/job-types/${LOCKOUT}`)).toHaveLength(1);
+    await atInvite(page);
+    expect(left).toEqual(NAMES.filter((name) => name !== "Faucet or sink"));
+    expect(writes()).toEqual([
+      "editJobType",
+      "archiveJobType",
+      "archiveJobType",
+      "archiveJobType",
+      CONFIRM,
+    ]);
+    expect(callsOf("archiveJobType").at(-1)?.params.jobTypeId).toBe(sewer);
   });
 
-  it('Given a save is running, when "Continue" is pressed again, then no second call is made', async () => {
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const page = await openLoaded({ jobTypes: { holdWrites: () => held } });
-    await fillRow(0, 0, "Home lockout");
+  it("Given a price edit answers a new id, as jobs use the type, when the row is changed again after a failure, then the new id is used", async () => {
+    const page = await openStep3();
+    const old = typeNamed(A, "Toilet repair").id;
+    world.inUse.add(old);
+    await typePrice("Toilet repair", "from", "80");
+    await addOwn("Gas line");
+    fail("addJobType", BUSY);
+    await pressContinue();
+    await failed();
+    await typePrice("Toilet repair", "from", "90");
 
     await pressContinue();
+
+    await atInvite(page);
+    const ids = callsOf("editJobType").map((one) => one.params.jobTypeId);
+    expect(ids).toEqual([old, typeNamed(A, "Toilet repair").id]);
+    expect(ids[1]).not.toBe(old);
+    expect(typeNamed(A, "Toilet repair").priceMinCents).toBe(9000);
+  });
+
+  it("Given a name that is taken, then the line shows on that row and typed values stay", async () => {
+    const page = await openStep3();
+    await addOwn("Boiler");
+    await typeIn(newNameField(), "leak repair");
+    await typePrice("leak repair", "from", "70");
+
+    await pressContinue();
+
+    await until(() => expect(rowLines("leak repair")).toContain("Another job type has this name."));
+    expect(prices("leak repair")).toEqual(["70", ""]);
+    expect(rowLines("Leak repair")).toBe("");
+    expect(callsOf(CONFIRM)).toEqual([]);
+    expect(page.path()).toBe("/setup/job-types");
+  });
+
+  it("Given a job type changed somewhere else, when Continue answers 404, then the list is read again with a line that says so", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    await typePrice("Faucet or sink", "from", "90");
+    const business = businessOf(A);
+    business.types = business.types.filter((one) => one.name !== "Toilet repair");
+    const reads = callsOf("listJobTypes").length;
+
+    await pressContinue();
+
+    await shows("Your job types changed. Check them and press Continue again.");
+    expect(callsOf("listJobTypes").length).toBeGreaterThan(reads);
+    expect(rowNames()).toEqual(NAMES.filter((name) => name !== "Toilet repair"));
+    expect(prices("Faucet or sink")).toEqual(["90", ""]);
+    expect(page.path()).toBe("/setup/job-types");
+    await pressContinue();
+    await atInvite(page);
+    expect(typeNamed(A, "Faucet or sink").priceMinCents).toBe(9000);
+  });
+
+  it("Given rows are typed, when the owner goes Back and on again, then they are still there; after a reload the saved ones show", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    await tick("Sewer line");
+    await addOwn("Gas line");
+
+    await press("Back");
+    await atStep2(page);
+    await pressContinue();
+
+    await atStep3(page, NAMES.length + 1);
+    expect(prices("Toilet repair")).toEqual(["80", ""]);
+    expect(isTicked(row("Sewer line"))).toBe(false);
+    expect(rowNames().at(-1)).toBe("Gas line");
+    const again = await reload(page);
+    await atStep3(again, NAMES.length);
+    expect(rowNames()).toEqual(NAMES);
+    expect(prices("Toilet repair")).toEqual(["", ""]);
+    expect(rows().every(isTicked)).toBe(true);
+    expect(writes()).toEqual([]);
+  });
+
+  it('Given ticks and prices change, then the preview\'s chips and "You usually charge" line follow; a wrong price shows no such line', async () => {
+    await openStep3();
+    const says = () => words(preview());
+    const start = says();
+
+    await typePrice("Leak repair", "to", "$450");
+    const touched = says();
+    await typePrice("Leak repair", "from", "abc");
+    const wrong = says();
+    await tick("Drain cleaning");
+    const unticked = says();
+
+    expect(start).toContain("Drain cleaning");
+    expect(start).toContain("Water heater");
+    expect(start).not.toContain("Toilet repair");
+    expect(start).toContain("More");
+    expect(start).toContain("You usually charge $120 to $250");
+    expect(touched).toContain("You usually charge $150 to $450");
+    expect(wrong).not.toContain("You usually charge");
+    expect(unticked).not.toContain("Drain cleaning");
+    expect(unticked).toContain("Toilet repair");
+  });
+
+  it("Given a reload on step 3, then step 3 shows the same business", async () => {
+    hasBusiness(A);
+    hasBusiness(B, { name: "Beta Doors" }, [jobType("Beta door")]);
+    const page = await open(step3(B));
+    await atStep3(page, 1);
+
+    const again = await reload(page);
+
+    await atStep3(again, 1);
+    expect(rowNames()).toEqual(["Beta door"]);
+    expect(again.search()).toEqual({ businessId: B });
+    expect(callsOf("listJobTypes").every((one) => one.query.businessId === B)).toBe(true);
+  });
+
+  it("Given loading or a failed read, then the loading or error state shows and Continue is off", async () => {
+    hasBusiness(A);
+    const release = hold("listJobTypes");
+    fail("listJobTypes", BUSY);
+    await open(step3(A));
+
+    await until(() => expect(main()?.querySelector('[role="status"]')).toBeTruthy());
+    const whileLoading = isOff(button("Continue"));
+    release();
+    await until(() => expect(button("Try again")).toBeDefined());
+
+    expect(whileLoading).toBe(true);
+    expect(isOff(button("Continue"))).toBe(true);
+    expect(rows()).toEqual([]);
+    await press("Try again");
+    await until(() => expect(rowNames()).toEqual(NAMES));
+    expect(isOff(button("Continue"))).toBe(false);
+  });
+
+  it("Given a save is running, when Continue is pressed again, then no second call is made", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    const release = hold("editJobType");
+
     await pressContinue();
     await act(async () => button("Continue")?.click());
     release();
 
-    await atStep3(page);
-    expect(page.edits()).toHaveLength(1);
+    await atInvite(page);
+    expect(writes()).toEqual(["editJobType", CONFIRM]);
   });
 });
 
-describe("from step 2 (B290)", () => {
-  it('Given setup step 2 with changed rows, when "Continue" saves them all, then `/setup/invite` shows, not the web home', async () => {
-    const page = await openLoaded();
-    await fillRow(0, 0, "Home lockout");
-    await pressAdd();
-    await fillRow(3, 0, "Rekey");
+describe("leaving step 3", () => {
+  it("Given everything is saved, when Continue is pressed, then `confirmGetStartedSetup` is sent last and `/setup/invite` opens for the same business", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    await tick("Sewer line");
 
     await pressContinue();
 
-    await atStep3(page);
-    expect(page.edits()).toHaveLength(1);
-    expect(page.adds()).toHaveLength(1);
-    await vi.waitFor(() =>
-      expect(host.querySelector("main h1")?.textContent).toBe("Invite your first technician"),
-    );
+    await atInvite(page);
+    expect(writes()).toEqual(["editJobType", "archiveJobType", CONFIRM]);
+    expect(callsOf(CONFIRM)[0]?.body).toEqual({ businessId: A });
+    expect(page.search()).toEqual({ businessId: A });
+  });
+
+  it.each([
+    ["answers", undefined],
+    ["answers 403", { status: 403, code: "permission_denied" }],
+    ["answers 503", BUSY],
+    ["fails on the network", "network"],
+  ] as [string, Failure | undefined][])(
+    "Given nothing changed, when Continue is pressed and the confirm %s, then only the confirm is sent and the invite opens",
+    async (_case, failure) => {
+      const page = await openStep3();
+      if (failure) fail(CONFIRM, failure);
+
+      await pressContinue();
+
+      await atInvite(page);
+      expect(writes()).toEqual([CONFIRM]);
+    },
+  );
+
+  it("Given the confirm takes over 5 seconds, then the invite still opens", async () => {
+    const page = await openStep3();
+    hold(CONFIRM);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    await pressContinue();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4900)));
+    const early = page.path();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
+    vi.useRealTimers();
+
+    expect(early).toBe("/setup/job-types");
+    await atInvite(page);
+    expect(callsOf(CONFIRM)).toHaveLength(1);
+  });
+
+  it("Given a job type that fails to save, then no confirm is sent and the step stays", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    fail("editJobType", BUSY);
+
+    await pressContinue();
+
+    await failed();
+    expect(writes()).toEqual(["editJobType"]);
+    expect(page.path()).toBe("/setup/job-types");
+    expect(prices("Toilet repair")).toEqual(["80", ""]);
+  });
+
+  it("Given Finish later, then Today opens with the Get started card and no write is sent", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    await tick("Sewer line");
+
+    await press("Finish later");
+
+    await atPath(page, "/");
+    await shows("Get started");
+    expect(writes()).toEqual([]);
   });
 });
 
 describe("own business (B291)", () => {
-  // Spec: agent-os/specs/2026-12-19-1245-setup-own-business
-  const B = "0193b6a0-7c00-7000-8000-00000000000b";
-  const C = "0193b6a0-7c00-7000-8000-00000000000c";
-  const BOTH = { [A]: OWNER_ACTIONS, [B]: OWNER_ACTIONS };
-  const searchOf = (page: { router: { state: { location: { search: unknown } } } }) =>
-    page.router.state.location.search;
-
-  it("Given setup step 1 makes business B, when it is done, then `/setup/job-types?businessId=B` shows", async () => {
-    const page = await open({ businesses: {}, at: "/" });
-    await vi.waitFor(() => expect(button("Continue")).toBeDefined());
-    const field = (label: string) =>
-      [...host.querySelectorAll("label")]
-        .map((each) => {
-          const id = each.getAttribute("for");
-          return words(each) === label
-            ? id
-              ? host.querySelector<HTMLInputElement>(`#${CSS.escape(id)}`)
-              : each.querySelector("input")
-            : null;
-        })
-        .find(Boolean);
-    const name = field("Business name");
-    const phone = field("Business phone");
-    if (!name || !phone) throw new Error("No step 1 fields");
-    await act(async () => type(name, "Lopez Lock & Key"));
-    await act(async () => type(phone, "(555) 300-1234"));
-
-    await pressContinue();
-
-    await vi.waitFor(() => expect(page.pathname()).toBe(PATH));
-    const made = page.apiCallsTo("POST", "/v1/businesses")[0]?.body.id;
-    expect(made).toMatch(UUID);
-    await vi.waitFor(() => expect(searchOf(page)).toEqual({ businessId: made }));
-  });
-
-  it('Given step 2 opened with `businessId=B`, when "Continue" is done, then `/setup/invite?businessId=B` shows', async () => {
-    const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
-
-    await pressContinue();
-
-    await atStep3(page);
-    expect(searchOf(page)).toEqual({ businessId: B });
-  });
-
-  it("Given a token with `business.manage` in A and B (A's id lower), when `/setup/job-types?businessId=B` opens, then job types are read and saved for B, never A", async () => {
-    const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
-    await fillRow(0, 0, "Home lockout");
-    await pressAdd();
-    await fillRow(3, 0, "Rekey");
-
-    await pressContinue();
-
-    await atStep3(page);
-    expect(page.lists().map((call) => call.query.businessId)).toEqual([B]);
-    expect(page.writes().map((call) => call.body.businessId)).toEqual([B, B]);
-  });
-
   it.each([
-    ["not in the token", { [A]: OWNER_ACTIONS }, C],
-    ["in the token without it", { [A]: OWNER_ACTIONS, [B]: ["job.create"] }, B],
-  ] as [string, Record<string, readonly string[]>, string][])(
-    "Given `businessId` names a business the token does not hold with `business.manage` (%s), when step 2 opens, then the web home shows and no job types call is made",
-    async (_case, businesses, wanted) => {
-      const page = await open({ businesses, at: `${PATH}?businessId=${wanted}` });
+    ["not in the token", C, 1],
+    ["in the token without `business.manage`", B, 1],
+    ["not a uuid, with two businesses", `${B.slice(0, -1)}x`, 2],
+  ])(
+    "Given `businessId` is %s, when step 3 opens, then Today shows and no call is made",
+    async (_case, wanted, managed) => {
+      hasBusiness(A);
+      hasBusiness(B, {}, pictureTypes(), managed === 2 ? undefined : ["job.view_all"]);
+      const page = await open(step3(wanted));
 
-      await atHome(page);
+      await atPath(page, "/");
+      await settle();
 
-      expect(page.lists()).toEqual([]);
-      expect(page.writes()).toEqual([]);
+      expect(setupCalls()).toEqual([]);
+      // Its own business does open.
+      await act(async () => void (await page.router.navigate({ href: step3(A) })));
+      await atStep3(page, NAMES.length);
     },
   );
 
-  it("Given `businessId` is not a uuid, when step 2 opens, then it is treated as missing", async () => {
-    const page = await open({ businesses: BOTH, at: `${PATH}?businessId=${B.slice(0, -1)}x` });
-
-    await atHome(page);
-
-    expect(page.lists()).toEqual([]);
-    expect(page.writes()).toEqual([]);
-  });
-
-  it("Given no `businessId` and exactly one business with `business.manage`, when step 2 opens, then it uses that business", async () => {
-    const page = await openLoaded({ businesses: { [A]: ["job.create"], [B]: OWNER_ACTIONS } });
+  it("Given no `businessId` and one business with `business.manage`, when step 3 opens, then it uses that business", async () => {
+    hasBusiness(A, {}, [], ["job.view_all"]);
+    hasBusiness(B);
+    const page = await open("/setup/job-types");
+    await atStep3(page, NAMES.length);
 
     await pressContinue();
 
-    await atStep3(page);
-    expect(page.lists().map((call) => call.query.businessId)).toEqual([B]);
+    await atInvite(page);
+    expect(page.search()).toEqual({ businessId: B });
+    expect(callsOf("listJobTypes").map((one) => one.query.businessId)).toEqual([B]);
   });
 
-  it("Given no `businessId` and two businesses with `business.manage`, when step 2 opens, then the web home shows and no call is made", async () => {
-    const page = await open({ businesses: BOTH });
+  it("Given the session ends on step 3, then no typed row is left for the next person", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    await addOwn("Gas line");
+    await page.logOut();
+    await atPath(page, "/log-in");
+    world.members["user-2"] = { ...world.members["user-1"] };
+    world.userId = "user-2";
 
-    await atHome(page);
+    await page.logIn();
+    await act(async () => void (await page.router.navigate({ href: step3(A) })));
 
-    expect(page.lists()).toEqual([]);
-    expect(page.writes()).toEqual([]);
+    await atStep3(page, NAMES.length);
+    expect(rowNames()).toEqual(NAMES);
+    expect(prices("Toilet repair")).toEqual(["", ""]);
   });
 });
 
-describe("text and styles (B285)", () => {
+describe("look and size", () => {
+  it('Given a screen reader, then the preview is skipped, and the step, ticks and price fields have names ("Drain cleaning, from")', async () => {
+    await openStep3();
+
+    const drain = row("Drain cleaning");
+    const names = [...drain.querySelectorAll('[role="checkbox"], input:not([type="checkbox"])')]
+      .filter((one) => !one.closest('[aria-hidden="true"]'))
+      .map(nameOf);
+
+    expect(names).toEqual(["Drain cleaning", "Drain cleaning, from", "Drain cleaning, to"]);
+    expect(words(preview())).toContain("New job");
+    // Nothing in the picture can be reached by keyboard.
+    expect(preview()?.querySelectorAll("a[href], button, input, [tabindex='0']")).toHaveLength(0);
+    // The step is read, not only drawn as bars.
+    const step = [...(main()?.querySelectorAll("*") ?? [])].find(
+      (one) => words(one) === "Step 3 of 4",
+    );
+    expect(step).toBeDefined();
+    expect(step?.closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  /** Words that are data: trades, their job types and what the test typed. */
+  const data = new Set(
+    Object.values(tradePacks).flatMap((pack) => [
+      pack.name,
+      ...pack.jobTypes.map((one) => one.name),
+    ]),
+  );
   const known = Object.values(en)
     .filter((entry): entry is string => typeof entry === "string")
+    .filter((entry) => /[a-z]/i.test(entry.replace(/\{\w+\}/g, "")))
     .map(
-      (word) =>
+      (entry) =>
         new RegExp(
-          `^${word
-            .split(/\{[a-zA-Z]+\}/)
+          `^${entry
+            .split(/\{\w+\}/)
             .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
             .join(".+")}$`,
         ),
     );
+  /** Prices, clock times, phone numbers, a day and initials. */
+  const isNumber = (word: string) =>
+    /^[\d\s$,.:()+-]+$/.test(word) || /^\w{3}, \w{3} \d+$/.test(word) || /^[A-Z]{1,2}$/.test(word);
 
-  const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
-
-  /** Words in attributes people read or hear. */
-  const attributeWords = (within: Element) =>
-    [...within.querySelectorAll("[placeholder], [aria-label], [title], [alt]")].flatMap((element) =>
-      ATTRIBUTES.map((name) => element.getAttribute(name)?.trim() ?? "").filter(Boolean),
-    );
-
-  /** Words in the page's <main> (the sidebar has its own tests). */
   function wordsOnPage(): string[] {
-    const main = host.querySelector("main");
-    if (!main) return ["(no main)"];
-    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     const found: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const word = node.textContent?.trim();
-      if (word) found.push(word);
+      found.push(node.textContent?.trim() ?? "");
     }
-    return [...found, ...attributeWords(main)];
-  }
-
-  function rawColorsOnPage(): string[] {
-    const colorName = /color|background|border|outline|fill|stroke|shadow/i;
-    return [...(host.querySelector("main")?.querySelectorAll<HTMLElement>("[style]") ?? [])]
-      .flatMap((element) =>
-        Array.from({ length: element.style.length }, (_, index) => element.style.item(index))
-          .filter((name) => colorName.test(name))
-          .map((name) => `${name}: ${element.style.getPropertyValue(name)}`),
-      )
-      .filter((declaration) =>
-        /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(|\b(?:white|black|red|green|blue|gray|grey)\b/i.test(
-          declaration.replace(/var\([^)]*\)/g, ""),
-        ),
-      );
-  }
-
-  it("Given the step 2 page, then every word comes from `t()`, no trade name is written in the code, and every color from a `tokens.css` variable", async () => {
-    await openLoaded();
-    const shownWords = wordsOnPage();
-    const colors = rawColorsOnPage();
-    await pressAdd();
-    await fillRow(0, 1, "abc");
-    await pressContinue();
-    const lineWords = wordsOnPage();
-    colors.push(...rawColorsOnPage());
-    const sources = [
-      "./job-types-steps.ts",
-      "./hooks/use-setup-job-types.ts",
-      "./pages/setup-job-types-page.tsx",
-    ].map((file) => {
-      try {
-        return readFileSync(new URL(file, import.meta.url), "utf8");
-      } catch {
-        return `missing ${file}`;
+    for (const name of ["placeholder", "aria-label", "title", "alt"]) {
+      for (const one of document.body.querySelectorAll(`[${name}]`)) {
+        found.push(one.getAttribute(name)?.trim() ?? "");
       }
-    });
-
-    const leftovers = [...shownWords, ...lineWords].filter(
-      (word) => !known.some((re) => re.test(word)),
+    }
+    return found.filter((word) => word !== "");
+  }
+  const leftovers = () =>
+    wordsOnPage().filter(
+      (word) => !data.has(word) && !isNumber(word) && !known.some((one) => one.test(word)),
     );
+  const rawColors = () =>
+    [...document.body.querySelectorAll("[style]")]
+      .map((one) => (one.getAttribute("style") ?? "").replace(/var\([^)]*\)/g, ""))
+      .filter((style) => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i.test(style));
 
-    expect(shownWords).toContain("Job types & prices");
-    expect(leftovers).toEqual([]);
-    expect(colors).toEqual([]);
-    expect(sources.filter((source) => source.startsWith("missing "))).toEqual([]);
-    expect(sources.filter((source) => /locksmith/i.test(source))).toEqual([]);
+  it("Given the setup pages, then every word comes from `t()` and every color from a token", async () => {
+    const page = await open("/");
+    await until(() => expect(trades()).toHaveLength(7));
+    await pressContinue();
+    const step1 = [leftovers(), rawColors()];
+    act(() => trades()[1]?.click());
+    await pressContinue();
+    await atStep2(page);
+    await pressContinue();
+    const step2 = [leftovers(), rawColors()];
+    await fillBusiness("Drain cleaning");
+    await pressContinue();
+    await atStep3(page);
+    await press(ADD);
+    await typePrice("Leak repair", "from", "abc");
+    await pressContinue();
+    await until(() => expect(lines()).not.toBe(""));
+    const last = [leftovers(), rawColors()];
+
+    expect(step1).toEqual([[], []]);
+    expect(step2).toEqual([[], []]);
+    expect(last).toEqual([[], []]);
+  });
+});
+
+describe("from step 2", () => {
+  it("Given step 3 was left with typed rows and Continue saved them, when step 3 opens again, then the saved rows show", async () => {
+    const page = await openStep3();
+    await typePrice("Toilet repair", "from", "80");
+    await pressContinue();
+    await atInvite(page);
+    typeNamed(A, "Toilet repair").priceMinCents = 9500;
+
+    await act(async () => void (await page.router.navigate({ href: step3(A) })));
+
+    await atStep3(page, NAMES.length);
+    await until(() => expect(prices("Toilet repair")).toEqual(["95", ""]));
+  });
+
+  it("Given a new owner who picked Something else, when step 2 is saved, then step 3 opens with one empty row", async () => {
+    const page = await openStep2("Something else");
+    await fillBusiness();
+
+    await pressContinue();
+
+    await atStep3(page, 1);
+    expect(rowNames()).toEqual([""]);
+    expect(field("Job type name").value).toBe("");
   });
 });

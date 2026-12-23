@@ -6,20 +6,28 @@
 // Specs: agent-os/specs/2026-12-19-0215-review-request-email,
 // agent-os/specs/2026-12-19-0430-scheduled-sends-queue
 
+import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueItem } from "../../../platform/queue";
-import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
+import {
+  composeCustomerEmail,
+  type LogoUrl,
+  notRetriedReason,
+  type WebAddress,
+} from "./customer-email";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
 
 interface Deps {
   reviewRequests: ReviewRequestRepo;
   email: EmailPort;
+  emailCap: EmailCap;
   /** Stable link: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
+  webAddress: WebAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -31,11 +39,20 @@ export const reviewLink = (placeId: string) =>
 /**
  * Runs one 'messaging.review_request' item: one review request email. Throws on a database error
  * or an unavailable provider, so the queue retries; the same item twice carries one idempotency
- * key and the same body. Logs ids and reasons only, never the address, a name, the Place ID or
+ * key and the same body. Over the daily cap (B467) it waits for the next day. Logs ids and reasons only, never the address, a name, the Place ID or
  * the text.
  */
 export const sendReviewRequest =
-  ({ reviewRequests, email, unsubscribeUrl, logoUrl, logger, errorReporter }: Deps) =>
+  ({
+    reviewRequests,
+    email,
+    emailCap,
+    unsubscribeUrl,
+    logoUrl,
+    webAddress,
+    logger,
+    errorReporter,
+  }: Deps) =>
   async (item: QueueItem<{ jobId: string }>) => {
     const { businessId } = item;
     const { jobId } = item.payload;
@@ -48,6 +65,7 @@ export const sendReviewRequest =
     const thanks = `Thanks again for choosing ${facts.name}.`;
     const ask = "If you have a minute, a Google review helps us a lot.";
     const link = reviewLink(facts.placeId);
+    const key = `review-request-${jobId}`;
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -57,15 +75,15 @@ export const sendReviewRequest =
         subject: `How did ${facts.name} do?`,
         text: [thanks, ask, `Leave a review: ${link}`].join("\n\n"),
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(ask)}</p><p><a href="${escapeHtml(link)}">Leave a review</a></p>`,
-        idempotencyKey: `review-request-${jobId}`,
+        idempotencyKey: key,
       },
-      unsubscribeUrl,
-      logoUrl,
+      { unsubscribeUrl, logoUrl, webAddress },
     );
     if (prepared.outcome === "skipped") {
       log.info("review request email skipped", { reason: prepared.reason });
       return;
     }
+    await emailCap.takeOrWait({ kind: "review_request", businessId, key });
     try {
       await email.send(prepared.message);
     } catch (error) {

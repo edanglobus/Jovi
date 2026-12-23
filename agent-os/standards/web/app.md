@@ -17,7 +17,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
 - **Server data** through TanStack Query; the API decides, the web shows
-- **Text** through `t()`. Words fit any service business
+- **Text** through `t()`. Words fit any service business. A long document (Terms, Privacy) is data in its
+  feature's `content/`, loaded with its page: `en.ts` is in the first load (B325)
 - **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
   the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
   and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint). v4 tokens
@@ -100,7 +101,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   is slow and must not count in the first test's 5 s (B362)
   The router's memory history asks a leave check (`useBlocker`) only for push and replace, not for back:
   use `browserLikeHistory` of `test/estimate-page.fake.tsx`, and try Back in a real browser (B334)
-  A timed-out test runs on: don't let it overlap the next one inside React's `act`, or every later
-  test fails (`step()` in `features/setup/job-type-tech-share.dom.test.tsx`, B409)
+  A timed-out test runs on, and two tests inside React's `act` at once break every later one:
+  `test/steady-runner.ts` (the `dom` project's runner) stops it, so one timeout is one failure.
+  Read that test, not the ones after it; no guard of your own is needed (B446)
   To test a limit, start next to it: each press draws the page again, and CI is about 5 times
   slower than a laptop

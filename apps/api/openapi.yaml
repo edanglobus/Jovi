@@ -70,6 +70,12 @@ paths:
                   type: string
                   enum:
                     - locksmith
+                    - plumbing
+                    - electrical
+                    - heating_and_air
+                    - garage_doors
+                    - appliance_repair
+                    - other
                 defaultTechPercent:
                   default: 35
                   type: integer
@@ -1100,8 +1106,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description:
-            "rate_limited: Channel email: 20 invite emails a day for the business, or 3 to this
-            address. Nothing is saved or sent"
+            "rate_limited: Channel email: 20 invite emails a day for the business, 3 to this
+            address, or no email left today for the business or for all businesses (UTC day).
+            Retry-After gives the seconds to wait. Nothing is saved or sent; text and WhatsApp still
+            work"
           content:
             application/json:
               schema:
@@ -2403,8 +2411,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description:
-            "rate_limited: Channel email: 20 invite emails a day for the business, or 3 to this
-            address. Nothing is saved or sent"
+            "rate_limited: Channel email: 20 invite emails a day for the business, 3 to this
+            address, or no email left today for the business or for all businesses (UTC day).
+            Retry-After gives the seconds to wait. Nothing is saved or sent; text and WhatsApp still
+            work"
           content:
             application/json:
               schema:
@@ -3578,7 +3588,7 @@ paths:
   /v1/me/login:
     get:
       operationId: getMyLogin
-      summary: The caller's login email and username for Me > Login & security
+      summary: The caller's login email, username and own name (Me > Login & security, web sidebar)
       tags:
         - identity
       security:
@@ -3595,6 +3605,11 @@ paths:
                   email:
                     type: string
                   username:
+                    type:
+                      - string
+                      - "null"
+                  name:
+                    description: The person's own name; null when they never gave one. Missing from an older API
                     type:
                       - string
                       - "null"
@@ -4126,8 +4141,9 @@ paths:
       operationId: requestEmailChange
       summary:
         "Start a login email change with the current password: emails a 6-digit code to the new
-        address (valid 10 minutes). An address another person uses gets the same answer and no code.
-        The login email stays until the code is confirmed"
+        address (valid 10 minutes). An address another person uses, or an email that could not be
+        sent, gets the same answer after the same time and no code. The login email stays until the
+        code is confirmed"
       tags:
         - identity
       security:
@@ -4218,16 +4234,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: >-
+          description: |-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
-
             database_busy: The database took too long. Nothing was saved; retry with the same ids
-
-
-            email_unavailable: The email could not be sent. The code still counts against the
-            limits; ask again after 30 seconds
-
 
             database_busy: The database took too long. Nothing was saved; retry
           content:
@@ -5121,8 +5131,8 @@ paths:
     get:
       operationId: getCustomer
       summary:
-        "One customer for the customer card: name, phone, last address and past job count. Their
-        jobs come from searchJobs with customerId"
+        "One customer for the customer card: name, phone, last address, past job count, what they
+        paid, last job and since when. Their jobs come from searchJobs with customerId"
       tags:
         - customers
       security:
@@ -5182,6 +5192,32 @@ paths:
                         type:
                           - string
                           - "null"
+                      spentCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Sum of the customer's done jobs in this business
+                      lastJob:
+                        anyOf:
+                          - type: object
+                            properties:
+                              start:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              jobType:
+                                type: string
+                            required:
+                              - start
+                              - jobType
+                            additionalProperties: false
+                          - type: "null"
+                        description: The customer's newest live job in this business by start, any status; null when none
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: UTC. When the customer was first saved
                     required:
                       - id
                       - businessId
@@ -5190,6 +5226,9 @@ paths:
                       - pastJobCount
                       - lastAddress
                       - email
+                      - spentCents
+                      - lastJob
+                      - createdAt
                     additionalProperties: false
                 required:
                   - customer
@@ -5220,6 +5259,204 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or no such customer (or it was erased)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: editCustomer
+      summary:
+        Change a customer's name, phone, email or address; only the fields sent change. Saved jobs
+        and sent invoices keep what they have. Needs customer.view too (the answer is the whole
+        customer)
+      tags:
+        - customers
+      security:
+        - bearer: []
+      x-permission: customer.edit
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                name:
+                  description: null or blank clears it
+                  anyOf:
+                    - type: string
+                      maxLength: 80
+                    - type: "null"
+                phone:
+                  description: Typed any way; saved as E.164. It can't be cleared
+                  type: string
+                email:
+                  description: Saved lower case; null clears it
+                  anyOf:
+                    - description: The customer's email; saved lower case
+                      type: string
+                    - type: "null"
+                lastAddress:
+                  description: null or blank clears it. Saved jobs keep their own address
+                  anyOf:
+                    - type: string
+                      maxLength: 300
+                    - type: "null"
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customer:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      phone:
+                        type: string
+                        description: E.164
+                      name:
+                        type:
+                          - string
+                          - "null"
+                      pastJobCount:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      lastAddress:
+                        type:
+                          - string
+                          - "null"
+                      email:
+                        description: null when the customer gave none
+                        type:
+                          - string
+                          - "null"
+                      spentCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Sum of the customer's done jobs in this business
+                      lastJob:
+                        anyOf:
+                          - type: object
+                            properties:
+                              start:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              jobType:
+                                type: string
+                            required:
+                              - start
+                              - jobType
+                            additionalProperties: false
+                          - type: "null"
+                        description: The customer's newest live job in this business by start, any status; null when none
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: UTC. When the customer was first saved
+                    required:
+                      - id
+                      - businessId
+                      - phone
+                      - name
+                      - pastJobCount
+                      - lastAddress
+                      - email
+                      - spentCents
+                      - lastJob
+                      - createdAt
+                    additionalProperties: false
+                required:
+                  - customer
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks customer.edit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such customer (or it was erased)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "customer_phone_taken: Another customer of the business has this phone. Nothing is
+            saved, and it does not say who"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -5440,6 +5677,22 @@ paths:
                     - car-key
                     - safe
                     - wrench
+                    - droplets
+                    - faucet
+                    - toilet
+                    - flame
+                    - zap
+                    - plug
+                    - lightbulb
+                    - fan
+                    - air-vent
+                    - snowflake
+                    - thermometer
+                    - garage
+                    - washer
+                    - fridge
+                    - stove
+                    - microwave
                 durationMinutes:
                   type: integer
                   minimum: 5
@@ -7180,9 +7433,11 @@ paths:
     post:
       operationId: closeJob
       summary:
-        "Close an arrived job with the money and parts, or close a taken job as customer canceled.
-        Splits the money and writes the tech's ledger move. For a tech the answer hides the
-        customer: address is empty, notes null, customFields {}"
+        "Close an arrived job with the money and parts (with job.view_all also an accepted or on
+        the way job: no skipped time is made up and the customer gets no receipt or review request),
+        or close a taken job as customer canceled. Splits the money and writes the tech's ledger
+        move. For a tech the answer hides the customer: address is empty, notes null, customFields
+        {}"
       tags:
         - jobs
       security:
@@ -7573,8 +7828,8 @@ paths:
             a new key per action
 
 
-            illegal_status_change: Done needs an arrived job; customer canceled needs an accepted,
-            on the way or arrived job
+            illegal_status_change: Done needs an arrived job, or with job.view_all an accepted, on
+            the way or arrived one; customer canceled needs an accepted, on the way or arrived job
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and
@@ -11052,6 +11307,15 @@ paths:
             type: integer
             minimum: 1
             maximum: 7
+        - name: includeCanceled
+          in: query
+          required: false
+          schema:
+            description: "`true` adds canceled jobs; left out, they stay out (B502)"
+            type: string
+            enum:
+              - "true"
+              - "false"
       responses:
         "200":
           description: Done
@@ -11145,6 +11409,23 @@ paths:
                           minimum: 0
                           maximum: 9007199254740991
                           description: Techs who hold an open offer; 0 unless offered
+                        customerName:
+                          description: Null without customer.view, with no saved name, or once the customer is erased
+                          type:
+                            - string
+                            - "null"
+                        lateSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: UTC. Count the minutes late from here; null when the tech is not late
+                        techPhone:
+                          description: Only with team.manage, and only while the tech holds the open job
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - status
@@ -11156,6 +11437,9 @@ paths:
                         - minutes
                         - quotedPriceCents
                         - offeredTo
+                        - customerName
+                        - lateSince
+                        - techPhone
                       additionalProperties: false
                 required:
                   - timeZone
@@ -11736,6 +12020,30 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                cancelKinds:
+                  description: Canceled jobs with one of these reasons
+                  minItems: 1
+                  maxItems: 6
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - customer_canceled
+                      - found_someone_else
+                      - customer_not_there
+                      - price_too_high
+                      - made_by_mistake
+                      - other
+                canceledFrom:
+                  description: UTC; canceled jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                canceledTo:
+                  description: UTC; canceled jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
       responses:
         "200":
           description: Done
@@ -11893,7 +12201,8 @@ paths:
 
 
             validation_failed: A field is wrong, minAmountCents is above maxAmountCents, from is not
-            before to, doneFrom is not before doneTo, or the cursor is broken
+            before to, doneFrom is not before doneTo, canceledFrom is not before canceledTo, or the
+            cursor is broken
           content:
             application/json:
               schema:
@@ -12087,6 +12396,30 @@ paths:
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 doneTo:
                   description: UTC; done jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                cancelKinds:
+                  description: Canceled jobs with one of these reasons
+                  minItems: 1
+                  maxItems: 6
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - customer_canceled
+                      - found_someone_else
+                      - customer_not_there
+                      - price_too_high
+                      - made_by_mistake
+                      - other
+                canceledFrom:
+                  description: UTC; canceled jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                canceledTo:
+                  description: UTC; canceled jobs closed before it
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -12347,7 +12680,8 @@ paths:
 
 
             validation_failed: A field is wrong, minAmountCents is above maxAmountCents, from is not
-            before to, doneFrom is not before doneTo, or the cursor is broken
+            before to, doneFrom is not before doneTo, canceledFrom is not before canceledTo, or the
+            cursor is broken
           content:
             application/json:
               schema:
@@ -13905,6 +14239,13 @@ paths:
                   type: string
                   maxLength: 1000
                   description: Note to the customer; empty clears it
+                updatedAt:
+                  description:
+                    The estimate's updatedAt as the person saw it, unchanged. The app always sends it; left
+                    out, a change by someone else is not noticed
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$
               required:
                 - businessId
       responses:
@@ -14113,6 +14454,8 @@ paths:
             estimate_frozen: The estimate is not a draft
 
             estimate_approved: Another version is approved: its total is the job's price
+
+            estimate_changed: The estimate changed after updatedAt: read it again
           content:
             application/json:
               schema:
@@ -14185,6 +14528,13 @@ paths:
                   type: string
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                updatedAt:
+                  description:
+                    The estimate's updatedAt as the person saw it, unchanged. The app always sends it; left
+                    out, a change by someone else is not noticed
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$
               required:
                 - businessId
       responses:
@@ -14402,6 +14752,9 @@ paths:
 
 
             estimate_approved: Another version is approved: its total is the job's price
+
+
+            estimate_changed: The estimate changed after updatedAt: read it again
           content:
             application/json:
               schema:
@@ -15095,6 +15448,15 @@ paths:
                     type: string
                     format: uuid
                     pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                only:
+                  description:
+                    "Skip techs instead of refusing the list. free: only techs with no other job at this
+                    job's time who take offers. taking_offers: busy techs too. Leave out: one listed
+                    tech who can't get an offer refuses the whole send"
+                  type: string
+                  enum:
+                    - free
+                    - taking_offers
               required:
                 - businessId
       responses:
@@ -15248,9 +15610,47 @@ paths:
                         - sentAt
                         - state
                       additionalProperties: false
+                    description: Every offer of the job, from earlier sends too
+                  askedTechIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    description: Techs of this send who hold an open offer now; sorted
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        reason:
+                          type: string
+                          enum:
+                            - not_a_tech
+                            - answered
+                            - busy
+                            - unavailable
+                          description:
+                            "not_a_tech: not an active member who can accept. answered: declined this job or gave
+                            it back. busy: has a job at that time (only free). unavailable: takes no
+                            offers now"
+                      required:
+                        - techId
+                        - reason
+                      additionalProperties: false
+                    description:
+                      Techs this send left out and why; sorted by techId. Always empty without only. A tech
+                      you didn't list who takes no offers is named only to a caller with
+                      job.view_all
                 required:
                   - job
                   - offers
+                  - askedTechIds
+                  - skipped
                 additionalProperties: false
         "400":
           description: >-
@@ -15258,7 +15658,7 @@ paths:
 
 
             validation_failed: A field is wrong, or a tech is not an active member who can accept,
-            or is unavailable (path techIds.<n>)
+            or is unavailable (path techIds.<n>). With only, such a tech is skipped instead
           content:
             application/json:
               schema:
@@ -15288,10 +15688,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: |-
+          description: >-
             job_not_open: The job is already accepted, done or canceled
 
-            no_techs: Sent to everyone, but no one else in the business who can accept is available
+
+            no_techs: No one is left to ask: sent to everyone but no one else who can accept is
+            available, or only skipped every tech. Nothing is saved
           content:
             application/json:
               schema:
@@ -18148,7 +18550,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "illegal_status_change: The job is not arrived, so it can't close as done"
+          description:
+            "illegal_status_change: The job can't close as done now: it needs arrived, or with
+            job.view_all accepted, on the way or arrived"
           content:
             application/json:
               schema:
@@ -18836,9 +19240,11 @@ paths:
                             - job_closed
                             - job_stuck
                             - job_added
+                            - invoice_email_failed
                             - evening_summary
                             - new_device_login
                             - export_ready
+                          description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
                         jobId:
                           anyOf:
                             - type: string
@@ -19032,9 +19438,11 @@ paths:
                           - job_closed
                           - job_stuck
                           - job_added
+                          - invoice_email_failed
                           - evening_summary
                           - new_device_login
                           - export_ready
+                        description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
                       jobId:
                         anyOf:
                           - type: string
@@ -19150,6 +19558,7 @@ paths:
                             - job_closed
                             - job_stuck
                             - job_added
+                            - invoice_email_failed
                             - evening_summary
                         audience:
                           type: string
@@ -19240,6 +19649,7 @@ paths:
               - job_closed
               - job_stuck
               - job_added
+              - invoice_email_failed
               - evening_summary
       requestBody:
         required: true
@@ -19283,6 +19693,7 @@ paths:
                           - job_closed
                           - job_stuck
                           - job_added
+                          - invoice_email_failed
                           - evening_summary
                       audience:
                         type: string
@@ -23418,6 +23829,30 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                cancelKinds:
+                  description: Canceled jobs with one of these reasons
+                  minItems: 1
+                  maxItems: 6
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - customer_canceled
+                      - found_someone_else
+                      - customer_not_there
+                      - price_too_high
+                      - made_by_mistake
+                      - other
+                canceledFrom:
+                  description: UTC; canceled jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                canceledTo:
+                  description: UTC; canceled jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
       responses:
         "200":
           description: Done
@@ -23668,6 +24103,30 @@ paths:
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 doneTo:
                   description: UTC; done jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                cancelKinds:
+                  description: Canceled jobs with one of these reasons
+                  minItems: 1
+                  maxItems: 6
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - customer_canceled
+                      - found_someone_else
+                      - customer_not_there
+                      - price_too_high
+                      - made_by_mistake
+                      - other
+                canceledFrom:
+                  description: UTC; canceled jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                canceledTo:
+                  description: UTC; canceled jobs closed before it
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -25467,6 +25926,138 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/get-started/confirm-setup:
+    post:
+      operationId: confirmGetStartedSetup
+      summary:
+        "Continue in setup: the owner checked the job types and split, so that step is done even
+        with nothing changed. Confirming again changes nothing. Answers the checklist"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: business.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  steps:
+                    minItems: 5
+                    maxItems: 5
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          enum:
+                            - job_types_and_split
+                            - invite_tech
+                            - create_job
+                            - close_job
+                            - settle_up
+                        done:
+                          type: boolean
+                      required:
+                        - key
+                        - done
+                      additionalProperties: false
+                  doneCount:
+                    type: integer
+                    minimum: 0
+                    maximum: 5
+                  allDone:
+                    type: boolean
+                  hidden:
+                    type: boolean
+                  show:
+                    type: boolean
+                required:
+                  - steps
+                  - doneCount
+                  - allDone
+                  - hidden
+                  - show
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks business.manage
+
+            permission_denied: The caller lacks business.manage, checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/attachments:
     post:
       operationId: startAttachmentUpload
@@ -27054,6 +27645,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27092,6 +27694,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -27388,6 +27991,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27426,6 +28040,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -27691,6 +28306,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27729,6 +28355,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -28032,6 +28659,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28070,6 +28708,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -28384,6 +29023,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28422,6 +29072,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -28746,6 +29397,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28784,6 +29446,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -29103,6 +29766,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29141,6 +29815,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -29447,6 +30122,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29485,6 +30171,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -29566,8 +30253,9 @@ paths:
     post:
       operationId: resendInvoice
       summary:
-        Email a sent or paid invoice again, with the same PDF, to the address it was sent to. For
-        another address make a new version
+        Email a sent or paid invoice again to the address it was sent to. A paid one goes with a
+        PDF that says when and how it was paid; getInvoicePdf still answers the PDF as it was sent.
+        For another address make a new version
       tags:
         - documents
       security:
@@ -29784,6 +30472,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29822,6 +30521,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false

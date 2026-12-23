@@ -13,9 +13,11 @@ export type ApiResult<T> =
   | { ok: false; error: ErrorBody; status?: number; cause?: unknown };
 
 type Input<S> = S extends z.ZodType ? z.input<S> : never;
-type Output<R extends RouteContract> = R["response"]["schema"] extends z.ZodType
-  ? z.output<R["response"]["schema"]>
-  : undefined;
+type Output<R extends RouteContract> = R["response"] extends { reads: infer S extends z.ZodType }
+  ? z.output<S>
+  : R["response"]["schema"] extends z.ZodType
+    ? z.output<R["response"]["schema"]>
+    : undefined;
 
 /** What a call needs: only the parts the route has. */
 export type CallInput<R extends RouteContract> = (R["params"] extends z.ZodType
@@ -123,7 +125,7 @@ function buildRequest(
 }
 
 async function readAnswer<T>(route: RouteContract, response: ApiResponse): Promise<ApiResult<T>> {
-  const schema = route.response.schema;
+  const schema = route.response.reads ?? route.response.schema;
   if (!schema) return { ok: true, value: undefined as T };
   const parsed = schema.safeParse(await readJson(response));
   if (!parsed.success) {

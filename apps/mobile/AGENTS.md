@@ -22,6 +22,16 @@ Before writing code that touches an Expo, EAS or React Native API:
   `personName(name)` for a row with a person id and a null name ("Removed person", B283)
 - Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
 
+## Shell (B351, `features/shell`)
+
+- The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
+  list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
+- A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
+- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+  Long typed flows stay `modal`
+- "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
+  businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+
 ## Commands
 
 ```bash
@@ -41,6 +51,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
+- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515)
+- The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
+  `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
   a version change, or the first screen that loads them (none yet: B350's press uses React Native's
   `Animated`), needs a new development build
@@ -88,10 +101,16 @@ npx expo-doctor              # diagnose dependency and config issues
 - An answer from a push button (Accept, Can't) waits in memory (`tech-job/offer-press.ts`) and never
   in a route param: a link must not accept a job. It is sent only in front, within 30 s, by the
   person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
-  screen's buttons, refreshes the session and sends it once more, by the same rules (B395)
-- Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
+  screen's buttons, or to the offer's own read, refreshes the session and sends it once more, by
+  the same rules (B395). So does a 404 when the token lists other businesses but not the offer's (B513)
+- Files leave the phone through `shareDeviceNow()` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
-  exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
+  exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
+  Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
+  after the sheet closes, when the person leaves, and at app start (B489)
+- New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
+  `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
+  401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
 - Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,

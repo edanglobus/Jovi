@@ -21,4 +21,7 @@ export const filterValues = (input: JobFilters): JobFilterValues => ({
   hours: orNull(input.hours),
   doneFrom: orNull(input.doneFrom),
   doneTo: orNull(input.doneTo),
+  cancelKinds: orNull(input.cancelKinds),
+  canceledFrom: orNull(input.canceledFrom),
+  canceledTo: orNull(input.canceledTo),
 });

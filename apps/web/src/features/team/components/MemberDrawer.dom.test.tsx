@@ -4,16 +4,18 @@
 // in happy-dom as the owner opens a tech and changes them. No network: getApi is a fake that
 // answers by route id; the signed in person is a fake.
 // Lives next to MemberDrawer; it renders the whole TeamPage from the feature door.
-// Assumed markup: a tech's `<tbody><tr>` opens the shared Drawer (`role="dialog"`, its title the
-// tech's name); the share choices are radio inputs inside `<label>`s ("Business default 35%",
-// "Custom for Dani ..."); the custom percent shows as "40%" between buttons labelled "Lower share"
-// and "Raise share"; "Save", "Close", "Turn off Dani", "Turn Dani back on" are buttons; the turn
+// Assumed markup: a tech's `<tbody><tr>` opens the shared panel of @jovi/ui/web (B469: `role="region"`
+// beside the page, "dialog" over it; its title the tech's name); the share choices are radio inputs
+// inside `<label>`s ("Business default 35%", "Only for Dani ..."); the custom percent shows as "40%"
+// between buttons labelled "Lower share" and "Raise share"; "Save share" (only after a change), "Close",
+// "Turn off", "Turn back on" are buttons; the turn
 // off confirm is the shared Dialog with `role="alertdialog"`.
 import type { JobListItem, PendingInvite, TeamMember } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { tablePage } from "../../../../test/jobs-table.fake";
 import { TeamPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +43,10 @@ vi.mock("../../../api", () => ({
   }),
 }));
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, readonly string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => null,
+}));
 
 const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   userId: DANI,
@@ -152,9 +157,12 @@ function answer(route: string, input: unknown): Result | Promise<Result> {
   if (route === "getCalendar") {
     return {
       ok: true,
-      value: { timeZone: "America/Chicago", techs: [], days: [], unassigned: [] },
+      value: { timeZone: "America/Chicago", from: "2026-12-18", days: 1, techs: [], jobs: [] },
     };
   }
+  // B469: the panel's Balance and Today; none here.
+  if (route === "listBalances") return { ok: true, value: { balances: [] } };
+  if (route === "searchJobsTable") return { ok: true, value: tablePage([]) };
   return failed("not_found", 404);
 }
 
@@ -170,8 +178,9 @@ function later() {
 let host: HTMLElement;
 let root: Root;
 
+/** Over 50 ms: a closed panel leaves the page two frames later. */
 const settle = async () => {
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 12; i += 1) {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5);
     });
@@ -194,7 +203,8 @@ async function open() {
 const words = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const shown = () => words(document.body);
-const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const drawer = () =>
+  document.querySelector<HTMLElement>('[role="dialog"], [role="region"][aria-labelledby]');
 const confirm = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 const named = (scope: ParentNode | null, name: string) =>
   [...(scope?.querySelectorAll("button") ?? [])].find(
@@ -257,17 +267,16 @@ afterEach(() => {
 });
 
 describe("member drawer", () => {
-  it("Given a tech row, when the owner clicks it, then the drawer opens titled with the tech's name and shows Person with the role and phone", async () => {
+  it("Given a tech row, when the owner clicks it, then the drawer opens titled with the tech's name and its head has the role and phone", async () => {
     await openDani();
 
     const panel = drawer();
     expect(words(panel?.querySelector("h2"))).toBe("Dani Levi");
-    expect(words(panel)).toContain("Person");
-    expect(words(panel)).toContain("Technician");
+    expect(words(panel)).toContain("Technician · active");
     expect(words(panel)).toContain("(214) 555-0142");
   });
 
-  it("Given an owner row or an invite row, when it shows, then it opens nothing", async () => {
+  it("Given an owner row or an invite row, when it shows, then no tech opens: the owner's opens nothing, the invite's its own panel (B479)", async () => {
     invites = [
       {
         id: "0193b6a0-7c00-7000-8000-0000000000b1",
@@ -284,18 +293,21 @@ describe("member drawer", () => {
     await open();
 
     await press(rowOf("Avi Cohen"));
+    const byOwner = drawer();
     await press(rowOf("Rosa Lima"));
 
-    expect(drawer()).toBeNull();
+    expect(byOwner).toBeNull();
+    expect(words(drawer()?.querySelector("h2"))).toBe("Rosa Lima");
+    expect(words(drawer())).not.toContain("Tech share");
     expect(rowOf("Avi Cohen")?.getAttribute("tabindex")).toBeNull();
     expect(rowOf("Rosa Lima")?.getAttribute("tabindex")).toBeNull();
     expect(rowOf("Dani Levi")?.getAttribute("tabindex")).toBe("0");
   });
 
-  it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"', async () => {
+  it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Only for Dani" is picked at "40%" and "Business default" reads "35%"', async () => {
     await openDani();
 
-    expect(choice("Custom for Dani").checked).toBe(true);
+    expect(choice("Only for Dani").checked).toBe(true);
     expect(choice("Business default").checked).toBe(false);
     expect(words(choice("Business default").closest("label"))).toContain("35%");
     expect(words(inDrawer("Raise share")?.parentElement)).toBe("40%");
@@ -326,39 +338,50 @@ describe("member drawer", () => {
     world.dani = member({ techPercent: null, percentInUse: 35 });
     await openDani();
 
-    await press(choice("Custom for Dani"));
+    await press(choice("Only for Dani"));
 
-    expect(choice("Custom for Dani").checked).toBe(true);
+    expect(choice("Only for Dani").checked).toBe(true);
     expect(words(inDrawer("Raise share")?.parentElement)).toBe("35%");
   });
 });
 
 describe("member drawer save", () => {
-  it("Given nothing changed, when the drawer shows, then Save is off", async () => {
+  it("Given nothing changed, when the drawer shows, then there is no Save share", async () => {
     await openDani();
 
-    expect(inDrawer("Save")?.disabled).toBe(true);
+    expect(choice("Only for Dani").checked).toBe(true);
+    expect(inDrawer("Save share")).toBeUndefined();
   });
 
-  it("Given the owner sets 41% and presses Save, then `POST /v1/members/percent` is sent once with the business id, the tech's id and `techPercent` 41, the team is read again and the drawer closes", async () => {
+  it('Given the owner sets 41% and presses Save share, then `POST /v1/members/percent` is sent once with the business id, the tech\'s id and `techPercent` 41, the team is read again and the panel stays open with "Share saved"', async () => {
+    world.action = () => {
+      world.dani = member({ techPercent: 41, percentInUse: 41 });
+      return {
+        ok: true,
+        value: { member: { businessId: A, userId: DANI, techPercent: 41, percentInUse: 41 } },
+      };
+    };
     await openDani();
     const readsBefore = callsOf("listMembers").length;
 
     await press(inDrawer("Raise share"));
-    await press(inDrawer("Save"));
+    await press(inDrawer("Save share"));
 
     expect(callsOf("setMemberPercent")).toEqual([
       { body: { businessId: A, userId: DANI, techPercent: 41 } },
     ]);
     expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
-    expect(drawer()).toBeNull();
+    expect(words(drawer()?.querySelector("h2"))).toBe("Dani Levi");
+    expect(words(drawer())).toContain("Share saved");
+    expect(words(inDrawer("Raise share")?.parentElement)).toBe("41%");
+    expect(inDrawer("Save share")).toBeUndefined();
   });
 
   it("Given the owner picks Business default and presses Save, then `techPercent` null is sent", async () => {
     await openDani();
 
     await press(choice("Business default"));
-    await press(inDrawer("Save"));
+    await press(inDrawer("Save share"));
 
     expect(callsOf("setMemberPercent")).toEqual([
       { body: { businessId: A, userId: DANI, techPercent: null } },
@@ -370,29 +393,29 @@ describe("member drawer save", () => {
     world.action = () => wait.promise;
     await openDani();
     await press(inDrawer("Raise share"));
-    const save = inDrawer("Save");
+    const save = inDrawer("Save share");
 
     act(() => save?.click());
     act(() => save?.click());
     await settle();
 
     expect(callsOf("setMemberPercent")).toHaveLength(1);
-    expect(inDrawer("Save")?.disabled).toBe(true);
+    expect(inDrawer("Save share")?.disabled).toBe(true);
   });
 });
 
 describe("turn off", () => {
-  it('Given a turned on tech, when the drawer shows, then Access reads "Turned on" with "Turn off Dani"', async () => {
+  it('Given a turned on tech, when the drawer shows, then Access reads "Dani can log in and take jobs" with "Turn off"', async () => {
     await openDani();
 
-    expect(words(drawer())).toContain("Turned on");
-    expect(inDrawer("Turn off Dani")).toBeDefined();
+    expect(words(drawer())).toContain("Dani can log in and take jobs");
+    expect(inDrawer("Turn off")).toBeDefined();
   });
 
-  it('Given the owner presses "Turn off Dani", when the confirm opens, then it reads "Turn off Dani?", the keep choice "Keep Dani on" comes before "Turn off", and nothing is sent yet', async () => {
+  it('Given the owner presses "Turn off" in the panel, when the confirm opens, then it reads "Turn off Dani?", the keep choice "Keep Dani on" comes before "Turn off", and nothing is sent yet', async () => {
     await openDani();
 
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
 
     const names = [...(confirm()?.querySelectorAll("button") ?? [])].map(words);
     expect(words(confirm())).toContain("Turn off Dani?");
@@ -405,7 +428,7 @@ describe("turn off", () => {
     world.dani = member({ openJobs: 2 });
     await openDani();
 
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
 
     expect(callsOf("searchJobs")).toEqual([
       {
@@ -443,7 +466,7 @@ describe("turn off", () => {
     });
     await openDani();
 
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
 
     const box = words(confirm());
     const back = box.indexOf("1 open job goes back to Unassigned");
@@ -459,7 +482,7 @@ describe("turn off", () => {
   it("Given Dani holds no open job, when the confirm opens, then no job search is sent and no box shows", async () => {
     await openDani();
 
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
 
     expect(callsOf("searchJobs")).toHaveLength(0);
     expect(words(confirm())).not.toContain("open job");
@@ -467,7 +490,7 @@ describe("turn off", () => {
 
   it('Given the owner presses "Keep Dani on", then the confirm closes and nothing is sent', async () => {
     await openDani();
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
 
     await press(inConfirm("Keep Dani on"));
 
@@ -477,7 +500,7 @@ describe("turn off", () => {
 
   it('Given the owner presses "Turn off", then `POST /v1/members/disable` is sent once with the business id and Dani\'s id, the confirm closes and the team is read again', async () => {
     await openDani();
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
     const readsBefore = callsOf("listMembers").length;
     world.dani = member({ active: false });
 
@@ -486,33 +509,33 @@ describe("turn off", () => {
     expect(callsOf("disableMember")).toEqual([{ body: { businessId: A, userId: DANI } }]);
     expect(confirm()).toBeNull();
     expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
-    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).toContain("Technician · turned off");
   });
 });
 
 describe("turned off", () => {
-  it('Given a turned off tech, when the drawer shows, then Access reads "Turned off", "Dani can\'t log in here or get offers. Past jobs and money stay." and "Turn Dani back on", and the share choices and Save are off', async () => {
+  it('Given a turned off tech, when the drawer shows, then the head reads "Technician · turned off", Access reads "Dani can\'t log in here or get offers. Past jobs and money stay." and "Turn back on", the share choices are off and there is no Save share', async () => {
     world.dani = member({ active: false });
 
     await openDani();
 
-    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).toContain("Technician · turned off");
     expect(words(drawer())).toContain(
       "Dani can't log in here or get offers. Past jobs and money stay.",
     );
-    expect(inDrawer("Turn Dani back on")).toBeDefined();
+    expect(inDrawer("Turn back on")).toBeDefined();
     expect(choice("Business default").disabled).toBe(true);
-    expect(choice("Custom for Dani").disabled).toBe(true);
+    expect(choice("Only for Dani").disabled).toBe(true);
     expect(inDrawer("Raise share")?.disabled).toBe(true);
-    expect(inDrawer("Save")?.disabled).toBe(true);
+    expect(inDrawer("Save share")).toBeUndefined();
   });
 
-  it('Given the owner presses "Turn Dani back on", then `POST /v1/members/enable` is sent once with the business id and Dani\'s id and the team is read again', async () => {
+  it('Given the owner presses "Turn back on", then `POST /v1/members/enable` is sent once with the business id and Dani\'s id and the team is read again', async () => {
     world.dani = member({ active: false });
     await openDani();
     const readsBefore = callsOf("listMembers").length;
 
-    await press(inDrawer("Turn Dani back on"));
+    await press(inDrawer("Turn back on"));
 
     expect(callsOf("enableMember")).toEqual([{ body: { businessId: A, userId: DANI } }]);
     expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
@@ -523,7 +546,7 @@ describe("member action errors", () => {
   it('Given turn off answers 409 `protected_member`, when it lands, then the confirm stays and reads "This person can\'t be turned off."', async () => {
     world.action = () => failed("protected_member", 409);
     await openDani();
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
 
     await press(inConfirm("Turn off"));
 
@@ -535,17 +558,17 @@ describe("member action errors", () => {
     await openDani();
     await press(inDrawer("Raise share"));
 
-    await press(inDrawer("Save"));
+    await press(inDrawer("Save share"));
 
     expect(words(drawer())).toContain("Check your connection and try again.");
-    expect(inDrawer("Save")?.disabled).toBe(false);
+    expect(inDrawer("Save share")?.disabled).toBe(false);
   });
 
   it("Given any member action answers 403 or 404, when it lands, then the drawer closes and no member names or phones stay on screen", async () => {
     world.action = () => failed("not_found", 404);
     await openDani();
 
-    await press(inDrawer("Turn off Dani"));
+    await press(inDrawer("Turn off"));
     await press(inConfirm("Turn off"));
 
     expect(drawer()).toBeNull();
@@ -563,7 +586,7 @@ describe("member action in flight", () => {
     world.action = () => wait.promise;
     await openDani();
     await press(inDrawer("Raise share"));
-    await press(inDrawer("Save"));
+    await press(inDrawer("Save share"));
     await press(inDrawer("Close"));
     await press(rowOf("Mike Ortiz"));
     expect(words(drawer()?.querySelector("h2"))).toBe("Mike Ortiz");
@@ -595,7 +618,7 @@ describe("member action permissions", () => {
     world.dani = member({ active: false });
     await openDani();
 
-    await press(inDrawer("Turn Dani back on"));
+    await press(inDrawer("Turn back on"));
 
     const all = [...callsOf("enableMember"), ...callsOf("listMembers")];
     expect(all.length).toBeGreaterThan(0);
@@ -638,7 +661,7 @@ describe("member drawer business default", () => {
     await openDani();
     const waiting = defaultLabel();
     await press(inDrawer("Raise share"));
-    await press(inDrawer("Save"));
+    await press(inDrawer("Save share"));
     const savesWaiting = callsOf("setMemberPercent");
     act(() => root.unmount());
     root = createRoot(host);
@@ -648,7 +671,7 @@ describe("member drawer business default", () => {
     const broken = defaultLabel();
 
     await press(inDrawer("Raise share"));
-    await press(inDrawer("Save"));
+    await press(inDrawer("Save share"));
 
     expect(callsOf("getBusinessSplit").length).toBeGreaterThan(0);
     expect(waiting).not.toMatch(/\d+%/);
@@ -876,7 +899,7 @@ describe("erase permissions", () => {
 
     await openDani();
 
-    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).toContain("Technician · turned off");
     expect(words(drawer())).not.toContain("Erase personal data");
     expect(inDrawer("Erase Dani's data")).toBeUndefined();
   });
@@ -886,7 +909,7 @@ describe("erase permissions", () => {
 
     await openDani();
 
-    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).toContain("Technician · turned off");
     expect(words(drawer())).not.toContain("Erase personal data");
     expect(inDrawer("Erase Dani's data")).toBeUndefined();
     expect(callsOf("listMembers").every((call) => call.query?.businessId === A)).toBe(true);

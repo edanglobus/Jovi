@@ -206,7 +206,13 @@ export interface BoardRepo {
 
 export interface CalendarRepo {
   /** Jobs and tech columns of `days` business days from `from`. Needs job.view_all. */
-  read(userId: string, businessId: string, from: string, days: number): Promise<Calendar>;
+  read(
+    userId: string,
+    businessId: string,
+    from: string,
+    days: number,
+    includeCanceled: boolean,
+  ): Promise<Calendar>;
 }
 
 export interface FreeTechsRepo {
@@ -466,6 +472,10 @@ export interface JobFilterValues {
   /** Done jobs closed in [doneFrom, doneTo). */
   doneFrom: string | null;
   doneTo: string | null;
+  /** Canceled jobs, by the kind of the reason, closed in [canceledFrom, canceledTo). */
+  cancelKinds: string[] | null;
+  canceledFrom: string | null;
+  canceledTo: string | null;
 }
 
 export interface JobSearchRequest extends JobFilterValues {
@@ -603,6 +613,14 @@ export interface EstimateChanges {
   note?: string | undefined;
 }
 
+/** The estimate an edit or a send is for. */
+export interface SeenEstimate {
+  businessId: string;
+  estimateId: string;
+  /** Its updatedAt as the person saw it; left out, a change by someone else is not noticed. */
+  updatedAt?: string | undefined;
+}
+
 /** An estimate write's answer, or why the database refused it. */
 export type EstimateOutcome<Refusal extends string> =
   | { outcome: "done"; estimate: Estimate }
@@ -614,11 +632,16 @@ export type OnceEstimateOutcome<Refusal extends string> = EstimateOutcome<
 >;
 
 export type CreateEstimateRefusal = "estimate_exists" | "total_too_large";
-export type EditEstimateRefusal = "estimate_frozen" | "estimate_approved" | "total_too_large";
+export type EditEstimateRefusal =
+  | "estimate_frozen"
+  | "estimate_approved"
+  | "estimate_changed"
+  | "total_too_large";
 export type SendEstimateRefusal =
   | "estimate_frozen"
   | "estimate_approved"
   | "no_lines"
+  | "estimate_changed"
   | "no_customer_email";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
@@ -661,11 +684,11 @@ export interface EstimatesRepo {
   byId(userId: string, businessId: string, estimateId: string): Promise<Estimate | null>;
   edit(
     userId: string,
-    request: { businessId: string; estimateId: string; changes: EstimateChanges },
+    request: SeenEstimate & { changes: EstimateChanges },
   ): Promise<EstimateOutcome<EditEstimateRefusal>>;
   send(
     userId: string,
-    request: { businessId: string; estimateId: string } & OnceRequest,
+    request: SeenEstimate & OnceRequest,
   ): Promise<OnceEstimateOutcome<SendEstimateRefusal>>;
   revise(
     userId: string,

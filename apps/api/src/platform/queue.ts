@@ -6,6 +6,7 @@ import type { Db, Query } from "./db";
 import { type Logger, scrub } from "./logger";
 import type { ErrorReporter } from "./monitoring";
 import { startTimer } from "./timer";
+import { TryLater } from "./try-later";
 
 /** How often the timer looks for due items. Technical default, not a product rule. */
 export const QUEUE_POLL_MS = 10_000;
@@ -126,7 +127,8 @@ export interface QueueItem<Payload = unknown> {
  * Runs one item. Must be idempotent: a lease that ran out, or a timed-out handler that ignores
  * `signal`, runs an item twice. Pass `signal` to vendor calls. A thrown error's message is saved
  * in `last_error` and logged, so it must not carry payload values or personal data (name the
- * id, not the customer); phone numbers and emails are scrubbed as a backstop.
+ * id, not the customer); phone numbers and emails are scrubbed as a backstop. A thrown `TryLater`
+ * is no failure: the item waits until its time.
  */
 export type QueueRun<Payload> = (
   item: QueueItem<Payload>,
@@ -275,6 +277,12 @@ export function createQueueWorker(deps: {
       await runWithLimit((signal) => entry.run(checked, { signal }), limitMs);
     } catch (error) {
       const log = logger.child({ queueItemId: item.id, kind: item.kind, tries: item.tries });
+      if (error instanceof TryLater) {
+        const at = error.at.toISOString();
+        await db.asSystem((query) => query("select platform.queue_later($1, $2)", [item.id, at]));
+        log.info("queue item waits", { until: at });
+        return;
+      }
       log.warn("queue item failed", { error });
       // queue_failed answers the new state: the SQL owns the try limit (5).
       const marked = await db.asSystem((query) =>

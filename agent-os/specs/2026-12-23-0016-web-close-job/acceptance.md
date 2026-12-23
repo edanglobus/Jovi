@@ -5,7 +5,7 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 ## Opening the form
 
 - [ ] Given an `arrived` job and `job.close`, then the main button is Close the job, with Edit job and Cancel job
-- [ ] Given `accepted` or `on_the_way`, then there is no Close the job (waits for Edan, see `shape.md`)
+- [ ] Given `accepted` or `on_the_way`, then there is no Close the job (waits for B508, see `shape.md`)
 - [ ] Given Close the job is pressed, then the form opens in the same panel, dimmed, with a Back link to the job, and nothing is sent but the preview
 - [ ] Given typed values, when Back or Cancel is pressed and the form opens again, then they are all still there
 - [ ] Given typed values, when the dimmed page is clicked, then the form and the values stay

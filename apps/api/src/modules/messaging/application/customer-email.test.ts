@@ -1,11 +1,13 @@
 // B125 acceptance "Footer" (and the fake config line). The database is a fake that answers
 // messaging.email_context like the real one: the list is matched lower case and trimmed.
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { emailLinks, loadConfig } from "../../../platform/config";
 import { createFakeDb } from "../../../platform/db";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { createTestEmailCap } from "../../../platform/testing";
 import { createMessagingModule, readUnsubscribeToken } from "../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -58,6 +60,7 @@ function setup(
     ];
   });
   const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     pushReceipts: { read: async () => new Map() },
@@ -112,6 +115,9 @@ const footerOf = (name: string, url: string, street = "412 7th St, Suite 2") =>
     "Austin, TX 78701",
     "US",
     `You get this email because you gave your email to ${name}.`,
+    // B325, spec 2026-12-23-0041-terms-privacy-pages (Emails)
+    `Sent with ${PRODUCT_NAME} for ${name}.`,
+    `Privacy: ${PUBLIC_API_URL}/privacy`,
     `Unsubscribe: ${url}`,
   ].join("\n");
 

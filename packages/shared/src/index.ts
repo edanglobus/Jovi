@@ -151,13 +151,12 @@ export {
   BUSY_BLOCK_HOURS,
   BUSY_MONTHS,
   type CallAgain,
-  type CancelKind,
   COME_BACK_MONTHS,
   COME_BACK_RATE_MONTHS,
   type CompareExport,
   type CustomerNumbers,
   callAgainSchema,
-  cancelKinds,
+  confirmGetStartedSetup,
   customerNumbersSchema,
   DAY_HOURS,
   EXPORT_GIVE_UP_MINUTES,
@@ -261,15 +260,19 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerCard,
   type CustomerListItem,
   type CustomerLookup,
   type CustomerSearch,
   type CustomerSearchPage,
+  customerCardSchema,
   customerEmailSchema,
   customerListItemSchema,
   customerLookupSchema,
   customerSchema,
+  type EditCustomer,
   type ErasedCustomer,
+  editCustomer,
   eraseCustomer,
   erasedCustomerSchema,
   getCustomer,
@@ -294,15 +297,21 @@ export {
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,
+  type OfferFilter,
+  type OfferSkipReason,
   type OfferState,
   type OfferView,
+  offerFilters,
   offerSchema,
+  offerSkipReasons,
   offerStates,
   offerViewSchema,
   phonePointSchema,
   pullBackJob,
+  type SkippedTech,
   sendOffers,
   setAvailability,
+  skippedTechSchema,
   takeBackJob,
 } from "./contract/dispatch";
 export {
@@ -416,10 +425,12 @@ export {
   type MemberPercent,
   type MyBusiness,
   type MyLogin,
+  type MyLoginWithName,
   memberPercentSchema,
   memberSchema,
   myBusinessSchema,
   myLoginSchema,
+  myLoginWithNameSchema,
   newPasswordSchema,
   type PastMember,
   type PendingInvite,
@@ -486,6 +497,7 @@ export {
   type CalendarJob,
   type CalendarJobPrice,
   type CanceledJob,
+  type CancelKind,
   type CloseResult,
   type CorrectionPreview,
   type CustomFieldList,
@@ -494,6 +506,7 @@ export {
   calendarJobSchema,
   canceledJobSchema,
   cancelJob,
+  cancelKinds,
   checkJobFilters,
   closeJob,
   closeResults,
@@ -647,6 +660,8 @@ export {
   settlementSchema,
 } from "./contract/ledger";
 export {
+  type ClientListedNotification,
+  type ClientNotification,
   confirmUnsubscribe,
   getQuietHours,
   type ListedNotification,
@@ -758,7 +773,6 @@ export {
   cleanDevice,
   type HelpQuestion,
   helpQuestions,
-  LEGAL_PAGES,
   versionText,
   versionToSend,
 } from "./help";
@@ -774,6 +788,8 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+// Terms and Privacy (B325).
+export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export {
   type BusinessActions,
@@ -782,7 +798,15 @@ export {
   permissionKeys,
   readBusinessesClaim,
 } from "./permissions";
-export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+export {
+  callUrl,
+  type PhoneE164,
+  type PhoneError,
+  phoneSchema,
+  smsUrl,
+  toE164,
+  whatsAppUrl,
+} from "./phone";
 // How big a photo is sent (B171, for the web too since B321).
 export {
   fitLongEdge,
@@ -826,3 +850,11 @@ export {
   tradePackSchema,
   tradePacks,
 } from "./trade-packs";
+// Who can get a job that waits for a tech (B377).
+export {
+  freeFirst,
+  freeToOffer,
+  isFreeTech,
+  refusedTechIds,
+  waitsForTech,
+} from "./who-takes-it";

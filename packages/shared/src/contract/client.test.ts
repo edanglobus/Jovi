@@ -184,3 +184,30 @@ describe("createApiClient", () => {
     expect(result).toEqual({ ok: true, value: undefined });
   });
 });
+
+// B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
+describe("response.reads (B511)", () => {
+  it("Given a route with `response.reads`, when the client gets an answer, then it is checked with `reads`; a route without it is checked with `schema`", async () => {
+    const schema = z.object({ name: z.literal("known") });
+    const route = {
+      id: "getThing",
+      method: "get",
+      path: "/v1/things",
+      tag: "jobs",
+      summary: "Test route",
+      access: "signed_in",
+    } as const;
+    const tolerant = defineRoute({
+      ...route,
+      response: { status: 200, schema, reads: z.object({ name: z.string() }) },
+    });
+    const strict = defineRoute({ ...route, response: { status: 200, schema } });
+    const { client } = setup({ fetch: async () => json(200, { name: "newer" }) });
+
+    const read = await client.call(tolerant, {});
+    const checked = await client.call(strict, {});
+
+    expect(read).toEqual({ ok: true, value: { name: "newer" } });
+    expect(checked).toMatchObject({ ok: false, error: { code: "internal_error" } });
+  });
+});

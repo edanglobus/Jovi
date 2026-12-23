@@ -4,6 +4,7 @@
 // password" 8 to 11, the `email_change` confirm line, Phone rules line 3; shape.md "B37 build").
 // Lines that need the real database (sessions, audit rows, stored HMACs) are in
 // password-logins.routes.db.test.ts and supabase/tests/password_login.sql.
+// B510 lines (a failed email change send): agent-os/specs/2026-12-23-1231-email-change-same-answer
 // B411 lines on the email change and the shared IP cap: agent-os/specs/2026-12-22-2104-email-code-caps
 //
 // What these tests need from the build (written red first):
@@ -16,10 +17,15 @@
 import { createHmac } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import * as argon2 from "@node-rs/argon2";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSessionMinter } from "../../../../integrations/auth-session";
-import { createFakeEmailSender } from "../../../../integrations/email";
+import {
+  createFakeEmailSender,
+  type EmailMessage,
+  type EmailSender,
+  EmailSendFailed,
+} from "../../../../integrations/email";
 import {
   createPwnedPasswords,
   type LeakedPasswords,
@@ -28,7 +34,7 @@ import { createFakeDb } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
-import { noWait } from "../../../../platform/testing";
+import { letItRun, noWait } from "../../../../platform/testing";
 import {
   createMemoryEmailCodeStore,
   createMemoryLoginAttemptStore,
@@ -92,7 +98,14 @@ function captureLogger() {
   return { logger: make({}), lines };
 }
 
-function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
+function setup(
+  options: {
+    leakedPasswords?: LeakedPasswords;
+    /** Wraps the fake vendor, to fail or hang a send. */
+    vendor?: (fake: EmailSender) => EmailSender;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
+) {
   const captured = captureLogger();
   const email = createFakeEmailSender();
   const minter = createFakeSessionMinter({ users: [] });
@@ -100,9 +113,10 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
   const logins = createMemoryUserLoginStore([]);
   const attempts = createMemoryLoginAttemptStore();
   const leaked = fakeLeakedPasswords();
+  const errorReporter = createFakeErrorReporter();
   const app = createApp({
     logger: captured.logger,
-    errorReporter: createFakeErrorReporter(),
+    errorReporter,
     // A bearer is one of the fake minter's access tokens, with its session id (the JWT claim).
     verifyToken: async (token) => {
       const session = minter.sessionOf(token);
@@ -110,7 +124,7 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
       return { userId: session.userId, businesses: {}, sessionId: session.sessionId };
     },
     db: createFakeDb(() => []),
-    email,
+    email: options.vendor?.(email) ?? email,
     sessionMinter: minter,
     emailCodes: codes,
     userLogins: logins,
@@ -118,7 +132,7 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
     leakedPasswords: options.leakedPasswords ?? leaked,
     trustedProxyCount: 1,
     limitsHmacSecret: LIMITS_SECRET,
-    sleep: noWait,
+    sleep: options.sleep ?? noWait,
     reservedNamesHmacSecret: RESERVED_SECRET,
   });
   // Each sign up its own IP, so the code limits of setup never touch a test's own calls.
@@ -148,7 +162,10 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
    * A person made through sign up (B132), with a password and a session. Made 2 hours before the
    * test's clock, so its sign up code never counts toward the test's resend wait or address caps.
    */
-  const person = async (address: string, more: { phone?: string } = {}): Promise<Person> => {
+  const person = async (
+    address: string,
+    more: { phone?: string; name?: string } = {},
+  ): Promise<Person> => {
     const now = Date.now();
     at(now - 2 * HOUR);
     setupIp += 1;
@@ -198,6 +215,7 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
     leaked,
     attempts,
     lines: captured.lines,
+    errorReporter,
   };
 }
 
@@ -297,7 +315,11 @@ describe("Email or username and password API (B37, login spec)", () => {
 
     expect(fine.status).toBe(200);
     expect(answers).toEqual(Array(6).fill("400 validation_failed"));
-    expect(await (await myLogin(sam)).json()).toEqual({ email: sam.email, username: "sam.lee_2" });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: sam.email,
+      username: "sam.lee_2",
+      name: "Sam",
+    });
   });
 
   it('Given a username "Sam", when it is saved, then it is stored as "sam" and "sam" is taken', async () => {
@@ -390,7 +412,11 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(asked.status).toBe(202);
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("code_invalid");
-    expect(await (await myLogin(lee)).json()).toEqual({ email: lee.email, username: null });
+    expect(await (await myLogin(lee)).json()).toEqual({
+      email: lee.email,
+      username: null,
+      name: "Sam",
+    });
   });
 
   // Line 19, as the emailed code (choice 5): an `email_change` code lives 10 minutes, once.
@@ -414,6 +440,7 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(await (await myLogin(sam)).json()).toEqual({
       email: "once@example.com",
       username: null,
+      name: "Sam",
     });
   });
 
@@ -458,8 +485,16 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(leeFirst.status).toBe(200);
     expect(samLater.status).toBe(422);
     expect((await errorOf(samLater)).code).toBe("code_invalid");
-    expect(await (await myLogin(sam)).json()).toEqual({ email: sam.email, username: null });
-    expect(await (await myLogin(lee)).json()).toEqual({ email: shared, username: null });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: sam.email,
+      username: null,
+      name: "Sam",
+    });
+    expect(await (await myLogin(lee)).json()).toEqual({
+      email: shared,
+      username: null,
+      name: "Sam",
+    });
   });
 
   // Line 23, as the emailed code (choice 5): a pending email is never shown or a login name.
@@ -474,7 +509,7 @@ describe("Email or username and password API (B37, login spec)", () => {
     const text = await shown.text();
     expect(asked.status).toBe(202);
     expect(shown.status).toBe(200);
-    expect(JSON.parse(text)).toEqual({ email: sam.email, username: null });
+    expect(JSON.parse(text)).toEqual({ email: sam.email, username: null, name: "Sam" });
     expect(text).not.toContain("pending");
     expect(loggedIn.status).toBe(422);
     expect((await errorOf(loggedIn)).code).toBe("login_failed");
@@ -651,7 +686,11 @@ describe("Email or username and password API (B37, login spec)", () => {
 
     expect(response.status).toBe(409);
     expect((await errorOf(response)).code).toBe("username_taken");
-    expect(await (await myLogin(lee)).json()).toEqual({ email: lee.email, username: null });
+    expect(await (await myLogin(lee)).json()).toEqual({
+      email: lee.email,
+      username: null,
+      name: "Sam",
+    });
   });
 
   it("Given 20 username checks from one person in a minute, when the 21st comes, then it is refused", async () => {
@@ -749,9 +788,9 @@ describe("Log in (B37, login without SMS)", () => {
     expect(sentAfterWrong).toBe(0);
     expect(asked.status).toBe(202);
     expect(lastCode(to)).toMatch(/^\d{6}$/);
-    expect(before).toEqual({ email: sam.email, username: null });
+    expect(before).toEqual({ email: sam.email, username: null, name: "Sam" });
     expect(confirmed.status).toBe(200);
-    expect(await (await myLogin(sam)).json()).toEqual({ email: to, username: null });
+    expect(await (await myLogin(sam)).json()).toEqual({ email: to, username: null, name: "Sam" });
   });
 
   it("Given a logged-in person, when they add a username, then the current password is needed (choice 5)", async () => {
@@ -764,7 +803,7 @@ describe("Log in (B37, login without SMS)", () => {
 
     expect(wrong.status).toBe(422);
     expect((await errorOf(wrong)).code).toBe("login_failed");
-    expect(afterWrong).toEqual({ email: sam.email, username: null });
+    expect(afterWrong).toEqual({ email: sam.email, username: null, name: "Sam" });
     expect(right.status).toBe(200);
     expect(await right.json()).toEqual({ email: sam.email, username: "sam_keys" });
   });
@@ -899,7 +938,11 @@ describe("Emailed codes and phone rules (B37)", () => {
     expect((await errorOf(bySignUpCode)).code).toBe("code_invalid");
     expect(byResetCode.status).toBe(422);
     expect((await errorOf(byResetCode)).code).toBe("code_invalid");
-    expect(await (await myLogin(sam)).json()).toEqual({ email: sam.email, username: null });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: sam.email,
+      username: null,
+      name: "Sam",
+    });
   });
 
   it("Given a contact phone, when log in is tried with it, then it is not accepted as a name or proof (choice 6)", async () => {
@@ -1192,5 +1235,348 @@ describe("Login lockout hardening (B274)", () => {
 
     expect(samTry.status).toBe(422);
     expect(await loggedInAs(leeTry, minter.minted)).toEqual({ status: 200, user: lee.userId });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (API, Permissions). The store's new
+// `nameOf(userId)` answers the person's own name; its real read is in the db test.
+describe("Login answers the person's name (B483)", () => {
+  it("Given a person with a name, when they ask `GET /v1/me/login`, then it answers their email, username and name", async () => {
+    const { person, setUsername, myLogin } = setup();
+    const avi = await person("avi@example.com", { name: "Avi Cohen" });
+    await setUsername(avi, "avi_keys");
+
+    const response = await myLogin(avi);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      email: avi.email,
+      username: "avi_keys",
+      name: "Avi Cohen",
+    });
+  });
+
+  it.each([
+    ["null", null],
+    ["empty", ""],
+    ["blank", "   "],
+  ])(
+    "Given a person whose name is null or blank (%s), when they ask, then `name` is null and the rest is as before",
+    async (_, name) => {
+      const { person, myLogin, logins } = setup();
+      const sam = await person("sam@example.com");
+      const kept = logins.accounts.splice(0);
+      if (name !== null) logins.accounts.push(...kept.map((one) => ({ ...one, name })));
+
+      const response = await myLogin(sam);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ email: sam.email, username: null, name: null });
+    },
+  );
+
+  it("Given the name read fails, when they ask, then the request fails and never answers a null name", async () => {
+    const { person, myLogin, logins } = setup();
+    const sam = await person("sam@example.com");
+    Object.assign(logins, {
+      nameOf: async () => {
+        throw new Error("the name read failed");
+      },
+    });
+
+    const response = await myLogin(sam);
+
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(body).not.toHaveProperty("name");
+    expect(body).not.toHaveProperty("email");
+  });
+
+  it("Given a person sets a username or confirms a new email, then the answer has no `name`, as before", async () => {
+    const { person, setUsername, askEmailChange, confirmEmailChange, lastCode } = setup();
+    const avi = await person("avi@example.com", { name: "Avi Cohen" });
+    const to = "avi@new.example.com";
+
+    const named = await setUsername(avi, "avi_keys");
+    await askEmailChange(avi, to);
+    const confirmed = await confirmEmailChange(avi, to, lastCode(to));
+
+    expect(named.status).toBe(200);
+    expect(await named.json()).toEqual({ email: avi.email, username: "avi_keys" });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ email: to, username: "avi_keys" });
+  });
+
+  it("Given no session, when it is asked, then 401", async () => {
+    const { send } = setup();
+
+    const response = await send("GET", "/v1/me/login", undefined);
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).not.toHaveProperty("name");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1231-email-change-same-answer. AppDeps `sleep` is the wait
+// before an email change answers.
+describe("Email change hides a failed send (B510)", () => {
+  const ANSWER_WAIT_MS = 2000;
+  const FAILED = "email_code_send_failed";
+  const FREE = "new@example.com";
+  const TAKEN = "lee@example.com";
+  const SENT = { status: 202, body: { resendAfterSeconds: 30, expiresInSeconds: 600 } };
+
+  type Send = EmailSender["send"];
+  // The vendor text holds the address, as a real one may.
+  const failsFast: Send = async () => {
+    throw new Error(`mailbox ${FREE} refused`);
+  };
+  const neverAnswers: Send = () => new Promise<never>(() => undefined);
+
+  /** A vendor that works until `use` gives it another way to send. `tried` is what it was asked. */
+  function ownVendor() {
+    let send: Send | null = null;
+    const tried: EmailMessage[] = [];
+    return {
+      tried,
+      use: (next: Send | null) => {
+        send = next;
+        tried.length = 0;
+      },
+      wrap: (fake: EmailSender): EmailSender => ({
+        send(message) {
+          tried.push(message);
+          return send ? send(message) : fake.send(message);
+        },
+      }),
+    };
+  }
+
+  /** The wait, owned by the test: it writes down each length and ends all waits on `end()`. */
+  function ownWait() {
+    const lengths: number[] = [];
+    const open: (() => void)[] = [];
+    return {
+      lengths,
+      sleep: (ms: number) =>
+        new Promise<void>((done) => {
+          lengths.push(ms);
+          open.push(done);
+        }),
+      end: () => {
+        for (const done of open.splice(0)) done();
+      },
+    };
+  }
+
+  /** The answer if there is one by now, else null: a stuck request fails a test, not its timeout. */
+  const answerByNow = async (asking: Response | Promise<Response>) =>
+    Promise.race([asking, letItRun().then(() => null)]);
+
+  const bodyOf = async (response: Response | null) => ({
+    status: response?.status,
+    body: await response?.json(),
+  });
+
+  /** Sam asks, Lee has the taken address. The vendor works while both sign up. */
+  async function twoPeople(sleep?: (ms: number) => Promise<void>) {
+    const vendor = ownVendor();
+    const app = setup({ vendor: vendor.wrap, ...(sleep ? { sleep } : {}) });
+    const sam = await app.person("sam@example.com");
+    await app.person(TAKEN);
+    const linesBefore = app.lines.length;
+    vendor.use(null);
+    /** Lines and alerts of the failed send. */
+    const failures = () => ({
+      lines: app.lines.slice(linesBefore).filter((line) => line.message === FAILED),
+      alerts: app.errorReporter.captured,
+    });
+    return { ...app, vendor, sam, failures };
+  }
+
+  /** Sends a request and waits until it sleeps, answers or hangs in the vendor (argon2 is slow). */
+  async function start(
+    ask: () => Response | Promise<Response>,
+    reached: () => boolean,
+  ): Promise<{ asking: Promise<Response> }> {
+    let answered = false;
+    const asking = Promise.resolve(ask()).then((response) => {
+      answered = true;
+      return response;
+    });
+    await vi.waitFor(() => expect(answered || reached()).toBe(true));
+    await letItRun();
+    return { asking };
+  }
+
+  it("Given the email vendor fails, when an email change is asked for a free and a taken address, then both get the same 202 with the same body", async () => {
+    const { vendor, sam, askEmailChange } = await twoPeople();
+    vendor.use(failsFast);
+
+    const free = await bodyOf(await askEmailChange(sam, FREE));
+    const taken = await bodyOf(await askEmailChange(sam, TAKEN));
+
+    expect(vendor.tried.map((message) => message.to)).toEqual([FREE]);
+    expect(free).toEqual(SENT);
+    expect(taken).toEqual(SENT);
+  });
+
+  it("Given the email vendor fails on an email change, when the logs and alerts are read, then there is one `email_code_send_failed` error line and one alert, and neither holds the address or code", async () => {
+    const { vendor, sam, askEmailChange, failures } = await twoPeople();
+    vendor.use(failsFast);
+
+    const response = await askEmailChange(sam, FREE);
+
+    const { lines, alerts } = failures();
+    const code = vendor.tried[0]?.text.match(CODE)?.[1] ?? "no code made";
+    expect(response.status).toBe(202);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.fields).toMatchObject({ reason: "failed", route: expect.any(String) });
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.context).toMatchObject({ alert: FAILED, reason: "failed" });
+    // The request id is random and may hold any 6 digits by chance: read without it.
+    const written = [...lines, ...alerts.flatMap((a) => [String(a.error), a.context])]
+      .map((part) => JSON.stringify(part, (key, value) => (key === "requestId" ? "" : value)))
+      .join(" ");
+    for (const raw of [FREE, "mailbox", code]) expect(written).not.toContain(raw);
+  });
+
+  it("Given an email change code failed to send, when the same address is asked for again within 30 s, then the answer is 429 `resend_too_soon`, the same as for a taken address", async () => {
+    const { vendor, sam, askEmailChange } = await twoPeople();
+    vendor.use(failsFast);
+    const first = [await askEmailChange(sam, FREE), await askEmailChange(sam, TAKEN)];
+
+    at(NOW + 29_000);
+    const freeAgain = await sameShape(await askEmailChange(sam, FREE));
+    const takenAgain = await sameShape(await askEmailChange(sam, TAKEN));
+
+    expect(first.map((response) => response.status)).toEqual([202, 202]);
+    expect(freeAgain).toMatchObject({ status: 429, code: "resend_too_soon" });
+    expect(takenAgain).toEqual(freeAgain);
+  });
+
+  it("Given an email change code failed to send, when a new one is asked for after 30 s and the vendor works, then the new code arrives and changes the email", async () => {
+    const { vendor, sam, askEmailChange, confirmEmailChange, lastCode, myLogin } =
+      await twoPeople();
+    vendor.use(async () => {
+      throw new EmailSendFailed("unavailable", 502);
+    });
+    const failed = await askEmailChange(sam, FREE);
+    vendor.use(null);
+
+    at(NOW + 31_000);
+    const again = await askEmailChange(sam, FREE);
+    const confirmed = await confirmEmailChange(sam, FREE, lastCode(FREE));
+
+    expect(failed.status).toBe(202);
+    expect(again.status).toBe(202);
+    expect(confirmed.status).toBe(200);
+    expect(await (await myLogin(sam)).json()).toMatchObject({ email: FREE });
+  });
+
+  it.each([
+    { how: "answers fast", send: null, logged: 0 },
+    { how: "fails fast", send: failsFast, logged: 1 },
+    { how: "never answers", send: neverAnswers, logged: 1 },
+  ])(
+    "Given a vendor that answers fast, fails fast or never answers ($how), when an email change is asked for a free and a taken address, then both answer after the same fixed 2 s",
+    async ({ send, logged }) => {
+      const wait = ownWait();
+      const { vendor, sam, askEmailChange, failures } = await twoPeople(wait.sleep);
+      vendor.use(send);
+
+      const free = await start(
+        () => askEmailChange(sam, FREE),
+        () => wait.lengths.length === 1 || vendor.tried.length === 1,
+      );
+      const sleptByFree = wait.lengths.length;
+      const taken = await start(
+        () => askEmailChange(sam, TAKEN),
+        () => wait.lengths.length > sleptByFree,
+      );
+      const asking = [free.asking, taken.asking];
+      const early = await Promise.all(asking.map(answerByNow));
+      const triedEarly = vendor.tried.map((message) => message.to);
+      const lengths = [...wait.lengths];
+      wait.end();
+      const answers = await Promise.all(asking.map(answerByNow));
+
+      expect(lengths).toEqual([ANSWER_WAIT_MS, ANSWER_WAIT_MS]);
+      expect(early).toEqual([null, null]);
+      // The free address's email goes out inside the wait, not after it.
+      expect(triedEarly).toEqual([FREE]);
+      expect(answers.map((response) => response?.status)).toEqual([202, 202]);
+      // Nobody waits a second time.
+      expect(wait.lengths).toHaveLength(2);
+      expect(failures().lines).toHaveLength(logged);
+      expect(failures().alerts).toHaveLength(logged);
+    },
+  );
+
+  it("Given an email change code still sending after 2 s, when the API answers, then it is the same 202 and the failure is logged and alerted once", async () => {
+    const wait = ownWait();
+    const { vendor, sam, askEmailChange, failures } = await twoPeople(wait.sleep);
+    vendor.use(neverAnswers);
+
+    const { asking } = await start(
+      () => askEmailChange(sam, FREE),
+      () => vendor.tried.length === 1,
+    );
+    wait.end();
+    const answer = await answerByNow(asking);
+
+    const { lines, alerts } = failures();
+    expect(await bodyOf(answer)).toEqual(SENT);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.fields).toMatchObject({ reason: "too_slow" });
+    expect(alerts.map((alert) => alert.context?.alert)).toEqual([FAILED]);
+    expect(alerts[0]?.context).toMatchObject({ reason: "too_slow" });
+  });
+
+  it("Given an email change code that fails after the API answered, when the error comes, then it is caught and nothing more is logged or alerted", async () => {
+    let failNow: (error: Error) => void = () => undefined;
+    const wait = ownWait();
+    const app = await twoPeople(wait.sleep);
+    app.vendor.use(
+      () =>
+        new Promise<never>((_done, fail) => {
+          failNow = fail;
+        }),
+    );
+    const uncaught: unknown[] = [];
+    const onUncaught = (error: unknown) => uncaught.push(error);
+    process.on("unhandledRejection", onUncaught);
+    onTestFinished(() => {
+      process.off("unhandledRejection", onUncaught);
+    });
+    const { asking } = await start(
+      () => app.askEmailChange(app.sam, FREE),
+      () => app.vendor.tried.length === 1,
+    );
+    wait.end();
+    const answer = await answerByNow(asking);
+    const before = { lines: app.lines.length, alerts: app.errorReporter.captured.length };
+
+    failNow(new EmailSendFailed("unavailable", 502));
+    await letItRun();
+
+    expect(answer?.status).toBe(202);
+    expect(uncaught).toEqual([]);
+    expect(before.alerts).toBe(1);
+    expect({ lines: app.lines.length, alerts: app.errorReporter.captured.length }).toEqual(before);
+  });
+
+  it("Given a wrong current password and a failing vendor, when an email change is asked for a free and a taken address, then both get the same 422 `login_failed`, nothing is sent and nobody waits the 2 s", async () => {
+    const wait = ownWait();
+    const { vendor, sam, askEmailChange } = await twoPeople(wait.sleep);
+    vendor.use(failsFast);
+
+    const free = await sameShape(await askEmailChange(sam, FREE, WRONG));
+    const taken = await sameShape(await askEmailChange(sam, TAKEN, WRONG));
+
+    expect(free).toMatchObject({ status: 422, code: "login_failed" });
+    expect(taken).toEqual(free);
+    expect(vendor.tried).toEqual([]);
+    expect(wait.lengths).toEqual([]);
   });
 });

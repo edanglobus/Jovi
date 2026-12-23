@@ -3,6 +3,8 @@
 // business.manage check are decided by the database (supabase/tests/get_started.sql); here a
 // small fake database plays them.
 // Spec: agent-os/specs/2026-12-22-1329-get-started
+// B471: POST /v1/get-started/confirm-setup, one statement holding
+// `analytics.confirm_get_started_setup($1)`, same answers. Spec: 2026-12-23-0043-trade-packs
 //
 // Doors the builder must match:
 // - read: one statement holding `analytics.get_started($1)`, hide: one holding
@@ -55,15 +57,18 @@ const ALL = [true, true, true, true, true];
 type Options = { done?: boolean[]; hidden?: boolean; notFound?: boolean; refuse?: boolean };
 
 function setup(options: Options = {}) {
-  const state = { hidden: options.hidden ?? false };
+  const state = { hidden: options.hidden ?? false, confirmed: false };
   const db = createFakeDb((text) => {
     const isHide = text.includes("analytics.hide_get_started(");
     const isRead = text.includes("analytics.get_started(");
-    if (!isHide && !isRead) return [{}];
+    const isConfirm = text.includes("analytics.confirm_get_started_setup(");
+    if (!isHide && !isRead && !isConfirm) return [{}];
     if (options.refuse) throw dbRefused("only someone who manages the business reads get started");
     if (options.notFound) return [{ answer: { outcome: "not_found" } }];
     if (isHide) state.hidden = true;
-    return [{ answer: answerOf(options.done ?? NONE, state.hidden) }];
+    if (isConfirm) state.confirmed = true;
+    const [first = false, ...others] = options.done ?? NONE;
+    return [{ answer: answerOf([first || state.confirmed, ...others], state.hidden) }];
   });
   const app = createApp({
     logger: createLogger("fatal"),
@@ -84,9 +89,17 @@ function setup(options: Options = {}) {
       headers: { ...auth(token), "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+  const confirm = (body: Record<string, unknown>, token = "olive") =>
+    app.request("/v1/get-started/confirm-setup", {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const confirmCalls = () =>
+    db.calls.filter((c) => c.text.includes("analytics.confirm_get_started_setup("));
   const hideCalls = () => db.calls.filter((c) => c.text.includes("analytics.hide_get_started"));
   const readCalls = () => db.calls.filter((c) => c.text.includes("analytics.get_started("));
-  return { db, state, read, hide, hideCalls, readCalls };
+  return { db, state, read, hide, confirm, hideCalls, readCalls, confirmCalls };
 }
 
 const errorOf = async (response: Response) => ((await response.clone().json()) as ApiError).error;
@@ -257,5 +270,110 @@ describe("get started permissions", () => {
     expect([readResponse.status, hideResponse.status]).toEqual([404, 404]);
     expect((await errorOf(readResponse)).message).not.toBe("No such route");
     expect((await errorOf(hideResponse)).message).not.toBe("No such route");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0043-trade-packs (B471)
+describe("POST /v1/get-started/confirm-setup", () => {
+  it("Given a new business with nothing changed, when the owner confirms setup, then the answer is 200, job_types_and_split is done, doneCount is 1, and the other steps are unchanged", async () => {
+    const { confirm, confirmCalls } = setup();
+
+    const response = await confirm({ businessId: BUSINESS });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      steps: KEYS.map((key) => ({ key, done: key === "job_types_and_split" })),
+      doneCount: 1,
+      allDone: false,
+      hidden: false,
+      show: true,
+    } satisfies GetStarted);
+    expect(confirmCalls()).toHaveLength(1);
+    expect(confirmCalls()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
+  });
+
+  it("Given a confirmed business, when the owner confirms again, then the answer is the same", async () => {
+    const { confirm } = setup();
+    const first = await confirm({ businessId: BUSINESS });
+
+    const again = await confirm({ businessId: BUSINESS });
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.json()).toEqual(await first.json());
+  });
+
+  it("Given a hidden card, when the owner confirms, then the step is done and hidden stays true", async () => {
+    const { confirm } = setup({ hidden: true });
+
+    const response = await confirm({ businessId: BUSINESS });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ doneCount: 1, hidden: true, show: false });
+  });
+
+  it.each([
+    ["missing", {}],
+    ["not a UUID", { businessId: "not-a-uuid" }],
+  ])(
+    "Given businessId is %s, when setup is confirmed, then the answer is 400 validation_failed and nothing is saved",
+    async (_, body) => {
+      const { confirm, db } = setup();
+
+      const response = await confirm(body);
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+      expect(db.calls).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ["tech", "ann"],
+    ["dispatcher", "dora"],
+  ])(
+    "Given a %s of business A (no business.manage), when they confirm A's setup, then they get 403 permission_denied and nothing is saved",
+    async (_, token) => {
+      const { confirm, db } = setup();
+
+      const response = await confirm({ businessId: BUSINESS }, token);
+
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("permission_denied");
+      expect(db.calls).toHaveLength(0);
+    },
+  );
+
+  it("Given the owner lost business.manage after the token was issued, when they confirm, then they get 403 (checked live)", async () => {
+    const { confirm, confirmCalls } = setup({ refuse: true });
+
+    const response = await confirm({ businessId: BUSINESS });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(confirmCalls()).toHaveLength(1);
+  });
+
+  it("Given the owner of business B, when they confirm business A's setup, then they get 404 not_found and A is not confirmed", async () => {
+    const { confirm, db, state } = setup();
+
+    const response = await confirm({ businessId: BUSINESS }, "bob");
+
+    expect(response.status).toBe(404);
+    const error = await errorOf(response);
+    expect(error.code).toBe("not_found");
+    // The route itself answers, not the app's "No such route".
+    expect(error.message).not.toBe("No such route");
+    expect(db.calls).toHaveLength(0);
+    expect(state.confirmed).toBe(false);
+  });
+
+  it("Given the database answers not_found (membership ended since the token), when the owner confirms, then they get 404 not_found", async () => {
+    const { confirm, confirmCalls } = setup({ notFound: true });
+
+    const response = await confirm({ businessId: BUSINESS });
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(confirmCalls()).toHaveLength(1);
   });
 });

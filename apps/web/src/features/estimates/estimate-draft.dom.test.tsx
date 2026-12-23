@@ -83,6 +83,7 @@ describe("build and save a draft", () => {
 
   it("Given a saved draft, when lines, tax, valid for or the note change and Save draft is pressed, then editEstimate is sent with all the lines and the page shows the answer's totals", async () => {
     server.estimates = [estimate()];
+    const seenAt = server.estimates[0]?.updatedAt;
     await open(EstimatePage);
     await type("price", "50");
     await type("taxPercent", "0");
@@ -102,6 +103,7 @@ describe("build and save a draft", () => {
       taxBasisPoints: 0,
       validDays: 14,
       note: "New note",
+      updatedAt: seenAt,
     });
     expect(shown()).toContain("$444.00");
     expect(shown()).not.toContain("$469.81");

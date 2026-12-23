@@ -10,6 +10,7 @@ import {
   type Result,
   usernameSchema,
 } from "@jovi/shared";
+import { EMAIL_CODES_PER_DAY } from "../../../platform/email-cap";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -39,17 +40,15 @@ export const EMAIL_CODE_RESEND_SECONDS = 30;
 export const EMAIL_CODE_MAX_WRONG_TRIES = 5;
 export const EMAIL_CODES_PER_ADDRESS_PER_HOUR = 5;
 export const EMAIL_CODES_PER_IP_PER_HOUR = 20;
-/** Per UTC day for all addresses: the Resend free plan sends 100 a day, shared (choice 2). */
-export const EMAIL_CODES_PER_DAY = 50;
 export const EMAIL_VERIFY_CALLS_PER_IP = 20;
 export const EMAIL_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 /** Leaked checks before a code, per IP. Apart from the verify calls, so they never use those up. */
 export const PASSWORD_CHECKS_PER_IP = 20;
 /**
- * How long a reset takes from when it is stored to its answer (B468), for a known and an unknown
- * name. Longer than a normal send, so the email is out before the answer.
+ * How long a reset (B468) or an email change (B510) takes from when it is stored to its answer,
+ * whether an email goes out or not. Longer than a normal send, so the email is out before it.
  */
-export const RESET_ANSWER_MS = 2000;
+export const HIDDEN_SEND_ANSWER_MS = 2000;
 /** The longest window is one day, so older rows are never read again. */
 export const EMAIL_CODE_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -73,7 +72,6 @@ export interface EmailCodeDeps {
   /** The password lockout (B37): a reset clears it for the account's names. */
   attempts: LoginAttemptStore;
   newCode: () => string;
-  padding: SendPadding;
   rateLimits: RateLimits;
   logger: Logger;
   errorReporter: ErrorReporter;
@@ -81,41 +79,6 @@ export interface EmailCodeDeps {
 
 type Sleep = (ms: number) => Promise<void>;
 export const realSleep: Sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-
-/** Until the first real send is timed: about what one email API call takes. */
-export const EMAIL_SEND_GUESS_MS = 300;
-
-/**
- * Makes a request that sends nothing take about as long as one that sends (choice 3): an email
- * change to a taken address must not answer faster than one to a free address. Keeps a running
- * average of real send times. A reset has its own fixed wait (B468).
- */
-export interface SendPadding {
-  /** Runs one real send and counts how long it took, failed or not. */
-  timed<T>(send: () => Promise<T>): Promise<T>;
-  /** Waits about as long as a real send takes. */
-  wait(): Promise<void>;
-}
-
-export function createSendPadding(
-  options: { sleep?: Sleep; clock?: () => number } = {},
-): SendPadding {
-  const sleep = options.sleep ?? realSleep;
-  const clock = options.clock ?? (() => performance.now());
-  let average: number | null = null;
-  return {
-    async timed(send) {
-      const start = clock();
-      try {
-        return await send();
-      } finally {
-        const took = Math.max(0, clock() - start);
-        average = average === null ? took : average * 0.7 + took * 0.3;
-      }
-    },
-    wait: () => sleep(Math.round(average ?? EMAIL_SEND_GUESS_MS)),
-  };
-}
 
 /** Trimmed and lower case, nothing else folded (no dots, no "+"). */
 export const normalEmail = (typed: string) => typed.trim().toLowerCase();
@@ -241,7 +204,7 @@ async function storeUnderLimits(
   return ok({ to: outgoing.to, senderName: SENDER_NAME, ...content });
 }
 
-/** Still sending when the reset had to answer, or the vendor's error. */
+/** Still sending when the request had to answer, or the vendor's error. */
 type SendFailure = "too_slow" | "failed";
 
 /** The vendor error may hold the address: log and report a constant, never the error. */
@@ -260,7 +223,7 @@ function reportSendFailed(deps: SendDeps, reason: SendFailure, scope?: RequestSc
 
 /** Stores one request under the limits, then sends. A failed send is `email_unavailable`. */
 export async function sendUnderLimits(
-  deps: SendDeps & Pick<EmailCodeDeps, "padding">,
+  deps: SendDeps,
   addressKey: string,
   outgoing: Outgoing,
   ip: string,
@@ -268,19 +231,50 @@ export async function sendUnderLimits(
 ): Promise<Result<void, RequestEmailCodeError>> {
   const stored = await storeUnderLimits(deps, addressKey, outgoing, ip, scope);
   if (!stored.ok) return stored;
-  const message = stored.value;
-  if (!message) {
-    await deps.padding.wait();
-    return ok(undefined);
-  }
+  if (!stored.value) return ok(undefined);
   // Only the email port sees the raw address and the code.
   try {
-    await deps.padding.timed(() => deps.email.send(message));
+    await deps.email.send(stored.value);
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
     reportSendFailed(deps, "failed", scope);
     return err("email_unavailable");
   }
+  return ok(undefined);
+}
+
+/**
+ * Stores one request under the limits, then sends and answers the same after one fixed time, also
+ * when there is nothing to send or the send fails or hangs (B468, B510): only the log and the
+ * alert tell. For requests where an error or a fast answer would tell who has an account.
+ */
+export async function sendInFixedTime(
+  deps: SendDeps & { sleep: Sleep },
+  addressKey: string,
+  outgoing: Outgoing,
+  ip: string,
+  scope?: RequestScope,
+): Promise<Result<void, EmailLimit>> {
+  const stored = await storeUnderLimits(deps, addressKey, outgoing, ip, scope);
+  if (!stored.ok) return stored;
+  const message = stored.value;
+  const answerTime = deps.sleep(HIDDEN_SEND_ANSWER_MS);
+  if (message) {
+    const sending = async () => {
+      await deps.email.send(message);
+      return null;
+    };
+    // Still sending at the answer time counts as failed. The race also catches a later error.
+    const failure = await Promise.race<SendFailure | null>([
+      sending(),
+      answerTime.then(() => "too_slow" as const),
+    ]).catch((error) => {
+      if (error instanceof VendorCallInTransaction) throw error;
+      return "failed" as const;
+    });
+    if (failure) reportSendFailed(deps, failure, scope);
+  }
+  await answerTime;
   return ok(undefined);
 }
 
@@ -377,8 +371,7 @@ export const lockKeysOf = (
 
 /**
  * A reset code to the account's login email for a known name; nothing for an unknown one. Both
- * answer the same after one fixed time, also when the send fails or hangs (B468): only the log
- * and the alert tell.
+ * get the same answer after the same time (B468).
  */
 export const requestPasswordReset =
   (deps: EmailCodeDeps & { sleep: Sleep }) =>
@@ -387,28 +380,7 @@ export const requestPasswordReset =
     const outgoing: Outgoing = account.email
       ? { kind: "code", purpose: "password_reset", to: account.email }
       : { kind: "nothing", purpose: "password_reset" };
-    const stored = await storeUnderLimits(deps, account.key, outgoing, ip, scope);
-    if (!stored.ok) return stored;
-    const message = stored.value;
-    const answerTime = deps.sleep(RESET_ANSWER_MS);
-    if (message) {
-      // Timed for the email change's padding only: a reset's own wait is fixed.
-      const sending = async () => {
-        await deps.padding.timed(() => deps.email.send(message));
-        return null;
-      };
-      // Still sending at the answer time counts as failed. The race also catches a later error.
-      const failure = await Promise.race<SendFailure | null>([
-        sending(),
-        answerTime.then(() => "too_slow" as const),
-      ]).catch((error) => {
-        if (error instanceof VendorCallInTransaction) throw error;
-        return "failed" as const;
-      });
-      if (failure) reportSendFailed(deps, failure, scope);
-    }
-    await answerTime;
-    return ok(undefined);
+    return sendInFixedTime(deps, account.key, outgoing, ip, scope);
   };
 
 /** Length counts characters (code points), not UTF-16 units. */

@@ -10,6 +10,7 @@ import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../platform/queue";
+import { createTestEmailCap } from "../../../platform/testing";
 import { createMessagingModule, messagingQueueHandlers } from "../index";
 import type { PushPort } from "./ports";
 
@@ -118,6 +119,7 @@ function setup({
   const lines: LogLine[] = [];
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
     db,
     push,
     logger: recordingLogger(lines),

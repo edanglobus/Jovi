@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { anyControl, controlExceptLines } from "../control-characters";
 import { defineRoute } from "./route";
 
 /** Limits the estimate screens check too, so the person sees the rule before saving. */
@@ -38,13 +39,8 @@ export const estimateStatuses = [
 ] as const;
 export type EstimateStatus = (typeof estimateStatuses)[number];
 
-// Control characters (C0, DEL and C1) would break the email and page lines. The note may hold
-// new lines and tabs; a line's text holds none.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const controlExceptLines = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const anyControl = /[\u0000-\u001F\u007F-\u009F]/;
-
+// Control characters would break the email and page lines. The note may hold new lines and tabs;
+// a line's text holds none.
 export const estimateLineInputSchema = z.object({
   text: z
     .string()
@@ -124,6 +120,17 @@ export const estimateSchema = z.object({
 });
 export type Estimate = z.infer<typeof estimateSchema>;
 
+// Exactly what the answers hold (milliseconds). Postgres has no year 0.
+const seenUpdatedAt = z.iso
+  .datetime({ precision: 3 })
+  .refine((value) => !value.startsWith("0000"), "No year 0");
+/** For a write that would go over, or send, what another person saved meanwhile (B486). */
+const draftUpdatedAt = seenUpdatedAt
+  .optional()
+  .describe(
+    "The estimate's updatedAt as the person saw it, unchanged. The app always sends it; left out, a change by someone else is not noticed",
+  );
+
 const estimateAnswer = z.object({ estimate: estimateSchema });
 
 const notFound = {
@@ -135,6 +142,11 @@ const jobClosed = {
   status: 409,
   code: "job_closed",
   when: "The job is done or canceled: its price is settled",
+} as const;
+const estimateChanged = {
+  status: 409,
+  code: "estimate_changed",
+  when: "The estimate changed after updatedAt: read it again",
 } as const;
 const totalTooLarge = {
   status: 422,
@@ -200,7 +212,7 @@ export const getEstimate = defineRoute({
   errors: [notFound],
 });
 
-// Spec: agent-os/specs/2026-12-22-1400-estimates
+// Specs: agent-os/specs/2026-12-22-1400-estimates, 2026-12-23-0320-estimate-changed-check
 export const editEstimate = defineRoute({
   id: "editEstimate",
   method: "patch",
@@ -215,6 +227,7 @@ export const editEstimate = defineRoute({
     taxBasisPoints: taxBasisPoints.optional(),
     validDays: validDays.optional(),
     note: customerNote.optional(),
+    updatedAt: draftUpdatedAt,
   }),
   response: { status: 200, schema: estimateAnswer },
   errors: [
@@ -226,11 +239,12 @@ export const editEstimate = defineRoute({
       code: "estimate_approved",
       when: "Another version is approved: its total is the job's price",
     },
+    estimateChanged,
     totalTooLarge,
   ],
 });
 
-// Spec: agent-os/specs/2026-12-22-1400-estimates
+// Specs: agent-os/specs/2026-12-22-1400-estimates, 2026-12-23-0320-estimate-changed-check
 export const sendEstimate = defineRoute({
   id: "sendEstimate",
   method: "post",
@@ -241,7 +255,7 @@ export const sendEstimate = defineRoute({
   access: "job.close",
   idempotent: true,
   params: z.object({ estimateId: z.uuid() }),
-  body: z.object({ businessId: z.uuid() }),
+  body: z.object({ businessId: z.uuid(), updatedAt: draftUpdatedAt }),
   response: { status: 200, schema: estimateAnswer },
   errors: [
     notFound,
@@ -252,6 +266,7 @@ export const sendEstimate = defineRoute({
       code: "estimate_approved",
       when: "Another version is approved: its total is the job's price",
     },
+    estimateChanged,
     { status: 422, code: "no_lines", when: "The estimate has no lines" },
     {
       status: 422,
@@ -304,10 +319,7 @@ export const decideEstimateByHand = defineRoute({
       .min(0)
       .max(estimateLimits.maxCents)
       .describe("The total the person saw and the customer answered to"),
-    // Exactly what the answers hold (milliseconds). Postgres has no year 0.
-    updatedAt: z.iso
-      .datetime({ precision: 3 })
-      .refine((value) => !value.startsWith("0000"), "No year 0")
+    updatedAt: seenUpdatedAt
       .optional()
       .describe(
         "The estimate's updatedAt as the person saw it, unchanged. The app always sends it; left out, only the total is checked",

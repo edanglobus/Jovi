@@ -10,12 +10,12 @@ import {
   checkNewPassword,
   claimCode,
   type EmailCodeDeps,
+  type EmailLimit,
   loginOfName,
   normalEmail,
   type PasswordRejection,
   passwordRuleBroken,
-  type RequestEmailCodeError,
-  sendUnderLimits,
+  sendInFixedTime,
   underVerifyLimit,
   userOfName,
 } from "./email-codes";
@@ -40,13 +40,14 @@ export interface PasswordLoginDeps
     | "leakedPasswords"
     | "hmac"
     | "newCode"
-    | "padding"
     | "rateLimits"
     | "logger"
     | "errorReporter"
   > {
   attempts: LoginAttemptStore;
   sessions: { mint: EmailCodeDeps["sessions"]["mint"] };
+  /** The fixed wait before an email change answers (B510). */
+  sleep: (ms: number) => Promise<void>;
   /** HMAC of a username under RESERVED_NAMES_HMAC_SECRET (never rotated). */
   reservedHmac: (username: string) => string;
   /** A hash of nothing anyone knows: unknown and locked names are compared against it. */
@@ -156,10 +157,12 @@ const shown = (login: { email: string; username: string | null }) => ({
   username: login.username,
 });
 
-/** Me > Login & security: login email and username, never a pending email. */
+/** Login email, username and own name (B483), never a pending email. */
 export const getMyLogin = (deps: PasswordLoginDeps) => async (userId: string) => {
   const login = await deps.logins.loginOf(userId);
-  return login ? shown(login) : null;
+  if (!login) return null;
+  // A failed name read fails the request: a null would say "never gave one".
+  return { ...shown(login), name: await deps.logins.nameOf(userId) };
 };
 
 export type ChangePasswordError = LoginError | PasswordRejection | "login_gone";
@@ -228,7 +231,8 @@ export const setUsername =
 
 /**
  * Emails a code to the new address, bound to the caller and the address. An address another
- * person uses gets the same answer and no code; the request still counts (choice 3).
+ * person uses gets the same answer after the same time and no code; the request still counts
+ * (choice 3, B510).
  */
 export const requestEmailChange =
   (deps: PasswordLoginDeps) =>
@@ -237,12 +241,12 @@ export const requestEmailChange =
     input: { newEmail: string; currentPassword: string },
     ip: string,
     scope?: RequestScope,
-  ): Promise<Result<void, LoginError | RequestEmailCodeError>> => {
+  ): Promise<Result<void, LoginError | EmailLimit>> => {
     const proof = await proveCurrent(deps, caller, input.currentPassword, ip);
     if (!proof.ok) return proof;
     const email = normalEmail(input.newEmail);
     const taken = await deps.logins.emailTaken(email);
-    return sendUnderLimits(
+    return sendInFixedTime(
       deps,
       email,
       taken

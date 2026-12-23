@@ -1,5 +1,6 @@
 import type { Board } from "@jovi/shared";
 import { Button, Card, StatStrip, EmptyState as WebEmptyState } from "@jovi/ui/web";
+import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { AssignJob } from "../../calendar";
@@ -8,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  myLoginQuery,
   OfflineBanner,
   PageHeader,
   useNow,
@@ -141,6 +143,8 @@ export function DashboardPage() {
   const businesses = useBusinesses();
   const started = useGetStarted(data.businessId);
   const now = useNow();
+  // Only for the name: Today never waits for it or says it failed.
+  const { data: login } = useQuery(myLoginQuery);
   const openNewJob = useOpenNewJob();
   // After a 403 or 404 the held board must not show.
   const board = data.state === "error" || data.state === "no_access" ? undefined : data.board;
@@ -171,7 +175,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={greeting(now, board.timeZone)}
+        title={greeting(now, board.timeZone, login?.name)}
         subtitle={subtitle(board, newOwner && card !== null)}
       />
       <StateBanner data={data} />

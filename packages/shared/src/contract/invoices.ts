@@ -3,7 +3,7 @@
 // card is charged and the ledger never changes here. A sent invoice is
 // emailed to the customer as a PDF.
 // Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
-// 2026-12-23-0002-undo-invoice-paid
+// 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed
 import { z } from "zod";
 import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
 import { businessAddressSchema } from "./identity";
@@ -52,6 +52,12 @@ export const invoiceSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
+  emailFailedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after a resend (until that fails too), once replaced and after an erase. Always null to a technician who added the job: the owner sees it (B451)",
+    ),
   paidAt: z.iso
     .datetime()
     .nullable()
@@ -296,7 +302,7 @@ export const resendInvoice = defineRoute({
   path: "/v1/invoices/{invoiceId}/resend",
   tag: "documents",
   summary:
-    "Email a sent or paid invoice again, with the same PDF, to the address it was sent to. For another address make a new version",
+    "Email a sent or paid invoice again to the address it was sent to. A paid one goes with a PDF that says when and how it was paid; getInvoicePdf still answers the PDF as it was sent. For another address make a new version",
   access: "job.close",
   idempotent: true,
   params: invoiceParams,

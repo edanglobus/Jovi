@@ -12,6 +12,7 @@ import {
   defaultPaidTo,
   editJob,
   editJobType,
+  exportJobs,
   getBoard,
   getCanceledJob,
   getFreeTechs,
@@ -27,6 +28,7 @@ import {
   paymentMethods,
   previewJobCorrection,
   previewJobPercent,
+  queueJobsExport,
   resolveAddress,
   searchJobs,
   searchJobsTable,
@@ -1133,5 +1135,43 @@ describe("searchJobsTable contract (B371)", () => {
 
   it("Given a job that needs you for more than one reason, when the reasons are read, then late comes first, then no tech, then not closed", () => {
     expect(needsYouReasons).toEqual(["late", "no_tech", "not_closed"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1230-filter-cancel-reason
+describe("Cancel reason filters: input", () => {
+  const business = "0193b6a0-7c00-7000-8000-00000000000a";
+  const id = "0193b6a0-7c00-7000-8000-0000000000e1";
+  const early = "2026-03-01T00:00:00.000Z";
+  const late = "2026-04-01T00:00:00.000Z";
+  // Both job lists and both exports.
+  const bodies = [searchJobs.body, searchJobsTable.body, exportJobs.body, queueJobsExport.body];
+  const parse = (filters: object) =>
+    bodies.map((body) => body.safeParse({ id, businessId: business, ...filters }));
+  const failedOn = (filters: object) =>
+    parse(filters).map((result) => result.error?.issues.map((issue) => String(issue.path[0])));
+
+  it("Given a body with `cancelKinds` and `canceledFrom` before `canceledTo`, when it is parsed, then it passes for both job lists and both exports", () => {
+    const filters = { cancelKinds: ["price_too_high"], canceledFrom: early, canceledTo: late };
+
+    const results = parse(filters);
+
+    for (const result of results) expect(result.data).toMatchObject(filters);
+  });
+
+  it("Given an unknown or empty `cancelKinds`, when the body is parsed, then it fails (400 `validation_failed`)", () => {
+    const unknown = failedOn({ cancelKinds: ["too_far"] });
+    const empty = failedOn({ cancelKinds: [] });
+
+    expect(unknown).toEqual(bodies.map(() => ["cancelKinds"]));
+    expect(empty).toEqual(bodies.map(() => ["cancelKinds"]));
+  });
+
+  it("Given `canceledFrom` equal to or after `canceledTo`, when the body is parsed, then it fails on `canceledTo`", () => {
+    const equal = failedOn({ canceledFrom: early, canceledTo: early });
+    const after = failedOn({ canceledFrom: late, canceledTo: early });
+
+    expect(equal).toEqual(bodies.map(() => ["canceledTo"]));
+    expect(after).toEqual(bodies.map(() => ["canceledTo"]));
   });
 });

@@ -384,14 +384,14 @@ export const closeSchema = z.object({
 });
 export type JobClose = z.infer<typeof closeSchema>;
 
-// Spec: agent-os/specs/2026-12-14-0400-close-job
+// Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
   method: "post",
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts, or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
+    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no receipt or review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -430,7 +430,7 @@ export const closeJob = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "Done needs an arrived job; customer canceled needs an accepted, on the way or arrived job",
+      when: "Done needs an arrived job, or with job.view_all an accepted, on the way or arrived one; customer canceled needs an accepted, on the way or arrived job",
     },
     {
       status: 409,
@@ -1387,8 +1387,21 @@ export const calendarJobPriceSchema = z.object({
 
 export type CalendarJobPrice = z.infer<typeof calendarJobPriceSchema>;
 
-// Spec: agent-os/specs/2026-12-14-2030-calendar
-/** One job block on the owner's calendar (F11). Canceled jobs never show. */
+// Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+/** Since when a job is late and who to call: one rule in the Jobs table and the calendar (B502). */
+export const jobLateSchema = z.object({
+  lateSince: z.iso
+    .datetime()
+    .nullable()
+    .describe("UTC. Count the minutes late from here; null when the tech is not late"),
+  techPhone: z
+    .string()
+    .nullable()
+    .describe("Only with team.manage, and only while the tech holds the open job"),
+});
+
+// Spec: agent-os/specs/2026-12-14-2030-calendar, 2026-12-23-0651-calendar-customers (B502)
+/** One job block on the owner's calendar (F11). Canceled jobs show only when asked for. */
 export const calendarJobSchema = z.object({
   id: z.uuid(),
   status: z.enum(jobStatuses),
@@ -1402,6 +1415,10 @@ export const calendarJobSchema = z.object({
   /** Length from the job type. */
   minutes: z.int().min(1),
   ...calendarJobPriceSchema.shape,
+  customerName: boardJobSchema.shape.customerName.describe(
+    "Null without customer.view, with no saved name, or once the customer is erased",
+  ),
+  ...jobLateSchema.shape,
 });
 
 export type CalendarJob = z.infer<typeof calendarJobSchema>;
@@ -1418,6 +1435,11 @@ export const getCalendar = defineRoute({
     businessId: z.uuid(),
     from: z.iso.date().describe("First day, `yyyy-mm-dd` in the business time zone"),
     days: z.coerce.number().int().min(1).max(MAX_CALENDAR_DAYS).default(1),
+    // Text, not a boolean: z.coerce.boolean() reads "false" as true.
+    includeCanceled: z
+      .enum(["true", "false"])
+      .optional()
+      .describe("`true` adds canceled jobs; left out, they stay out (B502)"),
   }),
   response: {
     status: 200,
@@ -1428,7 +1450,7 @@ export const getCalendar = defineRoute({
       days: z.int(),
       /** Active members who can take jobs, plus anyone holding a job in these days, by name. */
       techs: z.array(z.object({ id: z.uuid(), name: z.string() })),
-      /** Not canceled, not deleted, starting in these days; ordered by start. */
+      /** Not deleted, starting in these days, by start; canceled only with includeCanceled. */
       jobs: z.array(calendarJobSchema),
     }),
   },
@@ -1628,6 +1650,20 @@ export const jobListItemSchema = z.object({
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
 
+/**
+ * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
+ * text, erased) is other: the text itself is never in an answer.
+ */
+export const cancelKinds = [
+  "customer_canceled",
+  "found_someone_else",
+  "customer_not_there",
+  "price_too_high",
+  "made_by_mistake",
+  "other",
+] as const;
+export type CancelKind = (typeof cancelKinds)[number];
+
 const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 
 /** The filters of the job list (F10). Search and the Excel export (B27) take the same ones. */
@@ -1680,6 +1716,15 @@ export const jobFiltersSchema = z.object({
     .describe("0 to 23, of the job start in each business's time zone"),
   doneFrom: z.iso.datetime().optional().describe("UTC; done jobs closed at or after it"),
   doneTo: z.iso.datetime().optional().describe("UTC; done jobs closed before it"),
+  // B497: "See the jobs" on What got away. Spec: agent-os/specs/2026-12-23-1230-filter-cancel-reason
+  cancelKinds: z
+    .array(z.enum(cancelKinds))
+    .min(1)
+    .max(cancelKinds.length)
+    .optional()
+    .describe("Canceled jobs with one of these reasons"),
+  canceledFrom: z.iso.datetime().optional().describe("UTC; canceled jobs closed at or after it"),
+  canceledTo: z.iso.datetime().optional().describe("UTC; canceled jobs closed before it"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -1704,6 +1749,13 @@ export const checkJobFilters = <S extends z.ZodType<JobFilters>>(schema: S): S =
         f.doneTo === undefined ||
         Date.parse(f.doneFrom) < Date.parse(f.doneTo),
       { path: ["doneTo"], message: "Must be after doneFrom" },
+    )
+    .refine(
+      (f) =>
+        f.canceledFrom === undefined ||
+        f.canceledTo === undefined ||
+        Date.parse(f.canceledFrom) < Date.parse(f.canceledTo),
+      { path: ["canceledTo"], message: "Must be after canceledFrom" },
     );
 
 const jobSearchSchema = checkJobFilters(pageQuerySchema.extend(jobFiltersSchema.shape));
@@ -1740,7 +1792,7 @@ export const searchJobs = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, canceledFrom is not before canceledTo, or the cursor is broken",
     },
     {
       status: 403,
@@ -1759,14 +1811,7 @@ export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
   needsYou: z.enum(needsYouReasons).nullable().describe("Null when it can wait"),
-  lateSince: z.iso
-    .datetime()
-    .nullable()
-    .describe("UTC. Count the minutes late from here; null when the tech is not late"),
-  techPhone: z
-    .string()
-    .nullable()
-    .describe("Only with team.manage, and only while the tech holds the open job"),
+  ...jobLateSchema.shape,
 });
 
 export type JobsTableRow = z.infer<typeof jobsTableRowSchema>;
@@ -1823,7 +1868,7 @@ export const searchJobsTable = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, canceledFrom is not before canceledTo, or the cursor is broken",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
   ],

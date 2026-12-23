@@ -2,6 +2,7 @@
 // to Jovi support. Publishes FeedbackSent (outbox) and listens to it itself.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
+import type { EmailCap } from "../../platform/email-cap";
 import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
@@ -20,6 +21,8 @@ export function createSupportModule(deps: {
   rateLimits: RateLimits;
   /** The email port (integrations/email EmailSender), wrapped by outsideTransaction. */
   email: EmailPort;
+  /** Feedback emails count in the day too (B467). */
+  emailCap: EmailCap;
   /** SUPPORT_EMAIL. Not set (only with the fake provider): feedback is saved, no email. */
   supportEmail: string | undefined;
   logger: Logger;

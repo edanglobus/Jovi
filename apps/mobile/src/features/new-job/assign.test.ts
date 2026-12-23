@@ -62,6 +62,9 @@ const busyJob: CalendarJob = {
   minutes: 60,
   quotedPriceCents: null,
   offeredTo: 0,
+  customerName: null,
+  lateSince: null,
+  techPhone: null,
 };
 
 const heldCalendar: Calendar = {

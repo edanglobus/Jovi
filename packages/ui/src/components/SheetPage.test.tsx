@@ -1,0 +1,50 @@
+// @vitest-environment happy-dom
+// Spec: agent-os/specs/2026-12-23-1046-who-should-take-it (B377), "Screen reader and motion". Looks and motion:
+// visual/phone-sheet.spec.ts.
+import { describe, expect, it, vi } from "vitest";
+import { mount, readAloud } from "../../testing/phone";
+import { Badge, SheetPage } from "../index";
+
+vi.mock("../haptic", () => ({ haptic: vi.fn() }));
+vi.mock("react-native", async (load) =>
+  (await import("../../testing/phone")).keepPhoneProps(await load<object>()),
+);
+
+const ROWS = "Rows";
+/** Every line of text on the sheet (react-native-web gives each `Text` a dir). */
+const lines = (host: HTMLElement) =>
+  [...host.querySelectorAll('[dir="auto"]')].map((line) => line.textContent);
+
+describe("@jovi/ui SheetPage", () => {
+  it("Given SheetPage, then its title is a heading and comes first", () => {
+    const view = mount(
+      <SheetPage
+        title="Who should take it?"
+        subtitle="Car key"
+        note="Assign or offer"
+        bottomInset={34}
+      >
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    const heading = view.one("heading");
+
+    expect(readAloud(heading)).toBe("Who should take it?");
+    expect(lines(view.host)).toEqual(["Who should take it?", "Car key", "Rows", "Assign or offer"]);
+    view.done();
+  });
+
+  it("Given no subtitle and no note, then no empty line is drawn", () => {
+    const view = mount(
+      <SheetPage title="Who should take it?" bottomInset={0}>
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    const shown = lines(view.host);
+
+    expect(shown).toEqual(["Who should take it?", "Rows"]);
+    view.done();
+  });
+});

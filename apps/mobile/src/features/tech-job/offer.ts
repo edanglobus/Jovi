@@ -2,13 +2,13 @@
 import {
   type ApiResult,
   type BusinessActions,
+  type ClientNotification,
   type DateFormat,
   formatDate,
   isGoneCode,
   type Job,
   type JobContact,
   type JobWork,
-  type Notification,
   type OfferView,
   phonePointSchema,
 } from "@jovi/shared";
@@ -155,7 +155,7 @@ export interface OfferRow {
 }
 
 /** The tech's job offers from their notifications: one row per job, newest first. */
-export function offerRows(notifications: readonly Notification[]): OfferRow[] {
+export function offerRows(notifications: readonly ClientNotification[]): OfferRow[] {
   const seen = new Set<string>();
   const rows: OfferRow[] = [];
   const newestFirst = [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

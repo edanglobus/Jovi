@@ -1,5 +1,5 @@
-// The invoice PDF in words (B410): only frozen values, so the same invoice always gives the same
-// document. No customer email or phone: a tech may open it (B124).
+// The invoice PDF in words (B410): only frozen values, so the same invoice and
+// paid mark always give the same document. No customer email or phone: a tech may open it (B124).
 import {
   formatDate,
   formatMoney,
@@ -8,6 +8,12 @@ import {
   type PhoneE164,
 } from "@jovi/shared";
 import type { InvoiceDocument, InvoiceToEmail } from "./ports";
+
+/** The day (`yyyy-mm-dd`, the business's own) and the method a PDF says it was paid. */
+export interface PaidMark {
+  on: string;
+  with: PaymentMethod;
+}
 
 const methodWords: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -34,8 +40,12 @@ function addressLines({
   return [unit ? `${street}, ${unit}` : street, `${city}, ${region} ${postal_code}`];
 }
 
-export function invoiceDocument(invoice: InvoiceToEmail): InvoiceDocument {
-  const { business, paidWith } = invoice;
+/** What the invoice said when it was sent: paid that same day, or due (null). */
+export const paidWhenSent = ({ issuedOn, paidWith }: InvoiceToEmail): PaidMark | null =>
+  paidWith && { on: issuedOn, with: paidWith };
+
+export function invoiceDocument(invoice: InvoiceToEmail, paid: PaidMark | null): InvoiceDocument {
+  const { business } = invoice;
   const date = dayText(invoice.issuedOn);
   const phone = business.phone && phoneText(business.phone);
   const tax = {
@@ -56,10 +66,10 @@ export function invoiceDocument(invoice: InvoiceToEmail): InvoiceDocument {
     sums: [
       { label: "Subtotal", value: formatMoney(invoice.subtotalCents) },
       ...(invoice.taxBasisPoints > 0 ? [tax] : []),
-      { label: paidWith ? "Total" : "Total due", value: formatMoney(invoice.totalCents) },
+      { label: paid ? "Total" : "Total due", value: formatMoney(invoice.totalCents) },
     ],
     note: invoice.note,
-    status: paidWith ? `Paid ${date} · ${methodWords[paidWith]}` : "Due on receipt",
+    status: paid ? `Paid ${dayText(paid.on)} · ${methodWords[paid.with]}` : "Due on receipt",
     questions: phone && `Questions? Call ${phone}.`,
     madeAt: invoice.sentAt,
   };

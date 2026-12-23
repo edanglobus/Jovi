@@ -2,6 +2,7 @@
 // the API saves it and emails it to SUPPORT_EMAIL through the email port.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
 import { z } from "zod";
+import { anyControl, controlExceptLines } from "../control-characters";
 import { defineRoute } from "./route";
 
 /** Lengths the help screens check too, so the person sees the rule before sending. */
@@ -12,13 +13,8 @@ export const feedbackLimits = {
   deviceMaxChars: 120,
 } as const;
 
-// Control characters (C0, DEL and C1) would break the email's lines or hide text. The feedback
-// text may hold new lines and tabs; the short fields hold none.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const controlExceptLines = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const anyControl = /[\u0000-\u001F\u007F-\u009F]/;
-
+// Control characters would break the email's lines or hide text. The feedback text may hold new
+// lines and tabs; the short fields hold none.
 const shortField = (max: number) =>
   z
     .string()

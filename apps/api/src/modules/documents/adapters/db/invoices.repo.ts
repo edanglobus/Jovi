@@ -1,6 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000, 20261223201000 and 20261223212000), with the Idempotency-Key claimed
-// in the write's own transaction.
+// 20261223070000, 20261223201000, 20261223212000, 20261223221000 and 20261223225000), with the
+// Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -25,6 +25,7 @@ import {
   type InvoiceToEmailAnswer,
   invoiceRefusals,
   type OnceRequest,
+  type SettledEmail,
 } from "../../application/ports";
 
 const invoiceRow = z
@@ -70,6 +71,7 @@ const invoiceRow = z
     created_at: utcTime,
     updated_at: utcTime,
     sent_at: utcTime.nullable(),
+    email_failed_at: utcTime.nullable(),
     paid_at: utcTime.nullable(),
     payment_method: z.enum(paymentMethods).nullable(),
   })
@@ -100,6 +102,7 @@ const invoiceRow = z
       createdAt: i.created_at,
       updatedAt: i.updated_at,
       sentAt: i.sent_at,
+      emailFailedAt: i.email_failed_at,
       paidAt: i.paid_at,
       paymentMethod: i.payment_method,
     }),
@@ -185,6 +188,11 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "erased"]) }),
 ]);
 
+const settledEmail: z.ZodType<SettledEmail> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("failed"), notifications: z.int() }),
+  z.object({ outcome: z.enum(["cleared", "unchanged"]) }),
+]);
+
 /** What a repeat needs of the first answer. */
 const storedAnswer = z.object({ invoice: invoiceSchema.pick({ id: true }) });
 
@@ -244,6 +252,8 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
+        // Says this version reads paidMark in the queue item (B452); an older one would refuse it.
+        if (emails) await query("select set_config('documents.paid_mark', 'on', true)");
         const invoice = await run(query, sql, params);
         if (emails) await countEmail(query, userId, invoice);
         return { invoice };
@@ -328,6 +338,14 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
           [businessId, invoiceId],
         );
         return toEmailAnswer.parse(row?.answer);
+      }),
+    settleEmail: ({ businessId, invoiceId, emailId, failed }) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select documents.settle_invoice_email($1, $2, $3, $4) as answer",
+          [businessId, invoiceId, emailId, failed],
+        );
+        return settledEmail.parse(row?.answer);
       }),
   };
 }

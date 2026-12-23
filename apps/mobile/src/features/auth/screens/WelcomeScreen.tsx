@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
+import { LegalLinks } from "../components/LegalLinks";
 import { appToday } from "../components/pictures";
 import { welcomeButtons } from "../welcome";
 
@@ -16,7 +17,6 @@ export function WelcomeScreen() {
       picture={appToday}
       title={t("auth.welcome.title")}
       subtitle={t("auth.welcome.body")}
-      note={t("auth.welcome.terms")}
       insets={useSafeAreaInsets()}
     >
       {/* No phone code in V0 (B132). Log in leads when the flag is on (B44). */}
@@ -25,6 +25,7 @@ export function WelcomeScreen() {
           {button.label}
         </Button>
       ))}
+      <LegalLinks />
     </WelcomePage>
   );
 }

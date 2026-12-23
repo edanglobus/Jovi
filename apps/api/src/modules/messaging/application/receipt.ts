@@ -5,10 +5,16 @@
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
+import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
+import {
+  composeCustomerEmail,
+  type LogoUrl,
+  notRetriedReason,
+  type WebAddress,
+} from "./customer-email";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
 /** Written by the jobs trigger queue_receipt (migration 20261219095000): ids only. */
@@ -24,11 +30,13 @@ const payloadSchema = z.object({ jobId: z.uuid(), eventId: z.uuid() });
 interface Deps {
   receipts: ReceiptRepo;
   email: EmailPort;
+  emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
   receiptUrl: (businessId: string, jobId: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
+  webAddress: WebAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -45,10 +53,20 @@ export const receiptDate = (at: string, timeZone: string) =>
 /**
  * JobDone: one receipt email when the customer gave an email. Throws on a database error or an
  * unavailable provider, so the outbox retries; the same event twice carries one idempotency key
- * and the same body. Logs ids and reasons only, never the address, a name or the text.
+ * and the same body. Over the daily cap (B467) it waits for the next day. Logs ids and reasons only, never the address, a name or the text.
  */
 export const sendReceipt =
-  ({ receipts, email, unsubscribeUrl, receiptUrl, logoUrl, logger, errorReporter }: Deps) =>
+  ({
+    receipts,
+    email,
+    emailCap,
+    unsubscribeUrl,
+    receiptUrl,
+    logoUrl,
+    webAddress,
+    logger,
+    errorReporter,
+  }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { jobId, eventId } = payloadSchema.parse(event.payload);
     const log = logger.child({
@@ -65,6 +83,7 @@ export const sendReceipt =
     const thanks = `Thanks for choosing ${facts.name}.`;
     const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
     const link = receiptUrl(event.businessId, jobId);
+    const key = `receipt-${eventId}`;
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -74,15 +93,15 @@ export const sendReceipt =
         subject: `Your receipt from ${facts.name}`,
         text: [thanks, line, `Your receipt: ${link}`].join("\n\n"),
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(line)}</p><p><a href="${escapeHtml(link)}">Your receipt</a></p>`,
-        idempotencyKey: `receipt-${eventId}`,
+        idempotencyKey: key,
       },
-      unsubscribeUrl,
-      logoUrl,
+      { unsubscribeUrl, logoUrl, webAddress },
     );
     if (prepared.outcome === "skipped") {
       log.info("receipt email skipped", { reason: prepared.reason });
       return;
     }
+    await emailCap.takeOrWait({ kind: "receipt", businessId: event.businessId, key });
     try {
       await email.send(prepared.message);
     } catch (error) {

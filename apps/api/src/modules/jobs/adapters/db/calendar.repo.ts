@@ -1,4 +1,4 @@
-// Postgres side of CalendarRepo: jobs.calendar (migrations 20261214203000, 20261219080000).
+// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20261223223000).
 import { type Calendar, type CalendarJob, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -17,6 +17,9 @@ const calendarRow = z
     minutes: z.int().min(1),
     quoted_price_cents: z.int().min(0).nullable(),
     offered_to: z.int().min(0),
+    customer_name: z.string().nullable(),
+    late_since: utc.nullable(),
+    tech_phone: z.string().nullable(),
   })
   .transform(
     (r): CalendarJob => ({
@@ -30,6 +33,9 @@ const calendarRow = z
       minutes: r.minutes,
       quotedPriceCents: r.quoted_price_cents,
       offeredTo: r.offered_to,
+      customerName: r.customer_name,
+      lateSince: r.late_since,
+      techPhone: r.tech_phone,
     }),
   );
 
@@ -53,11 +59,11 @@ const calendarAnswer = z
 
 export function createCalendarRepo(db: Db): CalendarRepo {
   return {
-    read: (userId, businessId, from, days) =>
+    read: (userId, businessId, from, days, includeCanceled) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select jobs.calendar($1, $2, $3) as answer",
-          [businessId, from, days],
+          "select jobs.calendar($1, $2, $3, $4) as answer",
+          [businessId, from, days, includeCanceled],
         );
         return calendarAnswer.parse(row?.answer);
       }),

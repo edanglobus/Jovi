@@ -6,6 +6,13 @@ describe("permission key schema", () => {
     expect(permissionKeySchema.safeParse("job.close").success).toBe(true);
     expect(permissionKeySchema.safeParse("admin.everything").success).toBe(false);
   });
+
+  // Spec: agent-os/specs/2026-12-23-0651-calendar-customers (B503)
+  it("Given editing a customer, when the actions are read, then it is its own action beside customer.view", () => {
+    const edit = permissionKeySchema.safeParse("customer.edit");
+
+    expect(edit.success).toBe(true);
+  });
 });
 
 describe("readBusinessesClaim", () => {

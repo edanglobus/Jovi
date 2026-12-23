@@ -163,7 +163,12 @@ function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Sho
 export function CorrectionFooter({ correction }: { correction: Shown }) {
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={correction.onBack}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={correction.onBack}
+        disabled={correction.saving}
+      >
         {t("jobs.correct.cancel")}
       </Button>
       <Button size="sm" onClick={correction.onSave} disabled={!correction.canSave}>

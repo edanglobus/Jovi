@@ -12,6 +12,7 @@ from `@jovi/shared`.
   it: commit it, never edit it (left out of Biome)
 - `haptic(kind)` (`success`, `warning`, `error`, `tick`): never throws or waits, silent in a build
   without the native module
+- `src/motion/spring.ts`: the one spring, `useSpringValue(start)` and `springTo(value, to)` (jumps under reduced motion)
 - `src/motion/use-press-scale.ts`: 97% while pressed, 100% under reduced motion (one listener for the
   app). `style` goes on an `Animated.View`, the handlers on the `Pressable`. React Native's own
   `Animated`: nothing behind the door may import Reanimated (`door.test.ts`)
@@ -53,6 +54,19 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
 | `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
 | `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                       |
+
+The app's shell (B351, `design/v4/ux-review/phone-*.png`):
+
+| Name      | Props                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset` |
+| `TabPage` | `title`, `subtitle?`, `start?` (logo), `end?` (a button), `topInset`, `children`                                                             |
+
+`SheetPage` (B377, `phone-assign-tech.png`): `title`, `subtitle?`, `children`, `note?`, `bottomInset`. The inside of a
+route that opens as a sheet; it scrolls by itself.
+
+`TabBar` floats over the page: what scrolls under it ends with `tabBarRoom(bottomInset)` free. Its height is fixed, so its
+words grow only to 1.2.
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
@@ -115,17 +129,23 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 ## Web form page (B449, `design/v4/login`)
 
-| Name            | Props                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px). Lays out any `<form>` inside |
-| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                        |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                             |
-| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                  |
-| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                  |
-| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                              |
+| Name            | Props                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px), `foot?`. Lays out any `<form>` inside                                                                                     |
+| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                                                                                                                     |
+| `PreviewPanel`  | `title`, `children`: the warm panel with a headline over a picture (`PhonePreview` is one with an image)                                                                                         |
+| `PhoneFrame`    | `children`: a phone drawn on it, for a screen made of parts (B322)                                                                                                                               |
+| `StepPage`      | One step of a setup (B322): `logo`, `step`, `stepCount`, `stepLabel`, `title`, `subtitle?`, `actions`, `corner?`, `aside?` (a picture: hidden from screen readers, not in the page under 900 px) |
+| `ChoiceTiles`   | Radio tiles: `label`, `choices` (`value`, `label`, `icon`), `picked`, `onPick`, `error?`. A press on the picked one keeps it                                                                     |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                                                                                                                          |
+| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                                                                                                               |
+| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                                                                                                               |
+| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                                                                                                           |
 
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
+- `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,
+  p, ul, strong and links inside (B325)
 - `Input`'s `labelEnd` comes after the field in the page, so Tab goes from the name to the password
 
 ## Web composites (B343, design v4 Jobs 303:1709)
@@ -176,7 +196,8 @@ string, `packages/ui` never calls `t()`.
   Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
   to what replaced it
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
-  `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto` (all in `DrawerParts.tsx`): the app can't
+  `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
+  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`): the app can't
   style with classes, so a new look goes there
 - A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
   over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`
@@ -244,6 +265,9 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - New name: one line in `names.ts` and one import in each `Icon.tsx`, from the icon's own file
   (`lucide-react/icons/<file>`, the canonical file, not an alias). Never the package root:
   Metro does not tree-shake. `names.test.ts` checks both doors and builds the web one
+- Trade and job type icons (B471) are in `src/icons/job-type-names.ts`. The phone's `Icon` draws them too; the web
+  has `JobTypeIcon` (same props) for them. Import it only from pages that load on demand: `Icon` is in the
+  web's first load
 - Storybook aliases `@react-native/assets-registry/registry` (imported by react-native-svg's web
   build, gone in RN 0.88) to react-native-web's registry (`.storybook/main.ts`)
 

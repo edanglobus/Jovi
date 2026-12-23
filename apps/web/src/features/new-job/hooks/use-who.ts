@@ -55,7 +55,7 @@ export function useWho({
     isMissing: who === "one" && tech === undefined,
     sendTo: {
       freeTechIds: freeNow?.map((one) => one.id),
-      leaveOut: techs?.leaveOut,
+      isLater: !isNow && techs !== null,
       me: userId,
     },
   };

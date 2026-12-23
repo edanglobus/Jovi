@@ -1,10 +1,16 @@
 // Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
-// B25; search last address and last job 20261215062000, B105).
-import type { Customer, CustomerLookup } from "@jovi/shared";
+// B25; search last address and last job 20261215064100, B105; by_id money
+// and last job 20261223223000, B502), customers.edit (20261223230000, B503).
+import type { Customer, CustomerCard, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
-import type { CustomerSearchRows, CustomersRepo, EraseAnswer } from "../../application/ports";
+import type {
+  CustomerSearchRows,
+  CustomersRepo,
+  EditAnswer,
+  EraseAnswer,
+} from "../../application/ports";
 
 const customerFields = {
   id: z.uuid(),
@@ -63,6 +69,15 @@ const eraseAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["has_open_job", "not_found"]) }),
 ]);
 
+/** What a customer paid and their last job: the list and the card read the same two fields. */
+const moneyFields = {
+  spent_cents: z.int(),
+  last_job: z
+    .object({ start: utcTime, job_type: z.string() })
+    .transform((job) => ({ start: job.start, jobType: job.job_type }))
+    .nullable(),
+};
+
 const searchAnswer = z
   .object({
     items: z.array(
@@ -73,9 +88,8 @@ const searchAnswer = z
           name: z.string().nullable(),
           phone: z.string(),
           past_job_count: z.int(),
-          spent_cents: z.int(),
           last_address: z.string().nullable(),
-          last_job: z.object({ start: utcTime, job_type: z.string() }).nullable(),
+          ...moneyFields,
           created_at: z.string(),
         })
         .transform((r) => ({
@@ -89,7 +103,7 @@ const searchAnswer = z
             pastJobCount: r.past_job_count,
             spentCents: r.spent_cents,
             lastAddress: r.last_address,
-            lastJob: r.last_job && { start: r.last_job.start, jobType: r.last_job.job_type },
+            lastJob: r.last_job,
           },
         })),
     ),
@@ -97,9 +111,26 @@ const searchAnswer = z
   })
   .transform((a): CustomerSearchRows => a);
 
+/** The card: customers.by_id and customers.edit answer the same fields. */
+const cardFields = { ...customerFields, ...moneyFields, created_at: utcTime };
+
+const toCard = (c: z.infer<z.ZodObject<typeof cardFields>>): CustomerCard => ({
+  ...toCustomer(c),
+  spentCents: c.spent_cents,
+  lastJob: c.last_job,
+  createdAt: c.created_at,
+});
+
 const byIdAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("found"), ...customerFields }).transform(toCustomer),
+  z.object({ outcome: z.literal("found"), ...cardFields }).transform(toCard),
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
+]);
+
+const editAnswer = z.discriminatedUnion("outcome", [
+  z
+    .object({ outcome: z.literal("edited"), ...cardFields })
+    .transform((c): EditAnswer => ({ outcome: "edited", customer: toCard(c) })),
+  z.object({ outcome: z.enum(["phone_taken", "not_found"]) }),
 ]);
 
 export function createCustomersRepo(db: Db): CustomersRepo {
@@ -135,6 +166,16 @@ export function createCustomersRepo(db: Db): CustomersRepo {
           customerId,
         ]);
         return byIdAnswer.parse(row?.answer);
+      }),
+    edit: (userId, businessId, customerId, { lastAddress, ...changes }) =>
+      db.asCaller(userId, async (query) => {
+        // JSON leaves out undefined, so only the sent fields reach the database. $3::text::jsonb:
+        // the driver would send a bound string as one JSON string (learnings).
+        const [row] = await query<{ answer: unknown }>(
+          "select customers.edit($1, $2, $3::text::jsonb) as answer",
+          [businessId, customerId, JSON.stringify({ ...changes, last_address: lastAddress })],
+        );
+        return editAnswer.parse(row?.answer);
       }),
   };
 }

@@ -1,13 +1,24 @@
 // Jobs tab (design search-and-filters-shared Jobs / Filtered and states-search-and-filters): the
 // search box, the Filters chip and one chip per pick, "N jobs · $X total", and the job rows.
 // Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
-import { colors, radius, StateCard, type StateCardTone, space, textStyles } from "@jovi/ui";
+import type { BusinessActions } from "@jovi/shared";
+import {
+  LegacyButton as Button,
+  colors,
+  radius,
+  StateCard,
+  type StateCardTone,
+  space,
+  textStyles,
+} from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
+import { whoTakesItRoute } from "../../who-takes-it";
 import { FilterSheet } from "../components/FilterSheet";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
@@ -62,7 +73,7 @@ export function JobsList({
     <Jobs
       businessId={businessId}
       userId={signedIn.userId}
-      actions={signedIn.businesses[businessId] ?? []}
+      businesses={signedIn.businesses}
       setsOpen={setsOpen}
       onSetsClose={onSetsClose}
     />
@@ -72,17 +83,19 @@ export function JobsList({
 function Jobs({
   businessId,
   userId,
-  actions,
+  businesses,
   setsOpen,
   onSetsClose,
 }: {
   businessId: string;
   userId: string;
-  actions: readonly string[];
+  businesses: BusinessActions;
   setsOpen: boolean;
   onSetsClose: () => void;
 }) {
+  const actions = businesses[businessId] ?? [];
   const router = useRouter();
+  const room = useTabBarRoom();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [picks, setPicks] = useState<SearchPicks>(noPicks);
@@ -207,21 +220,26 @@ function Jobs({
     const card = stateCard(state);
     return (
       <View style={styles.screen}>
-        {top}
-        <StateCard
-          tone={looks[state].tone}
-          title={card.title}
-          body={looks[state].body ? t(looks[state].body) : null}
-          action={
-            card.action
-              ? {
-                  label: card.action.label,
-                  variant: "accent",
-                  onPress: () => runStateAction(card.action, { refetch: jobs.refetch, clear }),
-                }
-              : null
-          }
-        />
+        <ScrollView
+          contentContainerStyle={[styles.top, { paddingBottom: room + space.sm }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {top}
+          <StateCard
+            tone={looks[state].tone}
+            title={card.title}
+            body={looks[state].body ? t(looks[state].body) : null}
+            action={
+              card.action
+                ? {
+                    label: card.action.label,
+                    variant: "accent",
+                    onPress: () => runStateAction(card.action, { refetch: jobs.refetch, clear }),
+                  }
+                : null
+            }
+          />
+        </ScrollView>
         {sheetView}
       </View>
     );
@@ -232,6 +250,7 @@ function Jobs({
     ? jobs.items.map((item) => ({
         ...jobRow(item, ctx.timeZone),
         opens: jobRowRoute(item, actions, businessId, { userId, jobRoute }),
+        assigns: whoTakesItRoute(item, businessId, businesses),
       }))
     : [];
   return (
@@ -248,7 +267,7 @@ function Jobs({
             </View>
           </View>
         }
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
         onEndReached={() => {
           if (jobs.list.hasNextPage && !jobs.list.isFetchingNextPage) {
             void jobs.list.fetchNextPage();
@@ -259,27 +278,43 @@ function Jobs({
             <Text style={styles.muted}>{t("search.loadMore")}</Text>
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <Pressable
-            style={styles.row}
-            accessible
-            accessibilityRole={item.opens ? "button" : undefined}
-            disabled={!item.opens}
-            onPress={() => {
-              if (item.opens) router.push(item.opens);
-            }}
-          >
-            <View style={styles.rowText}>
-              <Text style={styles.headline} numberOfLines={1}>
-                {item.title}
-              </Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {item.subtitle}
-              </Text>
+        renderItem={({ item }) => {
+          const { assigns } = item;
+          return (
+            <View style={styles.row}>
+              <Pressable
+                style={styles.rowPress}
+                accessible
+                accessibilityRole={item.opens ? "button" : undefined}
+                disabled={!item.opens}
+                onPress={() => {
+                  if (item.opens) router.push(item.opens);
+                }}
+              >
+                <View style={styles.rowText}>
+                  <Text style={styles.headline} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.muted} numberOfLines={1}>
+                    {item.subtitle}
+                  </Text>
+                </View>
+                <Text style={styles.headline}>{item.amount}</Text>
+              </Pressable>
+              {assigns ? (
+                <View style={styles.rowEnd}>
+                  <Button
+                    variant="tinted"
+                    size="medium"
+                    label={t("whoTakesIt.assign")}
+                    accessibilityLabel={t("whoTakesIt.assignJob", { job: item.title })}
+                    onPress={() => router.push(assigns)}
+                  />
+                </View>
+              ) : null}
             </View>
-            <Text style={styles.headline}>{item.amount}</Text>
-          </Pressable>
-        )}
+          );
+        }}
       />
       {sheetView}
     </View>
@@ -319,11 +354,18 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space.md,
-    padding: space.md,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
+  // Beside Assign, not around it: a button in a button can't be reached by a screen reader.
+  rowPress: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.md,
+  },
+  rowEnd: { paddingEnd: space.md },
   rowText: { flex: 1, gap: space.xs },
   headline: { ...textStyles.headline, color: colors.ink },
   muted: { ...textStyles.callout, color: colors.inkMuted },

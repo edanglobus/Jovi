@@ -323,7 +323,7 @@ const alreadyMember = {
 const inviteEmailsLimited = {
   status: 429,
   code: "rate_limited",
-  when: "Channel email: 20 invite emails a day for the business, or 3 to this address. Nothing is saved or sent",
+  when: "Channel email: 20 invite emails a day for the business, 3 to this address, or no email left today for the business or for all businesses (UTC day). Retry-After gives the seconds to wait. Nothing is saved or sent; text and WhatsApp still work",
 } as const;
 
 export const createInvite = defineRoute({
@@ -1158,15 +1158,26 @@ export const myLoginSchema = z.object({
 
 export type MyLogin = z.infer<typeof myLoginSchema>;
 
+/** The login read adds who it is (B483); the Me changes keep answering `myLoginSchema`. */
+export const myLoginWithNameSchema = myLoginSchema.extend({
+  name: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("The person's own name; null when they never gave one. Missing from an older API"),
+});
+
+export type MyLoginWithName = z.infer<typeof myLoginWithNameSchema>;
+
 export const getMyLogin = defineRoute({
   id: "getMyLogin",
   method: "get",
   path: "/v1/me/login",
   tag: "identity",
-  summary: "The caller's login email and username for Me > Login & security",
+  summary: "The caller's login email, username and own name (Me > Login & security, web sidebar)",
   access: "signed_in",
   noBusinessCheck: "The caller's own login, not tied to a business",
-  response: { status: 200, schema: myLoginSchema },
+  response: { status: 200, schema: myLoginWithNameSchema },
   errors: [
     {
       status: 404,
@@ -1365,7 +1376,7 @@ export const requestEmailChange = defineRoute({
   path: "/v1/me/email",
   tag: "identity",
   summary:
-    "Start a login email change with the current password: emails a 6-digit code to the new address (valid 10 minutes). An address another person uses gets the same answer and no code. The login email stays until the code is confirmed",
+    "Start a login email change with the current password: emails a 6-digit code to the new address (valid 10 minutes). An address another person uses, or an email that could not be sent, gets the same answer after the same time and no code. The login email stays until the code is confirmed",
   access: "signed_in",
   noBusinessCheck: "The caller's own login, not tied to a business",
   body: z.object({ newEmail: loginEmailSchema, currentPassword: currentPasswordSchema }),
@@ -1378,7 +1389,6 @@ export const requestEmailChange = defineRoute({
       code: "rate_limited",
       when: "5 email change codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
     },
-    emailUnavailable,
     databaseBusy,
   ],
 });

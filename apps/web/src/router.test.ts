@@ -274,7 +274,7 @@ describe("router web shell v4 (B344)", () => {
     return false;
   };
 
-  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/settings/job-types`, `/setup/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and `/setup/invite` are not", async () => {
+  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/settings/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and the setup steps (B322) are not", async () => {
     const shellPaths = [
       "/",
       "/calendar",
@@ -288,9 +288,16 @@ describe("router web shell v4 (B344)", () => {
       "/team",
       "/settings",
       "/settings/job-types",
-      "/setup/job-types",
     ];
-    const barePaths = ["/log-in", "/create-account", "/join", "/setup/invite"];
+    const barePaths = [
+      "/log-in",
+      "/create-account",
+      "/join",
+      "/setup",
+      "/setup/business",
+      "/setup/job-types",
+      "/setup/invite",
+    ];
     const memory = createRouter({
       routeTree,
       history: createMemoryHistory({ initialEntries: ["/no/such/page"] }),
@@ -376,6 +383,8 @@ describe("router split by section (B484)", () => {
     ["/setup/job-types", "SetupJobTypesPage", () => import("./features/setup")],
     ["/setup/invite", "SetupInvitePage", () => import("./features/setup")],
     ["/join", "JoinPage", () => import("./features/join")],
+    ["/terms", "TermsPage", () => import("./features/legal")],
+    ["/privacy", "PrivacyPage", () => import("./features/legal")],
   ];
 
   it.each(SECTIONS)(
@@ -409,5 +418,27 @@ describe("router split by section (B484)", () => {
     const { defaultPreload } = router.options;
 
     expect(defaultPreload).toBe("intent");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (Pages and addresses).
+describe("router setup steps (B322)", () => {
+  const ID = "0193b6a0-7c00-7000-8000-00000000000a";
+  const validate = (search: Record<string, unknown>) => {
+    const read = byPath["/setup/business"]?.options.validateSearch as
+      | ((search: Record<string, unknown>) => Record<string, unknown>)
+      | undefined;
+    if (!read) throw new Error("the /setup/business route has no validateSearch");
+    return read(search);
+  };
+
+  it("Given `/setup/business`, when its search is read, then only a known trade and a uuid are kept", () => {
+    const good = validate({ trade: "heating_and_air", businessId: ID, other: "x" });
+    const wrong = validate({ trade: "wizard", businessId: "mine" });
+    const builtIn = validate({ trade: "toString", businessId: 7 });
+
+    expect(good).toEqual({ trade: "heating_and_air", businessId: ID });
+    expect(wrong).toEqual({});
+    expect(builtIn).toEqual({});
   });
 });

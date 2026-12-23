@@ -1,6 +1,7 @@
-// Locksmith pack (V0's only pack). Durations are starting guesses; prices are left to the owner.
+// Locksmith pack. Durations are starting guesses; prices are left to the owner.
 // Spec: agent-os/specs/2026-12-13-1900-owner-onboarding
-import type { FieldDefinition, TradePack } from "./schema";
+import type { TradePack } from "./pack-schema";
+import type { FieldDefinition } from "./schema";
 
 const vehicle: FieldDefinition[] = [
   { key: "vehicle_make", label: "Vehicle make", type: "text", required: true },
@@ -18,6 +19,7 @@ const noPrice = { priceMinCents: null, priceMaxCents: null };
 export const locksmithPack = {
   key: "locksmith",
   name: "Locksmith",
+  icon: "key",
   jobTypes: [
     {
       key: "house_lockout",

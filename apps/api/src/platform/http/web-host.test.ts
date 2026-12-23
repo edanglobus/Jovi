@@ -82,6 +82,18 @@ describe("pages and files", () => {
     expect(await response.text()).toBe(INDEX);
   });
 
+  // B325, spec agent-os/specs/2026-12-23-0041-terms-privacy-pages (The pages)
+  it.each(["/terms", "/privacy"])(
+    "Given the API serves the web, when `%s` is asked for with no session, then it answers 200 with the web page",
+    async (path) => {
+      const response = await appWith(devEnv).request(path);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toMatch(/text\/html/);
+      expect(await response.text()).toBe(INDEX);
+    },
+  );
+
   // B478, spec agent-os/specs/2026-12-22-2345-invite-channels (Join page)
   it("Given the join page, when a browser opens it, then no referrer leaves it and search engines skip it; other pages stay as they are", async () => {
     const app = appWith(devEnv);

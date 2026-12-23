@@ -3,18 +3,25 @@
 // real API client over a fake fetch; `router` stands in for expo-router.
 // Spec: agent-os/specs/2026-12-23-0037-offer-answer-retry (B395): a 403 refreshes the session and
 // sends the same answer once more.
+// Spec: agent-os/specs/2026-12-23-0940-offer-read-again (B513): the offer's own read does so too,
+// and a 404 counts when the token does not list the offer's business yet.
 import {
   type AuthSession,
   acceptOffer,
+  codeOf,
   createApiClient,
   createSessionStore,
+  getOffer,
   onPersonLeaves,
   unconfiguredAuthClient,
+  valueOrThrow,
 } from "@jovi/shared";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorMessage, t } from "../../i18n";
-import { offlineText } from "./offer";
+import { offerCard, offlineText } from "./offer";
 import { jobRoute, offerRoute } from "./routes";
+import { screenState } from "./screen-state";
 
 // Loaded per test, so each test fails on its own while the module is missing.
 const load = () => import("./offer-press");
@@ -69,6 +76,7 @@ const newToken = ({ signIn }: Phone) => signIn({ accessToken: NEW_TOKEN, userId:
 /** The offer screen of one job after a push button press, or opened with no press. */
 async function openOffer({
   press,
+  token = TOKEN,
   answer,
   secondAnswer = answer,
   onFirstTry = () => undefined,
@@ -77,6 +85,8 @@ async function openOffer({
   focused = true,
 }: {
   press: "accept" | "decline" | null;
+  /** The token the phone holds when the offer opens. */
+  token?: string;
   answer: Answer;
   /** What every call after the first gets. */
   secondAnswer?: Answer;
@@ -90,7 +100,7 @@ async function openOffer({
   const { createPressHold, offerFlow } = await load();
   const requests: { url: string; body: unknown; token: string | null }[] = [];
   let next = answer;
-  let signedIn: AuthSession | null = { accessToken: TOKEN, userId: ANN };
+  let signedIn: AuthSession | null = { accessToken: token, userId: ANN };
   let tellStore: (session: AuthSession | null) => void = () => undefined;
   const session = createSessionStore({
     ...unconfiguredAuthClient,
@@ -782,6 +792,299 @@ describe("Permissions of the second try (B395)", () => {
         });
         await send();
         expect(offer.requests).toHaveLength(2);
+      }
+    }
+
+    // One line per failed refresh.
+    expect(said.filter((part) => part === refreshError.name)).toHaveLength(secondAnswers.length);
+    for (const secret of secrets) expect(said.join("\n")).not.toContain(secret);
+  });
+});
+
+/** A readable token that lists these businesses, as the API's login makes it. */
+function tokenFor(...businessIds: string[]): string {
+  const businesses = Object.fromEntries(businessIds.map((id) => [id, ["job.accept"]]));
+  const part = (value: unknown) => btoa(JSON.stringify(value)).replace(/=+$/, "");
+  return `${part({ alg: "ES256" })}.${part({ sub: ANN, businesses })}.sig`;
+}
+
+/** The business the tech already works in; the offer is from `BUSINESS`. */
+const FIRST_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const beforeJoin = tokenFor(FIRST_BUSINESS);
+const afterJoin = tokenFor(FIRST_BUSINESS, BUSINESS);
+const joinedToken = ({ signIn }: Phone) => signIn({ accessToken: afterJoin, userId: ANN });
+
+const readUrl = `${API}/v1/jobs/${JOB}/offer?businessId=${BUSINESS}`;
+const openRead = {
+  offer: {
+    jobId: JOB,
+    businessId: BUSINESS,
+    jobType: { name: "Car lockout", icon: "car" },
+    urgent: true,
+    scheduledAt: null,
+    sentAt: "2026-12-22T14:59:00.000Z",
+    state: "open",
+    area: "Brooklyn",
+  },
+};
+const readWorks: Answer = { status: 200, body: openRead };
+
+/** Reads the offer as its screen does, with the app's own retry of a failed query. */
+async function readOffer(answers: Omit<Parameters<typeof openOffer>[0], "press">) {
+  const { offerReadOptions } = await load();
+  const offer = await openOffer({ press: null, ...answers });
+  // As QueryProvider, but with no wait before the retry.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } },
+  });
+  const page = new QueryObserver(client, {
+    ...offerReadOptions,
+    queryKey: ["offer", BUSINESS, JOB],
+    queryFn: async () => valueOrThrow(await offer.flow.read()).offer,
+  });
+  const close = page.subscribe(() => undefined);
+  await vi.waitFor(() => expect(page.getCurrentResult().fetchStatus).toBe("idle"));
+  const { data, error, isPending } = page.getCurrentResult();
+  close();
+  const state = screenState({ isPending, hasData: data !== undefined, errorCode: codeOf(error) });
+  const zone = { locale: "en-US", timeZone: "America/New_York" } as const;
+  return { offer, shown: state === "ready" && data ? offerCard(data, zone).kind : state };
+}
+
+describe("Reading the offer again after an old token (B513)", () => {
+  it.each(["no_business", "permission_denied"])(
+    "Given a tech whose token is older than their access, when the offer is read and gets a 403 (`%s`), then the session is refreshed once, the offer is read once more with the new token, and the open offer shows",
+    async (code) => {
+      expect(getOffer.response.schema.safeParse(openRead).success).toBe(true);
+
+      const { offer, shown } = await readOffer({
+        answer: refused(403, code),
+        secondAnswer: readWorks,
+      });
+
+      expect(shown).toBe("open");
+      expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+      expect(offer.requests).toEqual([
+        { url: readUrl, body: null, token: `Bearer ${TOKEN}` },
+        { url: readUrl, body: null, token: `Bearer ${NEW_TOKEN}` },
+      ]);
+      // vitest can't load the hook: it must read through the flow, not by its own call.
+      expect(readSource("features/tech-job/hooks/use-offer.ts")).not.toContain("getOffer");
+    },
+  );
+
+  it("Given a tech in business A who just joined business B, with a token that lists only A, when B's offer is read and gets a 404, then the session is refreshed once, the offer is read once more, and the open offer shows", async () => {
+    const { offer, shown } = await readOffer({
+      token: beforeJoin,
+      answer: refused(404, "not_found"),
+      secondAnswer: readWorks,
+      onRefresh: joinedToken,
+    });
+
+    expect(shown).toBe("open");
+    expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+    expect(offer.requests).toEqual([
+      { url: readUrl, body: null, token: `Bearer ${beforeJoin}` },
+      { url: readUrl, body: null, token: `Bearer ${afterJoin}` },
+    ]);
+  });
+
+  // Rule 1 of shape.md: the token that was sent is the one that may be old.
+  it("Given a token that lists only A renews during the first read, when B's offer gets a 404, then the token held before the read counts: the offer is read once more, and the open offer shows", async () => {
+    const { offer, shown } = await readOffer({
+      token: beforeJoin,
+      answer: refused(404, "not_found"),
+      secondAnswer: readWorks,
+      onFirstTry: joinedToken,
+      onRefresh: joinedToken,
+    });
+
+    expect(shown).toBe("open");
+    expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+    expect(offer.requests.map(({ token }) => token)).toEqual([
+      `Bearer ${beforeJoin}`,
+      `Bearer ${afterJoin}`,
+    ]);
+  });
+
+  it.each([
+    [403, 403],
+    [403, 404],
+    [404, 403],
+    [404, 404],
+  ])(
+    'Given the second read is refused too (%i, then %i), when it lands, then "This offer is no longer open" shows, and nothing more is refreshed or read, also not by the query\'s own retry',
+    async (first, second) => {
+      const refusal = (status: number) =>
+        refused(status, status === 403 ? "permission_denied" : "not_found");
+
+      // The new token still has no `BUSINESS`: a third read would refresh again.
+      const { offer, shown } = await readOffer({
+        token: beforeJoin,
+        answer: refusal(first),
+        secondAnswer: refusal(second),
+        onRefresh: ({ signIn }) => signIn({ accessToken: beforeJoin, userId: ANN }),
+      });
+
+      expect(shown).toBe("gone");
+      expect(t("techJob.gone")).toBe("This offer is no longer open");
+      expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+      expect(offer.requests).toHaveLength(2);
+      expect(readSource("features/tech-job/hooks/use-offer.ts")).toContain("...offerReadOptions");
+    },
+  );
+
+  it('Given a 404 while the token lists the offer\'s business, when the offer is read, then nothing is refreshed or read again and "This offer is no longer open" shows', async () => {
+    const { offer, shown } = await readOffer({
+      token: afterJoin,
+      answer: refused(404, "not_found"),
+    });
+
+    expect(shown).toBe("gone");
+    expect(t("techJob.gone")).toBe("This offer is no longer open");
+    expect(offer.refreshSession).not.toHaveBeenCalled();
+    expect(offer.requests).toHaveLength(1);
+  });
+
+  // `reads` 2: the query's own retry of a failure stays as it was.
+  it.each<[string, Answer, string, number]>([
+    ["ok", readWorks, "open", 1],
+    ["401", refused(401, "unauthorized"), "failed", 2],
+    ["500", refused(500, "internal_error"), "failed", 2],
+    ["no network", noNetwork, "offline", 2],
+  ])(
+    "Given any other result (%s), when the offer is read, then nothing is refreshed",
+    async (_, answer, shows, reads) => {
+      const { offer, shown } = await readOffer({ token: beforeJoin, answer });
+
+      expect(shown).toBe(shows);
+      expect(offer.refreshSession).not.toHaveBeenCalled();
+      expect(offer.requests).toHaveLength(reads);
+    },
+  );
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("refresh failed");
+      },
+    ],
+    ["says nothing", () => undefined],
+  ])(
+    "Given the refresh fails (%s) and the person is still signed in, when it ends, then the offer is still read once more and what that read says shows",
+    async (_, onRefresh) => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const answer = refused(403, "no_business");
+
+      const works = await readOffer({ answer, secondAnswer: readWorks, onRefresh });
+      const offline = await readOffer({ answer, secondAnswer: noNetwork, onRefresh });
+
+      expect(works.shown).toBe("open");
+      expect(works.offer.requests).toHaveLength(2);
+      expect(offline.shown).toBe("offline");
+      for (const { offer } of [works, offline]) {
+        expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+});
+
+describe("Answering the offer after a 404 (B513)", () => {
+  it.each([
+    ["push", "accept"],
+    ["push", "decline"],
+    ["button", "accept"],
+    ["button", "decline"],
+  ] as const)(
+    "Given a tech in business A who just joined business B, with a token that lists only A, when they answer B's offer (%s, %s) and get a 404, then the session is refreshed once, the same answer is sent once more, and only the second result shows",
+    async (way, press) => {
+      const { offer, send } = await answerFrom(way, press, {
+        token: beforeJoin,
+        answer: refused(404, "not_found"),
+        // Not a result a lone 404 could give, for Can't too.
+        secondAnswer: press === "accept" ? refused(409, "job_taken") : noNetwork,
+        onRefresh: joinedToken,
+      });
+
+      const outcome = await send();
+
+      expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+      expect(offer.requests).toEqual([
+        { url: url[press], body, token: `Bearer ${beforeJoin}` },
+        { url: url[press], body, token: `Bearer ${afterJoin}` },
+      ]);
+      expect(outcome).toEqual({ kind: press === "accept" ? "taken" : "offline" });
+      expect(offer.router.back).not.toHaveBeenCalled();
+    },
+  );
+
+  // Holds before B513 too: it keeps the 404 rule to a business the token does not list.
+  it.each(["accept", "decline"] as const)(
+    "Given a 404 while the token lists the offer's business, when they answer (%s), then nothing is refreshed and nothing is sent again",
+    async (press) => {
+      const { offer, send } = await answerFrom("button", press, {
+        token: afterJoin,
+        answer: refused(404, "not_found"),
+      });
+
+      const outcome = await send();
+
+      expect(outcome).toEqual({ kind: press === "accept" ? "gone" : "done" });
+      expect(offer.refreshSession).not.toHaveBeenCalled();
+      expect(offer.requests).toHaveLength(1);
+    },
+  );
+});
+
+describe("Permissions of the second read (B513)", () => {
+  const dan = { accessToken: "dan-access-token", userId: DAN };
+
+  it.each([
+    ["the session ends", "the first read", null],
+    ["another person signs in", "the first read", dan],
+    ["the session ends", "the refresh", null],
+    ["another person signs in", "the refresh", dan],
+  ])(
+    "Given %s during %s, when the refresh ends, then nothing more is read",
+    async (_, when, next) => {
+      const change = ({ signIn }: Phone) => signIn(next);
+
+      const { offer } = await readOffer({
+        answer: refused(403, "no_business"),
+        secondAnswer: readWorks,
+        ...(when === "the refresh"
+          ? { onRefresh: change }
+          : { onFirstTry: change, onRefresh: () => undefined }),
+      });
+
+      expect(offer.requests).toHaveLength(1);
+    },
+  );
+
+  it("Given a read that is refreshed and sent again, when it works or fails, then no id or token is logged, and a refresh error is logged by its name only", async () => {
+    const said = readLogs();
+    const secrets = [JOB, BUSINESS, ANN, TOKEN, NEW_TOKEN];
+    const text = secrets.join(" ");
+    const refreshError = Object.assign(new Error(text), { name: "AuthRetryableFetchError" });
+    const refreshFails = () => {
+      throw refreshError;
+    };
+    const secondAnswers: Answer[] = [
+      readWorks,
+      refused(403, "no_business", text),
+      refused(500, "internal_error", text),
+      new TypeError(`failed ${text}`),
+    ];
+
+    for (const secondAnswer of secondAnswers) {
+      for (const onRefresh of [newToken, refreshFails]) {
+        const { offer } = await readOffer({
+          answer: refused(403, "no_business", text),
+          secondAnswer,
+          onRefresh,
+        });
+        expect(offer.refreshSession).toHaveBeenCalledTimes(1);
       }
     }
 

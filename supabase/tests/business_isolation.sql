@@ -548,6 +548,7 @@ select is(
         'identity.reserved_usernames', -- HMACs of used usernames, global (B37)
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
+        'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
         'audit.columns',         -- global list of audited columns, no one reads it
         'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
         'messaging.push_tokens',  -- a phone is the person's (B73): push_tokens.sql
@@ -644,7 +645,10 @@ select is(
       and not (r = 'authenticated' and p.oid::regprocedure::text in ('files.may_read(text,text)',
                                                                      'files.may_upload(text,text)',
                                                                      'analytics.may_read_export(text,text)',
-                                                                     'documents.may_read_invoice(text,text)'))),
+                                                                     'documents.may_read_invoice(text,text)'))
+      -- B419: Storage RLS asks it about the file backup's own key; it answers only a boolean
+      -- (backup_reads_files.sql tests it).
+      and not (r = 'anon' and p.oid::regprocedure::text = 'files.backup_may_read()')),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
@@ -669,6 +673,7 @@ select is(
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)', 'analytics.call_again(uuid)',
+        'analytics.confirm_get_started_setup(uuid)',
         'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
         'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
@@ -688,7 +693,8 @@ select is(
         'audit.record_queued_jobs_export(uuid,uuid,integer)',
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
-        'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
+        'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
+        'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
@@ -697,7 +703,8 @@ select is(
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
-        'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
+        'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.send_offers(uuid,uuid,uuid[],text)',
+        'dispatch.set_availability(uuid,boolean)',
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
@@ -706,7 +713,9 @@ select is(
         'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
-        'documents.send_invoice(uuid,uuid,text)', 'documents.undo_invoice_paid(uuid,uuid)',
+        'documents.send_invoice(uuid,uuid,text)',
+        'documents.settle_invoice_email(uuid,uuid,uuid,boolean)', -- B451
+        'documents.undo_invoice_paid(uuid,uuid)',
         'documents.undone_invoice(uuid,uuid)',
         'files.close_photo(uuid,uuid)',
         'files.finish_logo(uuid,uuid)',
@@ -741,7 +750,7 @@ select is(
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
         'identity.member_time_zone(uuid)', 'identity.my_account_deletion()',
-        'identity.my_businesses()',
+        'identity.my_businesses()', 'identity.my_name()',
         'identity.password_reset_save(uuid,text)',
         'identity.password_reset_save(uuid,text,text[])',
         'identity.password_reset_save(uuid,text,text[],text)',
@@ -770,7 +779,7 @@ select is(
         -- B435: a tech adds a job for themself (undo_own_job takes it back).
         'jobs.add_own_job(uuid,uuid,text,text,text,text,uuid,timestamp with time zone,integer,text,jsonb,boolean,jsonb)',
         'jobs.archive_job_type(uuid,uuid)',
-        'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
+        'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer,boolean)', 'jobs.cancel_job(uuid,uuid,text)',
         'jobs.canceled_view(uuid,uuid)',
         'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
@@ -782,7 +791,7 @@ select is(
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
         'jobs.decide_estimate(uuid,uuid,text)',
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
-        'jobs.edit_estimate(uuid,uuid,jsonb)',
+        'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)',
         'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
@@ -790,7 +799,7 @@ select is(
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',
-        'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer)',
+        'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer,text[],timestamp with time zone,timestamp with time zone)',
         'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
@@ -798,8 +807,8 @@ select is(
         'jobs.remember_pick(uuid,text,jsonb)', 'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
-        'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone)',
-        'jobs.send_estimate(uuid,uuid)',
+        'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone)',
+        'jobs.send_estimate(uuid,uuid,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
         'jobs.stored_job_number(uuid,uuid)',
         'jobs.undo_own_job(uuid,uuid)',
@@ -839,7 +848,10 @@ select is(
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
         'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
+        -- B467: an event or queue item that waits for a later day, without spending a try.
+        'platform.event_later(uuid,timestamp with time zone)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
+        'platform.queue_later(uuid,timestamp with time zone)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
         'platform.take_rate_limits_wait(text[],text[],integer[],integer[])',
         'support.feedback_email(uuid)', 'support.send_feedback(uuid,text,text,text,text)',
@@ -1046,6 +1058,7 @@ select set_eq(
       ('Edit amount after close', 'job.change_amount_after_close'),
       ('Cancel job', 'job.cancel'),
       ('See customer details', 'customer.view'),
+      ('Edit a customer', 'customer.edit'),
       ('Erase customer data (CCPA)', 'customer.erase'),
       ('Balances and settlements', 'balance.view_all'), ('Balances and settlements', 'balance.view_own'),
       ('Balances and settlements', 'settlement.manage'),

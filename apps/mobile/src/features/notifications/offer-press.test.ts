@@ -166,6 +166,21 @@ describe("Which presses count", () => {
   );
 });
 
+// B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
+describe("A push of a kind the app does not know (B511)", () => {
+  it("Given a press on a push of an unknown kind, also with an Accept action, when the app reads it, then no offer opens and nothing is sent (guard)", async () => {
+    const app = await startApp();
+    await app.sessionIs(ann);
+
+    for (const action of ["expo.modules.notifications.actions.DEFAULT", "accept"]) {
+      await app.press(press(action, { category: "brand_new" }));
+    }
+
+    expect(app.open).not.toHaveBeenCalled();
+    expect(app.device.dismissed).toEqual([]);
+  });
+});
+
 describe("The app was closed", () => {
   it("Given the app was closed, when a press starts it, then the press is sent once the session is known, and once only when the listener also gets it", async () => {
     const app = await startApp({ device: fakePushDevice({ kept: press("accept") }) });

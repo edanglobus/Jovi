@@ -16,6 +16,7 @@ export { ChartLegend, type ChartLegendProps } from "./ChartLegend";
 export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { type Choice, ChoiceChips, type ChoiceChipsProps } from "./ChoiceChips";
+export { type ChoiceTile, ChoiceTiles, type ChoiceTilesProps } from "./ChoiceTiles";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export { ColumnChart, type ColumnChartColumn, type ColumnChartProps } from "./ColumnChart";
 export { cn } from "./cn";
@@ -34,6 +35,9 @@ export {
   DrawerPicks,
 } from "./DrawerForm";
 export {
+  type DrawerActionRow,
+  DrawerActions,
+  type DrawerActionsProps,
   DrawerAmount,
   type DrawerFact,
   DrawerFacts,
@@ -41,6 +45,8 @@ export {
   type DrawerLine,
   DrawerLines,
   DrawerNote,
+  DrawerOpenRow,
+  type DrawerOpenRowProps,
   DrawerPeople,
   DrawerPerson,
   type DrawerPersonProps,
@@ -50,6 +56,8 @@ export {
   type DrawerRowProps,
   DrawerSection,
   type DrawerSectionProps,
+  type DrawerStat,
+  DrawerStats,
 } from "./DrawerParts";
 export type {
   DataTableAction,
@@ -71,6 +79,7 @@ export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
+export { JobTypeIcon, type JobTypeIconName } from "./JobTypeIcon";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
 export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
@@ -86,7 +95,9 @@ export {
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeriodPicker, type PeriodPickerProps, type PeriodStep } from "./PeriodPicker";
+export { PhoneFrame, type PhoneFrameProps } from "./PhoneFrame";
 export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
+export { PreviewPanel, type PreviewPanelProps } from "./PreviewPanel";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export {
   RankTable,
@@ -101,7 +112,9 @@ export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { StepPage, type StepPageProps } from "./StepPage";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";
+export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";

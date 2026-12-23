@@ -1,4 +1,4 @@
-import { type ApiError, tradePacks } from "@jovi/shared";
+import { type ApiError, type TradePack, tradePacks } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb } from "../../../../platform/db";
@@ -26,6 +26,8 @@ type Outcome =
 /** A database that keeps the first business it is given, like identity.create_business. */
 function setup(outcome: Outcome = "created") {
   let saved: Record<string, unknown> | undefined;
+  /** The first pack with job types stays, as in jobs.load_trade_pack. */
+  let types: Record<string, unknown>[] = [];
   const db = createFakeDb((text, params) => {
     if (text.includes("create_business")) {
       if (outcome !== "created") return [{ answer: { outcome } }];
@@ -34,7 +36,7 @@ function setup(outcome: Outcome = "created") {
       saved = { id, name, time_zone, default_tech_percent };
       return [{ answer: { outcome: "created", business: saved } }];
     }
-    const types = JSON.parse(String(params[2])) as Record<string, unknown>[];
+    if (types.length === 0) types = JSON.parse(String(params[2])) as Record<string, unknown>[];
     return [
       {
         answer: types.map((t, n) => ({
@@ -159,6 +161,68 @@ describe("POST /v1/businesses", () => {
 });
 
 // B113: the database checks name and address itself; its refusals are still the caller's input.
+// Spec: agent-os/specs/2026-12-23-0043-trade-packs (B471)
+describe("POST /v1/businesses with each trade (B471)", () => {
+  it.each(["plumbing", "electrical", "heating_and_air", "garage_doors", "appliance_repair"])(
+    "Given the trade %s with job types, when a business is created with it, then its job types are loaded in the pack's order",
+    async (tradePack) => {
+      const { post, db } = setup();
+
+      const response = await post({ ...body, tradePack });
+
+      expect(response.status, await response.clone().text()).toBe(201);
+      const answer = (await response.json()) as { jobTypes: { key: string }[] };
+      const pack = (tradePacks as Record<string, TradePack | undefined>)[tradePack];
+      expect(answer.jobTypes.length).toBeGreaterThan(0);
+      expect(answer.jobTypes.map((type) => type.key)).toEqual(
+        pack?.jobTypes.map((type) => type.key),
+      );
+      expect(db.calls[1]?.params.slice(0, 2)).toEqual([BUSINESS, tradePack]);
+    },
+  );
+
+  it('Given "other", when a business is created with it, then the answer is 201 with no job types', async () => {
+    const { post } = setup();
+
+    const response = await post({ ...body, tradePack: "other" });
+
+    expect(response.status, await response.clone().text()).toBe(201);
+    expect(await response.json()).toMatchObject({ business: { id: BUSINESS }, jobTypes: [] });
+  });
+
+  it('Given a business created with "other", when the same request is sent again, then the answer is the same business and still no job types', async () => {
+    const { post } = setup();
+    const first = await post({ ...body, tradePack: "other" });
+
+    const again = await post({ ...body, tradePack: "other" });
+
+    expect([first.status, again.status]).toEqual([201, 201]);
+    const answer = (await again.json()) as { jobTypes: unknown[] };
+    expect(answer).toEqual(await first.json());
+    expect(answer.jobTypes).toEqual([]);
+  });
+
+  it("Given a business created with one trade, when the request is sent again with another trade, then the answer is the same business with the first trade's job types, and no second pack is loaded", async () => {
+    const { post } = setup();
+    const first = await post({ ...body, tradePack: "plumbing" });
+
+    const again = await post({ ...body, tradePack: "electrical" });
+
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(await again.json()).toEqual(await first.json());
+  });
+
+  it("Given a trade that is not in the list, when a business is created, then the answer is 400 validation_failed and nothing is saved", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, tradePack: "roofing" });
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as ApiError).error.code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+});
+
 describe("PATCH /v1/businesses/{businessId} database refusals", () => {
   function patchWith(outcome: "invalid_name" | "invalid_address") {
     const db = createFakeDb(() => [{ answer: { outcome } }]);

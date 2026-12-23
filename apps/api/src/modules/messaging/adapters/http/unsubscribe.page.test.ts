@@ -10,6 +10,7 @@ import { createFakeDb, type Db } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createTestEmailCap } from "../../../../platform/testing";
 import { createMessagingModule, makeUnsubscribeToken } from "../../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -305,6 +306,7 @@ describe("prepared email and the fake sender", () => {
         : [],
     );
     const messaging = createMessagingModule({
+      emailCap: createTestEmailCap(),
       db,
       push: createFakePushSender(),
       pushReceipts: { read: async () => new Map() },

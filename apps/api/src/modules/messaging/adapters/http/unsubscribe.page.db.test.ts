@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakePushSender } from "../../../../integrations/push";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { createTestEmailCap, startTestDb, type TestDb } from "../../../../platform/testing";
 import { createMessagingModule, makeUnsubscribeToken } from "../../index";
 
 const SECRET = "test-email-link-secret-0123456789abcdef";
@@ -62,6 +62,7 @@ const rowsOf = (businessId: string) =>
 
 const messagingOn = () =>
   createMessagingModule({
+    emailCap: createTestEmailCap(),
     db: db.openDb(),
     push: createFakePushSender(),
     pushReceipts: { read: async () => new Map() },

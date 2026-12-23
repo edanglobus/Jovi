@@ -26,6 +26,10 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Setup and Settings (B322): the checks and the steps of a logo.
+export { fileProblem, fileSize, type LogoSent, sendBusinessLogo } from "./business-logo";
+// The job, customer and tech panels (B469): moved down from jobs.
+export { ContactLinks, contactLinks } from "./ContactLinks";
 // Correction pieces the job and questions drawers share (B241): moved down from jobs.
 export {
   changeText,
@@ -42,19 +46,23 @@ export { downloadFile } from "./download";
 export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
-export { InviteLink } from "./InviteLink";
-// Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
+// Today's greeting (B483): moved down from the join page.
+export { firstNameOf } from "./first-name";
+export { InviteBody } from "./InviteBody";
+// Team and setup's invite step (B290, B479): one form with its checks, words and calls.
 export {
-  canSendInvite,
   checkInvite,
   EMPTY_INVITE,
-  type InviteBody,
-  type InviteCheck,
-  type InviteErrors,
   type InviteForm,
+  inviteDay,
   inviteErrorText,
-  type SentInvite,
+  inviteGoneText,
+  inviteMessage,
+  isExpired,
+  isRefused,
+  readSplit,
   sendInvite,
+  splitQuery,
 } from "./invite";
 // Setup and Settings, Job types (B475): the checks of a job type, moved down from setup.
 export {
@@ -67,6 +75,20 @@ export {
   priceLine,
   priceText,
 } from "./job-type";
+// Setup and Settings, Job types (B322): the save, Stop offering and the price's words.
+export {
+  isJobTypeChanged,
+  type JobTypeLines,
+  type JobTypeSaveEnd,
+  type JobTypeSaveResult,
+  NOTHING_UNSURE,
+  type SavedJobType,
+  saveJobType,
+  stopOffering,
+  type TypedJobType,
+  type Unsure,
+  usualPrice,
+} from "./job-type-save";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,
@@ -79,11 +101,13 @@ export {
   jobsDrillSearch,
 } from "./jobs-drill";
 export { LoadingState } from "./LoadingState";
+export { LogoTile } from "./LogoTile";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 // Range words (B310).
 export { priceRangeText } from "./money-text";
 export { myBusinessesQuery } from "./my-businesses";
+export { myLoginQuery } from "./my-login";
 // New owner home (B286): a page opens the shell's New job drawer.
 export { type NewJobCustomer, NewJobOpener, useOpenNewJob } from "./new-job-opener";
 // The job panel (B374): what still opens over it.
@@ -98,7 +122,9 @@ export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
+export { ReceiptPreview } from "./ReceiptPreview";
 export { SearchBox } from "./SearchBox";
+export { ShareChoices } from "./ShareChoices";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
@@ -117,7 +143,10 @@ export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
+export { type InviteView, useInvite } from "./use-invite";
 export { msToNextMinute, useNow } from "./use-now";
+// Customers and Team (B469): back to the row after a job in the same panel.
+export { useReturnFocus } from "./use-return-focus";
 // The correction preview's debounce, moved down from jobs (B241).
 export { useSettled } from "./use-settled";
 export { useVisible } from "./use-visible";

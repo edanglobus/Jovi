@@ -143,10 +143,17 @@ const jobRow = (owner: Owner): JobListItem => ({
   paymentMethod: "cash",
 });
 
+/** The names the login read answers (B483), by person; none: the answer has no `name`. */
+const loginNames = new Map<string, string>();
+
 /** The API's good answer to one owner; every other route answers 404. */
 function answerTo(owner: Owner, method: string, path: string, body: { name?: string }) {
   const answers: Record<string, unknown> = {
-    "GET /v1/me/login": { email: `${owner.login}@example.com`, username: owner.login },
+    "GET /v1/me/login": {
+      email: `${owner.login}@example.com`,
+      username: owner.login,
+      ...(loginNames.has(owner.userId) ? { name: loginNames.get(owner.userId) } : {}),
+    },
     "GET /v1/me/businesses": {
       businesses: [{ id: owner.businessId, name: owner.businessName, owner: true }],
     },
@@ -370,6 +377,9 @@ function type(input: HTMLInputElement | null, value: string) {
 /** Owner A signed in with their name, business and customers read. */
 async function ownerAWithReads(options: OpenOptions = {}) {
   const tab = await openPage(options);
+  // A log in before the page's first look at the cookie has its answer keeps the left-over flag up,
+  // and then Log out waits for Supabase. A person types for longer than that look takes.
+  if (options.servers) await tab.auth.getWebAuth().authClient.getSession();
   await tab.logInAs(ownerA, options.remember ?? options.stayLoggedIn);
   await shows(ownerA.login);
   await tab.goTo("/customers");
@@ -396,6 +406,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  loginNames.clear();
   closePage();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -1222,5 +1233,27 @@ describe("Web session follow-ups (B442)", () => {
 
     await onCard(options.tab);
     await showsRetry();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (Permissions)
+describe("The person's name (B483)", () => {
+  it("Given another person logs in on the same browser, then the first person's name shows nowhere", async () => {
+    loginNames.set(ownerA.userId, "Avi Cohen").set(ownerB.userId, "Bea Stone");
+    const { auth, hold, logInAs } = await ownerAWithReads();
+    await shows("Avi Cohen");
+    const answerLogin = hold(ownerB, "GET /v1/me/login");
+    await auth.logOut();
+    await atLogIn();
+    const seen = watchText();
+
+    await logInAs(ownerB);
+    await vi.waitFor(() => expect(document.querySelector("nav")).not.toBeNull());
+    await pause(50);
+    answerLogin();
+    await shows("Bea Stone");
+
+    expect(seen()).not.toContain("Avi");
+    expect(savedReads()).not.toContain("Avi Cohen");
   });
 });

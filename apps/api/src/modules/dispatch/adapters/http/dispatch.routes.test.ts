@@ -86,7 +86,13 @@ function sendAnswer(params: Params) {
   if (params[1] === NOBODY_JOB) return { outcome: "no_techs" };
   if (techs.includes(EVE)) return { outcome: "bad_techs", tech_ids: [EVE] };
   const offers = techs.map((techId) => ({ tech_id: techId, sent_at: SENT, state: "open" }));
-  return { outcome: "sent", job: jobAnswer("offered", null), offers };
+  return {
+    outcome: "sent",
+    job: jobAnswer("offered", null),
+    offers,
+    asked_tech_ids: offers.map((offer) => offer.tech_id),
+    skipped: [],
+  };
 }
 
 function assignAnswer(params: Params) {

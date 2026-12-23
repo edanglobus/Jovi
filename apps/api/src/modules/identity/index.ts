@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
+import type { EmailCap } from "../../platform/email-cap";
 import type { TokenVerifier } from "../../platform/http";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
@@ -46,7 +47,6 @@ import {
 } from "./application/delete-account";
 import {
   confirmPasswordReset,
-  createSendPadding,
   realSleep,
   requestPasswordReset,
   requestSignUpCode,
@@ -118,6 +118,8 @@ export interface IdentityModuleDeps {
   sms: SmsSender;
   /** Sign up and reset codes (B132), and invites (B477). */
   email: CodeEmailSender;
+  /** Counts invite emails (B467). Never codes: those have a cap of their own. */
+  emailCap: EmailCap;
   /**
    * The public web address: invite links open its join page (B477). It is the API's own (ADR 0021).
    * Null when none is set: links open the app.
@@ -130,7 +132,7 @@ export interface IdentityModuleDeps {
   /** The password lockout (B37). Not set: the Postgres store on `db`. */
   loginAttempts?: LoginAttemptStore | undefined;
   leakedPasswords: LeakedPasswordCheck;
-  /** The waits that hide if an email was sent (B132, B468). Not set: a real timer. */
+  /** The waits that hide if an email was sent (B468, B510). Not set: a real timer. */
   sleep?: ((ms: number) => Promise<void>) | undefined;
   /** Not set: the Postgres store on `db`. */
   smsCodes?: SmsCodeStore | undefined;
@@ -169,19 +171,19 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     hmac: smsCodes.hmac,
     attempts: deps.loginAttempts ?? createLoginAttemptsRepo(deps.db),
     newCode: newEmailCode,
-    padding: createSendPadding({ sleep }),
     rateLimits: deps.rateLimits,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   };
   const passwordLogins = {
     ...emailCodes,
+    sleep,
     reservedHmac: createReservedHmac(deps.reservedNamesHmacSecret),
     // Unknown and locked names are compared against it, so they take as long as a known one.
     dummyHash: emailCodes.hasher.hash(randomBytes(32).toString("hex")),
   };
   const invites = {
-    invites: createInvitesRepo(deps.db, deps.rateLimits),
+    invites: createInvitesRepo(deps.db, deps.rateLimits, deps.emailCap),
     newToken: newInviteToken,
     hashToken: hashInviteToken,
     webAddress: deps.webAddress,

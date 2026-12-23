@@ -283,7 +283,7 @@ The phone decides if Jovi may notify at all; inside the app the user picks categ
 - Tech: new job offer (always on, cannot turn off), reminder before a scheduled job, change or
   cancel on my job, week closed.
 - Owner: job taken, job not taken in X minutes, job closed (with amount), stuck job, a job
-  added by a tech (B435), evening summary.
+  added by a tech (B435), an invoice email that failed (B451), evening summary.
 - Quiet hours (only urgent); unavailable tech gets no offers; in-app notification center.
 - Ask for permission only after an explainer screen; if off, banner with a link to phone settings.
 - Tech: `notification_preferences` per user and category, checked by Messaging. iOS
@@ -440,6 +440,7 @@ Modular monolith: one server, closed modules; any module can become a service la
 | Edit amount after close         | yes   | yes          | no              | no (asks for a fix)    |
 | Cancel job                      | yes   | yes          | yes             | no                     |
 | See customer details            | yes   | yes          | yes             | only on own active job |
+| Edit a customer (B503)          | yes   | no           | no              | no                     |
 | Balances and settlements        | yes   | yes          | no              | own only, view         |
 | Monthly analytics               | full  | full         | operations only | own only               |
 | Export to Excel                 | yes   | yes          | no              | own only               |

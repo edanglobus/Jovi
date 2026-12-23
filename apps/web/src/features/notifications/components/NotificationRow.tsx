@@ -1,4 +1,4 @@
-import type { ListedNotification } from "@jovi/shared";
+import type { ClientListedNotification } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
 import { Button, muted, text } from "../../ui";
@@ -14,7 +14,7 @@ const dot = (background: string): CSSProperties => ({
 });
 
 /** One notice: unread dot, title, its line, time; an export row adds Download (design 254:12789). */
-export function NotificationRow({ item, time }: { item: ListedNotification; time: string }) {
+export function NotificationRow({ item, time }: { item: ClientListedNotification; time: string }) {
   const row = useNotificationRow(item);
   return (
     <li

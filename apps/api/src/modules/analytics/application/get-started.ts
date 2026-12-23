@@ -13,3 +13,8 @@ export const hideGetStarted =
   ({ getStarted }: { getStarted: GetStartedRepo }) =>
   (userId: string, businessId: string): Promise<GetStarted | null> =>
     getStarted.hide(userId, businessId);
+
+export const confirmGetStartedSetup =
+  ({ getStarted }: { getStarted: GetStartedRepo }) =>
+  (userId: string, businessId: string): Promise<GetStarted | null> =>
+    getStarted.confirmSetup(userId, businessId);

@@ -1,36 +1,35 @@
 // The panel of Settings, Job types (B475): one job type open for typing, or a new one; one save at a
-// time; and Stop offering. The steps are in ../job-types.ts.
+// time; and Stop offering. The save is `features/ui`'s job-type-save.ts.
 import type { JobType } from "@jovi/shared";
 import { useRef, useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
-import { percentText } from "../../ui";
 import {
-  type Lines,
-  linesOf,
+  type JobTypeLines,
+  type JobTypeSaveResult,
   NOTHING_UNSURE,
-  type Saved,
-  type SaveResult,
+  percentText,
+  type SavedJobType,
   saveJobType,
   stopOffering,
-  type Typed,
-  typedOf,
+  type TypedJobType,
   type Unsure,
-} from "../job-types";
+} from "../../ui";
+import { linesOf, typedOf } from "../job-types";
 import type { JobTypesReads } from "./use-job-types";
 
 type Panel = {
   /** New for each opening, so nothing typed before stays. */
   id: string;
-  saved: Saved;
+  saved: SavedJobType;
   unsure: Unsure;
-  typed: Typed;
+  typed: TypedJobType;
   addKey: string;
   startsAtPrice: boolean;
   /** The fields show their lines from the first Save on. */
   isChecked: boolean;
   /** Lines from the API's answer, until the next change. */
-  refused: Lines;
+  refused: JobTypeLines;
   failure: TextKey | null;
   /** Save can't help any more. */
   isOver: boolean;
@@ -38,7 +37,7 @@ type Panel = {
   isStopped: boolean;
 };
 
-const panelOf = (saved: Saved, startsAtPrice = false): Panel => ({
+const panelOf = (saved: SavedJobType, startsAtPrice = false): Panel => ({
   id: crypto.randomUUID(),
   saved,
   unsure: NOTHING_UNSURE,
@@ -106,7 +105,7 @@ export function useJobTypePanel(businessId: string, seesShare: boolean, reads: J
   };
 
   /** What the API holds now, as far as we know. */
-  const keep = ({ end, saved, unsure, wrote }: SaveResult) => {
+  const keep = ({ end, saved, unsure, wrote }: JobTypeSaveResult) => {
     update({ saved, unsure });
     if (wrote) reads.keepSaved(saved);
     // Failed: this or an earlier try may be in the list all the same.
@@ -160,7 +159,7 @@ export function useJobTypePanel(businessId: string, seesShare: boolean, reads: J
     close: () => {
       if (!sending.current) setOpen(false);
     },
-    change: (change: Partial<Typed>) => {
+    change: (change: Partial<TypedJobType>) => {
       if (panel && !sending.current) {
         update({ typed: { ...panel.typed, ...change }, refused: {} });
       }

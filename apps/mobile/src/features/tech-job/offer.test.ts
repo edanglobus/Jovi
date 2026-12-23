@@ -1,5 +1,11 @@
 // Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (offer card, accept, pass, gone offers)
-import type { Notification, OfferView } from "@jovi/shared";
+import {
+  createApiClient,
+  listNotifications,
+  type Notification,
+  type OfferView,
+  valueOrThrow,
+} from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   acceptOutcome,
@@ -160,6 +166,26 @@ describe("offerRows", () => {
       { jobId: JOB_2, businessId: BUSINESS, sentAt: "2026-12-14T16:00:00.000Z" },
       { jobId: JOB, businessId: BUSINESS, sentAt: "2026-12-14T15:00:00.000Z" },
     ]);
+  });
+
+  // B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
+  it("Given a list with a job offer and an unknown kind, when Today lists the tech's offers, then the offer shows and the unknown kind makes no offer row", async () => {
+    const row = { ...note({}), businessName: "Key Pro", jobTitle: "Lockout" };
+    const listed = { ...row, jobNumber: null, amountCents: null, exportId: null, addedJob: null };
+    const unknown = { ...listed, category: "brand_new", jobId: JOB_2 };
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      fetch: async () =>
+        new Response(JSON.stringify({ items: [unknown, listed], nextCursor: null })),
+      getAccessToken: async () => "token-1",
+      onUnauthorized: () => undefined,
+      newId: () => JOB,
+    });
+    const { items } = valueOrThrow(await client.call(listNotifications, {}));
+
+    const rows = offerRows(items);
+
+    expect(rows).toEqual([{ jobId: JOB, businessId: BUSINESS, sentAt: row.createdAt }]);
   });
 
   it("Given no job offers, when the list is built, then it is empty", () => {

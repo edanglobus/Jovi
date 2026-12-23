@@ -47,17 +47,11 @@ export interface Techs {
   others: TodayTech[];
   /** Those of them free at this moment. */
   freeNow: TodayTech[];
-  /** Never in an offer that is worked out after create: the caller, and who takes no offers. */
-  leaveOut: string[];
 }
 
 export function techsOf(techs: readonly TodayTech[], me: string): Techs {
   const others = techs.filter((tech) => tech.id !== me);
-  return {
-    others,
-    freeNow: others.filter(isFreeNow),
-    leaveOut: [me, ...others.filter((tech) => !tech.available).map((tech) => tech.id)],
-  };
+  return { others, freeNow: others.filter(isFreeNow) };
 }
 
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */

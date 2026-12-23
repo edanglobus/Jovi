@@ -1,4 +1,4 @@
-// Styles of the bare setup card and its fields (B348 moves them to v4). Colors and sizes only from tokens.css variables.
+// Styles of the bare card: setup's invite and the failed log out (B348 moves them to v4). Colors and sizes only from tokens.css variables.
 import type { CSSProperties } from "react";
 
 const text = (size: string, weight: string): CSSProperties => ({
@@ -30,25 +30,6 @@ export const authStyles = {
   form: { display: "flex", flexDirection: "column", gap: "var(--space-md)" },
   title: { ...text("title1", "title1"), margin: 0 },
   subtitle: { ...text("callout", "callout"), margin: 0, color: "var(--color-ink-muted)" },
-  label: { ...text("subhead", "subhead"), color: "var(--color-ink-muted)" },
-  field: {
-    display: "flex",
-    alignItems: "center",
-    gap: "var(--space-sm)",
-    padding: "var(--space-md) var(--space-lg)",
-    borderRadius: "var(--radius-sm)",
-    border: "1px solid var(--color-separator)",
-    background: "var(--color-surface)",
-  },
-  fieldError: { border: "1px solid var(--color-danger)" },
-  input: {
-    ...text("body", "body"),
-    flex: 1,
-    border: "none",
-    outline: "none",
-    background: "transparent",
-    color: "var(--color-ink)",
-  },
   button: {
     ...text("headline", "headline"),
     padding: "var(--space-md) var(--space-lg)",
@@ -66,6 +47,5 @@ export const authStyles = {
     color: "var(--color-accent)",
     cursor: "pointer",
   },
-  note: { ...text("footnote", "footnote"), margin: 0, color: "var(--color-ink-faint)" },
   error: { ...text("footnote", "footnote"), margin: 0, color: "var(--color-danger)" },
 } satisfies Record<string, CSSProperties>;

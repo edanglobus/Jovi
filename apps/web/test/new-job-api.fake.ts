@@ -115,15 +115,28 @@ export const theJob: Job = {
   durationMinutes: 60,
 };
 
-/** As the API: one named tech who takes no offers refuses the whole send; with no names they are skipped. */
+/**
+ * As the API: without `only`, one named tech who takes no offers refuses the whole send; with it
+ * they are skipped, and 409 when nobody is left. With no names they are not asked.
+ */
 const offered: Handler = ({ body }) => {
-  const details = ((body?.techIds as string[] | undefined) ?? []).flatMap((id, index) =>
-    api.off.includes(id) ? [{ path: `techIds.${index}`, message: "Not available for offers" }] : [],
-  );
-  if (details.length > 0) return failed("validation_failed", details, "Check the fields");
+  const named = (body?.techIds as string[] | undefined) ?? [];
+  const off = named.filter((id) => api.off.includes(id));
+  if (body?.only === undefined && off.length > 0) {
+    const details = named.flatMap((id, index) =>
+      api.off.includes(id)
+        ? [{ path: `techIds.${index}`, message: "Not available for offers" }]
+        : [],
+    );
+    return failed("validation_failed", details, "Check the fields");
+  }
+  const askedTechIds = named.filter((id) => !api.off.includes(id)).sort();
+  if (named.length > 0 && askedTechIds.length === 0) return failed("no_techs");
   return ok({
     job: theJob,
     offers: [{ techId: MIKE, sentAt: NOW.toISOString(), state: "open" }],
+    askedTechIds: named.length > 0 ? askedTechIds : [MIKE],
+    skipped: off.map((techId) => ({ techId, reason: "unavailable" })),
   });
 };
 

@@ -7,7 +7,8 @@
 - `feat` and `fix` PRs link their spec folder: `Spec: agent-os/specs/<folder>`
 - `feat` and `fix` PRs change at least one test file. CI checks both
 - The `phone-bundle` check exports the phone app and fails when it is over 10% bigger than the base.
-  Meant to be? Add a line `Bundle-size: <reason>` to the PR body and re-run the job
+  Meant to be? Add a line `Bundle-size: <reason>` to the PR body and re-run the job. It also fails over
+  the fixed limit in `apps/mobile/bundle-limit.json`: cut, or raise `maxBytes` and add the same line
 - The `quality` check fails when the web's first load (gzip) passes `BUDGET_BYTES` in
   `scripts/web-bundle.mjs`. Meant to be bigger? Raise the number in the PR and say why
 - Fill the template: what, why, how tested, screenshots for UI

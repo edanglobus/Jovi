@@ -1,5 +1,6 @@
 // The open job's row (B321). It stays while its panel is open, also when a view or filter drops it
-// from the list (a closed job leaves In progress): then its detail and saved money keep it current.
+// from the list (a closed job leaves In progress): then, or when the detail read later has another
+// status, its detail and saved money keep it current.
 import type { JobDetail, JobListItem } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -18,18 +19,31 @@ const current = (row: JobListItem, job: JobDetail): JobListItem => ({
   closedAt: job.timeline.findLast((step) => step.toStatus === "done")?.at ?? row.closedAt,
 });
 
+/** The row on screen, and when it was read as it is now. */
+type Held = { row: JobListItem; readAt: number };
+
+/** `listedAt`: when the page's list was last read. */
 export function useOpenJob(
   businessId: string | null,
   selectedId: string | null,
   listed: JobListItem | undefined,
+  listedAt: number,
   detail: JobDetailView,
 ): JobListItem | undefined {
-  const [held, setHeld] = useState<JobListItem | undefined>(undefined);
-  const row = listed ?? (held?.id === selectedId ? held : undefined);
+  const [held, setHeld] = useState<Held | undefined>(undefined);
+  const row = listed ?? (held?.row.id === selectedId ? held.row : undefined);
+  // The same object is the same read: a next page of the list makes no row newer.
+  const now = row && (row === held?.row ? held : { row, readAt: listedAt });
   // Set during render; a closed panel drops the row from memory.
-  if (row !== held) setHeld(row);
+  if (now !== held) setHeld(now);
 
-  const job = listed === undefined && detail.state === "ready" ? detail.job : null;
+  // Of two statuses the later read is right.
+  const isNewer =
+    listed !== undefined && detail.state === "ready" && (now?.readAt ?? 0) > detail.readAt;
+  const job =
+    detail.state === "ready" && !isNewer && detail.job.status !== listed?.status
+      ? detail.job
+      : null;
   const money = useQuery({
     queryKey: ["jobs", "money", businessId, selectedId],
     queryFn: () => readJobMoney(businessId as string, selectedId as string),

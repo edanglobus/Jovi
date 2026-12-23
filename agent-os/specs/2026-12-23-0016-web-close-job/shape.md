@@ -5,7 +5,7 @@ The B321 part of `../2026-12-22-2300-web-side-panel/` (approved by Edan 2026-12-
 (`../2026-12-14-1620-close-job-screens/`, `../2026-12-14-2105-close-split-preview/`,
 `../2026-12-21-0230-close-photo/`). No new route, contract field, table or migration.
 
-## Open question for Edan: closing before Arrived
+## Closing before Arrived: Edan said yes (2026-12-23, issue 770)
 
 The parent's table has Close the job on accepted, on the way and arrived. The API closes a job as
 done, and answers its split preview, **only from `arrived`** (`jobs.close_check`,
@@ -15,9 +15,10 @@ done, and answers its split preview, **only from `arrived`** (`jobs.close_check`
   no split that can't close. `closeShown(status, canClose)` is the one place to widen it
 - **Not done**: moving the job through On the way and Arrived for the owner. It saves times that
   never happened, and the first move queues the customer's "on the way" email
-- **Needs Edan**: (A, proposed) someone with `job.view_all` may close from accepted or on the way, the
-  API and preview allow it, History goes straight to Done, a tech still needs Arrived; or (B) Arrived
-  only. A is its own small item: SQL, both routes' error words, V0 acceptance F3
+- **Decided, built in B508**: someone with `job.view_all` may close from accepted or on the way. The
+  API and preview allow it, History goes straight to Done with no made-up times, no customer message
+  goes out for the skipped steps, and a tech still needs Arrived. Touches SQL, both routes' error
+  words and V0 acceptance F3
 
 ## Routes used, unchanged
 

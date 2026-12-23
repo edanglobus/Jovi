@@ -62,8 +62,8 @@ No API change, no new route, no table. Everyone (owner and tech) gets the same s
   `login_failed`; 409 `username_taken`; 429 `rate_limited`; 503 `database_busy`
 - `requestEmailChange` `POST /v1/me/email` `{ newEmail, currentPassword }` -> 202
   `{ resendAfterSeconds, expiresInSeconds }`; 422 `login_failed`; 429 `resend_too_soon`,
-  `rate_limited`; 503 `email_unavailable`, `database_busy`. An address someone else uses gets
-  the same 202
+  `rate_limited`; 503 `database_busy`. An address someone else uses gets the same 202, and so
+  does a failed send (B510)
 - `confirmEmailChange` `POST /v1/me/email/confirm` `{ newEmail, code }` -> 200 `MyLogin`; 422
   `code_invalid`; 429 `rate_limited`; 503 `database_busy`
 

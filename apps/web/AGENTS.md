@@ -14,12 +14,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   2. `src/routes/pages/<route>.ts`, one line: `export { MoneyPage } from "../../features/money";`
   3. `src/routes/<route>.tsx`: `component: lazyPage(() => import("./pages/money"), "MoneyPage")`. Only a
      search check or a path comes from the door here. Never `import()` a door: it brings all of it.
-     Not lazy: the shell, not found, log in, create account, setup step 1
+     Not lazy: the shell, not found, log in, create account
   4. Wire it in `src/router.ts`, add its line to the sections in `router.test.ts` (`pageOf` loads a page)
 - `src/lazy-page.tsx`: `lazyPage`, and `PageError`, the router's error view: a page file that is gone (an
   old tab after a deploy) reloads the page once in 10 minutes, never offline or with a form open in a
   dialog; else Try again. Any other error keeps TanStack's view
-- `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`) lets the build take one
+- `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`, `packages/tokens`) lets the build take one
   export from a door. A file that does work on import (a CSS import, a global) must be listed there,
   or the build drops it with no warning
 - First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
@@ -48,29 +48,29 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
   kept tab only. `refresher.refreshSession()` asks a new token now (cookie when remembered).
   The setup page reaches the gate as `AuthGate`'s `setUp` prop from the root route (auth never
-  imports setup); `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
+  imports setup), a file loaded on its own; `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
   `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
-  clear). `linePlace` says under which field a line shows. `AuthCard`, `AuthField` and `authStyles`
-  are only setup's now (B348)
-- `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then
-  `createBusiness` (id made once per page visit, browser zone, `locksmith`), session refresh,
-  then `updateBusinessDetails` with the phone. No service area (issue 472). Logic in
-  `setup-steps.ts`, state in `hooks/use-set-up.ts`; the card and fields come from auth's door. Once done, the root
-  route's `onDone` goes to step 2 before the hold is released. Step 2 (B285, design 154:9180):
-  `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
-  dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
-  changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
-  keep their answer so a retry sends the rest, then step 3. Logic in `job-types-steps.ts`, state in
-  `hooks/use-setup-job-types.ts`, the checks in `features/ui/job-type.ts` (Settings uses them too). Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
-  (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
-  (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
-  send are `features/ui`'s (`invite.ts`). Setup never imports team
-  Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
-  `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
-  with the step's action (else home, never another business); no id: the only such business
+  clear). `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
+  are only for the setup invite and the failed log out now (B348)
+- `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
+  live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
+  first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
+  - Steps 1 and 2 with no business: `SetUpPage`, the gate's page at any path. `hooks/use-new-business.ts` holds
+    both, so Back loses nothing; `/setup/business?trade=&businessId=` keeps the trade and the id (UUIDv7) over a reload (`/setup?businessId=` after Back),
+    so a retry never makes a second business. Order: `createBusiness`, session refresh, phone, logo (20 s at most, never
+    blocks). Once the business is there: no Back, step 2 at any address. Steps in `business-steps.ts`
+  - Step 2 with a business: `SetupBusinessPage`, sends only what changed
+  - Step 3, `/setup/job-types`: ticks and prices. `saveJobTypes` sends prices, added rows, then archives, through
+    `features/ui`'s `saveJobType`; then `confirmGetStartedSetup` (B488: a failure never blocks), then the invite
+  - `kept.ts`: typed rows and step 2's notes wait in the `QueryClient` (B390)
+  - Step 4 (B290): `SETUP_INVITE_PATH`, a bare card around the shared invite form of `features/ui`
+    (`useInvite`, `InviteBody`, B479); Skip and Done go to `/`. `hooks/use-setup-invite.ts` only picks the
+    business. A create's 403 or 404 keeps the form here (no `onLost`). Setup never imports team or settings
+  - Steps act on `?businessId=` (B291): `setupBusiness` picks it if the token holds it with the step's action (else
+    home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
   shown to anyone (`gateFor`). The token stays in the hash and the preview's body; the API's page answer
   adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env
@@ -80,13 +80,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
-- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
+- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer as a row in three
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
   focus goes in and back). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
-  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`). Tech
+  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
   share and Team need `team.manage` in the same business (`use-team-rows.ts`, `tech-share.ts`): always say who
   keeps their own share; its example money is `exampleSplit` from `@jovi/shared`. No `business.manage`: no
   Business tab, `/settings` shows My account. The receipt preview is not drawn under 900 px. Looks in
@@ -94,16 +94,20 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Tailwind leaves the others out of the build). The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/job-types` (B475): `DataTable`
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
-  edit can answer a new id, the `key` stays. `saveJobType` (`job-types.ts`) sends name and prices, then the
+  edit can answer a new id, the `key` stays. `saveJobType` (`features/ui/job-type-save.ts`, shared with setup) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
   never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
   `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
   feedback (`createFeedbackSteps`, one key per message) and the version (`src/build-info.ts`: `package.json` and
-  the commit from the build arg). Terms and Privacy show once `LEGAL_PAGES.areLive`, all in `@jovi/shared`
+  the commit from the build arg). Rules in `@jovi/shared`
+- `src/features/legal/` (B325): `/terms` and `/privacy`, open to anyone. The words are in `content/`, loaded only with
+  the page. In `@jovi/shared` `legal.ts`: `LEGAL_PAGES` (`areLive` hides every link, `updated` is the date shown:
+  change it with the words) and `LEGAL_DETAILS` (company, address, state; null stays off the page). A new vendor or
+  kind of data changes the Privacy Policy in the same PR; a test fails on a new adapter it does not name
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
-  business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
+  business's clock with the first name (`myLoginQuery`, the shell's own read; Today never waits for it, B483), `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job
   change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every 4 s (60 s
   while live) while the tab is visible. `dashboard.ts` decides states, `today.ts` says every row in
@@ -164,10 +168,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   per amount, percent and reason. A 409 `parts_above_amount_not_confirmed` opens "Are you sure?" (B267,
   `parts-confirm.ts`): Save anyway resends the same key with `confirmPartsAboveAmount: true`. An open
   job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
-  `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again.
+  `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again;
+  a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
   Edit job, Resend, Filters and the small dialogs are still `features/ui` ones, inside
   `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
   `JobsPanel` is the page without hooks (not in the door)
+  Another page opens a job in its own panel through the door (B469): `useJobPanel` (call it always, nulls
+  when none is open; `listed` is the row found in the page's list at each render, never a copy, `listedAt`
+  that list's `dataUpdatedAt`), `JobPanel` (`back`, `returnTo`, `isFromCustomer`) and `LateAssigns` at the top of the page. A list that shows jobs
+  sits under `["jobs", ...]`, so every job action reads it again
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
@@ -178,15 +187,20 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
   `@jovi/shared`. `hooks/use-estimate-editor.ts` holds the typed text over the estimate it started
   from (`base`), so a background read never changes it; one action runs at a time; a save or send
-  reads again first and stops if `updatedAt` moved; a decision sends the `totalCents` and `updatedAt` its check showed (B417); `use-action-keys.ts` keeps one Idempotency-Key
+  reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
+  decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
+  save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `use-action-keys.ts` keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
-  a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
-  "Show more jobs"). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
-  `validateSearch`, B255) opens that customer's drawer, from the page or `getCustomer` (404: "This
-  customer is no longer available"); closing drops it. Logic in `customers.ts`;
+  the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
+  from `POST /v1/jobs/search` (`customerId`, newest first, "Show more jobs"), Details, and "New job for
+  Sarah" (`useOpenNewJob`). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
+  `validateSearch`, B255) opens that customer, from the page or `getCustomer` (404: "This
+  customer is no longer available"); closing drops it. A job opens in the same place (`openJobId`, never in
+  the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
+  goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
@@ -249,28 +263,31 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Job type (4 chips, then More) with its required fields, When, Who gets it; the rest is `MorePart`
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
-  - Who is free: with Now the board's free techs, and `sendOffers` gets exactly the ones on screen;
-    for a later time `getFreeTechs` once the job exists. `dispatch.ts` keeps the created job, so Try
+  - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with
+    `only: taking_offers`; a later time: no ids, `only: free`; no board: neither. `dispatch.ts` keeps the created job, so Try
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)
   - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`; state in `hooks/`. `Fields.tsx`,
     `LengthChips.tsx` and `looks.ts` are for Edit job until B470
-- `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
+- `src/features/team/`: `/team`, waiting invites (`WaitingTable`) over the members (B103, B479) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
-  row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
+  row opens the tech in the shared side panel (B245, B469, `hooks/use-member.ts`, logic in `member.ts`):
+  Balance (`balance.view_all`; Settle up is `moneySettleHref`, only when Money shows this business) and
+  Today (`job.view_all`, the business's day) from `hooks/use-tech-facts.ts`, each failing on its own; a job
+  of Today opens in the same place (`hooks/use-tech-job.ts`); tech share
   (business default from `GET /v1/businesses/{id}/split` (B254; no number until it answers),
   or a custom whole percent with − and +;
-  Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
+  Save share sends `setMemberPercent`, shows only after a change and keeps the panel open), turn off with a confirm listing the tech's open jobs
   (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
-  hold `team.erase` an Erase card with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
+  hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
-  those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
-  `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
-  (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
-  hides every row until Try again. Invite checks, `sendInvite` and `InviteLink` come from
-  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks.
+  those who manage stay read only (`Table` `canSelect`). Invite a tech and a waiting invite open in one
+  typing panel (B479): `hooks/use-team-invites.ts` says which is open, `InviteDrawer` draws around the
+  shared form of `features/ui`, `hooks/use-cancel-invite.ts` is Cancel invite. A 403, or a 404 of a
+  read or a new invite, hides every row until Try again; a 404 of a resend or cancel only means the
+  invite is gone. Logic in `team.ts`; `TeamPanel` is the page without hooks.
   Past members (B305): with `team.erase`, `GET /v1/past-members` under `teamKey` (part of the
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
@@ -278,9 +295,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
-  `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
-  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
+  (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

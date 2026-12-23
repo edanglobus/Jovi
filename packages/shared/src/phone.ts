@@ -37,6 +37,14 @@ export function toE164(input: string): Result<PhoneE164, PhoneError> {
 /** Opens the dialer with this number. */
 export const callUrl = (phone: string): string => `tel:${phone}`;
 
+/** Opens Messages with the text typed. `?&body=` is the one form iPhone and Android both read. */
+export const smsUrl = (phone: string, message: string): string =>
+  `sms:${phone}?&body=${encodeURIComponent(message)}`;
+
+/** Opens a WhatsApp chat with the text typed. The number is digits only, with the country. */
+export const whatsAppUrl = (phone: string, message: string): string =>
+  `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+
 /** Phone field for API bodies: parses to E.164. A failure has a plain message and the code in params. */
 export const phoneSchema = z.string().transform((value, ctx) => {
   const result = toE164(value);

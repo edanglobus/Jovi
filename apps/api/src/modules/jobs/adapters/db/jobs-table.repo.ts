@@ -1,4 +1,4 @@
-// Postgres side of JobsTableRepo: jobs.jobs_table (migration 20261222183000).
+// Postgres side of JobsTableRepo: jobs.jobs_table (migration 20261222183000, cancel reason 20261223232000).
 import { needsYouReasons } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -64,7 +64,8 @@ export function createJobsTableRepo(db: Db): JobsTableRepo {
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
           `select jobs.jobs_table($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                                  $15, $16, $17, $18, $19, $20, $21, $22, $23) as answer`,
+                                  $15, $16, $17, $18, $19, $20, $21, $22, $23,
+                                  $24, $25, $26) as answer`,
           [
             r.businessId,
             r.term,
@@ -89,6 +90,9 @@ export function createJobsTableRepo(db: Db): JobsTableRepo {
             r.after?.start ?? null,
             r.after?.id ?? null,
             r.rows,
+            r.cancelKinds,
+            r.canceledFrom,
+            r.canceledTo,
           ],
         );
         return tableAnswer.parse(row?.answer);
