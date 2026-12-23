@@ -168,7 +168,7 @@ describe("web Team v4 rows", () => {
     ]);
   });
 
-  it('Given 3 techs and an owner, then the footer reads "3 techs"; given no tech and no invite, then the line about the first tech shows with the owner\'s row', async () => {
+  it('Given 3 techs and an owner, then the footer reads "3 techs"; given no tech and no invite, then the row after the owner\'s invites the first tech (B560)', async () => {
     setTeam(owner(), dani(), mike(), sam());
     await openPage("/team");
     const footer = lines(host).includes("3 techs");
@@ -177,8 +177,12 @@ describe("web Team v4 rows", () => {
     await openPage("/team");
 
     expect(footer).toBe(true);
-    expect(memberNames()).toEqual(["Olga Owner"]);
-    expect(shown()).toContain("Add your first tech");
+    expect(shown()).toContain("Olga Owner");
+    expect(shown()).toContain("Your first tech goes here");
+    const next = [...host.querySelectorAll("tbody tr")].find((row) =>
+      row.textContent?.includes("Your first tech goes here"),
+    );
+    expect(next?.querySelector("button")?.textContent).toBe("Invite a tech");
   });
 
   it("Given a tech's row, when it is clicked or Enter is pressed on its open button, then the panel opens and the row is marked; when it closes, then the focus is back there", async () => {

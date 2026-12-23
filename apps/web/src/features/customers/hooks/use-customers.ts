@@ -207,6 +207,8 @@ export function useCustomers() {
   return {
     page,
     state,
+    // Only an answer to no search says there is none at all.
+    isNew: page?.items.length === 0 && q === undefined && search === "" && !query.isPlaceholderData,
     // Null until the business day is read; nothing with a date shows before then.
     timeZone,
     search,
