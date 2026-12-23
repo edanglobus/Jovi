@@ -43,8 +43,9 @@ His name and look may still change after the trademark check. Then only the bran
 - **B540** One `Mascot` component per app, in `features/brand` beside `AppLogo`, with everything under "One place" below
 - **B541** Phone: start, welcome, first day, no jobs, no internet, help
 - **B542** Phone: new offer on the tech's Today
-- **B543** Phone: closing a job. `idle` while the tech checks the amounts, then `cheer` once, then `laugh`. The split shows
-  at once and never waits for him. Next job works during the movement
+- **B543** Phone: closing a job. `cheer` once, then `laugh`, under 5 seconds. No `idle`: the approved close page has no Bax,
+  he would sit next to the amounts. One picture with all frames (`moving/closed.webp`), played by `FramePlayer` in
+  `@jovi/ui`, so no video or animation package. The split shows at once and never waits for him. Next job works during the movement
 - **B544** Phone My month: "Your best month yet" when this month's pay passes `bestMonth`, which the API already sends
 - **B545** Web: log in (Bax beside the phone), first day, no jobs
 - **B546** The invite email to a tech gets the `wave` picture, hosted by us, with text that works when pictures are off

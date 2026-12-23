@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-23 [mobile] `gestureEnabled: false` on a `formSheet` does nothing on Android: a drag or a tap
+  beside it still closes it -> a page that must not lose typed text uses `lockedSheetOptions`
 - 2026-12-22 [tooling] Biome also reads the folders around the file it lints, so a test that makes and
   removes files inside the repo breaks another Biome run at the same time ("No such file or
   directory") -> lint made-up files with `scripts/lint/lint-in-copy.mjs`, never in the repo
