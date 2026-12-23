@@ -111,6 +111,17 @@ export const estimateSchema = z.object({
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
   validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null if it was never sent"),
+  emailFailedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after resendEstimate (until that fails too), and once the customer can't answer any more (decided, expired, replaced, job closed). Always null to a technician who added the job: the owner sees it (B532)",
+    ),
+  emailChanged: z
+    .boolean()
+    .describe(
+      "True when the customer's saved email is not the one it was last emailed to, so the link in that email is closed: offer resendEstimate, or adding an email when it was removed. False once the customer can't answer any more, and always to a technician who added the job (B532)",
+    ),
   decidedAt: z.iso.datetime().nullable().describe("When it was approved or declined"),
   decidedHow: z.enum(estimateDecidedHow).nullable().describe("null until it is decided"),
   decidedBy: z
@@ -152,6 +163,23 @@ const totalTooLarge = {
   status: 422,
   code: "total_too_large",
   when: "The total with tax is above the highest job price",
+} as const;
+
+const noCustomerEmail = {
+  status: 422,
+  code: "no_customer_email",
+  when: "The job's customer has no email to send the estimate to",
+} as const;
+const noBusinessAddress = {
+  status: 422,
+  code: "no_business_address",
+  when: "The business has no postal address, which every customer email must show",
+} as const;
+/** sendEstimate and resendEstimate both email the customer, so they share the count. */
+const tooManyEmails = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many estimate emails in an hour, sends and resends together: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
 } as const;
 
 // Spec: agent-os/specs/2026-12-22-1400-estimates
@@ -269,21 +297,39 @@ export const sendEstimate = defineRoute({
     },
     estimateChanged,
     { status: 422, code: "no_lines", when: "The estimate has no lines" },
+    noCustomerEmail,
+    noBusinessAddress,
+    tooManyEmails,
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+export const resendEstimate = defineRoute({
+  id: "resendEstimate",
+  method: "post",
+  path: "/v1/estimates/{estimateId}/resend",
+  tag: "jobs",
+  summary:
+    "Email a sent estimate again, to the customer's saved email now, when its last email failed (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out and it answers the estimate as it is. Lines, price and validUntil stay",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ estimateId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    { status: 409, code: "estimate_draft", when: "The estimate is a draft: send it first" },
+    { status: 409, code: "estimate_replaced", when: "A newer version was sent: resend that one" },
+    { status: 409, code: "already_decided", when: "This or another version was decided already" },
     {
-      status: 422,
-      code: "no_customer_email",
-      when: "The job's customer has no email to send the estimate to",
+      status: 409,
+      code: "estimate_expired",
+      when: "Its price is not valid any more: make a new version",
     },
-    {
-      status: 422,
-      code: "no_business_address",
-      when: "The business has no postal address, which every customer email must show",
-    },
-    {
-      status: 429,
-      code: "rate_limited",
-      when: "Too many estimate emails in an hour: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
-    },
+    noCustomerEmail,
+    noBusinessAddress,
+    tooManyEmails,
   ],
 });
 

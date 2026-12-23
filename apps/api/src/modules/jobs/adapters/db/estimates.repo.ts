@@ -80,6 +80,9 @@ const estimateRow = z
       updatedAt: e.updated_at,
       sentAt: e.sent_at,
       validUntil: e.valid_until,
+      // B532: read from the row once its migration is in.
+      emailFailedAt: null,
+      emailChanged: false,
       decidedAt: e.decided_at,
       decidedHow: e.decided_how,
       decidedBy: e.decided_by,

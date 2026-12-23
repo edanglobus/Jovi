@@ -111,6 +111,8 @@ export function estimate(
     updatedAt: "2026-12-22T18:00:00.000Z",
     sentAt: sent ? SENT_AT : null,
     validUntil: sent ? VALID_UNTIL : null,
+    emailFailedAt: null,
+    emailChanged: false,
     decidedAt: null,
     decidedHow: null,
     decidedBy: null,

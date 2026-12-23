@@ -38,6 +38,8 @@ const saved = (status: EstimateStatus = "draft"): Estimate => ({
   updatedAt: "2026-12-22T18:00:00.000Z",
   sentAt: null,
   validUntil: null,
+  emailFailedAt: null,
+  emailChanged: false,
   decidedAt: null,
   decidedHow: null,
   decidedBy: null,
