@@ -5,7 +5,14 @@ import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
 import { NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
-import { Banner, CONTENT_MAX_WIDTH, firstBusinessWith, NewJobOpener, PageToolbar } from "../../ui";
+import {
+  Banner,
+  CONTENT_MAX_WIDTH,
+  firstBusinessWith,
+  NewJobOpener,
+  OverPanel,
+  PageToolbar,
+} from "../../ui";
 import { usePhoneWindow } from "../hooks/use-narrow-window";
 import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
 import { useTabTitle } from "../hooks/use-tab-title";
@@ -124,7 +131,9 @@ export function AppShell({
         </div>
       </main>
       {newJobOpen ? (
-        <NewJobDrawer businesses={businesses} onClose={() => setNewJobOpen(false)} />
+        <OverPanel inPlace>
+          <NewJobDrawer businesses={businesses} onClose={() => setNewJobOpen(false)} />
+        </OverPanel>
       ) : null}
     </div>
   );

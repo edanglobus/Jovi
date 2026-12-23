@@ -1,75 +1,221 @@
-// Web Drawer: a Base UI Dialog as a full-height panel at the inline end (Base UI: "a panel that
-// slides in and needs no swipe is a positioned Dialog"). Focus trap, Escape, focus back.
+// Web Drawer (design/v4/side-panel): the one side panel, a Base UI Dialog at the inline end (Base
+// UI: "a panel that slides in and needs no swipe is a positioned Dialog"). Typing (`modal`) dims the
+// page; looking (`modal` false) sits beside it from 1200 px. Its parts are in DrawerParts.tsx.
 import { Dialog as Base } from "@base-ui/react/dialog";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { Button } from "./Button";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { FLOAT_SHADOW, ICON_BUTTON, SCRIM } from "./layer";
+import { Menu } from "./Menu";
+import { TextLink } from "./TextLink";
+import { useMedia } from "./use-media";
+
+const BESIDE = "(min-width: 1200px)";
+const NOT_PHONE = "(min-width: 600px)";
+
+/** For the page behind a looking panel: keeps its 560 px free while it is open beside the page. */
+export const DRAWER_ROOM = "min-[1200px]:pe-[560px]";
+
+export type DrawerAction = {
+  label: string;
+  onSelect: () => void;
+  /** Stands alone at the start: it cancels or removes something. */
+  destructive?: boolean;
+  disabled?: boolean;
+};
 
 export type DrawerProps = {
   title: string;
   /** A short line above the title (the job's status). */
   eyebrow?: ReactNode;
+  /** The way back, above the title: "Sarah Miller · 1042" and what it does. */
+  back?: { label: string; onBack: () => void };
+  /** The line under the title. */
+  facts?: ReactNode;
+  /** Call, Text and Map (`ButtonLink`s), under the facts. */
+  links?: ReactNode;
   /** Names the X button. */
   closeLabel: string;
+  /** true: typing, always dimmed, a press outside keeps it open. false: looking. */
+  modal?: boolean;
+  /** What it shows (a job's id; the title by default). A new one takes the focus in, and on close
+   * the focus goes back to what opened that one. */
+  subject?: string;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** The button that opens it (focus comes back to it on close). */
   trigger?: ReactElement;
   children?: ReactNode;
-  /** The action bar at the bottom. */
+  /** The next step: the last button. */
+  main?: DrawerAction | undefined;
+  /** The other buttons, before `main`. Under 600 px they are in a menu behind `moreLabel`. */
+  actions?: DrawerAction[];
+  moreLabel?: string;
+  /** Free content in place of `main` and `actions` (a form's buttons). */
   footer?: ReactNode;
   className?: string;
 };
 
+/** Another subject beside the page: the focus goes in again, and back to its own opener. */
+function useOpener(subject: string, isClosed: boolean) {
+  const popup = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const shown = useRef(subject);
+  useEffect(() => {
+    if (shown.current === subject) return;
+    shown.current = subject;
+    const at = document.activeElement as HTMLElement | null;
+    if (!popup.current || popup.current.contains(at)) return;
+    // On `body` the focused button went away with the last subject: nothing to go back to.
+    if (at && at !== document.body) opener.current = at;
+    popup.current.focus();
+  }, [subject]);
+  const closed = useRef(false);
+  useLayoutEffect(() => {
+    closed.current = isClosed;
+  }, [isClosed]);
+  /** Taken away while open: a form opened in its place, and the focus is the form's. */
+  const goBackTo = () => closed.current && (opener.current?.isConnected ? opener.current : true);
+  const onChange = (next: boolean) => {
+    closed.current = !next;
+  };
+  return { popup, goBackTo, onChange };
+}
+
 export function Drawer({
   title,
   eyebrow,
+  back,
+  facts,
+  links,
   closeLabel,
+  modal = true,
+  subject = title,
   open,
   defaultOpen,
   onOpenChange,
   trigger,
   children,
+  main,
+  actions = [],
+  moreLabel,
   footer,
   className,
 }: DrawerProps) {
+  const wide = useMedia(BESIDE);
+  const beside = !modal && wide;
+  const { popup, goBackTo, onChange } = useOpener(subject, open === false);
+  const buttons =
+    footer ?? (main || actions.length > 0 ? <Actions {...{ main, actions, moreLabel }} /> : null);
   return (
     <Base.Root
       open={open}
       defaultOpen={defaultOpen}
-      onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}
+      onOpenChange={(next) => {
+        onChange(next);
+        onOpenChange?.(next);
+      }}
+      modal={!beside}
+      disablePointerDismissal={modal || beside}
     >
       {trigger ? <Base.Trigger render={trigger} /> : null}
       <Base.Portal>
-        <Base.Backdrop className={SCRIM} />
+        {beside ? null : <Base.Backdrop className={SCRIM} />}
         <Base.Popup
-          aria-modal="true"
+          ref={popup}
+          initialFocus={popup}
+          finalFocus={goBackTo}
+          {...(beside ? { role: "region" } : { "aria-modal": true })}
           className={cn(
-            "fixed inset-y-0 end-0 z-50 m-0 box-border flex w-[440px] max-w-full flex-col border-s border-border-default bg-bg-surface font-sans text-text-primary outline-none",
+            "fixed inset-y-0 end-0 z-50 m-0 box-border flex w-[560px] max-w-full flex-col border-0 border-s border-solid border-border-default bg-bg-surface font-sans text-text-primary outline-none max-[600px]:w-full max-[600px]:border-s-0",
             "transition-transform duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-full data-ending-style:translate-x-full rtl:data-starting-style:-translate-x-full rtl:data-ending-style:-translate-x-full motion-reduce:transition-none",
-            FLOAT_SHADOW,
+            !beside && FLOAT_SHADOW,
             className,
           )}
         >
-          <div className="flex items-start gap-3 border-b border-border-default px-6 py-4">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              {eyebrow ? <div className="text-caption text-text-secondary">{eyebrow}</div> : null}
-              <Base.Title className="m-0 text-title text-text-primary">{title}</Base.Title>
+          <div className="flex shrink-0 items-start gap-3 border-0 border-b border-solid border-border-default px-6 py-5 max-[600px]:px-4">
+            <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
+              {back ? (
+                <TextLink onClick={back.onBack}>
+                  <span className="flex items-center gap-1.5">
+                    <Icon name="chevron-back" size={16} />
+                    {back.label}
+                  </span>
+                </TextLink>
+              ) : null}
+              {eyebrow ? (
+                <div className="text-body-small text-text-secondary **:text-body-small">
+                  {eyebrow}
+                </div>
+              ) : null}
+              <Base.Title className="m-0 text-heading-2 text-text-primary">{title}</Base.Title>
+              {facts ? <div className="text-body-small text-text-secondary">{facts}</div> : null}
+              {links ? <div className="mt-3.5 flex flex-wrap gap-2">{links}</div> : null}
             </div>
-            <Base.Close aria-label={closeLabel} className={ICON_BUTTON}>
+            <Base.Close aria-label={closeLabel} className={cn(ICON_BUTTON, "-me-1.5 -mt-1.5")}>
               <Icon name="x" />
             </Base.Close>
           </div>
-          <div className="flex-1 overflow-y-auto px-6 py-4 text-body-small">{children}</div>
-          {footer ? (
-            <div className="flex justify-end gap-2 border-t border-border-default px-6 py-4">
-              {footer}
-            </div>
+          <div
+            key={subject}
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-body-small max-[600px]:px-4"
+          >
+            {children}
+          </div>
+          {buttons ? (
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
+              {buttons}
+            </footer>
           ) : null}
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+/** Every button in a row; under 600 px one button, and the rest under More. */
+function Actions({
+  main,
+  actions,
+  moreLabel,
+}: {
+  main: DrawerAction | undefined;
+  actions: DrawerAction[];
+  moreLabel: string | undefined;
+}) {
+  const roomy = useMedia(NOT_PHONE);
+  const small = !roomy && moreLabel !== undefined;
+  const last = main ?? actions.at(-1);
+  const rest = main ? actions : actions.slice(0, -1);
+  const button = (action: DrawerAction, look?: string) => (
+    <Button
+      key={action.label}
+      size="sm"
+      variant={action === main ? "primary" : action.destructive ? "tertiary" : "secondary"}
+      disabled={action.disabled}
+      onClick={action.onSelect}
+      className={look}
+    >
+      {action.label}
+    </Button>
+  );
+  return (
+    <>
+      {small && rest.length > 0 ? (
+        <Menu
+          label={moreLabel}
+          items={rest}
+          trigger={
+            <Button size="sm" variant="secondary">
+              {moreLabel}
+            </Button>
+          }
+        />
+      ) : null}
+      {small ? null : rest.map((action) => button(action, action.destructive ? "me-auto" : ""))}
+      {last ? button(last, small ? "flex-1" : "") : null}
+    </>
   );
 }

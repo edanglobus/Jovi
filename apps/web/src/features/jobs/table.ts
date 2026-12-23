@@ -176,6 +176,14 @@ const STATUS_LOOK: Record<JobStatus, { word: TextKey; tone: BadgeTone }> = {
   canceled: { word: "status.canceled", tone: "error" },
 };
 
+/** The status in the panel's head: the row's, but an offered job says so (B374). */
+export const headStatus = (
+  job: Pick<JobsTableRow, "status">,
+): { words: string; tone: BadgeTone } => ({
+  words: t(job.status === "offered" ? "status.offered" : STATUS_LOOK[job.status].word),
+  tone: STATUS_LOOK[job.status].tone,
+});
+
 export function statusText(job: JobsTableRow): { words: string; tone: BadgeTone } {
   const { word, tone } = STATUS_LOOK[job.status];
   return { words: joined([t(word), job.urgent ? t("jobs.urgent") : null], DOT), tone };

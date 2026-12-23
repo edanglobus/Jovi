@@ -5,6 +5,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Layout**: `src/routes/` holds thin TanStack Router routes (code-based, wired in
   `src/router.ts`), each rendering a page from a feature. `src/features/<f>/` has `index.ts`
   (the door), `pages/`, `components/`, `hooks/`, `api.ts`. `src/i18n/` holds every word
+- **One file per section** (B484): a new page is a route plus a one-line page file in
+  `src/routes/pages/`, loaded with `lazyPage` (steps in `apps/web/AGENTS.md`). CI fails when the first
+  load passes the budget in `scripts/web-bundle.mjs`
 - **Config**: `src/config.ts` fetches `/config.json` once at startup (no cache) and checks it
   with `parseAppConfig` from `@jovi/shared`: the same names and schema as the phone app's
   `EXPO_PUBLIC_*` values, and refuses unknown keys. Pages read it with `getConfig()`. Bad or missing config shows the "can't start" page and logs the bad
@@ -71,7 +74,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   or sidebar control at 390 px too. Under 600 px is a phone (`usePhoneWindow`, B415): the sidebar opens
   over the page. Phone looks of shared parts are the one media block in `features/ui/ui.css` (B416):
   table rows become labeled lines, so give every `Column` a `header`. A new section page swaps one
-  `routes/<section>.tsx` from `ComingSoonPage` to its page
+  `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
   `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has

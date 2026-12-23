@@ -9,7 +9,6 @@ import {
   DANI,
   dialog,
   doneJob,
-  lines,
   open,
   job as openJob,
   page,
@@ -17,6 +16,7 @@ import {
   rowOf,
   setUp,
   tearDown,
+  words,
 } from "../../../test/jobs-page.fake";
 import { JobsPage } from ".";
 import { moneyCard } from "./correction";
@@ -36,14 +36,14 @@ const danisJob = () =>
     amountCents: 42_000,
   });
 
-/** Opens the page and the job's drawer: the Tech cell, and the words after the drawer's label. */
+/** Opens the page and the job's panel: the Tech cell, and the panel's words (B374: the tech is on
+ * the line under the title). */
 async function techWords(job: ReturnType<typeof doneJob>) {
   api.table = () => page([job]);
   await open(<JobsPage />);
   const inRow = cell(rowOf("John Reed"), "tech").at(-1);
   await press(rowOf("John Reed"));
-  const drawer = lines(dialog());
-  return { inRow, inDrawer: drawer[drawer.indexOf("Technician") + 1] };
+  return { inRow, inPanel: words(dialog()) };
 }
 
 beforeEach(setUp);
@@ -63,13 +63,16 @@ const preview: CorrectionPreview = {
 };
 
 describe("Removed person on web job rows", () => {
-  it('Given Dani\'s job with a null name, when Olivia reads the jobs table and the job drawer, then Tech shows "Removed person"', async () => {
+  it('Given Dani\'s job with a null name, when Olivia reads the jobs table and the job panel, then the tech shows as "Removed person"', async () => {
     const tech = await techWords(danisJob());
 
-    expect(tech).toEqual({ inRow: "Removed person", inDrawer: "Removed person" });
+    expect(tech.inRow).toBe("Removed person");
+    expect(tech.inPanel).toContain("John Reed");
+    // B374: with no label of its own, on the head's line after the type and the time.
+    expect(tech.inPanel).toMatch(/Dec 12, 10:00 AM.*· Removed person/);
   });
 
-  it('Given a job with no tech id, when Olivia reads the jobs table and the job drawer, then the table shows "No tech yet" (B345) and the drawer still "No technician assigned"', async () => {
+  it('Given a job with no tech id, when Olivia reads the jobs table and the job panel, then the table shows "No tech yet" (B345) and the panel "Needs a tech" (B374)', async () => {
     const job = openJob({
       status: "new",
       customerName: "John Reed",
@@ -79,7 +82,9 @@ describe("Removed person on web job rows", () => {
 
     const tech = await techWords(job);
 
-    expect(tech).toEqual({ inRow: "No tech yet", inDrawer: "No technician assigned" });
+    expect(tech.inRow).toBe("No tech yet");
+    expect(tech.inPanel).toContain("Needs a tech");
+    expect(tech.inPanel).not.toContain("Removed person");
   });
 
   it('Given Dani\'s done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person · {method}"', () => {

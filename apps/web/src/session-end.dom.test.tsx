@@ -571,10 +571,10 @@ describe("Answers still on their way", () => {
     const call = `PATCH /v1/businesses/${BUSINESS_1}`;
     const answerA = hold(ownerA, call);
     await goTo("/settings");
-    await press("Business details");
-    await vi.waitFor(() => expect(nameField()).toBeDefined());
-    type(nameField() ?? null, "Alpha Renamed");
-    await press("Save");
+    await pressInName("Edit");
+    await vi.waitFor(() => expect(nameField()).not.toBeNull());
+    type(nameField(), "Alpha Renamed");
+    await pressInName("Save");
     await asked(calls, ownerA, call);
     await auth.logOut();
     await atLogIn();
@@ -605,12 +605,20 @@ describe("Answers still on their way", () => {
   });
 });
 
-/** The Business name field of the Business details drawer. */
-const nameField = () =>
-  [...document.querySelectorAll("label")]
-    .filter((one) => words(one).startsWith("Business name"))
-    .map((one) => one.querySelector("input") ?? document.getElementById(one.htmlFor))
-    .find((one): one is HTMLInputElement => one instanceof HTMLInputElement);
+/** The Name row of Settings, Business (B474): a group named by its title. */
+const nameRow = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="group"]')].find((one) => {
+    const title = document.getElementById(one.getAttribute("aria-labelledby") ?? "");
+    return (title ? words(title) : one.getAttribute("aria-label")) === "Name";
+  });
+const nameField = () => nameRow()?.querySelector("input") ?? null;
+
+async function pressInName(name: string) {
+  const find = () =>
+    [...(nameRow()?.querySelectorAll("button") ?? [])].find((one) => words(one) === name);
+  await vi.waitFor(() => expect(find()?.disabled).toBe(false), PAGE_MS);
+  find()?.click();
+}
 
 const draftKeys = (tab: Tab) =>
   Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? "").filter((key) =>
