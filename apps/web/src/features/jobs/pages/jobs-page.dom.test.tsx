@@ -168,13 +168,12 @@ const pageOf = (
   nextCursor: string | null = null,
 ): Answer => ({ ok: true, value: tablePage(items, { totals: { jobs }, nextCursor }) });
 
-/** 40 jobs: page one is 25 with cursor "c2", page two the last 15. */
+/** Two pages of a 40 job list, page two on cursor "c2". One row each: every press draws them again (B446). */
 const fortyJobs = () => {
-  const all = Array.from({ length: 40 }, (_, i) =>
-    job({ jobType: { name: `Job ${i + 1}`, icon: "key" } }),
-  );
+  const first = job({ jobType: { name: "Job 1", icon: "key" } });
+  const older = job({ jobType: { name: "Job 26", icon: "key" } });
   return (body: Record<string, unknown>) =>
-    body.cursor === "c2" ? pageOf(all.slice(25), 40, null) : pageOf(all.slice(0, 25), 40, "c2");
+    body.cursor === "c2" ? pageOf([older], 40) : pageOf([first], 40, "c2");
 };
 
 let host: HTMLElement;
