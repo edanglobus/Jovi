@@ -379,3 +379,35 @@ describe("revalidating reads (B179)", () => {
     expect(response.headers.get("etag")).toBeNull();
   });
 });
+
+// B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
+describe("a route with response.reads (B511)", () => {
+  it("Given a route with `reads`, when a handler answers a value only `reads` takes, then the API answers 500 `internal_error`", async () => {
+    const getKind = defineRoute({
+      id: "getKind",
+      method: "get",
+      path: "/v1/kinds",
+      tag: "jobs",
+      summary: "Test route",
+      access: "signed_in",
+      noBusinessCheck: "Test route",
+      response: {
+        status: 200,
+        schema: z.object({ kind: z.literal("known") }),
+        reads: z.object({ kind: z.string() }),
+      },
+    });
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("fatal")));
+    app.onError(createErrorHandler(createFakeErrorReporter()));
+    app.use("/v1/*", auth(verify));
+    mountRoute(app, getKind, () => ({ kind: "newer" }) as never);
+
+    const response = await app.request("/v1/kinds", {
+      headers: { authorization: "Bearer job.close" },
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ error: { code: "internal_error" } });
+  });
+});
