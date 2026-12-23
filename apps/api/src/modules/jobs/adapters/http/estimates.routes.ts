@@ -7,6 +7,7 @@ import {
   editEstimate as editEstimateRoute,
   getEstimate as getEstimateRoute,
   getJobEstimate as getJobEstimateRoute,
+  resendEstimate as resendEstimateRoute,
   reviseEstimate as reviseEstimateRoute,
   sendEstimate as sendEstimateRoute,
 } from "@jovi/shared";
@@ -20,6 +21,7 @@ import type {
   editEstimate,
   getEstimate,
   getJobEstimate,
+  resendEstimate,
   reviseEstimate,
   sendEstimate,
 } from "../../application/estimates";
@@ -30,6 +32,7 @@ export interface EstimateRouteDeps {
   getEstimate: ReturnType<typeof getEstimate>;
   editEstimate: ReturnType<typeof editEstimate>;
   sendEstimate: ReturnType<typeof sendEstimate>;
+  resendEstimate: ReturnType<typeof resendEstimate>;
   reviseEstimate: ReturnType<typeof reviseEstimate>;
   decideEstimateByHand: ReturnType<typeof decideEstimateByHand>;
 }
@@ -45,14 +48,17 @@ const refusals: Record<string, () => AppError> = {
     conflict("estimate_exists", "This job already has an estimate. Open it instead"),
   estimate_frozen: () =>
     conflict("estimate_frozen", "Only a draft can be changed or sent. This estimate isn't one"),
-  estimate_draft: () => conflict("estimate_draft", "This estimate is a draft: edit it instead"),
+  estimate_draft: () =>
+    conflict("estimate_draft", "This estimate is a draft: edit or send it instead"),
   estimate_approved: () =>
     conflict("estimate_approved", "A version of this estimate is approved already"),
   not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
   already_decided: () =>
     conflict("already_decided", "This estimate, or another version of it, was decided already"),
   estimate_replaced: () =>
-    conflict("estimate_replaced", "A newer version took its place: decide that one"),
+    conflict("estimate_replaced", "A newer version took its place: use that one"),
+  estimate_expired: () =>
+    conflict("estimate_expired", "Its price is not valid any more. Make a new version"),
   total_changed: () =>
     conflict("total_changed", "The total changed. Check it with the customer and try again"),
   estimate_changed: () =>
@@ -119,6 +125,17 @@ export function mountEstimateRoutes(app: Hono<AppEnv>, deps: EstimateRouteDeps) 
       caller.userId,
       { ...body, estimateId: params.estimateId },
       { key: idempotencyKey, requestHash: requestHash(sendEstimateRoute.id, { params, body }) },
+    );
+    if (result.ok) return { estimate: result.value };
+    throw refused(result.error);
+  });
+
+  mountRoute(app, resendEstimateRoute, async ({ caller, params, body, idempotencyKey }) => {
+    assertCan(caller, body.businessId, "job.close");
+    const result = await deps.resendEstimate(
+      caller.userId,
+      { businessId: body.businessId, estimateId: params.estimateId },
+      { key: idempotencyKey, requestHash: requestHash(resendEstimateRoute.id, { params, body }) },
     );
     if (result.ok) return { estimate: result.value };
     throw refused(result.error);

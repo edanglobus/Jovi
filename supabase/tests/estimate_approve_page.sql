@@ -440,10 +440,10 @@ select results_eq(
       left join pg_proc p on p.proname = v.name
                          and p.pronamespace in ('jobs'::regnamespace, 'messaging'::regnamespace)
      order by 1$$,
-  $$values ('estimate_email', 'jovi_api', 's'), ('estimate_for_customer', null, 's'),
+  $$values ('estimate_email', 'jovi_api', 'v'), ('estimate_for_customer', null, 's'),
            ('estimate_inbox', 'jovi_api', 's'), ('estimate_page', 'jovi_api', 's'),
            ('notify_estimate_decided', null, 'v')$$,
-  'Given anon, authenticated and service_role, when the grants are read, then they may run none of the new functions, and the reads change nothing'
+  'Given anon, authenticated and service_role, when the grants are read, then they may run none of the new functions, and the reads change nothing (the email''s read keeps whom it is for, B532)'
 );
 
 -- A removed business -------------------------------------------------------------------------------

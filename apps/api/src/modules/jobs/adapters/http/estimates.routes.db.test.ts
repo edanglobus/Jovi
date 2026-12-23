@@ -3,6 +3,7 @@
 // Decided by hand (B385): agent-os/specs/2026-12-22-2100-estimate-by-hand
 // What the person saw (B417): agent-os/specs/2026-12-23-0003-estimate-seen-version
 // An edit and a send check it too (B486): agent-os/specs/2026-12-23-0320-estimate-changed-check
+// Resend (B532): agent-os/specs/2026-12-23-2155-estimate-email-failed. What it emails is in messaging's estimate.page.db.test.ts
 import { randomUUID } from "node:crypto";
 import {
   type ApiError,
@@ -155,6 +156,8 @@ const send = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
   call(who, "POST", `/v1/estimates/${id}/send`, { businessId: s.businessId }, key);
 const revise = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
   call(who, "POST", `/v1/estimates/${id}/revise`, { businessId: s.businessId }, key);
+const resend = (s: Shop, who: Person, id: string) =>
+  call(who, "POST", `/v1/estimates/${id}/resend`, { businessId: s.businessId }, randomUUID());
 const read = (s: Shop, who: Person, id: string) =>
   call(who, "GET", `/v1/estimates/${id}?businessId=${s.businessId}`);
 const readForJob = (s: Shop, who: Person, jobId: string) =>
@@ -541,7 +544,7 @@ describe("estimates: send (frozen)", () => {
     expect(Date.parse(after.validUntil ?? "") - sentAt).toBe(10 * 24 * 60 * 60 * 1000);
   });
 
-  it("Given a send, when it commits, then one EstimateSent outbox row with the business and payload {estimateId} is written in the same transaction, and it is emailed once (B333)", async () => {
+  it("Given a send, when it commits, then one EstimateSent outbox row with the business and payload {estimateId, emailId} is written in the same transaction, and it is emailed once (B333)", async () => {
     const email = createFakeEmailSender();
     const app = db.app({ db: db.openDb(2), email });
     const s = await shop(app);
@@ -569,7 +572,11 @@ describe("estimates: send (frozen)", () => {
     expect(stayed.status).toBe("draft");
     await expectStatus(response, 200);
     expect([...(await events())]).toEqual([
-      { business_id: s.businessId, payload: { estimateId: estimate.id } },
+      {
+        business_id: s.businessId,
+        // B532: which email it is, for the mark when it fails.
+        payload: { estimateId: estimate.id, emailId: expect.any(String) },
+      },
     ]);
     expect(email.sent).toHaveLength(emailedBefore + 1);
   });
@@ -745,7 +752,7 @@ describe("estimates: jobs it may price", () => {
   });
 });
 
-/** All six estimate routes, on one job and one of its estimates. */
+/** All seven estimate routes, on one job and one of its estimates. */
 const everyRoute = async (s: Shop, who: Person, jobId: string, estimateId: string) => [
   await create(s, who, jobId),
   await readForJob(s, who, jobId),
@@ -753,6 +760,7 @@ const everyRoute = async (s: Shop, who: Person, jobId: string, estimateId: strin
   await edit(s, who, estimateId, { note: "x" }),
   await send(s, who, estimateId),
   await revise(s, who, estimateId),
+  await resend(s, who, estimateId),
 ];
 
 describe("estimates: permissions", () => {
@@ -842,6 +850,99 @@ describe("estimates: permissions", () => {
     const answers = await everyRoute(s, s.ann, jobId, estimate.id);
 
     for (const response of answers) await refused(response, 404, "not_found");
+  });
+});
+
+// B532
+describe("estimates: resend refusals", () => {
+  const newVersion = async (s: Shop, id: string) => answer(await revise(s, s.owner, id), 201);
+  const approve = async (s: Shop, id: string) => answer(await byHand(s, s.owner, id));
+
+  type Made = { jobId: string; id: string };
+  const decided = (decision: "approved" | "declined") => async (s: Shop, made: Made) => {
+    await decide(s, made.id, decision);
+  };
+  const ended = (end: "done" | "canceled") => (s: Shop, made: Made) => endJob(s, made.jobId, end);
+  /** What happened to a sent estimate; answers the id to resend when it is another one. */
+  const cases: [string, string, (s: Shop, made: Made) => Promise<unknown>][] = [
+    ["a draft", "estimate_draft", async (s) => (await draft(s)).estimate.id],
+    [
+      "a replaced one",
+      "estimate_replaced",
+      async (s, { id }) => {
+        await answer(await send(s, s.owner, (await newVersion(s, id)).id));
+      },
+    ],
+    ["an approved one", "already_decided", decided("approved")],
+    ["a declined one", "already_decided", decided("declined")],
+    ["an expired one", "estimate_expired", (_s, { id }) => expire(id)],
+    [
+      "a draft whose version before is approved",
+      "already_decided",
+      async (s, { id }) => {
+        const next = await newVersion(s, id);
+        await decide(s, id, "approved");
+        return next.id;
+      },
+    ],
+    [
+      "one whose later version is approved",
+      "already_decided",
+      async (s, { id }) => {
+        await approve(s, (await newVersion(s, id)).id);
+      },
+    ],
+    ["one on a done job", "job_closed", ended("done")],
+    ["one on a canceled job", "job_closed", ended("canceled")],
+  ];
+  /** Every estimate, job price and event of the business. */
+  const allOf = async (s: Shop) => [
+    [
+      ...(await db.admin`select * from jobs.estimates where business_id = ${s.businessId} order by id`),
+    ],
+    [
+      ...(await db.admin`select id, quoted_price_cents from jobs.jobs where business_id = ${s.businessId} order by id`),
+    ],
+    [
+      ...(await db.admin`select id, name from platform.outbox where business_id = ${s.businessId} order by id`),
+    ],
+  ];
+
+  it.each(cases)(
+    "Given a draft, replaced, approved, declined or expired estimate, one with another version approved, or a closed job (%s), when it is resent, then 409 with its own code (%s) and no email",
+    async (_which, code, happens) => {
+      const s = await shop();
+      const { jobId, estimate } = await sent(s);
+      const other = await happens(s, { jobId, id: estimate.id });
+      const id = typeof other === "string" ? other : estimate.id;
+      // Another address than they went to: an open one would be emailed again.
+      await db.admin`
+        update customers.customers set email = 'corrected@example.com'
+         where business_id = ${s.businessId}`;
+      const before = await allOf(s);
+
+      const response = await resend(s, s.owner, id);
+
+      await refused(response, 409, code);
+      expect(await allOf(s)).toEqual(before);
+    },
+  );
+
+  it("Given a tech with the job given to them, when the email was corrected, then they read the mark and may resend; another tech gets 404", async () => {
+    const s = await shop();
+    const mine = await sent(s);
+    const other = await sent(s);
+    await assign(s, mine.jobId);
+    await db.admin`
+      update customers.customers set email = 'corrected@example.com'
+       where business_id = ${s.businessId}`;
+
+    const before = await answer(await read(s, s.ann, mine.estimate.id));
+    const resent = await answer(await resend(s, s.ann, mine.estimate.id));
+
+    expect([before.emailChanged, resent.emailChanged]).toEqual([true, false]);
+    await refused(await resend(s, s.ann, other.estimate.id), 404, "not_found");
+    expect((await answer(await read(s, s.owner, other.estimate.id))).emailChanged).toBe(true);
   });
 });
 

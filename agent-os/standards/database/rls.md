@@ -66,7 +66,8 @@
   `messaging.due_push_tickets` and `messaging.settle_push_tickets`, from the push sender and the
   receipts queue item; B410 `documents.invoice_to_email`, from the invoice email queue item; B435
   `messaging.tell_job_added`, from the added job queue item; B451 `documents.settle_invoice_email`, from
-  the two invoice email queue items; B333 `messaging.estimate_email`, from the `EstimateSent` listener, and
+  the two invoice email queue items; B532 `messaging.settle_estimate_email`, from the `EstimateSent`
+  listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
   `messaging.estimate_page`, from the estimate page after the link token checked out)
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn

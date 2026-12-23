@@ -1,8 +1,10 @@
 // Estimate email (B333, light F16): a sent estimate goes to the customer in the business's name,
 // with a link to the page where they approve or decline it. The send never waits for it:
 // jobs.send_estimate writes EstimateSent to the outbox and this listener sends after the commit. An
-// unsubscribed address still gets it: the customer asked for this work.
-// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+// unsubscribed address still gets it: the customer asked for this work. How each email ended is settled in
+// the database, which marks a failed one and tells the owner (B532).
+// Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-23-2155-estimate-email-failed
+import { createHash } from "node:crypto";
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
@@ -19,15 +21,16 @@ import { phoneText } from "./phone-text";
 import type { EmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
 import { receiptDate } from "./receipt";
 
-/** Written by jobs.send_estimate: ids only. */
+/** Written by jobs.send_estimate and resend_estimate: ids only. */
 export interface EstimateSent {
   name: "EstimateSent";
   businessId: string;
   occurredAt: string;
-  payload: { estimateId: string };
+  /** emailId: not there when it was written before B532. */
+  payload: { estimateId: string; emailId?: string };
 }
 
-const payloadSchema = z.object({ estimateId: z.uuid() });
+const payloadSchema = z.object({ estimateId: z.uuid(), emailId: z.uuid().optional() });
 
 interface Deps {
   estimates: EstimateRepo;
@@ -88,9 +91,18 @@ function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: s
 }
 
 /**
- * EstimateSent: one email per version while it can still be decided. Throws on a database error or
- * an unavailable provider, so the outbox retries. Over the daily cap (B467) it waits for the next
- * day. Logs ids and reasons only, never the address, a name, the price or the link.
+ * The same for a retry, another once the address is: the provider would drop it under the first key.
+ * Its own digest, not a piece of the address's hash, which can be guessed back.
+ */
+const keyOf = (estimateId: string, emailId: string | null, inbox: string) =>
+  emailId === null
+    ? `estimate-${estimateId}`
+    : `estimate-${emailId}-${createHash("sha256").update(`${emailId} ${inbox}`).digest("hex").slice(0, 16)}`;
+
+/**
+ * EstimateSent: one email per send or resend while it can still be decided, only the newest. Throws
+ * on a database error or an unavailable provider, so the outbox retries. Over the daily cap (B467) it
+ * waits for the next day. Logs ids and reasons only, never the address, a name, the price or the link.
  */
 export const sendEstimateEmail =
   ({
@@ -106,14 +118,19 @@ export const sendEstimateEmail =
   }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { businessId } = event;
-    const { estimateId } = payloadSchema.parse(event.payload);
-    const log = logger.child({ eventName: event.name, businessId, estimateId });
-    const facts = await estimates.facts(businessId, estimateId);
+    const { estimateId, emailId = null } = payloadSchema.parse(event.payload);
+    const log = logger.child({ eventName: event.name, businessId, estimateId, emailId });
+    // A database error throws: the retry carries the same key and body, so still one email.
+    const settle = async (failed: boolean) => {
+      const settled = await estimates.settleEmail({ businessId, estimateId, emailId, failed });
+      if (settled.outcome !== "unchanged") log.info("estimate email settled", settled);
+    };
+    const facts = await estimates.facts(businessId, estimateId, emailId);
     if (facts.outcome === "skipped") {
       log.info("estimate email skipped", { reason: facts.reason });
       return;
     }
-    const key = `estimate-${estimateId}`;
+    const key = keyOf(estimateId, emailId, facts.inbox);
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -128,7 +145,7 @@ export const sendEstimateEmail =
     );
     if (prepared.outcome === "skipped") {
       log.info("estimate email skipped", { reason: prepared.reason });
-      return;
+      return settle(true);
     }
     await emailCap.takeOrWait({ kind: "estimate", businessId, key });
     try {
@@ -138,7 +155,8 @@ export const sendEstimateEmail =
       if (reason === undefined) throw error;
       log.error("estimate email failed", { error, reason });
       errorReporter.capture(error, { eventName: event.name, estimateId, reason });
-      return;
+      return settle(true);
     }
     log.info("estimate email sent", { reason: "sent" });
+    await settle(false);
   };

@@ -3,7 +3,7 @@
 // - form: { lines: { text, quantity, price }[], taxPercent, validDays, note }, all text
 // - checkEstimateForm(form): { ok: true, body } | { ok: false, problems }, problems keyed
 //   "lines.<form index>.text|quantity|price", "taxPercent", "validDays", "note"
-// - estimateActions(estimate | null, { jobOpen, canDecide }): ("edit"|"send"|"revise"|"decide")[]
+// - estimateActions(estimate | null, { jobOpen, canDecide }): ("edit"|"send"|"resend"|"revise"|"decide")[]
 import { describe, expect, it } from "vitest";
 import { jobStatuses } from "./contract/jobs";
 import {
@@ -169,5 +169,26 @@ describe("estimate form rules", () => {
       expect([status, ask(status, true, false)]).toEqual([status, without]);
       expect([status, ask(status, false, true)]).toEqual([status, []]);
     }
+  });
+
+  // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+  it("Given an estimate with a mark, when estimateActions is asked, then a sent one on an open job gives resend too; no mark, a decided one or a closed job gives none", () => {
+    const failed = { emailFailedAt: "2026-12-22T19:00:00.000Z" };
+    const changed = { emailChanged: true };
+    const ask = (status: EstimateStatus, marks: Partial<Estimate>, jobOpen = true) =>
+      [...estimateActions({ ...saved(status), ...marks }, { jobOpen, canDecide: true })].sort();
+
+    const marked = [failed, changed, { ...failed, ...changed }].map((marks) => ask("sent", marks));
+    const others = [
+      ask("sent", {}),
+      ask("approved", failed),
+      ask("declined", failed),
+      ask("expired", changed),
+      ask("replaced", changed),
+      ask("sent", failed, false),
+    ];
+
+    expect(marked).toEqual(marked.map(() => ["decide", "resend", "revise"]));
+    expect(others.filter((actions) => (actions as string[]).includes("resend"))).toEqual([]);
   });
 });

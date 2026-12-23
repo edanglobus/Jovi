@@ -40,7 +40,7 @@ estimate says both, a failure also tells the owner, and one Resend cures both. A
 - Phone: a tap opens the owner's job screen, as the invoice notice. An app from before shows a plain "Notification" (B511),
   an older API leaves the row out (B527): both are built, only a test each
 
-## Database: `20261224050000_estimate_email_failed.sql`
+## Database: `20261224080000_estimate_email_failed.sql`
 
 `jobs.estimates` gains `last_email_id uuid`, `email_failed_at timestamptz`, `emailed_inbox text` (hex of `messaging.email_hash`
 of the address last emailed; **personal** in `audit.columns`, cleared by `jobs.erase_customer_details`, never logged or answered).

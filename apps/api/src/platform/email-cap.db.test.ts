@@ -424,6 +424,39 @@ describe("an estimate over the daily cap", () => {
   });
 });
 
+// B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+describe("a resent estimate over the daily cap", () => {
+  it("Given an email that waits for tomorrow, when the email is corrected and it is resent, then only the new address gets one email", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await fillDay(s);
+    const jobId = await acceptedJob(s);
+    const made = await world.ok(s.owner, "POST", `/v1/jobs/${jobId}/estimates`, {
+      businessId: s.businessId,
+      lines: [{ text: "Rekey", quantity: 1, unitCents: 37000 }],
+    });
+    const { estimate } = (await made.json()) as { estimate: { id: string } };
+    const body = { businessId: s.businessId };
+    await world.ok(s.owner, "POST", `/v1/estimates/${estimate.id}/send`, body);
+    const waiting = await eventOf(s, "EstimateSent");
+    await db.admin`
+      update customers.customers set email = 'maria.garcia@example.com'
+       where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+
+    await world.ok(s.owner, "POST", `/v1/estimates/${estimate.id}/resend`, body);
+    const today = world.mails("Your estimate from").length;
+    await comes(midnight(1));
+    await world.app.outbox.deliverDue();
+    await world.app.outbox.deliverDue();
+
+    expect(waiting).toEqual(waitsUntil(midnight(1)));
+    expect(today).toBe(0);
+    expect(world.mails("Your estimate from").map((mail) => mail.to)).toEqual([
+      "maria.garcia@example.com",
+    ]);
+  });
+});
+
 describe("a review request over the daily cap", () => {
   const item = async (s: Shop) => {
     const rows = await db.admin<{ state: string; tries: number; run_at: Date }[]>`

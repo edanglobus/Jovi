@@ -147,6 +147,7 @@ describe("Expo push sender", () => {
       job_stuck: "Job stuck",
       job_added: "Job added by a tech",
       invoice_email_failed: "Invoice email failed",
+      estimate_email_failed: "Estimate email failed",
       evening_summary: "Evening summary",
       estimate_approved: "Estimate approved",
       estimate_declined: "Estimate declined",
@@ -173,6 +174,17 @@ describe("Expo push sender", () => {
 
     expect(sentMessages()).toMatchObject([
       { title: "Invoice email failed", body: "", channelId: "jobs" },
+    ]);
+  });
+
+  // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+  it('Given an `estimate_email_failed` notice, when it shows as a push, then it says "Estimate email failed"', async () => {
+    const { sender, sentMessages } = setup({ tokens: [PHONE] });
+
+    await sender.send(message({ category: "estimate_email_failed", text: null }));
+
+    expect(sentMessages()).toMatchObject([
+      { title: "Estimate email failed", body: "", channelId: "jobs" },
     ]);
   });
 

@@ -644,6 +644,13 @@ export type SendEstimateRefusal =
   | "estimate_changed"
   | "no_customer_email"
   | "no_business_address";
+export type ResendEstimateRefusal =
+  | "estimate_draft"
+  | "estimate_replaced"
+  | "already_decided"
+  | "estimate_expired"
+  | "no_customer_email"
+  | "no_business_address";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
 export type DecideByHandRefusal =
@@ -700,6 +707,11 @@ export interface EstimatesRepo {
     userId: string,
     request: SeenEstimate & OnceRequest,
   ): Promise<OnceEstimateOutcome<SendEstimateRefusal>>;
+  /** Emails it again when a mark is there, else nothing goes out (B532). Counts and throws as send. */
+  resend(
+    userId: string,
+    request: { businessId: string; estimateId: string } & OnceRequest,
+  ): Promise<OnceEstimateOutcome<ResendEstimateRefusal>>;
   revise(
     userId: string,
     request: { businessId: string; estimateId: string } & OnceRequest,

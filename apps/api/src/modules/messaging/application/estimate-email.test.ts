@@ -3,7 +3,8 @@
 // (supabase/tests/estimate_approve_page.sql); the email port is a small fake shaped like
 // integrations/email, wrapped like app.ts wraps it. The real send is in
 // adapters/http/estimate.page.db.test.ts.
-// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page, and how an email ended (B532)
+// agent-os/specs/2026-12-23-2155-estimate-email-failed
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
@@ -35,6 +36,8 @@ const emailSendFailed = (reason: EmailFailReason) =>
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const ESTIMATE = "0193b6a0-7c00-7000-8000-0000000000e1";
+/** The email this event asked for (B532): in the event, never shown to anyone. */
+const EMAIL = "0193b6a0-7c00-7000-8000-0000000000e9";
 const SARAH = "sarah.miller@example.com";
 /** What the link carries since B533: the hash of the address it is mailed to. */
 const inboxOf = (email: string) => createHash("sha256").update(email).digest("hex");
@@ -78,21 +81,33 @@ const estimateSent = {
   occurredAt: "2026-12-23T03:00:00.000Z",
   payload: { estimateId: ESTIMATE },
 };
+/** The same event since B532. */
+const emailAsked = { ...estimateSent, payload: { estimateId: ESTIMATE, emailId: EMAIL } };
 
 function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
+  settleFails = false,
 }: {
   facts?: Record<string, unknown>;
   emailFails?: EmailFailReason;
+  settleFails?: boolean;
 } = {}) {
-  const db = createFakeDb((text) => (text.includes("estimate_email") ? [{ answer: facts }] : []));
+  // A test may change these between two runs.
+  const world = { facts, emailFails, settleFails };
+  const db = createFakeDb((text) => {
+    if (text.includes("settle_estimate_email")) {
+      if (world.settleFails) throw new Error("the database is down");
+      return [{ answer: { outcome: "unchanged" } }];
+    }
+    return text.includes("estimate_email") ? [{ answer: world.facts }] : [];
+  });
   const sent: SentEmail[] = [];
   let tries = 0;
   const email = outsideTransaction("email", {
     async send(message: SentEmail) {
       tries += 1;
-      if (emailFails) throw emailSendFailed(emailFails);
+      if (world.emailFails) throw emailSendFailed(world.emailFails);
       sent.push(structuredClone(message));
       return { providerMessageId: `fake-${sent.length}` };
     },
@@ -115,14 +130,20 @@ function setup({
   } as Parameters<typeof createMessagingModule>[0]);
   const bus = createInMemoryEventBus();
   subscribeMessaging(bus, messaging);
-  const factCalls = () => db.calls.filter((call) => call.text.includes("estimate_email"));
+  const callsOf = (name: string) => db.calls.filter((call) => call.text.includes(name));
+  const factCalls = () => callsOf("messaging.estimate_email");
+  /** How each email ended, as the database is told: business, estimate, email, failed. */
+  const settled = () =>
+    callsOf("settle_estimate_email").map((call) => [call.userId, ...call.params]);
   return {
+    world,
+    settled,
     sent,
     lines,
     reporter,
     factCalls,
     tries: () => tries,
-    run: () => bus.publish(estimateSent),
+    run: (event: typeof estimateSent = estimateSent) => bus.publish(event),
   };
 }
 
@@ -138,9 +159,9 @@ describe("estimate email", () => {
     await run();
 
     const email = theEmail(sent);
-    expect(factCalls().map((call) => [call.userId, ...call.params])).toEqual([
-      ["system", BUSINESS, ESTIMATE],
-    ]);
+    expect(
+      factCalls().map((call) => [call.userId, ...call.params.filter((one) => one !== null)]),
+    ).toEqual([["system", BUSINESS, ESTIMATE]]);
     expect(email).toMatchObject({
       to: SARAH,
       senderName: "Bright Home Services",
@@ -302,5 +323,106 @@ describe("estimate email", () => {
       expect(written).not.toContain(email);
       expect(written).not.toContain(inboxOf(email));
     }
+  });
+});
+
+// B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+describe("how an estimate email ended (B532)", () => {
+  const failed = ["system", BUSINESS, ESTIMATE, EMAIL, true];
+  const worked = ["system", BUSINESS, ESTIMATE, EMAIL, false];
+
+  it.each([
+    ["the provider refuses it (rejected)", { emailFails: "rejected" as const }, 1],
+    ["the provider refuses it (not_allowed)", { emailFails: "not_allowed" as const }, 1],
+    ["the business has no address", { facts: sendFacts({ address: null }) }, 0],
+  ])(
+    "Given a provider that refuses, or a business with no address (%s), when it runs, then it settles as failed and is not tried again",
+    async (_why, options, sends) => {
+      const { run, settled, tries } = setup(options);
+
+      await expect(run(emailAsked)).resolves.toBeUndefined();
+
+      expect(tries()).toBe(sends);
+      expect(settled()).toEqual([failed]);
+    },
+  );
+
+  it("Given a provider that is down, when it runs, then it throws and settles nothing", async () => {
+    const { run, settled, world } = setup({ emailFails: "unavailable" });
+
+    await expect(run(emailAsked)).rejects.toMatchObject({ reason: "unavailable" });
+    const whileDown = settled();
+    world.emailFails = undefined;
+    await run(emailAsked);
+
+    expect(whileDown).toEqual([]);
+    // The try that worked does settle, so the silence above is the outage's.
+    expect(settled()).toEqual([worked]);
+  });
+
+  it.each(["not_found", "not_open", "no_email", "newer_email"])(
+    "Given an email that is not to go out any more (%s), when it runs, then nothing is sent or settled and the event is done",
+    async (reason) => {
+      const { run, settled, tries, factCalls, lines } = setup({ facts: skipped(reason) });
+
+      await expect(run(emailAsked)).resolves.toBeUndefined();
+
+      expect(factCalls().map((call) => call.params)).toEqual([[BUSINESS, ESTIMATE, EMAIL]]);
+      expect([tries(), settled()]).toEqual([0, []]);
+      expect(lines.join("\n")).toContain(reason);
+    },
+  );
+
+  it("Given a settling that fails after a good send, when it runs again, then the first run threw, and key and body are the same", async () => {
+    const { run, sent, settled, world } = setup({ settleFails: true });
+
+    await expect(run(emailAsked)).rejects.toThrow("the database is down");
+    world.settleFails = false;
+    await run(emailAsked);
+
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(settled().at(-1)).toEqual(worked);
+  });
+
+  it("Given a retry, then key and body are the same; given the address changed between two tries, then the key is another; neither shows an address or its hash, nor does the log", async () => {
+    const corrected = "sarah.miler@example.com";
+    const { run, sent, lines, world } = setup();
+
+    await run(emailAsked);
+    await run(emailAsked);
+    world.facts = sendFacts({ to: corrected, inbox: inboxOf(corrected) });
+    await run(emailAsked);
+
+    expect(sent.map((one) => one.to)).toEqual([SARAH, SARAH, corrected]);
+    expect(sent[1]).toEqual(sent[0]);
+    const keys = sent.map((one) => one.idempotencyKey as string);
+    expect(keys[2]).not.toBe(keys[0]);
+    const written = lines.join("\n");
+    expect(written).toContain(ESTIMATE);
+    for (const key of keys) {
+      const [, digest = ""] = new RegExp(`^estimate-${EMAIL}-([\\w-]{8,40})$`).exec(key) ?? [];
+      expect(digest, key).not.toBe("");
+      for (const address of [SARAH, corrected]) {
+        // Not a piece of the hash either: that can be guessed back.
+        expect(inboxOf(address)).not.toContain(digest);
+        expect(`${key} ${written}`).not.toContain(address);
+        expect(`${key} ${written}`).not.toContain(inboxOf(address));
+      }
+    }
+  });
+
+  it("Given an event with no `emailId`, when it runs, then the email goes out as before, and a refused one settles with no email id", async () => {
+    const before = setup();
+    const refused = setup({ emailFails: "rejected" });
+
+    await before.run(estimateSent);
+    await refused.run(estimateSent);
+
+    expect(theEmail(before.sent)).toMatchObject({
+      to: SARAH,
+      idempotencyKey: `estimate-${ESTIMATE}`,
+    });
+    expect(refused.settled()).toEqual([["system", BUSINESS, ESTIMATE, null, true]]);
   });
 });

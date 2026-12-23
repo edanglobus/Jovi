@@ -334,8 +334,8 @@ describe("notification settings", () => {
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    // 16 switches: offer_canceled (B219) follows job_changed (B257).
-    expect(settings).toHaveLength(16);
+    // 17 switches: offer_canceled (B219) follows job_changed (B257).
+    expect(settings).toHaveLength(17);
     expect(settings[0]).toEqual({
       category: "job_offer",
       audience: "tech",
@@ -370,14 +370,14 @@ describe("notification settings", () => {
   });
 
   // B257. Spec: agent-os/specs/2026-12-18-2115-offer-canceled-switch
-  it("Given a signed-in tech, when `GET /v1/notification-settings` is sent, then the answer lists 16 categories and none is `offer_canceled`", async () => {
+  it("Given a signed-in tech, when `GET /v1/notification-settings` is sent, then the answer lists 17 categories and none is `offer_canceled`", async () => {
     const { call } = setup();
 
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
 
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    expect(settings).toHaveLength(16);
+    expect(settings).toHaveLength(17);
     expect(settings.map((s) => s.category)).not.toContain("offer_canceled");
   });
 

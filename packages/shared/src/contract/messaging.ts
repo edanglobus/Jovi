@@ -22,6 +22,8 @@ export const notificationAudience = {
   job_added: "owner",
   // B451: an invoice email that failed for good.
   invoice_email_failed: "owner",
+  // B532: an estimate email that failed for good.
+  estimate_email_failed: "owner",
   evening_summary: "owner",
   // B333: the customer answered an estimate. For who sees every job, and the job's tech.
   estimate_approved: "everyone",
@@ -299,6 +301,7 @@ export const pushChannelOf = {
   job_stuck: "jobs",
   job_added: "jobs",
   invoice_email_failed: "jobs",
+  estimate_email_failed: "jobs",
   estimate_approved: "jobs",
   estimate_declined: "jobs",
   week_closed: "updates",

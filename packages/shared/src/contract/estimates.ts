@@ -416,6 +416,7 @@ export const estimateRoutes = [
   getEstimate,
   editEstimate,
   sendEstimate,
+  resendEstimate,
   reviseEstimate,
   decideEstimateByHand,
 ] as const;

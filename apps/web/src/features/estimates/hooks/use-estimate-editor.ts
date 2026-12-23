@@ -26,16 +26,21 @@ import {
   estimateQuery,
   jobQuery,
   newVersion,
+  resendEmail,
   sendDraft,
 } from "../api";
 import {
   amountsChanged,
   checkProblem,
   countingEstimate,
+  emailMark,
   type HeldEstimate,
   hasMoved,
   holdsBody,
+  markedEstimate,
   refusalText,
+  resendProblem,
+  withVersion,
 } from "../estimates";
 import { useFieldFocus } from "./use-field-focus";
 
@@ -47,6 +52,7 @@ type Typed = { form: EstimateForm; base: Estimate | null };
 /** The open check, with the estimate whose total it shows. */
 export type EstimateCheck = { kind: "send" | EstimateDecision; estimate: Estimate };
 export type EstimateNotice =
+  | { kind: "done"; line: string }
   | { kind: "refused"; line: string }
   /** Someone else saved it: the typed text stays until the person asks for the saved one. */
   | { kind: "conflict" }
@@ -57,12 +63,15 @@ export function useEstimateEditor({
   jobId,
   jobOpen,
   held,
+  email,
   online,
 }: {
   businessId: string;
   jobId: string;
   jobOpen: boolean;
   held: HeldEstimate;
+  /** null: the customer has none; undefined: not known. */
+  email: string | null | undefined;
   online: boolean;
 }) {
   const client = useQueryClient();
@@ -100,6 +109,10 @@ export function useEstimateEditor({
     typed !== null || estimateActions(counting, { jobOpen, canDecide }).includes("edit");
   const shown = isEditing ? base : counting;
   const actions = estimateActions(shown, { jobOpen: jobOpen || typed !== null, canDecide });
+
+  const marked = jobOpen ? markedEstimate(held) : null;
+  const canResend =
+    email !== null && estimateActions(marked, { jobOpen, canDecide }).includes("resend");
 
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -294,6 +307,36 @@ export function useEstimateEditor({
     await hold(answer, from);
   };
 
+  /** Why it didn't go out. What is typed over a draft stays: a resend is about the version before it. */
+  async function explainResend(error: unknown) {
+    const refused = resendProblem(codeOf(error));
+    if (refused === null) throw error;
+    if (refused.readAgain) await client.invalidateQueries({ queryKey: ["jobs"] });
+    if (alive.current) setNotice({ kind: "refused", line: refused.line });
+  }
+
+  const resend = async (from: Estimate) => {
+    let answer: Estimate;
+    try {
+      // Another mark or address is another email, with its own key.
+      answer = await keys.withKey(["resend", from.id, from.emailFailedAt, email], (key) =>
+        resendEmail(businessId, from.id, key),
+      );
+    } catch (error) {
+      return explainResend(error);
+    }
+    // A read asked before the answer must not land over it.
+    await client.cancelQueries({ queryKey: query.queryKey });
+    if (!alive.current) return;
+    client.setQueryData<HeldEstimate | null>(query.queryKey, (now) =>
+      withVersion(now ?? held, answer),
+    );
+    // Not "sent": it may wait for tomorrow. Still marked: the banner stays and says it.
+    if (emailMark(answer) !== null) return;
+    const line = email ? t("estimates.resent", { email }) : t("estimates.resentNoAddress");
+    setNotice({ kind: "done", line });
+  };
+
   // Try again runs the action of the draw it is pressed in, with what is typed and online then.
   const latest = useRef(run);
   latest.current = run;
@@ -346,6 +389,12 @@ export function useEstimateEditor({
       }),
     onAskSend: () => void run(askSend),
     onAskDecision: (decision: EstimateDecision) => void run(() => askDecision(decision)),
+    /** The version whose email failed or went to an old address (B532). */
+    marked,
+    canResend,
+    onResend: () => {
+      if (marked) void run(() => resend(marked));
+    },
     onRevise: () => {
       if (shown) void run(() => revise(shown));
     },

@@ -14,6 +14,7 @@ import {
   getJobEstimate,
   isGoneCode,
   type JobDetail,
+  resendEstimate,
   reviseEstimate,
   sendEstimate,
   valueOrThrow,
@@ -109,6 +110,20 @@ export const sendDraft = async (
     await getApi().call(sendEstimate, {
       params: { estimateId: id },
       body: { businessId, updatedAt },
+      idempotencyKey,
+    }),
+  ).estimate;
+
+/** Emails a sent one again; the API sends nothing when its email is already on its way (B532). */
+export const resendEmail = async (
+  businessId: string,
+  estimateId: string,
+  idempotencyKey: string,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(resendEstimate, {
+      params: { estimateId },
+      body: { businessId },
       idempotencyKey,
     }),
   ).estimate;

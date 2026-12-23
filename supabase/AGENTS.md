@@ -54,6 +54,12 @@
   customer was known (B435). Lock order: job, then invoice. A notice's foreign key locks the job, so take
   `jobs.lock_for_notice` (granted to no one) before the invoice. The trigger on `platform.queue` only plans: it runs inside `claim_queue`, where an
   error stops the queue of every business
+- A failed or outdated estimate email (B532): `messaging.settle_estimate_email` (`jovi_api`, no caller)
+  marks as B451 does, through the door `jobs.mark_estimate_email`; the trigger on `platform.outbox` only plans.
+  `messaging.estimate_email` writes: `jobs.claim_estimate_email` keeps whom the newest email goes to
+  (`emailed_inbox`, a hash that can be guessed back: personal, cleared on erase). `jobs.resend_estimate`
+  (`jovi_api`, rights of the send) queues an email only when a mark is there; both marks are read through
+  `jobs.estimate_email_state`, never by a tech who added the job. The three columns alone do not move `updated_at`
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`. The 3-argument one calls it with null: drop it once no

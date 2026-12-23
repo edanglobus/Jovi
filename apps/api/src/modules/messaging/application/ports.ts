@@ -205,7 +205,12 @@ export type EstimateEmailFacts =
       totalCents: Cents;
       validUntil: string;
     }
-  | { outcome: "skipped"; reason: "not_found" | "not_open" | "no_email" };
+  | { outcome: "skipped"; reason: "not_found" | "not_open" | "no_email" | "newer_email" };
+
+/** What settling did (B532): notifications is how many people were told. */
+export type SettledEstimateEmail =
+  | { outcome: "failed"; notifications: number }
+  | { outcome: "cleared" | "unchanged" };
 
 /** The business as the estimate page shows it. */
 export interface EstimatePageBusiness {
@@ -237,10 +242,24 @@ export type EstimatePageFacts =
   | { outcome: "closed"; business: EstimatePageBusiness; logoId: string | null }
   | { outcome: "not_found" };
 
-/** The estimate's reads (B333), with no caller. */
+/** The estimate's email and page (B333), with no caller. */
 export interface EstimateRepo {
-  /** For the EstimateSent listener. */
-  facts(businessId: string, estimateId: string): Promise<EstimateEmailFacts>;
+  /**
+   * For the EstimateSent listener, right before it sends: the database keeps whom it goes to. emailId:
+   * which email this is; null for an event from before B532.
+   */
+  facts(
+    businessId: string,
+    estimateId: string,
+    emailId: string | null,
+  ): Promise<EstimateEmailFacts>;
+  /** How that email ended (B532). Safe to repeat: only a change marks the estimate and tells. */
+  settleEmail(email: {
+    businessId: string;
+    estimateId: string;
+    emailId: string | null;
+    failed: boolean;
+  }): Promise<SettledEstimateEmail>;
   /** For the estimate page, after the link token checked out. inbox: null for a link with none. */
   page(businessId: string, estimateId: string, inbox: string | null): Promise<EstimatePageFacts>;
 }
