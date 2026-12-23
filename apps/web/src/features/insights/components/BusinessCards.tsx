@@ -2,6 +2,7 @@
 import type { OwnerInsights } from "@jovi/shared";
 import {
   BarList,
+  ButtonLink,
   ChartCard,
   HeatGrid,
   HeatLegend,
@@ -60,9 +61,24 @@ function BusyHoursCard({ insights }: Props) {
 }
 
 function GotAwayCard({ insights }: Props) {
-  const { head, rows, note } = gotAwayCard(insights);
+  const { head, rows, note, see } = gotAwayCard(insights);
   return (
-    <ChartCard {...head} {...(note !== null && { note })}>
+    <ChartCard
+      {...head}
+      {...(note !== null && { note })}
+      {...(see && {
+        noteAction: (
+          <ButtonLink
+            href={see.href}
+            variant="secondary"
+            size="sm"
+            render={<AppLink href={see.href}>{see.label}</AppLink>}
+          >
+            {see.label}
+          </ButtonLink>
+        ),
+      })}
+    >
       {rows.length > 0 ? <BarList rows={rows} lineBelow /> : null}
     </ChartCard>
   );

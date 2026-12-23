@@ -1178,6 +1178,7 @@ export const en = {
   "insights.canceledJobs": { one: "{count} job canceled", other: "{count} jobs canceled" },
   "insights.quoted": "Counted from the price you quoted.",
   "insights.hadNoPrice": { one: "{count} job had no price.", other: "{count} jobs had no price." },
+  "insights.seeJobs": { one: "See the job", other: "See the {count} jobs" },
   "insights.keptByArea": "What you kept, by area",
   "insights.areaMost": "{area} earns you the most, {amount}",
   "insights.areaMostTech": "{name} earns you the most in {area}",

@@ -96,3 +96,28 @@ describe("jobs drill uuid (B292)", () => {
     expect(bad).toBeNull();
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-1333-insights-got-away-jobs (B523).
+describe("jobs drill of what got away (B523)", () => {
+  it("Given a got away drill, when its link is made and read back, then it is the same drill", () => {
+    const drill = { month: "2026-12", gotAway: true } as const;
+
+    const href = jobsDrillHref(drill);
+    const query = Object.fromEntries(new URL(href, "https://jovi.test").searchParams);
+
+    expect(href).toBe("/jobs?month=2026-12&gotAway=true");
+    // The router gives the boolean, a plain query the text.
+    expect(jobsDrillSearch({ month: "2026-12", gotAway: true })).toEqual(drill);
+    expect(jobsDrillSearch(query)).toEqual(drill);
+  });
+
+  it("Given `gotAway` with any value but true, or next to another value, when the URL is read, then there is no drill", () => {
+    const month = "2026-12";
+    const wrong = [false, "false", "", 1, "1", "yes", null].map((gotAway) => ({ month, gotAway }));
+
+    const read = [...wrong, { month, gotAway: true, payment: "cash" }].map(jobsDrillSearch);
+
+    expect(jobsDrillSearch({ month, gotAway: true })).not.toBeNull();
+    expect(read).toEqual(read.map(() => null));
+  });
+});

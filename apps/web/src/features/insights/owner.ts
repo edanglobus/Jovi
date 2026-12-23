@@ -514,11 +514,12 @@ export function busyCard(insights: OwnerInsights) {
   };
 }
 
-/** What got away: canceled jobs by reason, with the price quoted. */
-export function gotAwayCard({ gotAway }: OwnerInsights) {
+/** What got away: canceled jobs by reason, with the price quoted, and the link to those jobs. */
+export function gotAwayCard({ gotAway, month }: OwnerInsights) {
   const { jobs, quotedCents, jobsWithoutPrice, byReason } = gotAway;
   const topic = t("insights.gotAway");
-  if (jobs === 0) return { head: head(topic, t("insights.nothingGotAway")), rows: [], note: null };
+  if (jobs === 0)
+    return { head: head(topic, t("insights.nothingGotAway")), rows: [], note: null, see: null };
   const quoted = t("insights.quoted");
   return {
     head: head(
@@ -537,6 +538,10 @@ export function gotAwayCard({ gotAway }: OwnerInsights) {
       jobsWithoutPrice > 0
         ? `${quoted} ${t("insights.hadNoPrice", { count: jobsWithoutPrice })}`
         : quoted,
+    see: {
+      href: jobsDrillHref({ month, gotAway: true }),
+      label: t("insights.seeJobs", { count: jobs }),
+    },
   };
 }
 

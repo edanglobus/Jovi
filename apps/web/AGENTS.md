@@ -181,7 +181,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
   drawer pick of the same filter, and words one chip; ×, Clear all or a business
-  change go to `/jobs`
+  change go to `/jobs`. `gotAway=true` (B523, from What got away) sends `cancelKinds` without
+  `made_by_mistake` and `canceledFrom`/`canceledTo` in place of the done range
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
@@ -205,7 +206,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
-  words and drawing sizes, `components/*Cards.tsx` draw it. Under 10 jobs ever: `FirstJobs` in place
+  words and drawing sizes, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
+  away, B523) open `/jobs` by `jobsDrillHref`. Under 10 jobs ever: `FirstJobs` in place
   of the charts; payroll, the exports and the month picker stay. Settle up shows only when Money shows the business
   (`showsInMoney`). The
   tech's phone, balance and the business's name are their own asks (`use-tech-facts.ts`); one that
