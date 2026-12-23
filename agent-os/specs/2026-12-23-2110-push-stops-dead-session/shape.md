@@ -22,7 +22,7 @@ Two gaps B495 left. No new route, screen or words.
 
 ## Server
 
-Migration `20261224030000_push_token_session.sql` (check again before the push):
+Migration `20261224040000_push_token_session.sql` (check again before the push):
 
 - `messaging.push_tokens.session_id uuid`, null = not known: it counts while the person has any
   live session. No foreign key: `auth.sessions` is
