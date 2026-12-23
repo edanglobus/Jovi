@@ -130,7 +130,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     selected ?? null,
     status !== undefined && chooseTechShown(status, canAssign),
   );
-  const sendFree = useSendFree(businessId, selectedId);
+  const sendFree = useSendFree(businessId, selected ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.
   const canCancel = actions.includes("job.cancel");
   const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);

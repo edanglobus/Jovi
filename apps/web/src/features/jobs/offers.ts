@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 import type { JobDetail, JobOpenOffer } from "@jovi/shared";
 import { t } from "../../i18n";
+import { assignErrorReason, isNetworkFailure } from "../ui";
 import { dayTime } from "./jobs";
 
 const MINUTE_MS = 60_000;
@@ -96,4 +97,19 @@ export function sendOutcome(code: string | null): ResendOutcome {
   const outcome = resendOutcome(code);
   const known = code === "no_techs" || code === "job_not_open";
   return known ? outcome : { ...outcome, message: t("jobs.send.failed") };
+}
+
+/** A send that failed after its panel closed: names the job and why, never a tech (B374). */
+export function lateSendFailure(
+  job: string,
+  code: string | null,
+): { title: string; reason: string } {
+  const isGone = code === "not_found" || code === "permission_denied";
+  const reason =
+    code === "no_techs" || code === "job_not_open"
+      ? sendOutcome(code).message
+      : isGone || isNetworkFailure(code)
+        ? assignErrorReason(code)
+        : t("jobs.send.lateOther");
+  return { title: t("jobs.send.lateFailed", { job }), reason };
 }

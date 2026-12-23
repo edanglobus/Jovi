@@ -137,6 +137,7 @@ export function JobsTable({
         label: openLabel,
         onOpen: (job) => onSelect(job.id),
         openId: selectedId ?? undefined,
+        beside: true,
       }}
       rowAction={{
         columnLabel: t("jobs.column.button"),

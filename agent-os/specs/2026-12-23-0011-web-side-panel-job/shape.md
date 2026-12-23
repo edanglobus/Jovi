@@ -82,7 +82,10 @@ business has it: "You give {name}" `techShareCents`, "You keep" `businessKeepsCe
 ## Files
 
 - `packages/ui/src/web`: `Drawer.tsx`, `Drawer.test.tsx`, `Drawer.stories.tsx`, a line in `index.ts`.
-  Uses `Menu`, `ButtonLink` and `Button` unchanged (B460, PR 758, may change `Menu`)
+  Uses `ButtonLink` and `Button` unchanged. `Menu.tsx` changes: the focus goes back to its button before
+  the picked action runs, so a dialog the action opens keeps it (B460, PR 758, may change `Menu` too)
+- `DataTable`: `besideNeeds` on a column and `rowOpen.beside`, so only a table with a looking panel
+  beside it drops columns (Money's tables sit behind an old, dimmed drawer and stay whole)
 - `packages/ui/visual`: `keys.spec.ts`, the drawer pictures
 - `apps/web/src/features/jobs`: `JobDrawer.tsx` (split: head, `WhoCanTakeIt`, `JobDetails`,
   `JobMoney`, `JobHistory`), `ChooseTech.tsx` goes, `CorrectionCards`, `ShareCards`,

@@ -71,6 +71,7 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   const name = techFirstName(job) ?? t("jobs.money.theTech");
   const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
   const techHasIt = paidTo === "tech";
+  const yours = techHasIt ? now.businessShareCents : now.businessKeepsCents;
   const techLine = techHasIt ? "jobs.money.keeps" : "jobs.money.youGive";
   return {
     who: t(techHasIt ? "jobs.money.techHasIt" : "jobs.money.youHaveIt", { method, name }),
@@ -88,8 +89,9 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
       {
         key: "you",
         label: techHasIt ? t("jobs.money.givesYou", { name }) : t("jobs.money.youKeep"),
-        value: money(techHasIt ? now.businessShareCents : now.businessKeepsCents),
-        look: "positive",
+        value: money(yours),
+        // Green is money that comes to you: a loss stays dark.
+        ...(yours >= 0 && { look: "positive" as const }),
       },
     ],
   };

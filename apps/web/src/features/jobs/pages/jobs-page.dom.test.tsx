@@ -888,6 +888,10 @@ describe("jobs page job detail (B157)", () => {
       );
     const detailWords = () => words(details() ?? document.createElement("p"));
     const showsFields = () => carFields.some((field) => detailWords().includes(field.label));
+    const panelLabels = () =>
+      carFields
+        .filter((field) => words(dialog() as HTMLElement).includes(field.label))
+        .map(({ label }) => label);
     const callLinks = () => [
       ...(dialog() as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
     ];
@@ -910,7 +914,7 @@ describe("jobs page job detail (B157)", () => {
       expect(text).toMatch(/CarmakeToyota.*Caryear2008.*AllkeyslostYes/);
     });
 
-    it("Given a job with no custom fields, when the panel shows, then Details has none of their labels", async () => {
+    it("Given a job with no custom fields, when the panel shows, then neither Details nor the rest of the panel has their labels", async () => {
       await openDrawer({ customer: REED, customFieldList: carFields });
       const withFields = showsFields();
       await openDrawer({ customer: REED, customFieldList: [] });
@@ -919,6 +923,7 @@ describe("jobs page job detail (B157)", () => {
       expect(withFields).toBe(true);
       expect(detailWords()).toContain("7101 Shore Rd");
       expect(withNone).toBe(false);
+      expect(panelLabels()).toEqual([]);
     });
 
     it("Given a customer phone, when the panel shows, then Call and the number are `tel:` links with the E.164 number, and the name is outside the link", async () => {

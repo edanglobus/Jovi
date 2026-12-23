@@ -10,12 +10,14 @@ import {
   api,
   assignTo,
   auth,
+  B,
   CARLOS,
   DANI,
   detailsOf,
   dialog,
   failed,
   footerButtons,
+  host,
   inDialog,
   kevin,
   MIKE,
@@ -27,6 +29,7 @@ import {
   openFresh,
   page,
   press,
+  renderAgain,
   rowOf,
   section,
   sentTo,
@@ -264,6 +267,68 @@ describe("who can take it", () => {
     expect(sentTo("getJobDetail").length).toBeGreaterThan(details);
     expect(panelText()).toContain("This job was already taken");
     expect(inDialog("Try again")).toBeUndefined();
+  });
+
+  it("Given Send to the free techs, when it fails after the panel moved to another job or closed, then the page names the job and why, and opening that job again takes it away", async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    api.answers.sendOffers = () => new Promise((resolve) => answers.push(resolve));
+    const first = kevin();
+    const second = kevin({ customerName: "Ruth Cole", jobType: { name: "Safe", icon: "lock" } });
+    api.table = () => page([first, second]);
+    api.answers.getJobDetail = detailsOf([first, second]);
+    api.answers.getFreeTechs = techsAnswer(dani(), mike());
+    await openFresh(<JobsPage />);
+    const late = (row: { number: number }, type: string) =>
+      `Couldn't send ${type} · #${row.number}`;
+
+    await press(openButton(rowOf("Kevin Brooks")));
+    await press(inDialog("Send to 2 free techs"));
+    await press(openButton(rowOf("Ruth Cole")));
+    answers[0]?.(failed("job_not_open"));
+    await settle();
+    const moved = { page: words(host), panel: panelText() };
+    await press(inDialog("Send to 2 free techs"));
+    await press(inDialog("Close"));
+    answers[1]?.({
+      ok: false,
+      error: {
+        code: "validation_failed",
+        message: "Refused",
+        details: [{ path: "techIds.1", message: "Not a tech who can accept" }],
+      },
+    });
+    await settle();
+    const closed = words(host);
+    await press(openButton(rowOf("Kevin Brooks")));
+
+    expect(moved.page).toContain(late(first, "Car key"));
+    expect(moved.page).toContain("This job was already taken");
+    expect(moved.panel).not.toContain("Couldn't send");
+    expect(closed).toContain(late(second, "Safe"));
+    expect(closed).toContain("Open the job to send it again.");
+    expect(words(host)).not.toContain(late(first, "Car key"));
+    expect(words(host)).toContain(late(second, "Safe"));
+  });
+
+  it("Given a send that went out after the panel closed, or one that failed in business A before a move to B, then the page says nothing", async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    api.answers.sendOffers = () => new Promise((resolve) => answers.push(resolve));
+    await openKevin([dani()]);
+    await press(inDialog("Send to 1 free tech"));
+    await press(inDialog("Close"));
+    answers[0]?.(ok({ job: {}, offers: [] }));
+    await settle();
+    const sent = shown();
+    await press(openButton(rowOf("Kevin Brooks")));
+    await press(inDialog("Send to 1 free tech"));
+    auth.businesses = { [B]: OWNER };
+    await renderAgain();
+    answers[1]?.(failed("internal"));
+    await settle();
+
+    expect(answers).toHaveLength(2);
+    expect(sent).not.toContain("Couldn't send");
+    expect(shown()).not.toContain("Couldn't send");
   });
 
   it("Given the techs fail to load, then only that section says so, with Try again", async () => {

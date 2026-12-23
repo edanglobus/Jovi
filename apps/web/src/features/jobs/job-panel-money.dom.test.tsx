@@ -28,6 +28,7 @@ import {
   page,
   press,
   rowOf,
+  searchBox,
   section,
   sections,
   sentTo,
@@ -167,6 +168,56 @@ describe("the job's panel: money", () => {
     expect(sentTo("setJobPercent").map(({ input }) => input)).toEqual([
       { params: { jobId: row.id }, body: { businessId: A, jobPercent: 36 } },
     ]);
+  });
+
+  it("Given Change on the tech share, then the picked choice has the focus, and Cancel or Save gives it back to Change", async () => {
+    api.answers.setJobPercent = () => ok({ percent: {} });
+    await openJob(job());
+    const focus = () => document.activeElement;
+    const choice = (name: string) =>
+      [...(dialog()?.querySelectorAll("label") ?? [])]
+        .find((one) => words(one).startsWith(name))
+        ?.querySelector("input");
+
+    await press(inDialog("Change"));
+    const opened = { on: focus(), picked: choice("Business default") };
+    await press(inDialog("Cancel"));
+    const canceled = { on: focus(), change: inDialog("Change") };
+    await press(inDialog("Change"));
+    await press(choice("Custom for this job"));
+    await press(button("Raise share"));
+    await press(inDialog("Save share"));
+
+    expect(opened.picked?.checked).toBe(true);
+    expect(opened.on).toBe(opened.picked);
+    expect(canceled.change).toBeDefined();
+    expect(canceled.on).toBe(canceled.change);
+    expect(sentTo("setJobPercent")).toHaveLength(1);
+    expect(inDialog("Change")).toBeDefined();
+    expect(focus()).toBe(inDialog("Change"));
+  });
+
+  it("Given a share save on its way, when the owner moves to the search box, then the answer leaves the focus there", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    api.answers.setJobPercent = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    await openJob(job());
+    await press(inDialog("Change"));
+    const custom = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
+      words(one).startsWith("Custom for this job"),
+    );
+    await press(custom?.querySelector("input"));
+    await press(button("Raise share"));
+    await press(inDialog("Save share"));
+    act(() => searchBox()?.focus());
+
+    answer(ok({ percent: {} }));
+    await settle();
+
+    expect(inDialog("Change")).toBeDefined();
+    expect(document.activeElement).toBe(searchBox());
   });
 
   it('Given a done job whose tech has the money, then Money is the first section: amount, method, parts, share, "Dani keeps" and "Dani gives you", as the API sent them', async () => {

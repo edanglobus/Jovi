@@ -139,7 +139,7 @@ export function JobsPanel(props: PanelProps) {
     <>
       {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
       <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
-        <LateAssigns late={props.choose?.late ?? []} />
+        <LateAssigns late={[...(props.choose?.late ?? []), ...(props.sendFree?.late ?? [])]} />
         {header}
         <div
           style={{

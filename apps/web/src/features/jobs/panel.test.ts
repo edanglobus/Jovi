@@ -219,6 +219,19 @@ describe("done job money", () => {
     expect(money.who).toBe("Card, you have it");
     expect(said(money)).toEqual(["Tech share 35%", "You give Dani $61.11", "You keep $113.33"]);
   });
+
+  it("Given the business loses money on the job, then its line is not green; a gain is", () => {
+    const { now } = preview();
+    const look = (parts: Parameters<typeof preview>[0]) =>
+      doneMoney(done, preview(parts)).lines.at(-1)?.look;
+    const lossKept = { ...now, businessKeepsCents: -2_000 };
+    const lossGiven = { ...now, businessShareCents: -2_000 };
+
+    expect(look({ paidTo: "business", now: lossKept })).toBeUndefined();
+    expect(look({ paidTo: "tech", now: lossGiven })).toBeUndefined();
+    expect(look({ paidTo: "business" })).toBe("positive");
+    expect(look({ paidTo: "tech" })).toBe("positive");
+  });
 });
 
 describe("history and banners", () => {

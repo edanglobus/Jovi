@@ -39,6 +39,9 @@ const HEAD_CELL =
 const cellAlign = (align: DataTableColumn<object>["align"]) =>
   align === "end" ? "text-end" : "text-start";
 
+const isOpenBeside = <Row extends object>(rowOpen: DataTableRowOpen<Row> | undefined) =>
+  rowOpen?.beside === true && rowOpen.openId !== undefined;
+
 const fits = (isBeside: boolean, { besideNeeds }: Pick<DataTableColumn<object>, "besideNeeds">) =>
   isBeside && besideNeeds ? BESIDE_NEEDS[besideNeeds] : undefined;
 
@@ -53,7 +56,7 @@ export function DataTableGrid<Row extends object>({
   rowOpen,
   rowAction,
 }: DataTableGridProps<Row>) {
-  const isBeside = rowOpen?.openId !== undefined;
+  const isBeside = isOpenBeside(rowOpen);
   const columnCount = columns.length + (selection ? 1 : 0) + (rowAction ? 1 : 0);
 
   return (
@@ -126,7 +129,7 @@ function GridRow<Row extends object>({
 }: Pick<DataTableGridProps<Row>, "columns" | "selection" | "rowOpen" | "rowAction"> & {
   item: DataTableSection<Row>["rows"][number];
 }) {
-  const isBeside = rowOpen?.openId !== undefined;
+  const isBeside = isOpenBeside(rowOpen);
   const isOpen = rowOpen?.openId === id;
   const action = rowAction?.forRow(row);
   const openButton = rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null;

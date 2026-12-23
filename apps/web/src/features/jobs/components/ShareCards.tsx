@@ -2,7 +2,7 @@
 // card (design jobs-job-drawer-tech-share-row-change, Figma 223:11916) and the footer's Cancel and
 // Save share while it is open.
 import { Button, type DrawerFact, TextLink } from "@jovi/ui/web";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef } from "react";
 import { t } from "../../../i18n";
 import { muted, PercentStepper, text } from "../../ui";
 import type { ShareChangeView, ShareRowView } from "../hooks/use-job-share";
@@ -10,7 +10,11 @@ import { card, cardTitle, line } from "./cards";
 
 const column: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-xs)" };
 /** Tech share: "35%" and Change; no number while loading; the couldn't-load line and Try again. */
-export function shareFact(row: ShareRowView, onChange: (() => void) | null): DrawerFact {
+export function shareFact(
+  row: ShareRowView,
+  onChange: (() => void) | null,
+  changeRef: Ref<HTMLSpanElement>,
+): DrawerFact {
   const label = t("jobs.money.share");
   if (row.state === "loading") return { label, value: null };
   if (row.state === "error") {
@@ -26,7 +30,10 @@ export function shareFact(row: ShareRowView, onChange: (() => void) | null): Dra
   return {
     label,
     value: (
-      <span style={{ display: "inline-flex", gap: "var(--space-md)", alignItems: "baseline" }}>
+      <span
+        ref={changeRef}
+        style={{ display: "inline-flex", gap: "var(--space-md)", alignItems: "baseline" }}
+      >
         {t("jobs.money.percent", { percent: row.percent })}{" "}
         {onChange ? <TextLink onClick={onChange}>{t("jobs.money.change")}</TextLink> : null}
       </span>
@@ -82,8 +89,13 @@ function Choice({
 /** Business default or a custom whole percent with − and +, same rules as the member drawer. */
 export function ShareChangeCard({ change }: { change: ShareChangeView }) {
   const { choice, saving } = change;
+  // Change, which had the focus, is gone: it goes on to the picked choice.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+  }, []);
   return (
-    <div style={{ ...card, marginBlockStart: "var(--space-md)" }}>
+    <div ref={box} style={{ ...card, marginBlockStart: "var(--space-md)" }}>
       <div>
         <h4 style={cardTitle}>{t("jobs.share.title")}</h4>
         <p style={{ ...line, ...muted, ...text("caption") }}>{t("jobs.share.body")}</p>

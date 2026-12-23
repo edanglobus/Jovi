@@ -8,12 +8,16 @@ import { useEffect, useRef, useState } from "react";
 import { assignTech, readFreeTechs } from "../api";
 import { failureView, lateFailure } from "../assign";
 import { jobTitle } from "../jobs";
+import { useLateFailures } from "./use-late-failures";
 
 /** The techs: loading, failed (with Try again), or the API's answer. */
 export type TechList =
   | { state: "loading" }
   | { state: "error"; onRetry: () => void }
   | { state: "ready"; free: FreeTechs };
+
+/** One of the page's banners for a call that failed after its panel closed. */
+export type LateFailure = { jobId: string; title: string; reason: string; onClose: () => void };
 
 export interface ChooseTechView {
   /** The panel has Who can take it. */
@@ -25,7 +29,7 @@ export interface ChooseTechView {
   failure: { reason: string; onRetry?: () => void } | null;
   sending: boolean;
   /** Assigns that failed after their panel closed: one per job, newest first. */
-  late: { jobId: string; title: string; reason: string; onClose: () => void }[];
+  late: LateFailure[];
   onAssign: (techId: string) => void;
   onAssignAnyway: () => void;
   onPickAnother: () => void;
@@ -52,7 +56,7 @@ export function useChooseTech(
   const jobId = job?.id ?? null;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
-  const [late, setLate] = useState<{ code: string | null; send: Send }[]>([]);
+  const { late, add: addLate, drop: dropLate } = useLateFailures<Send>(businessId, jobId);
   const asks = shown && businessId !== null && jobId !== null;
 
   const free = useQuery({
@@ -68,19 +72,12 @@ export function useChooseTech(
     setBusyId(null);
     setFailure(null);
   };
-  const dropLate = (id: string) => setLate((all) => all.filter(({ send }) => send.jobId !== id));
 
   // Another job in the panel, or none, starts clean, set during render so B never shows A's check.
   const [shownJob, setShownJob] = useState(jobId);
   if (shownJob !== jobId) {
     setShownJob(jobId);
     reset();
-    if (jobId !== null) dropLate(jobId);
-  }
-
-  // A late failure belongs to its business: another one never shows it.
-  if (late.some(({ send }) => send.businessId !== businessId)) {
-    setLate(late.filter(({ send }) => send.businessId === businessId));
   }
 
   // An answer can come after the panel opened on another job: it acts only on its own job's.
@@ -106,8 +103,7 @@ export function useChooseTech(
     onError: (error, send) => {
       const code = codeOf(error);
       if (send.jobId !== openJob.current) {
-        dropLate(send.jobId);
-        setLate((all) => [{ code, send }, ...all]);
+        addLate({ code, send });
         void client.invalidateQueries({ queryKey: ["jobs"] });
         return;
       }

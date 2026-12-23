@@ -1,12 +1,16 @@
 // "Send to 2 free techs" in the job panel's footer (B374): sendOffers with the free techs' ids, one
 // call per job at a time, then every ["jobs"] query reads again. A 400 leaves the refused techs out
 // of the next send; no answer shows Try again (the same call). Who is free comes from assign.ts.
-import type { ApiResult } from "@jovi/shared";
+// A send that fails once its job's panel is closed is kept in `late`, for the page, as an assign is.
+import type { ApiResult, JobListItem } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { resendTo } from "../api";
-import { sendOutcome } from "../offers";
+import { jobTitle } from "../jobs";
+import { lateSendFailure, sendOutcome } from "../offers";
 import { refusedTechIds } from "../resend";
+import type { LateFailure } from "./use-choose-tech";
+import { useLateFailures } from "./use-late-failures";
 
 export interface SendFreeView {
   /** Techs the API refused in this send: not counted, not sent again. */
@@ -14,16 +18,30 @@ export interface SendFreeView {
   sending: boolean;
   /** Why it was not sent; Try again only when no answer came. */
   failure: { message: string; onRetry?: () => void } | null;
+  /** Sends that failed after their panel closed: one per job, newest first. */
+  late: LateFailure[];
   onSend: (techIds: string[]) => void;
 }
 
-type Send = { businessId: string; jobId: string; techIds: string[] };
+type Send = {
+  businessId: string;
+  jobId: string;
+  /** Kept with the call: the job may leave the table before its answer. */
+  jobTitle: string;
+  techIds: string[];
+};
 
-export function useSendFree(businessId: string | null, jobId: string | null): SendFreeView {
+/** `job` is the one the panel is open on. */
+export function useSendFree(
+  businessId: string | null,
+  job: Pick<JobListItem, "id" | "number" | "jobType"> | null,
+): SendFreeView {
   const client = useQueryClient();
+  const jobId = job?.id ?? null;
   const [refused, setRefused] = useState<string[]>([]);
   const [failed, setFailed] = useState<{ code: string | null; send: Send } | null>(null);
   const [waiting, setWaiting] = useState<string[]>([]);
+  const { late, add: addLate, drop: dropLate } = useLateFailures<Send>(businessId, jobId);
 
   // Another job, or none, starts clean, set during render so B never shows A's failure.
   const [shownJob, setShownJob] = useState(jobId);
@@ -39,11 +57,16 @@ export function useSendFree(businessId: string | null, jobId: string | null): Se
 
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
   const settled = (result: ApiResult<unknown>, send: Send) => {
-    if (result.ok || send.jobId !== openJob.current) {
+    if (result.ok) {
       readAgain();
       return;
     }
     const { code, details } = result.error;
+    if (send.jobId !== openJob.current) {
+      addLate({ code, send });
+      readAgain();
+      return;
+    }
     const ids = code === "validation_failed" ? refusedTechIds(details, send.techIds) : [];
     if (ids.length > 0) {
       setRefused((all) => [...all, ...ids]);
@@ -79,9 +102,14 @@ export function useSendFree(businessId: string | null, jobId: string | null): Se
       message: outcome.message,
       ...(outcome.tryAgain && { onRetry: () => fire(failed.send) }),
     },
+    late: late.map(({ code, send }) => ({
+      jobId: send.jobId,
+      ...lateSendFailure(send.jobTitle, code),
+      onClose: () => dropLate(send.jobId),
+    })),
     onSend: (techIds) => {
-      if (businessId === null || jobId === null || techIds.length === 0) return;
-      fire({ businessId, jobId, techIds });
+      if (businessId === null || job === null || techIds.length === 0) return;
+      fire({ businessId, jobId: job.id, jobTitle: jobTitle(job), techIds });
     },
   };
 }

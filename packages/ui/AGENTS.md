@@ -148,7 +148,7 @@ string, `packages/ui` never calls `t()`.
   (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
   `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
   pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`
-- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?}` opens on a click anywhere but a
+- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?, beside?}` opens on a click anywhere but a
   control, and gives each row one real button (seen only as a focus ring). `rowAction`
   `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}`, `{label, name, href}` (a
   real link, `tel:` too) or `null`. A click on a row puts the focus on its open button first, so a
@@ -158,7 +158,7 @@ string, `packages/ui` never calls `t()`.
 - Under 900 px of window (not of card) `card(row)` `{start, end?, note?, status?}` replaces the
   table and `totals.short` replaces `totals.items`. No `card`, or `selection`: the table stays.
   A story tagged `small-screen` is screenshotted at 390 px
-- With a row open (`openId`) and the panel beside it (from 1200 px), a column shows only in a table as wide
+- With a row open (`openId`) in a looking `Drawer` (`beside: true`, from 1200 px), a column shows only in a table as wide
   as its `besideNeeds` (`medium` 560 px, `wide` 860 px), the row action only from 860 px: no side scroll
 - Table files: `use-data-table.ts` (TanStack), `DataTableGrid` (table), `DataTableCards`,
   `DataTableParts` (shared by both), `data-table-types.ts`

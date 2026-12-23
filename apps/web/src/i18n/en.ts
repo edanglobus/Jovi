@@ -572,6 +572,8 @@ export const en = {
   "jobs.who.none": "No tech can take jobs yet.",
   "jobs.send.free": { one: "Send to {count} free tech", other: "Send to {count} free techs" },
   "jobs.send.failed": "Couldn't send the job",
+  "jobs.send.lateFailed": "Couldn't send {job}",
+  "jobs.send.lateOther": "Something went wrong. Open the job to send it again.",
   "jobs.givenBack": "{name} gave this job back",
   "jobs.givenBackNoName": "A tech gave this job back",
   "jobs.givenBackLine": "{when} · “{reason}”",

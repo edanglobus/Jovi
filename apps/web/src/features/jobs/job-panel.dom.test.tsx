@@ -13,6 +13,7 @@ import {
   assignTo,
   auth,
   B,
+  button,
   CARLOS,
   canceledJob,
   DANI,
@@ -393,6 +394,62 @@ describe("kept from today's drawer", () => {
     expect(sentTo("cancelJob")).toHaveLength(1);
     expect(title()).toBe("Kevin Brooks");
     expect(panelText()).toContain("Job canceled.");
+  });
+
+  it("Given a phone's window, when Cancel job is picked under More and the dialog closes, then the focus is on More", async () => {
+    setWindowWidth(500);
+    await openJob(kevin());
+    const more = inDialog("More");
+    const check = () =>
+      [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) =>
+        words(one.querySelector("h2")).includes("Cancel this job?"),
+      );
+    more?.focus();
+    await press(more);
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (one) => words(one) === "Cancel job",
+    );
+
+    await press(item);
+    const inside = check()?.contains(document.activeElement);
+    await press(named(check() ?? document.createElement("p"), "Keep job"));
+
+    expect(inside).toBe(true);
+    expect(check()).toBeUndefined();
+    expect(title()).toBe("Kevin Brooks");
+    expect(more).toBeDefined();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it("Given a job open behind Filters, when Escape is pressed there, then only the filters close; the next one closes the job", async () => {
+    await openJob(job());
+    const filters = () =>
+      [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) =>
+        words(one.querySelector("h2")).includes("Filter jobs"),
+      );
+    const panel = () =>
+      [...document.querySelectorAll('[role="region"][aria-labelledby]')].map((one) =>
+        words(one.querySelector("h2")),
+      );
+    const leaveByKey = async () => {
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+      });
+      await settle();
+    };
+
+    await press(button("Filters"));
+    const both = { filters: filters()?.contains(document.activeElement), panel: panel() };
+    await leaveByKey();
+    const after = { filters: filters(), panel: panel() };
+    act(() => dialog()?.focus());
+    await leaveByKey();
+
+    expect(both).toEqual({ filters: true, panel: ["Omar Haddad"] });
+    expect(after).toEqual({ filters: undefined, panel: ["Omar Haddad"] });
+    expect(panel()).toEqual([]);
   });
 
   it("Given Edit job or Resend, then today's form opens, and Cancel there returns to the job", async () => {

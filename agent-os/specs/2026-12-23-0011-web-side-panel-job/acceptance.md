@@ -38,6 +38,7 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 - [x] Given no free tech, then the send button is not shown and busy techs can still be assigned
 - [x] Given the send answers 400 for one tech, then that tech is not counted and the button shows the new count
 - [x] Given the send gets no answer, then "Try again" sends the same call; given `job_not_open`, then the job is read again and says it was taken
+- [x] Given Send to the free techs, when it fails after the panel moved to another job or closed, then the page names the job and why, and opening that job again takes it away
 - [x] Given the techs fail to load, then only that section says so, with Try again
 - [x] Given Assign tech in a row, then the panel opens on that job and nothing is sent
 - [x] Given a job a tech gave back, then the panel says who gave it back and their reason
@@ -54,8 +55,10 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 
 - [x] Given an open job, then Money shows the quote (or the type's price range) and the tech share, "Set when the job is closed"
 - [x] Given Change on the tech share, then Save share is off until the pick changes, saves it, and Cancel sends nothing
+- [x] Given Change on the tech share, then the picked choice has the focus, and Cancel or Save gives it back to Change
 - [x] Given a done job whose tech has the money, then Money is the first section: amount, method, parts, share, "Dani keeps" and "Dani gives you", as the API sent them
 - [x] Given a done job whose business has the money, then it shows "You give Dani" and "You keep" as the API sent them
+- [x] Given the business loses money on the job, then its line is not green; a gain is
 - [x] Given no parts, then the Parts row is hidden; given a $0 job, then $0.00 shows
 - [x] Given Correct the amount, then the form opens in the same panel, dimmed, with a Back link to the job, and Back or Cancel sends nothing
 - [x] Given typed text in that form, when the dimmed page is clicked, then the form and the text stay
@@ -68,6 +71,8 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 - [x] Given `job.close`, then the Estimate card shows after Money
 - [x] Given Cancel job, then the reason dialog opens; after it, the panel says "Job canceled."
 - [x] Given Edit job or Resend, then today's form opens, and Cancel there returns to the job
+- [x] Given a job open behind Filters or New job, when Escape is pressed there, then only that drawer closes
+- [x] Given a phone's window, when Cancel job is picked under More and the dialog closes, then the focus is on More
 - [x] Given a tech with no name now, then the panel reads "Removed person"
 
 ## Permissions (display only; the API checks every call)

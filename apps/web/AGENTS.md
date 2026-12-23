@@ -126,7 +126,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
-  An assign that fails after the panel closed shows a banner on the page that names the job
+  An assign or a send that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount

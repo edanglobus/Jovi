@@ -11,7 +11,7 @@ export type DataTableColumn<Row extends object> = {
   width?: number;
   /** How narrow long text lets the column get before the table scrolls; `width` when left out. */
   minWidth?: number;
-  /** With a row open beside the table, the column shows only in a table this wide: `medium` 560 px,
+  /** With a row open `beside` the table, the column shows only in a table this wide: `medium` 560 px,
    * `wide` 860 px. Left out: always. The row action needs `wide`. */
   besideNeeds?: "medium" | "wide";
 };
@@ -48,6 +48,8 @@ export type DataTableRowOpen<Row extends object> = {
   onOpen: (row: Row) => void;
   /** The row that is open beside the list. */
   openId?: string | undefined;
+  /** It opens in a looking Drawer (`modal={false}`), so columns make room (`besideNeeds`). */
+  beside?: boolean | undefined;
 };
 
 export type DataTableAction = {
