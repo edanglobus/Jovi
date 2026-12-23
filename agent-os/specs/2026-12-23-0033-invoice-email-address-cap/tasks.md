@@ -10,4 +10,4 @@ It extends the B410 limits; the number 10 is our pick, Edan was not asked
 - [x] 4. Migration: `documents.invoice_inbox` with its grants
 - [x] 5. `email-limits.ts` takes the business and the hash; `countEmail` in `invoices.repo.ts` reads it
 - [x] 6. Contract text, `pnpm contract`; a line in `supabase/AGENTS.md`
-- [ ] 7. Reviews, `pnpm verify`, `pnpm test:db`, retro
+- [x] 7. Reviews, `pnpm verify`, `pnpm test:db`, retro
