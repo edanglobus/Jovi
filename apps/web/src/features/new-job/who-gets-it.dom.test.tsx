@@ -776,7 +776,8 @@ describe("Permissions (display only; the API checks every call)", () => {
     await pressButton("Send to free techs");
 
     expect(asked("getBoard")).toHaveLength(0);
-    expect(line).toContain("We check who is free when you send it");
+    expect(line).toContain("It goes to every tech who takes offers.");
+    expect(line).not.toContain("We check who is free");
     expect(asked("getFreeTechs")).toHaveLength(0);
     expect(bodyOf("sendOffers")).toEqual({ businessId: A });
     expect(shown).toBeGreaterThan(0);

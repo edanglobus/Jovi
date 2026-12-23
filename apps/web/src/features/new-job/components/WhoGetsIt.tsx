@@ -20,6 +20,8 @@ function Techs({ form }: { form: NewJobForm }) {
     return <DrawerNote role="status">{t("newJob.who.loading")}</DrawerNote>;
   }
   if (who.who === "free") {
+    // No board: the offer goes out without a check on who is free.
+    if (!who.others) return <DrawerNote>{t("newJob.who.everyone")}</DrawerNote>;
     if (!who.freeNow) return <DrawerNote>{t("newJob.who.checkLater")}</DrawerNote>;
     if (who.freeNow.length === 0) return <DrawerNote>{t("newJob.who.noneFree")}</DrawerNote>;
     return <DrawerPicks label={t("newJob.who.free")} items={who.freeNow.map(itemOf)} />;

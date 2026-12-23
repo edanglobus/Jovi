@@ -88,7 +88,7 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 - [x] Given no `job.assign`, then there is no Who gets it, no board read, and the button is Create job
 - [x] Given no `job.accept`, then Me is not shown, and a draft that kept it reads All free techs
 - [x] Given no `customer.view`, then no lookup is sent
-- [x] Given no `job.view_all`, then the board is not asked for and All free techs sends the offer with no `techIds`
+- [x] Given no `job.view_all`, then the board is not asked for, All free techs says "It goes to every tech who takes offers." and sends the offer with no `techIds`
 - [x] Given a customer of a business where the person has no `job.create`, then nothing of theirs is filled in
 
 ## Out of scope
