@@ -213,9 +213,8 @@ Built (2026-12-19): migrations `20261219183000_email_codes` and `20261219183100_
 Every request that passes the caps is one `email_codes` row, sent or not (unknown name, or the
 "you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
 count it the same. So the daily cap counts requests that pass the limits, not only sent emails:
-stricter than Resend's 100 a day on purpose. A reset for an unknown name waits about as long as
-a real send (running average, `createSendPadding`; one fixed time for every reset since B468),
-so time says nothing about accounts. A sign up
+stricter than Resend's 100 a day on purpose. Every reset (B468) and email change (B510)
+answers after one fixed time (`sendInFixedTime`), so time says nothing about accounts. A sign up
 that made a Supabase user but saved no account (taken, or the save or mint failed) deletes that
 user through `SessionMinter.removeUser` and logs its id at warn. Order on confirm: IP verify limit, password rules and leaked check (no code
 try spent), claim the code, then for sign up: Supabase user and mint, then one transaction that
