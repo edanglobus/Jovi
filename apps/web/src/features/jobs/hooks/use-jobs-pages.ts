@@ -1,6 +1,6 @@
 // The Jobs table's reads (B345): one ask per change of the filters, then older jobs by cursor under
 // the rows. Past Last 7 days, older jobs are the same list without the start of its date filter.
-import { codeOf, type JobsTablePage, type JobsTableSearch } from "@jovi/shared";
+import { codeOf, type JobsTablePage, type JobsTableSearch, onePage } from "@jovi/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { type JobsDrill, type useBusinessDay, useOnline } from "../../ui";
@@ -14,7 +14,6 @@ import {
   olderLimit,
   searchBody,
 } from "../jobs";
-import { onePage } from "../table";
 
 type Ask = {
   /** Null: no business to show, nothing is asked. */

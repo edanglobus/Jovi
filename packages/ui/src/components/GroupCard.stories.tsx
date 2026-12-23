@@ -16,6 +16,18 @@ export default meta;
 
 const noop = () => undefined;
 
+/** The band's count (design/v4/calendar-customers/phone-jobs.png). */
+export const WithCount: StoryObj = {
+  parameters: {
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=405-7184",
+  },
+  render: () => (
+    <GroupCard title="Needs you" count="3">
+      <ListRow title="Kevin Brooks, Car key" line="No tech yet" tone="warning" />
+    </GroupCard>
+  ),
+};
+
 export const Kinds: StoryObj = {
   render: () => (
     <View style={{ gap: space.lg }}>

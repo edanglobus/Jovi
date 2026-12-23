@@ -790,6 +790,16 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+// The Jobs table's page and group rules, the same on the web and the phone (B505).
+export {
+  type JobsGroupKind,
+  jobsDayText,
+  jobsGroupKind,
+  jobsGroupRows,
+  minutesSince,
+  onePage,
+  spanOf,
+} from "./jobs-table";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";

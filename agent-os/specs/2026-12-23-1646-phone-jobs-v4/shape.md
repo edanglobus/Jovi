@@ -58,13 +58,13 @@ filters (it clears all three); Needs you alone "Nothing needs you right now"; no
 
 ## Where it lives
 
-- `features/search`: `jobs-tab.ts` (new, plain: chips, what to ask, groups, row words and buttons); `search.ts` keeps
+- `features/search`: `jobs-tab.ts` (new, plain: chips, what to ask, groups, row words and buttons), `jobs-read.ts` (one page, a refusal); `search.ts` keeps
   the picks and saved sets; `use-jobs-list.ts` picks the route and keeps the `jobsSearch` key first (a share
   change reads it again); `JobsList.tsx` gets thin, its rows in `components/JobGroup.tsx`
 - `sheetHandoff` (an iPhone can't open a sheet while another closes) moves from `board` to `shell`, for
   filters to Saved sets
 - `@jovi/shared` `jobs-table.ts`: `onePage`, the group's kind (rest of today, tomorrow...) and its day text, moved
-  from `apps/web/src/features/jobs/table.ts`, which uses them from there. No change on the web
+  from `apps/web/src/features/jobs/table.ts`, which uses them from there, with the length words' rule (`spanOf`). No change on the web
 - `@jovi/ui`: `FilterChips` (new, story): `label`, `chips` `{id, label, on}[]`, `onPress(id)`. `GroupCard` gets `count?` (a string
   at the end of the band). `Input`, `ListRow` and `Button` as they are
 
@@ -73,6 +73,10 @@ filters (it clears all three); Needs you alone "Nothing needs you right now"; no
 - A tech keeps their own list: the parent names only `searchJobsTable`, which refuses them
 - "Quote $130" in one line instead of two, so `ListRow` stays as PRs 821 and 822 leave it. "Paid" waits for
   B373: today the API can't say that a done job is not paid
+- Money shows its cents when there are any ("Quote $129.50"), also in the totals line: it is never rounded away
+- A refused read (403, 404) is the query's answer, not its error, so the old list can't come back when the next read
+  gets no answer. A list leaves memory with the filters that showed it
+- One list for every state, so the search box keeps its keyboard while an answer loads
 - Rows that open keep `ListRow`'s chevron; the search box keeps `Input`'s corners
 - `ChoiceChips` is a form field with its label shown and wraps, so the scrolling row is its own part
 - The filter sheet and Saved sets keep their v3 look (B354)

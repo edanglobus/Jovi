@@ -1,0 +1,522 @@
+// Spec: agent-os/specs/2026-12-23-1646-phone-jobs-v4 (B505): the Jobs tab's chips, what it asks, its groups,
+// row words and buttons. The API picks, orders and counts; this only says it. The screen: jobs-screen.test.ts.
+//
+// Assumed door (`./jobs-tab`). TabFilters is { quick: "needs_you" | "in_progress" | null, picks, q }; the
+// Canceled chip is `picks.status === "canceled"`. View is { now, businessId, businesses, me }.
+//   noFilters(); pressChip(id, filters); applyPicks(filters, picks)   the next TabFilters
+//   jobsChips(ctx, businesses, filters, needsYouJobs)   { id, label, on }[] for FilterChips
+//   jobsAsk(ctx, businesses, filters, cursor?)   { kind: "table" | "own", body }: searchJobsTable or searchJobs
+//   jobGroups(page, view)   { id, title, count, rows }[]
+//   ownRows(items, { ...view, timeZone })   a tech's rows
+//   tableTotals(page, filters)   { jobs, total }, or null when no line shows
+//   emptyCard(filters)   { title, action }, as stateCard
+import {
+  type BusinessActions,
+  type JobListItem,
+  type JobsTablePage,
+  type JobsTableRow,
+  onePage,
+} from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { en } from "../../i18n/en";
+import {
+  applyPicks,
+  emptyCard,
+  jobGroups,
+  jobsAsk,
+  jobsChips,
+  noFilters,
+  ownRows,
+  pressChip,
+  type TabFilters,
+  tableTotals,
+} from "./jobs-tab";
+import { jobRowRoute, type Me, noPicks, picksOf, type SearchContext } from "./search";
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
+const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a2";
+const PHONE = "+12145550142";
+const OWNER = ["job.view_all", "job.assign", "team.manage", "customer.view"];
+const TECH = ["job.accept", "job.update_status", "job.close"];
+
+// Wednesday 2026-12-23, 3:00 PM in Chicago (UTC-6).
+const NOW = new Date("2026-12-23T21:00:00.000Z");
+const TODAY = "2026-12-23";
+const ctx: SearchContext = { businessId: A, timeZone: "America/Chicago", today: TODAY };
+const me: Me = {
+  userId: DANI,
+  jobRoute: (businessId, jobId) => ({ pathname: "/job/[jobId]", params: { jobId, businessId } }),
+};
+const roles = (actions: string[]) => ({ [A]: actions }) as BusinessActions;
+const owner = roles(OWNER);
+const tech = roles(TECH);
+const view = (businesses = owner) => ({ now: NOW, businessId: A, businesses, me });
+
+const filters = (parts: Partial<TabFilters> = {}): TabFilters => ({ ...noFilters(), ...parts });
+const dani = { id: DANI, name: "Dani" };
+const cashThisWeek = { ...noPicks(), date: "this_week", tech: dani, payment: "cash" } as const;
+
+const job = (parts: Partial<JobsTableRow> = {}): JobsTableRow => ({
+  id: "0193b6a0-7c00-7000-8000-000000000101",
+  businessId: A,
+  number: 1042,
+  status: "accepted",
+  urgent: false,
+  jobType: { name: "Rekey", icon: "key" },
+  customerId: "0193b6a0-7c00-7000-8000-0000000000d1",
+  customerName: "Omar Haddad",
+  address: "2100 Ross Ave",
+  techId: DANI,
+  techName: "Dani",
+  start: "2026-12-23T23:15:00.000Z",
+  closedAt: null,
+  amountCents: null,
+  paymentMethod: null,
+  day: TODAY,
+  quotedPriceCents: null,
+  needsYou: null,
+  lateSince: null,
+  techPhone: null,
+  ...parts,
+});
+const noTech = job({
+  id: "0193b6a0-7c00-7000-8000-000000000102",
+  status: "new",
+  jobType: { name: "Car key", icon: "car" },
+  customerName: "Kevin Brooks",
+  techId: null,
+  techName: null,
+  start: "2026-12-23T21:00:00.000Z",
+  needsYou: "no_tech",
+});
+const late = job({
+  id: "0193b6a0-7c00-7000-8000-000000000103",
+  jobType: { name: "Smart lock", icon: "lock" },
+  customerName: "Linda Park",
+  techId: CARLOS,
+  techName: "Carlos",
+  start: "2026-12-23T20:20:00.000Z",
+  needsYou: "late",
+  lateSince: "2026-12-23T20:20:00.000Z",
+  techPhone: PHONE,
+});
+const notClosed = job({
+  id: "0193b6a0-7c00-7000-8000-000000000104",
+  status: "arrived",
+  techId: CARLOS,
+  techName: "Mike",
+  day: "2026-12-21",
+  start: "2026-12-21T16:00:00.000Z",
+  needsYou: "not_closed",
+  techPhone: PHONE,
+});
+
+/** A page with the groups the API would make of these jobs, unless the test says them. */
+const page = (items: JobsTableRow[], parts: Partial<JobsTablePage> = {}): JobsTablePage => {
+  const days = [...new Set(items.map((item) => (item.needsYou ? null : item.day)))];
+  return {
+    items,
+    nextCursor: null,
+    timeZone: "America/Chicago",
+    today: TODAY,
+    groups: days.map((day) => ({
+      day,
+      jobs: items.filter((item) => (item.needsYou ? null : item.day) === day).length,
+      totalCents: 0,
+    })),
+    totals: { jobs: 23, totalCents: 400000, paidCents: 298000, stillToDoCents: 102000 },
+    needsYouJobs: 0,
+    allJobs: 128,
+    ...parts,
+  };
+};
+
+/** The one row a page with only this job shows. */
+const rowOf = (item: JobsTableRow, businesses = owner) => {
+  const row = jobGroups(page([item]), view(businesses))[0]?.rows[0];
+  if (!row) throw new Error("The job has no row");
+  return row;
+};
+const labels = (businesses: BusinessActions, on: TabFilters, needsYouJobs?: number) =>
+  jobsChips(ctx, businesses, on, needsYouJobs).map((chip) => chip.label);
+const chipsOn = (on: TabFilters) =>
+  jobsChips(ctx, owner, on, 0)
+    .filter((chip) => chip.on)
+    .map((chip) => chip.label);
+
+describe("the list", () => {
+  it("Given jobs that need the owner, when Jobs opens, then they are on top with their one button, then the rest of today", () => {
+    const groups = jobGroups(page([noTech, late, job()]), view());
+
+    expect(groups.map((group) => [group.title, group.count])).toEqual([
+      ["Needs you", "2"],
+      ["Rest of today", "1"],
+    ]);
+    expect(groups[0]?.rows.map((row) => row.button?.label)).toEqual(["Assign", "Call"]);
+    expect(groups[1]?.rows.map((row) => row.button)).toEqual([null]);
+  });
+
+  it("Given groups of today, tomorrow, yesterday and other days, then each has its title and the API's count; with nothing in Needs you, today's is Today", () => {
+    const days = [TODAY, "2026-12-24", "2026-12-26", "2026-12-22"];
+    const items = days.map((day, index) => job({ id: `job-${index}`, day }));
+    const groups = days.map((day, index) => ({ day, jobs: 30 + index, totalCents: 0 }));
+
+    const shown = jobGroups(page(items, { groups }), view());
+
+    expect(shown.map((group) => [group.title, group.count])).toEqual([
+      ["Today", "30"],
+      ["Tomorrow", "31"],
+      ["Sat, Dec 26", "32"],
+      ["Yesterday", "33"],
+    ]);
+  });
+
+  it("Given a group that runs over two pages, when the next page is read, then it is still one group and no job shows twice", () => {
+    const groups = [{ day: TODAY, jobs: 3, totalCents: 0 }];
+    const first = page([job({ id: "a" }), job({ id: "b" })], { groups, nextCursor: "next" });
+    const second = page([job({ id: "b" }), job({ id: "c" })], { groups });
+    const read = onePage([first, second]) as JobsTablePage;
+
+    const shown = jobGroups(read, view());
+
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.count).toBe("3");
+    expect(shown[0]?.rows.map((row) => row.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("Given a job with no tech today and one on another day, then the lines say the time, and the day too when it is not today", () => {
+    const today = rowOf(noTech);
+    const other = rowOf({ ...noTech, day: "2026-12-26", start: "2026-12-26T21:00:00.000Z" });
+
+    expect(today).toMatchObject({
+      title: "Kevin Brooks, Car key",
+      line: "3:00 PM, no tech yet",
+      tone: "warning",
+    });
+    expect(other).toMatchObject({ line: "Dec 26, 3:00 PM, no tech yet", tone: "warning" });
+  });
+
+  it("Given a late job, then the line says Carlos is 40 min late; on the way before its start, it says how long on the way and not late", () => {
+    const isLate = rowOf(late);
+    const driving = rowOf({
+      ...late,
+      status: "on_the_way",
+      start: "2026-12-23T22:00:00.000Z",
+      lateSince: "2026-12-23T19:55:00.000Z",
+    });
+
+    expect(isLate).toMatchObject({ line: "Carlos is 40 min late", tone: "error" });
+    expect(driving).toMatchObject({ line: "Carlos, on the way for 1 h 5 min", tone: "warning" });
+  });
+
+  it("Given a job from an earlier day that is not closed, then the line says the day and who didn't close it", () => {
+    const row = rowOf(notClosed);
+
+    expect(row).toMatchObject({ line: "Dec 21, Mike didn't close it", tone: "warning" });
+  });
+
+  it("Given any other job, then the line says time, tech and status word", () => {
+    const withTech = rowOf(job());
+    const canceledNoTech = rowOf(job({ status: "canceled", techId: null, techName: null }));
+
+    expect(withTech).toMatchObject({ line: "5:15 PM, Dani, Accepted", tone: "neutral" });
+    expect(canceledNoTech.line).toBe("5:15 PM, Canceled");
+  });
+
+  it("Given any other job, then the end says Quote $130 when open, $185 when done and nothing when canceled or with no price", () => {
+    const amounts = [
+      job({ quotedPriceCents: 13000 }),
+      job({ status: "done", amountCents: 18500 }),
+      job({ status: "canceled" }),
+      job(),
+    ].map((item) => rowOf(item).amount);
+
+    expect(amounts).toEqual(["Quote $130", "$185", null, null]);
+  });
+
+  it("Given a price with cents, then the cents show: money is never rounded away", () => {
+    const amounts = [
+      job({ quotedPriceCents: 12950 }),
+      job({ status: "done", amountCents: 18505 }),
+    ].map((item) => rowOf(item).amount);
+
+    expect(amounts).toEqual(["Quote $129.50", "$185.05"]);
+  });
+
+  it("Given a job without a customer name, then the title is the job type and number", () => {
+    const row = rowOf({ ...noTech, customerName: null });
+
+    expect(row.title).toBe("Car key · #1042");
+  });
+});
+
+describe("the one button", () => {
+  it("Given a job with no tech, when Assign is pressed, then Who should take it? opens for that job", () => {
+    const { button } = rowOf(noTech);
+
+    expect(button).toMatchObject({
+      kind: "assign",
+      label: "Assign",
+      route: { pathname: "/who-takes-it/[jobId]", params: { jobId: noTech.id, businessId: A } },
+    });
+  });
+
+  it("Given a late or not closed job with the tech's phone, when Call is pressed, then it calls that phone; with no phone there is no button", () => {
+    const buttons = [late, notClosed].map((item) => rowOf(item).button);
+    const noPhone = [late, notClosed].map((item) => rowOf({ ...item, techPhone: null }).button);
+
+    for (const button of buttons) {
+      expect(button).toMatchObject({ kind: "call", label: "Call", url: `tel:${PHONE}` });
+    }
+    expect(noPhone).toEqual([null, null]);
+  });
+
+  it("Given two rows with Assign or Call, then each button is read with the job it is about", () => {
+    const rows = [noTech, late, { ...late, customerName: null }].map((item) => rowOf(item));
+
+    for (const { title, button } of rows) {
+      expect(button?.name).toContain(title);
+      expect(button?.name).toContain(button?.label);
+    }
+  });
+
+  it("Given a row with a button, when its words are pressed, then the job opens as before", () => {
+    const row = rowOf(noTech);
+
+    expect(row.button).not.toBeNull();
+    expect(row.opens).toEqual({
+      pathname: "/owner-job/[jobId]",
+      params: { jobId: noTech.id, businessId: A },
+    });
+    expect(row.opens).toEqual(jobRowRoute(noTech, OWNER, A, me));
+  });
+});
+
+describe("chips, search and filters", () => {
+  it("Given the In progress chip, when pressed, then only On the way and Arrived jobs show", () => {
+    const pressed = pressChip("in_progress", noFilters());
+
+    const ask = jobsAsk(ctx, owner, pressed);
+
+    expect(ask).toEqual({
+      kind: "table",
+      body: { businessId: A, statuses: ["on_the_way", "arrived"] },
+    });
+    expect(chipsOn(pressed)).toEqual(["In progress"]);
+  });
+
+  it("Given the Needs you chip, when pressed, then only jobs that need you are asked for; its count is the API's, and at 0 it has no number", () => {
+    const pressed = pressChip("needs_you", noFilters());
+
+    const ask = jobsAsk(ctx, owner, pressed, "next");
+
+    expect(ask).toEqual({ kind: "table", body: { businessId: A, needsYou: true, cursor: "next" } });
+    expect(labels(owner, pressed, 3)).toContain("Needs you 3");
+    expect(labels(owner, pressed, 0)).toContain("Needs you");
+    expect(labels(owner, pressed, undefined)).toContain("Needs you");
+  });
+
+  it("Given a status picked in the sheet, when a chip is pressed, then that status goes and date, tech and payment stay", () => {
+    const picked = filters({ picks: { ...cashThisWeek, status: "done" }, q: "ross" });
+
+    const next = ["all", "needs_you", "in_progress", "canceled"].map((id) => pressChip(id, picked));
+
+    expect(next).toEqual([
+      { quick: null, picks: { ...cashThisWeek, status: null }, q: "ross" },
+      { quick: "needs_you", picks: { ...cashThisWeek, status: null }, q: "ross" },
+      { quick: "in_progress", picks: { ...cashThisWeek, status: null }, q: "ross" },
+      { quick: null, picks: { ...cashThisWeek, status: "canceled" }, q: "ross" },
+    ]);
+  });
+
+  it("Given a chip on, when Show or a saved set is pressed, then the list has exactly the sheet's or the set's filters", () => {
+    const on = filters({ quick: "needs_you", q: "ross" });
+    const set = picksOf(
+      {
+        id: "0193b6a0-7c00-7000-8000-000000000301",
+        businessId: A,
+        name: "Canceled",
+        filters: { statuses: ["canceled"] },
+        updatedAt: "2026-12-15T10:00:00.000Z",
+      },
+      [dani],
+    );
+
+    const shown = applyPicks(on, cashThisWeek);
+    const fromSet = applyPicks(on, set);
+
+    expect(shown).toEqual({ quick: null, picks: cashThisWeek, q: "ross" });
+    expect(jobsAsk(ctx, owner, fromSet).body).toEqual({
+      businessId: A,
+      q: "ross",
+      statuses: ["canceled"],
+    });
+    expect(chipsOn(fromSet)).toContain("Canceled");
+    expect(chipsOn(fromSet)).not.toContain("Needs you");
+  });
+
+  it("Given a name, phone or address, when searched, then matching jobs of every day show", () => {
+    const searched = ["Linda", "214 555", "Ross Ave"].map(
+      (q) => jobsAsk(ctx, owner, filters({ q })).body,
+    );
+
+    expect(searched).toEqual([
+      { businessId: A, q: "Linda" },
+      { businessId: A, q: "214 555" },
+      { businessId: A, q: "Ross Ave" },
+    ]);
+  });
+
+  it("Given a search with a chip and picks on, then all of them are asked for together", () => {
+    const on = filters({ quick: "in_progress", picks: { ...noPicks(), tech: dani }, q: "Ross" });
+
+    const ask = jobsAsk(ctx, owner, on);
+
+    expect(ask.body).toEqual({
+      businessId: A,
+      q: "Ross",
+      techIds: [DANI],
+      statuses: ["on_the_way", "arrived"],
+    });
+  });
+
+  it("Given filters picked, then a chip per pick follows the four, and Filters with its count is last", () => {
+    const none = labels(owner, noFilters(), 0);
+    const picked = labels(owner, filters({ picks: cashThisWeek }), 0);
+
+    expect(none).toEqual(["All", "Needs you", "In progress", "Canceled", "Filters"]);
+    expect(picked).toEqual([
+      "All",
+      "Needs you",
+      "In progress",
+      "Canceled",
+      "This week",
+      "Dani",
+      "Cash",
+      "Filters · 3",
+    ]);
+  });
+
+  it("Given B373 is not built, when Jobs shows, then there is no Unpaid chip and no Mark paid", () => {
+    const shown = labels(owner, noFilters(), 3);
+    const done = rowOf(job({ status: "done", amountCents: 9500 }));
+    const words = Object.entries(en).filter(([key]) => key.startsWith("search."));
+
+    expect(shown).not.toContain("Unpaid");
+    expect(done.button).toBeNull();
+    expect(JSON.stringify(words)).not.toMatch(/unpaid|mark paid/i);
+  });
+
+  it("Given an owner with nothing narrowed, then no totals line shows; with a search, chip or pick it does", () => {
+    const read = page([job()]);
+    const narrowed = [
+      filters({ q: "Ross" }),
+      filters({ quick: "in_progress" }),
+      filters({ picks: cashThisWeek }),
+    ];
+
+    const line = tableTotals(read, noFilters());
+    const lines = narrowed.map((on) => tableTotals(read, on));
+
+    expect(line).toBeNull();
+    // The money is the done jobs', without the quotes.
+    for (const one of lines) expect(one).toEqual({ jobs: "23 jobs", total: "$2,980 total" });
+  });
+});
+
+describe("states", () => {
+  it("Given an empty list, then a search, chip or pick says No jobs match and Clear filters clears all of it", () => {
+    const narrowed = [
+      filters({ q: "Ross" }),
+      filters({ quick: "in_progress" }),
+      filters({ picks: cashThisWeek }),
+      filters({ quick: "needs_you", q: "Ross" }),
+      filters({ quick: "needs_you", picks: cashThisWeek }),
+    ];
+
+    const cards = narrowed.map(emptyCard);
+    const cleared = noFilters();
+
+    for (const card of cards) {
+      expect(card).toMatchObject({
+        title: "No jobs match",
+        action: { kind: "clear", label: "Clear filters" },
+      });
+    }
+    expect(cleared).toEqual({ quick: null, picks: noPicks(), q: "" });
+  });
+
+  it("Given an empty list, then Needs you alone says Nothing needs you right now; nothing on says No jobs yet", () => {
+    const needsYou = emptyCard(filters({ quick: "needs_you" }));
+    const nothingOn = emptyCard(noFilters());
+
+    expect(needsYou.title).toBe("Nothing needs you right now");
+    expect(nothingOn).toMatchObject({ title: "No jobs yet", action: null });
+  });
+});
+
+describe("permissions", () => {
+  const mine: JobListItem = {
+    id: "0193b6a0-7c00-7000-8000-000000000105",
+    businessId: A,
+    number: 1043,
+    status: "accepted",
+    urgent: false,
+    jobType: { name: "Rekey", icon: "key" },
+    customerId: "0193b6a0-7c00-7000-8000-0000000000d1",
+    customerName: "Omar Haddad",
+    address: null,
+    techId: DANI,
+    techName: "Dani",
+    start: "2026-12-10T21:00:00.000Z",
+    closedAt: null,
+    amountCents: null,
+    paymentMethod: null,
+  };
+
+  it("Given a tech, when Jobs opens, then `searchJobs` is asked and never `searchJobsTable`, and there is no Needs you chip", () => {
+    const every = ["all", "in_progress", "canceled"].map((id) => pressChip(id, noFilters()));
+
+    const asks = every.map((on) => jobsAsk(ctx, tech, on));
+
+    expect(asks.map((ask) => ask.kind)).toEqual(["own", "own", "own"]);
+    expect(asks[0]?.body).toEqual({ businessId: A });
+    expect(labels(tech, noFilters())).toEqual(["All", "In progress", "Canceled", "Filters"]);
+  });
+
+  it("Given a tech, when Jobs opens, then their rows have no groups, no Assign and no Call", () => {
+    const done = { ...mine, id: "done", status: "done", amountCents: 18500 } as const;
+
+    const rows = ownRows([mine, done], { ...view(tech), timeZone: ctx.timeZone });
+
+    expect(rows[0]).toMatchObject({
+      title: "Omar Haddad, Rekey",
+      line: "Dec 10, 3:00 PM, Accepted",
+      amount: null,
+      button: null,
+      opens: { pathname: "/job/[jobId]", params: { jobId: mine.id, businessId: A } },
+    });
+    expect(rows[1]).toMatchObject({ amount: "$185", button: null, opens: null });
+  });
+
+  it("Given `job.view_all` in business A only, when business B shows, then the tech's list shows", () => {
+    const both = { [A]: OWNER, [B]: TECH } as BusinessActions;
+    const onB = { ...ctx, businessId: B };
+
+    const ask = jobsAsk(onB, both, noFilters());
+    const chips = jobsChips(onB, both, noFilters(), 3).map((chip) => chip.label);
+
+    expect(ask).toEqual({ kind: "own", body: { businessId: B } });
+    expect(chips.join()).not.toContain("Needs you");
+  });
+
+  it("Given `job.view_all` without `job.assign`, then no row has Assign", () => {
+    const office = roles(["job.view_all", "team.manage"]);
+
+    const row = rowOf(noTech, office);
+
+    expect(row).toMatchObject({ line: "3:00 PM, no tech yet", button: null });
+  });
+});

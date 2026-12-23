@@ -9,6 +9,7 @@ export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
+export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";

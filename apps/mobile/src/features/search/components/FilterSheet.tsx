@@ -1,5 +1,5 @@
 // Filter jobs / Sheet (design search-and-filters-shared): Date, Status, Technician (owner only),
-// Payment, the Save as toggle, Reset and "Show N jobs". The logic is in search.ts.
+// Payment, Saved sets (B505), the Save as toggle, Reset and "Show N jobs". The logic is in search.ts.
 import type { PaymentMethod, SavedDateRange } from "@jovi/shared";
 import {
   LegacyButton as Button,
@@ -38,6 +38,8 @@ export function FilterSheet({
   onSaveOn,
   onShow,
   onClose,
+  onSavedSets,
+  onDismiss,
 }: {
   open: boolean;
   /** yyyy-mm-dd in the business time zone: names this month's chip. */
@@ -53,6 +55,9 @@ export function FilterSheet({
   onSaveOn: (on: boolean) => void;
   onShow: () => void;
   onClose: () => void;
+  onSavedSets: () => void;
+  /** iPhone only: the sheet has gone, so the next one can open. */
+  onDismiss: () => void;
 }) {
   const dates: Choice<SavedDateRange>[] = dateChoices.map((value) => ({
     value,
@@ -71,7 +76,13 @@ export function FilterSheet({
     label: tech.name,
   }));
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={open}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      onDismiss={onDismiss}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("search.sheetClose")}
@@ -80,9 +91,17 @@ export function FilterSheet({
       />
       <View style={styles.sheet}>
         <View style={styles.grabber} />
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("search.sheetTitle")}
-        </Text>
+        <View style={styles.head}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {t("search.sheetTitle")}
+          </Text>
+          <Button
+            variant="ghost"
+            size="medium"
+            label={t("search.savedSets.title")}
+            onPress={onSavedSets}
+          />
+        </View>
         <ScrollView contentContainerStyle={styles.groups}>
           <ChoiceChips
             label={t("search.date")}
@@ -158,6 +177,13 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: radius.full,
     backgroundColor: colors.separator,
+  },
+  head: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.sm,
   },
   title: { ...textStyles.title2, color: colors.ink },
   groups: { gap: space.lg },

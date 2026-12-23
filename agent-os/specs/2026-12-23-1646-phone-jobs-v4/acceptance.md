@@ -5,57 +5,57 @@ Each line becomes one test with the same words. (P) = from the parent spec
 
 ## The list
 
-- [ ] Given jobs that need the owner, when Jobs opens, then they are on top with their one button, then the rest of today (P)
-- [ ] Given groups of today, tomorrow, yesterday and other days, then each has its title and the API's count; with
+- [x] Given jobs that need the owner, when Jobs opens, then they are on top with their one button, then the rest of today (P)
+- [x] Given groups of today, tomorrow, yesterday and other days, then each has its title and the API's count; with
       nothing in Needs you, today's is "Today"
-- [ ] Given a group that runs over two pages, when the next page is read, then it is still one group and no job shows twice
-- [ ] Given a job with no tech today and one on another day, then the lines say "3:00 PM, no tech yet" and
+- [x] Given a group that runs over two pages, when the next page is read, then it is still one group and no job shows twice
+- [x] Given a job with no tech today and one on another day, then the lines say "3:00 PM, no tech yet" and
       "Dec 26, 3:00 PM, no tech yet"
-- [ ] Given a late job, then the line says "Carlos is 40 min late"; on the way before its start, it says how long on the way and not late
-- [ ] Given a job from an earlier day that is not closed, then the line says the day and who didn't close it
-- [ ] Given any other job, then the line says time, tech and status word, and the end says "Quote $130" when open,
+- [x] Given a late job, then the line says "Carlos is 40 min late"; on the way before its start, it says how long on the way and not late
+- [x] Given a job from an earlier day that is not closed, then the line says the day and who didn't close it
+- [x] Given any other job, then the line says time, tech and status word, and the end says "Quote $130" when open,
       "$185" when done and nothing when canceled or with no price
-- [ ] Given a job without a customer name, then the title is the job type and number
+- [x] Given a job without a customer name, then the title is the job type and number
 
 ## The one button
 
-- [ ] Given a job with no tech, when Assign is pressed, then "Who should take it?" opens for that job
-- [ ] Given a late or not closed job with the tech's phone, when Call is pressed, then the phone's own app opens; with
+- [x] Given a job with no tech, when Assign is pressed, then "Who should take it?" opens for that job
+- [x] Given a late or not closed job with the tech's phone, when Call is pressed, then the phone's own app opens; with
       no phone there is no button
-- [ ] Given two rows with Assign or Call, then each button is read with the job it is about
-- [ ] Given a row with a button, when its words are pressed, then the job opens as before
+- [x] Given two rows with Assign or Call, then each button is read with the job it is about
+- [x] Given a row with a button, when its words are pressed, then the job opens as before
 
 ## Chips, search and filters
 
-- [ ] Given the In progress chip, when pressed, then only On the way and Arrived jobs show (P)
-- [ ] Given the Needs you chip, when pressed, then only jobs that need you are asked for; its count is the API's, and at 0 it has no number
-- [ ] Given a status picked in the sheet, when a chip is pressed, then that status goes and date, tech and payment stay
-- [ ] Given a chip on, when Show or a saved set is pressed, then the list has exactly the sheet's or the set's filters
-- [ ] Given a name, phone or address, when searched, then matching jobs of every day show (P)
-- [ ] Given saved filters, when the Filters chip is pressed, then the filter sheet and the saved sets work as before (P)
-- [ ] Given an iPhone, when Saved sets is pressed in the filter sheet, then it opens only after that sheet is gone
-- [ ] Given B373 is not built, when Jobs shows, then there is no Unpaid chip and no Mark paid (P)
-- [ ] Given an owner with nothing narrowed, then no totals line shows; with a search, chip or pick it does
+- [x] Given the In progress chip, when pressed, then only On the way and Arrived jobs show (P)
+- [x] Given the Needs you chip, when pressed, then only jobs that need you are asked for; its count is the API's, and at 0 it has no number
+- [x] Given a status picked in the sheet, when a chip is pressed, then that status goes and date, tech and payment stay
+- [x] Given a chip on, when Show or a saved set is pressed, then the list has exactly the sheet's or the set's filters
+- [x] Given a name, phone or address, when searched, then matching jobs of every day show (P)
+- [x] Given saved filters, when the Filters chip is pressed, then the filter sheet and the saved sets work as before (P)
+- [x] Given an iPhone, when Saved sets is pressed in the filter sheet, then it opens only after that sheet is gone
+- [x] Given B373 is not built, when Jobs shows, then there is no Unpaid chip and no Mark paid (P)
+- [x] Given an owner with nothing narrowed, then no totals line shows; with a search, chip or pick it does
 
 ## States
 
-- [ ] Given an empty list, then a search, chip or pick says "No jobs match" and Clear filters clears all of it; Needs you
+- [x] Given an empty list, then a search, chip or pick says "No jobs match" and Clear filters clears all of it; Needs you
       alone says "Nothing needs you right now"; nothing on says "No jobs yet"
-- [ ] Given the tab or the app comes back to the front, then the list is read again
-- [ ] Given a reload that failed, then the list stays; when the answer is 403 or 404, then no job stays on screen
+- [x] Given the tab or the app comes back to the front, then the list is read again
+- [x] Given a reload that failed, then the list stays; when the answer is 403 or 404, then no job stays on screen
 
 ## Permissions
 
-- [ ] Given a tech, when Jobs opens, then `searchJobs` is asked and never `searchJobsTable`, and there is no Needs you
+- [x] Given a tech, when Jobs opens, then `searchJobs` is asked and never `searchJobsTable`, and there is no Needs you
       chip, no groups, no Assign and no Call
-- [ ] Given `job.view_all` in business A only, when business B shows, then the tech's list shows
-- [ ] Given `job.view_all` without `job.assign`, then no row has Assign
+- [x] Given `job.view_all` in business A only, when business B shows, then the tech's list shows
+- [x] Given `job.view_all` without `job.assign`, then no row has Assign
 
 ## Shared parts
 
-- [ ] Given the web's Jobs table, then it uses the shared page and group rules and its tests pass unchanged
-- [ ] Given `FilterChips`, then each chip is a button that says if it is on, at least 44 high, in one row that scrolls
-- [ ] Given `GroupCard` with a count, then the count is at the end of the band; without one nothing changes
+- [x] Given the web's Jobs table, then it uses the shared page and group rules and its tests pass unchanged
+- [x] Given `FilterChips`, then each chip is a button that says if it is on, at least 44 high, in one row that scrolls
+- [x] Given `GroupCard` with a count, then the count is at the end of the band; without one nothing changes
 
 ## Out of scope
 
