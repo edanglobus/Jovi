@@ -779,6 +779,16 @@ export {
   RECEIPT_LONG_EDGE,
   RECEIPT_QUALITY,
 } from "./photo-size";
+// The job split and its example (B474): moved down from the API's ledger.
+export {
+  EXAMPLE_JOB,
+  exampleSplit,
+  type JobSplit,
+  type Party,
+  type SplitError,
+  type SplitInput,
+  splitJob,
+} from "./split";
 export {
   colors,
   radius,

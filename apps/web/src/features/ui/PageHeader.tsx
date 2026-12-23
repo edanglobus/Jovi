@@ -5,10 +5,16 @@ import { PageToolbarSlot, useClaim } from "./page-toolbar";
 /** Top of every page: the v4 PageHeader, then the shell's New job and bell on the title's line. */
 export function PageHeader({
   title,
+  eyebrow,
+  avatar,
   subtitle,
   actions,
 }: {
   title: string;
+  /** The way back, above the title. */
+  eyebrow?: ReactNode;
+  /** A person's page: their name, for the avatar before the title. */
+  avatar?: string;
   subtitle?: string;
   actions?: ReactNode;
 }) {
@@ -18,6 +24,8 @@ export function PageHeader({
       {(slot) => (
         <WebPageHeader
           title={title}
+          eyebrow={eyebrow}
+          {...(avatar !== undefined && { avatar })}
           subtitle={subtitle}
           actions={
             slot ? (

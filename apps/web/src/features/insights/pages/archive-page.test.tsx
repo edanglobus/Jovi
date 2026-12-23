@@ -1,16 +1,17 @@
+// @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web (Rows, Open a month, Permissions).
-// ArchivePanel is the History page without hooks, rendered with renderToString. Assumed props:
+// ArchivePanel is the History page without hooks, rendered to markup. Assumed props:
 // `state` (InsightsState), `chips` (from `yearChips`), `rows` (from `archiveRows`), `onYear(year)`
-// and `onRetry()`. Assumed markup: the title is the page's <h1>; each month row's Month cell is a
-// link (`<a href>`, AppLink) to This month at that month; the settlement is the shared Pill.
+// and `onRetry()`. Assumed markup: the title is the page's <h1>; each month row has the table's
+// open button, named with its month; the settlement is a Badge.
 // B210 (agent-os/specs/2026-12-15-1630-archive-avg-ticket): an Avg. ticket column between
 // Settlement and vs prev.; the table's header cells are <th>.
 // B211 (agent-os/specs/2026-12-15-1700-archive-export): props `showExport`, `exporting`,
 // `canExport`, `banner` (`ExportBanner` or null), `onExport()` and `onRetryExport()`; the header's
 // action is the B106 Export to Excel button when `showExport`.
 import type { HistoryMonth } from "@jovi/shared";
-import type { ComponentProps } from "react";
-import { renderToString } from "react-dom/server";
+import { act, type ComponentProps, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { ArchivePanel } from "..";
 import { archiveRows, yearChips } from "../archive";
@@ -66,6 +67,18 @@ const props = (overrides: Partial<PanelProps & ExportProps> = {}): PanelProps =>
     ...overrides,
   }) as PanelProps;
 
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** The panel's markup. In a DOM: the v4 table asks how wide the window is. */
+function htmlOf(node: ReactElement) {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() => root.render(node));
+  const html = host.innerHTML;
+  act(() => root.unmount());
+  return html;
+}
+
 const plain = (html: string) =>
   html
     .replace(/<[^>]+>/g, " ")
@@ -74,12 +87,9 @@ const plain = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Each link's words and href, from the markup. */
-const links = (html: string) =>
-  [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, attributes = "", inner = ""]) => ({
-    words: plain(inner),
-    href: (/\bhref="([^"]*)"/.exec(attributes)?.[1] ?? "").replaceAll("&amp;", "&"),
-  }));
+/** The names of a row's open button. */
+const openNames = (rowHtml: string) =>
+  [...rowHtml.matchAll(/<button\b[^>]*aria-label="([^"]*)"/g)].map(([, name = ""]) => name);
 
 /** Each table row's markup, header row left out. */
 const tableRows = (html: string) =>
@@ -87,31 +97,30 @@ const tableRows = (html: string) =>
     .map(([, inner = ""]) => inner)
     .filter((inner) => inner.includes("<td"));
 
-/** The pills of a row: the inline-block spans with a full radius, their words and style. */
-const pills = (rowHtml: string) =>
+/** The badges of a row: a colored dot (its classes) and the words after it. */
+const badges = (rowHtml: string) =>
   [
     ...rowHtml.matchAll(
-      /<span\b[^>]*style="([^"]*border-radius:var\(--radius-full\)[^"]*)"[^>]*>(.*?)<\/span>/gs,
+      /<span\b[^>]*><span aria-hidden="true" class="([^"]*\brounded-full\b[^"]*)"><\/span>([^<]+)<\/span>/g,
     ),
-  ].map(([, style = "", inner = ""]) => ({ words: plain(inner), style }));
+  ].map(([, dot = "", inner = ""]) => ({ words: plain(inner), dot }));
 
 /** The words of each header cell, in order. */
 const headers = (html: string) =>
-  [...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/gs)].map(([, inner = ""]) => plain(inner));
+  [...html.matchAll(/<th\b[^>]*scope="col"[^>]*>(.*?)<\/th>/gs)].map(([, inner = ""]) =>
+    plain(inner),
+  );
 
-/** The element holding exactly these words keeps them on one line cut with "…". */
+/** The element holding exactly these words keeps them on one line cut with "…" (`truncate`). */
 const cutOnOneLine = (html: string, words: string) =>
   [...html.matchAll(/<(\w+)\b([^>]*)>([^<]*)<\/\1>/g)].some(
     ([, , attributes = "", inner = ""]) =>
-      plain(inner) === words &&
-      /white-space:nowrap/.test(attributes) &&
-      /overflow:hidden/.test(attributes) &&
-      /text-overflow:ellipsis/.test(attributes),
+      plain(inner) === words && /\btruncate\b/.test(attributes),
   );
 
 describe("archive page avg. ticket", () => {
   it("Given the table, when it shows, then the columns read Month, Revenue, Profit, Jobs, Settlement, Avg. ticket, vs prev. in that order", () => {
-    const page = renderToString(<ArchivePanel {...props()} />);
+    const page = htmlOf(<ArchivePanel {...props()} />);
 
     const found = headers(page);
 
@@ -127,7 +136,7 @@ describe("archive page avg. ticket", () => {
   });
 
   it('Given November 2026 with `averageCents` 12972, when its row shows, then Avg. ticket reads "$130"', () => {
-    const page = renderToString(<ArchivePanel {...props()} />);
+    const page = htmlOf(<ArchivePanel {...props()} />);
 
     const november = plain(tableRows(page)[1] ?? "");
 
@@ -138,7 +147,7 @@ describe("archive page avg. ticket", () => {
     const months = [month("2026-12", { jobsDone: 0, averageCents: null }), month("2026-11")];
     const rows = archiveRows(months, 2026);
 
-    const page = renderToString(<ArchivePanel {...props({ rows })} />);
+    const page = htmlOf(<ArchivePanel {...props({ rows })} />);
 
     expect(plain(tableRows(page)[0] ?? "")).toContain("Closed — Same");
   });
@@ -146,7 +155,7 @@ describe("archive page avg. ticket", () => {
   it('Given a very large average, when its row shows, then the value stays on one line cut with "…"', () => {
     const rows = archiveRows([month("2026-12", { averageCents: 12_345_678_901_234 })], 2026);
 
-    const page = renderToString(<ArchivePanel {...props({ rows })} />);
+    const page = htmlOf(<ArchivePanel {...props({ rows })} />);
 
     expect(plain(tableRows(page)[0] ?? "")).toContain("$123,456,789,012");
     expect(cutOnOneLine(page, "$123,456,789,012")).toBe(true);
@@ -155,7 +164,7 @@ describe("archive page avg. ticket", () => {
 
 describe("archive page", () => {
   it('Given the header, when it shows, then it reads "History" and "Every month since you started. Open a month to see its numbers and closed jobs."', () => {
-    const page = renderToString(<ArchivePanel {...props()} />);
+    const page = htmlOf(<ArchivePanel {...props()} />);
 
     const title = /<h1\b[^>]*>(.*?)<\/h1>/s.exec(page)?.[1] ?? "";
 
@@ -166,28 +175,29 @@ describe("archive page", () => {
   });
 
   it("Given a month with `settlement` open, when its row shows, then it shows the Open pill; given closed, the Closed pill", () => {
-    const page = renderToString(<ArchivePanel {...props()} />);
+    const page = htmlOf(<ArchivePanel {...props()} />);
 
     const [december, november] = tableRows(page);
 
-    expect(pills(december ?? "").map((one) => one.words)).toEqual(["Open"]);
-    expect(pills(december ?? "")[0]?.style).toContain("var(--color-accent-soft)");
-    expect(pills(november ?? "").map((one) => one.words)).toEqual(["Closed"]);
-    expect(pills(november ?? "")[0]?.style).toContain("var(--color-success-soft)");
+    expect(badges(december ?? "").map((one) => one.words)).toEqual(["Open"]);
+    expect(badges(december ?? "")[0]?.dot).not.toContain("bg-status-success");
+    expect(badges(november ?? "").map((one) => one.words)).toEqual(["Closed"]);
+    expect(badges(november ?? "")[0]?.dot).toContain("bg-status-success");
   });
 
   it("Given the row of November 2026, when it is clicked, then `/insights?month=2026-11` opens", () => {
-    const page = renderToString(<ArchivePanel {...props()} />);
+    const page = htmlOf(<ArchivePanel {...props()} />);
 
-    const found = links(page);
+    // The click itself and the URL: archive-page.dom.test.tsx, on a router.
+    const [name] = openNames(tableRows(page)[1] ?? "");
 
-    expect(found).toContainEqual({ words: "November 2026", href: "/insights?month=2026-11" });
+    expect(name).toContain("November 2026");
   });
 });
 
 describe("archive page export to excel", () => {
   it('Given `export.run` and `job.view_all` in the business, when the History page shows, then the header shows "Export to Excel"', () => {
-    const page = renderToString(<ArchivePanel {...props({ showExport: true })} />);
+    const page = htmlOf(<ArchivePanel {...props({ showExport: true })} />);
 
     const buttons = [...page.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map(([, inner = ""]) =>
       plain(inner),
@@ -198,7 +208,7 @@ describe("archive page export to excel", () => {
   });
 
   it("Given a person without `export.run` or without `job.view_all` in the business, when the History page shows, then there is no Export to Excel button", () => {
-    const page = renderToString(<ArchivePanel {...props({ showExport: false })} />);
+    const page = htmlOf(<ArchivePanel {...props({ showExport: false })} />);
 
     const words = plain(page);
 
@@ -210,7 +220,7 @@ describe("archive page export to excel", () => {
 // B215 (agent-os/specs/2026-12-15-1710-history-empty-state), design 07 Empty. Assumed: a prop
 // `empty` (boolean, from `useArchive`, `archiveEmpty` of the answer) and `state` "empty" when
 // the answer held has no month with a job; then the page shows the shared EmptyState (icon
-// `chart`, its title an <h2>) and no year chips (buttons with aria-pressed) and no <table>, even
+// `chart`, its title an <h2>) and no year chips (`Segmented`, role="radio") and no <table>, even
 // when `chips` and `rows` are given.
 // B340: the `chart` icon is Lucide's chart-column (class `lucide-chart-column`).
 const CHART = "lucide-chart-column";
@@ -241,7 +251,7 @@ const emptyState = (html: string) => {
 
 describe("archive page empty state", () => {
   it('Given an empty answer, when the page shows, then "No collected revenue in this period" and "Revenue and pay are calculated from collected jobs." show with the chart icon', () => {
-    const page = renderToString(<ArchivePanel {...emptyProps()} />);
+    const page = htmlOf(<ArchivePanel {...emptyProps()} />);
 
     const found = emptyState(page);
 
@@ -253,20 +263,20 @@ describe("archive page empty state", () => {
   });
 
   it('Given an empty answer, when the page shows, then no year chip (not even "All time") and no table show', () => {
-    const page = renderToString(<ArchivePanel {...emptyProps()} />);
+    const page = htmlOf(<ArchivePanel {...emptyProps()} />);
 
     const words = plain(page);
 
     expect(words).toContain("No collected revenue in this period");
-    expect(page).not.toContain("aria-pressed");
+    expect(page).not.toContain('role="radio"');
     expect(words).not.toContain("All time");
     expect(words).not.toContain("2026");
     expect(page).not.toContain("<table");
   });
 
   it('Given an empty answer, when the page shows, then the header reads "History" and its subtitle, and Export to Excel shows by the same actions as before (B211)', () => {
-    const withExport = renderToString(<ArchivePanel {...emptyProps({ showExport: true })} />);
-    const without = renderToString(<ArchivePanel {...emptyProps({ showExport: false })} />);
+    const withExport = htmlOf(<ArchivePanel {...emptyProps({ showExport: true })} />);
+    const without = htmlOf(<ArchivePanel {...emptyProps({ showExport: false })} />);
 
     const title = /<h1\b[^>]*>(.*?)<\/h1>/s.exec(withExport)?.[1] ?? "";
 
@@ -280,7 +290,7 @@ describe("archive page empty state", () => {
   });
 
   it('Given an empty answer, when the page shows, then no "Change date range" button shows', () => {
-    const page = renderToString(<ArchivePanel {...emptyProps()} />);
+    const page = htmlOf(<ArchivePanel {...emptyProps()} />);
 
     const words = plain(page);
 
@@ -292,7 +302,7 @@ describe("archive page empty state", () => {
 
 describe("archive page empty state permissions", () => {
   it('Given a person with no business giving `analytics.view_all`, when the page shows, then "No access to insights" shows, not the empty state', () => {
-    const page = renderToString(<ArchivePanel {...emptyProps({ state: "no_access" })} />);
+    const page = htmlOf(<ArchivePanel {...emptyProps({ state: "no_access" })} />);
 
     const words = plain(page);
 

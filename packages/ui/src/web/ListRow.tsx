@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { type BadgeTone, TONE_DOTS } from "./Badge";
 import { cn } from "./cn";
+import { NEWS_TONES, type NewsTone } from "./news";
 
 export type ListRowTone = "neutral" | "warning";
 
@@ -22,12 +23,27 @@ export type ListRowProps = {
   end?: ReactNode;
   /** Money in its own column; null keeps the column empty so rows line up. */
   amount?: string | null;
+  /** Colors the amount: good news green, bad news red. The words must say it too. */
+  amountTone?: NewsTone;
 };
 
 const LINE_TONES: Record<ListRowTone, string> = {
   neutral: "text-text-tertiary",
   warning: "text-status-warning",
 };
+
+function Amount({ tone, children }: { tone: NewsTone | undefined; children: string | null }) {
+  return (
+    <span
+      className={cn(
+        "min-w-22 truncate text-end text-body-small font-[500] tabular-nums",
+        tone ? NEWS_TONES[tone] : "text-text-primary",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export function ListRow({
   title,
@@ -38,6 +54,7 @@ export function ListRow({
   avatar,
   end,
   amount,
+  amountTone,
 }: ListRowProps) {
   const timed = time !== undefined;
   return (
@@ -83,11 +100,7 @@ export function ListRow({
       {end || amount !== undefined ? (
         <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
           {end}
-          {amount === undefined ? null : (
-            <span className="min-w-22 text-end text-body-small font-[500] text-text-primary tabular-nums">
-              {amount}
-            </span>
-          )}
+          {amount === undefined ? null : <Amount tone={amountTone}>{amount}</Amount>}
         </div>
       ) : null}
     </li>

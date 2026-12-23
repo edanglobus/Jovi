@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { PageHeader } from "./PageHeader";
+import { TextLink } from "./TextLink";
 
 const meta: Meta = {
   title: "Web/PageHeader",
@@ -44,6 +45,29 @@ export const OneThing: StoryObj = {
         badge={<Badge>Draft</Badge>}
         subtitle="Job #1042 · Sarah Miller · Smart lock install"
         actions={<Button>Mark as sent</Button>}
+      />
+    </div>
+  ),
+};
+
+/** One person's page: the way back and their Avatar (Figma 375:6761). */
+export const OnePerson: StoryObj = {
+  render: () => (
+    <div className="flex w-[960px] flex-col bg-bg-page p-6 font-sans">
+      <PageHeader
+        eyebrow={
+          <TextLink href="#insights" icon="chevron-back">
+            Insights
+          </TextLink>
+        }
+        title="Dani Reyes"
+        avatar="Dani Reyes"
+        subtitle="35% share, only jobs for Bright Home"
+        actions={
+          <Button variant="secondary" icon="phone">
+            Call
+          </Button>
+        }
       />
     </div>
   ),

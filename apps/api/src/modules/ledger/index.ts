@@ -29,17 +29,15 @@ import { listLedgerEntries } from "./application/list-entries";
 import { previewClose } from "./application/preview-close";
 import { closeSettlement, listSettlements } from "./application/settlements";
 
+// The split rule itself lives in @jovi/shared (B474); callers in the API still take it from here.
 export {
-  balanceChange,
   type JobSplit,
-  type PartCost,
   type Party,
-  pickSplitPercent,
   type SplitError,
   type SplitInput,
   splitJob,
-  splitPartLines,
-} from "./domain/split";
+} from "@jovi/shared";
+export { balanceChange, type PartCost, pickSplitPercent, splitPartLines } from "./domain/split";
 
 /** Balances, lines, settlements, the close split preview and asks for a fix. */
 export function mountLedgerRoutes(

@@ -58,4 +58,19 @@ describe("@jovi/ui/web ListRow", () => {
     expect(out).toContain("wrap-anywhere");
     expect(out).not.toContain("truncate");
   });
+
+  // Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (Part 2, Shared parts).
+  it("Given `ListRow` `amountTone`, then the amount is green for good and red for bad; left out, it looks as before", () => {
+    const amountClass = (amountTone?: "good" | "bad") => {
+      const tone = amountTone ? { amountTone } : {};
+      const out = html(<ListRow title="Revenue" amount="+42%" {...tone} />);
+      return /<span class="([^"]*)">\+42%</.exec(out)?.[1];
+    };
+
+    expect(amountClass("good")).toMatch(/text-(money-positive|status-success)/);
+    expect(amountClass("good")).not.toContain("text-text-primary");
+    expect(amountClass("bad")).toMatch(/text-(money-negative|status-danger)/);
+    expect(amountClass()).toContain("text-text-primary");
+    expect(amountClass()).not.toMatch(/text-(money|status)-/);
+  });
 });
