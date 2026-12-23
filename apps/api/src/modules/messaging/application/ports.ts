@@ -210,6 +210,17 @@ export interface StuckJobRepo {
   alert(businessId: string, jobId: string): Promise<StuckJobAnswer>;
 }
 
+/** What messaging.tell_job_added answers (B435): how many people it told, or why none. */
+export type JobAddedAnswer =
+  | { outcome: "ok"; notifications: number }
+  | { outcome: "skipped"; reason: "gone" };
+
+/** The notice of a job a tech added (B435), with no caller. */
+export interface JobAddedRepo {
+  /** Tells each person who sees every job once, but the one who added it; none if it was undone. */
+  tell(businessId: string, jobId: string): Promise<JobAddedAnswer>;
+}
+
 /** The day's facts in the business time zone, counted up to the send (B294). */
 export interface DaySummary {
   day: string;

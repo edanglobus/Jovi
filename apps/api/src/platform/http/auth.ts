@@ -38,15 +38,20 @@ export const wasChecked = (caller: Caller) => checkedCallers.has(caller);
 
 const noBusiness = () => forbidden("no_business", "Join a business first");
 
+/** One action, or a list: any one of them is enough (B435). */
+type AnyOf = PermissionKey | readonly PermissionKey[];
+const holdsOne = (held: readonly PermissionKey[] | undefined, wanted: AnyOf) =>
+  [wanted].flat().some((key) => held?.includes(key));
+
 /**
  * Route gate: the caller holds the action in at least one of their businesses (8.6: deny by
  * default). Handlers then call assertCan with the business of the record they touch.
  */
-export function checkPermission(caller: Caller | undefined, key: PermissionKey): Caller {
+export function checkPermission(caller: Caller | undefined, key: AnyOf): Caller {
   if (!caller) throw notSignedIn();
   const permissionLists = Object.values(caller.businesses);
   if (permissionLists.length === 0) throw noBusiness();
-  if (!permissionLists.some((keys) => keys.includes(key))) throw permissionDenied();
+  if (!permissionLists.some((keys) => holdsOne(keys, key))) throw permissionDenied();
   return caller;
 }
 
@@ -63,10 +68,10 @@ export function requirePermission(key: PermissionKey): MiddlewareHandler<AppEnv>
  * (ADR 0010). Not a member: 404, so a record of another business is never confirmed to exist.
  * A member without the action: 403.
  */
-export function assertCan(caller: Caller, businessId: string, key: PermissionKey): void {
+export function assertCan(caller: Caller, businessId: string, key: AnyOf): void {
   if (Object.keys(caller.businesses).length === 0) throw noBusiness();
   assertMember(caller, businessId);
-  if (!caller.businesses[businessId]?.includes(key)) throw permissionDenied();
+  if (!holdsOne(caller.businesses[businessId], key)) throw permissionDenied();
 }
 
 /** For the caller's own records (notifications, settings): any member, any role. Not one: 404. */

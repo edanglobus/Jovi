@@ -57,7 +57,9 @@ export const workContactSchema = jobContactSchema.extend({
   email: z
     .string()
     .nullable()
-    .describe("The saved email only on a job the caller created; else null (write-only, #310)"),
+    .describe(
+      "Only on a job the caller created; else null (write-only, #310). On a job a tech added, the email they typed, never the saved one (B435)",
+    ),
 });
 
 export type WorkContact = z.infer<typeof workContactSchema>;

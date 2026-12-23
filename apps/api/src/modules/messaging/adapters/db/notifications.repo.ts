@@ -55,6 +55,14 @@ const listedRow = notificationFields
     amount_cents: z.int().nullable(),
     // B173: set on export_ready rows (20261220204100).
     export_id: z.uuid().nullish(),
+    // B435: set on job_added rows, null when the reader may not see every job (20261223213300).
+    added_job: z
+      .object({
+        tech_name: z.string().nullable(),
+        starts_at: utcTime,
+        customer_has_open_job: z.boolean(),
+      })
+      .nullish(),
   })
   .transform(
     (n): ListedRow => ({
@@ -66,6 +74,13 @@ const listedRow = notificationFields
         jobNumber: n.job_number,
         amountCents: n.amount_cents,
         exportId: n.export_id ?? null,
+        addedJob: n.added_job
+          ? {
+              techName: n.added_job.tech_name,
+              startsAt: n.added_job.starts_at,
+              customerHasOpenJob: n.added_job.customer_has_open_job,
+            }
+          : null,
       } satisfies ListedNotification,
     }),
   );

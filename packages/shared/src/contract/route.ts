@@ -5,8 +5,11 @@ import type { PermissionKey } from "../permissions";
 
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 
-/** Who may call: anyone, any signed-in person, or only callers holding one action. */
-export type RouteAccess = "public" | "signed_in" | PermissionKey;
+/**
+ * Who may call: anyone, any signed-in person, or only callers holding one action. A list means any
+ * one of these actions (B435).
+ */
+export type RouteAccess = "public" | "signed_in" | PermissionKey | readonly PermissionKey[];
 
 export interface RouteError {
   /** 403 here only for a `"signed_in"` route whose database check can refuse (permission routes get it from `errorsOf`). */
