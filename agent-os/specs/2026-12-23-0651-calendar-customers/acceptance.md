@@ -5,6 +5,7 @@
 - [ ] Given a job in each status, when it shows on any web or phone screen, then it has the one word from `shape.md`
 - [ ] Given an offered job, when it shows, then the word is Needs a tech and the number of techs asked is a note beside it
 - [ ] Given both apps' texts, when a test reads them, then the status words are equal and come from one shared list
+- [ ] Given an export or an email to the business, when it names a job's status, then it uses the same words
 - [ ] Given a late job, when it shows, then its status word stays and the minutes late are a note
 
 ## API (B502, B503)
