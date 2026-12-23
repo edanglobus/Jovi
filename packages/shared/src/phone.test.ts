@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callUrl, phoneSchema, toE164 } from "./index";
+import { callUrl, phoneSchema, smsUrl, toE164, whatsAppUrl } from "./index";
 
 const normalized = (input: string) => {
   const result = toE164(input);
@@ -90,5 +90,26 @@ describe("phoneSchema", () => {
     expect(issue?.message).toBe("Enter a valid phone number");
     expect(issue?.code === "custom" && issue.params?.code).toBe("phone_invalid");
     expect(phoneSchema.safeParse(5551234567).success).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0045-web-invite-form-panel (Sending), shared with the phone app (B480).
+describe("message links", () => {
+  const message = "Bright & Co invited you: https://app.example.com/join#t=a_b-1";
+
+  it("Given Text, then the `sms:` link has the number and the message with the link, in the form iPhone and Android both read", () => {
+    const [to, body] = smsUrl("+15125550163", message).split("?&body=");
+
+    expect(to).toBe("sms:+15125550163");
+    expect(body).not.toMatch(/[\s&#+]/);
+    expect(decodeURIComponent(body ?? "")).toBe(message);
+  });
+
+  it("Given WhatsApp, then the `wa.me` link has the full number in digits and the message with the link", () => {
+    const url = new URL(whatsAppUrl("+15125550163", message));
+
+    expect(`${url.origin}${url.pathname}`).toBe("https://wa.me/15125550163");
+    expect(url.searchParams.get("text")).toBe(message);
+    expect(url.hash).toBe("");
   });
 });

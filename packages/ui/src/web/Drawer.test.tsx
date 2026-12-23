@@ -7,7 +7,7 @@
 import { act, type ComponentProps, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Button, DRAWER_ROOM, Drawer, DrawerOpenRow, DrawerStats } from "./index";
+import { Button, DRAWER_ROOM, Drawer, DrawerActions, DrawerOpenRow, DrawerStats } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -357,6 +357,43 @@ describe("@jovi/ui/web Drawer: numbers and job rows (B469)", () => {
       expect.stringMatching(/^Rekey ?Dec 18 ?Done$/),
     ]);
     expect(onOpen).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0045-web-invite-form-panel (packages/ui). Assumed props: `items`, each
+// with `icon`, `label` and either `onSelect` or `href` (with `newTab` when it opens beside the page).
+describe("@jovi/ui/web Drawer: ways to go on (B479)", () => {
+  it("Given ways, then each is one row with an icon, its words and a chevron: a button that is pressed, or a real link; `newTab` opens beside the page with no way back to it", () => {
+    const onSelect = vi.fn();
+    const view = mount(
+      <DrawerActions
+        items={[
+          { icon: "chat", label: "Open WhatsApp again", href: "https://wa.me/1", newTab: true },
+          { icon: "message", label: "Send as a text", href: "sms:+15125550163" },
+          { icon: "link", label: "Copy the link", onSelect },
+        ]}
+      />,
+    );
+    const rows = [...document.querySelectorAll<HTMLElement>("a, button")];
+
+    act(() => rows[2]?.click());
+
+    expect(
+      rows.map((one) => [one.tagName, words(one), one.querySelectorAll("svg").length]),
+    ).toEqual([
+      ["A", "Open WhatsApp again", 2],
+      ["A", "Send as a text", 2],
+      ["BUTTON", "Copy the link", 2],
+    ]);
+    expect(rows.map((one) => one.getAttribute("href"))).toEqual([
+      "https://wa.me/1",
+      "sms:+15125550163",
+      null,
+    ]);
+    expect(rows.map((one) => one.getAttribute("target"))).toEqual(["_blank", null, null]);
+    expect(rows[0]?.getAttribute("rel")).toContain("noopener");
+    expect(onSelect).toHaveBeenCalledTimes(1);
     view.done();
   });
 });

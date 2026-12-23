@@ -35,6 +35,9 @@ export {
   DrawerPicks,
 } from "./DrawerForm";
 export {
+  type DrawerActionRow,
+  DrawerActions,
+  type DrawerActionsProps,
   DrawerAmount,
   type DrawerFact,
   DrawerFacts,

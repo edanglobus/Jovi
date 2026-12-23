@@ -119,4 +119,9 @@ describe("@jovi/ui/web door", () => {
       expect(readFileSync(stories[0] as string, "utf8")).toContain(`title: "Web/${name}"`);
     },
   );
+
+  // Spec: agent-os/specs/2026-12-23-0045-web-invite-form-panel (packages/ui).
+  it("Given @jovi/ui/web, then it exports DrawerActions beside the other Drawer parts", () => {
+    expect((door as Record<string, unknown>).DrawerActions).toBeTypeOf("function");
+  });
 });

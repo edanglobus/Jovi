@@ -354,13 +354,17 @@ describe("dialogs of the page with a tech open", () => {
     await openDani();
     const invite = () =>
       [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) =>
-        words(one).includes("Phone number"),
+        words(one).includes("Mobile phone"),
       ) ?? null;
     await press(named(host, "Invite a tech"));
-    const layer = layerOf(invite());
+    const isModal = invite()?.getAttribute("aria-modal");
+    const tech = panels().find((one) => words(one).includes("Dani Reyes"));
+    // Both are on the same layer: the later one in the page is on top.
+    const order = invite() && tech?.compareDocumentPosition(invite() as HTMLElement);
     await pressEscape(invite());
 
-    expect(layer).toBeGreaterThan(50);
+    expect(isModal).toBe("true");
+    expect(order).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(invite()).toBeNull();
     expect(title()).toBe("Dani Reyes");
   });

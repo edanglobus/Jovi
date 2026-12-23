@@ -1,6 +1,5 @@
-// `/team`: the owner's members and pending invites, Invite a tech with the join link, and a
-// tech's drawer: share, turn off, turn back on (designs Team & roles, Invite person modal,
-// Member drawer), and Past members with Erase (B305). The API decides who is on the team.
+// `/team`: the owner's waiting invites and members, Invite a tech in a side panel (B479), a
+// tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
 import type { PastMember, PendingInvite, TeamMember } from "@jovi/shared";
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { t } from "../../../i18n";
@@ -12,19 +11,20 @@ import {
   Icon,
   LoadingState,
   OfflineBanner,
-  OverPanel,
   PageHeader,
   phoneText,
   useBusinessDay,
+  useNow,
 } from "../../ui";
-import { InviteDialog } from "../components/InviteDialog";
+import { InviteDrawer } from "../components/InviteDrawer";
 import { MemberDrawer } from "../components/MemberDrawer";
 import { PastMembers } from "../components/PastMembers";
 import { TeamTable } from "../components/TeamTable";
+import { WaitingTable } from "../components/WaitingTable";
 import { type MemberView, useMember } from "../hooks/use-member";
 import { type PastMembersView, usePastMembers } from "../hooks/use-past-members";
 import { useTeam } from "../hooks/use-team";
-import { type InviteView, useInvite } from "../hooks/use-team-actions";
+import { type TeamInvitesView, useTeamInvites } from "../hooks/use-team-invites";
 import { needsFirstTech, type TeamPageState, teamHeader, teamRows } from "../team";
 
 type PanelProps = {
@@ -32,14 +32,17 @@ type PanelProps = {
   /** Undefined unless the rows may show (ready, or held while offline). */
   members: TeamMember[] | undefined;
   invites: PendingInvite[] | undefined;
-  invite: InviteView;
+  /** Turns a waiting invite expired while the page is open. */
+  now: Date;
+  invite: TeamInvitesView;
   member: MemberView;
   /** Shown only with at least one row and a time zone to date them; left out: no section. */
   past?: { members: PastMember[]; timeZone: string; view: PastMembersView };
   onRetry: () => void;
 };
 
-function Body({ state, members, invites, member, past, onRetry }: Omit<PanelProps, "invite">) {
+function Body(props: PanelProps) {
+  const { state, members, invites, now, invite, member, past, onRetry } = props;
   if (state === "loading") return <LoadingState label={t("team.loading")} />;
   if (!members || !invites) {
     if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
@@ -48,8 +51,18 @@ function Body({ state, members, invites, member, past, onRetry }: Omit<PanelProp
   return (
     <>
       {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
+      {invites.length > 0 ? (
+        <div style={{ marginBlockEnd: "var(--space-xl)" }}>
+          <WaitingTable
+            invites={invites}
+            now={now}
+            openId={invite.open?.invite?.id}
+            onOpen={invite.onOpen}
+          />
+        </div>
+      ) : null}
       <TeamTable
-        rows={teamRows(members, invites)}
+        rows={teamRows(members)}
         firstTech={needsFirstTech(members, invites)}
         openId={member.member?.userId}
         onOpen={member.onOpen}
@@ -97,7 +110,7 @@ export function TeamPanel(props: PanelProps) {
           title={t("team.title")}
           subtitle={members && invites ? teamHeader(members, invites) : undefined}
           actions={
-            <Button onPress={props.invite.onOpen}>
+            <Button onPress={props.invite.onNew}>
               <Icon name="plus" size={18} />
               {t("team.inviteTech")}
             </Button>
@@ -106,22 +119,19 @@ export function TeamPanel(props: PanelProps) {
         <Body {...props} />
       </div>
       <Panel view={member} />
-      {props.invite.open ? (
-        <OverPanel>
-          <InviteDialog invite={props.invite} />
-        </OverPanel>
-      ) : null}
+      {props.invite.open ? <InviteDrawer open={props.invite.open} view={props.invite} /> : null}
     </>
   );
 }
 
 /**
- * `/team`: members first, then pending invites; invite a tech by phone; change a tech (F18);
+ * `/team`: waiting invites, then members; invite a tech by text, WhatsApp or email; change a tech (F18);
  * past members and their erase (B305).
  */
 export function TeamPage() {
   const team = useTeam();
-  const invite = useInvite(team.businessId, team.onLost);
+  const invite = useTeamInvites(team.businessId, team.onLost);
+  const now = useNow();
   const member = useMember(team.businessId, team.members, team.actions, team.onLost);
   const pastView = usePastMembers(team.businessId, team.onLost);
   const pastMembers = team.pastMembers ?? [];
@@ -135,6 +145,7 @@ export function TeamPage() {
       state={team.state}
       members={team.members}
       invites={team.invites}
+      now={now}
       invite={invite}
       member={member}
       past={timeZone === null ? undefined : { members: pastMembers, timeZone, view: pastView }}

@@ -3,10 +3,9 @@
 // design/web/settings (Team & settings). The page's words and checks in plain .ts, tested in node.
 // Assumed shape of `team.ts`:
 // - teamBusiness(businesses) -> the first business id with `team.manage`, or null
-// - teamRows(members, invites) -> TeamRow[]: members in API order, then invites in API order.
-//   TeamRow = { key, kind: "member" | "invite", name, phone, role, takesJobs, share, status,
-//   sent } where status is the pill's words ("Active", "Disabled", "Invited", "Expired") and
-//   sent is "Invite sent Dec 15" for invites, null for members
+// - teamRows(members) -> TeamRow[]: members only, in API order (B479: invites wait in their own table,
+//   waiting-invites.dom.test.tsx). TeamRow = { key, name, phone, role, takesJobs, share, status } where
+//   status is the pill's words ("Active", "Disabled")
 // - teamHeader(members, invites) -> "4 people · 2 invites pending"
 // The invite form checks moved to features/ui/invite.test.ts (B290).
 import type { BusinessActions, PendingInvite, TeamMember } from "@jovi/shared";
@@ -66,7 +65,7 @@ const invite = (parts: Partial<PendingInvite> = {}): PendingInvite => ({
 });
 
 describe("team list", () => {
-  it('Given an owner, two active techs, one disabled tech and two pending invites, when the page shows, then the rows are the members in API order, then the invites in API order, and the header reads "4 people · 2 invites pending"', () => {
+  it('Given an owner, two active techs, one disabled tech and two pending invites, when the page shows, then the rows are the members in API order, with no invite, and the header reads "4 people · 2 invites pending"', () => {
     const members = [
       owner(),
       member({ name: "Mike Ortiz" }),
@@ -75,16 +74,14 @@ describe("team list", () => {
     ];
     const invites = [invite({ name: "Carlos Ruiz" }), invite({ name: "Rosa Lima" })];
 
-    const rows = teamRows(members, invites);
+    const rows = teamRows(members);
     const header = teamHeader(members, invites);
 
-    expect(rows.map((row) => [row.kind, row.name])).toEqual([
-      ["member", "Avi Cohen"],
-      ["member", "Mike Ortiz"],
-      ["member", "Dani Levi"],
-      ["member", "Sam Hill"],
-      ["invite", "Carlos Ruiz"],
-      ["invite", "Rosa Lima"],
+    expect(rows.map((row) => row.name)).toEqual([
+      "Avi Cohen",
+      "Mike Ortiz",
+      "Dani Levi",
+      "Sam Hill",
     ]);
     expect(header).toBe("4 people · 2 invites pending");
     expect(teamHeader(members, [invite()])).toBe("4 people · 1 invite pending");
@@ -99,7 +96,7 @@ describe("team list", () => {
       active: false,
     });
 
-    const [one, two] = teamRows([active, off], []);
+    const [one, two] = teamRows([active, off]);
 
     expect(one).toMatchObject({
       name: "Dani Levi",
@@ -114,7 +111,7 @@ describe("team list", () => {
   it("Given a member with no name, when the row shows, then the phone stands in the name's place", () => {
     const nameless = member({ name: null, phone: "+13475550109" });
 
-    const [row] = teamRows([nameless], []);
+    const [row] = teamRows([nameless]);
 
     expect(row?.name).toBe("(347) 555-0109");
   });
@@ -124,43 +121,16 @@ describe("team list", () => {
     const follows = member({ techPercent: null, percentInUse: 35 });
     const boss = owner();
 
-    const shares = teamRows([own, follows, boss], []).map((row) => row.share);
+    const shares = teamRows([own, follows, boss]).map((row) => row.share);
 
     expect(shares).toEqual(["40%", "35% · default", "—"]);
-  });
-
-  it('Given a pending invite sent Dec 15, when the row shows, then it reads the name, phone, "Invited", its share and "Invite sent Dec 15"; given an expired invite, then the pill reads "Expired"', () => {
-    const fresh = invite({ techPercent: 40 });
-    const old = invite({ name: "Rosa Lima", expired: true });
-
-    const [one, two] = teamRows([], [fresh, old]);
-
-    expect(one).toMatchObject({
-      kind: "invite",
-      name: "Carlos Ruiz",
-      phone: "(929) 555-0133",
-      status: "Invited",
-      share: "40%",
-      sent: "Invite sent Dec 15",
-    });
-    expect(two?.status).toBe("Expired");
-  });
-
-  // B477: the row needs one line of contact until the new waiting list (B479).
-  it("Given an invite sent by email, when the row shows, then the email stands where the phone would", () => {
-    const [row] = teamRows(
-      [],
-      [invite({ phone: null, email: "carlos@example.com", channel: "email" })],
-    );
-
-    expect(row?.phone).toBe("carlos@example.com");
   });
 });
 
 // B132 (spec 2026-12-15-0510-login-without-sms, choice 6): the phone is optional at sign up.
 describe("team list without a contact phone", () => {
   it("Given an owner who signed up with no contact phone, when the row shows, then it reads their name with an empty phone", () => {
-    const [row] = teamRows([owner({ phone: null })], []);
+    const [row] = teamRows([owner({ phone: null })]);
 
     expect(row).toMatchObject({ name: "Avi Cohen", phone: "" });
   });
