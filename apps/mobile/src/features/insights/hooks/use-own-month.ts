@@ -13,12 +13,13 @@ import {
   ownBalanceOptions,
   ownMonthOptions,
 } from "../my-month";
-import { isRefused } from "../own-pay";
+import { isRefused, SETTLE_UP_DAYS } from "../own-pay";
 import { useReadAgain } from "./use-read-again";
 
+const errorOf = (error: Error | null) => (error ? (codeOf(error) ?? "internal_error") : null);
 const readOf = ({ data, error, isPending }: UseQueryResult<MonthRead["data"]>): MonthRead => ({
   data,
-  errorCode: error ? (codeOf(error) ?? "internal_error") : null,
+  errorCode: errorOf(error),
   isPending,
 });
 
@@ -62,7 +63,7 @@ export function useOwnMonth(userId: string, businesses: BusinessActions) {
       enabled: isFront,
     })),
   });
-  const readAgain = useReadAgain(userId);
+  const readAgain = useReadAgain(userId, SETTLE_UP_DAYS);
 
   const shown = isSame ? months : earlier;
   const byId = <T>(valueAt: (index: number) => T) =>
@@ -77,6 +78,7 @@ export function useOwnMonth(userId: string, businesses: BusinessActions) {
       return read && readOf(read);
     }),
     balances: byId((index) => balances[index]?.data?.cents ?? null),
+    balanceErrors: byId((index) => errorOf(balances[index]?.error ?? null)),
     settleUpOn: byId((index) => settleUps[index]?.data?.settleUp.nextOn ?? null),
   });
   return {

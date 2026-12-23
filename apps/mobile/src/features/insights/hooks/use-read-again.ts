@@ -1,15 +1,15 @@
 // Reads a person's own pay again each time the page shows (B462).
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { ownPayKey } from "../own-pay";
+import { readPayAgain } from "../own-pay";
 
-/** Asks every read of the page that is on; one that is off stays off. */
-export function useReadAgain(userId: string) {
+/** `also`: more reads of the page. The same object each time, or it reads on every render. */
+export function useReadAgain(userId: string, also?: QueryKey) {
   const client = useQueryClient();
   const readAgain = useCallback(() => {
-    void client.refetchQueries({ queryKey: ownPayKey(userId), type: "active" });
-  }, [client, userId]);
+    void readPayAgain(client, userId, also);
+  }, [client, userId, also]);
   useFocusEffect(readAgain);
   return readAgain;
 }

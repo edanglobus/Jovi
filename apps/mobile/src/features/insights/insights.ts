@@ -3,6 +3,7 @@
 import type { BusinessActions, MonthInsights, MonthNumbers } from "@jovi/shared";
 import { monthChoices, seesOwnOnly } from "@jovi/shared";
 import { t } from "../../i18n";
+import { dollars } from "./own-pay";
 
 export type ChangeDirection = "up" | "down" | "same";
 export interface TileChange {
@@ -22,18 +23,11 @@ export interface InsightTile {
 // One locale for money, months and weekdays until the app picks one per user.
 const LOCALE = "en-US";
 
-// The design shows whole dollars on tiles.
-const dollars = new Intl.NumberFormat(LOCALE, {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-const wholeDollars = (cents: number) => dollars.format(cents / 100);
 const percent = (basisPoints: number) => `${(basisPoints / 100).toFixed(1)}%`;
 
 type Kind = "money" | "count" | "rate";
 const show = (kind: Kind, value: number) =>
-  kind === "money" ? wholeDollars(value) : kind === "rate" ? percent(value) : String(value);
+  kind === "money" ? dollars(value) : kind === "rate" ? percent(value) : String(value);
 const showChange = (kind: Kind, diff: number) =>
   kind === "rate" ? t("insights.points", { points: (diff / 100).toFixed(1) }) : show(kind, diff);
 

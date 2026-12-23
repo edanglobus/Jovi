@@ -21,6 +21,8 @@ export interface EmployerMonth {
   data: OwnMonth;
   /** Below 0 the person owes; null: not read. */
   balanceCents: number | null;
+  /** Why the balance's last read failed: what is kept is from before. */
+  balanceError: string | null;
   settleUpOn: string | null;
 }
 

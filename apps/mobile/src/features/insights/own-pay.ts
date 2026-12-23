@@ -10,6 +10,7 @@ import {
   type OwnJobPay,
   valueOrThrow,
 } from "@jovi/shared";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { type TextKey, t } from "../../i18n";
 
 export type Call = ApiClient["call"];
@@ -26,6 +27,17 @@ export interface OwnAsk {
 
 /** Every read of a person's own pay starts with this, so a page can read them all again. */
 export const ownPayKey = (userId: string) => ["ownPay", userId] as const;
+
+/** The settle-up dates are History's reads, so they have its key and not a person's. */
+export const SETTLE_UP_DAYS: QueryKey = ["historyMonths"];
+
+/** Asks every read that is on again, and those under `also`; one that is off stays off. */
+export const readPayAgain = (client: QueryClient, userId: string, also?: QueryKey) =>
+  Promise.all(
+    [ownPayKey(userId), ...(also ? [also] : [])].map((queryKey) =>
+      client.refetchQueries({ queryKey, type: "active" }),
+    ),
+  );
 
 /** Money leaves memory with the page; what is read again replaces what is shown. */
 export const ownPayLife = { retry: 1, staleTime: 0, gcTime: 0 };

@@ -28,6 +28,7 @@ const pageOf = (months: Record<string, OwnMonth>, picked: string | null = null) 
       Object.entries(months).map(([id, data]) => [id, { data, errorCode: null, isPending: false }]),
     ),
     balances: { [BRIGHT]: -31000, [APEX]: 18640 },
+    balanceErrors: {},
     settleUpOn: { [BRIGHT]: "2026-12-25", [APEX]: "2026-12-31" },
   });
 const two = (bright: Partial<OwnMonth> = {}, apex: Partial<OwnMonth> = {}) => ({
@@ -186,5 +187,18 @@ describe("the month Compare asks", () => {
     ];
 
     expect(asked).toEqual(["2026-12", "2026-12", null, "2026-10"]);
+  });
+
+  it("Given two employers in different months, then the arrows of Compare still work, whichever is first", () => {
+    // Asked for December, the one already in January answers a month that is over.
+    const over = { isRunning: false, throughDay: 31, expected: null };
+
+    const months = [two(over), two({}, over)].map((answers) => {
+      const page = pageOf(answers);
+      return { ...page.month, running: page.running };
+    });
+
+    const works = { label: "December", previous: "2026-11", next: null, running: "2026-12" };
+    expect(months).toEqual([works, works]);
   });
 });

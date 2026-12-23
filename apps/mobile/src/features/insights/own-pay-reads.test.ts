@@ -26,6 +26,7 @@ import {
 } from "./fake-own-pay";
 import { type MyMonthInput, myMonthPage, ownBalanceOptions, ownMonthOptions } from "./my-month";
 import { myWeekPage, ownWeekOptions } from "./my-week";
+import { readPayAgain, SETTLE_UP_DAYS } from "./own-pay";
 
 type Read = NonNullable<MyMonthInput["reads"][string]>;
 const read = (parts: Partial<Read>): Read => ({
@@ -50,6 +51,7 @@ const pageOf = (reads: Record<string, Read>, parts: Partial<MyMonthInput> = {}) 
     current: null,
     reads,
     balances: { [BRIGHT]: -31000, [APEX]: 18640 },
+    balanceErrors: {},
     settleUpOn: { [BRIGHT]: "2026-12-25", [APEX]: "2026-12-31" },
     ...parts,
   });
@@ -75,6 +77,55 @@ describe("loading, offline and failed", () => {
     expect(offline).not.toEqual(failed);
     expect(fresh).toMatchObject({ kind: "month", stale: null });
     expect(kept).toEqual({ ...fresh, stale: expect.stringMatching(/offline|connection/i) });
+  });
+
+  it("Given a balance that was read and then failed, then a line says it is old, only where it shows", () => {
+    const [bright, apex] = [read({ data: december() }), read({ data: apexDecember() })];
+    const old = { balanceErrors: { [BRIGHT]: "service_unavailable" } };
+    const staleOf = (page: ReturnType<typeof pageOf>) =>
+      "stale" in page.body ? page.body.stale : page.body.kind;
+
+    const shown = [
+      pageOf({ [BRIGHT]: bright }, old),
+      pageOf({ [BRIGHT]: bright, [APEX]: apex }, old),
+    ];
+    const notShown = [
+      pageOf({ [BRIGHT]: bright }, { ...old, balances: { [BRIGHT]: null } }),
+      pageOf({ [BRIGHT]: read({ data: november() }) }, old),
+      pageOf({ [BRIGHT]: bright, [APEX]: apex }, { ...old, picked: APEX }),
+    ];
+
+    for (const page of shown) expect(staleOf(page)).toMatch(/offline/i);
+    expect(notShown.map(staleOf)).toEqual([null, null, null]);
+  });
+
+  it("Given the page shows again or a tap on Try again, then the settle-up dates are read again too, but no read that is off", async () => {
+    const client = new QueryClient();
+    const asked: string[] = [];
+    const watch = (name: string, queryKey: readonly unknown[], enabled = true) =>
+      new QueryObserver(client, {
+        queryKey,
+        enabled,
+        queryFn: () => {
+          asked.push(name);
+          return name;
+        },
+      }).subscribe(() => undefined);
+    const closes = [
+      watch("month", ownMonthOptions({ ...base, call: noAnswer as never, month: null }).queryKey),
+      watch("date", ["historyMonths", BRIGHT]),
+      watch("off", ["historyMonths", APEX], false),
+    ];
+    await settle();
+    asked.length = 0;
+
+    await readPayAgain(client, ME, SETTLE_UP_DAYS);
+    const withDates = asked.splice(0).sort();
+    await readPayAgain(client, ME);
+    for (const close of closes) close();
+
+    expect(withDates).toEqual(["date", "month"]);
+    expect(asked).toEqual(["month"]);
   });
 
   it("Given Compare with one employer loading or failed, then it waits for every employer: half a comparison misleads", () => {
@@ -184,6 +235,56 @@ describe("permissions", () => {
       expect(first.map(({ kind }) => kind)).toEqual(["month", "week"]);
       expect(after).toEqual([refused, refused, refused, refused]);
       expect(memory).toEqual([{ refused: code }, { refused: code }]);
+    },
+  );
+
+  it.each(REFUSED)(
+    "Given a balance that was read, when it is refused and the next read gets no answer, then no To settle shows (%s)",
+    async (code, status) => {
+      const own = {
+        techId: ME,
+        techName: "Dani",
+        balanceCents: -31000,
+        jobs: 1,
+        settledAt: null,
+      };
+      const answers = [ok({ balances: [own] }), fail(code, status), noAnswer()];
+      let turn = 0;
+      const { call } = fakeCall(() => answers[turn] ?? noAnswer());
+      const balance = new QueryObserver(new QueryClient(), {
+        ...ownBalanceOptions({ ...base, call }),
+        retry: false,
+      });
+      const close = balance.subscribe(() => undefined);
+      const shown = () => {
+        const { data, error } = balance.getCurrentResult();
+        const { body } = pageOf(
+          { [BRIGHT]: read({ data: december() }) },
+          {
+            balances: { [BRIGHT]: data?.cents ?? null },
+            balanceErrors: { [BRIGHT]: error ? codeOf(error) : null },
+          },
+        );
+        return { data, toSettle: body.kind === "month" ? body.toSettle : body.kind };
+      };
+      await settle();
+      const first = shown();
+
+      const after = [];
+      for (turn = 1; turn < answers.length; turn += 1) {
+        await balance.refetch();
+        after.push(shown());
+      }
+      const failed = balance.getCurrentResult().isError;
+      close();
+
+      expect(first).toMatchObject({
+        data: { cents: -31000 },
+        toSettle: { title: "You owe $310.00" },
+      });
+      const none = { data: { cents: null }, toSettle: null };
+      expect(after).toEqual([none, none]);
+      expect(failed).toBe(true);
     },
   );
 

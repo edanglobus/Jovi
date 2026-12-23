@@ -38,6 +38,9 @@ Bright Home and Apex are the employers in the pictures.
 - [x] Given another month is loading, then no number of the month before shows under its name
 - [x] Given the business's day is December 31 and the phone's is January 1, then the page is December and today is the 31st
 - [x] Given two employers in different months, then Compare asks both for the earlier one
+- [x] Given two employers in different months, then the arrows of Compare still work, whichever is first
+- [x] Given a balance that was read and then failed, then a line says it is old, only where it shows
+- [x] Given the page shows again or a tap on Try again, then the settle-up dates are read again too, but no read that is off
 - [x] Given 320 wide or large text, then cards stack, the calendar is a list of days worked and nothing is cut; also at 393 nothing scrolls sideways (P)
 - [x] Given any of these screens, then no time on job, no pay per hour and no customer shows (P)
 - [x] Given the app's bundle, then it stays under `bundle-limit.json` with no new library
@@ -45,6 +48,7 @@ Bright Home and Apex are the employers in the pictures.
 ## Permissions
 
 - [x] Given a 403 or 404, then no number stays on screen and none comes back when the next read fails
+- [x] Given a balance that was read, when it is refused and the next read gets no answer, then no To settle shows
 - [x] Given Compare and one employer refused, then its money, chip and name go and the other's page stays
 - [x] Given another person signs in, then no number, month or chip of the first shows
 - [x] Given any ask, then it has one `businessId`, only employers' ids, and no `techId`; of balances only the person's own row is used

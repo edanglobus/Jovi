@@ -120,6 +120,8 @@ export interface MyMonthInput {
   reads: Readonly<Record<string, MonthRead | undefined>>;
   /** In cents, below 0 the person owes; null or none: not read. */
   balances: Readonly<Record<string, number | null>>;
+  /** Why a balance's last read failed; null or none: it did not. */
+  balanceErrors: Readonly<Record<string, string | null>>;
   settleUpOn: Readonly<Record<string, string | null>>;
 }
 
@@ -419,6 +421,13 @@ function monthSteps(shown: string | null, running: string | null) {
 
 type Shown = Omit<EmployerMonth, "data"> & { read: MonthRead | undefined };
 
+/** Why a To settle amount on the page is from before; null when none is. */
+const oldBalance = (employers: readonly EmployerMonth[]): string | null =>
+  employers.some(({ data }) => data.isRunning)
+    ? (employers.find(({ balanceCents, balanceError }) => balanceCents && balanceError)
+        ?.balanceError ?? null)
+    : null;
+
 function bodyOf(shown: readonly Shown[]) {
   const ready: EmployerMonth[] = [];
   let failed: string | null = null;
@@ -432,17 +441,18 @@ function bodyOf(shown: readonly Shown[]) {
   // Compare waits for every employer, in one month: half a comparison misleads.
   const isWhole = ready.length === shown.length;
   if (!first || !isWhole) return failed === null ? loadingBody() : failedBody(failed);
-  if (ready.length === 1) return monthBody(first, staleLine(failed));
+  const stale = staleLine(failed ?? oldBalance(ready));
+  if (ready.length === 1) return monthBody(first, stale);
   if (ready.some(({ data }) => data.month !== first.data.month)) return loadingBody();
   const isRunning = ready.every(({ data }) => data.isRunning);
   return compareBody(ready, {
     topic: earnedTopic(first.data.month, isRunning),
-    stale: staleLine(failed),
+    stale,
   });
 }
 
 export function myMonthPage(input: MyMonthInput) {
-  const { picked, month, current, reads, balances, settleUpOn } = input;
+  const { picked, month, current, reads, balances, balanceErrors, settleUpOn } = input;
   const employers: Shown[] = input.employers.flatMap(({ id, name }, index) => {
     const read = reads[id];
     // Refused there: nothing of that employer stays, also not its name.
@@ -453,18 +463,20 @@ export function myMonthPage(input: MyMonthInput) {
         name: name ?? t("money.businessNumber", { number: index + 1 }),
         read,
         balanceCents: balances[id] ?? null,
+        balanceError: balanceErrors[id] ?? null,
         settleUpOn: settleUpOn[id] ?? null,
       },
     ];
   });
   const one = employers.length === 1 ? employers[0] : employers.find(({ id }) => id === picked);
   const shown = one ? [one] : employers;
-  const months = shown.flatMap(({ read }) =>
-    read?.data && !isRefused(read.data) ? [read.data] : [],
-  );
-  // The earlier one, as Compare asks (monthToAsk).
-  const [answered] = [...months].sort((a, b) => a.month.localeCompare(b.month));
-  const running = answered?.isRunning ? answered.month : current;
+  // The earlier one first, as Compare asks (monthToAsk).
+  const months = shown
+    .flatMap(({ read }) => (read?.data && !isRefused(read.data) ? [read.data] : []))
+    .sort((a, b) => a.month.localeCompare(b.month));
+  const [answered] = months;
+  // Any employer's: the same month can be over at one and still run at another.
+  const running = months.find(({ isRunning }) => isRunning)?.month ?? current;
   return {
     chips:
       employers.length < 2

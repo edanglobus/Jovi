@@ -67,6 +67,9 @@ describe("the page", () => {
     const settleUps = files("features/settle-ups").map(read).join("\n");
 
     expect(code()).toContain('"historyMonths"');
+    expect(read("features/insights/hooks/use-own-month.ts")).toContain(
+      "useReadAgain(userId, SETTLE_UP_DAYS)",
+    );
     expect(door).toMatch(/\buseBusinessNames?\b/);
     expect(settleUps).not.toContain('"myBusinesses"');
   });

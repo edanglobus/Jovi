@@ -39,6 +39,7 @@ const pageOf = (data: OwnMonth, parts: Partial<MyMonthInput> = {}) =>
     current: null,
     reads: { [BRIGHT]: read(data) },
     balances: { [BRIGHT]: -31000 },
+    balanceErrors: {},
     settleUpOn: { [BRIGHT]: "2026-12-25" },
     ...parts,
   });
