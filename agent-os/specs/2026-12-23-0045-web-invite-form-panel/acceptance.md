@@ -34,6 +34,9 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given an invite by email, when Send the email again is pressed, then it is resent to the same email; when Send as a text is pressed, then it asks for a phone first
 - [x] Given `emailSent` is false, then it says the email did not go out, never that it did, and offers the other ways
 - [x] Given two resends in a row, then the second one uses the id of the first one's answer
+- [x] Given a resend gets no answer, `invite_used` or a 404, then the old link is gone from the page, nothing can be sent with the old id, the list is read again and a line says what to do
+- [x] Given a resend is refused before anything changed (`rate_limited`), then the old link still shows with the reason
+- [x] Given a resend is on its way, then every way of the ready step is off, and on again with the new link
 - [x] Given Invite another tech, then an empty form shows; given Done, X or Escape, then the panel closes and the link is nowhere on the page or in the cache
 
 ## Waiting list
@@ -55,6 +58,7 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given `/setup/invite`, then it is the same form with the same three ways, with Skip and no sidebar
 - [x] Given an invite was made there, then the ready state shows with Done, and Done opens Today
 - [x] Given two businesses, then the invite and its message are for the one in the address
+- [x] Given a resend in setup answers 403 or nothing, then the old link is gone, a line says why and Done opens Today
 
 ## Permissions
 
@@ -62,6 +66,7 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given the owner of A and a tech of B, then create, resend, cancel and the split are only asked for A
 - [x] Given a create answers 403 or 404, or a resend or cancel 403, then the panel closes and no name, phone, email or link stays on screen
 - [x] Given the page changes from business A to B with an invite open, then the panel closes and nothing of A is on screen
+- [x] Given the ready step or a WhatsApp send on its way, when the session ends, then no link stays on screen and the tab closes
 
 ## First load
 

@@ -24,11 +24,11 @@ import {
   type InviteForm,
   inviteDay,
   inviteErrorText,
-  inviteGoneText,
   inviteMessage,
   isExpired,
   isRefused,
   type NewInvite,
+  resendEndText,
   sendInvite,
   sendInviteAgain,
   splitQuery,
@@ -39,7 +39,8 @@ import { phoneText } from "./phone";
 
 type Made = Awaited<ReturnType<typeof sendInvite>>;
 type State = {
-  step: "form" | "again" | "ready";
+  /** ended: a resend after which the old link may be dead. Only `failed` shows, and Done. */
+  step: "form" | "again" | "ready" | "ended";
   form: InviteForm;
   errors: InviteErrors;
   failed: string | null;
@@ -157,8 +158,9 @@ function useInviteFacts(businessId: string | null) {
 }
 
 /** The title and the line under it. */
-function headOf(step: State["step"], made: Made | null, invite: PendingInvite | null) {
+function headOf({ step, made, form }: State, invite: PendingInvite | null) {
   if (step === "form") return { title: t("team.inviteTech"), line: t("team.invite.line") };
+  if (step === "ended") return { title: form.name, line: "" };
   if (made === null) {
     return { title: invite?.name ?? "", line: invite ? waitingLine(invite) : "" };
   }
@@ -173,7 +175,7 @@ export type InviteOptions = {
   invite?: PendingInvite | null;
   /** An invite was made or is gone: read the list again. */
   onChanged?: () => void;
-  /** Access is gone (403, 404). Left out: the form stays and says it failed. */
+  /** Access is gone (403, 404). Left out: the form says it failed; a resend's link goes. */
   onLost?: () => void;
 };
 
@@ -199,6 +201,7 @@ export function useInvite({ businessId, invite = null, onChanged, onLost }: Invi
 
   const { defaultPercent, businessName } = useInviteFacts(businessId);
   const { step, form, made, busy } = state;
+  const isDone = step === "ready" || step === "ended";
   const set = (parts: Partial<State>) => setState((now) => ({ ...now, ...parts }));
   const change = (parts: Partial<InviteForm>, errors: InviteErrors = {}) =>
     setState((now) => ({
@@ -209,14 +212,18 @@ export function useInvite({ businessId, invite = null, onChanged, onLost }: Invi
   const field = (which: "name" | "contact") => document.getElementById(`${id}-${which}`);
 
   function onFailed(code: string, ask: Ask) {
-    const gone = ask.kind === "again" ? inviteGoneText(code, firstNameOf(ask.name)) : null;
     const lost = isRefused(code) || (code === "not_found" && ask.kind === "new");
     if (lost && onLost) {
       onLost();
       return;
     }
-    set({ busy: false, failed: gone ?? inviteErrorText(code) });
-    if (gone) onChanged?.();
+    const end = ask.kind === "again" ? resendEndText(code, firstNameOf(ask.name)) : null;
+    if (end === null) {
+      set({ busy: false, failed: inviteErrorText(code) });
+      return;
+    }
+    set({ step: "ended", busy: false, failed: end, made: null });
+    onChanged?.();
   }
 
   function onMade(answer: Made, tab: Window | null) {
@@ -251,7 +258,7 @@ export function useInvite({ businessId, invite = null, onChanged, onLost }: Invi
   }
 
   function onPress() {
-    if (step === "ready") return;
+    if (isDone) return;
     const old = made?.invite ?? invite;
     if (step === "again" && old) {
       const checked = checkContact(form);
@@ -293,7 +300,6 @@ export function useInvite({ businessId, invite = null, onChanged, onLost }: Invi
     return {
       icon,
       label,
-      disabled: busy,
       onSelect:
         channel === "email" && email !== null
           ? () => {
@@ -306,7 +312,7 @@ export function useInvite({ businessId, invite = null, onChanged, onLost }: Invi
 
   function waysOf(now: Made): DrawerActionRow[] {
     const used = now.invite.channel ?? "text";
-    return [
+    const ways: DrawerActionRow[] = [
       ...[used, ...CHANNELS.filter((one) => one !== used)].map((channel) => wayOf(channel, now)),
       {
         icon: "link",
@@ -314,12 +320,18 @@ export function useInvite({ businessId, invite = null, onChanged, onLost }: Invi
         onSelect: () => void onCopy(now.link),
       },
     ];
+    // A resend is on its way and ends this link: nobody may still send it out.
+    return busy
+      ? ways.map(({ icon, label }) => ({ icon, label, disabled: true, onSelect: () => undefined }))
+      : ways;
   }
 
   const isReady = step === "ready" && made !== null;
   return {
     step,
-    ...headOf(step, made, invite),
+    /** Nothing more to send here: the caller's Done. */
+    isDone,
+    ...headOf(state, invite),
     /** Back to the ready step, whose link still works. */
     onBack: step === "again" && made && !busy ? () => set({ step: "ready", failed: null }) : null,
     /** A waiting invite as it was opened, so it can still be canceled here. */

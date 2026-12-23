@@ -8,7 +8,6 @@ import { useSetupInvite } from "../hooks/use-setup-invite";
 /** Design: design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png (no role chips; the v4 look is B472). */
 export function SetupInvitePage() {
   const { invite, leave } = useSetupInvite();
-  const isReady = invite.step === "ready";
   return (
     <AuthCard title={t("setUpInvite.title")}>
       <div>
@@ -28,13 +27,13 @@ export function SetupInvitePage() {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (isReady) leave();
+          if (invite.isDone) leave();
           else invite.main.onPress();
         }}
       >
         <InviteBody invite={invite} />
         <button type="submit" disabled={invite.main.busy} style={authStyles.button}>
-          {isReady ? t("team.ready.done") : invite.main.label}
+          {invite.isDone ? t("team.ready.done") : invite.main.label}
         </button>
         {invite.step === "form" ? (
           <button type="button" onClick={leave} style={authStyles.link}>

@@ -35,6 +35,7 @@ changed by PR 798: add lines next to the invite ones, keep both sides in a merge
 | ------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `form`  | Name, Send it by, Mobile phone or Email, Tech share, the message box                                       | "Open Messages", "Open WhatsApp", or "Send email invite" |
 | `again` | Send it by, the phone or email (filled with the saved one), "The old link stops working."                  | "Send a new link"                                        |
+| `ended` | Only why a resend ended, see Sending                                                                       | Done (the caller's)                                      |
 | `ready` | Name and "Waiting to join · works until Dec 29", then the ways: the one used, the other two, Copy the link | Done (the caller's)                                      |
 
 - **Send it by**: `Segmented field`. Text is picked first. A typed phone and a typed email are both kept while
@@ -74,16 +75,21 @@ changed by PR 798: add lines next to the invite ones, keep both sides in a merge
 - The link is only in this state: no query or mutation cache holds it, and closing, Done, Skip or another business drops it. An answer that
   lands after that is not shown and opens nothing; Team still reads the list again
 
-| Answer               | The person reads                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| 409 `already_member` | "This person is already on your team." (was "This phone ...")                                    |
-| 409 `invite_used`    | "Tom already joined." The team is read again                                                     |
-| 429 `rate_limited`   | "Too many invite emails today. Send it by text or WhatsApp, or try tomorrow."                    |
-| 400                  | "Check the name and the phone or email."                                                         |
-| No answer            | "Check your connection and try again." Sending again is safe: it replaces the first invite       |
-| Create: 403, 404     | Team hides all, as today (`onLost`)                                                              |
-| Resend, cancel: 403  | same                                                                                             |
-| Resend, cancel: 404  | "This invite is no longer there." The team is read again (that read hides all if access is gone) |
+| Answer                  | The person reads                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 409 `already_member`    | "This person is already on your team." (was "This phone ...")                                                                                                         |
+| 409 `invite_used`       | "Tom already joined." The team is read again                                                                                                                          |
+| 429 `rate_limited`      | "Too many invite emails today. Send it by text or WhatsApp, or try tomorrow."                                                                                         |
+| 400                     | "Check the name and the phone or email."                                                                                                                              |
+| No answer               | "Check your connection and try again." A new invite can be sent again: it replaces the first. A resend: next row                                                      |
+| Resend: no clear answer | "We got no answer, so the old link may not work. Check the waiting list in Team and send it again there." The old id may be dead, so sending again here would say 404 |
+| Create: 403, 404        | Team hides all, as today (`onLost`)                                                                                                                                   |
+| Resend, cancel: 403     | same (`forbidden`, `permission_denied`, `no_business`). Setup, on a resend: "The owner manages the team"                                                              |
+| Resend, cancel: 404     | "This invite is no longer there." The team is read again (that read hides all if access is gone)                                                                      |
+
+A resend that ends in `invite_used`, 403, 404 or no clear answer goes to the `ended` step: the old link and id are
+dropped, only that line shows with Done, and the list is read again. Only `already_member`, `rate_limited` and
+`validation_failed` change nothing, so the old link stays. While a resend is on its way every way of the ready step is off.
 
 ## Team
 

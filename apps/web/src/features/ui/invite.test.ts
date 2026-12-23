@@ -12,6 +12,7 @@ import {
   type InviteForm,
   inviteErrorText,
   inviteMessage,
+  isRefused,
   readSplit,
   sendInvite,
 } from "./invite";
@@ -114,6 +115,12 @@ describe("invite form", () => {
       "Check the name and the phone or email.",
       "Check your connection and try again.",
     ]);
+  });
+
+  it("Given a 403 of any kind, `no_business` too, then access is gone; another failure is not that", () => {
+    const codes = ["forbidden", "permission_denied", "no_business", "not_found", "rate_limited"];
+
+    expect(codes.filter(isRefused)).toEqual(["forbidden", "permission_denied", "no_business"]);
   });
 
   it("Given the business's name, then the message names it and ends with the link; given it can't be read, then it reads \"Join our team on Servlex:\"", () => {

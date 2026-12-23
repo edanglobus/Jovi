@@ -14,5 +14,5 @@ derived these lines from it. "Differences from the pictures and the parent" are 
 - [x] 8. Setup's invite page on the shared form, nothing else in `setup` (green)
 - [x] 9. Help answer; `apps/web/AGENTS.md` (team, setup step, ui lines), `packages/ui/AGENTS.md`
 - [x] 10. Compare with both pictures at 1440, 1000 and 390 px; first load under 350,000 bytes
-- [ ] 11. `pnpm verify` green, `code-reviewer`, `security-reviewer`, `spec-verifier`, retro
+- [x] 11. `pnpm verify` green, `code-reviewer`, `security-reviewer`, `spec-verifier`, retro
 - [ ] 12. The parent's "Web and phone form" and "Team" lines wait for the phone (B480): it ticks them

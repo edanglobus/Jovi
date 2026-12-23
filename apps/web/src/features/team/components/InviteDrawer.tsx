@@ -37,7 +37,7 @@ function CancelDialog({ view }: { view: CancelInviteView }) {
 
 /** The step's buttons, the next one last. */
 function buttonsOf(form: InviteView, cancel: CancelInviteView, onClose: () => void) {
-  if (form.step === "ready") {
+  if (form.isDone) {
     return {
       main: { label: t("team.ready.done"), onSelect: onClose },
       actions: [{ label: t("team.ready.another"), onSelect: form.reset }],

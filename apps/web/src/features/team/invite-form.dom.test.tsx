@@ -35,6 +35,7 @@ import {
   tearDown,
   typeIn,
   type Way,
+  waitingRow,
   wayNames,
 } from "../../../test/invite-panel.fake";
 import {
@@ -491,6 +492,93 @@ describe("an invite that is ready", () => {
     expect(await copyLink()).toBe(third?.link);
   });
 
+  const ENDINGS: [string, string, () => void][] = [
+    ["no answer", "Check the waiting list in Team", () => fail("service_unavailable")],
+    ["a 500", "Check the waiting list in Team", () => fail("internal_error")],
+    ["invite_used", "Luis already joined.", () => fail("invite_used")],
+    ["not_found", "This invite is no longer there.", () => fail("not_found")],
+  ];
+  const fail = (code: string) => {
+    world.fails.resendInvite = code;
+  };
+  it.each(ENDINGS)(
+    "Given a resend gets no answer, `invite_used` or a 404, then the old link is gone from the page, nothing can be sent with the old id, the list is read again and a line says what to do (%s)",
+    async (_case, line, refuse) => {
+      await inviteLuis("Email");
+      browser.refusesCopy = true;
+      await press(readyWay("Copy the link"));
+      const shownBefore = pageHolds(TOKEN_MARK);
+      const readBefore = sentTo("listInvites").length;
+      refuse();
+
+      await press(readyWay("Send the email again"));
+
+      expect(shownBefore).toBe(true);
+      expect(panelTitle()).toBe("Luis Perez");
+      expect(panelWords()).toContain(line);
+      expect(linkIsNowhere()).toBe(true);
+      expect(sentTo("listInvites").length).toBeGreaterThan(readBefore);
+      const offered = ["Invite ready", "Send the email again", "Copy the link", "Send a new link"];
+      expect(offered.filter((name) => readyWay(name))).toEqual([]);
+      await pressMain("Done");
+      expect(panel()).toBeNull();
+      expect(waitingRow("Luis Perez")).toBeDefined();
+    },
+  );
+
+  it("Given a resend from the waiting list gets no answer, then it can't be sent again with the old id and the list is read again", async () => {
+    tomsInvite();
+    await openPage("/team");
+    await openWaiting("Tom Nguyen");
+    const readBefore = sentTo("listInvites").length;
+    fail("service_unavailable");
+
+    await pressMain("Send a new link");
+
+    expect(panelWords()).toContain("Check the waiting list in Team");
+    expect(inPanel("Send a new link")).toBeUndefined();
+    expect(inPanel("Cancel invite")).toBeUndefined();
+    expect(sentTo("listInvites").length).toBeGreaterThan(readBefore);
+  });
+
+  it("Given a resend is refused before anything changed (`rate_limited`), then the old link still shows with the reason", async () => {
+    await inviteLuis("Email");
+    fail("rate_limited");
+
+    await press(readyWay("Send the email again"));
+
+    expect(panelTitle()).toBe("Invite ready");
+    expect(panelWords()).toContain("Too many invite emails today.");
+    expect(await copyLink()).toBe(lastLink());
+  });
+
+  it("Given a resend is on its way, then every way of the ready step is off, and on again with the new link", async () => {
+    await inviteLuis("Email");
+    const names = [
+      "Send the email again",
+      "Send as a text",
+      "Send on WhatsApp",
+      "Copy the link",
+    ] as const;
+    const off = () =>
+      names.map((name) => {
+        const way = readyWay(name);
+        return way instanceof HTMLButtonElement && way.disabled;
+      });
+    const before = off();
+    const release = hold("resendInvite");
+
+    await press(readyWay("Send the email again"));
+    const during = off();
+    await act(async () => release());
+    await calm();
+
+    expect(before).toEqual([false, false, false, false]);
+    expect(during).toEqual([true, true, true, true]);
+    expect(off()).toEqual([false, false, false, false]);
+    expect(await copyLink()).toBe(lastLink());
+  });
+
   it("Given Invite another tech, then an empty form shows; given Done, X or Escape, then the panel closes and the link is nowhere on the page or in the cache", async () => {
     await inviteLuis("Text");
     const shownFirst = linkIsNowhere();
@@ -556,7 +644,9 @@ describe("invites: permissions", () => {
   const REFUSED: [string, string, () => Promise<void>][] = [
     ["createInvite", "permission_denied", () => pressMain(BUTTONS.WhatsApp)],
     ["createInvite", "not_found", () => pressMain(BUTTONS.WhatsApp)],
+    ["createInvite", "no_business", () => pressMain(BUTTONS.WhatsApp)],
     ["resendInvite", "permission_denied", () => pressMain("Send a new link")],
+    ["resendInvite", "no_business", () => pressMain("Send a new link")],
     [
       "cancelInvite",
       "permission_denied",

@@ -66,6 +66,7 @@ function stubInvites(
   fetch: ReturnType<typeof stubBrowser>["fetch"],
   answer: InviteAnswer | undefined,
   held: Promise<void>,
+  again: ApiAnswer | undefined,
 ) {
   const other = fetch.getMockImplementation();
   const invite = async (body: Record<string, unknown>) => {
@@ -90,6 +91,10 @@ function stubInvites(
       ...(body.channel === "email" && { emailSent: true }),
     });
   };
+  const resend = () => {
+    if (!again || again === "network") throw new TypeError("fetch failed");
+    return json(again.status, { error: { code: again.code ?? "failed", message: "No" } });
+  };
   const read = (path: string) => {
     if (path === "/v1/me/businesses") {
       const businesses = Object.entries(NAMES).map(([id, name]) => ({ id, name, owner: true }));
@@ -98,13 +103,17 @@ function stubInvites(
     const businessId = /^\/v1\/businesses\/([^/]+)\/split$/.exec(path)?.[1];
     return businessId ? json(200, { split: { businessId, defaultTechPercent: 35 } }) : null;
   };
+  const answerOf = (method: string, path: string, init?: RequestInit) => {
+    if (path === `/v1/invites/${INVITE_ID}/resend`) return resend();
+    if (method === "POST" && path === "/v1/invites") {
+      return invite(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+    }
+    return method === "GET" ? read(path) : null;
+  };
   fetch.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input), "http://x");
     const method = (init?.method ?? "GET").toUpperCase();
-    if (String(url).startsWith(API_URL) && method === "POST" && url.pathname === "/v1/invites") {
-      return invite(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-    }
-    const known = String(url).startsWith(API_URL) && method === "GET" ? read(url.pathname) : null;
+    const known = String(url).startsWith(API_URL) ? answerOf(method, url.pathname, init) : null;
     if (known) return known;
     if (!other) throw new Error("No fetch to fall back to");
     return other(input, init);
@@ -200,6 +209,8 @@ interface OpenOptions {
   /** The token's businesses. Default: business A with the owner's actions. */
   businesses?: Record<string, readonly string[]>;
   invite?: InviteAnswer;
+  /** What a resend answers. Default: no answer. */
+  again?: ApiAnswer;
   /** Where the router starts. Default the step 3 path. */
   at?: string;
 }
@@ -213,7 +224,7 @@ async function open(options: OpenOptions = {}) {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  stubInvites(browser.fetch, options.invite, held);
+  stubInvites(browser.fetch, options.invite, held, options.again);
   const { auth } = await loadPage(CONFIGURED);
   const { authClient, sessionStore } = auth.getWebAuth();
   await act(async () => {
@@ -237,7 +248,7 @@ async function open(options: OpenOptions = {}) {
   );
   const invites = () => browser.apiCallsTo("POST", "/v1/invites");
   const pathname = () => router.state.location.pathname;
-  return { ...browser, router, pathname, invites, release };
+  return { ...browser, auth, router, pathname, invites, release };
 }
 
 /** Open the step 3 page and wait for its form. */
@@ -459,6 +470,79 @@ describe("errors (B290)", () => {
       expect(button(SEND)).toBeDefined();
     },
   );
+});
+
+describe("a resend and the end of the session (B479)", () => {
+  /** The link in words, attributes and typed values. */
+  const holdsToken = () =>
+    document.body.outerHTML.includes(TOKEN) ||
+    [...document.querySelectorAll("input")].some((one) => one.value.includes(TOKEN));
+  async function sendByEmail(name: string) {
+    await fill();
+    await pickWay("Email");
+    await act(async () => type(field("Email"), "dani@example.com"));
+    await press("Send email invite");
+    await vi.waitFor(() => expect(button(name)).toBeDefined());
+  }
+
+  it.each([
+    ["403", { status: 403, code: "permission_denied" }, "The owner manages the team"],
+    ["no answer", "network", "Check the waiting list in Team"],
+  ] as [string, ApiAnswer, string][])(
+    "Given a resend in setup answers 403 or nothing, then the old link is gone, a line says why and Done opens Today (%s)",
+    async (_case, again, line) => {
+      const page = await openLoaded({ again });
+      await sendByEmail("Send the email again");
+      ways.refusesCopy = true;
+      await press("Copy the link");
+      await vi.waitFor(() => expect(holdsToken()).toBe(true));
+
+      await press("Send the email again");
+
+      await vi.waitFor(() => expect(text()).toContain(line));
+      expect(holdsToken()).toBe(false);
+      expect(button("Copy the link")).toBeUndefined();
+      expect(button("Send the email again")).toBeUndefined();
+      await press("Done");
+      await atHome(page);
+    },
+  );
+
+  it("Given the ready step, when the session ends, then no link stays on screen", async () => {
+    const page = await openLoaded();
+    await fill();
+    await press(SEND);
+    await vi.waitFor(() => expect(button("Copy the link")).toBeDefined());
+    ways.refusesCopy = true;
+    await press("Copy the link");
+    await vi.waitFor(() => expect(holdsToken()).toBe(true));
+
+    await act(async () => page.auth.logOut());
+
+    await vi.waitFor(() => expect(button("Done")).toBeUndefined());
+    expect(holdsToken()).toBe(false);
+  });
+
+  it("Given a WhatsApp send on its way, when the session ends, then its tab closes and the late answer shows no link", async () => {
+    const page = await openLoaded({ invite: "hold" });
+    await fill();
+    await pickWay("WhatsApp");
+    await press("Open WhatsApp");
+    const opened = ways.tabs.map((tab) => tab.closed);
+
+    await act(async () => page.auth.logOut());
+    await vi.waitFor(() => expect(button("Open WhatsApp")).toBeUndefined());
+    const closed = ways.tabs.map((tab) => tab.closed);
+    await act(async () => {
+      page.release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(opened).toEqual([false]);
+    expect(closed).toEqual([true]);
+    expect(ways.tabs.map((tab) => tab.url)).toEqual([""]);
+    expect(holdsToken()).toBe(false);
+  });
 });
 
 describe("team keeps working (B290)", () => {

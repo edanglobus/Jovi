@@ -1536,6 +1536,8 @@ export const en = {
   "team.again.email": "Send the email again",
   "team.again.send": "Send a new link",
   "team.again.note": "The old link stops working.",
+  "team.again.unsure":
+    "We got no answer, so the old link may not work. Check the waiting list in Team and send it again there.",
   "team.other.text": "Send as a text",
   "team.other.whatsapp": "Send on WhatsApp",
   "team.other.email": "Send by email",

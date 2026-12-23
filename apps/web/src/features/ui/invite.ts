@@ -98,9 +98,21 @@ export function inviteGoneText(code: string, name: string): string | null {
   return code === "not_found" ? t("team.invite.gone") : null;
 }
 
-// Access is gone: nothing read before may stay on screen.
-const REFUSED = new Set(["forbidden", "permission_denied"]);
+// Access is gone (every 403): nothing read before may stay on screen.
+const REFUSED = new Set(["forbidden", "permission_denied", "no_business"]);
 export const isRefused = (code: string): boolean => REFUSED.has(code);
+
+// The API said no before it changed anything: the old link still works.
+const UNCHANGED = new Set(["already_member", "rate_limited", "validation_failed"]);
+/**
+ * Why a failed resend ends the form, or null when the old link still works. With no clear answer the
+ * new invite may be there and the old link and id dead: only the waiting list knows.
+ */
+export function resendEndText(code: string, name: string): string | null {
+  if (UNCHANGED.has(code)) return null;
+  if (isRefused(code)) return t("team.noAccess");
+  return inviteGoneText(code, name) ?? t("team.again.unsure");
+}
 
 /** "Dec 29" in the browser's zone (these pages read no business time zone). */
 export const inviteDay = (at: string): string =>
