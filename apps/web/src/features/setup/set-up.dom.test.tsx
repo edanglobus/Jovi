@@ -1,535 +1,598 @@
-// B275 acceptance: business setup step 1 for a signed-in person with no business, in a real DOM
-// with the real Supabase adapter and the web API client on a stubbed fetch (no network).
-// Spec: agent-os/specs/2026-12-19-0905-web-create-account (Setup page, Text and styles)
-// Design: design/web/new-business-setup-team-and-roles/setup-business-details-step-1.png
-import { isUuidV7, type PhoneE164 } from "@jovi/shared";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from "@tanstack/react-router";
+// Setup steps 1 and 2 (B322): the trade, then the business, for a signed-in person with no business.
+// Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps. The retry, hold and one id lines are B275's
+// (2026-12-19-0905-web-create-account). Real router, gate and session; how to find things on the page is
+// in test/setup-pages.fake.tsx.
+import { isUuidV7, tradePackKeys, tradePacks } from "@jovi/shared";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  CODE,
-  CONFIGURED,
-  loadPage,
-  type SetupAnswers,
-  STAY_LOGGED_IN,
-  stubBrowser,
-  type WebSessionAnswer,
-  type WebSessionAnswers,
-} from "../../../test/auth.fake";
-import { en } from "../../i18n/en";
+  A,
+  atPath,
+  atStep2,
+  atStep3,
+  B,
+  BUSY,
+  button,
+  callsOf,
+  fail,
+  field,
+  fillBusiness,
+  findField,
+  hasBusiness,
+  hold,
+  isOff,
+  lines,
+  logoPictures,
+  main,
+  NAME,
+  nameOf,
+  noteOf,
+  open,
+  openStep2,
+  type Page,
+  PHONE,
+  PHONE_E164,
+  pickedTrade,
+  pickLogo,
+  pickTrade,
+  png,
+  press,
+  pressContinue,
+  preview,
+  reload,
+  rowNames,
+  screenWidth,
+  settle,
+  setUp,
+  setupCalls,
+  shown,
+  shows,
+  tearDown,
+  trades,
+  typeIn,
+  until,
+  words,
+  world,
+  writes,
+  ZONE,
+} from "../../../test/setup-pages.fake";
+// First load is slow: here, not in the first test's time (B362).
+import "../../router";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 20_000 });
 
-const LOGIN_PHONE = "+15552140198" as PhoneE164;
-const BUSINESS_NAME = "Lopez Lock & Key";
-const BUSINESS_PHONE = "(555) 300-1234";
-const BUSINESS_E164 = "+15553001234";
-const ZONE = "America/Chicago";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const BUSINESS_PATH = /^\/v1\/businesses\/[^/]+$/;
-const REFRESH = "POST /auth/v1/token?grant_type=refresh_token";
 const RETRY = /try again/i;
+const MAKE = ["createBusiness", "refresh", "updateBusinessDetails"];
+const TRADE_NAMES = tradePackKeys.map((key) => tradePacks[key].name);
+const PLUMBING_FIRST_SEVEN = [
+  "Drain cleaning",
+  "Leak repair",
+  "Water heater",
+  "Toilet repair",
+  "Faucet or sink",
+  "Sewer line",
+  "Garbage disposal",
+];
+const idsSent = () => callsOf("createBusiness").map((one) => one.body.id);
+const failed = () => until(() => expect(lines()).toMatch(RETRY));
 
-let host: HTMLElement;
-let root: Root;
+beforeEach(setUp);
+afterEach(tearDown);
 
-beforeEach(() => {
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
-  browserZone(ZONE);
-});
+describe("step 1, trade", () => {
+  it.each(["/", "/setup", "/money"])(
+    'Given a new owner with no business, when any page opens (%s), then the seven trades show in pack order with "Step 1 of 4", and no Back or Finish later',
+    async (address) => {
+      await open(address);
 
-afterEach(() => {
-  act(() => root.unmount());
-  host.remove();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+      await until(() => expect(trades().map(nameOf)).toEqual(TRADE_NAMES));
 
-const realResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
-
-/** The zone the browser's Intl says it is in (undefined: none). */
-function browserZone(zone: string | undefined) {
-  const real = realResolvedOptions;
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
-    this: Intl.DateTimeFormat,
-  ) {
-    return { ...real.call(this), timeZone: zone as string };
-  });
-}
-
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  setter?.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
-function field(labelText: string): HTMLInputElement | null {
-  const label = [...host.querySelectorAll("label")].find(
-    (each) => each.textContent?.trim() === labelText,
-  );
-  if (!label) return null;
-  const id = label.getAttribute("for");
-  return id
-    ? host.querySelector<HTMLInputElement>(`#${CSS.escape(id)}`)
-    : label.querySelector("input");
-}
-
-const button = (label: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>("button")].find(
-    (each) => each.textContent?.trim() === label,
-  );
-
-const alertText = () =>
-  [...host.querySelectorAll('[role="alert"]')].map((each) => each.textContent?.trim()).join(" ");
-const text = () => host.textContent ?? "";
-
-async function fill(labelText: string, value: string) {
-  const input = field(labelText);
-  if (!input) throw new Error(`No "${labelText}" field on the page`);
-  await act(async () => type(input, value));
-}
-
-async function pressContinue() {
-  const target = button("Continue");
-  if (!target) throw new Error('No "Continue" button on the page');
-  await act(async () => {
-    if (target.type === "submit" && target.form) target.form.requestSubmit(target);
-    else target.click();
-  });
-}
-
-interface OpenOptions {
-  setup?: SetupAnswers;
-  supabaseRefresh?: WebSessionAnswer | WebSessionAnswer[];
-  duringApiCall?: () => Promise<void>;
-}
-
-/** Signed in with no business yet (just signed up), on the setup page. */
-async function openSetUp(options: OpenOptions = {}) {
-  const browser = stubBrowser({
-    businesses: {},
-    setup: options.setup,
-    supabaseRefresh: options.supabaseRefresh,
-    // Only API calls wait here; the sign in below goes to Supabase.
-    duringApiCall: options.duringApiCall,
-  });
-  const { auth } = await loadPage(CONFIGURED);
-  const { authClient, sessionStore } = auth.getWebAuth();
-  await act(async () => {
-    await sessionStore.start();
-    await authClient.verifyCode(LOGIN_PHONE, CODE);
-  });
-  // A variable path, so a missing feature fails each test, not the whole file at load.
-  const door = "./index";
-  const setup = (await import(/* @vite-ignore */ door)) as typeof import("./index");
-  act(() => root.render(<setup.SetUpBusinessPage />));
-  const page = () => auth.pageFor(sessionStore.state());
-  const creates = () => browser.apiCallsTo("POST", "/v1/businesses");
-  const updates = () => browser.apiCallsTo("PATCH", BUSINESS_PATH);
-  return { ...browser, auth, page, creates, updates };
-}
-
-async function fillGood() {
-  await fill("Business name", BUSINESS_NAME);
-  await fill("Business phone", BUSINESS_PHONE);
-}
-
-describe("setup page (B275)", () => {
-  it('Given the setup page, when it shows, then it has the logo, "Tell us about your business", the subtitle, "Business name", "Business phone" and "Continue", and no service area field', async () => {
-    await openSetUp();
-
-    const labels = [...host.querySelectorAll("label")].map((each) => each.textContent?.trim());
-
-    expect(text()).toContain(en["app.name"]);
-    expect(host.querySelector("h1")?.textContent).toBe("Tell us about your business");
-    expect(text()).toContain("Used on emails and receipts your customers get.");
-    expect(field("Business name")).not.toBeNull();
-    expect(field("Business phone")).not.toBeNull();
-    expect(button("Continue")).toBeDefined();
-    expect(labels).toEqual(["Business name", "Business phone"]);
-    expect(text()).not.toMatch(/service area/i);
-    expect(host.querySelectorAll('select, input[type="radio"]')).toHaveLength(0);
-  });
-
-  it.each([
-    ["an empty business name", "", BUSINESS_PHONE, /name/i],
-    ["a name over 80 characters", "x".repeat(81), BUSINESS_PHONE, /80/],
-    ["a bad business phone", BUSINESS_NAME, "123", /phone/i],
-    ["an empty business phone", BUSINESS_NAME, "", /phone/i],
-  ])(
-    'Given %s, when "Continue" is pressed, then the lines show and no API call is made',
-    async (_case, name, phone, line) => {
-      const { creates, updates } = await openSetUp();
-      await fill("Business name", name);
-      await fill("Business phone", phone);
-
-      await pressContinue();
-
-      expect(alertText()).toMatch(line);
-      expect(creates()).toEqual([]);
-      expect(updates()).toEqual([]);
+      expect(shown()).toContain("Step 1 of 4");
+      expect(main()?.querySelector("h1")?.textContent).toBe("What kind of work do you do?");
+      expect(pickedTrade()).toEqual([]);
+      expect(button("Back")).toBeUndefined();
+      expect(button("Finish later")).toBeUndefined();
+      expect(document.querySelector("nav")).toBeNull();
     },
   );
 
-  it('Given good fields, when "Continue" is pressed, then `POST /v1/businesses` gets a uuid id, the name, the browser\'s time zone, trade pack `locksmith` and no other choice, then the session is refreshed, then `PATCH /v1/businesses/{id}` gets the phone, and then the web home shows', async () => {
-    const { creates, updates, callOrder, page, auth } = await openSetUp();
-    await fillGood();
+  it('Given no pick, when Continue is pressed, then "Pick the work you do most." shows and the step stays', async () => {
+    const page = await open("/setup");
+    await until(() => expect(trades()).toHaveLength(7));
 
     await pressContinue();
 
-    await vi.waitFor(() => expect(updates()).toHaveLength(1));
-    const [create] = creates();
-    const id = String(create?.body.id);
-    expect(creates()).toHaveLength(1);
-    expect(create?.body).toEqual({
-      id: expect.stringMatching(UUID),
-      name: BUSINESS_NAME,
-      timeZone: ZONE,
-      tradePack: "locksmith",
-      defaultTechPercent: 35,
-    });
-    const order = callOrder();
-    const postAt = order.indexOf("POST /v1/businesses");
-    const refreshAt = order.lastIndexOf(REFRESH);
-    const patchAt = order.indexOf(`PATCH /v1/businesses/${id}`);
-    expect(postAt).toBeGreaterThanOrEqual(0);
-    expect(refreshAt).toBeGreaterThan(postAt);
-    expect(patchAt).toBeGreaterThan(refreshAt);
-    expect(updates()[0]).toEqual({
-      path: `/v1/businesses/${id}`,
-      token: expect.any(String),
-      body: { phone: BUSINESS_E164 },
-    });
-    expect(updates()[0]?.token).not.toBe(creates()[0]?.token);
-    await vi.waitFor(() => expect(page()).toBe("owner"));
-    expect(await auth.getWebAuth().sessionStore.accessToken()).toBe(updates()[0]?.token);
+    await shows("Pick the work you do most.");
+    expect(page.path()).toBe("/setup");
+    expect(trades()).toHaveLength(7);
   });
 
-  it('Given good fields, when "Continue" is pressed, then `POST /v1/businesses` sends `defaultTechPercent` 35, the default tech split (product-spec F18)', async () => {
-    const { creates } = await openSetUp();
-    await fillGood();
+  it("Given a pick, when Continue is pressed, then step 2 opens with the trade and a UUIDv7 id in the address, and no API call is made", async () => {
+    const page = await open("/");
+    await pickTrade("Heating and air");
 
     await pressContinue();
 
-    await vi.waitFor(() => expect(creates()).toHaveLength(1));
-    expect(creates()[0]?.body.defaultTechPercent).toBe(35);
+    await atStep2(page);
+    expect(page.search()).toEqual({ trade: "heating_and_air", businessId: expect.any(String) });
+    expect(isUuidV7(String(page.search().businessId))).toBe(true);
+    expect(world.calls).toEqual([]);
+  });
+
+  it("Given a trade is picked, then the preview shows that trade's first seven job types; before a pick it shows none; for Something else it says you add your own", async () => {
+    await open("/");
+    await until(() => expect(trades()).toHaveLength(7));
+    const names = tradePackKeys.flatMap((key) => tradePacks[key].jobTypes.map((one) => one.name));
+
+    const before = words(preview());
+    await pickTrade("Plumbing");
+    const plumbing = words(preview());
+    await pickTrade("Something else");
+    const other = words(preview());
+
+    expect(names.filter((name) => name !== "Other" && before.includes(name))).toEqual([]);
+    const places = PLUMBING_FIRST_SEVEN.map((name) => plumbing.indexOf(name));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((one, two) => one - two));
+    expect(plumbing).not.toContain("Other");
+    expect(other).toContain("You add your own in step 3.");
+    expect(other).not.toContain("Drain cleaning");
+  });
+
+  it("Given the tiles, when the arrow keys are pressed, then the pick moves, as in any radio group", async () => {
+    await open("/");
+    await pickTrade("Locksmith");
+    const key = async (name: string) => {
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+        );
+      });
+      await settle();
+    };
+    act(() => trades()[0]?.focus());
+
+    await key("ArrowDown");
+    const next = pickedTrade();
+    await key("ArrowUp");
+
+    expect(trades()[0]?.closest('[role="radiogroup"]')).not.toBeNull();
+    expect(next).toEqual(["Plumbing"]);
+    expect(pickedTrade()).toEqual(["Locksmith"]);
+  });
+});
+
+describe("step 2, business", () => {
+  it("Given a name and phone, when typed, then the receipt preview shows them, with initials until there is a logo", async () => {
+    await openStep2();
+    const before = words(preview());
+
+    await fillBusiness();
+
+    const receipt = words(preview());
+    expect(before).toContain("Your business");
+    expect(receipt).toContain(NAME);
+    expect(receipt).toContain(PHONE);
+    expect(receipt).toContain("BH");
+    expect(receipt).toContain("Thanks, Sarah.");
+    expect(receipt).toContain("Drain cleaning");
+    expect(receipt).toContain("$300");
+    expect(shown()).toContain("Step 2 of 4");
+    expect(main()?.querySelector("h1")?.textContent).toBe("What is your business called?");
+    expect(button("Back")).toBeDefined();
+    expect(button("Finish later")).toBeUndefined();
+  });
+
+  it.each([
+    ["an empty name", "", PHONE, ["Business name"]],
+    ["a name over 80 characters", "x".repeat(81), PHONE, ["Business name"]],
+    ["a bad phone", NAME, "123", ["Business phone"]],
+    ["an empty name and phone", " ", "", ["Business name", "Business phone"]],
+  ])(
+    "Given an empty name or a bad phone (%s), when Continue is pressed, then the line shows under each field and nothing is sent",
+    async (_case, name, phone, wrong) => {
+      const page = await openStep2();
+      await fillBusiness(name, phone);
+
+      await pressContinue();
+
+      await until(() => expect(noteOf(field(wrong[0] ?? ""))).not.toBe(""));
+      const invalid = ["Business name", "Business phone"].filter(
+        (one) => field(one).getAttribute("aria-invalid") === "true",
+      );
+      expect(invalid).toEqual(wrong);
+      for (const one of wrong) expect(noteOf(field(one))).not.toBe("");
+      expect(world.calls).toEqual([]);
+      expect(page.path()).toBe("/setup/business");
+    },
+  );
+
+  it("Given good fields, when Continue is pressed, then `createBusiness` gets the id, name, browser zone, the picked trade and 35%, then the session is refreshed, then the phone is saved, then step 3 opens for that business", async () => {
+    const page = await openStep2("Garage doors");
+    const id = page.search().businessId;
+    await fillBusiness();
+
+    await pressContinue();
+
+    await atStep3(page);
+    expect(writes()).toEqual(MAKE);
+    expect(callsOf("createBusiness")[0]?.body).toEqual({
+      id,
+      name: NAME,
+      timeZone: ZONE,
+      tradePack: "garage_doors",
+      defaultTechPercent: 35,
+    });
+    expect(callsOf("updateBusinessDetails")[0]).toMatchObject({
+      params: { businessId: id },
+      body: { phone: PHONE_E164 },
+    });
+    expect(callsOf("updateBusinessDetails")[0]?.body).not.toHaveProperty("name");
+    expect(page.search()).toEqual({ businessId: id });
+    expect(rowNames()).toEqual(tradePacks.garage_doors.jobTypes.map((one) => one.name));
   });
 
   it.each([
     ["no zone", undefined],
     ["an offset, not a named zone", "+05:00"],
   ])(
-    'Given the browser gives no named time zone (%s), when "Continue" is pressed, then the retry line shows and no API call is made',
+    "Given the browser gives no named time zone (%s), when Continue is pressed, then the retry line shows and nothing is sent",
     async (_case, zone) => {
-      const { creates, updates } = await openSetUp();
-      browserZone(zone);
-      await fillGood();
+      await openStep2();
+      await fillBusiness();
+      vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+        timeZone: zone,
+      } as unknown as Intl.ResolvedDateTimeFormatOptions);
 
       await pressContinue();
 
-      await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
-      expect(creates()).toEqual([]);
-      expect(updates()).toEqual([]);
+      await failed();
+      expect(writes()).toEqual([]);
     },
   );
 
-  it("Given `POST /v1/businesses` answers `business_limit_reached`, when it shows, then a line says the account already has the most businesses", async () => {
-    const { updates, page } = await openSetUp({
-      setup: { create: { status: 409, code: "business_limit_reached" } },
-    });
-    await fillGood();
+  it("Given Back is pressed, when Continue brings step 2 again, then the name, phone and picked logo are still there", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    await pickLogo(png());
 
+    await press("Back");
+    await until(() => expect(pickedTrade()).toEqual(["Plumbing"]));
     await pressContinue();
 
-    await vi.waitFor(() =>
-      expect(alertText()).toMatch(/most businesses|business limit|5 businesses/i),
-    );
-    expect(alertText()).not.toMatch(RETRY);
-    expect(updates()).toEqual([]);
-    expect(page()).toBe("set_up");
+    await atStep2(page);
+    expect(field("Business name").value).toBe(NAME);
+    expect(field("Business phone").value).toBe(PHONE);
+    expect(logoPictures(preview())).toHaveLength(1);
   });
 
   it.each([
-    ["answers 503", { setup: { create: { status: 503, code: "database_busy" } } }],
-    ["answers a 400", { setup: { create: { status: 400, code: "validation_failed" } } }],
-    ["fails on the network", { setup: { create: "network" } }],
-  ] as [string, OpenOptions][])(
-    'Given `POST /v1/businesses` %s, when "Continue" is pressed, then the retry line shows and the page stays',
-    async (_case, options) => {
-      const { updates, page } = await openSetUp(options);
-      await fillGood();
+    ["createBusiness", "network"],
+    ["createBusiness", "lost"],
+    ["createBusiness", BUSY],
+    ["updateBusinessDetails", BUSY],
+    ["updateBusinessDetails", "lost"],
+  ] as const)(
+    "Given a failed save (%s, %o), when Continue is pressed again, then the same id is sent and one business exists, not two",
+    async (route, failure) => {
+      const page = await openStep2();
+      await fillBusiness();
+      fail(route, failure);
+      await pressContinue();
+      await failed();
+      const typed = [field("Business name").value, field("Business phone").value];
 
       await pressContinue();
 
-      await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
-      expect(button("Continue")).toBeDefined();
-      expect(field("Business name")?.value).toBe(BUSINESS_NAME);
-      expect(updates()).toEqual([]);
-      expect(page()).toBe("set_up");
+      await atStep3(page);
+      expect(typed).toEqual([NAME, PHONE]);
+      expect(idsSent()).toHaveLength(2);
+      expect(new Set(idsSent()).size).toBe(1);
+      expect(Object.keys(world.businesses)).toEqual([idsSent()[0]]);
+      expect(world.businesses[String(idsSent()[0])]?.details.phone).toBe(PHONE_E164);
     },
   );
 
-  it('Given the refresh fails, when "Continue" is pressed, then the retry line shows and the page stays', async () => {
-    const { updates, creates } = await openSetUp({ supabaseRefresh: 503 });
-    await fillGood();
-    // supabase-js retries a 503 refresh with back off for up to 30 s: run that clock fast.
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-
+  it("Given a failed save, when the page is reloaded and Continue is pressed, then the same id is sent", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    fail("createBusiness", "lost");
     await pressContinue();
-    for (let second = 0; second < 40 && !RETRY.test(alertText()); second += 1) {
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
-      });
-    }
+    await failed();
 
-    expect(alertText()).toMatch(RETRY);
-    expect(creates()).toHaveLength(1);
-    expect(updates()).toEqual([]);
-    expect(button("Continue")).toBeDefined();
-  });
-
-  it('Given the business was made but `PATCH` failed, when "Continue" is pressed again, then `POST /v1/businesses` is sent with the same id and the phone is sent again', async () => {
-    const { creates, updates, page } = await openSetUp({
-      setup: { update: [{ status: 503, code: "database_busy" }, { status: 200 }] },
-    });
-    await fillGood();
-    await pressContinue();
-    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
-
+    const again = await reload(page);
+    await atStep2(again);
+    await fillBusiness();
     await pressContinue();
 
-    await vi.waitFor(() => expect(updates()).toHaveLength(2));
-    const ids = creates().map((call) => call.body.id);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
-    expect(updates().map((call) => call.body)).toEqual([
-      { phone: BUSINESS_E164 },
-      { phone: BUSINESS_E164 },
-    ]);
-    expect(updates()[1]?.path).toBe(`/v1/businesses/${ids[0]}`);
-    await vi.waitFor(() => expect(page()).toBe("owner"));
+    await atStep3(again);
+    expect(idsSent()).toHaveLength(2);
+    expect(new Set(idsSent()).size).toBe(1);
+    expect(Object.keys(world.businesses)).toHaveLength(1);
   });
 
-  it('Given a setup is being saved, when "Continue" is pressed again, then no second call is made', async () => {
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const { creates, updates } = await openSetUp({ duringApiCall: () => held });
-    await fillGood();
-
+  it("Given the business was saved with another name on an earlier try, when Continue is pressed, then the typed name is sent with the phone", async () => {
+    const page = await openStep2();
+    await fillBusiness("Brite Home");
+    fail("createBusiness", "lost");
     await pressContinue();
-    const form = host.querySelector<HTMLFormElement>("form");
-    await act(async () => form?.requestSubmit());
-    await act(async () => button("Continue")?.click());
-    release();
-
-    await vi.waitFor(() => expect(updates()).toHaveLength(1));
-    expect(creates()).toHaveLength(1);
-  });
-});
-
-interface GateOptions {
-  setup?: SetupAnswers;
-  /** Signed in with "Stay logged in": the API's cookie owns the refresh (B277). */
-  webSession?: WebSessionAnswers;
-}
-
-const HOME = "Owner home";
-
-/**
- * Signed in with no business, at "/" under the real AuthGate (as the root route wires it), so
- * the page shown is the one the gate picks from the token and the setup hold.
- */
-async function openUnderGate(options: GateOptions = {}) {
-  const remember = options.webSession !== undefined;
-  const browser = stubBrowser({
-    businesses: {},
-    setup: options.setup,
-    webSession: options.webSession,
-  });
-  const { auth } = await loadPage(remember ? STAY_LOGGED_IN : CONFIGURED);
-  const { authClient, sessionStore } = auth.getWebAuth();
-  await act(async () => {
-    await sessionStore.start();
-    await authClient.verifyCode(LOGIN_PHONE, CODE, { remember });
-  });
-  const door = "./index";
-  const setup = (await import(/* @vite-ignore */ door)) as typeof import("./index");
-  const rootRoute = createRootRoute({
-    component: () => (
-      <auth.AuthGate setUp={<setup.SetUpBusinessPage />}>
-        <Outlet />
-      </auth.AuthGate>
-    ),
-  });
-  const home = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => HOME });
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([home]),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
-  });
-  await act(async () => root.render(<RouterProvider router={router} />));
-  await vi.waitFor(() => expect(button("Continue")).toBeDefined());
-  const creates = () => browser.apiCallsTo("POST", "/v1/businesses");
-  const updates = () => browser.apiCallsTo("PATCH", BUSINESS_PATH);
-  const page = () => auth.pageFor(sessionStore.state());
-  return { ...browser, page, creates, updates };
-}
-
-describe("setup page under the gate (B275)", () => {
-  it('Given the business was made but `PATCH` failed, when the token already holds the business, then the setup page stays, and "Continue" again sends the same id and the phone, then the web home shows', async () => {
-    const { creates, updates, page } = await openUnderGate({
-      setup: { update: [{ status: 503, code: "database_busy" }, { status: 200 }] },
-    });
-    await fillGood();
-    await pressContinue();
-    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
-
-    expect(page()).toBe("owner");
-    expect(text()).not.toContain(HOME);
-    expect(button("Continue")).toBeDefined();
-    expect(field("Business name")?.value).toBe(BUSINESS_NAME);
+    await failed();
+    await typeIn(field("Business name"), NAME);
 
     await pressContinue();
 
-    await vi.waitFor(() => expect(text()).toContain(HOME));
-    const ids = creates().map((call) => call.body.id);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
-    expect(updates().map((call) => call.body)).toEqual([
-      { phone: BUSINESS_E164 },
-      { phone: BUSINESS_E164 },
+    await atStep3(page);
+    expect(callsOf("updateBusinessDetails").map((one) => one.body)).toEqual([
+      { name: NAME, phone: PHONE_E164 },
     ]);
   });
 
-  it('Given a remembered session whose refresh failed after the business was made, when a later timed refresh puts the business in the token, then the setup page stays, and "Continue" again saves the phone, then the web home shows', async () => {
-    // Refresh answers: page open (no cookie yet), the setup's refresh, then every later one.
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const { creates, updates, page } = await openUnderGate({
-      webSession: { refresh: [422, 503, 200] },
-    });
-    await fillGood();
+  it("Given `business_limit_reached`, then its line shows", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    fail("createBusiness", { status: 409, code: "business_limit_reached" });
+
     await pressContinue();
-    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
-    expect(updates()).toEqual([]);
+
+    await until(() =>
+      expect(lines()).toContain("This account already owns the most businesses it can have."),
+    );
+    expect(lines()).not.toMatch(RETRY);
+    expect(writes()).toEqual(["createBusiness"]);
+    expect(page.path()).toBe("/setup/business");
+  });
+
+  it("Given `business_id_taken`, then the retry line shows and the next try has a new id", async () => {
+    const page = await openStep2();
+    const first = String(page.search().businessId);
+    hasBusiness(first);
+    world.members = {};
+    for (const one of Object.values(world.businesses)) one.ownerId = "someone-else";
+    await fillBusiness();
+
+    await pressContinue();
+    await failed();
+    const second = String(page.search().businessId);
+    await pressContinue();
+
+    await atStep3(page);
+    expect(second).not.toBe(first);
+    expect(isUuidV7(second)).toBe(true);
+    expect(idsSent()).toEqual([first, second]);
+    expect(page.search()).toEqual({ businessId: second });
+  });
+
+  it("Given the business was made and the phone failed, then the page stays with no Back, and the browser's back button does not show the trades", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    fail("updateBusinessDetails", BUSY);
+    await pressContinue();
+    await failed();
+    const back = button("Back");
+
+    await page.browserBack();
+
+    expect(back).toBeUndefined();
+    expect(trades()).toEqual([]);
+    expect(field("Business name").value).toBe(NAME);
+  });
+
+  it("Given the refresh failed after the business was made, when a later timed refresh puts it in the token, then the page stays, and Continue saves the phone", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const page = await open("/", { webSession: { refresh: [422, 503, 200] } });
+    await pickTrade("Plumbing");
+    await pressContinue();
+    await atStep2(page);
+    await fillBusiness();
+    await pressContinue();
+    await failed();
+    expect(callsOf("updateBusinessDetails")).toEqual([]);
 
     // The remembered session's own refresh, a minute before the token ends.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3600 * 1000);
-    });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3600 * 1000)));
+    expect(field("Business name").value).toBe(NAME);
+    await pressContinue();
 
-    expect(page()).toBe("owner");
-    expect(text()).not.toContain(HOME);
-    expect(button("Continue")).toBeDefined();
+    await atStep3(page);
+    expect(new Set(idsSent()).size).toBe(1);
+    expect(callsOf("updateBusinessDetails")).toHaveLength(1);
+  });
+
+  it("Given a save is running, when Continue is pressed again, then no second call is made", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    const release = hold("createBusiness");
+
+    await pressContinue();
+    await act(async () => button("Continue")?.click());
+    await act(async () => main()?.querySelector("form")?.requestSubmit());
+    release();
+
+    await atStep3(page);
+    expect(writes()).toEqual(MAKE);
+  });
+
+  it.each([
+    ["no trade", `businessId=${A}`],
+    ["an unknown one", `trade=wizard&businessId=${A}`],
+  ])(
+    "Given a step 2 link with no trade or an unknown one (%s), then step 1 shows",
+    async (_, query) => {
+      await open(`/setup/business?${query}`);
+
+      await until(() => expect(trades()).toHaveLength(7));
+
+      expect(shown()).toContain("Step 1 of 4");
+      expect(findField("Business name")).toBeUndefined();
+    },
+  );
+
+  it("Given a step 2 link with a trade and no id, then step 2 shows and a new UUIDv7 is sent", async () => {
+    const page = await open("/setup/business?trade=plumbing");
+    await atStep2(page);
+    await fillBusiness();
 
     await pressContinue();
 
-    await vi.waitFor(() => expect(text()).toContain(HOME));
-    const ids = creates().map((call) => call.body.id);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
-    expect(updates().map((call) => call.body)).toEqual([{ phone: BUSINESS_E164 }]);
+    await atStep3(page);
+    expect(isUuidV7(String(idsSent()[0]))).toBe(true);
   });
 });
 
-describe("text and styles (B275)", () => {
-  const known = Object.values(en)
-    .filter((entry): entry is string => typeof entry === "string")
-    .map(
-      (word) =>
-        new RegExp(
-          `^${word
-            .split(/\{[a-zA-Z]+\}/)
-            .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-            .join(".+")}$`,
-        ),
-    );
-
-  function wordsOnPage(): string[] {
-    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
-    const words: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const word = node.textContent?.trim();
-      if (word) words.push(word);
-    }
-    for (const element of host.querySelectorAll("[placeholder], [aria-label], [title], [alt]")) {
-      for (const name of ["placeholder", "aria-label", "title", "alt"]) {
-        const value = element.getAttribute(name)?.trim();
-        if (value) words.push(value);
-      }
-    }
-    return words;
-  }
-
-  function rawColorsOnPage(): string[] {
-    const colorName = /color|background|border|outline|fill|stroke|shadow/i;
-    return [...host.querySelectorAll<HTMLElement>("[style]")].flatMap((element) =>
-      Array.from({ length: element.style.length }, (_, index) => element.style.item(index))
-        .filter((name) => colorName.test(name))
-        .map((name) => `${name}: ${element.style.getPropertyValue(name)}`)
-        .filter((declaration) =>
-          /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(|\b(?:white|black|red|green|blue|gray|grey)\b/i.test(
-            declaration.replace(/var\([^)]*\)/g, ""),
-          ),
-        ),
-    );
-  }
-
-  it("Given the setup page, then every word comes from `t()` and every color from a `tokens.css` variable", async () => {
-    await openSetUp();
-    const emptyWords = wordsOnPage();
-    const colors = rawColorsOnPage();
+describe("another trade after the business exists", () => {
+  /** The first try made the business, but its answer got lost; then the owner picks Plumbing. */
+  async function pickAnotherTrade(first: string): Promise<Page> {
+    const page = await openStep2(first);
+    await fillBusiness();
+    fail("createBusiness", "lost");
     await pressContinue();
-    const lineWords = wordsOnPage();
-    colors.push(...rawColorsOnPage());
+    await failed();
+    await press("Back");
+    await pickTrade("Plumbing");
+    await pressContinue();
+    await atStep2(page);
+    await pressContinue();
+    await atStep3(page);
+    return page;
+  }
 
-    const leftovers = [...emptyWords, ...lineWords].filter(
-      (word) => !known.some((re) => re.test(word)),
-    );
+  it('Given the answer of `createBusiness` was lost, when the owner goes Back, picks Plumbing and presses Continue, then the same id is sent, and step 3 shows the job types the API answered with "Your business was already saved with the Locksmith job list."', async () => {
+    await pickAnotherTrade("Locksmith");
 
-    expect(emptyWords).toContain("Tell us about your business");
-    expect(leftovers).toEqual([]);
-    expect(colors).toEqual([]);
+    expect(new Set(idsSent()).size).toBe(1);
+    expect(callsOf("createBusiness").map((one) => one.body.tradePack)).toEqual([
+      "locksmith",
+      "plumbing",
+    ]);
+    expect(rowNames()).toEqual(tradePacks.locksmith.jobTypes.map((one) => one.name));
+    expect(shown()).toContain("Your business was already saved with the Locksmith job list.");
+  });
+
+  it("Given the first pick was Something else, when Plumbing is sent on the retry, then step 3 shows the plumbing job types and no such line", async () => {
+    await pickAnotherTrade("Something else");
+
+    expect(new Set(idsSent()).size).toBe(1);
+    expect(rowNames()).toEqual(tradePacks.plumbing.jobTypes.map((one) => one.name));
+    expect(shown()).not.toContain("already saved with");
   });
 });
 
-// Spec: agent-os/specs/2026-12-19-1200-web-uuidv7-ids (Setup)
-describe("UUIDv7 business id (B287)", () => {
-  it('Given good fields, when "Continue" is pressed, then `POST /v1/businesses` gets an id that is a UUIDv7', async () => {
-    const { creates, updates } = await openSetUp();
-    await fillGood();
+describe("look and size", () => {
+  it("Given a page under 900 px, then the preview is hidden (also at 390 px)", async () => {
+    await openStep2();
+    await until(() => expect(preview()).not.toBeNull());
 
-    await pressContinue();
+    for (const width of [899, 390]) {
+      act(() => screenWidth.resize(width));
+      expect(preview(), `${width} px`).toBeNull();
+    }
+    act(() => screenWidth.resize(900));
 
-    await vi.waitFor(() => expect(updates()).toHaveLength(1));
-    const id = String(creates()[0]?.body.id);
-    expect(isUuidV7(id)).toBe(true);
+    expect(preview()).not.toBeNull();
   });
 
-  it('Given the business was made but `PATCH` failed, when "Continue" is pressed again, then the same UUIDv7 id is sent', async () => {
-    const { creates, updates } = await openSetUp({
-      setup: { update: [{ status: 503, code: "database_busy" }, { status: 200 }] },
+  // Assumed: the gate's page is the default place of a route's page file, `routes/pages/setup.ts`.
+  it("Given setup's file can't load, then the page's error view with Try again shows, not a blank page", async () => {
+    vi.doMock("../../routes/pages/setup", () => {
+      throw new TypeError("Failed to fetch dynamically imported module: /assets/setup-abc.js");
     });
-    await fillGood();
-    await pressContinue();
-    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
+    const tab = (await import("../../../test/auth.fake")).memoryStorage();
+    // It reloaded a moment ago, so it must not do so again.
+    tab.setItem("jovi.page-reload", String(Date.now()));
+    const page = await open("/", { tab, signedOut: true });
+    await page.logIn();
 
-    await pressContinue();
+    await until(() => expect(button("Try again")).toBeDefined());
 
-    await vi.waitFor(() => expect(updates()).toHaveLength(2));
-    const ids = creates().map((call) => String(call.body.id));
-    expect(ids[1]).toBe(ids[0]);
-    expect(isUuidV7(ids[0] ?? "")).toBe(true);
+    expect(shown()).toContain("Something went wrong");
+    vi.doUnmock("../../routes/pages/setup");
+  });
+});
+
+describe("permissions", () => {
+  it.each([
+    ["`/setup`", "/setup"],
+    [
+      "step 2 with a business the token does not hold",
+      `/setup/business?trade=plumbing&businessId=${B}`,
+    ],
+    ["step 3 with a business the token does not hold", `/setup/job-types?businessId=${B}`],
+  ])(
+    "Given a person with a business, when they open %s, then Today shows and no call is made",
+    async (_case, address) => {
+      hasBusiness(A);
+      const page = await open(address);
+      await atPath(page, "/");
+      await settle();
+
+      // The step is there for its own business.
+      await act(
+        async () => void (await page.router.navigate({ href: `/setup/business?businessId=${A}` })),
+      );
+
+      expect(setupCalls().filter((one) => one.params.businessId !== A)).toEqual([]);
+      await atStep2(page);
+    },
+  );
+
+  it("Given a member without `business.manage`, when step 2 or 3 opens, then Today shows and no call is made", async () => {
+    hasBusiness(A);
+    hasBusiness(B, {}, [], ["job.create", "job.view_all"]);
+    const page = await open(`/setup/business?businessId=${B}`);
+
+    await atPath(page, "/");
+    await act(
+      async () => void (await page.router.navigate({ href: `/setup/job-types?businessId=${B}` })),
+    );
+    await atPath(page, "/");
+
+    expect(setupCalls()).toEqual([]);
+    await act(
+      async () => void (await page.router.navigate({ href: `/setup/business?businessId=${A}` })),
+    );
+    await atStep2(page);
+  });
+
+  it('Given a tech, when step 2 or 3 opens, then "use the phone app" shows and no call is made', async () => {
+    hasBusiness(A, {}, [], ["job.create"]);
+    const page = await open(`/setup/business?businessId=${A}`);
+
+    await shows("Technicians use the");
+
+    expect(page.router.routesByPath).toHaveProperty(["/setup/business"]);
+    expect(setupCalls()).toEqual([]);
+  });
+
+  it.each(["/setup", "/setup/business?trade=plumbing", `/setup/job-types?businessId=${A}`])(
+    "Given a signed out person, when a setup address opens (%s), then log in shows",
+    async (address) => {
+      const page = await open(address, { signedOut: true });
+
+      await atPath(page, "/log-in");
+
+      expect(page.router.routesByPath).toHaveProperty([address.split("?")[0] ?? ""]);
+      expect(world.calls).toEqual([]);
+    },
+  );
+
+  it("Given the session ends in setup, then nothing typed is left for the next person", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    await page.logOut();
+    await atPath(page, "/log-in");
+
+    world.userId = "user-2";
+    await page.logIn();
+    await act(async () => void (await page.router.navigate({ href: "/setup" })));
+    await until(() => expect(trades()).toHaveLength(7));
+    const picked = pickedTrade();
+    await pickTrade("Electrical");
+    await pressContinue();
+    await atStep2(page);
+
+    expect(picked).toEqual([]);
+    expect(field("Business name").value).toBe("");
+    expect(field("Business phone").value).toBe("");
+    expect(isOff(button("Continue"))).toBe(false);
   });
 });

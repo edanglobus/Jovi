@@ -104,3 +104,12 @@ describe("setupSearch uuid (B292)", () => {
     expect(bad).toEqual([{}, {}]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (Step count)
+describe("step count (B322)", () => {
+  it("Given the web's setup, then it has four steps", async () => {
+    const steps = (await import("./setup-steps")) as Record<string, unknown>;
+
+    expect(steps.SETUP_STEP_COUNT).toBe(4);
+  });
+});

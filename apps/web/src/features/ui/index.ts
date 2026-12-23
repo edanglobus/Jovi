@@ -26,6 +26,8 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Setup and Settings (B322): the checks and the steps of a logo.
+export { fileProblem, fileSize, type LogoSent, sendBusinessLogo } from "./business-logo";
 // Correction pieces the job and questions drawers share (B241): moved down from jobs.
 export {
   changeText,
@@ -67,6 +69,20 @@ export {
   priceLine,
   priceText,
 } from "./job-type";
+// Setup and Settings, Job types (B322): the save, Stop offering and the price's words.
+export {
+  isJobTypeChanged,
+  type JobTypeLines,
+  type JobTypeSaveEnd,
+  type JobTypeSaveResult,
+  NOTHING_UNSURE,
+  type SavedJobType,
+  saveJobType,
+  stopOffering,
+  type TypedJobType,
+  type Unsure,
+  usualPrice,
+} from "./job-type-save";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,
@@ -79,6 +95,7 @@ export {
   jobsDrillSearch,
 } from "./jobs-drill";
 export { LoadingState } from "./LoadingState";
+export { LogoTile } from "./LogoTile";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 // Range words (B310).
@@ -98,6 +115,7 @@ export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
+export { ReceiptPreview } from "./ReceiptPreview";
 export { SearchBox } from "./SearchBox";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";

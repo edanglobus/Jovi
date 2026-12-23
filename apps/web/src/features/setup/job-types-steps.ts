@@ -1,254 +1,211 @@
-// Business setup step 2 as plain steps (B285): rows from the job types answer, every check at
-// once, the changed fields, then the save in table order (edits, then new rows). The API decides.
-// B300: the owner's Tech share column, sent after the edits and new rows, on each row's current id.
-import {
-  type ApiClient,
-  type ApiResult,
-  addJobType,
-  editJobType,
-  type JobType,
-  type JobTypePercent,
-  setJobTypePercent,
-} from "@jovi/shared";
+// Setup step 3 as plain steps (B285, B322): a row with a tick per job type, every check at once, and
+// Continue's save. The calls and what a failure says are `features/ui`'s job-type-save.ts, the same as
+// in Settings. The API decides.
+import type { ApiClient, JobType } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 import {
-  ADDED_ICON,
-  ADDED_MINUTES,
-  centsOfText,
+  isJobTypeChanged,
+  type JobTypeLines,
+  type JobTypeSaveResult,
+  NOTHING_UNSURE,
   nameLine,
-  percentOfText,
-  percentText,
   priceLine,
   priceText,
+  saveJobType,
+  stopOffering,
+  type Unsure,
 } from "../ui";
-
-type Api = Pick<ApiClient, "call">;
 
 export interface RowText {
   name: string;
   /** Dollars as typed; blank = no price. */
   min: string;
   max: string;
-  /** Tech share as typed (`40` or `40%`); blank = not set. */
-  share: string;
-}
-
-interface SavedJobType {
-  id: string;
-  name: string;
-  priceMinCents: number | null;
-  priceMaxCents: number | null;
-  /** The job type's tech percent the API holds (B298); null = not set or not read. */
-  techPercent: number | null;
 }
 
 export interface JobTypeRow {
   /** Stays the same for the row's life (React key, focus, lines). */
   key: string;
   typed: RowText;
-  /** What the API holds; null until a new row is saved. */
-  saved: SavedJobType | null;
-  /** A new row's Idempotency-Key, made once, so a retry is answered once. */
+  isTicked: boolean;
+  /** Added here, so its name can be typed. */
+  isOwn: boolean;
+  /** What the API holds; null until an added row is saved. */
+  saved: JobType | null;
+  unsure: Unsure;
+  /** An added row's Idempotency-Key, made once, so a retry is answered once. */
   addKey: string;
-}
-
-export interface RowLines {
-  name?: TextKey;
-  price?: TextKey;
-  share?: TextKey;
+  /** The name of an add that got no clear answer: the API may hold it. */
+  triedName: string | null;
 }
 
 /** Lines by row key. */
-export type Lines = Record<string, RowLines>;
+export type Lines = Record<string, JobTypeLines>;
 
-const savedOf = (jobType: JobType, techPercent: number | null): SavedJobType => ({
-  id: jobType.id,
-  name: jobType.name,
-  priceMinCents: jobType.priceMinCents,
-  priceMaxCents: jobType.priceMaxCents,
-  techPercent,
+const rowOf = (jobType: JobType): JobTypeRow => ({
+  key: jobType.id,
+  typed: {
+    name: jobType.name,
+    min: priceText(jobType.priceMinCents),
+    max: priceText(jobType.priceMaxCents),
+  },
+  isTicked: true,
+  isOwn: false,
+  saved: jobType,
+  unsure: NOTHING_UNSURE,
+  addKey: "",
+  triedName: null,
 });
 
-/**
- * One row per live job type, in the answered order, prices as dollars. `percents` (owner only)
- * fill the Tech share boxes, matched by job type id.
- */
-export function rowsOf(
-  jobTypes: readonly JobType[],
-  percents: readonly JobTypePercent[] = [],
-): JobTypeRow[] {
-  const byId = new Map(percents.map((each) => [each.jobTypeId, each.techPercent]));
-  return jobTypes.map((jobType) => {
-    const techPercent = byId.get(jobType.id) ?? null;
-    return {
-      key: jobType.id,
-      typed: {
-        name: jobType.name,
-        min: priceText(jobType.priceMinCents),
-        max: priceText(jobType.priceMaxCents),
-        share: percentText(techPercent),
-      },
-      saved: savedOf(jobType, techPercent),
-      addKey: "",
-    };
-  });
-}
+/** One ticked row per live job type, in the answered order. */
+export const rowsOf = (jobTypes: readonly JobType[]): JobTypeRow[] => jobTypes.map(rowOf);
 
 export const newRow = (newId: () => string): JobTypeRow => ({
   key: newId(),
-  typed: { name: "", min: "", max: "", share: "" },
+  typed: { name: "", min: "", max: "" },
+  isTicked: true,
+  isOwn: true,
   saved: null,
+  unsure: NOTHING_UNSURE,
   addKey: newId(),
+  triedName: null,
 });
 
 const isBlank = (row: JobTypeRow) =>
   row.saved === null && Object.values(row.typed).every((value) => value.trim() === "");
 
-function rowLines(row: JobTypeRow): RowLines {
-  const lines: RowLines = {};
-  const name = nameLine(row.typed.name);
-  if (name) lines.name = name;
-  const price = priceLine(row.typed);
-  if (price) lines.price = price;
-  if (percentOfText(row.typed.share) === undefined) lines.share = "setUpJobTypes.shareInvalid";
-  return lines;
-}
+/** Ticked with a name: what New job will offer. */
+export const isOffered = (row: JobTypeRow) => row.isTicked && row.typed.name.trim() !== "";
 
-/** Every row's lines at once; a new empty row is skipped. Empty means send. */
+/** Every ticked row's lines at once; an added empty row is skipped. Empty means send. */
 export function checkRows(rows: readonly JobTypeRow[]): Lines {
   const lines: Lines = {};
   for (const row of rows) {
-    if (isBlank(row)) continue;
-    const found = rowLines(row);
-    if (found.name || found.price || found.share) lines[row.key] = found;
+    if (!row.isTicked || isBlank(row)) continue;
+    const name = nameLine(row.typed.name);
+    const price = priceLine(row.typed);
+    if (name || price) lines[row.key] = { ...(name && { name }), ...(price && { price }) };
   }
   return lines;
 }
 
-export interface Changes {
-  name?: string;
-  priceMinCents?: number | null;
-  priceMaxCents?: number | null;
+/** Rows to send, in order: changed ones, added ones, then unticked ones, so a failure takes nothing away. */
+export function saveOrder(rows: readonly JobTypeRow[]): JobTypeRow[] {
+  const ticked = rows.filter((row) => row.isTicked && !isBlank(row));
+  return [
+    ...ticked.filter(
+      ({ saved, typed, unsure }) =>
+        saved !== null && (unsure.edits.length > 0 || isJobTypeChanged(typed, saved)),
+    ),
+    ...ticked.filter((row) => row.saved === null),
+    ...rows.filter((row) => !row.isTicked && row.saved !== null),
+  ];
 }
 
-/** A checked row's fields that differ from what the API holds (all of them for a new row). */
-export function changesOf(row: JobTypeRow): Changes {
-  const name = row.typed.name.trim();
-  const priceMinCents = centsOfText(row.typed.min) ?? null;
-  const priceMaxCents = centsOfText(row.typed.max) ?? null;
-  const { saved } = row;
-  if (saved === null) return { name, priceMinCents, priceMaxCents };
+/** The row over a newer saved one: what the owner typed stays, the rest follows. */
+function onNewer(row: JobTypeRow, saved: JobType): JobTypeRow {
+  const before = row.saved;
+  const follow = (typed: string, field: "priceMinCents" | "priceMaxCents") =>
+    before && typed === priceText(before[field]) ? priceText(saved[field]) : typed;
   return {
-    ...(name !== saved.name && { name }),
-    ...(priceMinCents !== saved.priceMinCents && { priceMinCents }),
-    ...(priceMaxCents !== saved.priceMaxCents && { priceMaxCents }),
+    ...row,
+    typed: {
+      name: row.isOwn ? row.typed.name : saved.name,
+      min: follow(row.typed.min, "priceMinCents"),
+      max: follow(row.typed.max, "priceMaxCents"),
+    },
+    saved,
+    unsure: NOTHING_UNSURE,
+    triedName: null,
   };
 }
 
-/** Rows to send, in save order: changed rows in table order, then new rows. */
-export function saveOrder(rows: readonly JobTypeRow[]): JobTypeRow[] {
-  const sendable = rows.filter((row) => !isBlank(row));
-  const edits = sendable.filter(
-    (row) => row.saved !== null && Object.keys(changesOf(row)).length > 0,
-  );
-  return [...edits, ...sendable.filter((row) => row.saved === null)];
+/** The live list read again, with what was typed on the ones still there and the rows not added yet. */
+export function onNewList(rows: readonly JobTypeRow[], jobTypes: readonly JobType[]): JobTypeRow[] {
+  const isFor = (row: JobTypeRow, live: JobType) =>
+    // The key stays when an edit makes a new version. A tried name: our own add did land.
+    row.saved ? row.saved.key === live.key : row.triedName === live.name;
+  const found = jobTypes.map((live) => {
+    const row = rows.find((one) => isFor(one, live));
+    return row ? onNewer(row, live) : rowOf(live);
+  });
+  const keys = new Set(found.map((row) => row.key));
+  return [...found, ...rows.filter((row) => row.saved === null && !keys.has(row.key))];
 }
 
 export type SaveOutcome =
   | { kind: "done" }
   | { kind: "lines"; lines: Lines }
-  | { kind: "error"; error: TextKey };
+  | { kind: "failed"; error: TextKey };
 
-export interface SaveResult {
-  outcome: SaveOutcome;
-  /** Rows saved on this try, by key, with what the API now holds (a new id when jobs use it). */
-  saved: Record<string, SavedJobType>;
+export interface SaveInput {
+  api: Pick<ApiClient, "call">;
+  businessId: string;
+  rows: readonly JobTypeRow[];
+  /** The live job types read again; null when that failed. */
+  readJobTypes: () => Promise<readonly JobType[] | null>;
 }
 
-/** A 400's field, as a line on the row; the API's checks match the page's, so this is rare. */
-const FIELD_LINES: Record<string, RowLines> = {
-  name: { name: "jobType.nameTooLong" },
-  priceMinCents: { price: "jobType.minAboveMax" },
-  priceMaxCents: { price: "jobType.priceTooHigh" },
-  techPercent: { share: "setUpJobTypes.shareInvalid" },
-};
+/** What stopped at one row. "changed": it is not what this page read any more. */
+type RowEnd = { kind: "saved" } | { kind: "changed" } | Exclude<SaveOutcome, { kind: "done" }>;
 
-/** A 400's details as one row's lines; the first line per field wins. */
-function fieldLines(details: readonly { path: string }[]): RowLines {
-  const lines = details.map((detail) => FIELD_LINES[detail.path] ?? {});
-  return {
-    ...lines.find((line) => line.name),
-    ...lines.find((line) => line.price),
-    ...lines.find((line) => line.share),
-  };
-}
-
-/** On purpose every other failure is the retry line: never show the server's reason. */
-export function failureOf(
-  answer: Extract<ApiResult<unknown>, { ok: false }>,
-  key: string,
-): SaveOutcome {
-  const { code, details } = answer.error;
-  if (code === "job_type_name_taken") {
-    return { kind: "lines", lines: { [key]: { name: "jobType.nameTaken" } } };
-  }
-  const row = answer.status === 400 ? fieldLines(details ?? []) : {};
-  if (row.name || row.price || row.share) return { kind: "lines", lines: { [key]: row } };
-  if (code === "job_types_full") return { kind: "error", error: "jobType.full" };
-  return { kind: "error", error: "setUpJobTypes.failed" };
-}
-
-function send(api: Api, businessId: string, row: JobTypeRow, changes: Changes) {
-  if (row.saved !== null) {
-    return api.call(editJobType, {
-      params: { jobTypeId: row.saved.id },
-      body: { businessId, ...changes },
-    });
-  }
-  return api.call(addJobType, {
-    body: {
-      businessId,
-      name: changes.name ?? "",
-      icon: ADDED_ICON,
-      durationMinutes: ADDED_MINUTES,
-      priceMinCents: changes.priceMinCents ?? null,
-      priceMaxCents: changes.priceMaxCents ?? null,
-    },
-    idempotencyKey: row.addKey,
-  });
-}
+/** The row after its save. */
+const after = (row: JobTypeRow, { end, saved, unsure }: JobTypeSaveResult): JobTypeRow => ({
+  ...row,
+  saved: saved.jobType,
+  unsure,
+  // The key keeps the first text the API got.
+  triedName: end.kind === "failed" ? (row.triedName ?? row.typed.name.trim()) : row.triedName,
+});
 
 /**
- * "Continue": checks every row, then sends the changed ones one at a time and stops at the first
- * failure. Rows saved before it are in `saved`, so a retry sends only what is still unsaved.
+ * Continue: checks every row, then sends one at a time in `saveOrder` and stops at the first failure.
+ * `rows` is what to show after it, so a retry sends only the rest.
  */
 export async function saveJobTypes(
-  api: Api,
-  businessId: string,
-  rows: readonly JobTypeRow[],
-): Promise<SaveResult> {
+  input: SaveInput,
+): Promise<{ rows: JobTypeRow[]; outcome: SaveOutcome }> {
+  const { api, businessId, readJobTypes } = input;
+  let rows = [...input.rows];
   const lines = checkRows(rows);
-  if (Object.keys(lines).length > 0) return { outcome: { kind: "lines", lines }, saved: {} };
-  const saved: Record<string, SavedJobType> = {};
-  for (const row of saveOrder(rows)) {
-    const answer = await send(api, businessId, row, changesOf(row));
-    if (!answer.ok) return { outcome: failureOf(answer, row.key), saved };
-    // A new version keeps the percent (B298 copies it); a new job type has none.
-    saved[row.key] = savedOf(answer.value.jobType, row.saved?.techPercent ?? null);
+  if (Object.keys(lines).length > 0) return { rows, outcome: { kind: "lines", lines } };
+  if (!rows.some(isOffered)) {
+    return { rows, outcome: { kind: "failed", error: "setUpJobTypes.none" } };
   }
-  // B300: percents last, in table order, on the id the edit or add answered.
-  for (const row of rows) {
-    const current = saved[row.key] ?? row.saved;
-    const techPercent = percentOfText(row.typed.share);
-    if (current === null || techPercent === undefined || techPercent === current.techPercent) {
-      continue;
-    }
-    const answer = await api.call(setJobTypePercent, {
-      params: { jobTypeId: current.id },
-      body: { businessId, techPercent },
+
+  const archive = async (row: JobTypeRow, saved: JobType): Promise<RowEnd> => {
+    const end = await stopOffering(api, businessId, saved, readJobTypes);
+    if (end === "changed") return { kind: "changed" };
+    if (end !== "stopped") return { kind: "failed", error: end };
+    rows = rows.filter((one) => one.key !== row.key);
+    return { kind: "saved" };
+  };
+  const send = async (row: JobTypeRow): Promise<RowEnd> => {
+    const result = await saveJobType({
+      api,
+      businessId,
+      addKey: row.addKey,
+      // No share is read here, so none is sent.
+      saved: { jobType: row.saved, percent: undefined },
+      unsure: row.unsure,
+      typed: { ...row.typed, isOwnShare: false, percent: "" },
+      readAgain: readJobTypes,
     });
-    if (!answer.ok) return { outcome: failureOf(answer, row.key), saved };
-    saved[row.key] = { ...current, techPercent: answer.value.percent.techPercent };
+    rows = rows.map((one) => (one.key === row.key ? after(row, result) : one));
+    const { end } = result;
+    if (end.kind === "done") return { kind: "saved" };
+    if (end.kind === "lines") return { kind: "lines", lines: { [row.key]: end.lines } };
+    return end.isOver ? { kind: "changed" } : { kind: "failed", error: end.line };
+  };
+
+  for (const row of saveOrder(rows)) {
+    const end = await (row.isTicked || row.saved === null ? send(row) : archive(row, row.saved));
+    if (end.kind === "saved") continue;
+    if (end.kind !== "changed") return { rows, outcome: end };
+    const live = await readJobTypes();
+    if (live) rows = onNewList(rows, live);
+    const error = live ? "setUpJobTypes.changed" : "settings.saveFailed";
+    return { rows, outcome: { kind: "failed", error } };
   }
-  return { outcome: { kind: "done" }, saved };
+  return { rows, outcome: { kind: "done" } };
 }
