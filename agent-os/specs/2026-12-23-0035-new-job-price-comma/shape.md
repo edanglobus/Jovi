@@ -19,7 +19,7 @@ A saved draft keeps the price as typed, so an old draft with "12,50" is checked 
 
 | Field                 | How it reads money                                                         | Change |
 | --------------------- | -------------------------------------------------------------------------- | ------ |
-| Close job, amount     | Own number pad: digits, one dot, delete. No comma can be typed             | None   |
+| Close job, amount     | `typedAmount` (B353): the phone's decimal keys; a comma becomes the dot    | B353   |
 | Close job, part price | `priceCents` in `tech-job/close-form.ts` refuses every comma ("12,50" too) | None   |
 | Edit job, settle up   | No typed amount                                                            | None   |
 | Estimates, job types  | No phone screen yet (B485 builds estimates on the shared form)             | None   |

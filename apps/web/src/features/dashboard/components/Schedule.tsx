@@ -1,6 +1,7 @@
 import type { Board } from "@jovi/shared";
-import { Badge, Button, ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
+import { Badge, Button, ButtonLink, EmptyRow, GroupCard, HourLines, ListRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { hourLabel } from "../../calendar";
 import { AppLink } from "../../ui";
 import type { ScheduleView } from "../dashboard";
 import { scheduleRows } from "../today";
@@ -10,10 +11,16 @@ export function Schedule({
   board,
   schedule,
   onRetry,
+  canAdd,
+  onFirstJob,
 }: {
   board: Board;
   schedule: ScheduleView;
   onRetry: () => void;
+  /** The person may add a job, so the calendar's free times open New job. */
+  canAdd: boolean;
+  /** The business has no job at all: opens New job. Null once it has one, or with no right to. */
+  onFirstJob: (() => void) | null;
 }) {
   const label = t("dashboard.schedule.openCalendar");
   const rows = schedule.show === "ready" ? scheduleRows(schedule.calendar, board) : [];
@@ -30,7 +37,8 @@ export function Schedule({
           {label}
         </ButtonLink>
       }
-      note={noteText(schedule, rows.length)}
+      {...(schedule.show === "loading" && { note: t("ui.loading") })}
+      empty={schedule.show === "ready" ? <OpenDay canAdd={canAdd} onFirstJob={onFirstJob} /> : null}
     >
       {schedule.show === "failed" ? (
         <ListRow
@@ -57,7 +65,26 @@ export function Schedule({
   );
 }
 
-function noteText(schedule: ScheduleView, rows: number): string | undefined {
-  if (schedule.show === "loading") return t("ui.loading");
-  return schedule.show === "ready" && rows === 0 ? t("dashboard.schedule.none") : undefined;
+const HOURS = [9, 12, 15, 18].map((hour) => hourLabel(hour));
+
+/** A day with no jobs still looks like a day (design/v4/empty-states/web-today.png). */
+function OpenDay({ canAdd, onFirstJob }: { canAdd: boolean; onFirstJob: (() => void) | null }) {
+  return (
+    <>
+      {onFirstJob ? (
+        <EmptyRow title={t("dashboard.firstJob")} body={t("dashboard.firstJobBody")}>
+          <Button variant="secondary" size="sm" icon="plus" onClick={onFirstJob}>
+            {t("dashboard.newJob")}
+          </Button>
+        </EmptyRow>
+      ) : (
+        <EmptyRow
+          icon="calendar"
+          title={t("dashboard.schedule.none")}
+          body={canAdd ? t("dashboard.schedule.noneBody") : undefined}
+        />
+      )}
+      <HourLines hours={HOURS} />
+    </>
+  );
 }

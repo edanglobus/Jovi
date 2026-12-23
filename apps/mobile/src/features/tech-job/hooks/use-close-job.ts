@@ -3,6 +3,7 @@
 // ../close-form.ts, ../close-send.ts, ../close-outbox.ts and ../close-order.ts.
 // Specs: 2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline, 2026-12-21-0230-close-photo
 import { closeJob } from "@jovi/shared";
+import { haptic } from "@jovi/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
@@ -63,7 +64,10 @@ export function useCloseJob(businessId: string, jobId: string) {
       if (lost) onPhotoLost?.(lost);
       setOutcome(result);
       // Closed: the screens below drop the customer at once (8.6), then read again.
-      if (result.kind === "closed") await afterClose([{ businessId, jobId }], queryClient);
+      if (result.kind === "closed") {
+        haptic("success");
+        await afterClose([{ businessId, jobId }], queryClient);
+      }
       // Changed: it must read the job again.
       if (result.kind === "changed") {
         await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });

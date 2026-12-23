@@ -1,7 +1,8 @@
 // The Day grid's empty half hours, and one as New job gets it (B536).
 // Spec: agent-os/specs/2026-12-23-1932-calendar-empty-slot
-import { businessClock, businessTimeToUtc, type Calendar } from "@jovi/shared";
+import { addDays, businessClock, businessTimeToUtc, type Calendar } from "@jovi/shared";
 import type { NewJobSlot } from "../ui";
+import { gridHours } from "./calendar";
 
 export const SLOT_MINUTES = 30;
 
@@ -27,6 +28,14 @@ export function halfHoursAhead(
     )
     .map(({ startMinute, at }) => ({ startMinute, scheduledAt: at.toISOString() }));
 }
+
+/** The last day shown still has a half hour to book. */
+export const hasTimeAhead = (calendar: Calendar, now: Date): boolean =>
+  halfHoursAhead(
+    { from: addDays(calendar.from, calendar.days - 1), timeZone: calendar.timeZone },
+    gridHours(calendar),
+    now,
+  ).length > 0;
 
 /** Without the half hours a job touches, a canceled one too: its block is drawn there. */
 export const freeHalfHours = (halfHours: readonly HalfHour[], blocks: readonly Span[]) =>

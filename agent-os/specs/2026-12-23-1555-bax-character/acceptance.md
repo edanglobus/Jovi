@@ -21,10 +21,10 @@
 
 ## Closing a job (B543)
 
-- [ ] Given the amounts are right, when Close job succeeds, then the split shows at once, he jumps once and laughs
-- [ ] Given reduced motion is on, when the job closes, then a still Bax shows
-- [ ] Given closing fails, when the error shows, then he does not cheer
-- [ ] Given he is moving, when Next job is pressed, then it works right away
+- [x] Given the amounts are right, when Close job succeeds, then the split shows at once, he jumps once and laughs
+- [x] Given reduced motion is on, when the job closes, then a still Bax shows
+- [x] Given closing fails, when the error shows, then he does not cheer
+- [x] Given he is moving, when Next job is pressed, then it works right away
 
 ## Best month (B544)
 

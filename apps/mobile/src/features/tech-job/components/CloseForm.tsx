@@ -1,0 +1,134 @@
+// Close the job on one page (design/v4/ux-review/phone-close-job.png, B353), or why the customer
+// canceled (F4), in a sheet with its one button under it.
+import { type Cents, formatMoney } from "@jovi/shared";
+import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
+import { errorMessage, t } from "../../../i18n";
+import { useLockedSheetInsets } from "../../shell";
+import { amountCents, emailProblem } from "../close-form";
+import type { ClosePage } from "../hooks/use-close-page";
+import type { CloseMode } from "../routes";
+import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
+import { PaidCard } from "./PaidCard";
+import { PartsRow } from "./PartsRow";
+import { SplitCard } from "./SplitCard";
+
+export function CloseForm({
+  page,
+  mode,
+  onBack,
+}: {
+  page: ClosePage;
+  mode: CloseMode;
+  onBack: () => void;
+}) {
+  const insets = useLockedSheetInsets();
+  const isCanceled = mode === "canceled";
+  return (
+    <>
+      <SheetPage
+        title={t(isCanceled ? "close.canceledTitle" : "close.title")}
+        {...(page.number !== null && { subtitle: `#${page.number}` })}
+        action={{ label: t("close.cancel"), onPress: onBack, disabled: page.sending }}
+        footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
+        {...insets}
+      >
+        {isCanceled ? <Reason page={page} /> : <Done page={page} />}
+      </SheetPage>
+      <Dialog
+        visible={page.asksConfirm}
+        title={t("close.partsConfirmTitle")}
+        body={t("close.partsConfirmBody")}
+        main={{ label: t("close.partsConfirmYes"), onPress: () => page.onConfirm(true) }}
+        second={{ label: t("close.cancel"), onPress: () => page.onConfirm(false) }}
+        onClose={() => page.onConfirm(false)}
+      />
+    </>
+  );
+}
+
+function Done({ page }: { page: ClosePage }) {
+  const { form, setForm, sending, preview } = page;
+  const waits = photoWaitsNote(page);
+  return (
+    <>
+      <PaidCard form={form} disabled={sending} onChange={setForm} />
+      <GroupCard>
+        <PartsRow page={page} />
+        <PhotoRow page={page} />
+      </GroupCard>
+      {waits ? <FormNote>{waits}</FormNote> : null}
+      <SplitCard view={preview.view} onRetry={preview.retry} />
+      {/* N.3: for the receipt and review request (B133). */}
+      <Input
+        label={t("close.email.label")}
+        hint={t("close.email.hint")}
+        value={form.email}
+        onChangeText={(email) => setForm({ ...form, email })}
+        placeholder={t("close.email.placeholder")}
+        {...(emailProblem(form.email) && { error: t("newJob.problem.emailInvalid") })}
+        disabled={sending}
+        keyboardType="email-address"
+        textContentType="emailAddress"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={254}
+        ltr
+      />
+    </>
+  );
+}
+
+function Reason({ page }: { page: ClosePage }) {
+  return (
+    <Input
+      label={t("close.reason")}
+      value={page.reason}
+      onChangeText={page.setReason}
+      maxLength={300}
+      multiline
+      disabled={page.sending}
+      {...(page.reasonNeeded && { error: t("close.reasonNeeded") })}
+    />
+  );
+}
+
+function Footer({
+  page,
+  isCanceled,
+  onBack,
+}: {
+  page: ClosePage;
+  isCanceled: boolean;
+  onBack: () => void;
+}) {
+  const problem = problemOf(page);
+  const { amountText } = page.form;
+  const amount = formatMoney(amountCents(amountText) as Cents);
+  const label = amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  return (
+    <>
+      {problem ? (
+        <FormNote tone="error" align="center">
+          {problem}
+        </FormNote>
+      ) : null}
+      {page.outcome?.kind === "changed" ? (
+        <Button variant="secondary" onPress={onBack}>
+          {t("close.backToJob")}
+        </Button>
+      ) : (
+        <Button icon="check" loading={page.sending} disabled={!page.canSend} onPress={page.onClose}>
+          {isCanceled ? t("close.sendCanceled") : label}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function problemOf({ outcome, partWaits }: ClosePage): string | null {
+  if (partWaits) return t("close.partWaits");
+  if (outcome?.kind === "changed") return t("close.changed");
+  if (outcome?.kind === "offline") return t("close.offline");
+  return outcome?.kind === "failed" ? errorMessage(outcome.error) : null;
+}

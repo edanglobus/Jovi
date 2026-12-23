@@ -199,4 +199,13 @@ describe("the mascot's pictures", () => {
     }
     assert.ok(bytes < 240_000, `${bytes} bytes`);
   });
+
+  it("Given the moving mascot, when its pictures are read, then they stay under 370 KB", () => {
+    const door = join(mobile, "src/features/brand/MascotCheer.tsx");
+    const bytes = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)]
+      .map((m) => readFileSync(join(dirname(door), m[1])).length)
+      .reduce((sum, size) => sum + size, 0);
+
+    assert.ok(bytes > 0 && bytes < 370_000, `${bytes} bytes`);
+  });
 });

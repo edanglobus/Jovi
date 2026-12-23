@@ -313,7 +313,7 @@ describe("web Jobs v4 states", () => {
     expect(api.asked).toEqual([]);
   });
 
-  it('Given no match, then "No jobs match these filters" shows in the table\'s place, with Clear filters when a filter, search text or drill is on; with Last 7 days, Show older jobs stays under it', async () => {
+  it('Given no match, then "No jobs match these filters" shows under the column heads, with Clear filters when a filter, search text or drill is on; with Last 7 days, Show older jobs stays under it', async () => {
     api.table = () => page([], { allJobs: 128 });
     await open(<JobsPage />);
     const plain = { text: shown(), clear: button("Clear filters"), older: older() };
@@ -333,7 +333,7 @@ describe("web Jobs v4 states", () => {
     expect(withDate.text).toContain("No jobs match these filters");
     expect(withDate.clear).toBeDefined();
     expect(withDate.older).toBeDefined();
-    expect(host.querySelector("table")).toBeNull();
+    expect(host.querySelectorAll("thead th").length).toBeGreaterThan(4);
     expect(lastAsk()).toEqual({ ...PLAIN, to: TODAY_END });
   });
 });

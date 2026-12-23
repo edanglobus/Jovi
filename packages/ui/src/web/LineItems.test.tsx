@@ -51,4 +51,14 @@ describe("@jovi/ui/web LineItems", () => {
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
+
+  it("Given plain, then it draws no box of its own", () => {
+    const boxOf = (plain: boolean) =>
+      renderToStaticMarkup(
+        <LineItems label="Items" labels={LABELS} rows={[row]} totals={[]} plain={plain} />,
+      ).match(/<section[^>]*>/)?.[0];
+
+    expect(boxOf(false)).toMatch(/rounded-sheet.*bg-bg-surface/);
+    expect(boxOf(true)).not.toMatch(/rounded|border-solid|bg-/);
+  });
 });

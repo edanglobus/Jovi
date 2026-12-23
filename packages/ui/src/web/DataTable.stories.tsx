@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { DataTable } from "./DataTable";
 import { DataTableText, type DataTableTextProps } from "./DataTableText";
 import type { DataTableColumn, DataTableGroup, DataTableTotals } from "./data-table-types";
+import { EmptyRow } from "./EmptyRow";
 import { EmptyState } from "./EmptyState";
 import { Menu } from "./Menu";
 
@@ -249,16 +250,30 @@ export const Empty: StoryObj = {
         rows={[]}
         rowId={(job) => job.id}
         {...labels}
+        outline
         empty={
-          <EmptyState
-            icon="briefcase"
-            title="No jobs yet"
-            body="When a customer calls, add the job and send it to a tech. You can also bring in old jobs from Excel."
+          <EmptyRow
+            title="Your first job goes here"
+            body="When a customer calls, add the job and send it to a tech."
           >
-            <Button variant="secondary" icon="plus">
+            <Button variant="secondary" size="sm" icon="plus">
               New job
             </Button>
-            <Button variant="tertiary">How jobs work</Button>
+          </EmptyRow>
+        }
+      />
+      <DataTable
+        label="Jobs that match"
+        columns={COLUMNS}
+        rows={[]}
+        rowId={(job) => job.id}
+        {...labels}
+        empty={
+          <EmptyState
+            title="No jobs match these filters"
+            body="Try another search or clear your filters to see more jobs."
+          >
+            <Button variant="secondary">Clear filters</Button>
           </EmptyState>
         }
       />
