@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { TextLink } from "./TextLink";
 
 export type SheetPageProps = {
   title: string;
@@ -16,6 +17,10 @@ export type SheetPageProps = {
   titleEnd?: string | undefined;
   /** One line under the title. */
   subtitle?: string;
+  /** A sentence under the title, in the size of the content. */
+  lead?: string;
+  /** Blue words across from the title (Cancel, Done). */
+  action?: { label: string; onPress: () => void; disabled?: boolean };
   children: ReactNode;
   /** A calm line under the content. */
   note?: string;
@@ -32,6 +37,8 @@ export function SheetPage({
   title,
   titleEnd,
   subtitle,
+  lead,
+  action,
   children,
   note,
   footer,
@@ -45,21 +52,34 @@ export function SheetPage({
       keyboardShouldPersistTaps="handled"
       className="flex-1 bg-bg-surface"
       contentContainerStyle={{ paddingBottom: footer ? END : room }}
+      // A field stays over the keyboard; with a footer `OverKeyboard` does it, and both would lift twice.
+      automaticallyAdjustKeyboardInsets={!footer}
     >
       <View className="gap-4 px-4 pt-6">
         <View className="gap-0.5">
-          <View className="flex-row flex-wrap items-center justify-between gap-x-4">
-            <Text role="heading" className="font-sans text-heading-2 text-text-primary">
+          <View
+            className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
+          >
+            <Text
+              role="heading"
+              className={`font-sans text-heading-2 text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
+            >
               {title}
             </Text>
             {titleEnd ? (
               <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
+            ) : null}
+            {action ? (
+              <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
+                {action.label}
+              </TextLink>
             ) : null}
           </View>
           {subtitle ? (
             <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
           ) : null}
         </View>
+        {lead ? <Text className="font-sans text-body text-text-secondary">{lead}</Text> : null}
         {children}
         {note ? <Text className="font-sans text-body-small text-text-tertiary">{note}</Text> : null}
       </View>

@@ -1,15 +1,15 @@
-// The Me tab's "Invite a tech" row (B38), in its own card: only for someone the token lets
-// manage the team (display only; the API checks). It moves into Team & roles with that design.
+// The Me tab's Team row (B480), in its own card: only for someone the token lets manage the team
+// (display only; the API checks). It has the look of the other Me rows until Me moves to v4.
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSignedIn } from "../../auth";
-import { inviteTechEntry } from "../invite-tech";
+import { teamEntry } from "../team";
 
-export function InviteTechLink() {
+export function TeamLink() {
   const router = useRouter();
   const signedIn = useSignedIn();
-  const entry = signedIn ? inviteTechEntry(signedIn.businesses) : null;
+  const entry = signedIn ? teamEntry(signedIn.businesses) : null;
   if (!entry) return null;
   return (
     <View style={styles.card}>

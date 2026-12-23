@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { mount, press, readAloud, textElement } from "../../testing/phone";
 import { haptic } from "../haptic";
 import { Segmented } from "../index";
 
@@ -111,9 +111,11 @@ describe("@jovi/ui Segmented", () => {
     const view = mount(<Segmented field label="When" options={options} value="now" />);
 
     const inForm = view.host.textContent;
+    const isHidden = textElement(view.host, "When").closest('[aria-hidden="true"]') !== null;
     view.show(<Segmented label="When" options={options} value="now" />);
 
     expect(inForm?.startsWith("When")).toBe(true);
+    expect(isHidden).toBe(true);
     expect(view.host.textContent?.startsWith("When")).toBe(false);
     expect(view.one("radiogroup").getAttribute("aria-label")).toBe("When");
     view.done();

@@ -26,15 +26,15 @@
 
 ## Web and phone form
 
-- [ ] Given the form, when Email is picked, then the field asks for an email and the button is "Send email invite"; Text and WhatsApp ask for a phone
-- [ ] Given WhatsApp, when the button is pressed, then `wa.me` opens with the full number in digits and the message ready
-- [ ] Given Text, when the button is pressed, then the Messages app opens with the number and the message ready
-- [ ] Given WhatsApp or Messages can't open, when the button is pressed, then the ready screen still offers copy link and the other ways
-- [ ] Given `emailSent` is false, when the answer comes, then the screen says the email did not go out and offers another way
+- [x] Given the form, when Email is picked, then the field asks for an email and the button is "Send email invite"; Text and WhatsApp ask for a phone
+- [x] Given WhatsApp, when the button is pressed, then `wa.me` opens with the full number in digits and the message ready
+- [x] Given Text, when the button is pressed, then the Messages app opens with the number and the message ready
+- [x] Given WhatsApp or Messages can't open, when the button is pressed, then the ready screen still offers copy link and the other ways
+- [x] Given `emailSent` is false, when the answer comes, then the screen says the email did not go out and offers another way
 
 ## Team
 
-- [ ] Given an owner on the phone, when they open Me, then Team is there; a tech without `team.manage` has none
-- [ ] Given waiting invites, when Team shows, then each has its channel, days left or "link expired", and Send again on expired ones
-- [ ] Given a waiting invite, when Cancel invite is confirmed, then its link stops and it leaves the list
-- [ ] Given no techs and no invites, when Team shows, then it has one line and Invite a tech
+- [x] Given an owner on the phone, when they open Me, then Team is there; a tech without `team.manage` has none
+- [x] Given waiting invites, when Team shows, then each has its channel, days left or "link expired", and Send again on expired ones
+- [x] Given a waiting invite, when Cancel invite is confirmed, then its link stops and it leaves the list
+- [x] Given no techs and no invites, when Team shows, then it has one line and Invite a tech

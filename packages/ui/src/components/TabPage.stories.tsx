@@ -41,3 +41,24 @@ export const Full: StoryObj = {
     </View>
   ),
 };
+
+const noop = () => undefined;
+
+/** design/v4/invite-tech/phone-team.png */
+export const WithBack: StoryObj = {
+  render: () => (
+    <View style={FULL}>
+      <TabPage
+        title="Team"
+        subtitle="Bright Home Services · 3 techs"
+        topInset={59}
+        back={{ label: "Me", onPress: noop }}
+        end={<Button size="md">Invite</Button>}
+      >
+        <GroupCard>
+          <ListRow avatar="Dani Reyes" title="Dani Reyes" line="(512) 555-0142" amount="35%" />
+        </GroupCard>
+      </TabPage>
+    </View>
+  ),
+};

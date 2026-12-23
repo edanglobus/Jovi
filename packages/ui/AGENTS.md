@@ -26,49 +26,56 @@ from `@jovi/shared`.
 The web's names, variants and sizes, React Native's events. Native props pass through, `style` for
 layout only, no `className` (`src/native-props.ts`).
 
-| Name          | Props                                                                                                                                                |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                   |
-| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                        |
-| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                 |
-| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                              |
-| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                     |
-| `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; plays the `tick` haptic |
-| `Card`        | `View` props; radius 24, padding 20                                                                                                                  |
-| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                           |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                           |
-| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                      |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`, `picked?` (a radio with a check)           |
+| Name          | Props                                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                                                  |
+| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                                                       |
+| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                                                |
+| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                                                             |
+| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                    |
+| `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic |
+| `Card`        | `View` props; radius 24, padding 20                                                                                                                                                 |
+| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                                                          |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                          |
+| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                     |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check)                             |
 
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name            | Props                                                                                              |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| `WelcomePage`   | `logo`, `picture` (silent), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`          |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`         |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                               |
-| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                 |
-| `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
-| `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
-| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                       |
+| Name            | Props                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `WelcomePage`   | `logo`, `picture` (silent), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                          |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                         |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                               |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                 |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)              |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                       |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
 | Name      | Props                                                                                                                                        |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset` |
-| `TabPage` | `title`, `subtitle?`, `start?` (logo), `end?` (a button), `topInset`, `children`                                                             |
+| `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`               |
 
-`SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?`, `subtitle?`, `children`, `note?`, `footer?` (stays
-under what scrolls and over the keyboard, B379), `bottomInset`. The inside of a route that opens as a sheet; it scrolls
-by itself.
+`SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
+(blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
+scrolls and over the keyboard, B379), `bottomInset`. The inside of a route that opens as a sheet; it scrolls by itself.
 
 A form (B379, `phone-new-job.png`): `ChoiceChips` `label`, `choices`, `picked`, `onPick`, `error?`, `disabled?`, `more?`
 `{label, onMore}` (a last chip that brings the rest); `MoreRow` `open`, `onOpenChange`, `label`, `title`, `hideLabel`,
 `children` (the web's `DrawerMore`: a part under a link).
+
+Invites (B480, `design/v4/invite-tech/phone-*.png`): `NoteBox` (`title`, `children`: words to look at before a press) and
+`ShareChoices` (`label?`, `follow`, `custom`, `onPick`, `onStep`: two radio cards, − and + beside the radio, never in it:
+VoiceOver reads a radio as one thing).
+
+- Large text: `useWindowDimensions().fontScale` decides when a row folds (`ListRow`, `Segmented field`). On the web it is
+  always 1, so a story can't show it
 
 `TabBar` floats over the page: what scrolls under it ends with `tabBarRoom(bottomInset)` free. Its height is fixed, so its
 words grow only to 1.2.
