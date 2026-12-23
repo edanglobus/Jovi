@@ -945,6 +945,237 @@ export const listCallAgain = defineRoute({
   ],
 });
 
+// A tech's own month and week (B459): what they earned by day, week and job type in one business, for
+// the v4 My month and My week. Only the caller's own jobs, whatever they may see of others.
+// Spec: agent-os/specs/2026-12-23-0031-tech-pay-days
+
+const ownNumbersSchema = z.object({
+  /** The caller's tech share less the parts they paid, of done jobs. Can be below 0 (shared loss). */
+  earningsCents: z.int(),
+  jobsDone: z.int().min(0),
+  jobsCanceled: z.int().min(0),
+  /** Days with a done job, by closed_at in the business time zone. */
+  daysWorked: z.int().min(0),
+  /** earningsCents / jobsDone, half up; null with no job done. */
+  averageEarningsCents: z.int().nullable(),
+  /** earningsCents / daysWorked, half up; null with no day worked. */
+  earningsPerDayCents: z.int().nullable(),
+});
+
+/** One done job and how its pay adds up. No customer and no address. */
+export const ownJobPaySchema = z.object({
+  jobId: z.uuid(),
+  jobTypeName: z.string(),
+  closedAt: z.iso.datetime(),
+  /** What the customer paid, as last closed or corrected. */
+  amountCents: z.int(),
+  /** Every part line, whoever paid; it comes off before the split. */
+  partsCents: z.int().min(0),
+  /** The percent saved on this job. */
+  techPercent: z.int().min(0).max(100),
+  /** techPercent of (amountCents - partsCents), as the close or correction saved it. */
+  earningsCents: z.int(),
+});
+export type OwnJobPay = z.infer<typeof ownJobPaySchema>;
+
+/** Running total: everything earned up to and with that day. */
+const earningsLine = z.array(z.object({ day: dayOfMonth, earningsCents: z.int() }));
+
+export const ownMonthSchema = z.object({
+  /** IANA zone of the business; days and months follow it. */
+  timeZone: z.string(),
+  /** The month asked, or the business's current month. */
+  month: monthSchema,
+  /** The month is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today's day in a running month, else the month's last day. */
+  throughDay: dayOfMonth,
+  /** The caller's share now, for a job with no percent of its own: theirs, else the business default. */
+  techPercent: z.int().min(0).max(100),
+  numbers: ownNumbersSchema,
+  /**
+   * The same days of the month before, as getOwnerInsights. null: the caller had no done or
+   * canceled job in the whole month before.
+   */
+  before: z
+    .object({ month: earlierMonthSchema, throughDay: dayOfMonth, numbers: ownNumbersSchema })
+    .nullable(),
+  /** Earned so far plus the caller's booked jobs with a quoted price; null in a finished month. */
+  expected: z
+    .object({
+      /** Parts are not known yet, so they are not taken off. */
+      earningsCents: z.int(),
+      /** Booked jobs with a quoted price: the ones added. */
+      jobsAdded: z.int().min(0),
+      /** Booked jobs with no quoted price: not added. */
+      jobsWithoutPrice: z.int().min(0),
+    })
+    .nullable(),
+  earningsByDay: z.object({
+    /** Day 1 to throughDay. */
+    month: earningsLine,
+    /** throughDay to the last day, with booked jobs added; empty in a finished month. */
+    booked: earningsLine,
+    /** Every day of the month before; empty when `before` is null. */
+    before: earningsLine,
+  }),
+  days: z.object({
+    /** The day with the most earned (latest on a tie); null when it has under MIN_JOBS_TO_NAME jobs or earned 0 or less. */
+    bestDay: dayOfMonth.nullable(),
+    /** Day 1 to throughDay, each day once. jobsDone 0: no pay that day, not a day of $0 pay. */
+    rows: z.array(z.object({ day: dayOfMonth, earningsCents: z.int(), jobsDone: z.int().min(0) })),
+  }),
+  jobTypes: z.object({
+    /** null: no type with enough jobs paid more than 0. */
+    title: z
+      .discriminatedUnion("kind", [
+        /** "Smart lock installs pay you $77 a job". */
+        z.object({
+          kind: z.literal("pays_best"),
+          jobTypeId: z.uuid(),
+          averageEarningsCents: z.int().min(1),
+        }),
+        ...nothingToName,
+      ])
+      .nullable(),
+    /** Most per job first, then most earned, name, id. Versions of a renamed type are one row (B238). */
+    rows: z.array(
+      z.object({
+        jobTypeId: z.uuid(),
+        /** The same type has the same key in every business: Compare matches rows by it. */
+        key: z.string(),
+        name: z.string(),
+        jobsDone: z.int().min(1),
+        earningsCents: z.int(),
+        /** Half up. */
+        averageEarningsCents: z.int(),
+        /** Fewer than MIN_JOBS_TO_NAME jobs: "too few to compare". */
+        isTooFew: z.boolean(),
+      }),
+    ),
+  }),
+  /** The asked month and the 5 before, oldest first; a month before is always whole. */
+  months: z
+    .array(ownNumbersSchema.extend({ month: earlierMonthSchema }))
+    .length(BREAKDOWN_TREND_MONTHS),
+  /** The one with the most earned, by the same rule as bestDay. */
+  bestMonth: earlierMonthSchema.nullable(),
+  /**
+   * Set while the caller has done fewer than MIN_JOBS_FOR_CHARTS jobs in this business, ever: the
+   * page shows these and no charts.
+   */
+  firstJobs: z
+    .object({
+      jobsToGo: z.int().min(1).max(MIN_JOBS_FOR_CHARTS),
+      /** Last closed first. */
+      jobs: z.array(ownJobPaySchema).max(MIN_JOBS_FOR_CHARTS - 1),
+    })
+    .nullable(),
+});
+export type OwnMonth = z.infer<typeof ownMonthSchema>;
+
+const ownPayQuery = z.object({
+  businessId: z.uuid(),
+  techId: z.uuid().optional().describe("Only the caller's own id; any other is 404"),
+});
+
+const ownPayErrors = [
+  {
+    status: 403,
+    code: "permission_denied",
+    when: "The caller may not see their own money (dispatcher: no balance.view_own), checked live",
+  },
+  {
+    status: 404,
+    code: "not_found",
+    when: "The caller is not in the business, or techId is another person's",
+  },
+] as const;
+
+export const getOwnMonth = defineRoute({
+  id: "getOwnMonth",
+  method: "get",
+  path: "/v1/insights/own-month",
+  tag: "analytics",
+  summary:
+    "My month of a tech in one business: what they earned by day and job type, against the same days of the month before, with what booked jobs should add. Only the caller's own jobs",
+  access: "balance.view_own",
+  query: ownPayQuery.extend({ month: monthSchema.optional() }),
+  response: { status: 200, schema: ownMonthSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId, month or techId is wrong, or month is after the business's current month (path month)",
+    },
+    ...ownPayErrors,
+  ],
+});
+
+/** A calendar day. Years 0000 and 0001 are refused, as in monthSchema. */
+const daySchema = z.iso.date().refine((day) => day >= "0002", "year 0002 or later");
+
+export const ownWeekSchema = z.object({
+  /** IANA zone of the business; days follow it. */
+  timeZone: z.string(),
+  /** Monday and Sunday of the week that holds the asked day. */
+  from: z.iso.date(),
+  to: z.iso.date(),
+  /** The week is still running: numbers go up to today. */
+  isRunning: z.boolean(),
+  /** Last day the numbers count: today in a running week, else `to`. */
+  through: z.iso.date(),
+  /** Sum of the days. */
+  earningsCents: z.int(),
+  jobsDone: z.int().min(0),
+  /** The same days of the week before; null when the caller did no job in that whole week. */
+  before: z
+    .object({
+      from: z.iso.date(),
+      through: z.iso.date(),
+      earningsCents: z.int(),
+      jobsDone: z.int().min(0),
+    })
+    .nullable(),
+  /** The day with the most earned, by the same rule as in getOwnMonth. */
+  bestDay: z.iso.date().nullable(),
+  /** Monday to Sunday, always 7; a day with no done job, or after `through`, has no jobs. */
+  days: z
+    .array(
+      z.object({
+        day: z.iso.date(),
+        /** Sum of its jobs. */
+        earningsCents: z.int(),
+        /** Last closed first. */
+        jobs: z.array(ownJobPaySchema),
+      }),
+    )
+    .length(WEEKDAYS),
+});
+export type OwnWeek = z.infer<typeof ownWeekSchema>;
+
+export const getOwnWeek = defineRoute({
+  id: "getOwnWeek",
+  method: "get",
+  path: "/v1/insights/own-week",
+  tag: "analytics",
+  summary:
+    "My week of a tech in one business, Monday to Sunday: each day's done jobs and how each one's pay adds up, against the same days of the week before. Only the caller's own jobs",
+  access: "balance.view_own",
+  query: ownPayQuery.extend({
+    day: daySchema.optional().describe("Any day of the week, business time zone; default today"),
+  }),
+  response: { status: 200, schema: ownWeekSchema },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId, day or techId is wrong, or the week starts after the business's today (path day)",
+    },
+    ...ownPayErrors,
+  ],
+});
+
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 

@@ -1,10 +1,12 @@
-# Tasks: {Feature name}
+# Tasks: a tech's own pay by day and week (B459)
 
-Status: draft | approved | in progress | done
-Spec approved by: {person} on {date}
+Status: approved
+Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2030-insights-v4`, slice derived by autopilot)
 
-- [ ] 1. Save spec documentation
-- [ ] 2. Write failing tests for {area} (red)
-- [ ] 3. Make them pass (green), refactor
-- [ ] 4. ...
-- [ ] N. `pnpm verify` green, retro done, PR opened
+- [x] 1. Spec; contract `getOwnMonth` and `getOwnWeek` defined and exported, not in `analyticsRoutes` yet
+- [ ] 2. Red: routes in `analyticsRoutes`, `pnpm contract`; contract test; `supabase/tests/tech_pay_days.sql`; `business_isolation.sql` lines; `domain/` tests; `own-pay.routes.test.ts`
+- [ ] 3. Migration `20261223205000_tech_pay_days.sql`: the door and the four functions
+- [ ] 4. `domain/own-pay.ts`; `overTime` and `bestMonth` take the money to add up
+- [ ] 5. Ports, use cases, repo, routes, wired in `index.ts` and `app.ts`
+- [ ] 6. The new door in `agent-os/product/architecture.md`, "Earnings" in the glossary
+- [ ] 7. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
