@@ -26,6 +26,8 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// The job, customer and tech panels (B469): moved down from jobs.
+export { ContactLinks, contactLinks } from "./ContactLinks";
 // Correction pieces the job and questions drawers share (B241): moved down from jobs.
 export {
   changeText,
@@ -121,6 +123,8 @@ export { type Column, Table, TableRow, type TableRowState } from "./Table";
 export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { msToNextMinute, useNow } from "./use-now";
+// Customers and Team (B469): back to the row after a job in the same panel.
+export { useReturnFocus } from "./use-return-focus";
 // The correction preview's debounce, moved down from jobs (B241).
 export { useSettled } from "./use-settled";
 export { useVisible } from "./use-visible";

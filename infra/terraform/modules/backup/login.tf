@@ -22,3 +22,28 @@ resource "google_secret_manager_secret_version" "login_password" {
   secret_data_wo         = ephemeral.random_password.login.result
   secret_data_wo_version = var.login_password_version
 }
+
+# The file backup's own key for Storage, which can only read (B419). Same way: never in Terraform
+# state. The job backup-login gives its hash to the database. Whoever has it can download files.
+# Spec: agent-os/specs/2026-12-23-0006-backup-files-read-only
+
+ephemeral "random_password" "storage_key" {
+  length  = 48
+  special = false
+}
+
+resource "google_secret_manager_secret" "storage_key" {
+  project   = var.project_id
+  secret_id = "backup-storage-key"
+  labels    = var.labels
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "storage_key" {
+  secret                 = google_secret_manager_secret.storage_key.id
+  secret_data_wo         = ephemeral.random_password.storage_key.result
+  secret_data_wo_version = var.storage_key_version
+}

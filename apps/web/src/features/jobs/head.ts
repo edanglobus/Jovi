@@ -1,7 +1,5 @@
-// The head of the job panel in words (B374): who it is, the line under it, and the links to call,
-// text and find them. Spec: agent-os/specs/2026-12-23-0011-web-side-panel-job
-import { callUrl, isJobOpen, type JobDetail, type JobListItem } from "@jovi/shared";
-import type { IconName } from "@jovi/ui/web";
+// The head of the job panel in words (B374): who it is, and the line under it. Spec: agent-os/specs/2026-12-23-0011-web-side-panel-job
+import { isJobOpen, type JobDetail, type JobListItem } from "@jovi/shared";
 import { t } from "../../i18n";
 import { dayTime, jobTechName } from "./jobs";
 
@@ -47,30 +45,4 @@ export function panelFacts(
   ]
     .filter((part) => part !== null)
     .join(" · ");
-}
-
-export type PanelLink = { label: string; href: string; icon: IconName; newTab?: boolean };
-
-/** Call, Text and Map, each only when the customer has what it needs. */
-export function panelLinks(customer: JobDetail["customer"]): PanelLink[] {
-  if (!customer) return [];
-  const { phone, address } = customer;
-  return [
-    ...(phone
-      ? ([
-          { label: t("jobs.panel.call"), href: callUrl(phone), icon: "phone" },
-          { label: t("jobs.panel.text"), href: `sms:${phone}`, icon: "message" },
-        ] as const)
-      : []),
-    ...(address
-      ? ([
-          {
-            label: t("jobs.panel.map"),
-            href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`,
-            icon: "map",
-            newTab: true,
-          },
-        ] as const)
-      : []),
-  ];
 }

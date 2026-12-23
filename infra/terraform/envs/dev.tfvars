@@ -47,8 +47,11 @@ backup = {
   # Test data only: the daily backup is enough.
   database_schedule = ""
   # The tag is the hash of the image's source files: node scripts/backup/image.mjs --write
-  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-39de56c6fa3b9e3b"
+  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-8f91423ad979add5"
   code_repository = "https://github.com/edanglobus/Jovi.git"
   # false: the jobs log in as the owner. true only after backup-login passed here (infra/README.md).
   read_only_login = false
+  # false: backup-files reads with the Supabase secret key, which can also change and delete. true only
+  # after backup-login passed here (infra/README.md).
+  read_only_storage = false
 }

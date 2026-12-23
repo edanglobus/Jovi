@@ -41,7 +41,10 @@ vi.mock("../../../api", () => ({
   }),
 }));
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, readonly string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => null,
+}));
 
 const member = (parts: Partial<TeamMember>): TeamMember => ({
   userId: "0193b6a0-7c00-7000-8000-0000000000c1",

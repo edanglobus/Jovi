@@ -2,17 +2,19 @@
 // asked again on each change; the business day, read once for the time zone; and the open
 // customer's jobs, a page at a time. B255: `?customer=<id>` (the job drawer's Open) opens that
 // customer's drawer, from the shown page or from getCustomer; closing drops it from the URL.
+// B469: a job of theirs opens in the same panel (`openJobId`, never in the URL).
 import {
   type CustomerSearch,
   type CustomerSearchPage,
   codeOf,
   type JobSearchPage,
 } from "@jovi/shared";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { useBusinesses } from "../../auth";
-import { useBusinessDay, useDebouncedSearch, useOnline } from "../../ui";
+import { useJobPanel } from "../../jobs";
+import { useBusinessDay, useDebouncedSearch, useOnline, useReturnFocus } from "../../ui";
 import { readCustomer, readCustomerJobs, readCustomers } from "../api";
 import {
   type CustomersPageState,
@@ -21,14 +23,17 @@ import {
   customersState,
   type DrawerCustomer,
   jobsBody,
+  lostAccess,
   searchBody,
 } from "../customers";
 
 /** What the drawer shows for the open customer's jobs. */
 export type CustomerJobsView = {
   pages: JobSearchPage[];
-  /** "more_failed": the shown pages stay, the next page failed. */
-  state: "loading" | "error" | "ready" | "more_failed";
+  /** When they were last read. */
+  readAt: number;
+  /** The shown pages stay in "more_failed" (the next page failed) and "stale" (reading them again did). */
+  state: "loading" | "error" | "ready" | "more_failed" | "stale";
   hasMore: boolean;
   onMore: () => void;
   onRetry: () => void;
@@ -36,7 +41,8 @@ export type CustomerJobsView = {
 
 function useCustomerJobs(businessId: string | null, customerId: string | null): CustomerJobsView {
   const query = useInfiniteQuery({
-    queryKey: ["customers", "jobs", businessId, customerId],
+    // Under ["jobs"]: every job action reads it again.
+    queryKey: ["jobs", "of-customer", businessId, customerId],
     queryFn: ({ pageParam }) =>
       readCustomerJobs(
         jobsBody({
@@ -51,17 +57,18 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
     // Addresses and amounts leave memory with the drawer.
     gcTime: 0,
   });
-  const pages = query.data?.pages ?? [];
+  // Gone, or no longer theirs: what was read before must not stay on screen.
+  const refused = query.isError && lostAccess(codeOf(query.error));
+  const pages = refused ? [] : (query.data?.pages ?? []);
+  const state = (): CustomerJobsView["state"] => {
+    if (pages.length === 0) return query.isError ? "error" : "loading";
+    if (query.isFetchingNextPage || !query.isError) return "ready";
+    return query.isFetchNextPageError ? "more_failed" : "stale";
+  };
   return {
     pages,
-    state:
-      pages.length === 0
-        ? query.isError
-          ? "error"
-          : "loading"
-        : query.isFetchNextPageError && !query.isFetchingNextPage
-          ? "more_failed"
-          : "ready",
+    readAt: query.dataUpdatedAt,
+    state: state(),
     hasMore: query.hasNextPage,
     onMore: () => {
       if (!query.isFetchingNextPage) void query.fetchNextPage();
@@ -72,23 +79,29 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
   };
 }
 
-/** The open customer's id, first from `?customer=<id>`; closing drops it from the URL (B255). */
+/** The open customer's id, first from `?customer=<id>`; closing drops it from the URL (B255). Another
+ * customer, or none, closes the open job too. */
 function useUrlCustomer() {
   const urlCustomer =
     customersSearch(useSearch({ strict: false }) as Record<string, unknown>).customer ?? null;
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string | null>(urlCustomer);
+  const [openJobId, setOpenJobId] = useState<string | null>(null);
+  const select = useCallback((id: string | null) => {
+    setSelectedId(id);
+    setOpenJobId(null);
+  }, []);
   // A new `customer` in the URL opens that customer, set during render like the business reset.
   const [shownUrl, setShownUrl] = useState(urlCustomer);
   if (shownUrl !== urlCustomer) {
     setShownUrl(urlCustomer);
-    if (urlCustomer !== null) setSelectedId(urlCustomer);
+    if (urlCustomer !== null) select(urlCustomer);
   }
   const closeCustomer = () => {
-    setSelectedId(null);
+    select(null);
     if (urlCustomer !== null) void navigate({ to: "/customers", search: {}, replace: true });
   };
-  return { selectedId, setSelectedId, closeCustomer };
+  return { selectedId, select, closeCustomer, openJobId, setOpenJobId };
 }
 
 /** The open customer: the shown page's row, else getCustomer's answer; `gone` after a 404. */
@@ -106,26 +119,32 @@ function useOpenCustomer(
     retry: false,
     gcTime: 0,
   });
-  if (onPage) return { open: onPage, gone: false };
-  return {
-    open: single.data?.id === selectedId ? single.data : undefined,
-    gone: single.isError && codeOf(single.error) === "not_found",
-  };
+  const code = single.isError ? codeOf(single.error) : null;
+  const refused = !onPage && lostAccess(code);
+  const read = onPage ?? (single.data?.id === selectedId ? single.data : undefined);
+  // A new job can move them to another page: they stay open while they are asked for on their own.
+  const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);
+  const open = refused ? undefined : (read ?? (held?.id === selectedId ? held : undefined));
+  if (open !== held) setHeld(open);
+  return { open, gone: !onPage && code === "not_found" };
 }
 
 export function useCustomers() {
-  const businessId = customersBusiness(useBusinesses());
+  const queryClient = useQueryClient();
+  const businesses = useBusinesses();
+  const businessId = customersBusiness(businesses);
   const online = useOnline();
   const day = useBusinessDay(businessId);
   const { timeZone } = day;
   const [search, setSearch] = useState("");
   // The cursor of each page asked so far; page one has none. A new search goes back to page one.
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
-  const { selectedId, setSelectedId, closeCustomer } = useUrlCustomer();
+  const { selectedId, select, closeCustomer, openJobId, setOpenJobId } = useUrlCustomer();
+  const focus = useReturnFocus(selectedId);
   const toPageOne = useCallback(() => {
     setCursors([undefined]);
-    setSelectedId(null);
-  }, [setSelectedId]);
+    select(null);
+  }, [select]);
   const { asked: q, setAsked } = useDebouncedSearch(search, toPageOne);
   // A new business starts clean, set during render so no list asks B with A's cursor.
   const [shownBusiness, setShownBusiness] = useState(businessId);
@@ -169,6 +188,20 @@ export function useCustomers() {
           day.zone,
         );
 
+  // The person is gone or no longer theirs to see: so is their job.
+  if (openJobId !== null && (state === "error" || open === undefined)) setOpenJobId(null);
+  const job = useJobPanel({
+    businessId,
+    selectedId: openJobId,
+    listed: jobs.pages.flatMap((page) => page.items).find((one) => one.id === openJobId),
+    listedAt: jobs.readAt,
+    timeZone,
+  });
+  /** The job may have changed what they spent and their last job. */
+  const readAgain = () => {
+    if (openJobId !== null) void queryClient.invalidateQueries({ queryKey: ["customers"] });
+  };
+
   return {
     page: query.data,
     state,
@@ -181,16 +214,33 @@ export function useCustomers() {
     gone,
     jobs,
     onSearch: setSearch,
-    onSelect: setSelectedId,
-    onCloseCustomer: closeCustomer,
+    canAddJob: businessId !== null && (businesses[businessId]?.includes("job.create") ?? false),
+    job,
+    openJobId,
+    returnTo: focus.returnTo,
+    onSelect: (id: string) => {
+      readAgain();
+      focus.remember(id);
+      select(id);
+    },
+    onCloseCustomer: () => {
+      readAgain();
+      focus.closing();
+      closeCustomer();
+    },
+    onOpenJob: setOpenJobId,
+    onLeaveJob: () => {
+      readAgain();
+      setOpenJobId(null);
+    },
     onBack: () => {
-      setSelectedId(null);
+      select(null);
       setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all));
     },
     onAhead: () => {
       const nextCursor = query.data?.nextCursor;
       if (!nextCursor) return;
-      setSelectedId(null);
+      select(null);
       setCursors((all) => [...all, nextCursor]);
     },
     onRetry: () => {

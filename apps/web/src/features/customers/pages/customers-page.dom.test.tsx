@@ -4,8 +4,8 @@
 // The business time zone comes from getCalendar (America/Chicago, UTC-6 in December).
 // Assumed markup: the search box is an <input> with placeholder "Search name, phone or street";
 // paging arrows have aria-label "Previous page" / "Next page" and `disabled` when off; body rows
-// are focusable `<tr>` with `aria-selected`; the customer drawer is the shared Drawer
-// (role="dialog", title in <h2>, × with aria-label "Close"); loading is the shared LoadingState
+// are focusable `<tr>` with `aria-selected`; the customer drawer is the shared panel of @jovi/ui/web (B469:
+// role="region" beside the page, "dialog" over it; title in <h2>, × with aria-label "Close"); loading is the shared LoadingState
 // (`data-skeleton` blocks); "Show more jobs" and "Try again" are buttons.
 import {
   type CustomerListItem,
@@ -87,7 +87,10 @@ vi.mock("../../../api", () => ({
   }),
 }));
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => null,
+}));
 
 const BOTH = ["customer.view", "job.view_all"];
 
@@ -159,8 +162,9 @@ const fortyCustomers = () => {
 let host: HTMLElement;
 let root: Root;
 
+/** Over 50 ms: a closed panel leaves the page two frames later. */
 const settle = async () => {
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 12; i += 1) {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5);
     });
@@ -216,7 +220,8 @@ const named = (scope: ParentNode, name: string) =>
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
 const button = (name: string) => named(document, name);
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const dialog = () =>
+  document.querySelector<HTMLElement>('[role="dialog"], [role="region"][aria-labelledby]');
 const inDialog = (name: string) => {
   const panel = dialog();
   return panel ? named(panel, name) : undefined;
@@ -403,7 +408,7 @@ describe("customers page paging", () => {
 });
 
 describe("customers page customer drawer", () => {
-  it('Given a row is clicked or Enter is pressed on it, when the drawer opens, then its title is the customer\'s name and its line reads "(718) 555-0199 · 88 Bay Ridge Pkwy"; the row is selected', async () => {
+  it("Given a row is clicked or Enter is pressed on it, when the drawer opens, then its title is the customer's name, the phone is in the head and the address in Details; the row is selected", async () => {
     api.search = () => listOf([customer(), customer({ name: "Ana Ruiz", phone: "+17185550100" })]);
     await open();
 
@@ -418,7 +423,8 @@ describe("customers page customer drawer", () => {
     await settle();
 
     expect(title).toBe("Tom Becker");
-    expect(text).toContain("(718) 555-0199 · 88 Bay Ridge Pkwy");
+    expect(text).toMatch(/Tom Becker ?\(718\) 555-0199/);
+    expect(text).toMatch(/Details.*Address ?88 Bay Ridge Pkwy/);
     expect(selected).toBe("true");
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Ana Ruiz");
     expect(rowOf("Ana Ruiz")?.getAttribute("aria-selected")).toBe("true");
@@ -437,16 +443,15 @@ describe("customers page customer drawer", () => {
     expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: tom.id });
   });
 
-  it('Given `searchJobs` totals of 3 jobs and 136650 cents, when the drawer shows, then the card reads "Total spent", "$1,366.50" and "3 jobs"', async () => {
+  it('Given `searchJobs` totals of 3 jobs and 136650 cents, when the drawer shows, then it reads "Spent with you" "$1,366.50" and "Jobs" "3"', async () => {
     api.jobs = () => jobsOf([job(), job(), job()], { jobs: 3, amountCents: 136_650 }, null);
     await open();
 
     await press(rowOf("Tom Becker"));
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toContain("Total spent");
-    expect(text).toContain("$1,366.50");
-    expect(text).toContain("3 jobs");
+    expect(text).toMatch(/Spent with you ?\$1,366\.50/);
+    expect(text).toMatch(/Jobs ?3/);
   });
 
   it("Given `searchJobs` totals for another business listed first, when the drawer shows, then the card reads the page business's totals (ADR 0010)", async () => {
@@ -466,12 +471,12 @@ describe("customers page customer drawer", () => {
     await press(rowOf("Tom Becker"));
 
     const text = words(dialog() as HTMLElement);
-    expect(text).toContain("$50.00");
-    expect(text).toContain("1 job");
+    expect(text).toMatch(/Spent with you ?\$50\.00/);
+    expect(text).toMatch(/Jobs ?1/);
     expect(text).not.toContain("$999.00");
   });
 
-  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani · $971.50" with the Done pill, and the open job\'s job type, "Dec 18 · No technician" with its status pill', async () => {
+  it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani" with "$971.50" and Done, and the open job\'s job type, "Dec 18 · No technician" with its status and no amount', async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -501,15 +506,19 @@ describe("customers page customer drawer", () => {
     for (const part of [
       "Rekey",
       "Dec 18 · No technician",
-      "New",
+      "Needs a tech",
       "Water heater repair",
-      "Dec 17 · Dani · $971.50",
+      "Dec 17 · Dani",
+      "$971.50",
       "Done",
     ]) {
       expect(text).toContain(part);
     }
     expect(text.indexOf("Rekey")).toBeLessThan(text.indexOf("Water heater repair"));
-    expect(text).not.toContain("Dec 18 · No technician ·");
+    const openJob = [...(dialog()?.querySelectorAll("li") ?? [])].find((row) =>
+      words(row).includes("No technician"),
+    );
+    expect(words(openJob as Element)).not.toContain("$");
   });
 
   it('Given the jobs answer has a `nextCursor`, when the owner presses "Show more jobs", then the next page is added under the first; with no `nextCursor` the button is not shown', async () => {
@@ -541,7 +550,7 @@ describe("customers page customer drawer", () => {
     api.jobs = () => new Promise(() => undefined);
     await open();
     await press(rowOf("Tom Becker"));
-    const loadingInDrawer = loading(dialog() as HTMLElement);
+    const loadingInDrawer = words(dialog() as HTMLElement).includes("Loading jobs…");
     act(() => root.unmount());
     root = createRoot(host);
 
@@ -739,14 +748,11 @@ function jobNumber(n: number) {
   return `#${n}`;
 }
 
-/** Each job row's title in the open drawer: the first line of each list item. */
-const drawerJobTitles = () =>
-  [...(dialog()?.querySelectorAll("li") ?? [])].map((row) =>
-    words(row.querySelector("span") ?? row),
-  );
+/** The words of each job row in the open panel. */
+const drawerJobs = () => [...(dialog()?.querySelectorAll("li") ?? [])].map(words);
 
 describe("customers page job number", () => {
-  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row title is "${jobNumber(1851)} · Water heater repair"`, async () => {
+  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row is "Water heater repair" over "${jobNumber(1851)} · Dec 17 · Dani"`, async () => {
     api.jobs = () =>
       jobsOf(
         [
@@ -768,7 +774,9 @@ describe("customers page job number", () => {
 
     await press(rowOf("Tom Becker"));
 
-    expect(drawerJobTitles()).toEqual([`${jobNumber(1851)} · Water heater repair`]);
+    expect(drawerJobs()).toHaveLength(1);
+    expect(drawerJobs()[0]?.startsWith("Water heater repair")).toBe(true);
+    expect(drawerJobs()[0]).toContain(`${jobNumber(1851)} · Dec 17 · Dani`);
   });
 });
 
@@ -810,7 +818,8 @@ describe("customers page customer from the URL (B255)", () => {
 
     expect(api.customerAsked).toEqual([{ customerId: MARIA, businessId: A }]);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Maria Lopez");
-    expect(words(dialog() as HTMLElement)).toContain("(718) 555-0111 · 12 Shore Rd");
+    expect(words(dialog() as HTMLElement)).toContain("(718) 555-0111");
+    expect(words(dialog() as HTMLElement)).toContain("12 Shore Rd");
     expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: MARIA });
   });
 

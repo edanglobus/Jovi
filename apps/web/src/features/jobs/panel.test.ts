@@ -2,11 +2,12 @@
 // in node: head, footer, who can take it, money and history. The page tests show them together.
 import type { CorrectionPreview, FreeTech, JobDetail, JobListItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { contactLinks } from "../ui";
 import { freeToSend, panelTechs } from "./assign";
 import { doneMoney } from "./correction";
 import { historyLines } from "./detail";
 import { panelFooter } from "./footer";
-import { panelFacts, panelLinks, panelTitle } from "./head";
+import { panelFacts, panelTitle } from "./head";
 import { givenBackText, sendOutcome } from "./offers";
 
 const CHICAGO = "America/Chicago";
@@ -83,9 +84,7 @@ describe("panel head", () => {
 
   it("Given a customer with no phone or no address, then only the links that work are there", () => {
     const links = (parts: object) =>
-      panelLinks({ phone: "", address: "", ...parts } as NonNullable<JobDetail["customer"]>).map(
-        ({ label, href }) => [label, href],
-      );
+      contactLinks({ phone: "", address: "", ...parts }).map(({ label, href }) => [label, href]);
 
     expect(links({ phone: "+13475550190" })).toEqual([
       ["Call", "tel:+13475550190"],
@@ -94,7 +93,7 @@ describe("panel head", () => {
     expect(links({ address: "1 Main St & 2nd" })).toEqual([
       ["Map", "https://www.google.com/maps/search/?api=1&query=1%20Main%20St%20%26%202nd"],
     ]);
-    expect(panelLinks(null)).toEqual([]);
+    expect(links({})).toEqual([]);
   });
 });
 

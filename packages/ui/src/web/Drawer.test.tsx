@@ -7,7 +7,7 @@
 import { act, type ComponentProps, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Button, DRAWER_ROOM, Drawer } from "./index";
+import { Button, DRAWER_ROOM, Drawer, DrawerOpenRow, DrawerStats } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -309,5 +309,54 @@ describe("@jovi/ui/web Drawer: the shared panel (B374)", () => {
 
     expect(form?.getAttribute("aria-label")).toBe("Form");
     expect(closed).toBe(opener);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0040-web-customer-tech-panel (B469, Shared pieces). Assumed props:
+// `DrawerStats` takes `items` of `label`, `value` and `positive`; `DrawerOpenRow` takes `title`, `line`,
+// `amount`, `badge` (words and tone) and `onOpen`.
+describe("@jovi/ui/web Drawer: numbers and job rows (B469)", () => {
+  it("Given numbers, then each label is over its value, and only the positive one is green", () => {
+    const view = mount(
+      <DrawerStats
+        items={[
+          { label: "Spent with you", value: "$680.00", positive: true },
+          { label: "Jobs", value: "4" },
+        ]}
+      />,
+    );
+
+    const green = [...document.querySelectorAll('[class*="text-money-positive"]')].map(words);
+
+    expect(words(document.body)).toMatch(/Spent with you ?\$680\.00 ?Jobs ?4/);
+    expect(green).toEqual(["$680.00"]);
+    view.done();
+  });
+
+  it("Given a row, then the whole row is one button in a list item with its title, line, amount and status; no amount, then none shows", () => {
+    const onOpen = vi.fn();
+    const badge = { words: "Done", tone: "success" } as const;
+    const view = mount(
+      <ul>
+        <DrawerOpenRow
+          title="Lockout"
+          line="Dec 17"
+          amount="$185.00"
+          badge={badge}
+          onOpen={onOpen}
+        />
+        <DrawerOpenRow title="Rekey" line="Dec 18" badge={badge} onOpen={vi.fn()} />
+      </ul>,
+    );
+    const buttons = [...document.querySelectorAll<HTMLElement>("li button")];
+
+    act(() => buttons[0]?.click());
+
+    expect(buttons.map(words)).toEqual([
+      expect.stringMatching(/^Lockout ?Dec 17 ?\$185\.00 ?Done$/),
+      expect.stringMatching(/^Rekey ?Dec 18 ?Done$/),
+    ]);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    view.done();
   });
 });
