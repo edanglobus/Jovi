@@ -103,7 +103,7 @@ select throws_ok(
 select set_eq(
   'select key from identity.permissions',
   array[
-    'job.create', 'job.assign', 'job.view_all', 'job.accept', 'job.update_status', 'job.close',
+    'job.create', 'job.add_own', 'job.assign', 'job.view_all', 'job.accept', 'job.update_status', 'job.close',
     'job.change_amount_after_close', 'job.cancel', 'customer.view', 'customer.erase', 'balance.view_all',
     'balance.view_own', 'settlement.manage', 'analytics.view_all', 'export.run', 'import.run', 'team.manage',
     'team.erase', 'business.manage'

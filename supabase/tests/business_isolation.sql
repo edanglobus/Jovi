@@ -1012,6 +1012,7 @@ select set_eq(
   $$select key from identity.permissions$$,
   $$select key from (values
       ('Create and assign jobs', 'job.create'), ('Create and assign jobs', 'job.assign'),
+      ('Create and assign jobs', 'job.add_own'),
       ('See jobs', 'job.view_all'),
       ('Accept, statuses, close', 'job.accept'), ('Accept, statuses, close', 'job.update_status'),
       ('Accept, statuses, close', 'job.close'),
