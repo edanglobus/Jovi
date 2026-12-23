@@ -88,10 +88,13 @@ describe("@jovi/ui/web PageHeader", () => {
 
   it("Given a dialog gives the focus to `pageHeading`, then the `<h1>` takes it and is no tab stop", () => {
     const host = mount(<PageHeader title="Team" />);
+    document.body.append(host);
 
     pageHeading()?.focus();
+    const focused = document.activeElement;
+    host.remove();
 
-    expect(document.activeElement).toBe(host.querySelector("h1"));
+    expect(focused).toBe(host.querySelector("h1"));
     expect(host.querySelector("h1")?.tabIndex).toBe(-1);
   });
 });
