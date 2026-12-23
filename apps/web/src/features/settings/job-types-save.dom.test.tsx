@@ -419,6 +419,19 @@ describe("Job types, stop offering", () => {
     expect(document.activeElement).toBe(addButton());
   });
 
+  it("Given another row was open before, when Stop offering is done, then the focus is on Add job type, not on that row", async () => {
+    await show();
+    await press(openButton("Drain cleaning"));
+    await cancel();
+    await press(openButton(HEATER));
+    await press(named(panel(), STOP));
+
+    await press(stop());
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(addButton());
+  });
+
   it("Given it fails, then the dialog stays and says so", async () => {
     world.failing.archiveJobType = failed("database_busy", 503);
     await ask();

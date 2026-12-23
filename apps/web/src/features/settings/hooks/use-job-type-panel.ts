@@ -30,6 +30,8 @@ type Panel = {
   failure: TextKey | null;
   /** Save can't help any more. */
   isOver: boolean;
+  /** Its row is gone, so the focus can't go back there. */
+  isStopped: boolean;
 };
 
 const panelOf = (saved: Saved, startsAtPrice = false): Panel => ({
@@ -42,17 +44,12 @@ const panelOf = (saved: Saved, startsAtPrice = false): Panel => ({
   refused: {},
   failure: null,
   isOver: false,
+  isStopped: false,
 });
 
 type StopCheck = { failure: TextKey | null };
 
-export function useJobTypePanel(
-  businessId: string,
-  seesShare: boolean,
-  reads: JobTypesReads,
-  /** The row that had the focus is gone. */
-  onStopped: () => void,
-) {
+export function useJobTypePanel(businessId: string, seesShare: boolean, reads: JobTypesReads) {
   // Kept after closing: the panel slides out with its words.
   const [panel, setPanel] = useState<Panel | null>(null);
   const [isOpen, setOpen] = useState(false);
@@ -134,9 +131,9 @@ export function useJobTypePanel(
       if (end !== "stopped" && end !== "changed") return setStopCheck({ failure: end });
       setStopCheck(null);
       if (end === "changed") return update({ failure: "settings.jobTypes.changed" });
+      update({ isStopped: true });
       setOpen(false);
       reads.drop(jobType);
-      onStopped();
     });
 
   return {

@@ -241,6 +241,21 @@ describe("Job types, one job type", () => {
     expect(document.activeElement).toBe(fromField());
   });
 
+  // Seen in a browser: the second opening took the focus of the first one's row.
+  it("Given Add price is pressed after another row was open, then the focus is in the first price, and Save gives it back to the row whose link is gone", async () => {
+    await openRow();
+    await press(named(panel(), "Close"));
+    await press(named(rowOf("Faucet repair"), "Add price"));
+    const started = document.activeElement === fromField();
+    await type(fromField(), "80");
+
+    await save();
+
+    expect(started).toBe(true);
+    expect(named(rowOf("Faucet repair"), "Add price")).toBeUndefined();
+    expect(document.activeElement).toBe(openButton("Faucet repair"));
+  });
+
   it("Given a changed name, when Save is pressed, then one `editJobType` sends only `{ businessId, name }`, the panel closes and the row shows it", async () => {
     const { id } = heater();
     await openRow();

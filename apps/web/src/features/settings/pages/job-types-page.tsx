@@ -31,9 +31,7 @@ export function JobTypesPage() {
 function JobTypes({ businessId, seesShare }: { businessId: string; seesShare: boolean }) {
   const addButtonId = useId();
   const reads = useJobTypes(businessId, seesShare);
-  const state = useJobTypePanel(businessId, seesShare, reads, () =>
-    document.getElementById(addButtonId)?.focus(),
-  );
+  const state = useJobTypePanel(businessId, seesShare, reads);
   const { jobTypes } = reads;
   if (!jobTypes) {
     return reads.failed ? (
@@ -53,7 +51,7 @@ function JobTypes({ businessId, seesShare }: { businessId: string; seesShare: bo
         onAdd={state.add}
         onOpen={state.open}
       />
-      <JobTypePanel state={state} reads={reads} seesShare={seesShare} />
+      <JobTypePanel state={state} reads={reads} seesShare={seesShare} addButtonId={addButtonId} />
     </>
   );
 }

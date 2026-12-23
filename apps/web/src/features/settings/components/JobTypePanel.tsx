@@ -1,6 +1,6 @@
 // One job type in the side panel (B475, design v4/onboarding/web-settings-job-type-open), or a new one.
 import { Button, Dialog, Drawer, DrawerNote, Input, TextLink } from "@jovi/ui/web";
-import { type ReactNode, useEffect, useId } from "react";
+import { type ReactNode, useId } from "react";
 import { type TextKey, t } from "../../../i18n";
 import { lineText } from "../../ui";
 import type { JobTypePanelState } from "../hooks/use-job-type-panel";
@@ -25,14 +25,9 @@ function Line({ id, error, hint }: { id: string; error?: string | undefined; hin
 }
 
 /** One line under both boxes: a wrong range is about the pair. */
-function PriceFields({ state, panel }: PartProps) {
-  const id = useId();
+function PriceFields({ state, panel, id }: PartProps & { id: string }) {
   const lineId = `${id}-line`;
   const error = words(state.lines.price);
-  const { startsAtPrice } = panel;
-  useEffect(() => {
-    if (startsAtPrice) document.getElementById(`${id}-min`)?.focus();
-  }, [startsAtPrice, id]);
   const box = (key: "min" | "max") => (
     <Input
       id={`${id}-${key}`}
@@ -207,10 +202,12 @@ export function JobTypePanel({
   state,
   reads,
   seesShare,
+  addButtonId,
 }: {
   state: JobTypePanelState;
   reads: JobTypesReads;
   seesShare: boolean;
+  addButtonId: string;
 }) {
   const formId = useId();
   const { panel, busy } = state;
@@ -223,6 +220,8 @@ export function JobTypePanel({
       }}
       // The title changes when a save goes half way; the fields must stay.
       subject={panel.id}
+      startAt={() => (panel.startsAtPrice ? document.getElementById(`${formId}-price-min`) : null)}
+      returnTo={() => (panel.isStopped ? document.getElementById(addButtonId) : null)}
       title={panel.saved.jobType?.name ?? t("settings.jobTypes.add")}
       closeLabel={t("settings.jobTypes.close")}
       footer={
@@ -254,7 +253,7 @@ export function JobTypePanel({
           onChange={({ target }) => state.change({ name: target.value })}
           error={words(state.lines.name)}
         />
-        <PriceFields state={state} panel={panel} />
+        <PriceFields state={state} panel={panel} id={`${formId}-price`} />
         {seesShare ? <SharePart state={state} panel={panel} reads={reads} /> : null}
         {panel.failure ? (
           <p role="alert" className="job-type-line" data-wrong="">

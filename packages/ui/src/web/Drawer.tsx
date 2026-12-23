@@ -42,6 +42,10 @@ export type DrawerProps = {
   /** What it shows (a job's id; the title by default). A new one takes the focus in, and on close
    * the focus goes back to what opened that one. */
   subject?: string;
+  /** Where the focus goes on opening, as one field to fill in; the panel itself by default. */
+  startAt?: () => HTMLElement | null;
+  /** Where the focus goes on closing when what opened it is gone; back to that by default. */
+  returnTo?: () => HTMLElement | null;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -59,8 +63,12 @@ export type DrawerProps = {
 };
 
 /** Another subject beside the page: the focus goes in again, and back to its own opener. */
-function useOpener(subject: string, isClosed: boolean) {
+function useOpener(subject: string, isClosed: boolean, startAt?: () => HTMLElement | null) {
   const popup = useRef<HTMLDivElement>(null);
+  const start = useRef(startAt);
+  useLayoutEffect(() => {
+    start.current = startAt;
+  }, [startAt]);
   const opener = useRef<HTMLElement | null>(null);
   const shown = useRef(subject);
   useEffect(() => {
@@ -70,7 +78,7 @@ function useOpener(subject: string, isClosed: boolean) {
     if (!popup.current || popup.current.contains(at)) return;
     // On `body` the focused button went away with the last subject: nothing to go back to.
     if (at && at !== document.body) opener.current = at;
-    popup.current.focus();
+    (start.current?.() ?? popup.current).focus();
   }, [subject]);
   const closed = useRef(false);
   useLayoutEffect(() => {
@@ -93,6 +101,8 @@ export function Drawer({
   closeLabel,
   modal = true,
   subject = title,
+  startAt,
+  returnTo,
   open,
   defaultOpen,
   onOpenChange,
@@ -106,7 +116,7 @@ export function Drawer({
 }: DrawerProps) {
   const wide = useMedia(BESIDE);
   const beside = !modal && wide;
-  const { popup, goBackTo, onChange } = useOpener(subject, open === false);
+  const { popup, goBackTo, onChange } = useOpener(subject, open === false, startAt);
   const buttons =
     footer ?? (main || actions.length > 0 ? <Actions {...{ main, actions, moreLabel }} /> : null);
   return (
@@ -125,8 +135,8 @@ export function Drawer({
         {beside ? null : <Base.Backdrop className={SCRIM} />}
         <Base.Popup
           ref={popup}
-          initialFocus={popup}
-          finalFocus={goBackTo}
+          initialFocus={() => startAt?.() ?? popup.current}
+          finalFocus={() => returnTo?.() ?? goBackTo()}
           {...(beside ? { role: "region" } : { "aria-modal": true })}
           className={cn(
             "fixed inset-y-0 end-0 z-50 m-0 box-border flex w-[560px] max-w-full flex-col border-0 border-s border-solid border-border-default bg-bg-surface font-sans text-text-primary outline-none max-[600px]:w-full max-[600px]:border-s-0",

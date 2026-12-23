@@ -92,6 +92,10 @@
     table-layout: fixed;
   }
 
+  .job-types-table th {
+    box-sizing: border-box;
+  }
+
   .job-types-table th:nth-child(2) {
     inline-size: 26%;
   }
