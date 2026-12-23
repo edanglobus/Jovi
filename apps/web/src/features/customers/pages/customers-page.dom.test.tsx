@@ -643,9 +643,12 @@ describe("customers page states", () => {
     api.search = everyone;
 
     await press(button("Clear search"));
+    const cleared = shown();
     await wait(300);
     await settle();
 
+    // While the list is on its way back, no words about a search that is gone.
+    expect(cleared).not.toContain("No customer matches");
     expect(heads).toBeGreaterThan(1);
     expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("");
     expect(shown()).toContain("Tom Becker");

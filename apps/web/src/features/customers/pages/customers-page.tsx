@@ -78,6 +78,25 @@ function FirstCustomer({ canAddJob }: { canAddJob: boolean }) {
   );
 }
 
+/** Under the heads when no customer shows. */
+function NoRows({ isNew, search, canAddJob, onSearch }: PanelProps) {
+  if (isNew) return <FirstCustomer canAddJob={canAddJob ?? false} />;
+  const q = searchText(search);
+  // The search was just cleared: the list is on its way back.
+  if (!q) return null;
+  return (
+    <EmptyState
+      icon="search"
+      title={t("customers.noMatch", { q })}
+      body={t("customers.noMatchBody")}
+    >
+      <Button variant="secondary" size="sm" onClick={() => onSearch("")}>
+        {t("ui.clearSearch")}
+      </Button>
+    </EmptyState>
+  );
+}
+
 /** What shows under the search box for each state. */
 function Body(props: PanelProps & { openId: string | undefined }) {
   const { state, page, timeZone } = props;
@@ -104,21 +123,7 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         isLoadingMore={props.isLoadingMore ?? false}
         onMore={props.onMore}
         outline={props.isNew ?? false}
-        empty={
-          props.isNew ? (
-            <FirstCustomer canAddJob={props.canAddJob ?? false} />
-          ) : (
-            <EmptyState
-              icon="search"
-              title={t("customers.noMatch", { q: searchText(props.search) ?? "" })}
-              body={t("customers.noMatchBody")}
-            >
-              <Button variant="secondary" size="sm" onClick={() => props.onSearch("")}>
-                {t("ui.clearSearch")}
-              </Button>
-            </EmptyState>
-          )
-        }
+        empty={<NoRows {...props} />}
       />
     </>
   );
