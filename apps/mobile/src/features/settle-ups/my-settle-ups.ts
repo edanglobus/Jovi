@@ -42,6 +42,18 @@ export const canOpenMySettleUps = (businesses: BusinessActions): string | null =
 
 export const mySettleUpsRoute = () => ({ pathname: "/settle-ups/mine" }) as const;
 
+/** My settle-ups' row in Look back (B381), for someone who sees only their own balance. */
+export const mySettleUpsLookBack = (businesses: BusinessActions) =>
+  canOpenMySettleUps(businesses) === null
+    ? null
+    : ({
+        id: "mySettleUps",
+        title: t("mySettleUps.open"),
+        line: t("mySettleUps.openLine"),
+        icon: "wallet",
+        href: mySettleUpsRoute(),
+      } as const);
+
 /** The Right now row opens the Money tab, with the balance and its lines. */
 export const rightNowRoute = () => ({ pathname: "/money" }) as const;
 

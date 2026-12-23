@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- Short ids: u('a', '1') a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql immutable as $$
@@ -357,6 +357,21 @@ select results_eq(
            pg_temp.undo('2', '221')$$,
   $$values ('not_found', 'not_found', 'not_found', 'too_late')$$,
   'Given another tech of B, when they undo a job they did not add, or a job the owner sent, then not found; on the way, too late'
+);
+-- B514: a row lock leaves its transaction in xmax, so an unchanged one means the job was not locked.
+-- Two calls at once are in own-jobs.routes.db.test.ts.
+-- Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+-- Fresh jobs: a second lock in this transaction would leave no new mark.
+select pg_temp.add('2', '223', '+15554359223'), pg_temp.sent('224', '1', '2');
+create temp table lock_marks as
+  select n, (select j.xmax::text from jobs.jobs j where j.id = pg_temp.u('e', n)) as mark
+    from unnest(array['223', '224']) n;
+create temp table not_theirs as select pg_temp.undo('3', '223') as a, pg_temp.undo('2', '224') as b;
+select results_eq(
+  $$select t.a, t.b, m.n, j.xmax::text = m.mark
+      from not_theirs t, lock_marks m join jobs.jobs j on j.id = pg_temp.u('e', m.n) order by m.n$$,
+  $$values ('not_found', 'not_found', '223', true), ('not_found', 'not_found', '224', true)$$,
+  'Given a job the caller did not add, when they undo it, then not found and the job is never locked'
 );
 create temp table handed as
   select pg_temp.add('2', '230', '+15554359230') as a, pg_temp.add('2', '231', '+15554359231') as b,

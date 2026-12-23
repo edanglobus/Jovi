@@ -127,8 +127,14 @@ beforeEach(() => {
     listBalances: () =>
       ok({
         balances: [
-          { techId: DANI, techName: "Dani", balanceCents: -31000 },
-          { techId: SARA, techName: "Sara", balanceCents: 0 },
+          { techId: DANI, techName: "Dani", balanceCents: -31000, jobs: 6, settledAt: null },
+          {
+            techId: SARA,
+            techName: "Sara",
+            balanceCents: 0,
+            jobs: 0,
+            settledAt: "2026-12-19T03:00:00.000Z",
+          },
         ],
       }),
     listLedgerEntries: () => ok({ items: [], nextCursor: null }),
@@ -206,7 +212,9 @@ describe("money opens by URL", () => {
     async (_case, heldCents) => {
       const key = [...moneyKey(A), "balances"];
       client.setQueryData(key, {
-        balances: [{ techId: DANI, techName: "Dani", balanceCents: heldCents }],
+        balances: [
+          { techId: DANI, techName: "Dani", balanceCents: heldCents, jobs: 1, settledAt: null },
+        ],
       });
       const fresh = api.answers.listBalances?.();
       let answerNow: (value: unknown) => void = () => undefined;
@@ -254,7 +262,7 @@ describe("money opens by URL", () => {
   const holdOld = () => {
     client.setQueryData(["businessDay", A], { timeZone: "America/Chicago", techs: [] });
     client.setQueryData([...moneyKey(A), "balances"], {
-      balances: [{ techId: DANI, techName: "Dani", balanceCents: -5000 }],
+      balances: [{ techId: DANI, techName: "Dani", balanceCents: -5000, jobs: 1, settledAt: null }],
     });
     client.setQueryData([...moneyKey(A), "questions"], {
       pages: [{ items: [{ ...firstAsk(), id: STRANGER, techName: "Sara" }], nextCursor: null }],
@@ -403,8 +411,8 @@ describe("money opens by URL", () => {
     async (name, opened) => {
       const owing = {
         balances: [
-          { techId: DANI, techName: "Dani", balanceCents: -31000 },
-          { techId: STRANGER, techName: "Mike", balanceCents: -18000 },
+          { techId: DANI, techName: "Dani", balanceCents: -31000, jobs: 6, settledAt: null },
+          { techId: STRANGER, techName: "Mike", balanceCents: -18000, jobs: 3, settledAt: null },
         ],
       };
       client.setQueryData([...moneyKey(A), "balances"], owing);

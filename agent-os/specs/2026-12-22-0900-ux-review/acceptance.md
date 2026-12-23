@@ -85,9 +85,9 @@ same words.
 
 ## Money starts with who owes you (B381, B347)
 
-- [ ] Given balances, then the total and one row per tech with Settle up come before This month
+- [x] Given balances, then the total and one row per tech with Settle up come before This month
       and History
-- [ ] Given a zero balance, then it has no Settle up button
+- [x] Given a zero balance, then it has no Settle up button
 
 ## Out of scope
 

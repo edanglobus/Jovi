@@ -8,6 +8,7 @@ import {
   UNDO_ADD_SECONDS,
   UNDO_ADD_TAKEN_SECONDS,
 } from "../constants/limits";
+import { anyControl, controlExceptLines, halfCharacter } from "../control-characters";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
@@ -66,6 +67,30 @@ export type LeadSource = (typeof leadSources)[number];
 export const customFieldValueSchema = z.union([z.string().max(200), z.number(), z.boolean()]);
 export const customFieldsSchema = z.record(z.string(), customFieldValueSchema);
 export type CustomFields = z.infer<typeof customFieldsSchema>;
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B524)
+// The text a job takes in, one piece per field so createJob, addOwnJob and editJob can't differ.
+// Answers keep the schemas above: a job saved with a tab before this must still be read.
+const NO_CONTROL = "No control characters";
+const NO_HALF = "No broken characters";
+const cleanLine = (text: z.ZodString) =>
+  text
+    .refine((value) => !anyControl.test(value), NO_CONTROL)
+    .refine((value) => !halfCharacter.test(value), NO_HALF);
+const nameInput = cleanLine(z.string().trim().min(1).max(80));
+const addressInput = cleanLine(z.string().trim().min(1).max(300));
+/** Tabs and line breaks stay; every line break is saved as one kind. */
+const notesInput = z
+  .string()
+  .trim()
+  .overwrite((value) => value.replace(/\r\n?/g, "\n"))
+  .max(1000)
+  .refine((value) => !controlExceptLines.test(value), NO_CONTROL)
+  .refine((value) => !halfCharacter.test(value), NO_HALF);
+const customFieldsInput = z.record(
+  z.string(),
+  z.union([cleanLine(z.string().max(200)), z.number(), z.boolean()]),
+);
 
 // Spec: agent-os/specs/2026-12-22-1803-job-custom-fields (B367)
 /** A job's filled custom fields with their labels, ready to show. */
@@ -158,11 +183,11 @@ export const createJob = defineRoute({
     id: z.uuid().describe("Made on the device (UUIDv7), so a retry is safe"),
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; saved as E.164"),
-    customerName: z.string().trim().min(1).max(80).optional(),
+    customerName: nameInput.optional(),
     customerEmail: customerEmailSchema
       .optional()
       .describe("Saved on the customer; leave out to keep the saved one"),
-    address: z.string().trim().min(1).max(300),
+    address: addressInput,
     jobTypeId: z.uuid(),
     scheduledAt: z.iso
       .datetime()
@@ -176,8 +201,8 @@ export const createJob = defineRoute({
       .describe("Minutes; leave out for the job type's length"),
     quotedPriceCents: quotedPriceCents.optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
-    notes: z.string().trim().min(1).max(1000).optional(),
-    customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
+    notes: notesInput.min(1).optional(),
+    customFields: customFieldsInput.default({}).describe("Keys from the job type's fields"),
     placeId: placeIdSchema
       .optional()
       .describe(
@@ -199,7 +224,7 @@ export const createJob = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId), or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id again answers the saved job, never this",
+      when: "A field is missing or wrong, a text has a control character (notes may have tabs and line breaks) or half a surrogate pair, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId), or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id again answers the saved job, never this",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
     {
@@ -231,11 +256,7 @@ export const addOwnJob = defineRoute({
     // The owner's to set, and not on the tech's form.
     .omit({ leadSource: true, urgent: true, durationMinutes: true })
     .extend({
-      customerName: z
-        .string()
-        .trim()
-        .min(1)
-        .max(80)
+      customerName: nameInput
         .optional()
         .describe("Kept on the job; fills the business's customer only where it has no name"),
       customerEmail: customerEmailSchema
@@ -251,7 +272,7 @@ export const addOwnJob = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "As createJob: a field is missing or wrong, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or scheduledAt is too far in the past (path scheduledAt). Sending the same id again answers the saved job, never this",
+      when: "As createJob: a field is missing or wrong, a text has a control character (notes may have tabs and line breaks) or half a surrogate pair, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or scheduledAt is too far in the past (path scheduledAt). Sending the same id again answers the saved job, never this",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
     {
@@ -626,9 +647,9 @@ export const cancelJob = defineRoute({
 // Spec: agent-os/specs/2026-12-15-1030-edit-job, agent-os/specs/2026-12-19-0245-edit-time-reminder
 /** The job fields an edit may change. Phone, customer and tech are not edited here. */
 const jobEditFields = z.object({
-  address: z.string().trim().min(1).max(300).optional(),
+  address: addressInput.optional(),
   jobTypeId: z.uuid().optional().describe("Send customFields with it"),
-  customFields: customFieldsSchema
+  customFields: customFieldsInput
     .optional()
     .describe("Replaces all custom fields; checked against jobTypeId. Send jobTypeId with it"),
   scheduledAt: z.iso
@@ -644,7 +665,7 @@ const jobEditFields = z.object({
     .describe("Minutes. A new jobTypeId without it takes that job type's length"),
   quotedPriceCents: quotedPriceCents.nullable().optional().describe("Cents; null clears it"),
   leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
-  notes: z.string().trim().max(1000).nullable().optional().describe("null or blank clears it"),
+  notes: notesInput.nullable().optional().describe("null or blank clears it"),
 });
 
 export const editJob = defineRoute({
@@ -695,7 +716,7 @@ export const editJob = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "No field to change, a field is wrong, jobTypeId and customFields not sent together, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or a changed scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt)",
+      when: "No field to change, a field is wrong, a text has a control character (notes may have tabs and line breaks) or half a surrogate pair, jobTypeId and customFields not sent together, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or a changed scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt)",
     },
     {
       status: 404,
@@ -1409,7 +1430,11 @@ export const calendarJobSchema = z.object({
   /** The tech's column; null = the Unassigned column (not taken yet). */
   techId: z.uuid().nullable(),
   jobType: z.object({ name: z.string(), icon: z.string() }),
-  address: z.string(),
+  address: z
+    .string()
+    .describe(
+      "Empty text without customer.view, unless it is the caller's own open job, as in the Jobs table",
+    ),
   /** UTC. The scheduled time, or when the job was made for a "now" job. */
   start: z.iso.datetime(),
   /** Length from the job type. */
