@@ -184,6 +184,37 @@ describe("step 5, the invite", () => {
     await atInvite(page);
     expect(field("Name").value).toBe("");
   });
+
+  it.each([
+    ["Email", EMAIL],
+    ["WhatsApp", "(347) 555-0112"],
+  ])(
+    "Given a tech typed for %s, when the owner logs out on step 5, then the same owner's next log in finds none of it",
+    async (way, contact) => {
+      const pickWay = () =>
+        act(async () =>
+          trades()
+            .find((one) => words(one) === way)
+            ?.click(),
+        );
+      const contactField = () => field(way === "Email" ? "Email" : "Mobile phone");
+      const page = await openInvite();
+      await typeIn(field("Name"), "Luis Perez");
+      await pickWay();
+      await typeIn(contactField(), contact);
+      await page.logOut();
+      await atPath(page, "/log-in");
+
+      await page.logIn();
+      await act(
+        async () => void (await page.router.navigate({ href: `/setup/invite?businessId=${A}` })),
+      );
+
+      await atInvite(page);
+      await pickWay();
+      expect([field("Name").value, contactField().value]).toEqual(["", ""]);
+    },
+  );
 });
 
 describe("Ready", () => {
@@ -288,6 +319,17 @@ describe("Ready", () => {
       "/settings?edit=share",
       "/settings?edit=settleUp",
     ]);
+  });
+
+  it("Given Ready, when Edit Tech share is pressed, then Settings opens with that row open", async () => {
+    const page = await openReady();
+
+    await press("Edit Tech share");
+
+    await atPath(page, "/settings");
+    expect(page.search()).toEqual({ edit: "share" });
+    await until(() => expect(findField("Tech share"), "the open row's field").toBeDefined());
+    expect(button("Save")).toBeDefined();
   });
 
   it("Given Settings shows another business than this one, then Ready has no Edit", async () => {

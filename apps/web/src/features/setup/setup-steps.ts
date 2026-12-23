@@ -47,7 +47,11 @@ export function setupBusinessSearch(search: Record<string, unknown>): SetupBusin
   return { ...(trade && { trade }), ...setupSearch(search) };
 }
 
-/** `alone`: the owner said they work alone. The API has no such field, so only the address holds it. */
+/**
+ * `alone`: the owner said they work alone. The API has no such field, so only the address holds it: a
+ * reload keeps it, but an address without it shows the saved share and invites, as for an owner with
+ * techs. That is only a row too many, and true; saving the answer needs an API change.
+ */
 export interface SetupReadySearch extends SetupSearch {
   alone?: true;
 }
