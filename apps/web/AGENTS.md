@@ -279,7 +279,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)
-  - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`; state in `hooks/`. `Fields.tsx`,
+  - The business can change while a send is on its way (B519): A's form is gone, so what failed goes to
+    `onLate` and the shell shows it as a banner until Close, naming the job and its business (`outcome.ts`)
+  - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`, `outcome.ts`; state in `hooks/`. `Fields.tsx`,
     `LengthChips.tsx` and `looks.ts` are for Edit job until B470
 - `src/features/team/`: `/team`, waiting invites (`WaitingTable`) over the members (B103, B479) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's

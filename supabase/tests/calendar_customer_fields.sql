@@ -7,7 +7,7 @@
 -- transaction, so the board and the calendar are read at the same moment.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(20);
 
 create function pg_temp.u(short text) returns uuid language sql immutable as
   $$ select ('00000000-0000-0000-0000-000000502' || lpad(short, 3, '0'))::uuid $$;
@@ -247,6 +247,31 @@ select is(
     || pg_temp.values_of(pg_temp.calendar('0a8', '00b', true), 'tech_phone'),
   'e1 Other Kevin e1 +15555020021',
   'Given a person who owns one business and helps in another, when they read their own, then only its job, name and phone show'
+);
+
+-- Address (B531): "" unless the caller sees the job's customer, as in the Jobs table.
+-- Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+select is(
+  pg_temp.values_of(pg_temp.cal('vic'), 'address'),
+  'c1 1 Main St, c2 1 Main St, c3 1 Main St, c4 1 Main St, c5 1 Main St, c6 1 Main St, '
+    || 'c7 1 Main St, c8 1 Main St, d1 1 Main St',
+  'Given a caller with customer.view, when they read the calendar, then each job has its address'
+);
+select is(
+  pg_temp.values_of(pg_temp.cal('hal canceled'), 'address'),
+  'c1 , c2 , c3 , c4 , c5 , c6 , c7 , c8 , c9 , d1 1 Main St',
+  'Given a caller without customer.view here, though they have it in another business, when they read the calendar, then address is "" on every job but their own open one, the canceled ones too'
+);
+set local session_replication_role = replica;
+update jobs.jobs set status = 'done', closed_at = now(), amount_cents = 15000, payment_method = 'cash',
+                     paid_to = 'business', tech_percent = 0, tech_share_cents = 0,
+                     business_share_cents = 15000
+ where id = pg_temp.u('0d1');
+set local session_replication_role = origin;
+select is(
+  pg_temp.values_of(pg_temp.calendar('0a8', '00a'), 'address'),
+  'c1 , c2 , c3 , c4 , c5 , c6 , c7 , c8 , d1 ',
+  'and once their own job is done, its address is "" too'
 );
 
 -- The function

@@ -6713,9 +6713,10 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: A field is missing or wrong, a custom field breaks its job type (path
-            customFields.<key>), or the job type is not in the business (path jobTypeId), or
-            scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
+            validation_failed: A field is missing or wrong, a text has a control character (notes
+            may have tabs and line breaks) or half a surrogate pair, a custom field breaks its job
+            type (path customFields.<key>), or the job type is not in the business (path jobTypeId),
+            or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
             scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id
             again answers the saved job, never this
           content:
@@ -6997,8 +6998,9 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: As createJob: a field is missing or wrong, a custom field breaks its
-            job type (path customFields.<key>), the job type is not in the business (path
+            validation_failed: As createJob: a field is missing or wrong, a text has a control
+            character (notes may have tabs and line breaks) or half a surrogate pair, a custom field
+            breaks its job type (path customFields.<key>), the job type is not in the business (path
             jobTypeId), or scheduledAt is too far in the past (path scheduledAt). Sending the same
             id again answers the saved job, never this
           content:
@@ -9252,10 +9254,12 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: No field to change, a field is wrong, jobTypeId and customFields not
-            sent together, a custom field breaks its job type (path customFields.<key>), the job
-            type is not in the business (path jobTypeId), or a changed scheduledAt is more than 5
-            minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt)
+            validation_failed: No field to change, a field is wrong, a text has a control character
+            (notes may have tabs and line breaks) or half a surrogate pair, jobTypeId and
+            customFields not sent together, a custom field breaks its job type (path
+            customFields.<key>), the job type is not in the business (path jobTypeId), or a changed
+            scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
+            scheduledAt)
           content:
             application/json:
               schema:
@@ -11389,6 +11393,9 @@ paths:
                           additionalProperties: false
                         address:
                           type: string
+                          description:
+                            Empty text without customer.view, unless it is the caller's own open job, as in the
+                            Jobs table
                         start:
                           type: string
                           format: date-time
@@ -17616,10 +17623,24 @@ paths:
                           minimum: -9007199254740991
                           maximum: 9007199254740991
                           description: "Positive: the business owes the tech. Never stored"
+                        jobs:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Different jobs behind the entries not settled yet
+                        settledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: The tech's last settle-up; null when none yet
                       required:
                         - techId
                         - techName
                         - balanceCents
+                        - jobs
+                        - settledAt
                       additionalProperties: false
                 required:
                   - balances

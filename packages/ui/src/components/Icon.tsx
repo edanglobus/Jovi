@@ -16,6 +16,7 @@ import Check from "lucide-react-native/icons/check";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CircleCheck from "lucide-react-native/icons/circle-check";
+import Clock from "lucide-react-native/icons/clock";
 import CookingPot from "lucide-react-native/icons/cooking-pot";
 import Download from "lucide-react-native/icons/download";
 import Droplets from "lucide-react-native/icons/droplets";
@@ -106,6 +107,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   chat: MessageCircle,
   mail: Mail,
   link: Link,
+  clock: Clock,
   droplets: Droplets,
   faucet: Faucet,
   toilet: Toilet,

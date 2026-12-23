@@ -65,7 +65,15 @@ function Ready({ businessId, isAlone }: { businessId: string; isAlone: boolean }
           <LoadingState />
         )}
       </SetupPage>
-      {ready.isNewJobOpen ? <NewJobDrawer businesses={own} onClose={ready.closeNewJob} /> : null}
+      {ready.isNewJobOpen ? (
+        <NewJobDrawer
+          businesses={own}
+          onClose={ready.closeNewJob}
+          // Only a form that goes before its answer is late: here Ready went too, with no page to say
+          // it. A job that was not made keeps its draft (B519).
+          onLate={() => undefined}
+        />
+      ) : null}
     </LinkProvider>
   );
 }

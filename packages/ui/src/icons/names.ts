@@ -40,6 +40,7 @@ export const ICONS = {
   chat: { lucide: "message-circle" },
   mail: { lucide: "mail" },
   link: { lucide: "link" },
+  clock: { lucide: "clock" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 
 export type IconName = keyof typeof ICONS;

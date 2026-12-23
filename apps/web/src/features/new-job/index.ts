@@ -7,3 +7,4 @@ export { inputStyle, labelText, note } from "./components/looks";
 export { loadNewJob, NewJobDrawer } from "./components/NewJobLoader";
 export { clearDrafts } from "./draft-store";
 export { chipText, type LengthChip, lengthChipsFor } from "./form";
+export type { LateJob } from "./outcome";
