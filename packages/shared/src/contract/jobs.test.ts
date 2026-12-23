@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   activeJobStatuses,
   addJobType,
+  addOwnJob,
   apiRoutes,
   archiveJobType,
   cancelJob,
@@ -30,6 +31,7 @@ import {
   searchJobs,
   searchJobsTable,
   suggestAddresses,
+  undoOwnJob,
 } from "../index";
 import { buildOpenApi } from "./openapi";
 
@@ -74,6 +76,40 @@ describe("createJob contract", () => {
     expect(createJob.errors.map((error) => error.code)).toEqual(
       expect.arrayContaining(["open_job_exists", "job_id_taken"]),
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (B435)
+describe("own job contract", () => {
+  it("given the API routes, when they are listed, then add own job and its undo are POST for job.add_own", () => {
+    expect(apiRoutes).toContain(addOwnJob);
+    expect(apiRoutes).toContain(undoOwnJob);
+    expect([addOwnJob, undoOwnJob].map((r) => [r.method, r.path, r.access])).toEqual([
+      ["post", "/v1/own-jobs", "job.add_own"],
+      ["post", "/v1/own-jobs/{jobId}/undo", "job.add_own"],
+    ]);
+  });
+
+  it("given `leadSource`, `urgent` or `durationMinutes`, when the add body is parsed, then none is kept", () => {
+    const parsed = addOwnJob.body.parse({
+      ...body,
+      leadSource: "google",
+      urgent: true,
+      durationMinutes: 600,
+    });
+
+    expect(parsed).toEqual({
+      ...body,
+      phone: "+15551234567",
+      customFields: {},
+      allowOpenJob: false,
+    });
+  });
+
+  it("given the add answer, when its fields are read, then it has the job only, with no customer and no `customerId`", () => {
+    expect(Object.keys(addOwnJob.response.schema.shape)).toEqual(["job"]);
+    expect(Object.keys(addOwnJob.response.schema.shape.job.shape)).not.toContain("customerId");
+    expect(Object.keys(undoOwnJob.response.schema.shape)).toEqual(["jobId"]);
   });
 });
 
@@ -690,11 +726,11 @@ describe("getFreeTechs contract", () => {
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (Routes: the contract)
 describe("address contract", () => {
   it.each([suggestAddresses, resolveAddress])(
-    "Given the contract, when suggestAddresses and resolveAddress are read, then they are POST, access job.create, and list 404 not_found, 429 rate_limited and 503 maps_unavailable ($id)",
+    "Given the contract, when suggestAddresses and resolveAddress are read, then they are POST, access job.create or job.add_own (B435), and list 404 not_found, 429 rate_limited and 503 maps_unavailable ($id)",
     (route) => {
       expect(apiRoutes).toContain(route);
       expect(route.method).toBe("post");
-      expect(route.access).toBe("job.create");
+      expect(route.access).toEqual(["job.create", "job.add_own"]);
       expect(route.errors?.map((e) => `${e.status} ${e.code}`)).toEqual(
         expect.arrayContaining(["404 not_found", "429 rate_limited", "503 maps_unavailable"]),
       );

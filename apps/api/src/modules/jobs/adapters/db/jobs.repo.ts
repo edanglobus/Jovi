@@ -13,7 +13,7 @@ import { z } from "zod";
 import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
 import type { Logger } from "../../../../platform/logger";
 import { customerRow } from "../../../customers";
-import type { CreateJobOutcome, JobsRepo, NewJobRow } from "../../application/ports";
+import type { JobsRepo, NewJobRefusal, NewJobRow } from "../../application/ports";
 
 /** A jobs.job_answer row as the API answers it. Dispatch reads jobs through this too. */
 export const jobRow = z
@@ -58,22 +58,38 @@ export const jobRow = z
     }),
   );
 
+/** Why jobs.create_job or jobs.add_own_job did not save. */
+export const newJobRefusals = [
+  z
+    .object({ outcome: z.literal("open_job_exists"), open_job_ids: z.array(z.uuid()) })
+    .transform((a): NewJobRefusal => ({ outcome: a.outcome, openJobIds: a.open_job_ids })),
+  z.object({ outcome: z.enum(["id_taken", "unknown_job_type", "scheduled_in_past"]) }),
+] as const;
+
 const createAnswer = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.enum(["created", "existing"]),
     job: jobRow,
     customer: customerRow.nullable(),
   }),
-  z
-    .object({ outcome: z.literal("open_job_exists"), open_job_ids: z.array(z.uuid()) })
-    .transform((a): CreateJobOutcome => ({ outcome: a.outcome, openJobIds: a.open_job_ids })),
-  z.object({ outcome: z.enum(["id_taken", "unknown_job_type", "scheduled_in_past"]) }),
+  ...newJobRefusals,
 ]);
 
 const typeAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("found"), fields: z.array(fieldDefinitionSchema) }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
+
+/** A place as the database takes it, or null. */
+export const placeJson = (place: AddressPlace | null | undefined) =>
+  place
+    ? JSON.stringify({
+        city: place.city,
+        postal_code: place.postalCode,
+        lat: place.lat,
+        lng: place.lng,
+      })
+    : null;
 
 const saveAnswer = z.object({ outcome: z.literal("saved") });
 
@@ -121,17 +137,7 @@ export async function savePlace(
 ): Promise<void> {
   const [row] = await query<{ answer: unknown }>(
     "select jobs.save_place($1, $2, $3::text::jsonb) as answer",
-    [
-      businessId,
-      jobId,
-      place &&
-        JSON.stringify({
-          city: place.city,
-          postal_code: place.postalCode,
-          lat: place.lat,
-          lng: place.lng,
-        }),
-    ],
+    [businessId, jobId, placeJson(place)],
   );
   saveAnswer.parse(row?.answer);
 }

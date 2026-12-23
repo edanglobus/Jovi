@@ -119,6 +119,31 @@ describe("mounting a route", () => {
     expect(ran).toEqual([]);
   });
 
+  // B435. Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
+  it("Given a route that takes any one of several permissions, when a caller holds one of them, then it runs; a caller with none gets 403 permission_denied", async () => {
+    const either = defineRoute({
+      ...deleteNote,
+      id: "deleteEither",
+      path: "/v1/either/{noteId}",
+      access: ["job.create", "job.add_own"],
+    });
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("fatal")));
+    app.onError(createErrorHandler(createFakeErrorReporter()));
+    app.use("/v1/*", auth(verify));
+    mountRoute(app, either, ({ caller }) => assertMember(caller, BUSINESS));
+    const as = (token: string) =>
+      app.request("/v1/either/n1", {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+    const answers = [await as("job.create"), await as("job.add_own"), await as("job.close")];
+
+    expect(answers.map((r) => r.status)).toEqual([204, 204, 403]);
+    expect((await errorOf(answers[2] as Response)).code).toBe("permission_denied");
+  });
+
   it("Given a money route, when the Idempotency-Key is missing or not a UUID, then it gets 400 idempotency_key_required", async () => {
     const { call, ran } = setup();
 

@@ -19,6 +19,8 @@ export const notificationAudience = {
   fix_requested: "owner",
   job_closed: "owner",
   job_stuck: "owner",
+  // B435: a tech added a job for the business.
+  job_added: "owner",
   evening_summary: "owner",
   // B262: a login from a device the person has not used before. For whoever logged in.
   new_device_login: "everyone",
@@ -97,6 +99,18 @@ export const listedNotificationSchema = notificationSchema.extend({
       "The closed job's amount on a job_closed row, only for a caller with balance.view_all; null otherwise (B218)",
     ),
   exportId: z.uuid().nullable().describe("The export a tap opens; null when it is not about one"),
+  addedJob: z
+    .object({
+      techName: z.string().nullable().describe("Who added it; null when they have no name now"),
+      startsAt: z.iso.datetime().describe("UTC: the scheduled time, or when a now job was added"),
+      customerHasOpenJob: z
+        .boolean()
+        .describe("The customer had another open job when this one was added"),
+    })
+    .nullable()
+    .describe(
+      "On a job_added row, only for a caller who may see every job; null otherwise. Never the customer (B435)",
+    ),
 });
 export type ListedNotification = z.infer<typeof listedNotificationSchema>;
 
@@ -237,6 +251,7 @@ export const pushChannelOf = {
   fix_requested: "jobs",
   job_closed: "jobs",
   job_stuck: "jobs",
+  job_added: "jobs",
   week_closed: "updates",
   evening_summary: "updates",
   new_device_login: "updates",
