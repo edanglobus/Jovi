@@ -9,6 +9,7 @@ import type {
   EstimatesRepo,
   HandDecision,
   OnceRequest,
+  SeenEstimate,
 } from "./ports";
 
 /** The saved estimate, or the database's refusal as the error. */
@@ -53,9 +54,9 @@ export const getEstimate =
 
 export const editEstimate =
   ({ estimates }: { estimates: EstimatesRepo }) =>
-  async (userId: string, input: { businessId: string; estimateId: string } & EstimateChanges) => {
-    const { businessId, estimateId, ...changes } = input;
-    return toResult(await estimates.edit(userId, { businessId, estimateId, changes }));
+  async (userId: string, input: SeenEstimate & EstimateChanges) => {
+    const { businessId, estimateId, updatedAt, ...changes } = input;
+    return toResult(await estimates.edit(userId, { businessId, estimateId, updatedAt, changes }));
   };
 
 export const sendEstimate =
@@ -66,7 +67,7 @@ export const sendEstimate =
     estimates: EstimatesRepo;
     outbox: Pick<OutboxDeliverer, "deliverDue">;
   }) =>
-  async (userId: string, input: { businessId: string; estimateId: string }, once: OnceRequest) => {
+  async (userId: string, input: SeenEstimate, once: OnceRequest) => {
     const sent = await estimates.send(userId, { ...input, ...once });
     // EstimateSent was written with the send. Deliver it in the request; deliverDue never throws.
     if (sent.outcome === "done") await outbox.deliverDue(REQUEST_DELIVER_MAX);
