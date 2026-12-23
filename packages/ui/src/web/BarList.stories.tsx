@@ -1,4 +1,4 @@
-// Web BarList: links and plain rows, people with avatars, wide and narrow (Figma 303:1937).
+// Web BarList: links and plain rows, wide and narrow (Figma 303:1937).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { BarList } from "./BarList";
 import { ChartCard } from "./ChartCard";
@@ -7,6 +7,7 @@ const lists = (
   <>
     <ChartCard title="By payment method" line="Cash was 61% of payments">
       <BarList
+        top="cash"
         rows={[
           {
             id: "cash",
@@ -23,12 +24,12 @@ const lists = (
     </ChartCard>
     <ChartCard title="By technician" line="Revenue from jobs each tech closed">
       <BarList
+        top="long"
         rows={[
           {
             id: "dani",
             label: "Dani Reyes",
             line: "58 jobs",
-            avatar: "Dani Reyes",
             value: "$49,382,715",
             size: 0.4,
           },
@@ -36,7 +37,6 @@ const lists = (
             id: "long",
             label: "Maximiliano Fernandez-Montgomery de la Cruz",
             line: "30 jobs",
-            avatar: "Maximiliano Fernandez",
             value: "$123,456,789",
             size: 1,
           },

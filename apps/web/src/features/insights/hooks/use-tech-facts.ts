@@ -2,8 +2,8 @@
 // balance. Each is its own ask; one that fails or isn't theirs to see just doesn't show.
 import type { BusinessActions } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { viewAllBusiness } from "../../ui";
 import { readBalances, readBusinessName, readMembers } from "../api";
+import { showsInMoney } from "../insights";
 
 export type TechFacts = {
   businessName: string | null;
@@ -18,9 +18,6 @@ export function useTechFacts(
   techId: string,
 ): TechFacts {
   const actions = businessId ? (businesses[businessId] ?? []) : [];
-  // Settle up opens Money, so only when Money shows this business.
-  const showsMoney =
-    businessId !== null && viewAllBusiness(businesses, "balance.view_all") === businessId;
   const name = useQuery({
     queryKey: ["insights", "business-name", businessId],
     queryFn: () => readBusinessName(businessId as string),
@@ -34,7 +31,7 @@ export function useTechFacts(
   const balances = useQuery({
     queryKey: ["insights", "balances", businessId],
     queryFn: () => readBalances({ businessId: businessId as string }),
-    enabled: showsMoney,
+    enabled: showsInMoney(businesses, businessId),
     staleTime: 0,
   });
   // After a failed reload the held answer may be old or no longer theirs to see.

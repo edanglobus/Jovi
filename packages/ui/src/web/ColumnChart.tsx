@@ -1,9 +1,8 @@
-// Web ColumnChart: upright bars with a short label under each, inside a ChartCard. With `parts`
-// a column is stacked, over a scale, and its numbers show on hover (design v4 insights).
+// Web ColumnChart (design v4 insights): upright stacked columns over a scale, a short label under
+// each, inside a ChartCard. A column's numbers show on hover and focus.
 import { useId } from "react";
 import {
   barPercent,
-  barTone,
   CHART_TONES,
   ChartLink,
   type ChartLinkRender,
@@ -18,13 +17,11 @@ export type ColumnChartColumn = {
   label: string;
   /** The bar in words, as "Sat · $4,210 · 9 jobs": on hover and read aloud. */
   title: string;
-  /** The bar's height, 0 to 1. */
-  size: number;
-  /** The one bar that stands out: the highest, or the one asked for. */
+  /** The one with the strong label: the month shown. */
   top: boolean;
-  /** The bar in pieces, the first at the bottom; sizes on the same 0 to 1 as `size`. */
-  parts?: readonly { tone: ChartTone; size: number }[];
-  /** The words of `title` as a small table, shown on hover and focus. */
+  /** The bar's pieces, the first at the bottom; sizes 0 to 1 of the scale. */
+  parts: readonly { tone: ChartTone; size: number }[];
+  /** The words of `title` as a small table, shown on hover and focus; the keyboard reaches it. */
   tip?: { title: string; rows: readonly { label: string; value: string }[] };
   /** Makes the column a link; `name` is read aloud, then `title`. */
   href?: string;
@@ -34,76 +31,13 @@ export type ColumnChartColumn = {
 export type ColumnChartProps = {
   columns: readonly ColumnChartColumn[];
   /** Lines behind the bars, each named at the start, as "$24K" at 1. */
-  scale?: readonly { label: string; size: number }[];
+  scale: readonly { label: string; size: number }[];
   render?: ChartLinkRender;
 };
 
-/** More columns than this show every second label when the chart is narrow, the top one too. */
-const ALL_LABELS = 7;
-
-export function ColumnChart({ columns, scale, render }: ColumnChartProps) {
-  const link = render && { render };
-  if (scale) return <StackedChart columns={columns} scale={scale} {...link} />;
-  return <PlainChart columns={columns} {...link} />;
-}
-
-function PlainChart({ columns, render }: ColumnChartProps) {
-  const chartId = useId();
-  const crowded = columns.length > ALL_LABELS;
-  const keep =
-    Math.max(
-      0,
-      columns.findIndex((column) => column.top),
-    ) % 2;
-  return (
-    <ul className="@container m-0 flex list-none p-0 font-sans">
-      {columns.map((column, index) => {
-        const titleId = `${chartId}-${index}`;
-        return (
-          // relative: keeps the hidden words inside the column, so they never widen the page.
-          <li key={column.id} className="relative m-0 min-w-0 flex-1">
-            <ChartLink
-              href={column.href}
-              name={column.name}
-              describedBy={titleId}
-              render={render}
-              className="flex flex-col gap-2 pt-1"
-            >
-              <div className="flex h-[120px] items-end px-0.5 border-0 border-b border-solid border-border-default">
-                <div
-                  title={column.title}
-                  className={cn("mx-auto w-full max-w-12 rounded-t-[4px]", barTone(column.top))}
-                  style={{ height: barPercent(column.size) }}
-                />
-              </div>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex justify-center whitespace-nowrap text-caption",
-                  column.top ? "text-text-primary" : "font-[400] text-text-tertiary",
-                  crowded && index % 2 !== keep && "@max-[480px]:invisible",
-                )}
-              >
-                {column.label}
-              </span>
-              <span id={titleId} className="sr-only">
-                {column.title}
-              </span>
-            </ChartLink>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 const PLOT = "h-[180px] @min-[520px]:h-[230px]";
 
-function StackedChart({
-  columns,
-  scale,
-  render,
-}: ColumnChartProps & { scale: NonNullable<ColumnChartProps["scale"]> }) {
+export function ColumnChart({ columns, scale, render }: ColumnChartProps) {
   const chartId = useId();
   return (
     <div className="@container mt-auto font-sans">
@@ -135,7 +69,7 @@ function StackedChart({
           </div>
           <ul className="relative m-0 flex list-none p-0">
             {columns.map((column, index) => (
-              <StackedColumn
+              <Column
                 key={column.id}
                 column={column}
                 titleId={`${chartId}-${index}`}
@@ -151,7 +85,7 @@ function StackedChart({
   );
 }
 
-function StackedColumn({
+function Column({
   column,
   titleId,
   tipAt,
@@ -168,6 +102,7 @@ function StackedColumn({
         href={column.href}
         name={column.name}
         describedBy={titleId}
+        focusable={column.tip !== undefined}
         render={render}
         className="flex flex-col gap-2 hover:bg-transparent!"
       >
@@ -177,7 +112,7 @@ function StackedColumn({
             PLOT,
           )}
         >
-          {column.parts?.map((part) =>
+          {column.parts.map((part) =>
             part.size > 0 ? (
               <div
                 key={part.tone}

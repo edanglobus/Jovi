@@ -17,17 +17,10 @@ const meta: Meta = {
 };
 export default meta;
 
-const news = [
-  { label: "Revenue", value: "$18,420", line: "↑ 12% vs Oct", lineTone: "good" as const },
-  { label: "Jobs", value: "142", line: "↓ 8", lineTone: "bad" as const },
-  { label: "Business profit", value: "$9,870", line: "Same as Oct" },
-];
-
 export const WideAndNarrow: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
       <StatStrip items={items} />
-      <StatStrip items={news} />
       <div className="w-[342px]">
         <StatStrip items={items} />
       </div>
@@ -35,7 +28,12 @@ export const WideAndNarrow: StoryObj = {
   ),
 };
 
-const bars = [0.8, 0.86, 0.85, 0.92, 1, 0.83].map((size, index) => ({ size, top: index === 5 }));
+const MONTHS = ["July", "August", "September", "October", "November", "December so far"];
+const bars = [0.8, 0.86, 0.85, 0.92, 1, 0.83].map((size, index) => ({
+  size,
+  title: `${MONTHS[index]}: ${Math.round(size * 100)}% of the highest`,
+  top: index === 5,
+}));
 const drawn = [
   { label: "Charged", value: "$19,065", line: "$16,260 by Nov 22", bars },
   { label: "Jobs done", value: "87", line: "78 by Nov 22", bars },

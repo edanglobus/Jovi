@@ -809,9 +809,6 @@ export const en = {
   "insights.noValue": "—",
   "insights.up": "↑ {amount}",
   "insights.down": "↓ {amount}",
-  "insights.upVs": "↑ {amount} vs {month}",
-  "insights.downVs": "↓ {amount} vs {month}",
-  "insights.same": "Same as {month}",
   "insights.points": "{points} pt",
   "insights.loading": "Calculating revenue…",
   "insights.error": "Reports couldn't load",
@@ -949,6 +946,8 @@ export const en = {
   "insights.techPayOf": "{name}'s pay",
   "insights.parts": "Parts",
   "insights.charged": "Charged",
+  // One small bar under a number, read aloud.
+  "insights.monthValue": "{month}: {value}",
   "insights.soFar": "{month} so far",
   "insights.jobsDone": "Jobs done",
   "insights.averageJob": "Average job",

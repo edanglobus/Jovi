@@ -1,6 +1,5 @@
 // Web BarList (design v4 insights): rows with a value and a bar under it, inside a ChartCard.
 import { useId } from "react";
-import { Avatar } from "./Avatar";
 import { barPercent, barTone, ChartLink, type ChartLinkRender } from "./ChartLink";
 import { cn } from "./cn";
 
@@ -11,8 +10,6 @@ export type BarListRow = {
   line?: string;
   /** Read aloud in place of `line`, when that is a bare number. */
   lineWords?: string;
-  /** A person's name: their Avatar before the label. */
-  avatar?: string;
   /** The bar in words, as "$7,540". */
   value: string;
   /** The bar's length, 0 to 1; left out, the row has no bar. */
@@ -24,22 +21,15 @@ export type BarListRow = {
 
 export type BarListProps = {
   rows: readonly BarListRow[];
-  /** The id of the row with the full blue bar; null for none. Left out: the longest one. */
+  /** The id of the row with the full blue bar; null or left out: none. */
   top?: string | null;
   /** The line goes under the label. */
   lineBelow?: boolean;
   render?: ChartLinkRender;
 };
 
-/** The first row with the longest bar; null when every bar is empty. */
-function longest(rows: readonly BarListRow[]): string | null {
-  const size = Math.max(0, ...rows.map((row) => row.size ?? 0));
-  return size > 0 ? (rows.find((row) => row.size === size)?.id ?? null) : null;
-}
-
-export function BarList({ rows, top, lineBelow = false, render }: BarListProps) {
+export function BarList({ rows, top = null, lineBelow = false, render }: BarListProps) {
   const listId = useId();
-  const solid = top === undefined ? longest(rows) : top;
   return (
     <ul className="m-0 flex list-none flex-col p-0 font-sans">
       {rows.map((row, index) => (
@@ -47,7 +37,7 @@ export function BarList({ rows, top, lineBelow = false, render }: BarListProps) 
           <Row
             row={row}
             wordsId={`${listId}-${index}`}
-            solid={row.id === solid}
+            solid={row.id === top}
             lineBelow={lineBelow}
             render={render}
           />
@@ -77,14 +67,8 @@ function Row({
       describedBy={`${wordsId}-line ${wordsId}-value`}
       render={render}
       // Out by its own padding, so the words line up with the card's title.
-      className={cn("-mx-2 flex items-center gap-3 px-2", lineBelow ? "py-3" : "py-2.5")}
+      className={cn("-mx-2 flex px-2", lineBelow ? "py-3" : "py-2.5")}
     >
-      {/* The label already says the name. */}
-      {row.avatar ? (
-        <span aria-hidden="true" className="flex">
-          <Avatar name={row.avatar} />
-        </span>
-      ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div
           className={cn(

@@ -259,6 +259,23 @@ describe("one tech", () => {
     expect(sentTo("listBalances")).toEqual([]);
   });
 
+  it("Given a tech with no job in the month, then the page still says what they owe, with Settle up; even, then no line", async () => {
+    api.answers.getOwnerInsights = () => ok(daniValue({ numbers: numbersOf(0, 0, 0, 0, 0) }));
+    await open();
+    const owed = shown();
+    const href = linkNamed("Settle up")?.getAttribute("href");
+    owes(0);
+
+    await reload();
+
+    expect(owed).toContain("No collected revenue in this period");
+    expect(owed).toContain("Dani owes you $310.00 now");
+    expect(href).toBe(`/money?settle=${DANI}&business=${A}`);
+    expect(shown()).toContain("No collected revenue in this period");
+    expect(shown()).not.toMatch(/\bowes?\b/i);
+    expect(linkNamed("Settle up")).toBeUndefined();
+  });
+
   it("Given Money shows another business, then there is no balance line", async () => {
     // Insights shows B, the first with `analytics.view_all`; Money shows A.
     signIn({ [A]: ["balance.view_all"], [B]: EVERYTHING });

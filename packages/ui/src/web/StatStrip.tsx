@@ -4,11 +4,12 @@
 import { barPercent } from "./ChartLink";
 import { cn } from "./cn";
 import { LINE_SHADOW } from "./layer";
-import { NEWS_TONES, type NewsTone } from "./news";
 
 export type StatStripBar = {
   /** 0 to 1. */
   size: number;
+  /** The bar in words, as "November: $21,935": read aloud. */
+  title: string;
   /** The one in full blue: the number shown. */
   top?: boolean;
 };
@@ -18,9 +19,7 @@ export type StatStripItem = {
   value: string;
   /** A short line under the value. */
   line?: string;
-  /** Colors the line: good news green, bad news red. The words must say it too. */
-  lineTone?: NewsTone;
-  /** The months behind the number as small bars, never read aloud (design v4 insights). */
+  /** The months behind the number as small bars (design v4 insights). */
   bars?: readonly StatStripBar[];
 };
 
@@ -62,14 +61,7 @@ export function StatStrip({ items }: StatStripProps) {
               {item.value}
             </dd>
             {item.line ? (
-              <dd
-                className={cn(
-                  "m-0 text-body-small",
-                  item.lineTone ? NEWS_TONES[item.lineTone] : "text-text-tertiary",
-                )}
-              >
-                {item.line}
-              </dd>
+              <dd className="m-0 text-body-small text-text-tertiary">{item.line}</dd>
             ) : null}
             {item.bars ? <Bars bars={item.bars} /> : null}
           </div>
@@ -81,18 +73,22 @@ export function StatStrip({ items }: StatStripProps) {
 
 function Bars({ bars }: { bars: readonly StatStripBar[] }) {
   return (
-    <dd
-      aria-hidden="true"
-      className="col-start-2 row-span-3 row-start-1 m-0 flex h-9 items-end gap-[3px] self-end"
-    >
-      {bars.map((bar, index) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed row of months
-          key={index}
-          className={cn("w-1.5 rounded-[2px]", bar.top ? "bg-chart-kept" : "bg-chart-parts")}
-          style={{ height: barPercent(bar.size) }}
-        />
-      ))}
+    // relative: keeps the hidden words inside the card, so they never widen the page.
+    <dd className="relative col-start-2 row-span-3 row-start-1 m-0 self-end">
+      <span aria-hidden="true" className="flex h-9 items-end gap-[3px]">
+        {bars.map((bar) => (
+          <span
+            key={bar.title}
+            className={cn("w-1.5 rounded-[2px]", bar.top ? "bg-chart-kept" : "bg-chart-parts")}
+            style={{ height: barPercent(bar.size) }}
+          />
+        ))}
+      </span>
+      <ul className="sr-only">
+        {bars.map((bar) => (
+          <li key={bar.title}>{bar.title}</li>
+        ))}
+      </ul>
     </dd>
   );
 }

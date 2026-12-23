@@ -449,11 +449,20 @@ export const topicRow = (name: string, text: string) =>
   topicRows(name).find((one) => texts(one).some((part) => part === text));
 /** The card with the money kept: the page's first. */
 export const keptCard = () => document.querySelector("section") ?? undefined;
-/** A strip number's value and line, without its drawing. */
+const stripItem = (label: string) =>
+  [...(strip()?.children ?? [])].find((one) => words(one.querySelector("dt") ?? one) === label);
+/** The words of a strip number's bars, one per month. */
+export const numberMonths = (label: string) =>
+  [...(stripItem(label)?.querySelectorAll("li") ?? [])].map(read);
+/** A strip number's value and line, without its bars. */
 export const number = (label: string) => {
-  const items = [...(strip()?.children ?? [])];
-  const item = items.find((one) => words(one.querySelector("dt") ?? one) === label);
-  return item ? texts(item).slice(1) : undefined;
+  const item = stripItem(label);
+  const months = numberMonths(label);
+  return item
+    ? texts(item)
+        .slice(1)
+        .filter((text) => !months.includes(text))
+    : undefined;
 };
 /** The button (or link) for the month before or after the shown one. */
 export const arrow = (way: "earlier" | "later") => {

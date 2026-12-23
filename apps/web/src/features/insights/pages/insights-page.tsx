@@ -11,20 +11,19 @@ import { OwnerStates } from "../components/OwnerStates";
 import { PageLink } from "../components/PageLink";
 import { type OwnerPage, useOwnerInsights } from "../hooks/use-owner-insights";
 import { useTechPay } from "../hooks/use-tech-pay";
-import { monthBefore } from "../insights";
+import { monthBefore, showsInMoney } from "../insights";
 import { daysLine } from "../owner";
 import { TechPayCards } from "./insights-tech-pay";
 
 function Header({ page }: { page: OwnerPage }) {
   const { insights, state, month } = page;
-  const isFirst = Boolean(insights?.firstJobs);
   return (
     <PageHeader
       title={t("insights.title")}
-      {...(insights && !isFirst && { subtitle: daysLine(insights) })}
+      // The first jobs are of all months, so no days.
+      {...(insights && !insights.firstJobs && { subtitle: daysLine(insights) })}
       actions={
-        // The first jobs are of all months: nothing to pick, compare or export yet.
-        state === "no_access" || isFirst ? undefined : (
+        state === "no_access" ? undefined : (
           <>
             <MonthPicker month={month} />
             {month.shown ? (
@@ -56,21 +55,23 @@ export function InsightsPage() {
   const canCreate = businessId !== null && businesses[businessId]?.includes("job.create");
   return (
     <OwnerStates page={page} header={<Header page={page} />}>
-      {(insights) =>
-        insights.firstJobs ? (
-          <FirstJobs
-            first={insights.firstJobs}
-            timeZone={insights.timeZone}
-            onNewJob={canCreate ? openNewJob : null}
-          />
-        ) : (
-          <>
-            <MonthCards insights={insights} />
-            <BusinessCards insights={insights} />
-            <TechPayCards month={insights.month} {...pay} />
-          </>
-        )
-      }
+      {(insights) => (
+        <>
+          {insights.firstJobs ? (
+            <FirstJobs
+              first={insights.firstJobs}
+              timeZone={insights.timeZone}
+              onNewJob={canCreate ? openNewJob : null}
+            />
+          ) : (
+            <>
+              <MonthCards insights={insights} />
+              <BusinessCards insights={insights} canSettle={showsInMoney(businesses, businessId)} />
+            </>
+          )}
+          <TechPayCards month={insights.month} {...pay} />
+        </>
+      )}
     </OwnerStates>
   );
 }

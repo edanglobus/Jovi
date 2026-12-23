@@ -13,15 +13,15 @@ import {
   isMonth,
   jobCount,
   monthName,
+  type News,
   numberRows,
-  type StatChange,
   showNumber,
 } from "./insights";
 
 export type CompareMonths = { month: string; with: string };
 export type CompareSide = { month: string; numbers: MonthNumbers };
 export type CompareRow = { key: keyof MonthNumbers; label: string; value: string };
-export type DifferenceRow = CompareRow & { news: StatChange["news"] };
+export type DifferenceRow = CompareRow & { news: News };
 export type CompareCard<Row = CompareRow> = { title: string; subtitle: string | null; rows: Row[] };
 export type CompareCards = {
   a: CompareCard;

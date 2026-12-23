@@ -11,25 +11,32 @@ import { InsightsLoading } from "./Loading";
 export function OwnerStates({
   page,
   header,
+  whenEmpty,
   children,
 }: {
   page: OwnerPage;
   header: ReactNode;
+  /** What still shows under "no jobs in this month". */
+  whenEmpty?: (insights: OwnerInsights) => ReactNode;
   children: (insights: OwnerInsights) => ReactNode;
 }) {
   return (
     <>
       {header}
-      <Body page={page}>{children}</Body>
+      <Body page={page} whenEmpty={whenEmpty}>
+        {children}
+      </Body>
     </>
   );
 }
 
 function Body({
   page: { state, insights, month, banner, onRetryExport, onRetry },
+  whenEmpty,
   children,
 }: {
   page: OwnerPage;
+  whenEmpty: ((insights: OwnerInsights) => ReactNode) | undefined;
   children: (insights: OwnerInsights) => ReactNode;
 }) {
   if (state === "no_access") {
@@ -54,12 +61,15 @@ function Body({
         />
       ) : null}
       {insights && state === "empty" ? (
-        <EmptyState
-          icon="chart"
-          title={t("insights.empty")}
-          body={t("insights.emptyBody")}
-          action={{ label: t("insights.changeRange"), onPress: () => month.onOpen(true) }}
-        />
+        <>
+          <EmptyState
+            icon="chart"
+            title={t("insights.empty")}
+            body={t("insights.emptyBody")}
+            action={{ label: t("insights.changeRange"), onPress: () => month.onOpen(true) }}
+          />
+          {whenEmpty?.(insights)}
+        </>
       ) : null}
       {insights && state !== "empty" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>

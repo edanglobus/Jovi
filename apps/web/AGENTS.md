@@ -169,7 +169,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
-  words and drawing sizes, `components/*Cards.tsx` draw it. Under 10 jobs ever: `FirstJobs`. The
+  words and drawing sizes, `components/*Cards.tsx` draw it. Under 10 jobs ever: `FirstJobs` in place
+  of the charts; payroll, the exports and the month picker stay. Settle up shows only when Money shows the business
+  (`showsInMoney`). The
   tech's phone, balance and the business's name are their own asks (`use-tech-facts.ts`); one that
   fails just doesn't show. The month picker (`monthChoices` from `@jovi/shared`, as the phone) and
   Export to Excel (`/v1/exports/jobs`, the month's done and

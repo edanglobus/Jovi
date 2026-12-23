@@ -131,6 +131,7 @@ function RowLink({ row, render }: { row: RankTableRow; render: ChartLinkRender |
   return render ? cloneElement(render, props) : <a {...props} />;
 }
 
+/** Nothing here is `relative`: it would sit above the row's link and take its clicks. */
 function Cell({ cell }: { cell: RankTableCell }) {
   const { text, marked, markWords, size, quiet } = cell;
   const number = (
@@ -149,14 +150,14 @@ function Cell({ cell }: { cell: RankTableCell }) {
   const words = marked && markWords ? <span className="sr-only">{markWords}</span> : null;
   if (size === undefined) {
     return (
-      <span className="relative whitespace-nowrap">
+      <span className="whitespace-nowrap">
         {number}
         {words}
       </span>
     );
   }
   return (
-    <span className="relative flex items-center gap-3 whitespace-nowrap">
+    <span className="flex items-center gap-3 whitespace-nowrap">
       <span aria-hidden="true" className="h-2 min-w-4 flex-1">
         <span
           className={cn("block h-full rounded-[3px]", barTone(true))}

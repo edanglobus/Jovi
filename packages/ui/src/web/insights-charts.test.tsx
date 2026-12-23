@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-23-0012-web-insights (Shared parts): what the Insights cards add to
 // the chart parts. Text props only. Assumed props, a `size` always 0 to 1:
-// - ChartCard `topic?`, `tint?`, `note?`; StatStrip item `bars?: { size, top? }[]` (silent)
+// - ChartCard `topic?`, `tint?`, `note?`; StatStrip item `bars?: { size, title, top? }[]`
 // - BarList `top?`: the id of the solid row, null for none
 // - ColumnChart column `parts?: { tone: "solid" | "striped" | "gray", size }[]`, first at the
 //   bottom; `scale?: { label, size }[]`
@@ -40,7 +40,7 @@ const shownText = (out: string) => out.split(/<[^>]+>/).filter((text) => text !=
 const broken = /NaN|Infinity|undefined|null|(width|height|size): ?-/;
 
 describe("chart parts without the new props", () => {
-  it("Given `ChartCard`, `StatStrip` and `ColumnChart` without the new props, then their markup is as before, but for colors", () => {
+  it("Given `ChartCard` and `StatStrip` without the new props, then their markup is as before, but for colors", () => {
     const card = renderToStaticMarkup(
       <ChartCard title="By weekday" line="Saturday paid the most">
         <p>Chart</p>
@@ -49,23 +49,12 @@ describe("chart parts without the new props", () => {
     const strip = renderToStaticMarkup(
       <StatStrip items={[{ label: "Jobs today", value: "4", line: "1 done" }]} />,
     );
-    const chart = renderToStaticMarkup(
-      <ColumnChart
-        columns={[
-          { id: "6", label: "Sat", title: "Sat · 9 jobs", size: 1, top: true },
-          { id: "0", label: "Sun", title: "Sun · 4 jobs", size: 0.5, top: false },
-        ]}
-      />,
-    );
 
     expect(withoutColors(card)).toMatchInlineSnapshot(
       `"<section aria-labelledby="_R_0_" class="@container m-0 box-border min-w-0 rounded-sheet border font-sans shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_5%,transparent)]"><div class="flex flex-col gap-5 p-4 @min-[400px]:p-6"><div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 font-sans"><div class="min-w-0 flex-1 basis-60 wrap-anywhere"><h2 id="_R_0_" class="m-0 text-body font-[600]">By weekday</h2><p class="m-0 text-body-small">Saturday paid the most</p></div></div><p>Chart</p></div></section>"`,
     );
     expect(withoutColors(strip)).toMatchInlineSnapshot(
       `"<div class="@container m-0 box-border rounded-sheet border font-sans shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_5%,transparent)]"><dl class="m-0 grid gap-x-6 gap-y-4 px-4 py-4 @min-[280px]:grid-cols-2 @min-[400px]:px-6 @min-[640px]:auto-cols-fr @min-[640px]:grid-flow-col @min-[640px]:grid-cols-none"><div class="min-w-0"><dt class="m-0 text-body-small">Jobs today</dt><dd title="4" class="m-0 mt-0.5 truncate text-heading-2 tabular-nums">4</dd><dd class="m-0 text-body-small">1 done</dd></div></dl></div>"`,
-    );
-    expect(withoutColors(chart)).toMatchInlineSnapshot(
-      `"<ul class="@container m-0 flex list-none p-0 font-sans"><li class="relative m-0 min-w-0 flex-1"><div class="flex flex-col gap-2 pt-1"><div class="flex h-[120px] items-end px-0.5 border-0 border-b border-solid"><div title="Sat · 9 jobs" class="mx-auto w-full max-w-12 rounded-t-[4px]" style="height:100%"></div></div><span aria-hidden="true" class="flex justify-center whitespace-nowrap text-caption">Sat</span><span id="_R_0_-0" class="sr-only">Sat · 9 jobs</span></div></li><li class="relative m-0 min-w-0 flex-1"><div class="flex flex-col gap-2 pt-1"><div class="flex h-[120px] items-end px-0.5 border-0 border-b border-solid"><div title="Sun · 4 jobs" class="mx-auto w-full max-w-12 rounded-t-[4px]" style="height:50%"></div></div><span aria-hidden="true" class="flex justify-center whitespace-nowrap text-caption font-[400]">Sun</span><span id="_R_0_-1" class="sr-only">Sun · 4 jobs</span></div></li></ul>"`,
     );
   });
 });
@@ -147,21 +136,52 @@ describe("chart parts with the new props", () => {
     expect(out).not.toMatch(broken);
   });
 
-  it("Given a `StatStrip` item with `bars`, then they are drawn and never read out", () => {
+  it("Given a `StatStrip` item with `bars`, then they are drawn, and each one's words are read as a list", () => {
     const Strip = loose(StatStrip);
     const item = { label: "Charged", value: "$19,065", line: "$16,260 by Nov 22" };
-    const bars = [{ size: 0.5 }, { size: 0 }, { size: 1, top: true }];
+    const bars = [
+      { size: 0.5, title: "October: $9,000" },
+      { size: 0, title: "November: $0" },
+      { size: 1, title: "December so far: $19,065", top: true },
+    ];
 
     const out = renderToStaticMarkup(<Strip items={[{ ...item, bars }]} />);
 
     expect(out.match(/(?:height|block-size): ?\d+%/g)).toHaveLength(3);
     expect(out).toContain('aria-hidden="true"');
-    expect(shownText(out)).toEqual(["Charged", "$19,065", "$16,260 by Nov 22"]);
+    expect(shownText(out)).toEqual([
+      "Charged",
+      "$19,065",
+      "$16,260 by Nov 22",
+      ...bars.map(({ title }) => title),
+    ]);
+    expect(out.match(/<li\b/g)).toHaveLength(3);
+    // The words are not inside the silent drawing.
+    expect(/<span aria-hidden="true".*?<ul/s.exec(out)?.[0]).not.toContain("October");
     expect(out).not.toMatch(broken);
   });
 });
 
 describe("the new chart parts", () => {
+  it("Given a `RankTable` row with `href`, then nothing in its cells sits above the link that covers the row", () => {
+    const Table = part("RankTable");
+    const cells = [
+      { text: "$3,320", size: 1 },
+      { text: "$98", marked: true, markWords: "best" },
+    ];
+
+    const out = renderToStaticMarkup(
+      <Table
+        columns={["Tech", "You kept", "Per job"]}
+        rows={[{ id: "a", label: "Dani", href: "#dani", cells }]}
+      />,
+    );
+
+    const inCells = (out.match(/<td\b.*?<\/td>/gs) ?? []).join("");
+    expect(inCells).toContain("$98");
+    expect(inCells).not.toMatch(/[" ](relative|absolute)[" ]/);
+  });
+
   it("Given `RunningChart`, then its lines and each point's words show, and a value of 0 or none draws nothing broken", () => {
     const Running = part("RunningChart");
     const line = (id: string, look: string, sizes: number[]) => ({

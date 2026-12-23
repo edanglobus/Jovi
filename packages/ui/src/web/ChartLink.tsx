@@ -5,10 +5,13 @@ import { cn } from "./cn";
 /** The app's router link element; it gets the href, name and classes. Default `<a>`. */
 export type ChartLinkRender = ReactElement<AnchorHTMLAttributes<HTMLAnchorElement>>;
 
+const FOCUS = "outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
+
 export function ChartLink({
   href,
   name,
   describedBy,
+  focusable = false,
   render,
   className,
   children,
@@ -18,19 +21,30 @@ export function ChartLink({
   name?: string | undefined;
   /** Ids of those words, so they are still read. */
   describedBy: string;
+  /** The keyboard reaches the plain box too: it shows more on focus. */
+  focusable?: boolean;
   render?: ChartLinkRender | undefined;
   className: string;
   children: ReactNode;
 }) {
-  if (href === undefined) return <div className={className}>{children}</div>;
+  if (href === undefined) {
+    const stop = focusable && {
+      tabIndex: 0,
+      role: "group",
+      "aria-labelledby": describedBy,
+      className: cn(className, "rounded-control", FOCUS),
+    };
+    return (
+      <div className={className} {...stop}>
+        {children}
+      </div>
+    );
+  }
   const props: AnchorHTMLAttributes<HTMLAnchorElement> = {
     href,
     "aria-label": name,
     "aria-describedby": describedBy,
-    className: cn(
-      className,
-      "rounded-control text-inherit no-underline outline-none hover:bg-bg-hover focus-visible:ring-4 focus-visible:ring-focus-ring",
-    ),
+    className: cn(className, "rounded-control text-inherit no-underline hover:bg-bg-hover", FOCUS),
     children,
   };
   return render ? cloneElement(render, props) : <a {...props} />;

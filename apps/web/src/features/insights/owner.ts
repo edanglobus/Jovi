@@ -40,6 +40,14 @@ const sizeIn = (values: number[]) => {
   return (value: number) => (highest > 0 ? Math.max(value, 0) / highest : 0);
 };
 
+/** "December so far" while the month runs, else "November". */
+const monthLabel = (insights: OwnerInsights, month: string, form: "monthOnly" | "short") => {
+  const name = monthName(month, form);
+  return insights.isRunning && month === insights.month
+    ? t("insights.soFar", { month: name })
+    : name;
+};
+
 /** What a card says: its topic, and a title when there is something to say. */
 export type CardHead = { topic: string; title: string };
 const head = (topic: string, title: string | null): CardHead | { title: string } =>
@@ -219,21 +227,18 @@ export function moneyWent(insights: OwnerInsights) {
     scale: scale.map((cents) => ({ label: shortDollars.format(cents / 100), size: size(cents) })),
     columns: months.map((one): ColumnChartColumn => {
       const name = monthName(one.month, "monthOnly");
-      const isShown = one.month === insights.month;
       const rows = [
         { label: t("insights.charged"), value: money(one.chargedCents) },
         { label: t("insights.youKept"), value: money(one.keptCents) },
         { label: pay, value: money(one.techPayCents) },
         { label: t("insights.parts"), value: money(one.partsCents) },
       ];
-      const short = monthName(one.month, "short");
       return {
         id: one.month,
-        label: isShown && insights.isRunning ? t("insights.soFar", { month: short }) : short,
+        label: monthLabel(insights, one.month, "short"),
         title: [name, ...rows.map(({ label, value }) => `${label} ${value}`)].join(" · "),
         tip: { title: name, rows },
-        size: size(one.chargedCents),
-        top: isShown,
+        top: one.month === insights.month,
         parts: [
           { tone: "solid", size: size(one.keptCents) },
           { tone: "striped", size: size(one.techPayCents) },
@@ -280,15 +285,23 @@ export function numberItems(insights: OwnerInsights): StatStripItem[] {
     label: string,
     value: string,
     line: string | false | null,
-    of: (month: InsightNumbers) => number,
+    kind: "money" | "count",
+    of: (month: InsightNumbers) => number | null,
   ): StatStripItem => {
     const { months } = insights.whereMoneyWent;
-    const size = sizeIn(months.map(of));
+    const size = sizeIn(months.map((one) => of(one) ?? 0));
     return {
       label,
       value,
       ...(line && { line }),
-      bars: months.map((one) => ({ size: size(of(one)), top: one.month === insights.month })),
+      bars: months.map((one) => ({
+        size: size(of(one) ?? 0),
+        title: t("insights.monthValue", {
+          month: monthLabel(insights, one.month, "monthOnly"),
+          value: showNumber(kind, of(one)),
+        }),
+        top: one.month === insights.month,
+      })),
     };
   };
   return [
@@ -296,24 +309,28 @@ export function numberItems(insights: OwnerInsights): StatStripItem[] {
       t("insights.charged"),
       money(numbers.chargedCents),
       before && then(money(before.numbers.chargedCents)),
+      "money",
       (one) => one.chargedCents,
     ),
     item(
       t("insights.jobsDone"),
       showNumber("count", numbers.jobsDone),
       before && then(showNumber("count", before.numbers.jobsDone)),
+      "count",
       (one) => one.jobsDone,
     ),
     item(
       t("insights.averageJob"),
       showNumber("money", numbers.averageCents),
       average,
-      (one) => one.averageCents ?? 0,
+      "money",
+      (one) => one.averageCents,
     ),
     item(
       t("insights.canceled"),
       showNumber("count", numbers.jobsCanceled),
       canceled,
+      "count",
       (one) => one.jobsCanceled,
     ),
   ];

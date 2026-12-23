@@ -35,6 +35,7 @@ example is December 22, 2026 of `web-insights.png`. API fields per card: `shape.
 - [ ] Given What got away, then there is no "See the jobs" button
 - [ ] Given areas or lead sources with a null row, then it is last and reads "No area" or "Not set"
 - [ ] Given payments, then the title says what techs collected, the two parts show as sent, and Settle up opens `/money`
+- [ ] Given no `balance.view_all`, or Money shows another business, then there is no Settle up
 - [ ] Given a month, job type, lead source or payment row, then it opens the same `/jobs` link as before; areas and hours are plain
 
 ## One tech
@@ -45,6 +46,7 @@ example is December 22, 2026 of `web-insights.png`. API fields per card: `shape.
 - [ ] Given a job type with `isTooFew`, then its row says "Too few to compare"; given no price of others, then "—"
 - [ ] Given a team average, then Average job reads "$219 for the team"; given `team` null, then no such line
 - [ ] Given Dani's balance of -31000, then the last line reads "Dani owes you $310.00 now" and Settle up opens his step on Money; given 6300, "You owe Dani $63.00 now"; given 0 or no `balance.view_all`, no line
+- [ ] Given a tech with no job in the month, then the page still says what they owe, with Settle up; even, then no line
 - [ ] Given `team.manage` and a phone, then Call is a `tel:` link to it; else there is no Call
 - [ ] Given Export, then the file is asked for that tech's jobs of that month only
 - [ ] Given a job type, area, month or payment row on this page, then it is no link
@@ -56,6 +58,7 @@ example is December 22, 2026 of `web-insights.png`. API fields per card: `shape.
 
 - [ ] Given fewer than 10 jobs ever, then the page shows the jobs and no charts (parent)
 - [ ] Given 3 jobs, then it says kept so far, charged, each job with its type, tech and day, and "7 more jobs and this page can compare"
+- [ ] Given fewer than 10 jobs ever, then the month picker, Compare months, Export and Technician payroll with its export stay, on the picked month
 - [ ] Given `mostKeptJobId` null, then no job is named the most
 - [ ] Given no job yet, then it says so and New job opens the shell's drawer; without `job.create` there is no button
 
@@ -72,8 +75,11 @@ example is December 22, 2026 of `web-insights.png`. API fields per card: `shape.
 
 ## Shared parts (`packages/ui`)
 
-- [ ] Given `ChartCard`, `StatStrip` and `ColumnChart` without the new props, then their markup is as before, but for colors
+- [ ] Given `ChartCard` and `StatStrip` without the new props, then their markup is as before, but for colors
 - [ ] Given `RunningChart`, `HeatGrid` and `SplitBar`, then `@jovi/ui/web` exports each, with a story next to it, and a value of 0 or none draws nothing broken
+- [ ] Given a `StatStrip` item with `bars`, then each one's words are read as a list
+- [ ] Given a plain column with a `tip`, then the keyboard reaches it and its numbers show
+- [ ] Given a `RankTable` row with `href`, then a press on any of its numbers opens it (real browser, `visual/keys.spec.ts`)
 - [ ] Given the chart colors, then they come from tokens, and text on the tint passes the contrast test
 
 ## Kept from PR 710
@@ -93,6 +99,9 @@ The test writer changes only these, in the tests of This month:
 
 - `2026-12-22-2012-web-money-insights-v4`, Part 2, This month: the strip's five numbers and green or red
   lines, Highlights, the seven cards, the ink bar, and "the breakdowns are loading or failed" (one answer now)
+- The same spec's Shared parts: `StatStrip` `lineTone`, `BarList` `avatar` and plain `ColumnChart` bars, which no page
+  uses now. `2026-12-15-0555-web-insights` tiles and the `2026-12-15-1050-compare-months` line on them: their rules are
+  tested on `difference`
 - `2026-12-18-2201-month-drilldown`: the links from technician rows (now the tech's page), weekdays, hours
   and highlights. `/jobs` still reads those URLs
 

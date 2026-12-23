@@ -1,9 +1,9 @@
 import { GroupCard, ListRow } from "@jovi/ui/web";
 import type { CompareCard as Card, CompareRow } from "../compare";
-import { newsTone, type StatChange } from "../insights";
+import { type News, newsTone } from "../insights";
 
 /** One compare card (design Compare periods): month title, subtitle, five numbers. */
-export function CompareCard({ card }: { card: Card<CompareRow & { news?: StatChange["news"] }> }) {
+export function CompareCard({ card }: { card: Card<CompareRow & { news?: News }> }) {
   return (
     <GroupCard title={card.title} line={card.subtitle}>
       {card.rows.map((row) => {

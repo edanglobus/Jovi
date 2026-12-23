@@ -78,7 +78,8 @@ The balance line shows only when Money shows the same business (`balance.view_al
 - **Hours** start at 6 AM as in the picture. The blocks after midnight are that same calendar day's, early
 - **Below zero**: a kept number reads "−$120" and its bar is empty
 - **First jobs**: no web picture. The page follows the phone's (`phone-insights-first-jobs.png`) with the web's
-  cards: kept so far, the jobs, how many to go, and New job (the shell's drawer, with `job.create`)
+  cards: kept so far, the jobs, how many to go, and New job (the shell's drawer, with `job.create`). Only the
+  charts go: the month picker, Compare, Export and payroll stay, as the exports have no other place
 
 ## Parts (`@jovi/ui/web`), text props only, a story each
 
@@ -86,8 +87,8 @@ The balance line shows only when Money shows the same business (`balance.view_al
 | -------------- | ------------------------------------------------------------------------------------- |
 | `ChartCard`    | `topic?` (small line above the title), `tint?`, `note?` (under a line, at the bottom) |
 | `BarList`      | Bar under the row, `top?` picks the solid one                                         |
-| `ColumnChart`  | `parts?` per column (solid, striped, gray), `scale?` labels, words on hover and focus |
-| `StatStrip`    | `bars?` per item; without it nothing changes for Today and Money                      |
+| `ColumnChart`  | `parts` per column (solid, striped, gray), `scale` labels, words on hover and focus   |
+| `StatStrip`    | `bars?` per item, each with words; without it nothing changes for Today and Money     |
 | `RunningChart` | New: the three lines of the kept card                                                 |
 | `HeatGrid`     | New: days by hours, six shades                                                        |
 | `SplitBar`     | New: parts of one amount in a bar. B463 uses it too                                   |

@@ -24,7 +24,7 @@ const rows = [
     href: "/jobs?payment=cash",
     name: "Open Cash jobs, November 2026",
   },
-  { id: "dani", label: "Dani", line: "58 jobs", avatar: "Dani", value: "$3,750", size: 0.5 },
+  { id: "dani", label: "Dani", line: "58 jobs", value: "$3,750", size: 0.5 },
   { id: "none", label: "Not set", value: "$0", size: 0 },
 ];
 
@@ -35,8 +35,7 @@ describe("@jovi/ui/web BarList", () => {
     expect(cash).toMatch(/<a\b[^>]*href="\/jobs\?payment=cash"/);
     expect(cash).toMatch(/<a\b[^>]*aria-label="Open Cash jobs, November 2026"/);
     expect(shownText(cash ?? "")).toEqual(["Cash · 75%", "$7,500"]);
-    // The avatar's initials, then the words.
-    expect(shownText(dani ?? "")).toEqual(["D", "Dani", "58 jobs", "$3,750"]);
+    expect(shownText(dani ?? "")).toEqual(["Dani", "58 jobs", "$3,750"]);
     expect(shownText(none ?? "")).toEqual(["Not set", "$0"]);
     expect(`${dani}${none}`).not.toContain("<a");
     expect([cash, dani, none].map(barOf)).toEqual(["100", "50", "0"]);

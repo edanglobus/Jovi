@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { BarList } from "./BarList";
 import { Button } from "./Button";
 import { ChartCard } from "./ChartCard";
-import { ColumnChart } from "./ColumnChart";
 
 const meta: Meta = {
   title: "Web/ChartCard",
@@ -25,11 +24,12 @@ export const Kinds: StoryObj = {
           </Button>
         }
       >
-        <ColumnChart
-          columns={[
-            { id: "5", label: "Fri", title: "Fri · $2,980 · 7 jobs", size: 0.7, top: false },
-            { id: "6", label: "Sat", title: "Sat · $4,210 · 9 jobs", size: 1, top: true },
-            { id: "0", label: "Sun", title: "Sun · $1,000 · 2 jobs", size: 0.24, top: false },
+        <BarList
+          top="6"
+          rows={[
+            { id: "5", label: "Fri", line: "7 jobs", value: "$2,980", size: 0.7 },
+            { id: "6", label: "Sat", line: "9 jobs", value: "$4,210", size: 1 },
+            { id: "0", label: "Sun", line: "2 jobs", value: "$1,000", size: 0.24 },
           ]}
         />
       </ChartCard>

@@ -176,7 +176,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                     |
 | `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                        |
-| `StatStrip`   | `items` `{label, value, line?, lineTone?, bars?}[]`: numbers in one card, `lineTone` good \| bad (B346), `bars` the months behind it (B460)                                   |
+| `StatStrip`   | `items` `{label, value, line?, bars?}[]`: numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460)                          |
 | `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                    |
 | `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)            |
 | `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                         |
@@ -198,13 +198,14 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   `ChartCardHead` is also a `DataTable`'s `header`). `size` is always 0 to 1, `render` is the
   router's link, `name` hides the words in a link, so `ChartLink` reads the value too
   (`aria-describedby`)
-  - `BarList` `rows` `{id, label, line?, lineWords?, avatar?, value, size?, href?, name?}[]`,
-    `top?` (the row in full blue; null: none), `lineBelow?`
-  - `ColumnChart` `columns` `{id, label, title, size, top, parts?, tip?, href?, name?}[]`, `scale?`
-    (then the columns are stacked from `parts`); `ChartLegend` `items` `{label, tone}[]`
+  - `BarList` `rows` `{id, label, line?, lineWords?, value, size?, href?, name?}[]`,
+    `top?` (the row in full blue; else none), `lineBelow?`
+  - `ColumnChart` `columns` `{id, label, title, top, parts, tip?, href?, name?}[]`, `scale` (stacked from `parts`; a plain
+    column with a `tip` is a Tab stop); `ChartLegend` `items` `{label, tone}[]`
   - `RunningChart` (in a tinted card) `days`, `lines` `{id, label, look, points}[]`, `marks?`,
     `dayLabel?`; `HeatGrid` `columns`, `rows`, with `HeatLegend`; `SplitBar` `parts`;
-    `RankTable` `columns`, `rows` (cells can be `marked`: the best one)
+    `RankTable` `columns`, `rows` (cells can be `marked`: the best one; nothing in a cell may be
+    `relative`, or it takes the row link's clicks)
   - `PeriodPicker` `label`, `value`, `items`, `back`, `forward`: a `Menu` between two arrows
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
     techs' pay striped, parts gray. Only charts use them; a meaning is never by color alone

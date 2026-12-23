@@ -24,6 +24,8 @@ import { CardsRow } from "./CardsRow";
 import { rowLink } from "./MonthCards";
 
 type Props = { insights: OwnerInsights };
+/** `canSettle`: Money shows this business, so Settle up can open it. */
+type PaidProps = Props & { canSettle: boolean };
 
 function JobTypesCard({ insights }: Props) {
   const { head, columns, rows } = jobTypesCard(insights);
@@ -66,17 +68,19 @@ function GotAwayCard({ insights }: Props) {
   );
 }
 
-function PaymentsCard({ insights }: Props) {
+function PaymentsCard({ insights, canSettle }: PaidProps) {
   const { head, parts, rows } = paymentsCard(insights);
   const settleUp = t("insights.settleUp");
   return (
     <ChartCard
       {...head}
-      noteAction={
-        <TextLink href="/money" render={<AppLink href="/money">{settleUp}</AppLink>}>
-          {settleUp}
-        </TextLink>
-      }
+      {...(canSettle && {
+        noteAction: (
+          <TextLink href="/money" render={<AppLink href="/money">{settleUp}</AppLink>}>
+            {settleUp}
+          </TextLink>
+        ),
+      })}
     >
       <SplitBar parts={parts} />
       <BarList rows={rows} render={rowLink} />
@@ -90,7 +94,7 @@ const HOURS_WIDTHS = [
   { min: 280, grow: 3 },
 ];
 
-export function BusinessCards({ insights }: Props) {
+export function BusinessCards({ insights, canSettle }: PaidProps) {
   const areas = areasCard(insights);
   const sources = leadSourcesCard(insights);
   return (
@@ -110,7 +114,7 @@ export function BusinessCards({ insights }: Props) {
         <ChartCard {...sources.head}>
           <BarList rows={sources.rows} top={sources.top} render={rowLink} />
         </ChartCard>
-        <PaymentsCard insights={insights} />
+        <PaymentsCard insights={insights} canSettle={canSettle} />
       </CardsRow>
     </>
   );

@@ -26,17 +26,17 @@ function SameJobCard({ insights }: { insights: OwnerInsights }) {
 }
 
 /** "Dani owes you $310.00 now" and Settle up, which opens his step on Money and sends nothing. */
-function balanceNote({ insights, businessId, balanceCents }: Props) {
+function techBalance({ insights, businessId, balanceCents }: Props) {
   const { tech } = insights;
-  if (!tech || balanceCents === null) return {};
+  if (!tech || balanceCents === null) return null;
   const href = moneySettleHref(businessId, tech.techId);
   const settleUp = t("insights.settleUp");
   return {
-    note: t(balanceCents < 0 ? "insights.techOwesYou" : "insights.youOweTech", {
+    line: t(balanceCents < 0 ? "insights.techOwesYou" : "insights.youOweTech", {
       name: personName(tech.name),
       amount: formatMoney(Math.abs(balanceCents) as Cents, "en-US"),
     }),
-    noteAction: (
+    settleUp: (
       <TextLink href={href} render={<AppLink href={href}>{settleUp}</AppLink>}>
         {settleUp}
       </TextLink>
@@ -44,8 +44,15 @@ function balanceNote({ insights, businessId, balanceCents }: Props) {
   };
 }
 
+/** The balance alone, in a month with no job: it is of all time. */
+export function TechBalanceCard(props: Props) {
+  const balance = techBalance(props);
+  return balance ? <ChartCard title={balance.line} action={balance.settleUp} /> : null;
+}
+
 export function TechCards(props: Props) {
   const { insights } = props;
+  const balance = techBalance(props);
   const types = techJobTypes(insights);
   const areas = areasCard(insights);
   const payments = paymentsCard(insights);
@@ -61,7 +68,10 @@ export function TechCards(props: Props) {
         <ChartCard {...areas.head}>
           <BarList rows={areas.rows} top={areas.top} />
         </ChartCard>
-        <ChartCard {...payments.head} {...balanceNote(props)}>
+        <ChartCard
+          {...payments.head}
+          {...(balance && { note: balance.line, noteAction: balance.settleUp })}
+        >
           <BarList rows={payments.rows} />
         </ChartCard>
       </CardsRow>

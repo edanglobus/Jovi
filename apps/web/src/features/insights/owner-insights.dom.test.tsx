@@ -17,6 +17,7 @@ import {
   goTo,
   heard,
   holding,
+  isAbove,
   isArrowOff,
   keptCard,
   linkNamed,
@@ -24,9 +25,11 @@ import {
   menuItems,
   names,
   number,
+  numberMonths,
   OWNER,
   ok,
   openPage,
+  payroll,
   press,
   read,
   reload,
@@ -607,6 +610,7 @@ describe("insights: the cards", () => {
   });
 
   it("Given payments, then the title says what techs collected, the two parts show as sent, and Settle up opens `/money`", async () => {
+    signIn({ [A]: [...OWNER, "balance.view_all"] });
     await open();
     const said = says(PAID);
     const parts = read(topic(PAID));
@@ -620,6 +624,21 @@ describe("insights: the cards", () => {
     expect(card).toContain("46");
     expect(card).toContain("$10,455");
     expect(url()).toBe("/money");
+  });
+
+  it("Given no `balance.view_all`, or Money shows another business, then there is no Settle up", async () => {
+    await open();
+    const without = [says(PAID), linkNamed("Settle up")];
+    // Insights shows B, the first with `analytics.view_all`; Money shows A.
+    signIn({ [A]: ["balance.view_all"], [B]: [...OWNER, "balance.view_all"] });
+    freshPage();
+
+    await open();
+
+    expect(without).toEqual(["Techs collected $8,610 of it", undefined]);
+    expect(sentTo("getOwnerInsights").at(-1)).toMatchObject({ businessId: B });
+    expect(says(PAID)).toBe("Techs collected $8,610 of it");
+    expect(linkNamed("Settle up")).toBeUndefined();
   });
 
   it("Given a month, job type, lead source or payment row, then it opens the same `/jobs` link as before; areas and hours are plain", async () => {
@@ -698,6 +717,26 @@ describe("insights: first jobs", () => {
     expect(row("Lockout", "Dani")).toMatch(/Saturday|Dec(ember)? 19/);
     expect(row("Lockout", "Dani")).toContain("$90");
     expect(shown()).toContain("7 more jobs and this page can compare");
+  });
+
+  it("Given fewer than 10 jobs ever, then the month picker, Compare months, Export and Technician payroll with its export stay, on the picked month", async () => {
+    api.answers.getOwnerInsights = () => first(threeJobs);
+    await open();
+
+    expect(shownMonth()).toBe("December 2026");
+    expect(linkNamed("Compare months")).toBeDefined();
+    const jobs = [...document.querySelectorAll("li")].find((one) => read(one).includes("Rekey"));
+    expect(isAbove(jobs, payroll())).toBe(true);
+    await press(button("Export payroll"));
+    await press(button("Export to Excel"));
+
+    expect(sentTo("exportTechPay")).toHaveLength(1);
+    expect(sentTo("exportJobs")).toMatchObject([
+      { from: "2026-12-01T06:00:00.000Z", to: "2027-01-01T06:00:00.000Z" },
+    ]);
+    await press(arrow("earlier"));
+    expect(url()).toBe("/insights?month=2026-11");
+    expect(sentTo("getTechPay").at(-1)).toMatchObject({ month: "2026-11" });
   });
 
   it("Given `mostKeptJobId` null, then no job is named the most", async () => {
@@ -799,6 +838,15 @@ describe("insights: month, states and layout", () => {
     for (const { chargedCents } of whereMoneyWent.months) {
       expect(said(topic(WHERE))).toContain(dollars(chargedCents));
     }
+    const { months } = whereMoneyWent;
+    const each = (value: (one: (typeof months)[number]) => string) => {
+      const said = ["July", "August", "September", "October", "November", "December so far"];
+      return months.map((one, index) => `${said[index]}: ${value(one)}`);
+    };
+    expect(numberMonths("Charged")).toEqual(each((one) => dollars(one.chargedCents)));
+    expect(numberMonths("Jobs done")).toEqual(each((one) => String(one.jobsDone)));
+    expect(numberMonths("Average job")).toEqual(each((one) => dollars(one.averageCents ?? 0)));
+    expect(numberMonths("Canceled")).toEqual(each((one) => String(one.jobsCanceled)));
     for (const row of leadSources.rows) {
       expect(said(topic(SOURCES))).toContain(dollars(row.chargedCents));
     }

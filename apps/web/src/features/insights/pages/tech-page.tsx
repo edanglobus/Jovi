@@ -8,7 +8,7 @@ import { ExportButton } from "../components/ExportButton";
 import { MonthCards } from "../components/MonthCards";
 import { MonthPicker } from "../components/MonthPicker";
 import { OwnerStates } from "../components/OwnerStates";
-import { TechCards } from "../components/TechCards";
+import { TechBalanceCard, TechCards } from "../components/TechCards";
 import { type OwnerPage, useOwnerInsights } from "../hooks/use-owner-insights";
 import { type TechFacts, useTechFacts } from "../hooks/use-tech-facts";
 import { insightsHref } from "../insights";
@@ -79,17 +79,26 @@ export function TechPage() {
       </>
     );
   }
+  const { balanceCents } = facts;
   return (
-    <OwnerStates page={page} header={header}>
+    <OwnerStates
+      page={page}
+      header={header}
+      whenEmpty={(insights) =>
+        businessId ? (
+          <TechBalanceCard
+            insights={insights}
+            businessId={businessId}
+            balanceCents={balanceCents}
+          />
+        ) : null
+      }
+    >
       {(insights) => (
         <>
           <MonthCards insights={insights} />
           {businessId ? (
-            <TechCards
-              insights={insights}
-              businessId={businessId}
-              balanceCents={facts.balanceCents}
-            />
+            <TechCards insights={insights} businessId={businessId} balanceCents={balanceCents} />
           ) : null}
         </>
       )}
