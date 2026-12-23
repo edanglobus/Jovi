@@ -113,13 +113,18 @@ interface JobSeed {
   leadSource?: string;
   jobTypeId?: string;
   deleted?: boolean;
+  /** Canceled jobs only. */
+  cancelReason?: string;
 }
 
 let jobNumber = 2000;
 
 /** What a job of this status holds about its end; every other column stays empty. */
-function closing({ status, start, amount = 10_000, method = "cash", closedAt = start }: JobSeed) {
-  if (status === "canceled") return { closed_at: closedAt };
+function closing(seed: JobSeed) {
+  const { status, start, amount = 10_000, method = "cash", closedAt = start } = seed;
+  if (status === "canceled") {
+    return { closed_at: closedAt, cancel_reason: seed.cancelReason ?? null };
+  }
   if (status !== "done") return {};
   return {
     closed_at: closedAt,
@@ -594,7 +599,7 @@ describe("Jobs table: filters and pages", () => {
         select id from jobs.job_types where business_id = ${shop.businessId} order by id limit 2`;
       const [typeA, typeB] = types.map((type) => type.id);
       if (!typeA || !typeB) throw new Error("the trade pack has fewer than two job types");
-      // Tuesday 09:20 in Chicago: the job every filter below finds, bar maxAmountCents and to.
+      // Tuesday 09:20 in Chicago: the job every filter below finds, bar maxAmountCents, to and the cancel ones.
       const id = await addJob(shop, {
         status: "done",
         start: new Date("2026-03-03T15:20:00Z"),
@@ -623,6 +628,13 @@ describe("Jobs table: filters and pages", () => {
         jobTypeId: typeB,
         address: "5 Oak St",
       });
+      await addJob(shop, {
+        status: "canceled",
+        start: new Date("2026-02-11T19:00:00Z"),
+        cancelReason: "Price too high",
+        jobTypeId: typeB,
+        address: "3 Pine St",
+      });
       const [job] = await db.admin<{ customer_id: string }[]>`
         select customer_id from jobs.jobs where id = ${id}`;
       match = { tech: mike.id, jobTypeId: typeA, customerId: job?.customer_id ?? "" };
@@ -645,6 +657,9 @@ describe("Jobs table: filters and pages", () => {
       hours: () => ({ hours: [9] }),
       doneFrom: () => ({ doneFrom: "2026-03-01T00:00:00.000Z" }),
       doneTo: () => ({ doneTo: "2026-03-01T00:00:00.000Z" }),
+      cancelKinds: () => ({ cancelKinds: ["price_too_high"] }),
+      canceledFrom: () => ({ canceledFrom: "2026-02-01T00:00:00.000Z" }),
+      canceledTo: () => ({ canceledTo: "2026-03-01T00:00:00.000Z" }),
     };
 
     it.each(Object.entries(filters))(
@@ -657,7 +672,7 @@ describe("Jobs table: filters and pages", () => {
         const search = await post("/v1/jobs/search", bearer, body);
 
         const found = ids((await search.json()) as { items: { id: string }[] });
-        // Some of the three jobs, never none or all: else the filter was not tested.
+        // Some of the four jobs, never none or all: else the filter was not tested.
         expect([1, 2]).toContain(found.length);
         expect(ids(table).sort()).toEqual(found.sort());
         expect(table.totals.jobs).toBe(found.length);

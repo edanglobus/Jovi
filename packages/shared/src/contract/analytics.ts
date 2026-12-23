@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { settleUpDaySchema } from "./identity";
 import {
+  cancelKinds,
   checkJobFilters,
   DAY_HOURS,
   jobFiltersSchema,
@@ -321,20 +322,6 @@ export const BUSY_MONTHS = 3;
 
 /** Hours in one busy hours block; blocks start at 0, 2, 4 ... 22. */
 export const BUSY_BLOCK_HOURS = 2;
-
-/**
- * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
- * text, erased) is other: the text itself is never in an answer.
- */
-export const cancelKinds = [
-  "customer_canceled",
-  "found_someone_else",
-  "customer_not_there",
-  "price_too_high",
-  "made_by_mistake",
-  "other",
-] as const;
-export type CancelKind = (typeof cancelKinds)[number];
 
 /** Columns of the techs table that can hold a best number. */
 export const techBestColumns = ["jobs", "average", "canceled", "kept"] as const;
