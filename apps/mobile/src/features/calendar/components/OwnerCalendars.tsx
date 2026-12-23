@@ -4,6 +4,7 @@ import { colors, IconButton, radius, space, textStyles } from "@jovi/ui";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useTabBarRoom } from "../../shell";
 import {
   businessClock,
   type CalendarView,
@@ -20,12 +21,16 @@ const phoneToday = () =>
   businessClock(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).day;
 
 export function OwnerCalendars({ businessIds }: { businessIds: readonly string[] }) {
+  const room = useTabBarRoom();
   const [view, setView] = useState<CalendarView>("day");
   const [day, setDay] = useState(phoneToday);
   const title = view === "day" ? dayTitle(day) : weekTitle(calendarRequest("week", day).from);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.content, { paddingBottom: room + space.xxl }]}
+    >
       <View style={styles.bar}>
         <IconButton
           icon="chevron-back"
@@ -94,7 +99,7 @@ export function OwnerCalendars({ businessIds }: { businessIds: readonly string[]
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { gap: space.lg, paddingBottom: space.xxl },
+  content: { gap: space.lg },
   bar: { flexDirection: "row", alignItems: "center", gap: space.sm },
   title: { ...textStyles.headline, color: colors.ink },
   // The only chevron drawn so far points back; turned around, it points ahead.

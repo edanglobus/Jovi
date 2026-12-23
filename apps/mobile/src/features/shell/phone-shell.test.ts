@@ -1,0 +1,217 @@
+// Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4: how the routes and lists are wired to the
+// shell. Route files and screens don't load in node, so they are read from disk.
+import { describe, expect, it } from "vitest";
+import { offlineBar } from "./offline-bar";
+
+// The app has no @types/node, so type just the fs calls we use.
+interface Fs {
+  existsSync(path: URL): boolean;
+  readFileSync(path: URL, encoding: "utf8"): string;
+}
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule("node:fs") as Fs;
+const src = new URL("../../", import.meta.url);
+/** The file's code without comments; a file that is not there yet is empty. */
+const read = (path: string) => {
+  const url = new URL(path, src);
+  if (!fs.existsSync(url)) return "";
+  return fs.readFileSync(url, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+};
+const isThere = (path: string) => fs.existsSync(new URL(path, src));
+
+const TABS = ["today", "jobs", "money", "me"];
+const tabRoute = (tab: string) => read(`app/(tabs)/${tab}.tsx`);
+const tabsLayout = () => read("app/(tabs)/_layout.tsx");
+const rootLayout = () => read("app/_layout.tsx");
+const tabScreen = () => read("features/shell/screens/TabScreen.tsx");
+/** The opening tag of `<name ...>`, up to its last prop. */
+const tagOf = (code: string, name: string) => code.split(`<${name}`)[1]?.split(/>\s*\n/)[0] ?? "";
+/** The root layout's line of one route. */
+const routeLine = (name: string) =>
+  rootLayout()
+    .split("<Stack.Screen")
+    .find((part) => part.includes(`name="${name}"`)) ?? "";
+
+describe("tabs in the app", () => {
+  it("Given each tab's route, then its name and path are the same as before", () => {
+    const layout = tabsLayout();
+
+    expect(TABS.filter((tab) => !isThere(`app/(tabs)/${tab}.tsx`))).toEqual([]);
+    expect(layout).toMatch(/from "expo-router\/js-tabs"/);
+    expect(layout).toMatch(/APP_TABS\.map\(/);
+    expect(layout).toMatch(/<Tabs\.Screen[^>]*name=\{(?:tab\.)?id\}/);
+  });
+});
+
+describe("new job button", () => {
+  it('Given Avi may create jobs, then every tab has the "+" (the tabs\' own bar gets it, from the token at every render)', () => {
+    const layout = tabsLayout();
+    const hook = read("features/new-job/hooks/use-new-job-action.ts");
+
+    expect(layout).toMatch(/tabBar=\{/);
+    expect(layout).toMatch(/<AppTabBar\b/);
+    expect(layout).toContain("useNewJobAction()");
+    expect(hook).toContain("useSignedIn()");
+    expect(hook).toContain("newJobAction(");
+    expect(hook).not.toMatch(/useState|useMemo|useRef/);
+  });
+
+  it("Given Today, then the old wide New job button is gone", () => {
+    const door = read("features/new-job/index.ts");
+
+    expect(tabRoute("today")).not.toContain("NewJobButton");
+    expect(door).not.toContain("NewJobButton");
+    expect(isThere("features/new-job/components/NewJobButton.tsx")).toBe(false);
+  });
+});
+
+describe("content and the bar", () => {
+  it.each([
+    ["the board", "features/board/components/OwnerBoards.tsx"],
+    ["the calendar", "features/calendar/components/OwnerCalendars.tsx"],
+    ["the jobs list", "features/search/screens/JobsList.tsx"],
+    ["the balances", "features/money/components/BalanceCards.tsx"],
+  ])("Given %s, then its end has the bar's room under it", (_name, path) => {
+    const code = read(path);
+
+    const ends = code
+      .split("contentContainerStyle=")
+      .slice(1)
+      .map((part) => part.slice(0, 160));
+
+    expect(code).toContain("useTabBarRoom()");
+    expect(ends).not.toEqual([]);
+    expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
+  });
+
+  it("Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it", () => {
+    const code = read("features/search/screens/JobsList.tsx");
+    const card = code.split('if (state !== "ready")')[1]?.split("const line =")[0] ?? "";
+
+    expect(tagOf(card, "ScrollView")).toContain("paddingBottom: room");
+    expect(card.indexOf("<StateCard")).toBeGreaterThan(card.indexOf("<ScrollView"));
+    expect(card.indexOf("<StateCard")).toBeLessThan(card.indexOf("</ScrollView>"));
+  });
+
+  it("Given the Me tab, then it scrolls, and Log out is above the bar at the end", () => {
+    const screen = tabScreen();
+    const afterScroll = screen.slice(screen.lastIndexOf("</ScrollView>")).split("\nfunction ")[0];
+
+    expect(tagOf(tabRoute("me"), "TabScreen")).toMatch(/\bscroll\b/);
+    // Log out never depends on the route passing `scroll`.
+    expect(screen).toMatch(/\{scroll \|\| tab === "me" \? \(\s*<ScrollView/);
+    expect(screen).toContain("useTabBarRoom()");
+    expect(screen).toContain("<SignOutButton");
+    expect(afterScroll).not.toContain("<SignOutButton");
+  });
+
+  it("Given a tech with only offers on Today, then the page scrolls", () => {
+    const tag = tagOf(tabRoute("today"), "TabScreen");
+
+    // The board and the calendar scroll by themselves, so only a Today without them scrolls here.
+    expect(tag).toContain("scroll={hasContent && boards.length === 0}");
+  });
+
+  it("Given Today, Jobs, Money or Me, when the phone is offline, then the offline bar shows under the title with the count of waiting updates, as before", () => {
+    const screen = tabScreen();
+    const bar = offlineBar({ offline: true, waiting: 2 });
+
+    const order = ["<TabPage", "<OfflineBar", "{children"].map((part) => screen.indexOf(part));
+
+    expect(TABS.filter((tab) => !tabRoute(tab).includes(`<TabScreen`))).toEqual([]);
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(bar?.count).toContain("2 waiting");
+  });
+
+  it("Given Today, then the logo is before the title and the businesses left out notice is above the offline bar", () => {
+    const screen = tabScreen();
+    const start = tagOf(screen, "TabPage").split("start=")[1] ?? "";
+
+    expect(start).toMatch(/^\{\s*tab === "today" \? \(?\s*<AppLogo collapsed/);
+    expect(tabRoute("today")).toContain("notice={<BusinessesLeftOutNotice />}");
+    expect(screen.indexOf("{notice}")).toBeGreaterThan(-1);
+    expect(screen.indexOf("{notice}")).toBeLessThan(screen.indexOf("<OfflineBar"));
+  });
+
+  it('Given New job was sent from Money, then "Job sent" with Undo shows above the bar on Money', () => {
+    // The words and Undo themselves: new-job/sent-toast.test.ts.
+    const above = tabsLayout().split("<AboveTabBar")[1]?.split("</AboveTabBar>")[0] ?? "";
+    const layer = read("features/shell/components/AboveTabBar.tsx");
+
+    expect(above).toContain("<JobSentToast");
+    expect(tabRoute("today")).not.toContain("JobSentToast");
+    expect(layer).toContain("useTabBarRoom()");
+    expect(layer).toContain("box-none");
+  });
+
+  it('Given a job was handed back, then "Job given back" shows above the bar', () => {
+    const above = tabsLayout().split("<AboveTabBar")[1]?.split("</AboveTabBar>")[0] ?? "";
+
+    expect(above).toContain("<HandBackToast");
+    expect(tabRoute("today")).not.toContain("HandBackToast");
+  });
+});
+
+describe("sheet and links", () => {
+  it("Given the root layout, then `new-job` uses `sheetOptions`, and `delete-account` and `team/invite` are still `modal`", () => {
+    const [newJob, deleteAccount, invite] = [
+      "new-job",
+      "delete-account",
+      "team/invite/[businessId]",
+    ].map(routeLine);
+
+    expect(newJob).toContain("options={sheetOptions()}");
+    expect(deleteAccount).toContain('presentation: "modal"');
+    expect(invite).toContain('presentation: "modal"');
+  });
+
+  it("Given New job opened from a calendar slot or a customer card, then the route still passes the same values", () => {
+    const route = read("app/new-job.tsx");
+
+    const values = [...route.matchAll(/(\w+)\?: string/g)].map(([, name]) => name);
+
+    expect(values).toEqual([
+      "businessId",
+      "scheduledAt",
+      "techId",
+      "techName",
+      "phone",
+      "name",
+      "address",
+    ]);
+    expect(route).toContain("<NewJobScreen slot={slot} customer={customer} />");
+  });
+
+  it("Given New job is a sheet on Android, then its form scrolls inside the sheet", () => {
+    const form = read("features/new-job/screens/NewJobScreen.tsx");
+
+    expect(tagOf(form, "ScrollView")).toContain("nestedScrollEnabled");
+  });
+
+  it("Given a push tap on an offer or a job, or an invite link, then the same route opens as before", () => {
+    const layout = rootLayout();
+    const [signedOut, signedIn] = ["welcome", "tabs"].map((screen) =>
+      layout.indexOf(`guard={screen === "${screen}"}`),
+    );
+    const at = (name: string) => layout.indexOf(`name="${name}"`);
+
+    expect(
+      ["offer/[jobId]", "job/[jobId]", "join"].filter((path) => !isThere(`app/${path}.tsx`)),
+    ).toEqual([]);
+    expect(at("offer/[jobId]")).toBeGreaterThan(signedIn as number);
+    expect(at("job/[jobId]")).toBeGreaterThan(signedIn as number);
+    // Before both guards: an invite link opens signed in or out.
+    expect(at("join")).toBeGreaterThan(-1);
+    expect(at("join")).toBeLessThan(signedOut as number);
+    expect(layout).toContain('useOfferPresses(useOpenOffer(screen === "tabs"))');
+  });
+
+  it("Given the tabs layout, then saved moves are still sent and the push token still saved while the tabs are open", () => {
+    const layout = tabsLayout();
+
+    expect(layout).toContain("useOutboxRounds();");
+    expect(layout).toContain("usePushSignUp();");
+  });
+});

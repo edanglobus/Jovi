@@ -9,4 +9,6 @@
 - New components are styled with v4 classes (`bg-bg-surface`, `rounded-card`), no `StyleSheet`; a
   press uses `usePressScale` (`packages/ui/src/motion`). Rules: `packages/ui/AGENTS.md` "Phone
   building blocks". New screens use `Button`, never `LegacyButton`
+- A tab screen is `TabScreen` (`features/shell`), never its own title or safe area; its content keeps the tab bar's
+  room (`apps/mobile/AGENTS.md` "Shell")
 - Change a shared component carefully: check every screen that uses it

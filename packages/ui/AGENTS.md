@@ -12,6 +12,7 @@ from `@jovi/shared`.
   it: commit it, never edit it (left out of Biome)
 - `haptic(kind)` (`success`, `warning`, `error`, `tick`): never throws or waits, silent in a build
   without the native module
+- `src/motion/spring.ts`: the one spring, `useSpringValue(start)` and `springTo(value, to)` (jumps under reduced motion)
 - `src/motion/use-press-scale.ts`: 97% while pressed, 100% under reduced motion (one listener for the
   app). `style` goes on an `Animated.View`, the handlers on the `Pressable`. React Native's own
   `Animated`: nothing behind the door may import Reanimated (`door.test.ts`)
@@ -53,6 +54,16 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `TextLink`      | `children` (a string), `Pressable` props; 44 high with negative margins, so it fits on a label row |
 | `FormNote`      | `tone?` error, `announce?` (reads a neutral line out: "Sent"), `children` (a string)               |
 | `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                       |
+
+The app's shell (B351, `design/v4/ux-review/phone-*.png`):
+
+| Name      | Props                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset` |
+| `TabPage` | `title`, `subtitle?`, `start?` (logo), `end?` (a button), `topInset`, `children`                                                             |
+
+`TabBar` floats over the page: what scrolls under it ends with `tabBarRoom(bottomInset)` free. Its height is fixed, so its
+words grow only to 1.2.
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it

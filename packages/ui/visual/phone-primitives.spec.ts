@@ -18,27 +18,13 @@
 // phone-listrow--kinds      lines "From yesterday" neutral, "No tech yet" warning, "41 min late" error
 // phone-listrow--narrow     a GroupCard 320 wide, one row: a title of over 40 letters that starts with
 //                           "Sarah Miller", `amount` "$1,240.00" and a Button "Assign" as `end`
-import { readFileSync } from "node:fs";
 import { tokens } from "@jovi/tokens";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { box, channels, open, rgb } from "./phone-page";
 
 const { text, bg, border, action, status } = tokens.color.semantic;
 const CLEAR = "rgba(0, 0, 0, 0)";
 const PRESSED = 0.97;
-
-const channels = (hex: string) =>
-  [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
-const rgb = (hex: string) => `rgb(${channels(hex).join(", ")})`;
-
-type StoryIndex = { entries: Record<string, { id: string }> };
-
-async function open(page: Page, id: string) {
-  const index = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as StoryIndex;
-  expect(Object.keys(index.entries), `Storybook has the story ${id}`).toContain(id);
-  await page.goto(`/iframe.html?id=${id}&viewMode=story`);
-  await page.locator("#storybook-root > *").first().waitFor();
-  await page.evaluate(() => document.fonts.ready);
-}
 
 let marks = 0;
 
@@ -61,12 +47,6 @@ async function rounded(from: Locator, where: "in" | "around"): Promise<Locator> 
   );
   expect(found, `an element with round corners ${where} it`).toBe(true);
   return from.page().locator(`[data-${mark}]`);
-}
-
-async function box(locator: Locator) {
-  const found = await locator.boundingBox();
-  if (!found) throw new Error("The element is not drawn");
-  return { ...found, endX: found.x + found.width, bottom: found.y + found.height };
 }
 
 /** Opacity as seen: every element around it counts. */

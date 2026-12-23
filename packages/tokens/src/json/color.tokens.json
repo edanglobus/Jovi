@@ -317,6 +317,10 @@
       },
       "brand-subtle": {
         "$value": "{primitive.brand.25}"
+      },
+      "brand-selected": {
+        "$value": "{primitive.brand.50}",
+        "$description": "The picked tab"
       }
     },
     "border": {
