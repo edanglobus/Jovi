@@ -32,7 +32,7 @@ Source: backlog row B515.
 ## By hand
 
 - [x] Given the export after the cuts, when measured, then each platform is at least 380,000 bytes smaller than in `shape.md`
-- [ ] Given this PR's CI run, when its sizes are read, then they match a local export of the same merge to 0.01 MB
+- [x] Given this PR's CI run, when its sizes are read, then they match a local export of the same merge to 0.01 MB
 - [ ] Given the next development build on an iPhone and an Android phone, when the welcome page opens, then the picture looks the same (needs a phone, after merge)
 
 ## Permissions

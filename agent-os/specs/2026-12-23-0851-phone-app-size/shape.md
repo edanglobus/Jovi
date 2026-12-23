@@ -20,12 +20,14 @@ fixed limit in the repo that CI checks. The app looks and works the same.
 JS over its size before v4: 9.6% now, 5.2% after.
 
 The built branch exports 5,203,715 (iOS) and 5,207,821 (Android): 385,795 and 385,275 saved.
+Merged with #787 it is 5,228,623 and 5,232,633. CI built the same merge with the same bundle hashes,
+so the size does not depend on the machine. About 167 KB is left under the limit.
 
 **Why "the same commit is 1 MB bigger on another machine" (#698)**: it was the command, not the
 machine. Without `--source-maps`, Hermes keeps debug info inside the bundle (6,266,316 bytes of JS
 on iOS); with it, the debug info goes to the map file (5,097,032). The same tree in another folder
-gives the same size to the byte, so a fixed number can work. Between machines this is not yet
-proven: the first CI run must show the numbers of this table.
+gives the same size to the byte, so a fixed number can work. CI's first run proved it between
+machines too.
 
 ## What is in the JS (iOS, minified, 3,987 KB before Hermes)
 
