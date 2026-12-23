@@ -1203,3 +1203,26 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-23 [web-tests] (#830) a focus check passed alone and failed in the full run, as the panel takes the focus a frame later -> wait for the focus with `vi.waitFor`
 - 2026-12-23 [web] (#830) a panel beside the page lets the owner open job B while A's send waits, and a detached mutation keeps the callbacks of its last render -> compare the sent job with a ref of the open one, wait per job (`useMutationState`), say a late failure on the page (`useLateAssigns`)
 - 2026-12-23 [web] (#830) a form that can be closed while it sends got the old answer in the next form -> count the form's visits and drop an answer of an older one
+- 2026-12-23 [mobile] (#818) auth-js alone saves the session under `supabase.auth.token`, supabase-js under `sb-<first part of the host>-auth-token` -> always give `storageKey` when using auth-js directly, or the update logs everyone out
+- 2026-12-23 [api] (#819) Postgres refuses half a surrogate pair (`"\ud800"`) in JSON just as it refuses a NUL, so both are a 500 -> a text that ends in a `jsonb` value checks `halfCharacter` too, not only control characters
+- 2026-12-23 [contract] (#819) zod's `.overwrite()` changes a text and keeps it a string, so `openapi.yaml` stays the same and `.min()` still works after it -> use it, not `.transform()`, to tidy an input
+- 2026-12-23 [testing] (#820) three old tests clashed with the B381 spec but were not in its "Old lines" list (an exact SQL row, two tests that read a screen's file by name) -> before approving a spec, search all tests for the function and the file names it changes
+- 2026-12-23 [mobile] (#820) a feature's real screen can be drawn without a phone: a throwaway Storybook config that replaces the auth, shell and router doors with stand-ins showed squeezed words at 320 that no test saw -> do this before calling a screen done
+- 2026-12-23 [ui] (#820) `phone-sheetpage--full` fails locally on text smoothing alone (2% of pixels, same layout) -> compare the pictures before touching a baseline
+- 2026-12-23 [mobile] (#820) a hook that keeps a money call's state per mounted screen let two screens send it twice -> keep it above the screens, keyed by person and business, and drop it with `onPersonLeaves`
+- 2026-12-23 [mobile] (#820) doubling every text's size in a browser render showed amounts broken in the middle and a dialog off the screen -> do this for each v4 screen; `adjustsFontSizeToFit` does nothing on the web
+- 2026-12-23 [mobile] (#821) TanStack Query keeps the old `data` through an error, so a 403 followed by an offline read showed names again -> resolve a refusal as `{ refused: code }`, and test ok, 403, offline in a row
+- 2026-12-23 [mobile] (#821) the first full build was 37.6 KB, over the 30 KB cap, and it was measured only at the end -> export and measure after the first working screen
+- 2026-12-23 [mobile] (#821) async functions, key maps, one-use class names and extra exports weigh more in Hermes than they look -> plain promises, template keys for `t()`, classes that are already used, and few exports
+- 2026-12-23 [ui] (#821) react-native-web always gives `fontScale` 1, so stories never show large text -> set the scale in a small harness and look at 320 wide and about 2x
+- 2026-12-23 [ui] (#822) a story gained a whole field and its old picture still passed: pale lines and small text stay under the 1% pixel limit -> after changing a story, update its picture with `--update-snapshots=all` for that story and look at it
+- 2026-12-23 [mobile] (#822) tests in `features/shell` read other features' files by path, so moving code out of a screen fails them only in the full run -> search `features/shell/*.test.ts` for the file name before moving code
+- 2026-12-23 [mobile] (#822) `expo export` without `--source-maps` makes a bundle over 1 MB bigger -> compare sizes only between exports made with the same flags
+- 2026-12-23 [infra] (#828) PowerShell drops the inner quotes of JSON passed to `gcloud` -> give a `cmd /c '...'` form next to the bash one
+- 2026-12-23 [infra] (#828) CI identities have no alerting right -> an alert goes in `bootstrap`, applied by a person, and does nothing until then
+- 2026-12-23 [ui] (#826) Back and the title overlapped at doubled text, because equal `flex-1` sides ignore how wide their words are -> check `useRoomy()` and let the sides keep their own width when it is false
+- 2026-12-23 [ui] (#826) `--update-snapshots` left the old icon picture in place, as one new icon changes under 1% of it -> use `--update-snapshots=all` for a story you changed on purpose
+- 2026-12-23 [mobile] (#827) a query that is off (`enabled: false`) is still `isPending`, so Jobs said "Loading" forever when the read it waits for failed -> count it as pending only when it is on
+- 2026-12-23 [mobile] (#827) a screen that returns another tree per state rebuilds its search box and the keyboard closes -> one list, with the state card as `ListEmptyComponent`
+- 2026-12-23 [mobile] (#827) TanStack Query keeps old data under an error, so a refused list came back with the next offline read -> return the refusal as the query's answer (`readJobsPage`)
+- 2026-12-23 [mobile] (#827) a refused page 2 of an infinite query leaves page 1 in memory -> drop the other pages in `structuralSharing`, which runs before an answer is kept (`jobsPaging`)
