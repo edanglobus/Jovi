@@ -8,7 +8,6 @@ import {
   type Estimate,
   type EstimateFormBody,
   editEstimate,
-  getCustomer,
   getEstimate,
   getJobDetail,
   getJobEstimate,
@@ -45,10 +44,6 @@ async function readEstimate(businessId: string, jobId: string): Promise<HeldEsti
   return { newest, previous: estimate };
 }
 
-const readEmail = async (businessId: string, customerId: string): Promise<string | null> =>
-  valueOrThrow(await getApi().call(getCustomer, { params: { customerId }, query: { businessId } }))
-    .customer.email;
-
 // Contact and note leave memory with the page or drawer.
 const NOT_KEPT = { staleTime: 0, gcTime: 0 } as const;
 
@@ -62,13 +57,6 @@ export const jobQuery = (businessId: string, jobId: string) => ({
 export const estimateQuery = (businessId: string, jobId: string) => ({
   queryKey: ["jobs", "estimate", businessId, jobId] as const,
   queryFn: () => readEstimate(businessId, jobId),
-  ...NOT_KEPT,
-});
-
-export const emailQuery = (businessId: string, customerId: string) => ({
-  queryKey: ["jobs", "estimate-email", businessId, customerId] as const,
-  queryFn: () => readEmail(businessId, customerId),
-  retry: false,
   ...NOT_KEPT,
 });
 

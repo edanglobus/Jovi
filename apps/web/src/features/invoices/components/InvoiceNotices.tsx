@@ -1,5 +1,5 @@
 import { t } from "../../../i18n";
-import { Banner } from "../../ui";
+import { Banner, ConflictBanner } from "../../ui";
 import type { InvoiceActions } from "../hooks/use-invoice-actions";
 import { fixedBy, type HeldInvoice, pdfSaysPaid } from "../invoices";
 
@@ -13,11 +13,18 @@ export function InvoiceNotices({ view, held }: { view: InvoiceActions; held: Hel
         <Banner
           type="error"
           title={t("invoices.failed")}
-          body=""
+          body={view.changed ? t("priced.textStays") : ""}
           action={{ label: t("ui.error.retry"), onPress: notice.onRetry, disabled: !canAct }}
         />
       ) : null}
-      {notice && notice.kind !== "failed" ? (
+      {notice?.kind === "conflict" ? (
+        <ConflictBanner
+          title={t("invoices.conflict")}
+          disabled={!canAct}
+          onShowSaved={view.onShowSaved}
+        />
+      ) : null}
+      {notice?.kind === "done" || notice?.kind === "refused" ? (
         <Banner type={notice.kind === "done" ? "success" : "warning"} title={notice.line} body="" />
       ) : null}
       {shown.emailFailedAt ? <EmailFailed view={view} /> : null}

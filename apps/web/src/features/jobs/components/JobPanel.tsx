@@ -11,7 +11,7 @@ export type JobPanelProps = Pick<
 > & { view: JobPanelView };
 
 export function JobPanel({ view, ...place }: JobPanelProps) {
-  const { openJob, documentsOf, late: _, ...parts } = view;
+  const { openJob, documentsOf, canSeeCustomer, late: _, ...parts } = view;
   return (
     <JobDrawer
       {...parts}
@@ -20,10 +20,10 @@ export function JobPanel({ view, ...place }: JobPanelProps) {
       documents={
         documentsOf === null
           ? undefined
-          : (jobId, status) => (
-              <Fragment key={jobId}>
-                <EstimateCard businessId={documentsOf} jobId={jobId} status={status} />
-                <InvoiceCard businessId={documentsOf} jobId={jobId} />
+          : (job) => (
+              <Fragment key={job.id}>
+                <EstimateCard businessId={documentsOf} jobId={job.id} status={job.status} />
+                <InvoiceCard businessId={documentsOf} job={job} canSeeCustomer={canSeeCustomer} />
               </Fragment>
             )
       }

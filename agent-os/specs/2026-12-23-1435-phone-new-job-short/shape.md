@@ -145,5 +145,5 @@ It gets `form` and shows Who gets it only when `form.who` has options. The zone 
 
 ## Out of scope
 
-- Who is free at a later time before the job exists (B499); a tech adds a job (B436)
+- Who is free at a later time before the job exists (B499, done on the phone in B567: `../2026-12-23-2300-phone-who-is-free-later`); a tech adds a job (B436)
 - Edit job's form; any change to the web's look, words or behavior

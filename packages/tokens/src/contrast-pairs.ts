@@ -44,7 +44,17 @@ export const contrastPairs: readonly ContrastPair[] = [
   ),
   // B460: the tinted Insights card, and the best number of a column.
   ...["text/primary", "text/secondary"].flatMap((name) => text(name, ["chart/card-tint"])),
-  ...text("chart/best", ["status/info-bg"]),
+  ...text("chart/best", ["status/info-bg", "bg/surface"]),
+  // B462: a day's amount on every shade of the phone's calendar; a settle-up day's weekday.
+  ...text("text/primary", [
+    "chart/busy-2",
+    "chart/busy-3",
+    "chart/busy-4",
+    "chart/kept",
+    "chart/none",
+  ]),
+  ...text("text/tertiary", ["chart/none"]),
+  ...text("status/danger", ["bg/selected"]),
   // B545: the headline over the mascot.
   ...text("text/primary", ["bg/mascot"]),
   // The dark words over a column.
