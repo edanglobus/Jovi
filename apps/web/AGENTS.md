@@ -62,7 +62,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
-- `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
+- `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
   first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
   - Steps 1 and 2 with no business: `SetUpPage`, the gate's page at any path. `hooks/use-new-business.ts` holds
@@ -215,15 +215,19 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
   save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `useActionKeys` (`features/ui`) keeps one Idempotency-Key
-  per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
+  per action and body. Amounts are the last saved answer, else "—". Shared with invoices from `features/ui` (B562): `useTypedForm`, `useOneAction`,
+  `PricedItems`, `TaxAndNote`, `CustomerCard`, `ConflictBanner`, `priced.*` words. `useLeaveCheck` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
-- `src/features/invoices/` (B336): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
-  (only once there is an invoice; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
+- `src/features/invoices/` (B336, B562): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
+  (Create invoice until there is one, none on a canceled job; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
   share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
   again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
   `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
   reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
-  reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check
+  reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check.
+  Looking makes nothing: `CreateInvoice` sends `createInvoice` on a press and the API picks the lines. A draft is a form
+  (`use-invoice-draft.ts`); `editInvoice` has no `updatedAt`, so a save reads right before it. `versionOnPage`: typed text
+  keeps its draft on the page. `use-paid-way.ts`: a send asks how it was paid, a done job's method is picked
 - `src/features/customers/`: `/customers`, the business's customers (B105, v4 B348): `PageSearch` (same rules
   as jobs), a `DataTable` 25 at a time from `POST /v1/customers/search` (Show more customers joins the next page
   by cursor, `heldPage`; an open customer stays), and the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job

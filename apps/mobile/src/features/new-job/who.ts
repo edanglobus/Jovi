@@ -1,7 +1,15 @@
 // Who gets it on New job (B79, B379): the choices, who the board says is free now, the lines and the
 // main button. Every rule takes one `view`. The API decides who may get the job; this only shows it.
-// Specs: agent-os/specs/2026-12-15-0549-who-gets-it, 2026-12-23-1435-phone-new-job-short
-import { DEFAULT_LOCALE, formatTime, type Techs, type TodayTech } from "@jovi/shared";
+// Specs: agent-os/specs/2026-12-15-0549-who-gets-it, 2026-12-23-1435-phone-new-job-short,
+// 2026-12-23-2300-phone-who-is-free-later
+import {
+  DEFAULT_LOCALE,
+  formatTime,
+  freeThen,
+  type TechFreeAt,
+  type Techs,
+  type TodayTech,
+} from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import type { NewJobDraft, Who } from "./form";
 
@@ -21,6 +29,13 @@ export interface WhoView {
   can: WhoCan;
   /** The board's techs; null for no board (loading, failed, no `job.view_all`). */
   techs: Techs | null;
+  /** Who is free at the chosen time (B567). Left out, or null and not asking: not known. */
+  later?: LaterTechs;
+}
+
+export interface LaterTechs {
+  techs: TechFreeAt[] | null;
+  isAsking: boolean;
 }
 
 type KeptTech = NonNullable<NewJobDraft["assignTo"]>;
@@ -85,13 +100,26 @@ export function whoLinks(view: WhoView): WhoOption[] {
   ]);
 }
 
-/** The board knows this moment only, so a later job shows no word on who is free. */
+/** The board knows this moment only: a later job reads `later`. */
 const isNow = (draft: NewJobDraft) => draft.when === "now";
 
-function allFreeLine({ draft, techs }: WhoView): string | null {
-  if (!techs) return t("newJob.who.everyone");
-  if (!isNow(draft)) return t("newJob.who.checkLater");
-  return techs.freeNow.length === 0 ? t("newJob.who.noneFree") : null;
+/** Who gets the offer to all free techs, now or at the chosen time; null: not known. */
+function freeOf({ draft, techs, later }: WhoView): TodayTech[] | null {
+  if (!techs) return null;
+  if (isNow(draft)) return techs.freeNow;
+  return later?.techs ? freeThen(techs.others, later.techs) : null;
+}
+
+const isAskingLater = ({ draft, techs, later }: WhoView): boolean =>
+  techs !== null && !isNow(draft) && later?.isAsking === true;
+
+function allFreeLine(view: WhoView): string | null {
+  if (!view.techs) return t("newJob.who.everyone");
+  if (isAskingLater(view)) return t("newJob.who.loading");
+  const free = freeOf(view);
+  if (!free) return t("newJob.who.checkLater");
+  if (free.length > 0) return null;
+  return isNow(view.draft) ? t("newJob.who.noneFree") : t("newJob.who.noneFreeThen");
 }
 
 /** The words under the choice, or null. */
@@ -121,22 +149,42 @@ export interface WhoNote {
 
 /** `whoLine`, and for One tech whether its list is on its way or did not come. */
 export function whoNote(view: WhoView, isLoading: boolean): WhoNote | null {
-  const isOneTech = whoOf(view.draft, view.can) === "assign";
+  const who = whoOf(view.draft, view.can);
+  const isOneTech = who === "assign";
   if (isOneTech && isLoading) {
     return view.draft.assignTo ? null : { text: t("newJob.who.loading"), kind: "loading" };
   }
   const text = whoLine(view);
   if (text === null) return null;
-  return { text, kind: isOneTech && !view.techs ? "failed" : "info" };
+  if (isOneTech && !view.techs) return { text, kind: "failed" };
+  return { text, kind: who === "all" && isAskingLater(view) ? "loading" : "info" };
+}
+
+function freeText(freeUntil: string | null, timeZone: string): string {
+  if (!freeUntil) return t("newJob.tech.free");
+  const time = formatTime(freeUntil, { locale: DEFAULT_LOCALE, timeZone });
+  return t("newJob.tech.freeUntil", { time });
 }
 
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */
 function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) return t("newJob.tech.onJob");
   if (!tech.available) return t("newJob.tech.off");
-  if (!tech.freeUntil) return t("newJob.tech.free");
-  const time = formatTime(tech.freeUntil, { locale: DEFAULT_LOCALE, timeZone });
-  return t("newJob.tech.freeUntil", { time });
+  return freeText(tech.freeUntil, timeZone);
+}
+
+/** The same at the chosen time: "Free", "Free until 5:15 PM", "Busy then", "Not taking offers". */
+function techThenLine(then: TechFreeAt, timeZone: string): string {
+  if (!then.isFree) return t("whoTakesIt.busyThen");
+  if (then.takesOffers === false) return t("newJob.tech.off");
+  return freeText(then.freeUntil, timeZone);
+}
+
+/** The word on one tech, now or at the chosen time; null: not known. */
+function lineOf({ draft, later }: WhoView, tech: TodayTech, timeZone: string): string | null {
+  if (isNow(draft)) return techLine(tech, timeZone);
+  const then = later?.techs?.find(({ techId }) => techId === tech.id);
+  return then ? techThenLine(then, timeZone) : null;
 }
 
 export interface TechRow {
@@ -154,16 +202,16 @@ export function techRows(view: WhoView & { timeZone: string | undefined }): Tech
   return techs.others.map((tech) => ({
     id: tech.id,
     name: personName(tech.name),
-    line: isNow(draft) && timeZone ? techLine(tech, timeZone) : null,
+    line: timeZone ? lineOf(view, tech, timeZone) : null,
     picked: tech.id === kept?.id,
   }));
 }
 
 /** The main button: what the press does. */
 export function mainButton(view: WhoView): { label: string; disabled: boolean } {
-  const { draft, can, techs } = view;
+  const { draft, can } = view;
   const button = (label: string, disabled = false) => ({ label, disabled });
-  const freeCount = techs && isNow(draft) ? techs.freeNow.length : null;
+  const freeCount = freeOf(view)?.length ?? null;
   switch (whoOf(draft, can)) {
     case "all":
       if (freeCount === null) return button(t("newJob.sendFree"));
@@ -181,10 +229,9 @@ export function mainButton(view: WhoView): { label: string; disabled: boolean } 
   }
 }
 
-/** What All free techs sends, for `offerTo`: now the ones the button counted, later whom the API finds. */
-export function sendTo({ draft, techs }: WhoView): { freeTechIds?: string[]; isLater: boolean } {
-  if (!techs) return { isLater: false };
-  return isNow(draft)
-    ? { freeTechIds: techs.freeNow.map(({ id }) => id), isLater: false }
-    : { isLater: true };
+/** What All free techs sends, for `offerTo`: the ones the button counted; not known, whom the API finds. */
+export function sendTo(view: WhoView): { freeTechIds?: string[]; isLater: boolean } {
+  const isLater = view.techs !== null && !isNow(view.draft);
+  const free = freeOf(view);
+  return free ? { freeTechIds: free.map(({ id }) => id), isLater } : { isLater };
 }

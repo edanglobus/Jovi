@@ -5,13 +5,14 @@ import { GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { t } from "../../../i18n";
 import { historyLookBack } from "../../history";
-import { insightsLookBack } from "../../insights";
+import { insightsLookBack, myMonthLookBack } from "../../insights";
 import { mySettleUpsLookBack, settleUpsLookBack } from "../../settle-ups";
 
 export function LookBack({ businesses }: { businesses: BusinessActions }) {
   const router = useRouter();
   const rows = [
     insightsLookBack(businesses),
+    myMonthLookBack(businesses),
     historyLookBack(businesses),
     settleUpsLookBack(businesses),
     mySettleUpsLookBack(businesses),

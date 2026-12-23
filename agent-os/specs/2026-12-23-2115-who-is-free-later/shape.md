@@ -92,4 +92,5 @@ ids…" (B501). It becomes the lines for "failed" and "some free". The fake API 
 ## Follow-up
 
 **Phone New job has the same gap** (`apps/mobile/src/features/new-job/who.ts` `whoLine`, "We check who is free when you
-send it."). It needs a read, states and words of its own, so it is a new row, on this route.
+send it."). It needs a read, states and words of its own, so it is a new row, on this route. Done in B567:
+`../2026-12-23-2300-phone-who-is-free-later`.

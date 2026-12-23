@@ -3,7 +3,8 @@ import { type EstimateDecision, type HandDecisionWay, handDecisionWays } from "@
 import { Button, Dialog, FormNote, Segmented } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { moneyText, numberText } from "../estimates";
+import { centsText } from "../../ui";
+import { numberText } from "../estimates";
 import type { EstimateEditor } from "../hooks/use-estimate-editor";
 
 type Check = NonNullable<EstimateEditor["check"]>;
@@ -49,7 +50,7 @@ function Confirm({
 
 const names = ({ estimate }: Check) => ({
   number: numberText(estimate),
-  total: moneyText(estimate.totalCents),
+  total: centsText(estimate.totalCents),
 });
 
 export function SendCheck({ check, busy }: { check: Check; busy: boolean }) {
@@ -88,28 +89,5 @@ export function DecisionCheck({
         disabled={busy}
       />
     </Confirm>
-  );
-}
-
-/** Unsaved text, and the person is going somewhere else. */
-export function LeaveCheck({ onLeave, onStay }: { onLeave: () => void; onStay: () => void }) {
-  return (
-    <Dialog
-      role="alertdialog"
-      open
-      onOpenChange={(open) => {
-        if (!open) onStay();
-      }}
-      title={t("estimates.leave")}
-      description={t("estimates.leaveBody")}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onLeave}>
-            {t("estimates.leaveAnyway")}
-          </Button>
-          <Button onClick={onStay}>{t("estimates.stay")}</Button>
-        </>
-      }
-    />
   );
 }

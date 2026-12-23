@@ -2,14 +2,18 @@
 // the API refuses answers null, so what was held stops showing at once.
 import {
   codeOf,
+  createInvoice,
+  editInvoice,
   getInvoice,
   getInvoicePdf,
   getJobDetail,
   getJobInvoice,
+  getJobMoney,
   type Invoice,
   isGoneCode,
   type JobDetail,
   type PaymentMethod,
+  type PricedFormBody,
   payInvoice,
   resendInvoice,
   reviseInvoice,
@@ -19,7 +23,7 @@ import {
 } from "@jovi/shared";
 import type { QueryFunctionContext } from "@tanstack/react-query";
 import { getApi } from "../../api";
-import { type HeldInvoice, versionsOf } from "./invoices";
+import { type HeldInvoice, type SendWay, versionsOf } from "./invoices";
 
 const isMissing = (code: string | null): boolean => code === "not_found";
 
@@ -86,10 +90,48 @@ export const invoiceQuery = (businessId: string, jobId: string) => ({
   ...NOT_KEPT,
 });
 
+const readPaidWith = async (businessId: string, jobId: string): Promise<PaymentMethod> =>
+  valueOrThrow(await getApi().call(getJobMoney, { params: { jobId }, query: { businessId } })).money
+    .paymentMethod;
+
+/** How the customer paid at the close: only a done job has it. */
+export const paidWithQuery = (businessId: string, jobId: string) => ({
+  queryKey: ["jobs", "invoice-paid-with", businessId, jobId] as const,
+  queryFn: () => readPaidWith(businessId, jobId),
+  ...NOT_KEPT,
+});
+
 /** A short-lived signed link to the PDF as it was sent. Open it and drop it: never keep or log it. */
 export const readPdfLink = async (businessId: string, invoiceId: string): Promise<string> =>
   valueOrThrow(await getApi().call(getInvoicePdf, { params: { invoiceId }, query: { businessId } }))
     .url;
+
+/** Starts the job's invoice; the API picks its lines and tax. */
+export const createDraft = async ({
+  businessId,
+  jobId,
+  idempotencyKey,
+}: {
+  businessId: string;
+  jobId: string;
+  idempotencyKey: string;
+}): Promise<Invoice> =>
+  valueOrThrow(
+    await getApi().call(createInvoice, {
+      params: { jobId },
+      body: { businessId },
+      idempotencyKey,
+    }),
+  ).invoice;
+
+export const editDraft = async (
+  businessId: string,
+  invoiceId: string,
+  body: PricedFormBody,
+): Promise<Invoice> =>
+  valueOrThrow(
+    await getApi().call(editInvoice, { params: { invoiceId }, body: { businessId, ...body } }),
+  ).invoice;
 
 type Write = { businessId: string; invoiceId: string; idempotencyKey: string };
 
@@ -108,13 +150,17 @@ export const undoPaid = async (write: Write): Promise<Invoice> =>
 export const newVersion = async (write: Write): Promise<Invoice> =>
   valueOrThrow(await getApi().call(reviseInvoice, partsOf(write))).invoice;
 
-/** Sends a draft as it is, unpaid. */
-export const sendDraft = async (write: Write): Promise<Invoice> =>
-  valueOrThrow(await getApi().call(sendInvoice, partsOf(write))).invoice;
-
-export async function markPaid(write: Write, paymentMethod: PaymentMethod): Promise<Invoice> {
+/** The body with how the customer paid, when they did. */
+const paidParts = (write: Write, paymentMethod: PaymentMethod) => {
   const { body, ...rest } = partsOf(write);
-  return valueOrThrow(
-    await getApi().call(payInvoice, { ...rest, body: { ...body, paymentMethod } }),
+  return { ...rest, body: { ...body, paymentMethod } };
+};
+
+/** Sends a draft as it is: marked paid with a method, else unpaid. */
+export const sendDraft = async (write: Write, way: SendWay): Promise<Invoice> =>
+  valueOrThrow(
+    await getApi().call(sendInvoice, way === "not_paid" ? partsOf(write) : paidParts(write, way)),
   ).invoice;
-}
+
+export const markPaid = async (write: Write, paymentMethod: PaymentMethod): Promise<Invoice> =>
+  valueOrThrow(await getApi().call(payInvoice, paidParts(write, paymentMethod))).invoice;

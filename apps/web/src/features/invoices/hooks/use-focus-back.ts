@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 
 /**
  * Once nothing runs and no check is open, the focus goes back to what was pressed, or to the page's
- * title when that is gone (B336).
+ * title when that is gone (B336). `toTitle`: a press before this page drew it, so it starts there.
  */
-export function useFocusBack(settled: boolean) {
+export function useFocusBack(settled: boolean, toTitle = false) {
   const root = useRef<HTMLDivElement>(null);
-  const pressed = useRef<Element | null>(null);
+  const pressed = useRef<Element | "title" | null>(toTitle ? "title" : null);
   useEffect(() => {
     if (!settled || !pressed.current) return;
     // The dialog gives the focus back in a microtask of its own: this one has the last word.

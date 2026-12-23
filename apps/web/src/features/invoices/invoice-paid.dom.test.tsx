@@ -20,6 +20,7 @@ import {
   OWNER,
   offered,
   offlineFailure,
+  ok,
   openWith,
   pickWay,
   press,
@@ -189,6 +190,23 @@ describe("mark as paid and undo", () => {
     expect(next).not.toBe(first);
     expect(more).toEqual([]);
     expect(badge()).toBe("Paid");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2230-web-create-invoice (B562), "Mark as paid".
+describe("mark as paid, undone meanwhile", () => {
+  it("Given a mark as paid whose answer comes back unpaid, when it shows, then no line says it is marked paid, and one says it isn't marked paid any more", async () => {
+    await openWith(InvoicePage, invoice());
+    // A repeat answers the invoice as it is now: someone undid it.
+    server.answers.payInvoice = () => ok({ invoice: change(last().id, {}) });
+    await press(button("Mark as paid"));
+    await pickWay("Cash");
+
+    await press(inCheck("Confirm"));
+
+    expect(badge()).toBe("Unpaid");
+    expect(news()).not.toMatch(/is marked paid/i);
+    expect(news()).toMatch(/isn.t marked paid any more/i);
   });
 });
 

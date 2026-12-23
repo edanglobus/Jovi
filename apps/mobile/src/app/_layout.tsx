@@ -53,6 +53,8 @@ export default function RootLayout() {
           <Stack.Screen name="owner-job/edit/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
           <Stack.Screen name="insights" />
+          <Stack.Screen name="my-month" />
+          <Stack.Screen name="my-week" />
           <Stack.Screen name="history/index" />
           <Stack.Screen name="history/[month]" />
           <Stack.Screen name="balances/[businessId]/[techId]" />

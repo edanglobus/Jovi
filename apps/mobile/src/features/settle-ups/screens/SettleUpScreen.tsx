@@ -16,7 +16,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { useBusinessName } from "../hooks/use-business-name";
+import { useBusinessName } from "../../shell";
 import { useSettleUp } from "../hooks/use-settle-up";
 import { openSettleUpAs } from "../my-settle-ups";
 import {
