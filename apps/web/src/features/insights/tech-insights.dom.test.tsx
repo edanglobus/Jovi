@@ -2,7 +2,7 @@
 // `/insights/techs/<id>?month=…`. The page with its hooks in happy-dom on a small test router; the
 // API and the signed in person are fakes. Assumed: the door exports `TechPage`, which reads the
 // route's `techId` param and the search's `month`. Markup: test/insights-page.fake.tsx.
-import type { Balance, OwnerInsights, TeamMember } from "@jovi/shared";
+import type { ListedBalance, OwnerInsights, TeamMember } from "@jovi/shared";
 import { listBalances, listMembers } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -93,9 +93,9 @@ const withSameJob = (sameJob: Partial<typeof nextToTechs.sameJob>) =>
   answer({ nextToTechs: { ...nextToTechs, sameJob: { ...nextToTechs.sameJob, ...sameJob } } });
 
 const owes = (balanceCents: number) => {
-  const balances: Balance[] = [
-    { techId: MIKE, techName: "Mike", balanceCents: 99900 },
-    { techId: DANI, techName: "Dani", balanceCents },
+  const balances: ListedBalance[] = [
+    { techId: MIKE, techName: "Mike", balanceCents: 99900, jobs: 4, settledAt: null },
+    { techId: DANI, techName: "Dani", balanceCents, jobs: 1, settledAt: null },
   ];
   api.answers.listBalances = () => ok(listBalances.response.schema.parse({ balances }));
 };

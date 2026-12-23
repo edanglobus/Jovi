@@ -1,5 +1,6 @@
 -- B17 acceptance: balances, ledger lines, the owner's amount correction and the closed-money lock.
 -- B89: each balance row names its tech.
+-- B381: each row has its jobs and last settle-up (balance_jobs.sql has the rules).
 -- Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
@@ -173,21 +174,21 @@ update identity.memberships set active = false where user_id = '00000000-0000-00
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a0');
 select is(
   ledger.balances(pg_temp.key_pro()),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900},
-    {"tech_id": "00000000-0000-0000-0000-0000000041a3", "tech_name": "Dan", "balance_cents": -3000}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900, "jobs": 3, "settled_at": null},
+    {"tech_id": "00000000-0000-0000-0000-0000000041a3", "tech_name": "Dan", "balance_cents": -3000, "jobs": 1, "settled_at": null}]'::jsonb,
   'Given the owner, when they read balances, then they get one row per tech with entries in their business, the sum of their entries, and nothing from another business'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a1');
 select is(
   ledger.balances(pg_temp.key_pro()),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900, "jobs": 3, "settled_at": null}]'::jsonb,
   'Given a tech, when they read balances, then they get only their own row, the same number the owner sees'
 );
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a3');
 select is(
   ledger.balances('00000000-0000-0000-0000-00000000410b'),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a3", "tech_name": "Dan", "balance_cents": 0}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a3", "tech_name": "Dan", "balance_cents": 0, "jobs": 0, "settled_at": null}]'::jsonb,
   'Given a tech with no entries in a business, when they read balances there, then their balance is 0'
 );
 
@@ -203,7 +204,7 @@ select is(
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a1');
 select is(
   ledger.balances(pg_temp.key_pro()),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900, "jobs": 3, "settled_at": null}]'::jsonb,
   'Given a tech, when they read balances, then they get only their own row, with their name'
 );
 

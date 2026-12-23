@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { keepPhoneProps, mount, press, readAloud } from "../../testing/phone";
 import { Button, ListRow } from "../index";
 
+/** The person's text size; react-native-web always says 1. */
+const text = vi.hoisted(() => ({ fontScale: 1 }));
+vi.mock("react-native", async (original) => ({
+  ...keepPhoneProps(await original<object>()),
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, ...text }),
+}));
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
 const CHEVRON = ".lucide-chevron-right";
@@ -66,6 +72,39 @@ describe("@jovi/ui ListRow", () => {
     expect(onPress).not.toHaveBeenCalled();
     view.done();
   });
+
+  // Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381). No layout here, so it reads the class.
+  it("Given an avatar and a Button as end, then the words keep more room before the button moves under them", () => {
+    const end = <Button size="sm">{ASSIGN}</Button>;
+    const view = mount(<ListRow title="Dani" avatar="Dani" end={end} />);
+    const plain = mount(<ListRow title="Dani" end={end} />);
+    const words = (one: typeof view) => one.host.querySelector('[data-class*="basis-"]');
+
+    expect(words(view)?.getAttribute("data-class")).toContain("basis-52");
+    expect(words(plain)?.getAttribute("data-class")).toContain("basis-40");
+    view.done();
+    plain.done();
+  });
+
+  it.each([1.1, 2])(
+    "Given large text (%s), then the words get that much more room, never less than at normal size",
+    (fontScale) => {
+      text.fontScale = fontScale;
+      const end = <Button size="sm">{ASSIGN}</Button>;
+      const view = mount(<ListRow title="Dani" avatar="Dani" end={end} />);
+      const plain = mount(<ListRow title="Dani" end={end} />);
+      text.fontScale = 1;
+      const basis = (one: typeof view) =>
+        Number.parseFloat(
+          one.host.querySelector<HTMLElement>('[data-class*="basis-"]')?.style.flexBasis ?? "",
+        );
+
+      expect(basis(view)).toBeCloseTo(208 * fontScale);
+      expect(basis(plain)).toBeCloseTo(160 * fontScale);
+      view.done();
+      plain.done();
+    },
+  );
 
   it("Given a ListRow without onPress, then it is not a button and has no chevron", () => {
     const view = mount(<ListRow title="Kevin Brooks" line="3:00 PM" />);

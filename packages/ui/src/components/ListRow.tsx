@@ -37,8 +37,9 @@ const LINE_TONES: Record<ListRowTone, string> = {
 
 const { icon: iconColor } = tokens.color.semantic.fg;
 
-/** The least room the words keep beside the end (`basis-40`). */
+/** The least room the words keep beside the end (`basis-40`), and with an avatar beside a Button (`basis-52`). */
 const WORDS = 160;
+const WORDS_WITH_AVATAR = 208;
 
 type PartProps = ViewProps & {
   className: string;
@@ -112,9 +113,12 @@ export function ListRow({
   const hasEnd = Boolean(end);
   const wholeRow = hasEnd ? undefined : onPress;
   const wordsOnly = hasEnd ? onPress : undefined;
-  // Large text needs more room for the words, so the end goes under them before a name breaks.
+  // How narrow the words get before the end moves under them; the avatar takes 52 of it.
+  const isWide = Boolean(avatar) && hasEnd;
+  // Large text needs more room, so the end moves before a name breaks.
   const { fontScale } = useWindowDimensions();
   const isTight = fontScale > 1 && (hasEnd || Boolean(amount));
+  const room = (isWide ? WORDS_WITH_AVATAR : WORDS) * fontScale;
   // Said in full, else the avatar's name would be read too.
   const spoken = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
   return (
@@ -129,8 +133,8 @@ export function ListRow({
         onPress={wordsOnly}
         disabled={disabled}
         aria-label={wordsOnly ? spoken([title, line]) : undefined}
-        style={isTight ? { flexBasis: WORDS * fontScale } : undefined}
-        className="min-h-11 shrink grow basis-40 flex-row items-center gap-3 px-4 py-[11px]"
+        style={isTight ? { flexBasis: room } : undefined}
+        className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
         <Start icon={icon} avatar={avatar} />
         <View className="min-w-0 flex-1">
