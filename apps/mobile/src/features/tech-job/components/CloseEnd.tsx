@@ -1,25 +1,47 @@
 // After Close job: the API's numbers, never the app's own split (F4), or the close that waits on this
 // phone and sends by itself (F15).
 import { type Cents, formatMoney } from "@jovi/shared";
-import { Button, Card, FormNote, MoneyLines, SheetPage } from "@jovi/ui";
+import { Button, Card, DonePage, FormNote, MoneyLines, SheetPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { MascotCheer } from "../../brand";
 import type { CloseBody } from "../close-form";
 import { savedMoney } from "../close-outbox";
 import { type ClosedSummary, closedLines } from "../close-send";
 
-export function Closed({ summary, onDone }: { summary: ClosedSummary; onDone: () => void }) {
-  return (
-    <End title={t("close.doneTitle")} button={t("close.done")} onDone={onDone}>
-      {summary.kind === "canceled" ? (
+/** The mascot's size over the split. */
+const PICTURE = 240;
+
+export function Closed({
+  summary,
+  number,
+  onDone,
+}: {
+  summary: ClosedSummary;
+  number: number | null;
+  onDone: () => void;
+}) {
+  const { bottom } = useSafeAreaInsets();
+  if (summary.kind === "canceled") {
+    return (
+      <End title={t("close.canceledTitle")} button={t("close.done")} onDone={onDone}>
         <FormNote>{t("close.canceledDone")}</FormNote>
-      ) : (
-        <Card>
-          <MoneyLines lines={closedLines(summary)} />
-        </Card>
-      )}
-    </End>
+      </End>
+    );
+  }
+  return (
+    <DonePage
+      picture={<MascotCheer size={PICTURE} />}
+      title={t("close.doneTitle")}
+      {...(number !== null && { subtitle: t("techJob.number", { number }) })}
+      footer={<Button onPress={onDone}>{t("close.nextJob")}</Button>}
+      bottomInset={bottom}
+    >
+      <Card>
+        <MoneyLines lines={closedLines(summary)} />
+      </Card>
+    </DonePage>
   );
 }
 

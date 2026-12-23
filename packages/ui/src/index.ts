@@ -12,10 +12,12 @@ export { CountRow, type CountRowProps } from "./components/CountRow";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
+export { DonePage, type DonePageProps } from "./components/DonePage";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
+export { FramePlayer, type FramePlayerProps } from "./components/FramePlayer";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
 export {
   HeadCard,

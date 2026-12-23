@@ -52,4 +52,17 @@ describe("Close the job on one page", () => {
       "You give the business $112.45",
     ]);
   });
+
+  it("Given a closed job, then the split shows at once under the mascot and Next job works right away; a failed, saved or canceled close has no cheer (B543)", () => {
+    const end = read("./components/CloseEnd.tsx");
+    const [closed = "", saved = ""] = end.split("export function Saved");
+    const done = closed.slice(closed.indexOf("<DonePage"));
+
+    expect(done).toMatch(/<MascotCheer[\s\S]*<MoneyLines lines=\{closedLines\(summary\)\}/);
+    expect(done).toMatch(/<Button onPress=\{onDone\}>\{t\("close\.nextJob"\)\}/);
+    expect(end.match(/<MascotCheer/g)).toHaveLength(1);
+    expect(closed.indexOf('summary.kind === "canceled"')).toBeLessThan(closed.indexOf("<DonePage"));
+    expect(saved).not.toContain("Mascot");
+    expect(read("./components/CloseForm.tsx")).not.toContain("Mascot");
+  });
 });

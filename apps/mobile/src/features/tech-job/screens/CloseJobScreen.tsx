@@ -22,7 +22,9 @@ export function CloseJobScreen({
   const toToday = () => router.dismissTo("/today");
 
   if (page.outcome?.kind === "closed") {
-    return <Closed summary={closedSummary(page.outcome.close)} onDone={toToday} />;
+    return (
+      <Closed summary={closedSummary(page.outcome.close)} number={page.number} onDone={toToday} />
+    );
   }
   // Saved with no network, or opened again while it waits: no second close can start (F15).
   if (page.savedBody) return <Saved body={page.savedBody} onDone={toToday} />;

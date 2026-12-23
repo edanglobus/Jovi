@@ -20,11 +20,11 @@ function codeUnder(dir) {
 }
 
 test("Given the script's list, then each app has those mascot files and no other", () => {
-  for (const { folder, poses } of PICTURES) {
+  for (const { folder, poses, moving = {} } of PICTURES) {
     const drawn = readdirSync(`${root}${folder}`).filter((file) => file.startsWith("mascot-"));
     assert.deepEqual(
       drawn.sort(),
-      Object.keys(poses)
+      Object.keys({ ...poses, ...moving })
         .map((pose) => `mascot-${pose}.webp`)
         .sort(),
       folder,
@@ -33,9 +33,12 @@ test("Given the script's list, then each app has those mascot files and no other
 });
 
 test("Given the script's list, then each pose has a picture in the source folder", () => {
-  for (const { poses } of PICTURES) {
+  for (const { poses, moving = {} } of PICTURES) {
     for (const pose of Object.keys(poses)) {
       assert.ok(existsSync(`${root}design/v4/bax/poses/${pose}.webp`), pose);
+    }
+    for (const name of Object.keys(moving)) {
+      assert.ok(existsSync(`${root}design/v4/bax/moving/${name}.webp`), name);
     }
   }
 });
