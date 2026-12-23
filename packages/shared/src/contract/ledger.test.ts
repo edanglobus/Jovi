@@ -24,6 +24,19 @@ describe("ledger contract", () => {
     expect(listBalances.query.safeParse({}).success).toBe(false);
   });
 
+  // Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381)
+  it("Given the route, then it answers `jobs` and `settledAt` as a UTC time", () => {
+    const row = { techId: TECH, techName: "Dani", balanceCents: -31000 };
+    const answers = (more: object) =>
+      listBalances.response.schema.safeParse({ balances: [{ ...row, ...more }] }).success;
+
+    expect(answers({ jobs: 6, settledAt: "2026-12-19T03:00:00.000Z" })).toBe(true);
+    expect(answers({ jobs: 0, settledAt: null })).toBe(true);
+    expect(answers({})).toBe(false);
+    expect(answers({ jobs: -1, settledAt: null })).toBe(false);
+    expect(answers({ jobs: 6, settledAt: "2026-12-18T22:00:00-05:00" })).toBe(false);
+  });
+
   it("given a business and a tech, when the entries query is parsed, then the page defaults are set", () => {
     expect(listLedgerEntries.query.parse({ businessId: BUSINESS, techId: TECH })).toEqual({
       businessId: BUSINESS,

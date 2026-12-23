@@ -87,9 +87,10 @@ export function LedgerLines({
 
 const styles = StyleSheet.create({
   list: { gap: space.md, paddingTop: space.md, borderTopWidth: 1, borderColor: colors.separator },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md },
-  words: { flex: 1, gap: space.xs },
+  // With large text the amount moves under the words, which would else break in the middle.
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: space.xs },
   title: { ...textStyles.body, color: colors.ink },
-  amount: { ...textStyles.headline, color: colors.ink },
+  amount: { ...textStyles.headline, marginStart: "auto", color: colors.ink },
   muted: { ...textStyles.callout, color: colors.inkMuted },
 });

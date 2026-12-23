@@ -4,9 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { useBusinessTimeZone } from "../../shell";
 import { askBalances, balancesKey, balancesView } from "../owner-balances";
 
-export function useOwnerBalances(businessId: string) {
+export function useOwnerBalances(businessId: string, actions: readonly string[]) {
+  const timeZone = useBusinessTimeZone(businessId);
   const query = useQuery({
     queryKey: balancesKey(businessId),
     queryFn: async () =>
@@ -20,6 +22,11 @@ export function useOwnerBalances(businessId: string) {
     }, [refetch]),
   );
   const errorCode = query.error instanceof ApiFailure ? query.error.code : null;
-  const view = balancesView({ balances: query.data, isPending: query.isPending, errorCode });
+  const view = balancesView({
+    balances: query.data,
+    isPending: query.isPending,
+    errorCode,
+    look: { actions, timeZone },
+  });
   return { query, view };
 }

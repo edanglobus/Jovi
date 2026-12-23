@@ -1497,6 +1497,9 @@ export const en = {
   "newJob.busy.body": "The job was created, but it overlaps another job.",
   "newJob.busy.anyway": "Assign anyway",
   "newJob.busy.later": "Decide later",
+  // On the page, when the business changed before the answer (B519).
+  "newJob.late.offline": "No connection, so the job may not be created.",
+  "newJob.late.invalid": "Some fields need a fix.",
   "newJob.openJob.title": "{name} already has an open job",
   "newJob.openJob.someone": "This customer",
   "newJob.openJob.body": "Create a second job only if this is a different visit.",

@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-19-1200-tech-balance-loading-title (B289): the tech balance title
 // comes from a loaded row only. Mike has a name; Dani was erased (null name, B283).
-import type { Balance, PermissionKey } from "@jovi/shared";
+import type { ListedBalance, PermissionKey } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { canCloseWeek, techBalanceHead } from "./owner-balances";
 
@@ -10,10 +10,12 @@ const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a3";
 
 const owner: PermissionKey[] = ["balance.view_own", "balance.view_all", "settlement.manage"];
 
-const balance = (techId: string, techName: string | null, balanceCents: number): Balance => ({
+const balance = (techId: string, techName: string | null, balanceCents: number): ListedBalance => ({
   techId,
   techName,
   balanceCents,
+  jobs: 1,
+  settledAt: null,
 });
 
 describe("techBalanceHead", () => {
@@ -27,7 +29,7 @@ describe("techBalanceHead", () => {
 
   it('Given balances failed or offline with nothing read, when Olivia opens Mike\'s balance, then there is no title and nothing says "Removed person"', () => {
     // The view-model sees only the data: failed and offline with nothing read look like loading.
-    const nothingRead: readonly Balance[] | undefined = undefined;
+    const nothingRead: readonly ListedBalance[] | undefined = undefined;
 
     const head = techBalanceHead(nothingRead, MIKE);
 

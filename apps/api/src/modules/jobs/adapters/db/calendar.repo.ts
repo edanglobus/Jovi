@@ -1,4 +1,4 @@
-// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20261223223000).
+// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20261223239000).
 import { type Calendar, type CalendarJob, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";

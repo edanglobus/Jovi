@@ -85,7 +85,7 @@ export function LegacyButton({
       {loading ? (
         <ActivityIndicator color={look.text} />
       ) : (
-        <Text style={[shape.text, { color: look.text }]}>{label}</Text>
+        <Text style={[shape.text, styles.label, { color: look.text }]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -93,6 +93,8 @@ export function LegacyButton({
 
 const styles = StyleSheet.create({
   base: { alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  // Two lines with large text.
+  label: { textAlign: "center" },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.45 },
 });

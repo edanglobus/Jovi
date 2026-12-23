@@ -200,6 +200,20 @@ describe("calendar day blocks", () => {
     expect(words(block(nameless))).toContain("5 Hill Dr");
     expect(words(block(nameless)).match(/Rekey/g)).toHaveLength(1);
   });
+
+  // Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B531)
+  it('Given a job with no address, when the web Day block draws, then its second line is the job type alone, or empty when the title says it, with no loose ","', async () => {
+    const hidden = jobOf({ address: null });
+    const nameless = jobOf({ address: null, customerName: null });
+
+    await openCalendar(<CalendarPage />, [hidden, nameless]);
+
+    const line = (one: typeof hidden) => words(block(one).querySelector("p"));
+    expect(firstLine(hidden)).toBe("Omar Haddad");
+    expect(line(hidden)).toBe("Rekey, 2 locks");
+    expect(firstLine(nameless)).toBe("Rekey, 2 locks");
+    expect(line(nameless)).toBe("");
+  });
 });
 
 describe("calendar day hours", () => {

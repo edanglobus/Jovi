@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer (F1, Address, When, Who gets it).
 // The drawer's rules as plain data; the drawer test checks them on screen.
-import type { CustomerLookup, JobType } from "@jovi/shared";
+import { type CustomerLookup, createJob, type JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { priceRangeText } from "../ui";
 import {
@@ -396,5 +396,79 @@ describe("New job sends the phone's fields (B366)", () => {
 
     expect(body.address).toBe("412 7th Ave, Brooklyn, NY · Apt 4B");
     expect(body.placeId).toBe("place_1");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+describe("Job text in the Create job body (B524)", () => {
+  it("Given a name, address, apt note and custom text with a tab or line break inside, when the form builds the body, then each is one space and the contract accepts it", () => {
+    const draft = filled({
+      customerName: "Maria\tLopez",
+      address: "412 7th Ave\r\nBrooklyn",
+      aptNote: "Apt\n\t4B",
+      customFields: { unit: "Honda\tCivic" },
+    });
+
+    const body = toCreateBody(draft, { businessId: A, jobType: acType });
+
+    expect(body).toMatchObject({
+      customerName: "Maria Lopez",
+      address: "412 7th Ave Brooklyn · Apt 4B",
+      customFields: { unit: "Honda Civic" },
+    });
+    expect(createJob.body.safeParse(body).error?.issues ?? []).toEqual([]);
+  });
+
+  it("Given a picked address with a tab or line break inside, when the form builds the body, then its place is still sent", () => {
+    const draft = fillFromPick(filled(), { text: "412 7th Ave\n Brooklyn\t", placeId: "place_1" });
+    const retyped = { ...draft, address: "412 7th Ave  Brooklyn" };
+    const other = { ...draft, address: "9 Oak St" };
+
+    const [body, same, moved] = [draft, retyped, other].map((one) =>
+      toCreateBody(one, { businessId: A, jobType: acType }),
+    );
+
+    expect(body).toMatchObject({ address: "412 7th Ave  Brooklyn", placeId: "place_1" });
+    expect(same?.placeId).toBe("place_1");
+    expect(moved).not.toHaveProperty("placeId");
+  });
+
+  it("Given a name, apt note and custom text of control characters only, when the form builds the body, then they are left out", () => {
+    const draft = filled({
+      customerName: "\u0000",
+      address: "9 Oak St",
+      aptNote: "\u0007",
+      customFields: { unit: "\u0000" },
+    });
+
+    const body = toCreateBody(draft, { businessId: A, jobType: acType });
+
+    expect(body).not.toHaveProperty("customerName");
+    expect(body).toMatchObject({ address: "9 Oak St", customFields: {} });
+  });
+
+  it("Given notes of two lines, when the form builds the body, then both lines stay", () => {
+    const draft = filled({ notes: "Gate 42\nDog in the yard" });
+
+    const body = toCreateBody(draft, { businessId: A, jobType: acType });
+
+    expect(createJob.body.parse(body).notes).toBe("Gate 42\nDog in the yard");
+  });
+
+  it("Given notes with an invisible control character and half an emoji, when the form builds the body, then they are gone, tabs and lines stay, and the contract accepts it", () => {
+    const draft = filled({ notes: "Gate\u000042\tleft\r\nDog in the yard \ud83d" });
+
+    const body = toCreateBody(draft, { businessId: A, jobType: acType });
+
+    expect(body.notes).toBe("Gate 42\tleft\nDog in the yard");
+    expect(createJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given notes of control characters only, when the form builds the body, then they are left out", () => {
+    const draft = filled({ notes: "\u0000\u0007" });
+
+    const body = toCreateBody(draft, { businessId: A, jobType: acType });
+
+    expect(body).not.toHaveProperty("notes");
   });
 });

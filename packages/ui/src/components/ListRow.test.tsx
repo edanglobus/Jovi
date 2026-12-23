@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { keepPhoneProps, mount, press, readAloud } from "../../testing/phone";
 import { Button, ListRow } from "../index";
 
+vi.mock("react-native", async (original) => keepPhoneProps(await original<object>()));
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
 const CHEVRON = ".lucide-chevron-right";
@@ -52,6 +53,19 @@ describe("@jovi/ui ListRow", () => {
     press(end);
     expect([open.mock.calls.length, assign.mock.calls.length]).toEqual([1, 1]);
     view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381). No layout here, so it reads the class.
+  it("Given an avatar and a Button as end, then the words keep more room before the button moves under them", () => {
+    const end = <Button size="sm">{ASSIGN}</Button>;
+    const view = mount(<ListRow title="Dani" avatar="Dani" end={end} />);
+    const plain = mount(<ListRow title="Dani" end={end} />);
+    const words = (one: typeof view) => one.host.querySelector('[data-class*="basis-"]');
+
+    expect(words(view)?.getAttribute("data-class")).toContain("basis-52");
+    expect(words(plain)?.getAttribute("data-class")).toContain("basis-40");
+    view.done();
+    plain.done();
   });
 
   it("Given a ListRow without onPress, then it is not a button and has no chevron", () => {
