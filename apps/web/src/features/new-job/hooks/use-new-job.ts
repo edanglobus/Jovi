@@ -42,8 +42,8 @@ import { useWho } from "./use-who";
 
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
 const SUGGEST_MIN_LENGTH = 3;
-/** Lists the drawer changes: asked again after a job is created. */
-const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"], ["customers"]] as const;
+/** Lists the drawer changes: asked again after a job is created. "jobs" holds the calendar too. */
+const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 
 const tab = (): Storage => sessionStorage;
 // Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.

@@ -127,18 +127,21 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
   card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
-- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Needs a tech plus a
-  column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
-  a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
-  filter are page state, not the URL. Time
-  code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
-  phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks. A block of a
-  `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
-  only with `job.assign`): techs from `/v1/jobs/{id}/free-techs` (an erased one is named in `readFreeTechs`, B466), a dashed preview in the Day
-  grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
-  `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
-  `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
-  drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
+- `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
+  and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
+  - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with
+    `includeCanceled` every 15 s while the tab is visible; `/v1/board`'s techs (free now, busy until) only for
+    today's Day; the open job's row from the Jobs table, as often (`hooks/use-calendar-job.ts`; the panel stays while another day loads)
+  - `calendar.ts`: days, columns, hours, titles, states. `blocks.ts`: what a block, card, head and the line under the
+    title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
+    `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes
+    are worked out from `calendarBlockMinutes`, not from the job's length
+  - A press on a job opens the jobs panel. Assign tech and Move (only with `job.assign`) open `AssignDrawer`
+    (B147) in its place, one panel at a time: techs from `/v1/jobs/{id}/free-techs` (an erased one is named in
+    `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens
+    the Tech busy `Dialog` (anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
+    reasons from `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
+    drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
 - `src/features/jobs/`: `/jobs`, every job of the business (B101, v4 B345, design/v4/jobs-table.png):
   views (`Segmented`), search (250 ms debounce, `q` only from 2 characters, in the POST body,
   never the URL), Filter jobs drawer (Date, Status, Technician, Payment), a chip per filter

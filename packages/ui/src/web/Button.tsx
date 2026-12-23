@@ -41,6 +41,8 @@ export const buttonClasses = (variant: ButtonVariant, size: ButtonSize, classNam
     PRESS_SPRING,
     "active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
     "focus-visible:ring-4 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-45",
+    // Off but still focused, as a "Today" that was just pressed.
+    "aria-disabled:cursor-default aria-disabled:opacity-45 aria-disabled:active:scale-100",
     VARIANTS[variant],
     SIZES[size],
     className,

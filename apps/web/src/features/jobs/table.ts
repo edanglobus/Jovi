@@ -24,6 +24,7 @@ import type {
   DataTableTotals,
 } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
+import { firstNameOf } from "../ui";
 import { type DateFilter, jobTechName, jobTitle } from "./jobs";
 
 const DOT = " · ";
@@ -107,7 +108,7 @@ export const heldText = (page: JobsTablePage, date: DateFilter | null): string =
   });
 
 /** "40 min", "1 h 5 min", "2 days" */
-function spanText(minutes: number): string {
+export function spanText(minutes: number): string {
   if (minutes >= DAY) return t("jobs.span.days", { count: Math.floor(minutes / DAY) });
   if (minutes < HOUR) return t("jobs.span.minutes", { minutes });
   const hours = Math.floor(minutes / HOUR);
@@ -118,7 +119,7 @@ function spanText(minutes: number): string {
 }
 
 /** From 1 min: the minute the start passes already says "1 min late". */
-const spanSince = (at: string, now: Date): string =>
+export const spanSince = (at: string, now: Date): string =>
   spanText(Math.max(1, Math.floor((now.getTime() - Date.parse(at)) / MINUTE_MS)));
 
 /** How soon a job with no tech starts today; null when there is no hurry to show. */
@@ -218,12 +219,15 @@ export function rowButton(
     };
   }
   if (job.needsYou === null || !job.techPhone) return null;
-  const label = t("jobs.button.call", {
-    name: job.techName?.trim().split(/\s+/)[0] || personName(null),
-  });
+  return callTech({ name: job.techName, phone: job.techPhone }, rowName(job));
+}
+
+/** "Call Carlos", named with the job it is about. */
+export function callTech(tech: { name: string | null; phone: string }, about: string) {
+  const label = t("jobs.button.call", { name: firstNameOf(tech.name) || personName(null) });
   return {
     label,
-    name: t("jobs.button.callAbout", { button: label, name: rowName(job) }),
-    href: callUrl(job.techPhone),
+    name: t("jobs.button.callAbout", { button: label, name: about }),
+    href: callUrl(tech.phone),
   };
 }
