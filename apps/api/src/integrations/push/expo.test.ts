@@ -145,6 +145,8 @@ describe("Expo push sender", () => {
       job_added: "Job added by a tech",
       invoice_email_failed: "Invoice email failed",
       evening_summary: "Evening summary",
+      estimate_approved: "Estimate approved",
+      estimate_declined: "Estimate declined",
       new_device_login: "New sign-in on another device",
       export_ready: "Excel file ready",
     };
@@ -168,6 +170,19 @@ describe("Expo push sender", () => {
 
     expect(sentMessages()).toMatchObject([
       { title: "Invoice email failed", body: "", channelId: "jobs" },
+    ]);
+  });
+
+  // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+  it('Given each kind on push, when it is sent, then its title reads "Estimate approved" or "Estimate declined", with no amount', async () => {
+    const { sender, sentMessages } = setup({ tokens: [PHONE] });
+
+    await sender.send(message({ category: "estimate_approved", text: null }));
+    await sender.send(message({ category: "estimate_declined", text: null }));
+
+    expect([sentMessages(0), sentMessages(1)]).toMatchObject([
+      [{ title: "Estimate approved", body: "", channelId: "jobs" }],
+      [{ title: "Estimate declined", body: "", channelId: "jobs" }],
     ]);
   });
 

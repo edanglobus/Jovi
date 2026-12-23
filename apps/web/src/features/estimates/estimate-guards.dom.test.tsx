@@ -67,7 +67,7 @@ const estimateAsks = () => server.sent.filter((one) => /Estimate/.test(one.id));
 
 describe("changed meanwhile", () => {
   it("Given another person saved the draft after the page read it, when the owner saves or marks it as sent, then nothing is written, a banner says it changed, the typed text stays, and Show the saved one loads it", async () => {
-    for (const action of ["Save draft", "Mark as sent"]) {
+    for (const action of ["Save draft", "Send by email"]) {
       server.sent = [];
       await draft();
       await type("note", "My words");
@@ -181,7 +181,7 @@ describe("changed meanwhile", () => {
       const before = reads();
 
       if (route === "sendEstimate") {
-        await press(button("Mark as sent"));
+        await press(button("Send by email"));
       } else {
         await press(button("Mark approved"));
         await pickWay("By phone");

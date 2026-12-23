@@ -495,7 +495,7 @@ export const named = (scope: ParentNode, name: string) =>
   );
 export const button = (name: string) => named(document, name);
 /** Every button that sends something. */
-export const SENDING = ["Save draft", "Mark as sent", "Mark approved", "Mark declined"];
+export const SENDING = ["Save draft", "Send by email", "Mark approved", "Mark declined"];
 export const check = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 export const inCheck = (name: string) => {
   const panel = check();

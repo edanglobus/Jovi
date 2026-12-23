@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
 import { Header } from "../components/Header";
 import { NotificationRow } from "../components/NotificationRow";
 import { OffBanner } from "../components/OffBanner";
@@ -17,6 +18,7 @@ const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function InboxScreen() {
   const router = useRouter();
+  const businesses = useSignedIn()?.businesses ?? {};
   const { query, list, view, markRead } = useNotifications();
   const zone = phoneZone();
   const { exportReads, open } = useExportFile(list, zone);
@@ -32,7 +34,7 @@ export function InboxScreen() {
       else open.reset();
       return;
     }
-    const action = tapAction(n);
+    const action = tapAction(n, businesses);
     if (action.markRead) void markRead(id);
     if (action.open) router.push(action.open);
   };

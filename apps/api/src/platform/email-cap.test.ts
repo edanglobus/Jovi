@@ -75,6 +75,17 @@ describe("the numbers and the count", () => {
     expect(await take("invoice")).toBeNull();
   });
 
+  // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+  it("Given 30 counted emails today over all businesses, when an estimate is sent, then its email goes out; at 40 it waits until one minute past UTC midnight", async () => {
+    const { take, fill } = setup();
+    await fill(30);
+
+    const estimates = [];
+    for (let n = 0; n < 11; n++) estimates.push(await take("estimate", `shop-${n}`));
+
+    expect(estimates).toEqual([...Array(10).fill(null), TOTAL_FULL]);
+  });
+
   it("Given 40 counted emails today over all businesses, when a receipt comes, then it is held back", async () => {
     const { take, fill } = setup();
     await fill(39);

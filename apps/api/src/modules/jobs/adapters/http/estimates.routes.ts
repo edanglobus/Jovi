@@ -67,6 +67,8 @@ const refusals: Record<string, () => AppError> = {
   no_lines: () => unprocessable("no_lines", "Add a line first"),
   no_customer_email: () =>
     unprocessable("no_customer_email", "Add the customer's email before sending"),
+  no_business_address: () =>
+    unprocessable("no_business_address", "Add the business address before sending"),
 };
 
 const refused = (code: string) => {

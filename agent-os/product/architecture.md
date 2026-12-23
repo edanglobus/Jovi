@@ -46,7 +46,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
-draft never sent. Events `EstimateSent`, `EstimateDecided` (outbox; listeners in B333).
+draft never sent. Events `EstimateSent` (messaging emails the link, B333), `EstimateDecided` (outbox, no listener).
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `trade-packs`
@@ -112,6 +112,10 @@ The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_even
 The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
 event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
 token, `messaging.receipt_page`, asSystem, 7 days from the close).
+The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the listener reads
+`messaging.estimate_email` and links `/e/{token}` (one version). GET shows `messaging.estimate_page`; only
+the POST decides, through `jobs.decideEstimate` (app.ts). `jobs.save_estimate_decision` tells the `job.view_all`
+holders and the tech in its own transaction, through the door `messaging.notify_estimate_decided`.
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 `messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).

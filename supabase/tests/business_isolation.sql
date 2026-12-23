@@ -793,7 +793,7 @@ select is(
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
-        'jobs.estimate(uuid,uuid)',
+        'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333
         'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_estimate(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_money(uuid,uuid)',
         'jobs.job_percent_peek(uuid,uuid)',
@@ -823,7 +823,9 @@ select is(
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.due_push_tickets(uuid,integer)',
-        'messaging.email_context(uuid,text)', 'messaging.evening_summary(uuid,date)',
+        'messaging.email_context(uuid,text)',
+        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid)', -- B333
+        'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.keep_push_tickets(uuid,jsonb)',
         'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',

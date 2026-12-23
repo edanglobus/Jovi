@@ -9,6 +9,7 @@ import {
   dbRefused,
   defaultLimits,
   insideTransaction,
+  isConnectionLost,
   mapDbError,
   postgresOptions,
   systemSetup,
@@ -54,6 +55,19 @@ describe("db", () => {
     expect(defaultLimits.lockMs).toBeGreaterThan(0);
     expect(defaultLimits.statementMs).toBeGreaterThan(defaultLimits.lockMs);
   });
+
+  it.each([
+    ["it was stopped", "57P01", true],
+    ["it crashed", "57P02", true],
+    ["it is starting up", "57P03", true],
+    ["a value is taken", "23505", false],
+    ["a statement ran too long", "57014", false],
+  ])(
+    "given the server says %s (%s), when it is asked if the connection was lost, then it says %s",
+    (_what, code, lost) => {
+      expect(isConnectionLost(new postgres.PostgresError({ code, message: "x" }))).toBe(lost);
+    },
+  );
 
   describe("mapDbError", () => {
     const slow = (code: string) => new postgres.PostgresError({ code, message: "x" });

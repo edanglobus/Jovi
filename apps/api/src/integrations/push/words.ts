@@ -18,6 +18,8 @@ export const categoryWords: Record<NotificationCategory, string> = {
   job_added: "Job added by a tech",
   invoice_email_failed: "Invoice email failed",
   evening_summary: "Evening summary",
+  estimate_approved: "Estimate approved",
+  estimate_declined: "Estimate declined",
   new_device_login: "New sign-in on another device",
   export_ready: "Excel file ready",
 };

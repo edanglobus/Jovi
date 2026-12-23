@@ -28,6 +28,7 @@ import { HelpPage } from "..";
 const BRIGHT_HOME = "0193b6a0-7c00-7000-8000-00000000000a";
 const FAST_FIX = "0193b6a0-7c00-7000-8000-00000000000b";
 const OWNER = [
+  "job.close",
   "business.manage",
   "team.manage",
   "settlement.manage",
@@ -245,13 +246,14 @@ describe("Getting there (B328)", () => {
 });
 
 describe("Common questions (B328)", () => {
-  it("Given an owner, then the web lists invite, split, settle, export and offline", async () => {
+  it("Given an owner, then the web lists invite, split, settle, estimate, export and offline", async () => {
     await show();
 
     expect(questions().map((one) => squeeze(one.textContent ?? ""))).toEqual([
       "How do I invite a tech?",
       "How is the money split worked out?",
       "How do I settle up with a tech?",
+      "How do I send an estimate?",
       "How do I export my jobs to Excel?",
       "Can a tech close a job without internet?",
     ]);
@@ -285,16 +287,17 @@ describe("Common questions (B328)", () => {
     expect(shown()).toContain(`works once, for ${INVITE_DAYS} days`);
   });
 
-  it(`Given every question and answer, then none names a trade or an estimate, and none says "${PRODUCT_NAME}"`, async () => {
+  it(`Given every question and answer, then none names a trade, and none says "${PRODUCT_NAME}"`, async () => {
     await show();
 
     for (const one of questions()) await press(one);
     const all = shown();
 
-    expect(questions()).toHaveLength(5);
+    expect(questions()).toHaveLength(6);
+    expect(all).toContain("press Send by email");
     expect(all).toContain("Export to Excel");
     expect(all).toContain("press Invite a tech");
-    expect(all).not.toMatch(/locksmith|\blocks?\b|rekey|plumb|electric|hvac|clean|estimate/i);
+    expect(all).not.toMatch(/locksmith|\blocks?\b|rekey|plumb|electric|hvac|clean/i);
     expect(all).not.toContain(PRODUCT_NAME);
     expect(all).not.toContain("Jovi");
   });

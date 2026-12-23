@@ -42,7 +42,7 @@ function Confirm({
       }
     >
       {children}
-      {check.failed ? <FormNote tone="error">{t("estimates.checkFailed")}</FormNote> : null}
+      {check.problem ? <FormNote tone="error">{check.problem}</FormNote> : null}
     </Dialog>
   );
 }
