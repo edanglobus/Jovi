@@ -234,6 +234,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
   goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
+  Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
@@ -334,6 +335,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
   (plain props) through `hooks/use-past-members.ts`; once erased its button goes, so the focus goes to the open panel (`openDrawer`)
   or else the page's title (`pageHeading`)
+  Only the owner, no invite out (B560): the table's `next` row invites the first tech.
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
