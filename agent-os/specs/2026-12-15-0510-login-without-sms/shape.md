@@ -75,9 +75,10 @@ spec and ADR 0015 stand unless a line here changes them.
 - Only the email port sees the raw address and the code; logs hold the limit name only
 - Rows older than 2 days are deleted on each send, like B42
 - Email send fails after the code is stored: 503 `email_unavailable`, the code stays (one
-  constant log message, no address; same idea as B151). A reset answers the same 202 instead, so
-  a failure never shows who has an account (changed by B468,
-  `../2026-12-23-0034-forgot-password-same-answer/`)
+  constant log message, no address; same idea as B151). A reset and an email change answer the
+  same 202 instead, so a failure never shows who has an account (changed by B468,
+  `../2026-12-23-0034-forgot-password-same-answer/`, and B510,
+  `../2026-12-23-1231-email-change-same-answer/`)
 
 ### Sign up (B132)
 
