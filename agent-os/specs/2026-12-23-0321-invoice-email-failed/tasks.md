@@ -1,10 +1,17 @@
-# Tasks: {Feature name}
+# Tasks: an invoice email that failed for good (B451)
 
-Status: draft | approved | in progress | done
-Spec approved by: {person} on {date}
+Status: approved
+Spec approved by: autopilot default (project instruction 8: small and reversible) on 2026-12-23.
+Edan was not asked; two questions are in `shape.md`
 
-- [ ] 1. Save spec documentation
-- [ ] 2. Write failing tests for {area} (red)
-- [ ] 3. Make them pass (green), refactor
-- [ ] 4. ...
-- [ ] N. `pnpm verify` green, retro done, PR opened
+- [x] 1. Spec; `emailFailedAt` in the contract and `openapi.yaml`, answered null for now
+- [ ] 2. Red, SQL: `invoice_email_failed.sql`; `settle_invoice_email` in the `business_isolation.sql` list
+- [ ] 3. Red, contract and words: the category in `messaging.ts` (audience, channel), settings count 13 to 14,
+      word tests on web, phone and push; `pnpm contract`
+- [ ] 4. Red, API: handler tests, `app.test.ts` handler list, `invoice-files.db.test.ts`
+- [ ] 5. Migration `20261223221000_invoice_email_failed.sql`
+- [ ] 6. API: `settleEmail` in the port and repo, the second queue kind and handler, `emailFailedAt` from the row
+- [ ] 7. Words in both `en.ts` files and `push/words.ts`
+- [ ] 8. Docs: `architecture.md` (documents row and doors), F17 owner list in `product-spec.md`, `rls.md` (no caller
+      functions), a new bullet in `supabase/AGENTS.md`
+- [ ] 9. Reviews (code, spec, security, db), `pnpm verify`, `pnpm test:db`, retro, PR ready

@@ -100,6 +100,8 @@ const invoiceRow = z
       createdAt: i.created_at,
       updatedAt: i.updated_at,
       sentAt: i.sent_at,
+      // B451: read from the row once the migration adds it.
+      emailFailedAt: null,
       paidAt: i.paid_at,
       paymentMethod: i.payment_method,
     }),
