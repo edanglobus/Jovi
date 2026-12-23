@@ -165,7 +165,9 @@ export function useCloseJob(
   const sending = jobId !== null && sender.waiting.includes(jobId);
   const isOpen = open && draft !== null;
   const close = businessId !== null && isOpen ? closeOf(businessId, draft) : null;
-  const preview = useClosePreview(jobId, close);
+  const anotherTech = isAnotherTech(detail, formTech);
+  // The API would answer with the new tech's split, under the old tech's name.
+  const preview = useClosePreview(jobId, anotherTech ? null : close);
   const names = useQuery({ ...myBusinessesQuery, enabled: isOpen });
 
   // The split was refused because the job moved on: see how it is now.
@@ -173,7 +175,6 @@ export function useCloseJob(
   useEffect(() => {
     if (splitRefused) void client.invalidateQueries({ queryKey: ["jobs"] });
   }, [splitRefused, client]);
-  const anotherTech = isAnotherTech(detail, formTech);
   const movedOn = splitRefused || anotherTech || isGone(detail, status, rights);
   const changed = gone || (!sending && movedOn);
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
@@ -255,6 +256,7 @@ export function useCloseJob(
     ...looksOf(draft, quote),
     ...namesOf(formTech, business),
     preview,
+    splitShows: !anotherTech,
     photo,
     sending,
     canSend,

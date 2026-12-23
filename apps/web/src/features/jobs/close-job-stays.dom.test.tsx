@@ -423,6 +423,24 @@ describe("another tech under the form", () => {
     }
   });
 
+  it("Given the form is open on Dani's job and it is read as Mike's, when the amount or the method is changed, then no split is asked and none shows", async () => {
+    const row = await filled();
+    await readAs(row, MIKE);
+    api.answers.previewJobClose = () => ok(split({ techPercent: 50 }));
+    const asked = sentTo("previewJobClose").length;
+
+    await fill("Customer paid", "150.25");
+    await wait(400);
+    await pick("Card");
+    await wait(400);
+
+    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(sentTo("previewJobClose").length).toBe(asked);
+    expect(sections()).not.toContain("The split");
+    expect(panel()).not.toMatch(/50%|Dani (keeps|gives|gets)/);
+    expect(panel()).toContain(CHANGED);
+  });
+
   it("Given a form filled for Dani, who has the money, when it opens again on Mike's job, then the amount and the business's parts stay, and the method and Dani's parts are gone", async () => {
     const row = await filled();
     await fill("Customer paid", "150.25");
