@@ -86,6 +86,7 @@ export function useDashboard() {
     // Display only: the API checks every call.
     can: {
       assign: actions.includes("job.assign"),
+      create: canCreateHere(businesses, businessId),
       money,
       settle: actions.includes("settlement.manage"),
     },

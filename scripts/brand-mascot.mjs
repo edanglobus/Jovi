@@ -15,7 +15,18 @@ export const PICTURES = [
   },
   {
     folder: "apps/mobile/assets",
-    poses: { asleep: 480, peek: 600, sticker: 240, unplugged: 480, wave: 900, "with-app": 1200 },
+    poses: {
+      asleep: 480,
+      paid: 480,
+      peek: 600,
+      sticker: 240,
+      unplugged: 480,
+      wave: 900,
+      "with-app": 1200,
+    },
+    // All frames of a movement in one picture, from `moving/`: 6 by 5, each 360.
+    // The source has this size already, so it is copied: a browser can't save a soft edge this small.
+    moving: { closed: 2160 },
   },
 ];
 
@@ -64,16 +75,19 @@ async function main() {
   const { chromium } = createRequire(`${root}packages/ui/package.json`)("@playwright/test");
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH });
   const page = await browser.newPage();
-  const draw = async ({ file, pose, type = "image/webp", ...look }) => {
-    const bytes = readFileSync(`${root}design/v4/bax/poses/${pose}.webp`).toString("base64");
+  const draw = async ({ file, pose, from = "poses", type = "image/webp", ...look }) => {
+    const bytes = readFileSync(`${root}design/v4/bax/${from}/${pose}.webp`).toString("base64");
     const source = `data:image/webp;base64,${bytes}`;
     const drawn = await page.evaluate(resize, { source, type, ...look });
     writeFileSync(`${root}${file}`, Buffer.from(drawn.slice(drawn.indexOf(",") + 1), "base64"));
   };
-  for (const { folder, poses } of PICTURES) {
+  for (const { folder, poses, moving = {} } of PICTURES) {
     mkdirSync(`${root}${folder}`, { recursive: true });
     for (const [pose, size] of Object.entries(poses)) {
       await draw({ file: `${folder}/mascot-${pose}.webp`, pose, size });
+    }
+    for (const [pose, size] of Object.entries(moving)) {
+      await draw({ file: `${folder}/mascot-${pose}.webp`, from: "moving", pose, size });
     }
   }
   await draw({ ...START_SCREEN, type: "image/png" });

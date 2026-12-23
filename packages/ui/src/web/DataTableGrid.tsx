@@ -1,6 +1,7 @@
 // The <table> of the web DataTable (design/v4/jobs-table.png): labels, group bands, rows.
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
+import { type DataTableEmptyProps, EmptyPicture, EmptyTableBody } from "./DataTableEmpty";
 import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
 import type {
   DataTableColumn,
@@ -26,6 +27,8 @@ export type DataTableGridProps<Row extends object> = {
   onPickAll: (on: boolean) => void;
   rowOpen?: DataTableRowOpen<Row> | undefined;
   rowAction?: DataTableRowAction<Row> | undefined;
+  /** Shown as the body in place of `sections`: there are no rows. */
+  empty?: DataTableEmptyProps | undefined;
 };
 
 /** Cells sit 16 px apart and 20 px from the card's edge. */
@@ -55,6 +58,7 @@ export function DataTableGrid<Row extends object>({
   onPickAll,
   rowOpen,
   rowAction,
+  empty,
 }: DataTableGridProps<Row>) {
   const isBeside = isOpenBeside(rowOpen);
   const columnCount = columns.length + (selection ? 1 : 0) + (rowAction ? 1 : 0);
@@ -94,7 +98,16 @@ export function DataTableGrid<Row extends object>({
             ) : null}
           </tr>
         </thead>
-        {sections.map((section) => (
+        {empty ? (
+          <EmptyTableBody
+            empty={empty.empty}
+            outline={empty.outline}
+            columns={columns}
+            columnCount={columnCount}
+            cell={(column) => cn(CELL, fits(isBeside, column))}
+          />
+        ) : null}
+        {(empty ? [] : sections).map((section) => (
           <tbody key={section.id}>
             {section.title === undefined ? null : (
               <tr className="h-12 border-b border-border-default bg-bg-selected">
@@ -116,6 +129,7 @@ export function DataTableGrid<Row extends object>({
           </tbody>
         ))}
       </table>
+      {empty?.picture ? <EmptyPicture {...empty.picture} onOutline={empty.outline} /> : null}
     </div>
   );
 }

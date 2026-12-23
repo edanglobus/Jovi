@@ -45,18 +45,23 @@ layout only, no `className` (`src/native-props.ts`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name            | Props                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                      |
-| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                              |
-| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                   |
-| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?` |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                         |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                               |
-| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                 |
-| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                 |
-| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                              |
-| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                       |
+| Name            | Props                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                       |
+| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                 |
+| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                    |
+| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with what each is, green for money that comes to the reader (B353)                      |
+| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)             |
+| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543) |
+| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                               |
+| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                    |
+| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                  |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                          |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                  |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                  |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                               |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                        |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
@@ -186,7 +191,7 @@ string, `packages/ui` never calls `t()`.
 
 | Name            | Props                                                                                                                                                                                                                                                                                                                                         |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                                                                      |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                         |
 | `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
 | `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                   |
 | `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
@@ -194,6 +199,12 @@ string, `packages/ui` never calls `t()`.
 | `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                                               |
 | `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `children` (the action buttons)                                                                                                                                                                                                             |
 
+- `EmptyNote` (B558): `icon`, `title`, `body`: a slim line over a page that keeps its frame with nothing in it yet.
+  `EmptyState` is for a page with no frame to keep, and for "no match" inside a `DataTable`
+- A list that never had any (B559) shows an `EmptyRow` (`title`, `body?`, `icon?` plus, `tone?` next or done, one button as
+  `children`) where its first row will be, then `OutlineRows` (`rows?` 3) or a day's `HourLines` (`hours`). In a `DataTable`:
+  `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
+  over the faded rows. In a `GroupCard`: `empty`. Outlines are still and hidden from screen readers: loading is `Skeleton`
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`

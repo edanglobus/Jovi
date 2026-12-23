@@ -1,5 +1,5 @@
 import { type Board, callUrl, type TodayItem } from "@jovi/shared";
-import { Button, ButtonLink, GroupCard, ListRow } from "@jovi/ui/web";
+import { Button, ButtonLink, EmptyRow, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import { moneyQuestionsHref, moneySettleHref } from "../../money";
 import { AppLink } from "../../ui";
@@ -93,7 +93,19 @@ export function NeedsYou({
   const { needsYou, needsYouCount } = board;
   const more = needsYouCount - needsYou.length;
   return (
-    <GroupCard title={t("dashboard.needsYou")} note={noteText(needsYou.length, more)}>
+    <GroupCard
+      title={t("dashboard.needsYou")}
+      {...(more > 0 && { note: t("dashboard.needsYou.more", { count: more }) })}
+      empty={
+        more > 0 ? null : (
+          <EmptyRow
+            tone="done"
+            title={t("dashboard.needsYou.none")}
+            body={t("dashboard.needsYou.noneBody")}
+          />
+        )
+      }
+    >
       {needsYou.map((item) => {
         const { title, line, urgent } = needText(item, board, now);
         return (
@@ -108,9 +120,4 @@ export function NeedsYou({
       })}
     </GroupCard>
   );
-}
-
-function noteText(shown: number, more: number): string | undefined {
-  if (more > 0) return t("dashboard.needsYou.more", { count: more });
-  return shown === 0 ? t("dashboard.needsYou.none") : undefined;
 }

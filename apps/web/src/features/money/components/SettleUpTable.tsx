@@ -6,6 +6,7 @@ import {
   type DataTableCard,
   type DataTableColumn,
   DataTableText,
+  EmptyRow,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { lastSettledDay, type TechRow, techRows } from "../money";
@@ -29,12 +30,14 @@ const columns: DataTableColumn<Row>[] = [
     header: t("money.column.tech"),
     width: 314,
     minWidth: 132,
+    outline: "person",
     cell: (row) => <TechName name={row.name} shown={row.shownName} />,
   },
   {
     id: "status",
     header: t("money.column.status"),
     width: 112,
+    outline: "line",
     cell: (row) => <Status row={row} />,
   },
   {
@@ -42,6 +45,7 @@ const columns: DataTableColumn<Row>[] = [
     header: t("money.column.lastSettled"),
     width: 128,
     besideNeeds: "medium",
+    outline: "line",
     cell: (row) => <DataTableText top={row.lastSettled} muted />,
   },
   {
@@ -49,6 +53,7 @@ const columns: DataTableColumn<Row>[] = [
     header: t("money.column.balance"),
     align: "end",
     width: 120,
+    outline: "line",
     cell: (row) => <DataTableText top={row.balance} />,
   },
 ];
@@ -120,6 +125,8 @@ export function SettleUpTable({
             : null,
       }}
       card={cardOf}
+      outline
+      empty={<EmptyRow icon="wallet" title={t("money.empty")} body={t("money.emptyBody")} />}
     />
   );
 }

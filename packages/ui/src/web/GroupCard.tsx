@@ -13,9 +13,11 @@ export type GroupCardProps = {
   children?: ReactNode;
   /** A calm line under the rows, or in their place when there are none. */
   note?: string;
+  /** In place of the rows when there are none: an `EmptyRow`, with `OutlineRows` or `HourLines`. */
+  empty?: ReactNode;
 };
 
-export function GroupCard({ title, line, action, children, note }: GroupCardProps) {
+export function GroupCard({ title, line, action, children, note, empty }: GroupCardProps) {
   const titleId = useId();
   const hasRows = Children.toArray(children).length > 0;
   const heading = (
@@ -49,6 +51,11 @@ export function GroupCard({ title, line, action, children, note }: GroupCardProp
         {action ? <div className="-ms-3.5 flex">{action}</div> : null}
       </div>
       {hasRows ? <ul className="m-0 list-none p-0">{children}</ul> : null}
+      {empty && !hasRows ? (
+        <div className="border-0 border-t border-solid border-border-default @min-[400px]:[--empty-row-x:24px]">
+          {empty}
+        </div>
+      ) : null}
       {note ? (
         <p className="m-0 border-0 border-t border-solid border-border-default px-4 py-4 text-body-small @min-[400px]:px-6 text-text-tertiary">
           {note}

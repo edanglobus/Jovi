@@ -56,9 +56,6 @@ function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) 
   if (state === "error" || (state !== "offline" && !balances)) {
     return <ErrorState title={t("money.error")} onRetry={view.onRetry} />;
   }
-  if (state === "empty") {
-    return <EmptyState icon="wallet" title={t("money.empty")} body={t("money.emptyBody")} />;
-  }
   // No zone yet: nothing with a date shows in the wrong zone.
   if (!balances || timeZone === null) return <StateBanner view={view} />;
   return (

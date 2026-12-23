@@ -3,6 +3,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { cn } from "./cn";
 import { DataTableCards } from "./DataTableCards";
+import { EmptyCard } from "./DataTableEmpty";
 import { DataTableGrid } from "./DataTableGrid";
 import { OlderFooter, PagesFooter, TotalsStrip } from "./DataTableParts";
 import type { DataTableProps, DataTableTotals } from "./data-table-types";
@@ -14,11 +15,12 @@ const WIDE = "(min-width: 900px)";
 
 export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   const { label, columns, selection, totals, rowOpen, rowAction, card } = props;
-  const { header, empty, className } = props;
+  const { header, empty, outline, emptyPicture, className } = props;
   const wide = useMedia(WIDE);
   const view = useDataTable(props);
 
   const showEmpty = view.isEmpty && empty !== undefined;
+  const none = showEmpty ? { empty, outline, picture: emptyPicture } : undefined;
   // `empty` keeps "load older" in the same place: older rows can exist, and the focus stays on it.
   const footer = showEmpty && props.pageLabel ? null : footerOf(props, view.pages);
 
@@ -27,8 +29,10 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   if (card && !selection && !wide) {
     return (
       <SmallLayout className={className} header={header} totals={shownTotals} footer={footer}>
-        {showEmpty ? (
-          <Frame className="shrink-0">{empty}</Frame>
+        {none ? (
+          <Frame className="shrink-0">
+            <EmptyCard {...none} />
+          </Frame>
         ) : (
           <DataTableCards
             label={label}
@@ -45,21 +49,19 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   return (
     <Frame className={className} header={header}>
       {shownTotals ? <TotalsStrip items={shownTotals.items} /> : null}
-      {showEmpty ? (
-        empty
-      ) : (
-        <DataTableGrid
-          label={label}
-          columns={columns}
-          sections={view.sections}
-          selection={selection}
-          allPicked={view.allPicked}
-          somePicked={view.somePicked}
-          onPickAll={view.pickAll}
-          rowOpen={rowOpen}
-          rowAction={rowAction}
-        />
-      )}
+      <DataTableGrid
+        label={label}
+        columns={columns}
+        sections={view.sections}
+        // Nothing to pick, so no box to pick every row.
+        selection={none ? undefined : selection}
+        allPicked={view.allPicked}
+        somePicked={view.somePicked}
+        onPickAll={view.pickAll}
+        rowOpen={rowOpen}
+        rowAction={rowAction}
+        empty={none}
+      />
       {footer ? (
         <div
           className={cn(
