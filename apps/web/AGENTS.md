@@ -23,6 +23,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   export from a door. A file that does work on import (a CSS import, a global) must be listed there,
   or the build drops it with no warning
 - First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
+- Words load with the code that names them (B518, `scripts/words-where-used.ts`, build only: dev and Vitest have
+  them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
+  word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
+  Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -123,7 +127,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
   card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
-- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
+- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Needs a tech plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
   filter are page state, not the URL. Time
@@ -181,7 +185,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
   drawer pick of the same filter, and words one chip; ×, Clear all or a business
-  change go to `/jobs`
+  change go to `/jobs`. `gotAway=true` (B523, from What got away) sends `cancelKinds` without
+  `made_by_mistake` and `canceledFrom`/`canceledTo` in place of the done range
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
@@ -205,7 +210,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
   API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
-  words and drawing sizes, `components/*Cards.tsx` draw it. Under 10 jobs ever: `FirstJobs` in place
+  words and drawing sizes, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
+  away, B523) open `/jobs` by `jobsDrillHref`. Under 10 jobs ever: `FirstJobs` in place
   of the charts; payroll, the exports and the month picker stay. Settle up shows only when Money shows the business
   (`showsInMoney`). The
   tech's phone, balance and the business's name are their own asks (`use-tech-facts.ts`); one that
@@ -279,7 +285,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (business default from `GET /v1/businesses/{id}/split` (B254; no number until it answers),
   or a custom whole percent with − and +;
   Save share sends `setMemberPercent`, shows only after a change and keeps the panel open), turn off with a confirm listing the tech's open jobs
-  (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
+  (`searchJobs` + `useBusinessDay` for the zone; accepted jobs will need a tech again, started
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
   hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
@@ -294,7 +300,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and

@@ -7,6 +7,7 @@ import {
   A,
   api,
   B,
+  badgeIn,
   dialog,
   footerButtons,
   host,
@@ -14,6 +15,8 @@ import {
   MIKE,
   ok,
   readAgain,
+  STATUS_BADGES,
+  STATUSES,
   section,
   sentTo,
   shown,
@@ -147,6 +150,18 @@ describe("the customer panel", () => {
     expect(done).toContain("$185.00");
     expect(done).toContain("Done");
     expect(rest).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot", async () => {
+    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
+    for (const status of STATUSES) {
+      world.jobs = [openSarahJob({ status })];
+      await openSarah();
+      seen[status] = badgeIn(section("Jobs")?.querySelector("li"));
+    }
+
+    expect(seen).toEqual(STATUS_BADGES);
   });
 
   it("Given more jobs than one page, when Show more jobs is pressed, then the next page is added; if it fails, the rows stay with Try again", async () => {

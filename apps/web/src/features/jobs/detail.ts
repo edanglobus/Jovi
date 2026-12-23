@@ -19,13 +19,20 @@ export type TimelineLine = {
   muted?: boolean;
 };
 
-/** What one status change reads: created, back to Unassigned, or the new status, then who. */
+/** The history tells what happened, so new and offered are not the one status word here. */
+function whatChanged(to: JobDetail["status"]): string {
+  if (to === "new") return t("jobs.detail.back");
+  if (to === "offered") return t("jobs.detail.offered");
+  return t(`status.${to}`);
+}
+
+/** What one status change reads: created, needs a tech again, offered, or the status word, then who. */
 function changeText(job: JobDetail, change: JobDetail["timeline"][number]): string {
   const by = change.byName;
   if (change.fromStatus === null) {
     return by ? t("jobs.detail.createdBy", { name: by }) : t("jobs.detail.created");
   }
-  const what = change.toStatus === "new" ? t("jobs.detail.back") : t(`status.${change.toStatus}`);
+  const what = whatChanged(change.toStatus);
   return by ? t("jobs.detail.by", { what, name: by }) : what;
 }
 

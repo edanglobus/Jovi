@@ -39,7 +39,7 @@ function notSentText(action: SavedAction): string {
   if (action.kind === "photo") return t("outbox.photoNotSent", { reason });
   if (action.kind === "move") {
     return t("outbox.moveNotSent", {
-      status: t(`techJob.status.${action.body.status}`),
+      status: t(`status.${action.body.status}`),
       reason,
     });
   }

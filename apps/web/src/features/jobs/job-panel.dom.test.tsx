@@ -13,6 +13,7 @@ import {
   assignTo,
   auth,
   B,
+  badgeIn,
   button,
   CARLOS,
   canceledJob,
@@ -41,6 +42,8 @@ import {
   pressEscape,
   renderAgain,
   rowOf,
+  STATUS_BADGES,
+  STATUSES,
   section,
   sections,
   sentTo,
@@ -140,6 +143,29 @@ describe("the job beside the list", () => {
     }
     expect(head).not.toContain("Urgent");
     expect(panelText()).toContain("Urgent");
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a job in each status, when the job panel shows it, then it has its shared word and dot", async () => {
+    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
+    for (const status of STATUSES) {
+      await openJob(job({ status }));
+      seen[status] = badgeIn(dialog());
+    }
+
+    expect(seen).toEqual(STATUS_BADGES);
+  });
+
+  it("Given an offered job, when its panel is open, then the head says Needs a tech and the banner says how many techs were asked", async () => {
+    await openJob(kevin({ status: "offered" }), {
+      openOffers: [
+        { techId: DANI, techName: "Dani", sentAt: "2026-12-22T20:00:00.000Z" },
+        { techId: CARLOS, techName: "Carlos", sentAt: "2026-12-22T20:06:00.000Z" },
+      ],
+    });
+
+    expect(badgeIn(dialog()).words).toBe("Needs a tech");
+    expect(panelText()).toContain("Offered to 2 techs");
   });
 
   it("Given a job with no customer name, then the title is the job type", async () => {
@@ -295,7 +321,7 @@ describe("the footer by status", () => {
     const text = panelText();
 
     expect(footerButtons()).toEqual(["Cancel job", "Edit job", "Resend"]);
-    expect(text).toContain("Offered");
+    expect(badgeIn(dialog()).words).toBe("Needs a tech");
     expect(text).toContain("No tech has accepted yet");
     expect(text).toContain("Offered to 2 techs 4 min ago.");
     expect(assignTo("Dani")?.disabled).toBe(false);

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PRODUCT_NAME } from "@jovi/shared";
+import { PRODUCT_NAME, statusTexts } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { personName, t } from "./index";
@@ -16,6 +16,26 @@ describe("web text", () => {
     expect(t("app.name")).toBe(en["app.name"]);
     // @ts-expect-error a key that is not in en.ts fails typecheck
     expect(t("app.nope")).toBe("app.nope");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481)
+describe("job status words", () => {
+  it("Given this app's `en.ts`, when it is read, then every `status.*` word is the shared list's", () => {
+    const own = Object.entries(en).filter(([key]) => key.startsWith("status."));
+
+    expect(statusTexts).toBeDefined();
+    expect(Object.fromEntries(own)).toEqual(statusTexts);
+  });
+
+  it("Given this app's `en.ts`, when it is read, then no other key of a job's status says Unassigned, Scheduled, Working, On site or Sent to techs (Insights names the tech of jobs with none, not a status)", () => {
+    const oldWord = /unassigned|^(scheduled|working|on site|sent to techs)$/i;
+
+    const found = Object.entries(en).filter(([, text]) =>
+      (typeof text === "string" ? [text] : Object.values(text)).some((one) => oldWord.test(one)),
+    );
+
+    expect(found.map(([key]) => key)).toEqual(["insights.unassigned"]);
   });
 });
 

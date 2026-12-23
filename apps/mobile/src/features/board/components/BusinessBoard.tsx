@@ -1,6 +1,6 @@
-// One business's board (design Today & Dispatch / Today): needs you, in progress, later today,
+// One business's board (design Today & Dispatch / Today): needs you, with a tech, later today,
 // closed today with the day's revenue. Empty, loading, failed and offline states included.
-// In progress and Later today jobs open Job actions, then the cancel reason sheet (B220).
+// With a tech and Later today jobs open Job actions, then the cancel reason sheet (B220).
 import { type BoardJob, type Cents, formatMoney } from "@jovi/shared";
 import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";

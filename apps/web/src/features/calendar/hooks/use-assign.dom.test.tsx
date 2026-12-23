@@ -346,8 +346,8 @@ describe("calendar assign open the drawer", () => {
     const panel = drawer();
     const words = clean(panel);
     expect(panel?.querySelector("h2")?.textContent).toBe("Drain cleaning");
-    expect(words.indexOf("Offered")).toBeGreaterThan(-1);
-    expect(words.indexOf("Offered")).toBeLessThan(words.indexOf("Drain cleaning"));
+    expect(words.indexOf("Needs a tech")).toBeGreaterThan(-1);
+    expect(words.indexOf("Needs a tech")).toBeLessThan(words.indexOf("Drain cleaning"));
     expect(words).toContain("Today, 5:00–6:00 PM · about 1 hour");
     expect(words).toContain("Bay Ridge · 82nd St");
     expect(callsOf("getFreeTechs")).toEqual([
@@ -358,7 +358,7 @@ describe("calendar assign open the drawer", () => {
     await openJob(FRESH);
 
     expect(drawer()?.querySelector("h2")?.textContent).toBe("Car lockout");
-    expect(clean(drawer())).toContain("New");
+    expect(clean(drawer())).toContain("Needs a tech");
     expect(callsOf("getFreeTechs").at(-1)?.params).toEqual({ jobId: FRESH });
   });
 
@@ -608,7 +608,7 @@ describe("calendar assign pick and preview", () => {
     expect(shown?.getAttribute("data-minutes")).toBe("60");
     expect(shown?.style.border).toContain("dashed");
     expect(
-      host.querySelector(`[data-column="Unassigned"] [data-job="${DRAIN}"]:not([data-preview])`),
+      host.querySelector(`[data-column="Needs a tech"] [data-job="${DRAIN}"]:not([data-preview])`),
     ).not.toBeNull();
   });
 
@@ -679,7 +679,7 @@ describe("calendar assign assign and move", () => {
     expect(drawer()).toBeNull();
     expect(callsOf("getCalendar").length).toBeGreaterThan(calendarAsks);
     expect(host.querySelector(`[data-column="Dani"] [data-job="${DRAIN}"]`)).not.toBeNull();
-    expect(host.querySelector(`[data-column="Unassigned"] [data-job="${DRAIN}"]`)).toBeNull();
+    expect(host.querySelector(`[data-column="Needs a tech"] [data-job="${DRAIN}"]`)).toBeNull();
   });
 
   it("Given the button was pressed, when the answer has not come, then the button is off and a second press sends nothing", async () => {
@@ -1023,12 +1023,13 @@ const customerRow = () => {
 };
 
 describe("calendar assign drawer header", () => {
-  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Offered · offered to 2"', async () => {
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it('Given an offered job, when the assign drawer opens, then its line says Needs a tech and "offered to 2"', async () => {
     await open();
 
     await openJob(DRAIN);
 
-    expect(eyebrow()).toBe("#11852 · Offered · offered to 2");
+    expect(eyebrow()).toBe("#11852 · Needs a tech · offered to 2");
   });
 
   // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (a removed tech has an empty name).
@@ -1047,12 +1048,12 @@ describe("calendar assign drawer header", () => {
     expect(clean(drawer())).toContain("Removed person gets a push.");
   });
 
-  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"', async () => {
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · Needs a tech"', async () => {
     await open();
 
     await openJob(FRESH);
 
-    expect(eyebrow()).toBe("#11853 · New");
+    expect(eyebrow()).toBe("#11853 · Needs a tech");
   });
 
   it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', async () => {
@@ -1073,8 +1074,8 @@ describe("calendar assign drawer header", () => {
     act(() => pending.settleWith(failed("service_unavailable", 503)));
     await settle();
 
-    expect(loading).toBe("Offered");
-    expect(eyebrow()).toBe("Offered");
+    expect(loading).toBe("Needs a tech");
+    expect(eyebrow()).toBe("Needs a tech");
     expect(clean(drawer())).not.toContain("#11852");
   });
 });
@@ -1174,13 +1175,13 @@ describe("calendar assign header permissions", () => {
     world.free = () => failed("not_found", 404);
     await openJob(DRAIN);
 
-    expect(shown).toBe("#11852 · Offered · offered to 2");
+    expect(shown).toBe("#11852 · Needs a tech · offered to 2");
     expect(callsOf("getFreeTechs")[0]).toEqual({
       params: { jobId: DRAIN },
       query: { businessId: A },
     });
     for (const words of [refused, clean(drawer())]) {
-      expect(words).toContain("Offered");
+      expect(words).toContain("Needs a tech");
       expect(words).not.toMatch(/#11852|Jordan Patel|\$95|offered to 2/);
     }
   });

@@ -1,7 +1,6 @@
-import type { CalendarJob } from "@jovi/shared";
+import { type CalendarJob, statusWord } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { text } from "../../ui";
-import { statusLook } from "../calendar";
 import { HOUR_HEIGHT, looks } from "./looks";
 
 const line = {
@@ -32,7 +31,7 @@ export function Block({
   /** Opens the job's assign or move drawer; the block is then a button. */
   onOpen?: () => void;
 }) {
-  const look = statusLook(job.status);
+  const look = statusWord(job.status);
   const colors = looks[look];
   // A button only when a press does something, so other blocks are not in the Tab order.
   const Tag = onOpen ? "button" : "div";

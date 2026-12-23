@@ -447,7 +447,7 @@ describe("turn off", () => {
   });
 
   // B256, spec agent-os/specs/2026-12-18-2100-tech-off-unassign: only jobs not yet started go back.
-  it('Given Dani holds an accepted job and an on the way job, when the confirm\'s jobs load, then the box reads "1 open job goes back to Unassigned" over the accepted job\'s line and "1 started job stays with Dani" over the on the way job\'s line', async () => {
+  it('Given Dani holds an accepted job and an on the way job, when the confirm\'s jobs load, then the box reads "1 open job will need a tech again" over the accepted job\'s line and "1 started job stays with Dani" over the on the way job\'s line', async () => {
     world.dani = member({ openJobs: 2 });
     const allAccepted = world.jobs;
     onTestFinished(() => {
@@ -469,7 +469,7 @@ describe("turn off", () => {
     await press(inDrawer("Turn off"));
 
     const box = words(confirm());
-    const back = box.indexOf("1 open job goes back to Unassigned");
+    const back = box.indexOf("1 open job will need a tech again");
     const accepted = box.indexOf("#10047 · AC service call");
     const stay = box.indexOf("1 started job stays with Dani");
     const started = box.indexOf("#10049 · Drain cleaning");
@@ -477,6 +477,17 @@ describe("turn off", () => {
     expect(back).toBeLessThan(accepted);
     expect(accepted).toBeLessThan(stay);
     expect(stay).toBeLessThan(started);
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a tech with open jobs, when the owner turns them off, then the dialog says the jobs will need a tech again", async () => {
+    world.dani = member({ openJobs: 2 });
+    await openDani();
+
+    await press(inDrawer("Turn off"));
+
+    expect(words(confirm())).toContain("2 open jobs will need a tech again");
+    expect(words(confirm())).not.toMatch(/unassigned/i);
   });
 
   it("Given Dani holds no open job, when the confirm opens, then no job search is sent and no box shows", async () => {
