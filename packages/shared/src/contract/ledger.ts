@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
-import { moneyParties, partLineSchema, paymentMethods } from "./jobs";
+import { moneyParties, partLineInput, paymentMethods } from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** job: the move written on close. correction: the owner changed a closed job's amount. */
@@ -209,7 +209,7 @@ export const previewJobClose = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     amountCents: previewCents.describe("What the customer paid, in cents"),
-    parts: z.array(partLineSchema).max(50).default([]),
+    parts: z.array(partLineInput).max(50).default([]),
     paymentMethod: z.enum(paymentMethods),
     paidTo: z
       .enum(moneyParties)

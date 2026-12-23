@@ -10,6 +10,7 @@ import {
   customersEmptyText,
   customersScreenState,
   newJobButtonLabel,
+  searchTerm,
   showCustomersButton,
   showNewJobButton,
 } from "./customers";
@@ -236,5 +237,16 @@ describe("cardJobRow job number", () => {
     const row = cardJobRow(open, "America/Chicago");
 
     expect(row.subtitle).toBe(`${jobNumber(1851)} · Dec 17, 2026`);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of a customer search", () => {
+  it("Given a search text with a tab or half an emoji inside, when the app builds the body, then it is one clean line; given a search with fewer than 2 characters left, when it is typed, then it asks without `q`", () => {
+    const typed = ["Maria\tLopez", "Maria \ud83d", "\u0000\u0007\u009f", "M\u0000"];
+
+    const sent = typed.map(searchTerm);
+
+    expect(sent).toEqual(["Maria Lopez", "Maria", undefined, undefined]);
   });
 });

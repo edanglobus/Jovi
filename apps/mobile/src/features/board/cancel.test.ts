@@ -337,3 +337,34 @@ describe("Permissions", () => {
     expect(reopened.note).toBe("");
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of the cancel note", () => {
+  const words = t("board.cancel.reason.somethingElse");
+  const withNote = (note: string) => t("board.cancel.reasonWithNote", { choice: words, note });
+
+  it("Given a cancel reason with an invisible control character, when the app builds the body, then it is gone and the lines stay", () => {
+    const typed = "Gate\u0000\u000742\r\nDog\t😀\nBye \ud83d";
+
+    const { body } = toCancelInput(A, ANN, cancelReason("something_else", typed));
+
+    expect(body.reason).toBe(withNote("Gate 42\nDog\t😀\nBye"));
+    expect(cancelJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given a note whose last emoji is cut in two by the length limit, when the app builds the body, then the half is gone", () => {
+    const start = "x".repeat(CANCEL_NOTE_MAX - 1);
+
+    const reason = cancelReason("something_else", `${start}😀`);
+
+    expect(reason).toBe(withNote(start));
+  });
+
+  it("Given a reason of control characters only, when it is typed, then it counts as blank", () => {
+    const typed = ["\u0000", "\u0007 \u009f", "\ud83d"];
+
+    const reasons = typed.map((note) => cancelReason("something_else", note));
+
+    expect(reasons).toEqual([words, words, words]);
+  });
+});

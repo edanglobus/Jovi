@@ -19,6 +19,7 @@ import {
   type JobStatus,
   MAX_SAVED_FILTERS,
   monthBounds,
+  oneLine,
   type PaymentMethod,
   type SavedDateRange,
   type SavedFilter,
@@ -98,7 +99,7 @@ export function dateBounds(
 }
 
 function filtersOf(ctx: SearchContext, picks: SearchPicks, q: string): JobFilters {
-  const text = q.trim();
+  const text = oneLine(q);
   return {
     businessId: ctx.businessId,
     ...(text.length >= MIN_QUERY_CHARS ? { q: text } : {}),

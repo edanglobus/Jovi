@@ -10,7 +10,7 @@ import {
   removePushToken,
   unconfiguredAuthClient,
 } from "@jovi/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakePushDevice, fakePushDevice, fakeToken } from "./fake-push-device";
 import { explainerAnswer } from "./permission";
 import type { PushSignUpDeps } from "./push-sign-up";
@@ -569,7 +569,12 @@ const personA = { accessToken: "a1", userId: "person-a" } as AuthSession;
 const personB = { accessToken: "b1", userId: "person-b" } as AuthSession;
 
 /** The app's wiring: a real session store, and the sign-out steps run as auth runs them. */
-async function appWith(deps: PushSignUpDeps, endSession?: () => Promise<void>) {
+async function appWith(
+  deps: PushSignUpDeps,
+  endSession?: () => Promise<void>,
+  // Is a session still saved on the phone (B512)? Yes: only the B388 and B495 steps can stop.
+  hasSavedSession: () => Promise<boolean> = async () => true,
+) {
   const { createPushSignUp, followSignedInRun } = await load();
   let change: (session: AuthSession | null) => void = never;
   const auth: AuthClient = {
@@ -589,6 +594,7 @@ async function appWith(deps: PushSignUpDeps, endSession?: () => Promise<void>) {
   const pushSignUp = createPushSignUp(wired);
   followSignedInRun(pushSignUp, {
     session,
+    hasSavedSession,
     onBeforeSignOut: (step) => {
       before = step;
     },
@@ -1181,6 +1187,175 @@ describe("The session ends by itself", () => {
     expect(oldBuild).not.toHaveBeenCalled();
     expect(stops(simulator)).toBe(0);
     expect(stops(realPhone)).toBe(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2110-push-stops-dead-session (B512). What auth-js keeps saved
+// (refused, no network, 5xx) is tested in auth/auth-only-client.test.ts.
+describe("Nobody is signed in at app open", () => {
+  /** The app opens and nobody is signed in; `saved` is what the phone still has saved. */
+  async function openApp(deps: PushSignUpDeps, saved: boolean | Error) {
+    const phone = { saved };
+    const hasSavedSession = vi.fn(async () => {
+      if (phone.saved instanceof Error) throw phone.saved;
+      return phone.saved;
+    });
+    const app = await appWith(deps, undefined, hasSavedSession);
+    await vi.advanceTimersByTimeAsync(0);
+    return { ...app, phone, hasSavedSession };
+  }
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("Given a saved session whose refresh Supabase refuses, when the app opens, then delivery is stopped once, however often the session store says signed out", async () => {
+    const deps = setUp();
+    const app = await openApp(deps, false);
+
+    app.change(null);
+    app.change(null);
+    await settle();
+
+    expect(stops(deps.device)).toBe(1);
+  });
+
+  it("Given a saved session and no network or a 5xx, when the app opens, then delivery is not stopped; when a later refresh is refused, it is stopped then; when it works, it is not", async () => {
+    const refused = setUp();
+    const works = setUp();
+    const refusedApp = await openApp(refused, true);
+    const worksApp = await openApp(works, true);
+    const atOpen = [stops(refused.device), stops(works.device)];
+
+    refusedApp.phone.saved = false;
+    refusedApp.change(null);
+    worksApp.change(personA);
+    await settle();
+
+    expect(refusedApp.hasSavedSession).toHaveBeenCalledTimes(2);
+    expect(worksApp.hasSavedSession).toHaveBeenCalledTimes(1);
+    expect(atOpen).toEqual([0, 0]);
+    expect([stops(refused.device), stops(works.device)]).toEqual([1, 0]);
+  });
+
+  it("Given no saved session (never logged in, or an earlier stop failed), when the app opens, then delivery is stopped once, the permission is never asked and no token is read", async () => {
+    vi.spyOn(console, "warn").mockImplementation(never);
+    const neverLoggedIn = setUp(fakePushDevice({ permission: "undetermined" }));
+    const stopFailed = setUp(fakePushDevice({ stopFail: new Error("no Firebase") }));
+
+    await openApp(neverLoggedIn, false);
+    await openApp(stopFailed, false);
+    const firstOpen = stops(stopFailed.device);
+    stopFailed.device.stopFail = null;
+    await openApp(stopFailed, false);
+
+    expect(stops(neverLoggedIn.device)).toBe(1);
+    expect([firstOpen, stops(stopFailed.device)]).toEqual([1, 2]);
+    for (const { device, register } of [neverLoggedIn, stopFailed]) {
+      expect([device.asked, device.tokenReads]).toEqual([0, 0]);
+      expect(register).not.toHaveBeenCalled();
+    }
+  });
+
+  it("Given reading the saved session fails, when the app opens, then delivery is not stopped and only the error's name is logged", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(never);
+    const deps = setUp();
+
+    await openApp(deps, new TypeError("keychain has refresh-secret"));
+
+    expect(warn.mock.calls).toEqual([[expect.any(String), "TypeError"]]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("refresh-secret");
+    expect(stops(deps.device)).toBe(0);
+  });
+
+  it("Given a person signed in during this app run, when they leave, then only the B495 and B388 steps stop delivery, never this one as well", async () => {
+    const signsOut = setUp();
+    const endsByItself = setUp();
+
+    for (const deps of [signsOut, endsByItself]) {
+      const app = await openApp(deps, true);
+      app.change(personA);
+      await app.pushSignUp.signUp();
+      app.phone.saved = false;
+
+      if (deps === signsOut) await app.signOut();
+      app.change(null);
+      app.change(null);
+      await settle();
+
+      // Asked at app open only, never after the log in.
+      expect(app.hasSavedSession).toHaveBeenCalledTimes(1);
+    }
+
+    expect([signsOut, endsByItself].map((deps) => stops(deps.device))).toEqual([1, 1]);
+  });
+
+  it("Given a stop at app open on its way or failing, when a person logs in, then their token is read only after it ended, and saved", async () => {
+    vi.spyOn(console, "warn").mockImplementation(never);
+    const onItsWay = setUp();
+    const fails = setUp();
+
+    for (const deps of [onItsWay, fails]) {
+      const gate = held();
+      const stop = vi.spyOn(deps.device, "stopDelivery").mockImplementation(async () => {
+        await gate.promise;
+        if (deps === fails) throw new Error("no Firebase");
+      });
+      const app = await openApp(deps, false);
+      expect(stop).toHaveBeenCalledTimes(1);
+
+      app.change(personA);
+      void app.pushSignUp.signUp();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(deps.device.tokenReads).toBe(0);
+      gate.open();
+      await settle();
+
+      expect(deps.register.mock.calls).toEqual([[fakeToken]]);
+      expect(stop).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("Given the saved session is still being read, when a person logs in, then delivery is not stopped", async () => {
+    const deps = setUp();
+    const gate = held();
+    const hasSavedSession = vi.fn(async () => {
+      await gate.promise;
+      return false;
+    });
+    const app = await appWith(deps, undefined, hasSavedSession);
+
+    app.change(personA);
+    gate.open();
+    await settle();
+
+    expect(hasSavedSession).toHaveBeenCalledTimes(1);
+    expect(stops(deps.device)).toBe(0);
+  });
+
+  it("Given a simulator or an app built before `expo-notifications`, when the app opens with nobody signed in, then nothing is stopped", async () => {
+    const { unavailablePushDevice } = await loadPort();
+    const oldBuild = vi.spyOn(unavailablePushDevice, "stopDelivery");
+    const simulator = fakePushDevice({ realPhone: false });
+    const realPhone = fakePushDevice();
+
+    for (const device of [simulator, unavailablePushDevice, realPhone]) {
+      await openApp({ ...setUp(), device }, false);
+    }
+
+    expect(oldBuild).not.toHaveBeenCalled();
+    expect(stops(simulator)).toBe(0);
+    expect(stops(realPhone)).toBe(1);
+  });
+
+  it("Given the app, when it opens, then the check runs for the whole app run on auth's own saved session", () => {
+    // The hook has no unit test (React Native). The root layout loads it through the feature's door.
+    const hook = readSource("features/notifications/hooks/use-push-sign-up.ts");
+
+    expect(hook).toMatch(/followSignedInRun\(pushSignUp, \{[^}]*\bhasSavedSession\b/);
+    expect(hook).toMatch(/import \{[^}]*\bhasSavedSession\b[^}]*\} from "\.\.\/\.\.\/auth"/);
+    expect(readSource("app/_layout.tsx")).toContain('from "../features/notifications"');
   });
 });
 

@@ -7,6 +7,7 @@ import {
   centsOfText,
   editJobType,
   type JobType,
+  oneLine,
   setJobTypePercent,
 } from "@jovi/shared";
 import { type TextKey, t } from "../../i18n";
@@ -38,7 +39,7 @@ export type SavedJobType = { jobType: JobType | null; percent: number | null | u
 export type JobTypeLines = Partial<Record<"name" | "price" | "percent", TextKey>>;
 
 const fieldsOf = (typed: Pick<TypedJobType, "name" | "min" | "max">) => ({
-  name: typed.name.trim(),
+  name: oneLine(typed.name),
   priceMinCents: centsOfText(typed.min) ?? null,
   priceMaxCents: centsOfText(typed.max) ?? null,
 });

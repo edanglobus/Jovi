@@ -12,6 +12,7 @@ import {
   type PaymentMethod,
 } from "./contract/jobs";
 import type { ClosePreview, previewJobClose } from "./contract/ledger";
+import { oneLine } from "./control-characters";
 
 /** The contract's part line limit and count range. */
 const MAX_PARTS = 50;
@@ -50,7 +51,7 @@ const lineCents = (part: PartDraft): number => part.eachCents * part.count;
 const lineFits = (part: PartDraft): boolean => lineCents(part) <= MAX_CLOSE_CENTS;
 
 export function addPart(parts: PartDraft[], part: PartDraft): PartDraft[] {
-  if (parts.length >= MAX_PARTS || part.name.trim() === "" || part.eachCents <= 0) return parts;
+  if (parts.length >= MAX_PARTS || oneLine(part.name) === "" || part.eachCents <= 0) return parts;
   return lineFits(part) ? [...parts, part] : parts;
 }
 
@@ -95,7 +96,7 @@ export interface DoneClose {
 
 const partLines = (parts: PartDraft[]) =>
   parts.map((part) => ({
-    name: part.name.trim(),
+    name: oneLine(part.name),
     quantity: part.count,
     costCents: lineCents(part),
     paidBy: part.paidBy,

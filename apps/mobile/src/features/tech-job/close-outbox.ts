@@ -4,12 +4,14 @@
 // agent-os/specs/2026-12-15-1510-photo-shrink
 import {
   type ApiResult,
+  cleanLines,
   closeJob,
   type Job,
   type JobClose,
   type JobStatus,
   type MovableStatus,
   moveJobStatus,
+  oneLine,
   type PaymentMethod,
 } from "@jovi/shared";
 import { z } from "zod";
@@ -112,10 +114,45 @@ const entryShape = {
   notSent: errorSchema.nullable(),
 };
 const bodyOf = (schema: z.ZodType) => z.unknown().refine((body) => schema.safeParse(body).success);
+// A build before B552 could save a text the contract now refuses, and one bad entry loses the whole
+// list, which is money. So the texts are cleaned, and one with nothing left gets a plain word.
+const cleanTexts = (body: unknown) => {
+  const old = body as { parts?: unknown; cancelReason?: unknown } | null;
+  if (typeof old?.cancelReason === "string") {
+    return { ...old, cancelReason: cleanLines(old.cancelReason) || t("close.canceledTitle") };
+  }
+  if (!Array.isArray(old?.parts)) return body;
+  const parts = old.parts.map((part) =>
+    typeof part?.name === "string"
+      ? { ...part, name: oneLine(part.name) || t("close.partNoName") }
+      : part,
+  );
+  return { ...old, parts };
+};
+type RawEntry = { kind?: unknown; jobId?: unknown; body?: unknown; notSent?: unknown } | null;
+// B28 saved closes with no kind.
+const isClose = (raw: RawEntry) => raw?.kind === undefined || raw.kind === "close";
+/**
+ * Cleans the saved closes. One the API refused for such a text is sent once more, with its key: a
+ * refusal writes the clean body, so the next read changes nothing. Not when the job has another
+ * close saved: the older amount could land first.
+ */
+const cleanCloses = (list: unknown) => {
+  if (!Array.isArray(list)) return list;
+  const closes = list.filter(isClose) as RawEntry[];
+  return list.map((raw: RawEntry) => {
+    if (!raw || !isClose(raw)) return raw;
+    const body = cleanTexts(raw.body);
+    const wasRefused = (raw.notSent as NotSentReason | null)?.code === "validation_failed";
+    const isChanged = JSON.stringify(body) !== JSON.stringify(raw.body);
+    const isOnly = closes.filter((other) => other?.jobId === raw.jobId).length === 1;
+    return { ...raw, body, ...(wasRefused && isChanged && isOnly && { notSent: null }) };
+  });
+};
 // An entry whose body names another business is not sent.
 const sameBusiness = (s: { body: unknown; businessId: string }) =>
   (s.body as { businessId?: unknown }).businessId === s.businessId;
-const savedSchema = z.array(
+const savedList = z.array(
   z
     .discriminatedUnion("kind", [
       z.object({ ...entryShape, kind: z.literal("move"), body: bodyOf(moveJobStatus.body) }),
@@ -129,9 +166,10 @@ const savedSchema = z.array(
     ])
     .refine(sameBusiness),
 );
-// B28 saved closes with no kind.
-const oldSchema = z.array(
-  z.object({ ...entryShape, body: bodyOf(closeJob.body) }).refine(sameBusiness),
+const savedSchema = z.preprocess(cleanCloses, savedList);
+const oldSchema = z.preprocess(
+  cleanCloses,
+  z.array(z.object({ ...entryShape, body: bodyOf(closeJob.body) }).refine(sameBusiness)),
 );
 
 // secure-store keys allow only letters, digits, ".", "-" and "_".

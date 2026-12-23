@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-2020-tech-offline (F15: a close with no network is kept and
 // sent once when the network is back). Since B94 closes live in the one action queue
 // (offline-moves.test.ts has the moves).
-import type { ApiResult, JobClose } from "@jovi/shared";
+import { type ApiResult, closeJob, type JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import type { CloseBody } from "./close-form";
 import { sendCloseInOrder } from "./close-order";
@@ -13,6 +13,8 @@ import {
   createActionRounds,
   dropUnsent,
   jobCloseState,
+  type NotSentReason,
+  OUTBOX_KEY_PREFIX,
   QUEUE_KEY_PREFIX,
   queueSummary,
   readUnsent,
@@ -531,4 +533,135 @@ describe("a taken close leaves the saved copy", () => {
     expect(whileWaiting).toEqual([]);
     expect(left).toEqual([[BUSINESS, JOB]]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("closes saved offline by an older build", () => {
+  const part = (name: string) => ({ name, quantity: 1, costCents: 500, paidBy: "tech" as const });
+  const savedAs = (key: string, savedAt: number, itsBody: CloseBody) => ({
+    ...entry(key, JOB, savedAt),
+    body: itsBody,
+    notSent: null as NotSentReason | null,
+  });
+  const left = (cancelReason: string): CloseBody => ({
+    businessId: BUSINESS,
+    result: "customer_canceled",
+    cancelReason,
+  });
+  const lists = [
+    ["today's list", QUEUE_KEY_PREFIX],
+    ["the B28 list", OUTBOX_KEY_PREFIX],
+  ] as const;
+  /** The saved text as that build wrote it: B28 saved closes with no kind. */
+  const storageWith = (prefix: string, saved: ReturnType<typeof savedAs>[]) => {
+    const storage = memoryStorage();
+    const old = prefix === OUTBOX_KEY_PREFIX;
+    const rows = saved.map(({ kind, ...rest }) => (old ? rest : { kind, ...rest }));
+    storage.values.set(`${prefix}.${ANN}`, JSON.stringify(rows));
+    return storage;
+  };
+
+  it.each(lists)(
+    "Given closes saved offline by an older build, one with a tab in a part name, when the phone reads them, then all are kept and that one is sent clean with its same key (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        savedAs("key-1", 1, { ...body, parts: [part("Deadbolt")] }),
+        savedAs("key-2", 2, { ...body, parts: [part("Pins"), part("Dead\tbolt \ud83d")] }),
+        savedAs("key-3", 3, left("Gate\u000042\r\nBye")),
+      ]);
+      const outbox = createActionQueue(storage, ANN);
+      const sent: SavedClose[] = [];
+
+      const kept = await outbox.list();
+      await createSendRounds(outbox, async (saved) => {
+        sent.push(saved);
+        return closed;
+      }).run();
+
+      expect(kept.map((saved) => saved.key)).toEqual(["key-1", "key-2", "key-3"]);
+      expect(outbox.isBroken()).toBe(false);
+      expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+        ["key-1", { ...body, parts: [part("Deadbolt")] }],
+        ["key-2", { ...body, parts: [part("Pins"), part("Dead bolt")] }],
+        ["key-3", left("Gate 42\nBye")],
+      ]);
+      for (const saved of sent) expect(closeJob.body.safeParse(saved.body).success).toBe(true);
+    },
+  );
+
+  // Cleaned, such a text is empty, and the contract refuses an empty one: the list must not break.
+  it.each(lists)(
+    "Given a saved close whose part name or reason is control characters only, when the phone reads the list, then all are kept (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        savedAs("key-1", 1, body),
+        savedAs("key-2", 2, { ...body, parts: [part("\u0000")] }),
+        savedAs("key-3", 3, left("\u0007")),
+      ]);
+      const outbox = createActionQueue(storage, ANN);
+
+      const kept = await outbox.list();
+
+      expect(kept.map((saved) => saved.key)).toEqual(["key-1", "key-2", "key-3"]);
+      expect(outbox.isBroken()).toBe(false);
+      // The part keeps its cost under a plain word.
+      expect(kept.map((saved) => saved.body)).toEqual([
+        body,
+        { ...body, parts: [part("Part")] },
+        left("Customer canceled"),
+      ]);
+    },
+  );
+
+  const refusedAs = (code: string, saved: ReturnType<typeof savedAs>) => ({
+    ...saved,
+    notSent: { code, message: code },
+  });
+  const tabbed = { ...body, parts: [part("Dead\tbolt")] };
+
+  it.each(lists)(
+    "Given a close refused as validation_failed for a tab, when the updated app reads it, then it is sent once more with its same key (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        refusedAs("validation_failed", savedAs("key-1", 1, tabbed)),
+      ]);
+      const sent: SavedClose[] = [];
+      const start = () => {
+        const outbox = createActionQueue(storage, ANN);
+        const rounds = createSendRounds(outbox, async (saved) => {
+          sent.push(saved);
+          return fail("validation_failed", 400);
+        });
+        return { outbox, rounds };
+      };
+
+      await start().rounds.run();
+      const restarted = start();
+      await restarted.rounds.run();
+
+      expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+        ["key-1", { ...body, parts: [part("Dead bolt")] }],
+      ]);
+      expect((await restarted.outbox.list())[0]?.notSent?.code).toBe("validation_failed");
+    },
+  );
+
+  it.each([
+    ["cleaning changes nothing", [refusedAs("validation_failed", savedAs("key-1", 1, body))]],
+    ["the reason is another", [refusedAs("illegal_status_change", savedAs("key-1", 1, tabbed))]],
+    [
+      "the job has a newer close saved",
+      [refusedAs("validation_failed", savedAs("key-1", 1, tabbed)), savedAs("key-2", 2, body)],
+    ],
+  ])(
+    "Given a refused close, when the updated app reads it and %s, then it stays not sent",
+    async (_, saved) => {
+      const outbox = createActionQueue(storageWith(QUEUE_KEY_PREFIX, saved), ANN);
+
+      const [first] = await outbox.list();
+
+      expect(first?.key).toBe("key-1");
+      expect(first?.notSent).toEqual(saved[0]?.notSent);
+    },
+  );
 });

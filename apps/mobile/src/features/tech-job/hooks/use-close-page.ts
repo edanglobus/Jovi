@@ -1,7 +1,7 @@
 // Close the job on one page (B353): the form, the split the API works out, the photo, and what Close
 // job does. The rules are in ../close-form.ts and ../close-preview.ts; the send is use-close-job.ts.
 // Spec: agent-os/specs/2026-12-22-0900-ux-review
-import type { JobWork } from "@jovi/shared";
+import { cleanLines, type JobWork } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
@@ -61,7 +61,7 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
     setPartsOpen,
     reason,
     setReason,
-    reasonNeeded: triedReason && reason.trim() === "",
+    reasonNeeded: triedReason && cleanLines(reason) === "",
     preview,
     photo,
     outcome,

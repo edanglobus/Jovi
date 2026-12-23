@@ -40,6 +40,9 @@
   cast, as in `business_id = any ((select platform.my_business_ids_with(key))::uuid[])` (Postgres
   shows it as `( SELECT fn() AS x)`); arguments with nested parentheses count as unwrapped
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
+- A definer function that locks a job puts the own-job rule in the `where` of the `for update` read, not
+  in a check after it, or a caller can hold or wait on a row that is not theirs. After a wait Postgres
+  checks the `where` again on the new row (B553, `jobs.close_check`)
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
   in four adapters and, until `backup.read_only_storage` is on, the nightly file backup
   (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
