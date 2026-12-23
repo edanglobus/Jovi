@@ -6,6 +6,7 @@ import { t } from "../../../i18n";
 import { type Action, Banner, type BannerType } from "../../ui";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { CloseNotice } from "../hooks/use-close-job";
 import type { ShareView } from "../hooks/use-job-share";
 import type { ResendView } from "../hooks/use-resend";
 import type { SendFreeView } from "../hooks/use-send-free";
@@ -42,6 +43,7 @@ function failures(
 export function PanelBanners({
   job,
   cancel,
+  closeNotice,
   share,
   choose,
   sendFree,
@@ -51,6 +53,8 @@ export function PanelBanners({
 }: {
   job: JobDetail;
   cancel: CancelView | undefined;
+  /** "Job closed", or an older try that failed (B321). */
+  closeNotice: CloseNotice | null | undefined;
   share: ShareView | undefined;
   choose: ChooseTechView | undefined;
   sendFree: SendFreeView | undefined;
@@ -69,6 +73,14 @@ export function PanelBanners({
           type: canceled.done ? "success" : "warning",
           title: canceled.text,
           body: "",
+        }
+      : null,
+    closeNotice
+      ? {
+          key: "close",
+          type: closeNotice.done ? "success" : "error",
+          title: closeNotice.title,
+          body: closeNotice.body,
         }
       : null,
     share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,

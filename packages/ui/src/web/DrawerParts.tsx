@@ -3,6 +3,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { cn } from "./cn";
+import { Icon, type IconName } from "./Icon";
 
 export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   /** Leave it out for a part with its own heading (a card); with nothing in it, it is not drawn. */
@@ -55,6 +56,31 @@ export function DrawerFacts({ items }: { items: DrawerFact[] }) {
   );
 }
 
+/** The fields of a form, one under the other. */
+export function DrawerFields({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-5">{children}</div>;
+}
+
+export type DrawerRowProps = { icon?: IconName; title: string; line?: string; end?: ReactNode };
+
+/** One thing of a form (parts, a photo): an icon, its name over a line, what to do at the end. */
+export function DrawerRow({ icon, title, line, end }: DrawerRowProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 py-2.5 first:-mt-2.5 last:-mb-2.5">
+      {icon ? (
+        <span className="flex shrink-0 text-fg-icon">
+          <Icon name={icon} />
+        </span>
+      ) : null}
+      <div className="min-w-0 flex-1 basis-32 wrap-anywhere">
+        <p className="m-0 text-body-small font-[500] text-text-primary">{title}</p>{" "}
+        {line ? <p className="m-0 text-body-small text-text-tertiary">{line}</p> : null}
+      </div>
+      {end ? <div className="flex shrink-0 items-center gap-3">{end}</div> : null}
+    </div>
+  );
+}
+
 export type DrawerPersonProps = { name: string; line: string; end?: ReactNode };
 
 /** The list its `DrawerPerson`s sit in. */
@@ -96,16 +122,35 @@ const VALUE_LOOKS = {
 const LINE_TONES = { strong: "text-text-primary", faint: "text-text-tertiary" };
 
 /** Label at the start, value at the end, one under the other (money, history). */
-export function DrawerLines({ items }: { items: DrawerLine[] }) {
+export function DrawerLines({
+  items,
+  size = "md",
+}: {
+  items: DrawerLine[];
+  /** lg: the values stand out (the split before a close). */
+  size?: "md" | "lg";
+}) {
+  const big = size === "lg";
   return (
-    <ul className="m-0 list-none p-0 text-body-small text-text-secondary">
+    <ul
+      className={cn(
+        "m-0 list-none p-0 text-body-small text-text-secondary",
+        big && "-mt-0.5 mb-1.5",
+      )}
+    >
       {items.map(({ key, label, value, look = "money", tone }) => (
         <li
           key={key}
-          className={cn("flex items-baseline justify-between gap-4 py-1", tone && LINE_TONES[tone])}
+          className={cn(
+            "flex items-baseline justify-between gap-4 py-1",
+            big && "py-[5px]",
+            tone && LINE_TONES[tone],
+          )}
         >
           <span className="min-w-0 wrap-anywhere">{label}</span>{" "}
-          <span className={cn("tabular-nums", VALUE_LOOKS[look])}>{value}</span>
+          <span className={cn("tabular-nums", VALUE_LOOKS[look], big && "text-body font-[600]")}>
+            {value}
+          </span>
         </li>
       ))}
     </ul>

@@ -7,6 +7,7 @@ import Bell from "lucide-react-native/icons/bell";
 import Bookmark from "lucide-react-native/icons/bookmark";
 import Briefcase from "lucide-react-native/icons/briefcase";
 import Calendar from "lucide-react-native/icons/calendar";
+import Camera from "lucide-react-native/icons/camera";
 import ChartColumn from "lucide-react-native/icons/chart-column";
 import Check from "lucide-react-native/icons/check";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
@@ -73,6 +74,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   phone: Phone,
   map: MapPin,
   "arrow-up-right": ArrowUpRight,
+  camera: Camera,
 };
 
 const MIRROR = { transform: [{ scaleX: -1 }] };

@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   MAX_CALENDAR_DAYS,
   MAX_CLOSE_CENTS,
+  MAX_PART_NAME,
   UNDO_ADD_SECONDS,
   UNDO_ADD_TAKEN_SECONDS,
 } from "../constants/limits";
@@ -349,7 +350,7 @@ export const defaultPaidTo = (method: PaymentMethod): MoneyParty =>
 const closeCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 
 export const partLineSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(MAX_PART_NAME),
   quantity: z.int().min(1).max(999),
   costCents: closeCents.describe("Cents for the whole line"),
   paidBy: z.enum(moneyParties),

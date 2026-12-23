@@ -342,3 +342,33 @@ for (const story of ["web-datatable--groups", "web-datatable--groups-small-scree
     await expect(openButton).toHaveAttribute("aria-current", "true");
   });
 }
+
+// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short, line (k). The story is the drawer with the
+// new job form's controls.
+test("web-drawer new job: Given a page under 600 px, then the panel fills the screen, nothing scrolls sideways and the main button stays in view", async ({
+  page,
+}) => {
+  for (const width of [599, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await open(page, "web-drawer--new-job");
+    const panel = page.getByRole("dialog", { name: "New job" });
+    await expect(panel).toBeVisible();
+
+    await expect.poll(async () => (await panel.boundingBox())?.width).toBe(width);
+    expect((await panel.boundingBox())?.x).toBe(0);
+    expect(
+      await panel.evaluate(
+        (node) =>
+          [node, ...node.querySelectorAll("*")].filter(
+            (one) =>
+              ["auto", "scroll"].includes(getComputedStyle(one).overflowX) &&
+              one.scrollWidth > one.clientWidth,
+          ).length,
+      ),
+    ).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await expect(panel.getByRole("button", { name: "Send to 2 free techs" })).toBeInViewport();
+  }
+});

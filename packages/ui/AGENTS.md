@@ -95,15 +95,15 @@ words grow only to 1.2.
 Same names on the phone (B350, above). Each takes its native element's props too, plus
 `className` (merged with `cn`, a later class wins). Base UI only where it brings keys and aria.
 
-| Name        | Props                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                             |
-| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                   |
-| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `end?`, `align?` end (money) |
-| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`             |
-| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                         |
-| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`  |
-| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                           |
+| Name        | Props                                                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`    | `variant` primary \| secondary \| tertiary \| destructive, `size` sm 36 \| md 40 \| xl 48, `icon?`                                                                                           |
+| `Badge`     | `tone` success \| warning \| error \| info \| neutral, `children` (dot + gray text, no fill)                                                                                                 |
+| `Input`     | `label` (required), `hideLabel?`, `icon?`, `size` md 40 \| lg 48, `hint?`, `error?`, `labelEnd?`, `start?` ("$"), `end?`, `align?` end (money), `errorPath?`                                 |
+| `Checkbox`  | `label` (required), `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`, `hint?`                                                                  |
+| `Avatar`    | `name` (required, read aloud, gives initials and tint), `size` sm 24 \| md 32 \| lg 40                                                                                                       |
+| `Segmented` | `label` (required, names the group), `options` `{value, label}[]`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `field?` (in a form: label shown, full width on a gray track) |
+| `Card`      | `div` props; white, 1 px line, radius 12, padding 16                                                                                                                                         |
 
 - `Button` looks (B364): primary is white with an ink border, secondary white with a gray line
   (label 500), tertiary blue with no fill, destructive red. Hover and press fill with
@@ -118,6 +118,11 @@ Same names on the phone (B350, above). Each takes its native element's props too
 - Stories: `src/web/<Name>.stories.tsx`, title `Web/<Name>`; Storybook adds `@tailwindcss/vite`
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
+
+- `Select` (B380): `label`, `options` `{value, label}[]`, `hint?`, `error?`, native `select` props; the Input's look
+- `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is
+  pressed again, `error?`, `disabled?`) and `more?` `{label, onMore}`, a last chip that brings the rest
+- `errorPath` on a field puts the request's field name on its error line (`data-error`)
 
 ## Web form page (B449, `design/v4/login`)
 
@@ -140,15 +145,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                          |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                      |
-| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                       |
-| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children` |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                               |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                   |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                        |
+| Name            | Props                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                                                                      |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
+| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                   |
+| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                                                                           |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                                               |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                                                                    |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
@@ -181,9 +186,13 @@ string, `packages/ui` never calls `t()`.
   `className={DRAWER_ROOM}`. `subject` is what it shows (a job's id): a new one takes the focus in. `startAt` / `returnTo` give another element for the focus on opening / closing (B475).
   Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
   to what replaced it
-- A Drawer's body is `DrawerSection` (title, aside), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
-  `DrawerLines`, `DrawerAmount`, `DrawerNote`, `DrawerPhoto` (all in `DrawerParts.tsx`): the app can't
+- A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
+  `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto` (all in `DrawerParts.tsx`): the app can't
   style with classes, so a new look goes there
+- A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
+  over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`
+  (people: a list, or one to pick with `onPick`), all in `DrawerForm.tsx` (B380)
+- Every open Base UI dialog hears Escape. `Drawer` ignores one pressed inside another modal
 - `use-media.ts` `useMedia(query)` for what classes alone can't do (another role, a menu)
 - A `Menu` item gives the focus back to the button before its action, so a dialog it opens keeps it
 - Dialog's card is `max-h-full overflow-y-auto`: on short or zoomed windows it scrolls and the

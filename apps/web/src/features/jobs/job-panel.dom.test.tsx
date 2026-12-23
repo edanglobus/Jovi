@@ -305,14 +305,15 @@ describe("the footer by status", () => {
     expect(techRow("Mike")).not.toMatch(/offer/i);
   });
 
-  it("Given `accepted`, `on_the_way` or `arrived`, then there is Edit job and Cancel job and no main button", async () => {
+  it("Given `accepted` or `on_the_way`, then there is Edit job and Cancel job and no main button; `arrived` with `job.close` has Close the job", async () => {
     const seen = [];
     for (const status of ["accepted", "on_the_way", "arrived"] as const) {
       await openJob(job({ status }));
       seen.push(footerButtons());
     }
 
-    expect(seen).toEqual(Array(3).fill(["Cancel job", "Edit job"]));
+    const open = ["Cancel job", "Edit job"];
+    expect(seen).toEqual([open, open, [...open, "Close the job"]]);
     expect(section("Who can take it")).toBeUndefined();
   });
 

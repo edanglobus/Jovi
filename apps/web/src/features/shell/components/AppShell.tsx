@@ -1,16 +1,16 @@
 import type { BusinessActions } from "@jovi/shared";
 import { Button } from "@jovi/ui/web";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
-import { NewJobDrawer } from "../../new-job";
+import { loadNewJob, NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
 import {
   Banner,
   CONTENT_MAX_WIDTH,
   firstBusinessWith,
+  type NewJobCustomer,
   NewJobOpener,
-  OverPanel,
   PageToolbar,
 } from "../../ui";
 import { usePhoneWindow } from "../hooks/use-narrow-window";
@@ -18,6 +18,9 @@ import { useSidebarCollapsed } from "../hooks/use-sidebar-collapsed";
 import { useTabTitle } from "../hooks/use-tab-title";
 import { PhoneMenu } from "./PhoneMenu";
 import { WebSidebar } from "./WebSidebar";
+
+/** The New job form's file is asked this long after the shell shows. */
+const NEW_JOB_LOAD_MS = 1500;
 
 /**
  * The frame of every owner page (ADR 0016, v4 B344): sidebar, toolbar and the content area. On a
@@ -38,8 +41,9 @@ export function AppShell({
   const { collapsed, toggle, itemPicked } = useSidebarCollapsed();
   const phone = usePhoneWindow();
   // Mounted only while open: its draft lives in the tab, not here.
-  const [newJobOpen, setNewJobOpen] = useState(false);
-  const openNewJob = useCallback(() => setNewJobOpen(true), []);
+  const [newJob, setNewJob] = useState<{ customer: NewJobCustomer | undefined } | null>(null);
+  const openNewJob = useCallback((customer?: NewJobCustomer) => setNewJob({ customer }), []);
+  const closeNewJob = useCallback(() => setNewJob(null), []);
   // How many page headers draw the toolbar now: none, and the shell gives it a line of its own.
   const [headers, setHeaders] = useState(0);
   const claim = useCallback(() => {
@@ -47,12 +51,18 @@ export function AppShell({
     return () => setHeaders((count) => count - 1);
   }, []);
   const canCreate = firstBusinessWith(businesses, ["job.create"]) !== null;
+  useEffect(() => {
+    if (!canCreate) return;
+    // After the page's own files and reads; a failure shows when the drawer is opened.
+    const timer = setTimeout(() => void loadNewJob().catch(() => undefined), NEW_JOB_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, [canCreate]);
   useTabTitle(pathname);
   // New job and the bell, on the page's title line (design v4 327:2679).
   const toolbar = (
     <>
       {canCreate ? (
-        <Button size={phone ? "sm" : "md"} icon="plus" onClick={openNewJob}>
+        <Button size={phone ? "sm" : "md"} icon="plus" onClick={() => openNewJob()}>
           {t("newJob.open")}
         </Button>
       ) : null}
@@ -130,10 +140,8 @@ export function AppShell({
           </PageToolbar>
         </div>
       </main>
-      {newJobOpen ? (
-        <OverPanel inPlace>
-          <NewJobDrawer businesses={businesses} onClose={() => setNewJobOpen(false)} />
-        </OverPanel>
+      {newJob ? (
+        <NewJobDrawer businesses={businesses} customer={newJob.customer} onClose={closeNewJob} />
       ) : null}
     </div>
   );
