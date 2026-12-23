@@ -69,12 +69,15 @@ Each line becomes one test with the same words. Olive is the owner, Ann a tech w
 - [x] Given an accepted job of business A, when the owner of business B closes it or asks for its preview, then the answer is not found and nothing is saved
 - [x] Given Ann's accepted job, when Ann posts a done close, then the answer is 409 `illegal_status_change`
 
-## Web, after PR 784 is merged
+## Web (B521)
 
-- [ ] Given an accepted or on the way job, `job.close` and `job.view_all`, then Close the job shows and opens the form with its split
-- [ ] Given an accepted or on the way job and no `job.view_all`, then there is no Close the job
-- [ ] Given a new or offered job, then there is no Close the job
-- [ ] Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed
+- [x] Given an accepted or on the way job, `job.close` and `job.view_all`, then Close the job shows and opens the form with its split
+- [x] Given an accepted or on the way job and no `job.view_all`, then there is no Close the job
+- [x] Given a new or offered job, then there is no Close the job
+- [x] Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed
+- [x] Given an accepted or on the way job, then Close the job is the last button but not the main one, after Cancel job and Edit job; on arrived it is the main one
+- [x] Given the form is open on an accepted job, when the job is given back, canceled or done, then it says the job changed and the button is off
+- [x] Given `jobs.close_tells_customer`, then no app role may run it (pgTAP)
 
 ## Out of scope
 

@@ -122,7 +122,7 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
     canCancel: cancel !== undefined && (props.canCancel ?? false),
     canEdit: edit?.shown(status) ?? false,
     canCorrect: correction.shown,
-    canClose: close?.canClose ?? false,
+    ...(close?.rights ?? { canClose: false, canSeeAll: false }),
     freeTechs: toSend.length,
   });
   const buttons: Record<FooterButton, DrawerAction> = {

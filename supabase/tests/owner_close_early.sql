@@ -435,17 +435,18 @@ select is(
   'Given a job closed early, when another accepted job is set to done in the same transaction, then the database rejects it with 23514'
 );
 
--- The rule, and every other function that reads or guards the flag, so a new one can't slip by.
+-- The two rules, and every other function that reads or guards the flag, so a new one can't slip by.
 select is(
   jsonb_build_object(
-    'rule_exists', to_regprocedure('jobs.can_close_done(text, boolean)') is not null,
+    'rules_exist', to_regprocedure('jobs.can_close_done(text, boolean)') is not null
+      and to_regprocedure('jobs.close_tells_customer(text)') is not null,
     'may_run', (select coalesce(jsonb_agg(p.proname || ' ' || r order by p.proname, r), '[]')
                   from pg_proc p
                  cross join unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
                  where p.pronamespace = 'jobs'::regnamespace and p.proname <> 'close_job'
-                   and (p.proname = 'can_close_done' or p.prosrc like '%jobs.closing_early%')
+                   and (p.proname in ('can_close_done', 'close_tells_customer') or p.prosrc like '%jobs.closing_early%')
                    and has_function_privilege(r, p.oid, 'EXECUTE'))),
-  '{"rule_exists": true, "may_run": []}'::jsonb,
+  '{"rules_exist": true, "may_run": []}'::jsonb,
   'Given the new functions, then no app role may run them'
 );
 

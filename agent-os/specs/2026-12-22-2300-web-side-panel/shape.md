@@ -27,17 +27,17 @@ Edan the same day. Pictures: `design/v4/side-panel/`, Figma 386:5890. Look: Ledg
 
 ## The job's next step
 
-| Status                      | Primary              | Also                                |
-| --------------------------- | -------------------- | ----------------------------------- |
-| Needs a tech                | Send to N free techs | Assign on each tech, Edit, Cancel   |
-| Offered                     | Resend               | Who was asked, Assign, Edit, Cancel |
-| Accepted, on the way, there | Close the job (B321) | Edit, Cancel                        |
-| Done                        | none                 | Correct the amount                  |
-| Canceled                    | none                 | none                                |
+| Status               | Primary              | Also                                |
+| -------------------- | -------------------- | ----------------------------------- |
+| Needs a tech         | Send to N free techs | Assign on each tech, Edit, Cancel   |
+| Offered              | Resend               | Who was asked, Assign, Edit, Cancel |
+| Accepted, on the way | none                 | Close the job (B521), Edit, Cancel  |
+| Arrived              | Close the job (B321) | Edit, Cancel                        |
+| Done                 | none                 | Correct the amount                  |
+| Canceled             | none                 | none                                |
 
-Close the job shows on arrived only for now: the API refuses a close from accepted and on the way.
-Edan said yes to both for someone with `job.view_all` on 2026-12-23 (issue 770); B508 builds it
-(`../2026-12-23-0016-web-close-job/shape.md`).
+Close the job on accepted and on the way shows only with `job.view_all`: Edan said yes on 2026-12-23
+(issue 770, `../2026-12-23-0951-owner-close-early/`).
 
 Buttons still follow the permissions the drawer checks today. Until B321 lands, Close the job is
 not shown.

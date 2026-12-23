@@ -11,11 +11,10 @@ The parent's table has Close the job on accepted, on the way and arrived. The AP
 done, and answers its split preview, **only from `arrived`** (`jobs.close_check`,
 `jobs.close_peek`; V0 acceptance F3: "An illegal jump is rejected by the server"). Else 409.
 
-- **Built now**: the button on `arrived` only. On accepted and on the way it would open a form with
-  no split that can't close. `closeShown(status, canClose)` is the one place to widen it
+- **Built in B321**: the button on `arrived` only. `closeShown` is the one place that says when
 - **Not done**: moving the job through On the way and Arrived for the owner. It saves times that
   never happened, and the first move queues the customer's "on the way" email
-- **Decided, built in B508**: someone with `job.view_all` may close from accepted or on the way. The
+- **Decided, built in B508 (API) and B521 (web)**: someone with `job.view_all` may close from accepted or on the way. The
   API and preview allow it, History goes straight to Done with no made-up times, no customer message
   goes out for the skipped steps, and a tech still needs Arrived. Touches SQL, both routes' error
   words and V0 acceptance F3
@@ -89,7 +88,7 @@ move is the tech's. Without it, 404. The web shows the button with `job.close` (
 - Try again repeats "Close anyway" only for the same amount and parts; when the quote changed the
   amount meanwhile, it asks again
 - A try with no answer or a 5xx is kept by business and job until a close is sure (`use-lost-closes.ts`)
-- The job's detail says it is no longer `arrived` while the form is open: same "changed" words
+- The job's detail says it can no longer be closed (`closeShown`) while the form is open: same "changed" words
 - Typed values, the photo and the last key stay per job through Back and a failure. They go on a
   close, another job, another business or closing the panel. Nothing is stored in the browser
 

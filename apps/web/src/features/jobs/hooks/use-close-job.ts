@@ -10,8 +10,10 @@ import {
   amountInvalid,
   type CloseDraft,
   type CloseFailure,
+  type CloseRights,
   closeFailure,
   closeOf,
+  closeShown,
   type FailedStep,
   howOf,
   isQuote,
@@ -54,11 +56,9 @@ const jobNow = (detail: JobDetailView) =>
     ? { status: detail.job.status, quote: detail.job.quotedPriceCents }
     : { status: null, quote: null };
 
-const hasLeft = (status: JobStatus | null) => status !== null && status !== "arrived";
-
-/** Moved on, or no longer theirs to read: the form opened from a job that was read. */
-const isGone = (detail: JobDetailView, status: JobStatus | null) =>
-  detail.state === "error" || hasLeft(status);
+/** Can't be closed any more, or no longer theirs to read: the form opened from a job that was read. */
+const isGone = (detail: JobDetailView, status: JobStatus | null, rights: CloseRights) =>
+  detail.state === "error" || (status !== null && !closeShown(status, rights));
 
 /** The quote as last read. `onNew` runs during render when it is another one. */
 function useQuote(detail: JobDetailView, onNew: () => void) {
@@ -100,6 +100,10 @@ export function useCloseJob(
 ) {
   const client = useQueryClient();
   const jobId = job?.id ?? null;
+  const rights: CloseRights = {
+    canClose: actions.includes("job.close"),
+    canSeeAll: actions.includes("job.view_all"),
+  };
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState<CloseDraft | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
@@ -160,7 +164,7 @@ export function useCloseJob(
   useEffect(() => {
     if (splitRefused) void client.invalidateQueries({ queryKey: ["jobs"] });
   }, [splitRefused, client]);
-  const changed = gone || (!sending && (splitRefused || isGone(detail, status)));
+  const changed = gone || (!sending && (splitRefused || isGone(detail, status, rights)));
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
   function landed(send: CloseSend) {
@@ -233,8 +237,8 @@ export function useCloseJob(
   };
   const business = names.data?.businesses.find((one) => one.id === businessId);
   return {
-    /** Close the job may show in the footer (display only; the API checks every call). */
-    canClose: actions.includes("job.close"),
+    /** For the footer: when Close the job shows. */
+    rights,
     open: isOpen,
     draft,
     ...looksOf(draft, quote),

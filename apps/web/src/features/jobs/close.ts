@@ -19,10 +19,17 @@ import type { DrawerLine } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { correctionCents, isNetworkFailure } from "../ui";
 
-/** The one place that says from which status a job closes; the API takes only `arrived`. `canClose`
- * is for display: the API checks each call. */
-export const closeShown = (status: JobStatus, canClose: boolean): boolean =>
-  canClose && status === "arrived";
+/** For display only, the API checks each call: `job.close` and `job.view_all`. */
+export interface CloseRights {
+  canClose: boolean;
+  canSeeAll: boolean;
+}
+
+/** The one place that says from which status a job closes: before Arrived only for who sees all
+ * jobs (B521), as `jobs.can_close_done` says in the database. */
+export const closeShown = (status: JobStatus, { canClose, canSeeAll }: CloseRights): boolean =>
+  canClose &&
+  (status === "arrived" || (canSeeAll && (status === "accepted" || status === "on_the_way")));
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
