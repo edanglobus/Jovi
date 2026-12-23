@@ -1,8 +1,13 @@
 // Who can get a job that waits for a tech (B377), moved from the web's job panel so the phone's
 // "Who should take it?" asks the same techs, and New job (B379). Display only: the API decides.
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it
-import type { OfferFilter } from "./contract/dispatch";
-import type { FreeTech, JobStatus, TodayTech } from "./contract/jobs";
+import type { OfferFilter, TechFreeAt } from "./contract/dispatch";
+import {
+  type FreeTech,
+  type JobStatus,
+  jobLengthMinutesSchema,
+  type TodayTech,
+} from "./contract/jobs";
 import type { FieldProblem } from "./errors";
 
 /** Not taken yet: it can still be assigned or offered. */
@@ -47,6 +52,43 @@ export interface Techs {
 export function techsOf(techs: readonly TodayTech[], me: string): Techs {
   const others = techs.filter((tech) => tech.id !== me);
   return { others, freeNow: others.filter((tech) => tech.available && tech.now === null) };
+}
+
+/** A chosen start (UTC) and length, as `listTechsFreeAt` is asked. */
+export interface LaterTime {
+  start: string;
+  minutes: number;
+}
+
+/** The chosen time and length once both can be asked about; null: now, not whole, or passed (B499). */
+export function laterTime(
+  draft: {
+    when: "now" | "today" | "scheduled";
+    scheduledAt: string | null;
+    /** Undefined: no job type yet, so the length is not known. */
+    minutes: number | undefined;
+  },
+  now: Date,
+): LaterTime | null {
+  const { when, scheduledAt } = draft;
+  if (when === "now" || !scheduledAt || Date.parse(scheduledAt) <= now.getTime()) return null;
+  const minutes = jobLengthMinutesSchema.safeParse(draft.minutes);
+  return minutes.success ? { start: scheduledAt, minutes: minutes.data } : null;
+}
+
+/** Who gets an offer for a chosen time: the board's techs, in its order, who are free then. */
+export const freeThen = (others: readonly TodayTech[], then: readonly TechFreeAt[]): TodayTech[] =>
+  others.filter((tech) =>
+    then.some((one) => one.techId === tech.id && one.isFree && one.takesOffers !== false),
+  );
+
+/** The longest a timer can wait; a longer one fires at once. */
+const MAX_WAIT_MS = 2 ** 31 - 1;
+
+/** How long a timer waits for this UTC time; null: none, or it has passed. A far one needs another wait. */
+export function waitUntil(time: string | null, now: Date): number | null {
+  const wait = time === null ? 0 : Date.parse(time) - now.getTime();
+  return wait > 0 ? Math.min(wait, MAX_WAIT_MS) : null;
 }
 
 /** Who an offer asks: these techs, or whom the API finds. */
