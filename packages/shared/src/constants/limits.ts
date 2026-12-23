@@ -39,3 +39,12 @@ export const PHONE_SEARCH_MIN_DIGITS = 4;
  * team, permission or money reads (scale-1000.md): those are read again each time.
  */
 export const HELD_READ_MS = 5 * 60_000;
+
+/** Seconds the app offers Undo after a tech adds a job (spec 2026-12-23-0032-tech-adds-job). */
+export const UNDO_ADD_SECONDS = 10;
+
+/**
+ * Seconds after the save that the API still takes that undo (a slow network), and when the owner's
+ * notice goes out: never both. jobs.undo_own_job and jobs.add_own_job hold the same number (B435).
+ */
+export const UNDO_ADD_TAKEN_SECONDS = 20;

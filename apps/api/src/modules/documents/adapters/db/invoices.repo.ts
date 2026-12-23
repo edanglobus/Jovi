@@ -1,5 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000 and 20261223201000), with the Idempotency-Key claimed in the write's own transaction.
+// 20261223070000, 20261223201000 and 20261223212000), with the Idempotency-Key claimed
+// in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -214,8 +215,18 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   };
 
   /** Counts one email to the customer. Throws 429 when full, so the send or resend is undone. */
-  const countEmail = async (query: Query, userId: string, jobId: string) => {
-    const full = await rateLimits.take(invoiceEmailLimits(userId, jobId), query);
+  const countEmail = async (query: Query, userId: string, { id, businessId, jobId }: Invoice) => {
+    const [row] = await query<{ inbox: string | null }>(
+      "select documents.invoice_inbox($1, $2) as inbox",
+      [businessId, id],
+    );
+    // An email is never sent uncounted.
+    if (!row?.inbox) throw new Error("A sent invoice has no inbox to count");
+    const { inbox } = row;
+    const full = await rateLimits.take(
+      invoiceEmailLimits({ userId, businessId, jobId, inbox }),
+      query,
+    );
     if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
   };
 
@@ -234,7 +245,7 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
         const invoice = await run(query, sql, params);
-        if (emails) await countEmail(query, userId, invoice.jobId);
+        if (emails) await countEmail(query, userId, invoice);
         return { invoice };
       },
       readAgain: async (query, stored) => {

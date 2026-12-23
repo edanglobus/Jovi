@@ -36,6 +36,9 @@
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
+- Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
+  answers a hash of the address a sent invoice went to, for the count per address. The hash can be
+  guessed back: never log or answer it
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
@@ -147,12 +150,24 @@
   once per call. A new read or answer with a name, phone, address, note or custom field asks it, or
   goes through `jobs.matching_jobs`, `jobs.job_answer` or `jobs.estimate_note_shown`. Only the write
   `jobs.save_customer_email` keeps 24 hours
+- A job a tech added (B435): `jobs.add_own_job`, `jobs.undo_own_job` (`jovi_api`, `job.add_own` live) and
+  `messaging.tell_job_added` (no caller, queue). `jobs.tech_adds` (no grant) keeps what they typed. Nothing
+  the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
+  to no one. A new answer with a customer's name, email or id asks `jobs.contact_seen` or
+  `jobs.customer_id_seen`; one that differs by a saved value (like "no email") asks it too. A new personal
+  value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
+  (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
+  then jobs): safe only because it refuses open jobs, and an undo takes only an open one
 - Jobs table (B371): `jobs.jobs_table` (`jovi_api`, job.view_all live). It and `jobs.search_jobs`
   read one filter, `jobs.matching_jobs`, and one row, `jobs.list_row`: a new filter or a "who sees
   what" change goes there. When a job is late or needs the owner is only in `jobs.late_since` and
   `jobs.needs_you` (they take the moment; reuse them, B375); the 60 minutes on the way also stand in
   `jobs.stuck_since`, `jobs_table.sql` keeps them equal. All granted to no one, like
   `identity.member_phone`, which keeps the erase and rejoin rule of `identity.member_name`
+- A tech's own pay (B459): `analytics.own_month` and `analytics.own_week` (`jovi_api`,
+  `balance.view_own` live through `analytics.may_read_own_pay`, the tech is always `auth.uid()`). Sums
+  from `own_month_on` and `own_week_on`, which take `today` for the tests. They read
+  `jobs.closed_by_tech_in`: the same filter and money as `jobs.closed_rows_in`, keep them in step
 - Today (B375): `jobs.board` answers `jobs.board_at` plus `jobs.today_at` (needs you, techs now,
   totals; both take the moment). Questions and balances show only with `balance.view_all` and
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum

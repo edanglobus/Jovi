@@ -274,7 +274,7 @@ describe("router web shell v4 (B344)", () => {
     return false;
   };
 
-  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/setup/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and `/setup/invite` are not", async () => {
+  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/settings/job-types`, `/setup/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and `/setup/invite` are not", async () => {
     const shellPaths = [
       "/",
       "/calendar",
@@ -287,6 +287,7 @@ describe("router web shell v4 (B344)", () => {
       "/insights/history",
       "/team",
       "/settings",
+      "/settings/job-types",
       "/setup/job-types",
     ];
     const barePaths = ["/log-in", "/create-account", "/join", "/setup/invite"];
@@ -336,6 +337,22 @@ describe("router help", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-0018-web-settings-job-types (B475).
+describe("router settings job types (B475)", () => {
+  it("Given Settings, then the tabs are Business, Job types, My account, Help, and Job types opens `/settings/job-types` with Settings marked in the sidebar", async () => {
+    const settings = (await import("./features/settings")) as Record<string, unknown>;
+    const { activeSection } = await import("./features/shell");
+
+    const route = byPath["/settings/job-types"];
+    const page = await pageOf(route);
+
+    expect(page).toBeDefined();
+    expect(page).toBe(settings.JobTypesPage);
+    expect(route?.parentRoute).toBe(byPath["/settings"]?.parentRoute);
+    expect(activeSection("/settings/job-types")).toBe("settings");
+  });
+});
+
 // Spec: agent-os/specs/2026-12-23-0014-web-split-bundle (Sections). Each section's page is a file
 // of its own; doors are imported here so a missing page fails only its own test.
 describe("router split by section (B484)", () => {
@@ -355,6 +372,7 @@ describe("router split by section (B484)", () => {
     ["/settings", "SettingsPage", () => import("./features/settings")],
     ["/settings/account", "AccountPage", () => import("./features/settings")],
     ["/settings/help", "HelpPage", () => import("./features/settings")],
+    ["/settings/job-types", "JobTypesPage", () => import("./features/settings")],
     ["/setup/job-types", "SetupJobTypesPage", () => import("./features/setup")],
     ["/setup/invite", "SetupInvitePage", () => import("./features/setup")],
     ["/join", "JoinPage", () => import("./features/join")],

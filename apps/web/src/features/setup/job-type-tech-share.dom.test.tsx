@@ -40,8 +40,8 @@ const INFO =
   "Tech share is optional. Empty means each tech's own share, or the business default (35%). Clear empties it. A single job can still get its own share.";
 const PLACEHOLDER = "Tech's own";
 const PERCENT_LINE = "Whole percent, 0 to 100";
-const NAME_MISSING = en["setUpJobTypes.nameMissing"];
-const PRICE_INVALID = en["setUpJobTypes.priceInvalid"];
+const NAME_MISSING = en["jobType.nameMissing"];
+const PRICE_INVALID = en["jobType.priceInvalid"];
 const DEFAULT_PERCENT = 35;
 
 const LOCKOUT = "0193b6a0-7c00-7000-8000-0000000001c3";

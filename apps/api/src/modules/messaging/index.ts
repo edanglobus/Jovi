@@ -15,6 +15,7 @@ import {
 } from "./adapters/crypto/unsubscribe-token";
 import { createEmailRepo } from "./adapters/db/email.repo";
 import { createEveningSummaryRepo } from "./adapters/db/evening-summary.repo";
+import { createJobAddedRepo } from "./adapters/db/job-added.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { createPushTicketsRepo } from "./adapters/db/push-receipts.repo";
 import { createPushDevices, createPushTokensRepo } from "./adapters/db/push-tokens.repo";
@@ -36,12 +37,14 @@ import {
 import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email";
 import { eveningSummary } from "./application/evening-summary";
 import { sendInvoiceEmail } from "./application/invoice-email";
+import { tellJobAdded } from "./application/job-added-notice";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort, PushReceiptsPort } from "./application/ports";
 import { readPushReceipts } from "./application/push-receipts";
 import { registerPushToken, removePushToken } from "./application/push-tokens";
 import {
   eveningSummaryKind,
+  jobAddedKind,
   readPushReceiptsKind,
   reviewRequestKind,
   stuckJobAlertKind,
@@ -147,6 +150,7 @@ export function createMessagingModule(deps: {
       ...deps,
     }),
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
+    tellJobAdded: tellJobAdded({ jobsAdded: createJobAddedRepo(deps.db), logger: deps.logger }),
     eveningSummary: eveningSummary({ summaries, ...deps }),
     readPushReceipts: readPushReceipts({ pushTickets, ...deps }),
     receiptPage: receiptPage({
@@ -183,6 +187,8 @@ export function messagingQueueHandlers(
     queueHandler(reviewRequestKind, messaging.sendReviewRequest),
     // Planned by the move on the way (messaging.plan_stuck_alert), 60 minutes after it.
     queueHandler(stuckJobAlertKind, messaging.alertStuckJob),
+    // Planned by a tech's add (messaging.plan_job_added, B435), when its undo ends.
+    queueHandler(jobAddedKind, messaging.tellJobAdded),
     // Planned hourly by pg_cron (messaging.plan_evening_summaries) for 19:00 business time.
     queueHandler(eveningSummaryKind, messaging.eveningSummary),
     // Planned every 15 minutes by pg_cron (messaging.plan_push_receipt_reads, B360).

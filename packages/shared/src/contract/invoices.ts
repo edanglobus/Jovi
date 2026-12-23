@@ -100,7 +100,7 @@ const totalTooLarge = {
 const tooManyEmails = {
   status: 429,
   code: "rate_limited",
-  when: "Too many invoice emails in an hour, sends and resends together: for this job (all versions) or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
+  when: "Too many invoice emails in an hour, sends and resends together: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
 } as const;
 
 // Spec: agent-os/specs/2026-12-22-1802-invoice-api

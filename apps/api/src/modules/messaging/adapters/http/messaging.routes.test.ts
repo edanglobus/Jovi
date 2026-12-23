@@ -183,6 +183,7 @@ describe("GET /v1/notifications", () => {
       jobNumber: null,
       amountCents: null,
       exportId: null,
+      addedJob: null,
     });
     expect(page.nextCursor).not.toBeNull();
     expect(db.calls[0]?.params[0]).toBeNull();
@@ -227,6 +228,7 @@ describe("GET /v1/notifications", () => {
       jobNumber: null,
       amountCents: null,
       exportId: null,
+      addedJob: null,
     });
   });
 
@@ -284,8 +286,8 @@ describe("notification settings", () => {
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    // 12 switches: offer_canceled (B219) follows job_changed (B257).
-    expect(settings).toHaveLength(12);
+    // 13 switches: offer_canceled (B219) follows job_changed (B257).
+    expect(settings).toHaveLength(13);
     expect(settings[0]).toEqual({
       category: "job_offer",
       audience: "tech",
@@ -320,14 +322,14 @@ describe("notification settings", () => {
   });
 
   // B257. Spec: agent-os/specs/2026-12-18-2115-offer-canceled-switch
-  it("Given a signed-in tech, when `GET /v1/notification-settings` is sent, then the answer lists 12 categories and none is `offer_canceled`", async () => {
+  it("Given a signed-in tech, when `GET /v1/notification-settings` is sent, then the answer lists 13 categories and none is `offer_canceled`", async () => {
     const { call } = setup();
 
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
 
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    expect(settings).toHaveLength(12);
+    expect(settings).toHaveLength(13);
     expect(settings.map((s) => s.category)).not.toContain("offer_canceled");
   });
 
@@ -379,6 +381,69 @@ describe("notification settings for hand-backs (B115)", () => {
     expect(await off.json()).toEqual({
       setting: { category: "job_handed_back", audience: "owner", enabled: false, locked: false },
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (B435, "The owner's notice")
+describe("the notice of a job a tech added (B435)", () => {
+  const listed = async (added: unknown) => {
+    const { call } = setup({
+      answer: {
+        notifications_page: () => ({
+          outcome: "ok",
+          notifications: [
+            { ...row(3, OLIVE), category: "job_added", job_title: "Rekey", added_job: added },
+            row(2, OLIVE),
+          ],
+        }),
+      },
+    });
+    const response = await call("GET", "/v1/notifications", "olive");
+    expect(response.status, await response.clone().text()).toBe(200);
+    return ((await response.json()) as { items: ListedNotification[] }).items;
+  };
+
+  it("Given a `job_added` row from the database, when the list is asked, then it answers `addedJob` with the tech's name, the start and the open job flag, and every other row has null", async () => {
+    const items = await listed({
+      tech_name: "Ann",
+      starts_at: "2026-12-14T10:00:00+00:00",
+      customer_has_open_job: true,
+    });
+
+    expect(items.map((n) => [n.category, n.jobTitle, n.addedJob])).toEqual([
+      [
+        "job_added",
+        "Rekey",
+        { techName: "Ann", startsAt: "2026-12-14T10:00:00.000Z", customerHasOpenJob: true },
+      ],
+      ["job_offer", "Car lockout", null],
+    ]);
+  });
+
+  it("Given a person who can't see all jobs any more reads an old notice, then `addedJob` is null", async () => {
+    const items = await listed(null);
+
+    expect(items[0]?.category).toBe("job_added");
+    expect(items[0]?.addedJob).toBeNull();
+  });
+
+  it("given the notification settings, when an owner reads them, then `job_added` is listed for the owner, on by default, and can be turned off", async () => {
+    const { call } = setup();
+
+    const read = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`, "olive");
+    const off = await call("PUT", "/v1/notification-settings/job_added", "olive", {
+      businessId: BUSINESS,
+      enabled: false,
+    });
+
+    const { settings } = (await read.json()) as { settings: NotificationSetting[] };
+    expect(settings.find((s) => s.category === "job_added")).toEqual({
+      category: "job_added",
+      audience: "owner",
+      enabled: true,
+      locked: false,
+    });
+    expect(off.status).toBe(200);
   });
 });
 

@@ -2,12 +2,12 @@ import type { ApiError } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { AppError, conflict, rateLimited } from "../errors";
+import { AppError, conflict, notFound, rateLimited } from "../errors";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
 import { type AppEnv, createErrorHandler, requestContext } from "./index";
 
-function setup() {
+function setup({ causeCode }: { causeCode?: unknown } = {}) {
   const lines: Record<string, unknown>[] = [];
   const logger = createLogger("debug", {}, (line) => lines.push(JSON.parse(line)));
   const reporter = createFakeErrorReporter();
@@ -24,6 +24,11 @@ function setup() {
   });
   app.get("/boom", () => {
     throw new Error("db password=hunter2 leaked in message");
+  });
+  // B395: spec agent-os/specs/2026-12-23-0037-offer-answer-retry ("The log (API)").
+  app.get("/hidden", () => {
+    const cause = Object.assign(new Error("database said no"), { code: causeCode });
+    throw notFound("not_found", "Not found", cause);
   });
   // B223: spec agent-os/specs/2026-12-15-2030-upload-retry-after ("Error handler").
   app.get("/wait", () => {
@@ -191,4 +196,43 @@ describe("error handler", () => {
     expect(noWait.status).toBe(429);
     expect(noWait.headers.get("retry-after")).toBeNull();
   });
+
+  /** The `expected error` line of a 404 whose cause has this `code`. */
+  async function expectedErrorLine(causeCode: unknown) {
+    const { app, lines } = setup({ causeCode });
+    await app.request("/hidden", { headers: { "x-request-id": "r9" } });
+    return lines.find((line) => line.message === "expected error");
+  }
+
+  // Holds before B395 too: real codes must stay in the log.
+  it.each(["42501", "57P01", "ECONNRESET"])(
+    "Given an expected error whose cause has a code-shaped `code` (`%s`), when it is logged, then the line has it as `causeCode`",
+    async (code) => {
+      const line = await expectedErrorLine(code);
+
+      expect(line).toMatchObject({ code: "not_found", causeCode: code });
+    },
+  );
+
+  it.each([
+    ["a phone", "+15551112222"],
+    ["a phone with digits only", "5551112222"],
+    ["an email", "maria@example.com"],
+    ["a name", "Maria"],
+    ["a full name", "Maria Lopez"],
+    ["a sentence", "Key (phone) already exists"],
+    ["an empty text", ""],
+    ["a very long text", "A".repeat(41)],
+    ["a number", 15551112222],
+  ])(
+    "Given a cause whose `code` is anything else (%s), when it is logged, then the line has no `causeCode` and the value is nowhere in it",
+    async (_, code) => {
+      const line = await expectedErrorLine(code);
+
+      expect(line).toMatchObject({ code: "not_found", requestId: "r9" });
+      expect(line).not.toHaveProperty("causeCode");
+      // Every text holds the empty one.
+      if (code !== "") expect(JSON.stringify(line)).not.toContain(String(code));
+    },
+  );
 });
