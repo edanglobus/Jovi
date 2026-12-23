@@ -31,20 +31,20 @@ they are still sent, and the link then reads "Show price, notes and source".
 
 ## Every part of today's form
 
-| Today                                             | In the new form                                              |
-| ------------------------------------------------- | ------------------------------------------------------------ |
-| Business row and sheet, last used business        | Same                                                         |
-| Phone, Name, customer card                        | Rows 2 and 3; the card becomes the line under Phone          |
-| Street, suggestions, `placeId`                    | Row 4, same rules                                            |
-| Email, apt note, price, length, source, notes, urgent | Open part                                                |
-| Job type tiles; loading, failed, offline, empty   | Chips; the same lines in their place                         |
-| Custom fields                                     | Required: row 5. Optional: first in the open part            |
-| Now, Pick date & time, the zone's note and retry  | Row 6; both later choices use the phone's own picker         |
-| Send to all, Pick techs, Assign directly, I'll take it | All free techs, Pick a few techs, One tech, Me          |
-| Assign directly's X                               | Gone: press another choice                                   |
-| Create anyway, busy dialog, Try again, Done, toast with Undo | Same                                              |
-| "Draft saved automatically", "couldn't save"      | "Draft saved" by the title; the failure in red over the button |
-| Close                                             | Gone, not in the picture: pull down, Android's back, VoiceOver's escape |
+| Today                                                        | In the new form                                                         |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Business row and sheet, last used business                   | Same                                                                    |
+| Phone, Name, customer card                                   | Rows 2 and 3; the card becomes the line under Phone                     |
+| Street, suggestions, `placeId`                               | Row 4, same rules                                                       |
+| Email, apt note, price, length, source, notes, urgent        | Open part                                                               |
+| Job type tiles; loading, failed, offline, empty              | Chips; the same lines in their place                                    |
+| Custom fields                                                | Required: row 5. Optional: first in the open part                       |
+| Now, Pick date & time, the zone's note and retry             | Row 6; both later choices use the phone's own picker                    |
+| Send to all, Pick techs, Assign directly, I'll take it       | All free techs, Pick a few techs, One tech, Me                          |
+| Assign directly's X                                          | Gone: press another choice                                              |
+| Create anyway, busy dialog, Try again, Done, toast with Undo | Same                                                                    |
+| "Draft saved automatically", "couldn't save"                 | "Draft saved" by the title; the failure in red over the button          |
+| Close                                                        | Gone, not in the picture: pull down, Android's back, VoiceOver's escape |
 
 ## When
 
@@ -55,16 +55,16 @@ with Change. No zone: the picker stays shut, the note says why, and Now works, a
 
 ## Who gets it
 
-| Choice           | Under it                                                                    | Main button                                       | After `createJob`                                       |
-| ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| All free, Now    | nothing                                                                     | "Send job to 2 free techs"                        | `sendOffers` with those ids, `only: "taking_offers"`    |
-| the same, 0 free | "No tech is free now. The job will wait for you in Needs you."              | "Create job"                                      | nothing                                                 |
-| All free, later  | "We check who is free when you send it."                                    | "Send job to free techs"                          | `sendOffers` with `only: "free"`                        |
-| All free, no board | "It goes to every tech who takes offers."                                 | "Send job to free techs"                          | `sendOffers` with only `businessId`, as today           |
-| One tech         | every tech but the caller, one pick; "Free", "Free until 5:15 PM", "On a job now", "Not taking offers" with Now only | "Pick a tech" (off), "Assign to Mike" | `assignJob`          |
-| Me               | nothing                                                                     | "Create job"                                      | `assignJob` with the caller's id                        |
-| Pick a few techs | "You pick who gets the offer once the job is made."                         | "Create and pick techs"                           | today's Pick techs step, unchanged                      |
-| Decide later     | "The job will wait for you in Needs you."                                   | "Create job"                                      | nothing                                                 |
+| Choice             | Under it                                                                                                             | Main button                           | After `createJob`                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------- |
+| All free, Now      | nothing                                                                                                              | "Send job to 2 free techs"            | `sendOffers` with those ids, `only: "taking_offers"` |
+| the same, 0 free   | "No tech is free now. The job will wait for you in Needs you."                                                       | "Create job"                          | nothing                                              |
+| All free, later    | "We check who is free when you send it."                                                                             | "Send job to free techs"              | `sendOffers` with `only: "free"`                     |
+| All free, no board | "It goes to every tech who takes offers."                                                                            | "Send job to free techs"              | `sendOffers` with only `businessId`, as today        |
+| One tech           | every tech but the caller, one pick; "Free", "Free until 5:15 PM", "On a job now", "Not taking offers" with Now only | "Pick a tech" (off), "Assign to Mike" | `assignJob`                                          |
+| Me                 | nothing                                                                                                              | "Create job"                          | `assignJob` with the caller's id                     |
+| Pick a few techs   | "You pick who gets the offer once the job is made."                                                                  | "Create and pick techs"               | today's Pick techs step, unchanged                   |
+| Decide later       | "The job will wait for you in Needs you."                                                                            | "Create job"                          | nothing                                              |
 
 - With a quiet link picked, no part of the segment is picked. Without `job.assign`: no row 7, "Create job"
 - The techs come from `getBoard` (`job.view_all`), the read this form already makes for the time zone: one read
