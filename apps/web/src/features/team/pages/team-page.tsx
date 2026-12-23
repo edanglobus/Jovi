@@ -2,7 +2,9 @@
 // tech's drawer: share, turn off, turn back on (designs Team & roles, Invite person modal,
 // Member drawer), and Past members with Erase (B305). The API decides who is on the team.
 import type { PastMember, PendingInvite, TeamMember } from "@jovi/shared";
+import { DRAWER_ROOM } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { JobPanel, LateAssigns } from "../../jobs";
 import {
   Button,
   EmptyState,
@@ -10,7 +12,9 @@ import {
   Icon,
   LoadingState,
   OfflineBanner,
+  OverPanel,
   PageHeader,
+  phoneText,
   useBusinessDay,
 } from "../../ui";
 import { InviteDialog } from "../components/InviteDialog";
@@ -50,11 +54,25 @@ function Body({ state, members, invites, member, past, onRetry }: Omit<PanelProp
         openId={member.member?.userId}
         onOpen={member.onOpen}
       />
-      <MemberDrawer view={member} />
       {past && past.members.length > 0 ? (
         <PastMembers members={past.members} timeZone={past.timeZone} view={past.view} />
       ) : null}
     </>
+  );
+}
+
+/** The open tech, or a job of theirs in the same place (B469). */
+function Panel({ view }: { view: MemberView }) {
+  const { member, openJobId, facts } = view;
+  if (!member || openJobId === null || facts.timeZone === null) return <MemberDrawer view={view} />;
+  return (
+    <JobPanel
+      view={view.job}
+      timeZone={facts.timeZone}
+      back={{ label: member.name ?? phoneText(member.phone), onBack: view.onLeaveJob }}
+      returnTo={view.returnTo}
+      onClose={view.onClose}
+    />
   );
 }
 
@@ -68,21 +86,31 @@ export function TeamPanel(props: PanelProps) {
       </>
     );
   }
-  const { members, invites } = props;
+  const { members, invites, member } = props;
+  const isOpen = member.member !== null;
   return (
     <>
-      <PageHeader
-        title={t("team.title")}
-        subtitle={members && invites ? teamHeader(members, invites) : undefined}
-        actions={
-          <Button onPress={props.invite.onOpen}>
-            <Icon name="plus" size={18} />
-            {t("team.inviteTech")}
-          </Button>
-        }
-      />
-      <Body {...props} />
-      <InviteDialog invite={props.invite} />
+      {/* Its own layer, so the banners stay under an open panel, which keeps its room free. */}
+      <div className={isOpen ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
+        <LateAssigns late={member.job.late} />
+        <PageHeader
+          title={t("team.title")}
+          subtitle={members && invites ? teamHeader(members, invites) : undefined}
+          actions={
+            <Button onPress={props.invite.onOpen}>
+              <Icon name="plus" size={18} />
+              {t("team.inviteTech")}
+            </Button>
+          }
+        />
+        <Body {...props} />
+      </div>
+      <Panel view={member} />
+      {props.invite.open ? (
+        <OverPanel>
+          <InviteDialog invite={props.invite} />
+        </OverPanel>
+      ) : null}
     </>
   );
 }
