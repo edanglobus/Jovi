@@ -163,6 +163,7 @@ export const en = {
   "setUpJobTypes.none": "Pick at least one job type.",
   "setUpJobTypes.changed": "Your job types changed. Check them and press Continue again.",
   "setUpJobTypes.logoNotSaved": "Your logo isn't saved yet. You can add it in Settings.",
+  "setUpJobTypes.logoUnsure": "Your logo may not be saved. Check it in Settings.",
   "setUpJobTypes.savedBefore":
     "Your business was already saved with the {trade} job list. Untick what you don't do and add your own.",
   "setUpJobTypes.preview": "Then a new job is a short form.",

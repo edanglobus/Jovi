@@ -19,7 +19,8 @@ All three are bare pages (no sidebar), under the root route.
 | 3    | `/setup/job-types?businessId=<id>`            | As today (B291): the business in the search, else the only one, else Today        |
 
 - Continue on step 1 makes the id (UUIDv7) and puts it with the trade in the address. So a reload on step 2
-  keeps the trade, and sends the same id again: one business, never two
+  keeps the trade, and sends the same id again: one business, never two.
+  Back keeps the id in the address (`/setup?businessId=<id>`), and `/setup` reads it, for a reload there
 - Step 2 with a missing or unknown `trade` and no business shows step 1. A trade with no `businessId` gets a new id
 - `businessId` in the token with `business.manage`: step 2 shows the saved name, phone and logo. Not in the token,
   and the person has another business: Today. Setup never makes a second business
@@ -47,7 +48,8 @@ Fields: name, phone, logo (optional). The checks are today's `checkSetUp`. Order
 
 A failure in 1 to 3 keeps the page and what was typed, with one line; Continue again starts at 1 with the same
 id. The page stays through the refresh (`holdSetUpPage`, as today). A failed or slow logo never blocks: step 3 opens and says
-"Your logo isn't saved yet. You can add it in Settings."
+"Your logo isn't saved yet. You can add it in Settings.", or "Your logo may not be saved. Check it in Settings." when the last
+call got no answer.
 
 The picked file is checked at once (PNG or JPG, 2 MB, Settings' lines), shown on the form and the receipt from
 the browser's own copy, and sent only on Continue. Remove drops it. A saved logo shows with Replace; removing it is in Settings.
@@ -83,7 +85,7 @@ Continue checks every ticked row at once (`nameLine`, `priceLine`), then sends o
 4. `confirmGetStartedSetup`, 5 seconds at most, a failure never blocks (B488, as today)
 
 It stops at the first failure and shows its line; a retry sends only the rest. An archived row leaves the list. An added row
-that is empty or unticked is skipped. No ticked row with a name: "Pick at least one job type." (New job needs one).
+that is empty or unticked is skipped; if its add got no clear answer, the list is read and it is archived when it did land. No ticked row with a name: "Pick at least one job type." (New job needs one).
 
 A type changed or removed somewhere else (404): the list is read again and shown with "Your job types changed. Check them and press
 Continue again." Prices typed on the types still there stay.
@@ -94,7 +96,7 @@ between and moves the confirm there.
 
 **Finish later** goes to Today and sends nothing, no confirm either. **Back** goes to step 2 with the saved
 business. The typed rows wait in the `QueryClient` under the business, so they survive Back, are
-gone after Continue or a reload, and never reach the next person (B390).
+gone after Continue, Finish later or a reload, and never reach the next person (B390).
 
 Preview: New job with example phone and address, up to three ticked types as chips and More when there are others. The picked
 chip is the row touched last, else the first. Under it "You usually charge $150 to $400", only for a right price.
@@ -129,7 +131,7 @@ Setup's own `changesOf`, `send`, `failureOf` and the tech share column go. `feat
 345,968 of 350,000 bytes on this branch before the work. Steps 1 and 2 leave the first load whole, not only the
 tiles: the root route gives the gate a page loaded with `import()` inside `Suspense` (`LoadingState`). A file that is gone shows the
 router's `PageError`. Only `setup-steps.ts` (paths, search, checks) may stay in it. The packs
-(`tradePacks`), `JobTypeIcon` and the previews never may. The first load must not end above 345,968.
+(`tradePacks`), `JobTypeIcon` and the previews never may. The size is checked in CI (350,000 bytes at most).
 
 ## Existing tests that change
 

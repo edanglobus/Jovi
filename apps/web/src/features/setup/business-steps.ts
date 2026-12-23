@@ -136,14 +136,23 @@ export async function saveBusinessChanges(
   return answer.ok;
 }
 
-/** Sends a picked logo; false when it failed or took too long, and then it is never finished. */
-export async function sendLogoInTime(businessId: string, file: File): Promise<boolean> {
+/** "unsure": the last call got no answer, so the API may have saved it. */
+export type LogoEnd = "saved" | "missing" | "unsure";
+
+/** Sends a picked logo. One that takes too long before its last call is never finished. */
+export async function sendLogoInTime(businessId: string, file: File): Promise<LogoEnd> {
   const stop = new AbortController();
-  const sent = sendBusinessLogo(businessId, file, stop.signal);
+  let isFinishing = false;
+  const onFinish = () => {
+    isFinishing = true;
+  };
+  const sent = sendBusinessLogo(businessId, file, { signal: stop.signal, onFinish });
   try {
-    return (await withinLimit(sent, LOGO_LIMIT_MS)).kind === "saved";
+    const end = await withinLimit(sent, LOGO_LIMIT_MS);
+    if (end.kind === "saved") return "saved";
+    return end.kind === "failed" && end.isUnsure ? "unsure" : "missing";
   } catch {
     stop.abort();
-    return false;
+    return isFinishing ? "unsure" : "missing";
   }
 }

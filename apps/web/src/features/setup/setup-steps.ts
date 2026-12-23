@@ -25,10 +25,12 @@ export interface SetupSearch {
   businessId?: string;
 }
 
-/** Keeps `businessId` only when it is a uuid; anything else is treated as missing. */
+/** Keeps `businessId` only when it is a uuid, in lower case as the token has it; else it is missing. */
 export function setupSearch(search: Record<string, unknown>): SetupSearch {
   const { businessId } = search;
-  return typeof businessId === "string" && isUuid(businessId) ? { businessId } : {};
+  return typeof businessId === "string" && isUuid(businessId)
+    ? { businessId: businessId.toLowerCase() }
+    : {};
 }
 
 /** Step 2 of a new business: the picked trade and the id it gets, so a reload keeps both. */

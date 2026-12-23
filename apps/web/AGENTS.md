@@ -59,7 +59,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
   first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
   - Steps 1 and 2 with no business: `SetUpPage`, the gate's page at any path. `hooks/use-new-business.ts` holds
-    both, so Back loses nothing; `/setup/business?trade=&businessId=` keeps the trade and the id (UUIDv7) over a reload,
+    both, so Back loses nothing; `/setup/business?trade=&businessId=` keeps the trade and the id (UUIDv7) over a reload (`/setup?businessId=` after Back),
     so a retry never makes a second business. Order: `createBusiness`, session refresh, phone, logo (20 s at most, never
     blocks). Once the business is there: no Back, step 2 at any address. Steps in `business-steps.ts`
   - Step 2 with a business: `SetupBusinessPage`, sends only what changed

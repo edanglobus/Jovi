@@ -29,7 +29,7 @@ const orOneRow = (rows: JobTypeRow[]) => (rows.length > 0 ? rows : [newRow(newId
 export function useSetupJobTypes(businessId: string) {
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [{ rows: keptRows, isLogoMissing, savedPack }] = useState(() => keptOf(client, businessId));
+  const [{ rows: keptRows, logo, savedPack }] = useState(() => keptOf(client, businessId));
   const [rows, setRows] = useState<readonly JobTypeRow[] | null>(keptRows ?? null);
   const readList = async () =>
     valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } })).jobTypes;
@@ -94,7 +94,7 @@ export function useSetupJobTypes(businessId: string) {
     busy,
     focusKey,
     touchedKey,
-    isLogoMissing: isLogoMissing ?? false,
+    logo: logo ?? "saved",
     savedPack: savedPack ?? null,
     type: (key: string, typed: Partial<RowText>) =>
       change(key, (row) => ({ typed: { ...row.typed, ...typed } })),

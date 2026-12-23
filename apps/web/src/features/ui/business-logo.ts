@@ -49,15 +49,19 @@ export type LogoSent =
   | { kind: "saved"; logo: BusinessLogo }
   /** The API can't use this file. */
   | { kind: "refused" }
-  | { kind: "failed" }
+  /** `isUnsure`: the last call got no answer, so it may be saved. */
+  | { kind: "failed"; isUnsure?: true }
   /** The person logged out while it was on its way. */
   | { kind: "ended" };
 
-/** Sends a checked file. After `signal` aborts it is never finished, so the old logo stays. */
+/**
+ * Sends a checked file. Aborting `signal` before `onFinish` runs means it is never finished, so the old
+ * logo stays.
+ */
 export async function sendBusinessLogo(
   businessId: string,
   file: File,
-  signal?: AbortSignal,
+  { signal, onFinish }: { signal?: AbortSignal; onFinish?: () => void } = {},
 ): Promise<LogoSent> {
   const { sessionRun } = getWebAuth();
   const run = sessionRun.current();
@@ -71,8 +75,11 @@ export async function sendBusinessLogo(
   // The PUT is outside getApi(): never finish it in the next person's name (B390).
   if (sessionRun.current() !== run) return { kind: "ended" };
   if (signal?.aborted) return { kind: "failed" };
+  onFinish?.();
   const finished = await getApi().call(finishBusinessLogo, {
     params: { businessId, logoId: id },
   });
-  return finished.ok ? { kind: "saved", logo: finished.value.logo } : { kind: "failed" };
+  if (finished.ok) return { kind: "saved", logo: finished.value.logo };
+  // No status: no answer came.
+  return finished.status === undefined ? { kind: "failed", isUnsure: true } : { kind: "failed" };
 }

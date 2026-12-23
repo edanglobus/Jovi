@@ -63,15 +63,10 @@ describe("web build", () => {
     expect(css).toContain("[data-phone-rows]");
   }, 120_000);
 
-  // Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (First load). 345,968 was the size before it.
-  it("Given a build, then the first load is not above 345,968 bytes and holds no trade pack, `JobTypeIcon` or setup page", () => {
+  // Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (First load). The size is the
+  // budget check's, `scripts/web-bundle.mjs` in CI.
+  it("Given a build, then steps 1 and 2 and their hooks are not in the entry, nor a trade pack or `JobTypeIcon`", () => {
     const build = buildWeb();
-    const check = spawnSync(process.execPath, [join(webDir, "../../scripts/web-bundle.mjs"), out], {
-      encoding: "utf8",
-      env: { PATH: dirname(process.execPath) },
-    });
-    const bytes = Number(check.stdout.match(/([\d,]+) bytes/)?.[1]?.replaceAll(",", ""));
-
     const sources = firstLoadSources();
     const heavy = sources.filter((source) =>
       /trade-packs\/(?!index|schema)|JobTypeIcon|features\/setup\/(pages|components|hooks)\//.test(
@@ -82,6 +77,5 @@ describe("web build", () => {
     expect(build.status, String(build.stderr)).toBe(0);
     expect(sources.length).toBeGreaterThan(100);
     expect(heavy).toEqual([]);
-    expect(bytes).toBeLessThanOrEqual(345_968);
   }, 120_000);
 });

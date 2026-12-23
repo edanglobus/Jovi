@@ -18,6 +18,7 @@ Each line becomes one test with the same words. "Continue" is the page's button.
 - [x] Given Back is pressed, when Continue brings step 2 again, then the name, phone and picked logo are still there
 - [x] Given a failed save, when Continue is pressed again, then the same id is sent and one business exists, not two
 - [x] Given a failed save, when the page is reloaded and Continue is pressed, then the same id is sent
+- [x] Given the answer of `createBusiness` was lost, when the owner goes back (Back or the browser's back button), reloads and goes on, then the same id is sent and one business exists, not two
 - [x] Given the business was saved with another name on an earlier try, when Continue is pressed, then the typed name is sent with the phone
 - [x] Given `business_limit_reached`, then its line shows; given `business_id_taken`, then the retry line shows and the next try has a new id
 - [x] Given the business was made and the phone failed, then the page stays with no Back, and the browser's back button does not show the trades
@@ -29,6 +30,7 @@ Each line becomes one test with the same words. "Continue" is the page's button.
 - [x] Given a PNG is picked, then it shows on the form and the receipt and nothing is sent; when Continue is pressed, then it is sent after the phone
 - [x] Given a wrong type or a file over 2 MB, then its line shows at once and Continue sends no logo
 - [x] Given a logo that fails or takes over 20 seconds, then step 3 opens and says it can be added in Settings
+- [x] Given the logo's last call takes too long or its answer is lost, then step 3 says it may not be saved
 - [x] Given a picked logo, when Remove is pressed, then the initials are back and no logo is sent
 - [x] Given the session becomes someone else's during the PUT, then the logo is never finished in their name
 
@@ -36,6 +38,7 @@ Each line becomes one test with the same words. "Continue" is the page's button.
 
 - [x] Given step 3, when Back is pressed, then step 2 shows the saved name, phone and logo, with Finish later and no Back
 - [x] Given nothing changed, when Continue is pressed, then nothing is sent and step 3 opens; given a new name, then only the name is sent
+- [x] Given rows typed in step 3, when the owner goes Back and presses Finish later, then the saved rows show when step 3 opens again
 - [x] Given the saved business can't be read, then the error state with Try again shows, never empty fields
 
 ## Another trade after the business exists
@@ -51,6 +54,7 @@ Each line becomes one test with the same words. "Continue" is the page's button.
 - [x] Given an unticked row with a bad price, when Continue is pressed, then the row is not checked and only archived; when ticked again before that, then its typed prices are back
 - [x] Given "$120" and "$250" typed, when Continue is pressed, then that type is saved with 12000 and 25000 cents and only the fields that changed
 - [x] Given Add your own, then a ticked row with a focused name field shows; when Continue is pressed, then it is added once, also after a retry
+- [x] Given an added row that was saved but its answer got lost, when it is unticked or emptied and Continue is pressed, then it is archived; a new row with its name stays
 - [x] Given Something else, then the list opens with one empty row
 - [x] Given no ticked row with a name, when Continue is pressed, then "Pick at least one job type." shows and nothing is sent
 - [x] Given the third call fails, when Continue is pressed again, then only what is not saved yet is sent, and archived rows are gone from the list
@@ -73,7 +77,7 @@ Each line becomes one test with the same words. "Continue" is the page's button.
 
 - [x] Given a page under 900 px, then the preview is hidden and nothing scrolls sideways (also at 390 px)
 - [x] Given a screen reader, then the preview is skipped, and the step, ticks and price fields have names ("Drain cleaning, from")
-- [x] Given a build, then the first load is not above 345,968 bytes and holds no trade pack, `JobTypeIcon` or setup page
+- [x] Given a build, then steps 1 and 2 and their hooks are not in the entry, nor a trade pack or `JobTypeIcon`. The size is the CI budget check's (350,000 bytes)
 - [x] Given setup's file can't load, then the page's error view with Try again shows, not a blank page
 - [x] Given the setup pages, then every word comes from `t()` and every color from a token
 - [x] Given the parts moved to `features/ui`, then Settings' Business and Job types tests pass with no change but imports
@@ -85,6 +89,8 @@ Each line becomes one test with the same words. "Continue" is the page's button.
 - [x] Given a member without `business.manage`, when step 2 or 3 opens, then Today (or "use the phone app" for a tech) shows and no call is made
 - [x] Given a signed out person, when a setup address opens, then log in shows
 - [x] Given the session ends in setup, then nothing typed is left for the next person
+- [x] Given the person changes during `createBusiness`, then no later step is sent and the next person starts at step 1
+- [x] Given the last person's step 2 address, when the next person opens it and saves, then nothing typed shows, and they get a business of their own with a new id
 
 ## Out of scope
 

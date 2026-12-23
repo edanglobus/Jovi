@@ -228,6 +228,65 @@ describe("step 3, jobs and prices", () => {
     expect(offered(A)).toEqual([...NAMES, "Gas line repair"]);
   });
 
+  /** An add the API kept, but its answer got lost. */
+  async function loseAnAdd() {
+    const page = await openStep3();
+    await addOwn("Gas line");
+    fail("addJobType", "lost");
+    await pressContinue();
+    await failed();
+    return page;
+  }
+
+  it.each([
+    ["unticked", () => tick("Gas line")],
+    ["emptied", () => typeIn(newNameField(), "")],
+  ])(
+    "Given an added row that was saved but its answer got lost, when it is %s and Continue is pressed, then it is archived",
+    async (_case, drop) => {
+      const page = await loseAnAdd();
+      await drop();
+
+      await pressContinue();
+
+      await atInvite(page);
+      expect(callsOf("addJobType")).toHaveLength(1);
+      expect(callsOf("archiveJobType")).toHaveLength(1);
+      expect(offered(A)).toEqual(NAMES);
+    },
+  );
+
+  it("Given an added row that never reached the API, when it is unticked and a new row gets its name, then the new one stays", async () => {
+    const page = await openStep3();
+    await addOwn("Gas line");
+    fail("addJobType", "network");
+    await pressContinue();
+    await failed();
+    await tick("Gas line");
+    await addOwn("Gas line");
+
+    await pressContinue();
+
+    await atInvite(page);
+    expect(callsOf("archiveJobType")).toEqual([]);
+    expect(offered(A)).toEqual([...NAMES, "Gas line"]);
+  });
+
+  it("Given a lost add that is unticked, when the list can't be read, then the step stays, and the next Continue archives it", async () => {
+    const page = await loseAnAdd();
+    await tick("Gas line");
+    fail("listJobTypes", BUSY);
+
+    await pressContinue();
+    await failed();
+    const path = page.path();
+    await pressContinue();
+
+    await atInvite(page);
+    expect(path).toBe("/setup/job-types");
+    expect(offered(A)).toEqual(NAMES);
+  });
+
   it("Given an added row that is empty or unticked, when Continue is pressed, then it is skipped", async () => {
     const page = await openStep3();
     await press(ADD);

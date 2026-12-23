@@ -1,5 +1,5 @@
 // `/setup/business`, setup step 2 of a business that is there (B322), after Back from step 3.
-import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
+import { Navigate, useSearch } from "@tanstack/react-router";
 import { useBusinesses } from "../../auth";
 import { ErrorState, LoadingState } from "../../ui";
 import { BusinessStep } from "../components/BusinessStep";
@@ -7,7 +7,6 @@ import { type SavedBusiness, useReadBusiness, useSavedBusiness } from "../hooks/
 import { type SetupBusinessSearch, setupBusiness } from "../setup-steps";
 
 function SavedStep({ saved }: { saved: SavedBusiness }) {
-  const navigate = useNavigate();
   const step = useSavedBusiness(saved);
   return (
     <BusinessStep
@@ -17,7 +16,7 @@ function SavedStep({ saved }: { saved: SavedBusiness }) {
       error={step.error}
       busy={step.busy}
       onContinue={step.save}
-      onFinishLater={() => void navigate({ to: "/" })}
+      onFinishLater={step.finishLater}
     />
   );
 }

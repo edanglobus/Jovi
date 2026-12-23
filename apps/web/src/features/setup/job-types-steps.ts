@@ -89,16 +89,21 @@ export function checkRows(rows: readonly JobTypeRow[]): Lines {
   return lines;
 }
 
-/** Rows to send, in order: changed ones, added ones, then unticked ones, so a failure takes nothing away. */
+const isWanted = (row: JobTypeRow) => row.isTicked && !isBlank(row);
+
+/**
+ * Rows to send, in order: changed ones, added ones, then the ones to stop offering, so a failure takes
+ * nothing away. Those are unticked ones, and unticked or emptied adds the API may hold.
+ */
 export function saveOrder(rows: readonly JobTypeRow[]): JobTypeRow[] {
-  const ticked = rows.filter((row) => row.isTicked && !isBlank(row));
+  const ticked = rows.filter(isWanted);
   return [
     ...ticked.filter(
       ({ saved, typed, unsure }) =>
         saved !== null && (unsure.edits.length > 0 || isJobTypeChanged(typed, saved)),
     ),
     ...ticked.filter((row) => row.saved === null),
-    ...rows.filter((row) => !row.isTicked && row.saved !== null),
+    ...rows.filter((row) => !isWanted(row) && (row.saved ?? row.triedName) !== null),
   ];
 }
 
@@ -180,6 +185,18 @@ export async function saveJobTypes(
     rows = rows.filter((one) => one.key !== row.key);
     return { kind: "saved" };
   };
+  /** Drops an added row that got no clear answer: archives it if it did land. */
+  const dropTried = async (row: JobTypeRow): Promise<RowEnd> => {
+    const live = await readJobTypes();
+    if (!live) return { kind: "failed", error: "settings.saveFailed" };
+    // Another row's job type can have that name.
+    const others = new Set(rows.map((one) => one.saved?.key));
+    const landed = live.find((one) => one.name === row.triedName && !others.has(one.key));
+    if (landed) return archive(row, landed);
+    rows = rows.filter((one) => one.key !== row.key);
+    return { kind: "saved" };
+  };
+  const drop = (row: JobTypeRow) => (row.saved ? archive(row, row.saved) : dropTried(row));
   const send = async (row: JobTypeRow): Promise<RowEnd> => {
     const result = await saveJobType({
       api,
@@ -199,7 +216,7 @@ export async function saveJobTypes(
   };
 
   for (const row of saveOrder(rows)) {
-    const end = await (row.isTicked || row.saved === null ? send(row) : archive(row, row.saved));
+    const end = await (isWanted(row) ? send(row) : drop(row));
     if (end.kind === "saved") continue;
     if (end.kind !== "changed") return { rows, outcome: end };
     const live = await readJobTypes();

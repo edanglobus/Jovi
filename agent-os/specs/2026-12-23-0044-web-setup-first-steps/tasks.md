@@ -13,5 +13,5 @@ Spec approved by: Edan on 2026-12-22, derived by autopilot from his approval of 
 - [x] 7. Green: step 2: make, retry, saved business, logo, the kept trade line
 - [x] 8. Green: step 3: ticks, save order, kept rows, confirm, then the invite
 - [x] 9. Look at it beside the pictures at 1440, 1000 and 390 px (900 and 899 too), and log in and Settings, Business
-- [ ] 10. `apps/web/AGENTS.md` (setup, settings, ui, "Not lazy" line), `packages/ui/AGENTS.md`, `pnpm verify`
+- [x] 10. `apps/web/AGENTS.md` (setup, settings, ui, "Not lazy" line), `packages/ui/AGENTS.md`, `pnpm verify`
       green, reviews (security too: session and business pick), retro, PR ready

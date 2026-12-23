@@ -15,7 +15,7 @@ import type { TextKey } from "../../../i18n";
 import { useOnce } from "../../auth";
 import { phoneText } from "../../ui";
 import { saveBusinessChanges, sendLogoInTime } from "../business-steps";
-import { keep } from "../kept";
+import { dropKept, keep } from "../kept";
 import { SETUP_JOB_TYPES_PATH } from "../setup-steps";
 import { watchSession } from "../watch-session";
 import { useBusinessForm } from "./use-business-form";
@@ -65,8 +65,8 @@ export function useSavedBusiness({ details }: SavedBusiness) {
 
   const saveLogo = async (isOver: () => boolean) => {
     if (!fields.logo) return;
-    const isLogoSaved = await sendLogoInTime(details.id, fields.logo.file);
-    if (!isOver()) keep(client, details.id, { isLogoMissing: !isLogoSaved });
+    const logo = await sendLogoInTime(details.id, fields.logo.file);
+    if (!isOver()) keep(client, details.id, { logo });
   };
 
   const save = () =>
@@ -79,5 +79,14 @@ export function useSavedBusiness({ details }: SavedBusiness) {
       await navigate({ to: SETUP_JOB_TYPES_PATH, search: { businessId: details.id } });
     });
 
-  return { fields, error, busy, save: () => void save() };
+  return {
+    fields,
+    error,
+    busy,
+    save: () => void save(),
+    finishLater: () => {
+      dropKept(client, details.id);
+      void navigate({ to: "/" });
+    },
+  };
 }

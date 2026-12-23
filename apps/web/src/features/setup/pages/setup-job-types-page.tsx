@@ -14,7 +14,8 @@ import { type SetupSearch, setupBusiness } from "../setup-steps";
 /** What step 2 has to say. */
 function Notes({ state }: { state: SetupJobTypesState }) {
   const notes = [
-    ...(state.isLogoMissing ? [t("setUpJobTypes.logoNotSaved")] : []),
+    ...(state.logo === "missing" ? [t("setUpJobTypes.logoNotSaved")] : []),
+    ...(state.logo === "unsure" ? [t("setUpJobTypes.logoUnsure")] : []),
     ...(state.savedPack
       ? [t("setUpJobTypes.savedBefore", { trade: tradePacks[state.savedPack].name })]
       : []),

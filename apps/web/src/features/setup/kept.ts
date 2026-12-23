@@ -2,12 +2,13 @@
 // to say. In the page's QueryClient, so a reload or the next person never gets it (B390).
 import type { TradePackKey } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
+import type { LogoEnd } from "./business-steps";
 import type { JobTypeRow } from "./job-types-steps";
 
 export interface Kept {
   rows?: readonly JobTypeRow[];
-  /** The logo picked in step 2 didn't save. */
-  isLogoMissing?: boolean;
+  /** How step 2 left the picked logo. */
+  logo?: LogoEnd;
   /** The trade the business was first saved with, when another was picked later. */
   savedPack?: TradePackKey | null;
 }

@@ -1,5 +1,6 @@
 // Setup steps 1 and 2 of a person with no business (B275, B322). The gate keeps one page over both
-// addresses, so Back loses nothing. The address holds the trade and the id, so a reload keeps those.
+// addresses, so Back loses nothing. The address holds the trade and the id, so a reload keeps those,
+// and the id also after Back.
 // Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps
 import { isUuidV7, type TradePackKey, uuidv7 } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,9 @@ import {
   SETUP_BUSINESS_PATH,
   SETUP_JOB_TYPES_PATH,
   SETUP_PATH,
+  type SetupBusinessSearch,
   setupBusinessSearch,
+  setupSearch,
 } from "../setup-steps";
 import { watchSession } from "../watch-session";
 import { useBusinessForm } from "./use-business-form";
@@ -39,15 +42,17 @@ function useHold() {
   return hold;
 }
 
+function addressOf(path: string, search: Record<string, unknown>): SetupBusinessSearch {
+  if (path === SETUP_BUSINESS_PATH) return setupBusinessSearch(search);
+  return path === SETUP_PATH ? setupSearch(search) : {};
+}
+
 export function useNewBusiness() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const businesses = useBusinesses();
   const location = useRouterState({ select: (state) => state.location });
-  const address =
-    location.pathname === SETUP_BUSINESS_PATH
-      ? setupBusinessSearch(location.search as Record<string, unknown>)
-      : {};
+  const address = addressOf(location.pathname, location.search as Record<string, unknown>);
   const [trade, setTrade] = useState<TradePackKey | null>(null);
   // One id for every try. Only the API's "taken" changes it.
   const [id, setId] = useState(() =>
@@ -55,6 +60,7 @@ export function useNewBusiness() {
   );
   const [isTradeMissing, setTradeMissing] = useState(false);
   const [isMade, setMade] = useState(false);
+  const [isTried, setTried] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);
   const fields = useBusinessForm({ name: "", phone: "" });
   const { busy, once } = useOnce();
@@ -68,10 +74,15 @@ export function useNewBusiness() {
 
   const toBusiness = (businessId: string, picked: TradePackKey, replace = false) =>
     navigate({ to: SETUP_BUSINESS_PATH, search: { trade: picked, businessId }, replace });
+  const toTrade = (businessId: string, replace = false) =>
+    navigate({ to: SETUP_PATH, search: { businessId }, replace });
 
-  // A link with no id, or one the API would refuse, and a new id after "taken".
   useEffect(() => {
-    if (address.trade && address.businessId !== id) void toBusiness(id, address.trade, true);
+    if (address.businessId === id) return;
+    // A link with no id, or one the API would refuse, and a new id after "taken".
+    if (address.trade) void toBusiness(id, address.trade, true);
+    // The browser's back button after a try that may have made the business: a reload must keep its id.
+    else if (isTried && !isInToken) void toTrade(id, true);
   });
 
   /** The part a retry does again; undefined when it failed, with its line shown. */
@@ -90,12 +101,13 @@ export function useNewBusiness() {
       if (!trade || !fields.check()) return;
       const isOver = watchSession();
       setError(null);
+      setTried(true);
       hold.start();
       const made = await make(trade);
       if (!made || isOver()) return;
-      const isLogoSaved = !fields.logo || (await sendLogoInTime(id, fields.logo.file));
+      const logo = fields.logo ? await sendLogoInTime(id, fields.logo.file) : "saved";
       if (isOver()) return;
-      keep(client, id, { isLogoMissing: !isLogoSaved, savedPack: made.savedPack });
+      keep(client, id, { logo, savedPack: made.savedPack });
       await navigate({ to: SETUP_JOB_TYPES_PATH, search: { businessId: id } });
       hold.end();
     });
@@ -120,7 +132,7 @@ export function useNewBusiness() {
       ? undefined
       : () => {
           setError(null);
-          void navigate({ to: SETUP_PATH });
+          void toTrade(id);
         },
     finishLater: isInToken ? () => void navigate({ to: "/" }).then(hold.end) : undefined,
   } as const;

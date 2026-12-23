@@ -311,6 +311,35 @@ describe("step 2, business", () => {
     expect(Object.keys(world.businesses)).toHaveLength(1);
   });
 
+  it.each([
+    ["Back", () => press("Back")],
+    ["the browser's back button", (page: Page) => page.browserBack()],
+  ])(
+    "Given the answer of `createBusiness` was lost, when the owner goes back (%s), reloads and goes on, then the same id is sent and one business exists, not two",
+    async (_case, goBack) => {
+      const page = await openStep2();
+      await fillBusiness();
+      fail("createBusiness", "lost");
+      await pressContinue();
+      await failed();
+      await goBack(page);
+      await until(() => expect(trades()).toHaveLength(7));
+      await until(() => expect(page.href()).toContain(String(idsSent()[0])));
+
+      const again = await reload(page);
+      await pickTrade("Plumbing");
+      await pressContinue();
+      await atStep2(again);
+      await fillBusiness();
+      await pressContinue();
+
+      await atStep3(again);
+      expect(idsSent()).toHaveLength(2);
+      expect(new Set(idsSent()).size).toBe(1);
+      expect(Object.keys(world.businesses)).toHaveLength(1);
+    },
+  );
+
   it("Given the business was saved with another name on an earlier try, when Continue is pressed, then the typed name is sent with the phone", async () => {
     const page = await openStep2();
     await fillBusiness("Brite Home");
@@ -594,5 +623,61 @@ describe("permissions", () => {
     expect(field("Business name").value).toBe("");
     expect(field("Business phone").value).toBe("");
     expect(isOff(button("Continue"))).toBe(false);
+  });
+
+  it("Given the person changes during `createBusiness`, then no later step is sent and the next person starts at step 1", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    const release = hold("createBusiness");
+    await pressContinue();
+    await until(() => expect(callsOf("createBusiness")).toHaveLength(1));
+
+    await page.logOut();
+    await atPath(page, "/log-in");
+    world.userId = "user-2";
+    await page.logIn();
+    await act(async () => void (await page.router.navigate({ href: "/setup" })));
+    await until(() => expect(trades()).toHaveLength(7));
+    await act(async () => release());
+    await settle();
+
+    expect(setupCalls().map((one) => [one.id, one.userId])).toEqual([["createBusiness", "user-1"]]);
+    expect(page.path()).toBe("/setup");
+    expect(pickedTrade()).toEqual([]);
+    expect(lines()).toBe("");
+  });
+
+  it("Given the last person's step 2 address, when the next person opens it and saves, then nothing typed shows, and they get a business of their own with a new id", async () => {
+    const page = await openStep2();
+    const address = page.href();
+    await fillBusiness();
+    fail("createBusiness", "lost");
+    await pressContinue();
+    await failed();
+    const [first] = idsSent();
+    await page.logOut();
+    await atPath(page, "/log-in");
+    world.userId = "user-2";
+    await page.logIn();
+    const next = await reload({ ...page, href: () => address });
+    await atStep2(next);
+    const typed = [field("Business name").value, field("Business phone").value];
+    await fillBusiness("Second Home", PHONE);
+
+    await pressContinue();
+    await failed();
+    await pressContinue();
+
+    await atStep3(next);
+    expect(typed).toEqual(["", ""]);
+    expect(next.search().businessId).not.toBe(first);
+    expect(world.businesses[String(first)]).toMatchObject({
+      ownerId: "user-1",
+      details: { name: NAME, phone: null },
+    });
+    expect(world.businesses[String(next.search().businessId)]).toMatchObject({
+      ownerId: "user-2",
+      details: { name: "Second Home" },
+    });
   });
 });

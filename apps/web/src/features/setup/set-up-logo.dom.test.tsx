@@ -51,6 +51,7 @@ const MB = 1024 * 1024;
 const MAKE = ["createBusiness", "refresh", "updateBusinessDetails"];
 const LOGO = ["startBusinessLogo", "PUT", "finishBusinessLogo"];
 const NOT_SAVED = "Your logo isn't saved yet. You can add it in Settings.";
+const UNSURE = "Your logo may not be saved. Check it in Settings.";
 const OLD_LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
 
 beforeEach(setUp);
@@ -139,6 +140,40 @@ describe("logo", () => {
     await shows(NOT_SAVED);
   });
 
+  it("Given the logo's last call takes too long, then step 3 opens and says it may not be saved", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    await pickLogo(png());
+    const release = hold("finishBusinessLogo");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+    await pressContinue();
+    for (let turn = 0; turn < 100 && callsOf("finishBusinessLogo").length === 0; turn += 1) {
+      await pass(1);
+    }
+    expect(callsOf("finishBusinessLogo")).toHaveLength(1);
+    await pass(20_100);
+    vi.useRealTimers();
+
+    await atStep3(page);
+    await shows(UNSURE);
+    expect(words(main())).not.toContain(NOT_SAVED);
+    release();
+  });
+
+  it("Given the answer of the logo's last call is lost, then step 3 says it may not be saved", async () => {
+    const page = await openStep2();
+    await fillBusiness();
+    await pickLogo(png());
+    fail("finishBusinessLogo", "lost");
+
+    await pressContinue();
+
+    await atStep3(page);
+    await shows(UNSURE);
+  });
+
   it("Given a picked logo, when Remove is pressed, then the initials are back and no logo is sent", async () => {
     const page = await openStep2();
     await fillBusiness();
@@ -190,6 +225,16 @@ describe("step 2 with a saved business", () => {
     return page;
   }
 
+  async function openTyped() {
+    hasBusiness(A);
+    const page = await open(step3(A));
+    await atStep3(page);
+    await typeIn(field("Toilet repair, from"), "80");
+    await press("Back");
+    await atStep2(page);
+    return page;
+  }
+
   it("Given step 3, when Back is pressed, then step 2 shows the saved name, phone and logo, with Finish later and no Back", async () => {
     const page = await backToStep2();
 
@@ -235,6 +280,17 @@ describe("step 2 with a saved business", () => {
 
     await atPath(page, "/");
     expect(writes()).toEqual([]);
+  });
+
+  it("Given rows typed in step 3, when the owner goes Back and presses Finish later, then the saved rows show when step 3 opens again", async () => {
+    const page = await openTyped();
+
+    await press("Finish later");
+    await atPath(page, "/");
+    await act(async () => void (await page.router.navigate({ href: step3(A) })));
+
+    await atStep3(page);
+    expect(field("Toilet repair, from").value).toBe("");
   });
 
   it("Given the saved business can't be read, then the error state with Try again shows, never empty fields", async () => {
