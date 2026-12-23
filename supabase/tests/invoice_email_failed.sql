@@ -3,7 +3,7 @@
 -- Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(28);
 
 -- Fixtures
 
@@ -186,6 +186,21 @@ create function pg_temp.backdate(n text) returns text language sql as $$
   select pg_temp.run(format('update documents.invoices set email_failed_at = now() - interval ''1 hour''
                               where id = %L', pg_temp.u('i', n)))
 $$;
+-- Moves updated_at (and the send) an hour back, past the triggers: now() stands still here, so only an
+-- old time shows whether a settle moves it.
+create function pg_temp.sent_before(n text) returns void language plpgsql as $$
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update documents.invoices set updated_at = now() - interval '1 hour', sent_at = now() - interval '1 hour'
+   where id = pg_temp.u('i', n);
+  perform set_config('session_replication_role', 'origin', true);
+end
+$$;
+-- updated_at on the row: 'kept' since sent_before, or 'moved'.
+create function pg_temp.touched(n text) returns text language sql as $$
+  select case (pg_temp.saved(n) ->> 'updated_at')::timestamptz
+           when now() - interval '1 hour' then 'kept' else 'moved' end
+$$;
 -- The mark in an invoice answer: 'null', 'now', or 'no key' while the answer does not have it.
 create function pg_temp.shown(answer jsonb) returns text language sql as $$
   select case when not coalesce(answer -> 'invoice' ? 'email_failed_at', false)
@@ -277,6 +292,22 @@ select is(
   'Given a sent or a paid invoice, when its newest email is settled as failed, then `email_failed_at` is set and nothing else on the frozen invoice changes'
 );
 
+select pg_temp.scenario('31');
+select pg_temp.sent_before('31');
+create temp table quietly as select pg_temp.settle('31', 1, true) as failed;
+alter table quietly add column after_set text, add column cleared text, add column after_clear text, add column paid text;
+update quietly set after_set = pg_temp.touched('31');
+update quietly set cleared = pg_temp.settle('31', 1, false);
+update quietly set after_clear = pg_temp.touched('31');
+update quietly set paid = pg_temp.run(format(
+  'update documents.invoices set status = ''paid'', paid_at = now(), paid_by = %L, payment_method = ''cash'' where id = %L',
+  pg_temp.u('a', '1'), pg_temp.u('i', '31')));
+select is(
+  (select array[failed, after_set, cleared, after_clear, paid, pg_temp.touched('31')] from quietly),
+  array['failed', 'kept', 'cleared', 'kept', 'ok', 'moved'],
+  'Given a sent invoice, when the mark is set or cleared by settling, then `updated_at` stays, and any other change still moves it'
+);
+
 select pg_temp.scenario('6');
 select pg_temp.resend('1', '6');
 create temp table older as select pg_temp.settle('6', 1, true) as failed;
@@ -315,6 +346,17 @@ select is(
     || (select outcome from erased),
   array['unchanged none nobody', 'unchanged none nobody', 'erased'],
   'Given an invoice that was replaced, or whose customer was erased, when its email is settled as failed, then it is not marked and nobody is told'
+);
+
+select pg_temp.scenario('32');
+create temp table replaced_after as select pg_temp.settle('32', 1, true) as settled;
+alter table replaced_after add column before text;
+update replaced_after set before = pg_temp.shown(pg_temp.reads('1', '32'));
+update documents.invoices set status = 'replaced' where id = pg_temp.u('i', '32');
+select is(
+  (select array[settled, before, pg_temp.shown(pg_temp.reads('1', '32'))] from replaced_after),
+  array['failed', 'now', 'null'],
+  'Given a failed email, when the invoice is replaced by a new version, then the old version answers null'
 );
 
 select pg_temp.scenario('10');
@@ -496,10 +538,14 @@ select is(
   'Given a tech who sent their own job''s invoice, when its email failed, then they read `email_failed_at` on it, before and after the close, and never `sent_to`'
 );
 
--- Ann adds job n for customer n, whom the business knew, and types `email`. `sender` sends its invoice.
-create function pg_temp.added(n text, email text, sender text) returns text language plpgsql as $$
+-- Ann adds job n and types `email`; `sender` sends its invoice an hour ago. `known`: the business had
+-- customer n, with another email unless Ann typed the same.
+create function pg_temp.added(n text, email text, sender text, known boolean default true) returns void
+language plpgsql as $$
 begin
-  perform pg_temp.customer(n);
+  if known then
+    perform pg_temp.customer(n);
+  end if;
   if pg_temp.outcome(pg_temp.api('2', format(
        'select jobs.add_own_job(new_id => %L, business => %L, customer_phone => %L, customer_name => %L,
           customer_email => %L, job_address => %L, job_type => %L, scheduled => null, quoted_cents => null,
@@ -512,25 +558,36 @@ begin
   if pg_temp.send(sender, n) is distinct from 'sent' then
     raise exception 'fixture: invoice % was not sent', n;
   end if;
-  return pg_temp.settle(n, 1, true);
+  perform pg_temp.sent_before(n);
 end
 $$;
-create temp table added as
-  select '23' as n, pg_temp.added('23', 'other@example.com', '2') as settled
-  union all
-  select '24', pg_temp.added('24', null, '1');
+select pg_temp.added('23', 'other@example.com', '2');
+select pg_temp.added('24', null, '1');
+select pg_temp.added('25', 'Carla25@Example.com', '2');
+create temp table added as select n, pg_temp.settle(n, 1, true) as settled from unnest(array['23', '24', '25']) n;
 select is(
   (select array_agg(concat_ws(' ', settled, pg_temp.shown(pg_temp.reads('2', n)),
                               pg_temp.shown(pg_temp.reads('1', n))) order by n) from added),
-  array['failed null now', 'failed null now'],
-  'Given a tech who added the job and typed another email than the saved one, or none, when the invoice email failed, then they read null and the owner reads the time'
+  array['failed null now', 'failed null now', 'failed null now'],
+  'Given a tech who added the job and typed another email than the saved one, none or the same, when the invoice email failed, then they read null and the owner reads the time'
 );
 
-create temp table same_email as select pg_temp.added('25', 'Carla25@Example.com', '2') as settled;
+-- 33 is a new customer, so the bad email is saved and fails. 34 and 35 were known: the invoice goes to
+-- the saved email, which works for 34 and fails for 35.
+select pg_temp.added('33', 'bad@example.com', '2', known => false);
+select pg_temp.added('34', 'bad@example.com', '2');
+select pg_temp.added('35', 'bad@example.com', '2');
+create temp table compared as
+  select n, pg_temp.settle(n, 1, n <> '34') as settled from unnest(array['33', '34', '35']) n;
+alter table compared add column answer jsonb;
+update compared set answer = pg_temp.reads('2', n);
 select is(
-  (select array[settled, pg_temp.shown(pg_temp.reads('2', '25'))] from same_email),
-  array['failed', 'now'],
-  'Given a tech who typed the saved email in other letter case, when the email failed, then they read the time'
+  (select array_agg(concat_ws(' ', c.settled, c.answer ->> 'outcome', pg_temp.saved(c.n) ->> 'sent_to',
+                              (c.answer -> 'invoice') - array['id', 'job_id', 'number']
+                                = (first.answer -> 'invoice') - array['id', 'job_id', 'number']) order by c.n)
+     from compared c, compared first where first.n = '33'),
+  array['failed found bad@example.com t', 'unchanged found carla34@example.com t', 'failed found carla35@example.com t'],
+  'Given a tech who typed the same bad email for a new and a known customer, when the emails are settled, then the whole invoice answer is the same but for its ids and number'
 );
 
 select pg_temp.scenario('26');

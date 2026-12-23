@@ -40,9 +40,10 @@
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
 - A failed invoice email (B451): `documents.settle_invoice_email` (`jovi_api`, no caller, queue) sets or
-  clears `email_failed_at`; only the newest email (`last_email_id`) counts. Lock order: job, then
-  invoice. A notice's foreign key locks the job, so take `jobs.lock_for_notice` (granted to no one)
-  before the invoice. The trigger on `platform.queue` only plans: it runs inside `claim_queue`, where an
+  clears `email_failed_at`; only the newest email (`last_email_id`) counts. The mark alone does
+  not move `updated_at`, and a tech who added the job never reads it: both would tell whether the
+  customer was known (B435). Lock order: job, then invoice. A notice's foreign key locks the job, so take
+  `jobs.lock_for_notice` (granted to no one) before the invoice. The trigger on `platform.queue` only plans: it runs inside `claim_queue`, where an
   error stops the queue of every business
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself

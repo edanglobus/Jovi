@@ -56,7 +56,7 @@ export const invoiceSchema = z.object({
     .datetime()
     .nullable()
     .describe(
-      "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after a resend (until that fails too) and after an erase (B451)",
+      "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after a resend (until that fails too), once replaced and after an erase. Always null to a technician who added the job: the owner sees it (B451)",
     ),
   paidAt: z.iso
     .datetime()

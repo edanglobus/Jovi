@@ -27068,7 +27068,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27413,7 +27414,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27727,7 +27729,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28079,7 +28082,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28442,7 +28446,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28815,7 +28820,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29183,7 +29189,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29538,7 +29545,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29886,7 +29894,8 @@ paths:
                         description:
                           "When its last email failed for good: the provider refused it, or every try failed.
                           Null while it is being tried, once it goes out, after a resend (until that
-                          fails too) and after an erase (B451)"
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string

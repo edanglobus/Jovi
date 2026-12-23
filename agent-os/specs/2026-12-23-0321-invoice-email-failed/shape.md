@@ -24,6 +24,8 @@ timestamptz`. Neither is personal (`audit.columns`). `keep_invoice_frozen` lets 
 - **Cleared** by a resend, in its transaction (a 429 keeps the mark), and when the newest email goes out
   after all, so also when ops run `platform.rerun_queue_item` and it works. A rerun that fails again keeps
   the first time and tells nobody twice
+- The mark alone does not move `updated_at` (the trigger's `when`): it is in the answer, and a jump after
+  `sentAt` would tell what the mark hides (below)
 - A failed resend is a new email: marked again, and one new notice, as the owner thinks it was fixed
 
 ## Contract
@@ -40,11 +42,12 @@ timestamptz`. Neither is personal (`audit.columns`). `keep_invoice_frozen` lets 
 
 - **Notice**: everyone with `job.view_all` in the business, also when they sent the invoice themselves: it
   fails minutes later, in the background. Switch and quiet hours work as for any category
-- **Tech who sent it**: no notice (category is for owners). `emailFailedAt` on the invoice, wherever they
-  may read it, and they may resend as today
-- **Tech who added the job** (B435): the email goes to the saved address, which may not be the one they
-  typed. Then the mark is null for them: a failure of an address they typed right would tell that the
-  business knew the customer. Compared without case
+- **Tech who holds the job**: no notice (category is for owners). `emailFailedAt` on the invoice, wherever
+  they may read it, and they may resend as today
+- **Tech who added the job** (B435): always null, whatever email they typed. It goes to the saved address:
+  a mark, or none after a bad address, would tell whether the business knew the customer. The whole
+  answer is the same for a new and a known customer. The owner has the notice and the mark
+- **Replaced version**: null, the newer version is the one to send
 - **Erased customer**: `emailFailedAt` is null, there is nothing left to resend. Old notices stay: they
   name nobody
 
@@ -71,16 +74,18 @@ timestamptz`. Neither is personal (`audit.columns`). `keep_invoice_frozen` lets 
 ## Decisions (autopilot, small and reversible)
 
 - The receipt rule stays: no receipt after a failure, the resend is the cure (question for Edan below)
-- "Failed" can be wrong once: a worker that died right after the send. A resend then sends a second copy
+- "Failed" can be wrong once: a worker that died right after the send, or settling that
+  fails on the 5th try after a good send. A resend then sends a second copy
 - Parked items from before this ships get no mark: the pilot has not started
 
 ## For B336
 
-- Show the mark with Resend. On 409 `sent_as_paid` offer a new version instead
+- Show the mark with Resend, and offer Resend only for a `sent` or `paid` invoice. On 409 `sent_as_paid` offer a new version instead
 - `getJobInvoice` answers a draft fix when there is one, and a draft has no mark: the failed copy is behind
   `previousVersionId`
 
 ## Questions for Edan
 
 - Should the tech who sent the invoice get a notice too? Built: owner only, the tech sees it on the invoice
+  (not on a job they added)
 - Should a done job send its receipt when the invoice email failed? Built: no, the owner resends

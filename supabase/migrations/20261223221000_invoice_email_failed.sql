@@ -3,6 +3,9 @@
 -- the provider refused it (the handler settles at once). A resend, or a rerun that works, clears it.
 -- Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
 
+-- Changing busy tables takes a short lock: give up rather than queue behind a long query.
+set local lock_timeout = '5s';
+
 -- last_email_id: the newest email asked for; only that one can set or clear the mark. Null on an
 -- invoice whose email was queued before this shipped: then any of its emails counts.
 alter table documents.invoices
@@ -11,6 +14,14 @@ alter table documents.invoices
 insert into audit.columns (table_name, column_name, personal) values
   ('documents.invoices', 'last_email_id', false),
   ('documents.invoices', 'email_failed_at', false);
+
+-- As 20261222190000, but the mark alone does not move updated_at: a tech who added the job reads
+-- updated_at, and a jump after the send would tell what the mark hides from them (B435).
+drop trigger set_updated_at on documents.invoices;
+create trigger set_updated_at before update on documents.invoices
+  for each row when (new.email_failed_at is not distinct from old.email_failed_at
+                     or to_jsonb(new) - 'email_failed_at' <> to_jsonb(old) - 'email_failed_at')
+  execute function platform.set_updated_at();
 
 -- As 20261223201000, and a new email or how it ended may move the two new columns.
 create or replace function documents.keep_invoice_frozen() returns trigger
@@ -115,11 +126,11 @@ language sql stable set search_path = '' as $$
     'tax_cents', saved.tax_cents, 'total_cents', saved.total_cents,
     'note', case when s.shown then saved.note end,
     'created_at', saved.created_at, 'updated_at', saved.updated_at, 'sent_at', saved.sent_at,
-    -- Not to a tech who added the job and typed another address, or none: that a saved one failed
-    -- would tell that the business knew the customer. Nor after an erase: nothing is left to resend.
-    'email_failed_at', case when saved.sent_to is not null
-                             and (jsonb_typeof(invoice_answer.job -> 'typed') is distinct from 'object'
-                                  or lower(invoice_answer.job -> 'typed' ->> 'email') = lower(saved.sent_to))
+    -- Never to a tech who added the job, whatever email they typed: a mark, or none after a bad
+    -- address, would tell whether the business knew the customer (B435). Nor once replaced or erased:
+    -- nothing is left to resend.
+    'email_failed_at', case when saved.sent_to is not null and saved.status <> 'replaced'
+                             and jsonb_typeof(invoice_answer.job -> 'typed') is distinct from 'object'
                             then saved.email_failed_at end,
     'paid_at', saved.paid_at, 'payment_method', saved.payment_method)
     from (select (invoice_answer.job ->> 'show_details')::boolean as shown) s

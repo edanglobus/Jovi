@@ -9,9 +9,11 @@ sent invoice whose queue item was parked, or that the provider refused.
 - [x] Given an email item whose lease ran out on the 5th try, when `claim_queue` parks it, then the same item is planned
 - [x] Given a parked item of another kind, when it is parked, then nothing is planned
 - [x] Given a sent or a paid invoice, when its newest email is settled as failed, then `email_failed_at` is set and nothing else on the frozen invoice changes
+- [x] Given a sent invoice, when the mark is set or cleared by settling, then `updated_at` stays, and any other change still moves it
 - [x] Given a resend was asked for after it, when the older email is settled as failed or as sent, then the invoice does not change and nobody is told
 - [x] Given an invoice emailed before this shipped (no `last_email_id`), when its email is settled as failed, then it is marked
 - [x] Given an invoice that was replaced, or whose customer was erased, when its email is settled as failed, then it is not marked and nobody is told
+- [x] Given a failed email, when the invoice is replaced by a new version, then the old version answers null
 - [x] Given a failed email, when a person resends, then the mark is null in the answer and on the row, and the new email is the newest
 - [x] Given a failed email, when its parked item is rerun by ops and settled as sent, then the mark is cleared
 - [x] Given a failed email, when its item is rerun and parked again, then the mark keeps its first time
@@ -55,8 +57,8 @@ sent invoice whose queue item was parked, or that the provider refused.
 ## Permissions (pgTAP)
 
 - [x] Given a tech who sent their own job's invoice, when its email failed, then they read `email_failed_at` on it, before and after the close, and never `sent_to`
-- [x] Given a tech who added the job and typed another email than the saved one, or none, when the invoice email failed, then they read null and the owner reads the time
-- [x] Given a tech who typed the saved email in other letter case, when the email failed, then they read the time
+- [x] Given a tech who added the job and typed another email than the saved one, none or the same, when the invoice email failed, then they read null and the owner reads the time
+- [x] Given a tech who typed the same bad email for a new and a known customer, when the emails are settled, then the whole invoice answer is the same but for its ids and number
 - [x] Given a customer erased after the failure, when the invoice is read, then `email_failed_at` is null
 - [x] Given a tech of another job, or an owner of another business, when they ask for the failed invoice, then they get not_found, and business B gets no notice
 - [x] Given an invoice id with the wrong business, when it is settled, then nothing changes
