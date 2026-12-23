@@ -205,13 +205,15 @@ describe("password log in page (B134)", () => {
   });
 
   // B275 (spec 2026-12-19-0905-web-create-account) added "New here? Create an account".
-  it('Given the log in page, when it shows, then it has "Create an account" and no Privacy, Terms or Help link', async () => {
+  // B325 (spec 2026-12-23-0041-terms-privacy-pages) added Privacy and Terms. Help needs a log in.
+  it('Given the log in page, when it shows, then it has "Create an account", Privacy and Terms, and no Help link', async () => {
     const { logIn } = await renderPages();
 
     const words = wordsOn(logIn);
 
     expect(words).toContain("Forgot password?");
     expect(words).toContain("Create an account");
-    expect(words.filter((word) => /privacy|terms|help/i.test(word))).toEqual([]);
+    expect(words).toEqual(expect.arrayContaining(["Privacy", "Terms"]));
+    expect(words.filter((word) => /help/i.test(word))).toEqual([]);
   });
 });

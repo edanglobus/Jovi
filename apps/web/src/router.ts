@@ -17,6 +17,7 @@ import { joinRoute } from "./routes/join";
 import { logInRoute } from "./routes/log-in";
 import { moneyRoute } from "./routes/money";
 import { notFoundRoute } from "./routes/not-found";
+import { privacyRoute } from "./routes/privacy";
 import { rootRoute } from "./routes/root";
 import { settingsRoute } from "./routes/settings";
 import { settingsAccountRoute } from "./routes/settings-account";
@@ -26,6 +27,7 @@ import { setupInviteRoute } from "./routes/setup-invite";
 import { setupJobTypesRoute } from "./routes/setup-job-types";
 import { shellRoute } from "./routes/shell";
 import { teamRoute } from "./routes/team";
+import { termsRoute } from "./routes/terms";
 
 export const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
@@ -50,6 +52,8 @@ export const routeTree = rootRoute.addChildren([
   logInRoute,
   createAccountRoute,
   joinRoute,
+  termsRoute,
+  privacyRoute,
   setupInviteRoute,
 ]);
 

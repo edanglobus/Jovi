@@ -8,7 +8,12 @@ import { z } from "zod";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
+import {
+  composeCustomerEmail,
+  type LogoUrl,
+  notRetriedReason,
+  type WebAddress,
+} from "./customer-email";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
 /** Written by the jobs trigger queue_receipt (migration 20261219095000): ids only. */
@@ -29,6 +34,7 @@ interface Deps {
   receiptUrl: (businessId: string, jobId: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
+  webAddress: WebAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -48,7 +54,16 @@ export const receiptDate = (at: string, timeZone: string) =>
  * and the same body. Logs ids and reasons only, never the address, a name or the text.
  */
 export const sendReceipt =
-  ({ receipts, email, unsubscribeUrl, receiptUrl, logoUrl, logger, errorReporter }: Deps) =>
+  ({
+    receipts,
+    email,
+    unsubscribeUrl,
+    receiptUrl,
+    logoUrl,
+    webAddress,
+    logger,
+    errorReporter,
+  }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { jobId, eventId } = payloadSchema.parse(event.payload);
     const log = logger.child({
@@ -76,8 +91,7 @@ export const sendReceipt =
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(line)}</p><p><a href="${escapeHtml(link)}">Your receipt</a></p>`,
         idempotencyKey: `receipt-${eventId}`,
       },
-      unsubscribeUrl,
-      logoUrl,
+      { unsubscribeUrl, logoUrl, webAddress },
     );
     if (prepared.outcome === "skipped") {
       log.info("receipt email skipped", { reason: prepared.reason });

@@ -104,4 +104,5 @@ export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps }
 export { StepTile, type StepTileProps } from "./StepTile";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";
+export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
