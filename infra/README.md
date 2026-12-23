@@ -5,8 +5,8 @@ Plan and costs: `agent-os/product/reference/infrastructure.md`. Why: `agent-os/d
 
 ```
 infra/terraform/
-  bootstrap/   one-time, run by a person: projects, APIs, budgets, the "emails stopped" alert, state buckets, GitHub OIDC,
-               CI identities, the shared API image registry
+  bootstrap/   one-time, run by a person: projects, APIs, budgets, the "emails stopped" alert,
+               the log rule for link tokens, state buckets, GitHub OIDC, CI identities, the shared API image registry
   stack/       everything one environment needs (same code for dev, staging, prod)
   modules/     api-service (Cloud Run + deployer), secrets, backup, supabase-project
   envs/        <env>.tfvars (non-secret values), <env>.gcs.tfbackend and bootstrap.gcs.tfbackend (where state lives)
@@ -210,18 +210,18 @@ Google calls these mappings preview and not ready for production, so choose prod
 
 Google emails `alert_email` when the API can't send login codes, invites or customer emails, or reached a
 daily email limit; at most once an hour per environment. Login codes, invites and limits: within minutes.
-Customer emails when Resend is down: within about 15 minutes, at the last retry. One customer's bad address
-does not count, but a mistyped log in or invite address that Resend refuses does: one such line and no
-others is likely a typo, not an outage. Code: `bootstrap/alerts.tf`. **Nobody hears anything until a person applies it**: CI may not
-manage alerts.
+Customer emails when Resend is down: within about 15 minutes, at the last retry. One bad or mistyped address
+that Resend refuses does not count (`reason` `rejected`). Code: `bootstrap/alerts.tf`. **Nobody hears anything
+until a person applies it**: CI may not manage alerts.
 
 Turn it on, once, from `infra/terraform/bootstrap` with your own login (new computer: first the two "On
 another computer" commands above):
 
 1. In `terraform.tfvars` add `alert_email = "<your address>"`, then keep the copy in the bucket up to date:
    `gcloud storage cp terraform.tfvars gs://<prod project>-bootstrap-state/bootstrap/`
-2. `terraform plan -out alerts.tfplan`. It must say 6 to add (an email channel and an alert for each
-   environment), 0 to change, 0 to destroy. Anything else: stop and ask
+2. `terraform plan -out alerts.tfplan`. It must say 9 to add (an email channel, an alert and
+   the log rule below for each environment), 0 to change, 0 to destroy. Is the alert on already? Then 3 to
+   add (the log rules), 3 to change (the alerts), 0 to destroy. Anything else: stop and ask
 3. `terraform apply alerts.tfplan`
 4. Test it: write one made-up line to dev's log. The email comes within minutes. No email: look in spam,
    then at Monitoring > Alerting in the dev project
@@ -238,6 +238,24 @@ another computer" commands above):
 
 Turn it off: `email_alert_on = false` in `terraform.tfvars`, copy it to the bucket, plan and apply (3 to
 change). For a few hours only: Monitoring > Alerting > Snooze. Another address: change `alert_email`, same steps.
+
+## Link tokens stay out of Google's request log (B534)
+
+Links in customer emails (estimate, receipt, logo, unsubscribe) need no login, and Cloud Run logs every full
+URL. `bootstrap/logs.tf` leaves these requests out; the API's own line stays, without the token. It comes with
+the same plan and apply as the alert above, and does nothing before that. Older lines go after 30 days.
+
+Check by hand on dev, a few minutes after the apply:
+
+1. Open `https://dev.servlex.app/e/test-token` about ten times (an error page is right)
+2. Logging > Logs Explorer, last hour: a search for `"test-token"` finds nothing, and
+   `jsonPayload.route="/e/:token"` finds the API's own lines
+3. Nobody can hide a call behind a link (PowerShell: write `curl.exe`):
+   `curl --path-as-is -X POST https://dev.servlex.app/e/../auth/password-logins` (an error is right).
+   Logs Explorer with `log_id("run.googleapis.com/requests")` shows Google's line for it
+4. Trace > Trace explorer, last hour: open a request to `/e/` and look for `test-token` in its details.
+   Google keeps only a sample, so none may show: open the link some more. If the token is there, turn the
+   Cloud Trace API off in all three projects (APIs & Services; we don't use it)
 
 ## Database migrations (`db-migrate.yml`)
 
