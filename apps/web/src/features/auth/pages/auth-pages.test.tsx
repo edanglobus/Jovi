@@ -137,7 +137,9 @@ describe("text and styles", () => {
 
     expect(notFromT).toEqual([]);
     expect(rawColors).toEqual([]);
-    expect(sources.some((source) => source.includes("var(--color-"))).toBe(true);
+    // Since B565 auth has no colors of its own: all come from `@jovi/ui/web`.
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.filter((source) => source.includes("var(--color-"))).toEqual([]);
   });
 });
 
