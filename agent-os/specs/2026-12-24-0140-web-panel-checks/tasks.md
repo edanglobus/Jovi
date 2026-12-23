@@ -2,7 +2,8 @@
 
 Status: approved
 Spec approved by: Edan (approved specs named above, derived by autopilot) on 2026-12-24
-Those specs: `../2026-12-23-1720-web-rest-in-side-panel/` and the ones `shape.md` names. Choices left open there too.
+Those specs: `../2026-12-23-1720-web-rest-in-side-panel/` and the ones `shape.md` names.
+Choices those leave open are in `shape.md`.
 
 - [x] 1. Spec
 - [ ] 2. Failing tests from `acceptance.md` (red)
