@@ -11,4 +11,8 @@ Traces: backlog B489, product-spec 8.6 and F12, v0-acceptance F1.
 - [x] 4. The four export hooks use the bound device
 - [x] 5. New job: draft index, wipes, no save after leaving; the root layout loads it
 - [x] 6. Docs: `apps/mobile/AGENTS.md` (files and drafts lines)
-- [ ] 7. `pnpm verify` green, reviews, retro, PR ready
+- [ ] 7. Close
+  - [x] `pnpm verify` green
+  - [x] AI review findings fixed
+  - [x] Retro: learnings in the PR body
+  - [ ] Last review of the fixes, merge

@@ -44,6 +44,12 @@ function tryRemove(remove: () => void): void {
   }
 }
 
+/** A name holds what a person typed: a slash or only dots would point to another folder. */
+function safeName(name: string): string {
+  const safe = name.replace(/[/\\]/g, "-");
+  return /^\.*$/.test(safe) ? "export" : safe;
+}
+
 let filesMade = 0;
 
 /** Fills a new file in a folder of its own, so it never replaces one a sheet still shares. */
@@ -55,7 +61,7 @@ async function makeFile(
   filesMade += 1;
   const folder = new Directory(personFolder(userId), `${Date.now()}-${filesMade}`);
   folder.create({ intermediates: true, idempotent: true });
-  const file = new File(folder, name);
+  const file = new File(folder, safeName(name));
   try {
     await fill(file);
   } catch (error) {

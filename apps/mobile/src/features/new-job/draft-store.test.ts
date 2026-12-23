@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-1150-create-job-screen ("An unsent draft is saved and comes back")
 import { type AuthSession, createSessionStore, unconfiguredAuthClient } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createDraftStore,
   DRAFT_KEY_PREFIX,
@@ -308,6 +308,53 @@ describe("New job draft leaves the phone (B489)", () => {
       expect(device.drafts()).toEqual([]);
     },
   );
+
+  it.each(["the app starts", "New job opens"])(
+    "Given a draft whose saved time is later than now (clock turned back), when %s, then it is gone",
+    async (how) => {
+      const device = phone();
+      const app = await device.start(DANI);
+      await app.store(DANI).save(typed());
+      const before = device.drafts().length;
+      device.time -= 1;
+
+      if (how === "the app starts") await device.start(DANI);
+      else expect(await app.store(DANI).load()).toBeNull();
+
+      expect(before).toBe(1);
+      expect(device.drafts()).toEqual([]);
+    },
+  );
+
+  it("Given a refreshed session of the same person, when it arrives, then the phone's storage is not read", async () => {
+    const device = phone();
+    const app = await device.start(DANI);
+    await app.store(DANI).save(typed());
+    const read = vi.spyOn(device, "getItem");
+
+    await app.signIn(DANI, "refreshed-token");
+
+    expect(read).not.toHaveBeenCalled();
+    expect(device.drafts()).toHaveLength(1);
+  });
+
+  it("Given Dani's draft can't be removed when Mike signs in, when his session refreshes, then the wipe runs again and it is gone", async () => {
+    const device = phone();
+    const app = await device.start(DANI);
+    await app.store(DANI).save(typed());
+    const remove = device.removeItem;
+    device.removeItem = async () => {
+      throw new Error("keychain locked");
+    };
+
+    await app.signIn(MIKE);
+    const afterSignIn = device.drafts().length;
+    device.removeItem = remove;
+    await app.signIn(MIKE, "refreshed-token");
+
+    expect(afterSignIn).toBe(1);
+    expect(device.drafts()).toEqual([]);
+  });
 
   it("Given New job is open with a draft, when Dani signs out and the closing form saves, then nothing is written", async () => {
     const device = phone();

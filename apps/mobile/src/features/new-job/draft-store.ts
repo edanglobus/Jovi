@@ -73,7 +73,10 @@ const nameDraft = (storage: DraftStorage, key: string) =>
 /** The saved draft, or null when it is missing, broken or too old. */
 function goodDraft(text: string | null, now: number): NewJobDraft | null {
   const saved = parsed(savedSchema, text);
-  return saved && now - saved.savedAt <= DRAFT_MAX_AGE_MS ? saved.draft : null;
+  if (saved === null) return null;
+  // A time ahead of now means the clock was turned back: its age is unknown, so it is too old.
+  const age = now - saved.savedAt;
+  return age >= 0 && age <= DRAFT_MAX_AGE_MS ? saved.draft : null;
 }
 
 /** Removes the drafts that `goes` picks. Tries them all, then throws the first failure. */
@@ -128,8 +131,20 @@ export function followDrafts(
   void run(
     wipeDrafts(storage, async (key) => goodDraft(await storage.getItem(key), deps.now()) === null),
   );
+  // Not `onPersonLeaves`: Mike must also be seen when Dani's session ended before he signed in.
+  let wipedFor: string | null = null;
   const onSession = () => {
-    if (personNow() !== null) void run(wipeOthers());
+    const person = personNow();
+    // A refreshed session of the same person has nothing to wipe.
+    if (person === wipedFor) return;
+    wipedFor = person;
+    if (person === null) return;
+    const wipe = wipeOthers().catch((error: unknown) => {
+      // Still owed: the next session change tries again.
+      wipedFor = null;
+      throw error;
+    });
+    void run(wipe);
   };
   deps.session.subscribe(onSession);
   onSession();

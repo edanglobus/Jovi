@@ -12,6 +12,7 @@ timers). Dani and Mike are two people on one phone.
 - [x] Given the share fails, when it ends, then the file is removed at once and the screen still gets the error
 - [x] Given a write or download fails, when it ends, then no part of the file stays and the screen still gets the error
 - [x] Given each place that exports (History, a settle-up, an export ready notice, Download my data), when it shares, then its file is in the exports folder of the person signed in
+- [x] Given a file name that could point to another folder (a slash, a backslash, only dots or empty), when it is written or downloaded, then the file stays in its own folder with a safe name
 
 ## Exported files, left behind
 
@@ -35,6 +36,9 @@ timers). Dani and Mike are two people on one phone.
 - [x] Given Dani's session ended by itself, when she logs in again within 24 hours, then her draft comes back
 - [x] Given Dani's session ended by itself, when Mike signs in, or is signed in at app start, then her draft is gone and his stays
 - [x] Given a draft older than 24 hours, when the app starts, signed in or not, then it is gone without New job being opened
+- [x] Given a draft whose saved time is later than now (clock turned back), when the app starts or New job opens, then it is gone
+- [x] Given a refreshed session of the same person, when it arrives, then the phone's storage is not read
+- [x] Given Dani's draft can't be removed when Mike signs in, when his session refreshes, then the wipe runs again and it is gone
 - [x] Given New job is open with a draft, when Dani signs out and the closing form saves, then nothing is written
 - [x] Given a save is on its way, when Dani signs out, then the draft is gone after both end
 - [x] Given a draft can't be removed, when Dani signs out, then the sign out still ends and the next wipe removes it

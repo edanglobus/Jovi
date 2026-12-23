@@ -303,6 +303,35 @@ describe("Exported files leave the phone (B489)", () => {
     );
   });
 
+  describe("file name", () => {
+    // A tech's name is part of a file name, and a person types that.
+    it.each([
+      ["Jovi A/B Keys.xlsx", "Jovi A-B Keys.xlsx"],
+      ["Jovi A\\B Keys.xlsx", "Jovi A-B Keys.xlsx"],
+      ["../../../photo.jpg", "..-..-..-photo.jpg"],
+      ["..", "export"],
+      [".", "export"],
+      ["", "export"],
+    ])(
+      'Given a file name that could point to another folder ("%s"), when it is written or downloaded, then the file stays in its own folder with a safe name',
+      async (name, safe) => {
+        const device = (await startApp(DANI)).deviceNow();
+
+        const uris = [
+          await device.writeFile(name, "UEsDBA=="),
+          await device.downloadFile(LINK, name),
+        ];
+
+        expect(exportsOnDisk()).toEqual(uris);
+        for (const uri of uris) {
+          const [person, one, file, ...rest] = uri.replace(`${EXPORTS}/`, "").split("/");
+          expect([person, file, rest]).toEqual([DANI, safe, []]);
+          expect(one).toBeTruthy();
+        }
+      },
+    );
+  });
+
   describe("left behind", () => {
     it.each([
       ["Dani", DANI],
