@@ -6,6 +6,7 @@ import { useBusinesses } from "../../auth";
 import { useOnline, useVisible, viewAllBusiness } from "../../ui";
 import { readCalendar } from "../api";
 import {
+  CALENDAR,
   type CalendarPageState,
   type CalendarView,
   calendarRequest,
@@ -19,8 +20,9 @@ export function useCalendar(view: CalendarView, day: string) {
   const online = useOnline();
 
   const query = useQuery({
-    // Keyed by what is asked, so a day change inside the shown week asks nothing new.
-    queryKey: ["calendar", businessId, calendarRequest(view, day)],
+    // Keyed by what is asked, so a day change inside the shown week asks nothing new. Under "jobs":
+    // every action on a job reads it again.
+    queryKey: ["jobs", CALENDAR, businessId, calendarRequest(view, day)],
     queryFn: () => readCalendar(businessId as string, view, day),
     enabled: businessId !== null,
     refetchInterval: (current) => refreshEvery({ visible, errorCode: codeOf(current.state.error) }),
@@ -42,5 +44,5 @@ export function useCalendar(view: CalendarView, day: string) {
   const retry = () => {
     void query.refetch();
   };
-  return { calendar: query.data, state, retry };
+  return { businessId, calendar: query.data, state, retry };
 }

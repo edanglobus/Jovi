@@ -1,11 +1,19 @@
 // New job from a calendar slot: the tech kept in the draft, Create job then assignJob, and the
 // overlap dialog on 409 tech_busy (F11). The API decides; this only sends and sorts the answers.
 // Spec: agent-os/specs/2026-12-15-0110-calendar-slot-new-job
-import { type ApiResult, assignJob, createJob, type JobType } from "@jovi/shared";
+import {
+  type ApiResult,
+  assignJob,
+  createJob,
+  type JobType,
+  type RandomBytes,
+  uuidv7,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { lengthText, overlapDialog } from "../job-time";
-import { type NewJobDraft, toCreateBody, withStreet } from "./form";
+import { lookupPhone, type NewJobDraft, toCreateBody, withStreet } from "./form";
 import { outcomeOf, type SendOutcome } from "./send";
+import { withTech, withWho } from "./who";
 
 // Moved to job-time (B273, Edit job uses them too); kept here for New job's callers.
 export { lengthText, overlapDialog };
@@ -18,12 +26,19 @@ export interface SlotParams {
   techName?: string | undefined;
 }
 
+/** No tech; One tech goes back to All free techs. */
+const withoutTech = (draft: NewJobDraft): NewJobDraft => ({
+  ...draft,
+  assignTo: null,
+  who: draft.who === "assign" ? "all" : draft.who,
+});
+
 /** The slot's time and tech replace the draft's; everything else typed stays. */
 export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft {
   const timed: NewJobDraft = { ...draft, when: "scheduled", scheduledAt: slot.scheduledAt };
   return slot.techId && slot.techName
-    ? { ...timed, assignTo: { id: slot.techId, name: slot.techName }, who: "assign" }
-    : clearTech(timed);
+    ? withTech(timed, { id: slot.techId, name: slot.techName })
+    : withoutTech(timed);
 }
 
 /** New job's route params from a customer card (B84). */
@@ -44,19 +59,42 @@ export function customerFromParams(
   return { businessId, phone, name, address };
 }
 
-/** The customer's phone, name and street replace the draft's; the apt note belonged to the old address. */
-export const draftFromCustomer = (draft: NewJobDraft, customer: CustomerParams): NewJobDraft => ({
-  ...withStreet(draft, customer.address ?? ""),
-  phone: customer.phone,
-  customerName: customer.name ?? "",
-  aptNote: "",
-});
+/**
+ * The customer's phone, name and street replace the draft's. What was typed for another customer goes,
+ * since a gate code must never reach the wrong job, and it is another job: a new id. The same number:
+ * the draft stays as it is.
+ */
+export function draftFromCustomer(
+  draft: NewJobDraft,
+  customer: CustomerParams,
+  /** expo-crypto's on the phone, which has no global crypto. */
+  randomBytes?: RandomBytes,
+): NewJobDraft {
+  const typed = lookupPhone(draft.phone);
+  if (typed !== null && typed === lookupPhone(customer.phone)) return draft;
+  // A job already sent may be made, so its id is never used for this one.
+  const isAnotherJob = draft.phone.trim() !== "" || draft.sentFor !== null;
+  return {
+    ...withStreet(draft, customer.address ?? ""),
+    id: isAnotherJob ? uuidv7(randomBytes ? { randomBytes } : {}) : draft.id,
+    phone: customer.phone,
+    customerName: customer.name ?? "",
+    aptNote: "",
+    customerEmail: "",
+    notes: "",
+    price: "",
+    customFields: {},
+    leadSource: null,
+    urgent: false,
+    sentFor: null,
+  };
+}
 
 /**
  * The draft New job starts from: the saved one (or a new one), then the customer's phone, name
- * and address, then the slot's time and tech.
- * A tech kept from an earlier slot stays (shown with its X, spec "Hand-off"), but only while the
- * person may still assign here: without `job.assign` it is dropped, so no assign is sent.
+ * and address, then the slot's time and tech. A slot of the caller opens as Me.
+ * A tech kept from an earlier slot stays, but only while the person may still assign here: without
+ * `job.assign` the tech and the choice are dropped, so nothing but the job is sent.
  */
 export function draftOnOpen(
   draft: NewJobDraft,
@@ -65,27 +103,22 @@ export function draftOnOpen(
     customer?: CustomerParams | undefined;
     canAssign: boolean;
     canAccept?: boolean;
+    /** The person who opens it. */
+    selfId?: string;
+    randomBytes?: RandomBytes;
   },
 ): NewJobDraft {
-  const filled = open.customer ? draftFromCustomer(draft, open.customer) : draft;
-  const start = open.slot ? draftFromSlot(filled, open.slot) : filled;
-  const kept = open.canAssign || !start.assignTo ? start : clearTech(start);
-  // I'll take it kept from when the person could still take jobs here.
-  return open.canAccept === false && kept.who === "self" ? { ...kept, who: "all" } : kept;
+  const { slot, customer, canAssign, canAccept, selfId, randomBytes } = open;
+  const filled = customer ? draftFromCustomer(draft, customer, randomBytes) : draft;
+  const start = slot ? draftFromSlot(filled, slot) : filled;
+  if (!canAssign) return withWho(withoutTech(start), "all");
+  const kept =
+    start.assignTo && start.assignTo.id === selfId
+      ? { ...start, assignTo: null, who: start.who === "assign" ? ("self" as const) : start.who }
+      : start;
+  // Me, kept from when the person could still take jobs here.
+  return canAccept === false && kept.who === "self" ? withWho(kept, "all") : kept;
 }
-
-/** The kept tech of the Assign directly row; null: the row is not shown. */
-export const whoGetsIt = (
-  draft: NewJobDraft,
-): { option: "assign_directly"; name: string } | null =>
-  draft.assignTo ? { option: "assign_directly", name: draft.assignTo.name } : null;
-
-/** The X on Assign directly: the tech goes and, if it was chosen, Send to all is. */
-export const clearTech = (draft: NewJobDraft): NewJobDraft => ({
-  ...draft,
-  assignTo: null,
-  who: draft.who === "assign" ? "all" : draft.who,
-});
 
 export type AssignOutcome =
   | SendOutcome

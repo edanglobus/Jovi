@@ -2,4 +2,4 @@
 
 // Today opens the Assign drawer for one job (B346).
 export { AssignJob } from "./components/AssignJob";
-export { CalendarPage, CalendarPanel } from "./pages/calendar-page";
+export { CalendarPage } from "./pages/calendar-page";

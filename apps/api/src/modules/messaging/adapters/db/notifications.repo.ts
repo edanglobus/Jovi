@@ -46,6 +46,18 @@ export const sentRow = notificationFields.extend({ push: z.boolean() }).transfor
 
 const notificationRow = notificationFields.transform(toNotification);
 
+/**
+ * A row of a kind a newer version wrote, seen by an API that was rolled back (B527). Only its place
+ * in the list is read.
+ */
+const unknownKindRow = z
+  .object({
+    id: z.uuid(),
+    category: z.string().refine((c) => !notificationCategorySchema.safeParse(c).success),
+    created_at: z.string(),
+  })
+  .transform((n): ListedRow => ({ id: n.id, at: n.created_at, notification: null }));
+
 /** A page row: the saved row plus the words the center shows (20261214235500, 20261218160218). */
 const listedRow = notificationFields
   .extend({
@@ -66,6 +78,7 @@ const listedRow = notificationFields
   })
   .transform(
     (n): ListedRow => ({
+      id: n.id,
       at: n.created_at,
       notification: {
         ...toNotification(n),
@@ -101,19 +114,25 @@ const notifyAnswer = z
   );
 
 const pageAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("ok"), notifications: z.array(listedRow) }),
+  z.object({
+    outcome: z.literal("ok"),
+    notifications: z.array(z.union([unknownKindRow, listedRow])),
+  }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
 const readAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("ok"), notification: notificationRow }),
+  z.object({
+    outcome: z.literal("ok"),
+    notification: z.union([unknownKindRow.transform(() => null), notificationRow]),
+  }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
 const settingsAnswer = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("ok"),
-    settings: z.array(z.object({ category: notificationCategorySchema, enabled: z.boolean() })),
+    settings: z.array(z.object({ category: z.string(), enabled: z.boolean() })),
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);

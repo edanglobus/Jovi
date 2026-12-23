@@ -19,6 +19,8 @@ export type InputProps = Omit<
   icon?: IconName;
   /** A short line under the field; an error takes its place. */
   hint?: string;
+  /** Across from the line under the field, e.g. a "Change name" link. */
+  hintEnd?: ReactNode;
   /** Across from the label, e.g. a "Forgot password?" link. It goes under the label when large text leaves no room. */
   labelEnd?: ReactNode;
   /** Inside the field at the end, e.g. Show. */
@@ -47,6 +49,7 @@ export function Input({
   hideLabel,
   icon,
   hint,
+  hintEnd,
   labelEnd,
   end,
   error,
@@ -106,7 +109,14 @@ export function Input({
         />
         {end !== undefined ? <View className="self-center pe-4">{end}</View> : null}
       </View>
-      <InputLine hint={hint} error={error} />
+      {hintEnd ? (
+        <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <InputLine hint={hint} error={error} />
+          {hintEnd}
+        </View>
+      ) : (
+        <InputLine hint={hint} error={error} />
+      )}
     </View>
   );
 }

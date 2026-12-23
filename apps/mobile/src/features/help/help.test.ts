@@ -173,7 +173,7 @@ describe("Common questions (B328)", () => {
     expect(invite?.answer).not.toContain("only for that number");
   });
 
-  it(`Given every question and answer, then none names a trade or an estimate, and none says "${PRODUCT_NAME}"`, () => {
+  it(`Given every question and answer, then none names a trade or an estimate (the phone can't send one yet), and none says "${PRODUCT_NAME}"`, () => {
     const phone = setUp();
 
     const texts = phone.help.view().questions.flatMap((one) => [one.question, one.answer]);

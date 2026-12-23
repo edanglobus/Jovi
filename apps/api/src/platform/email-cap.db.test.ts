@@ -363,6 +363,67 @@ describe("a receipt over the daily cap", () => {
   });
 });
 
+// B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (Limits)
+describe("an estimate over the daily cap", () => {
+  /** Olive sends a $370 estimate for a new job of Maria's. */
+  async function sendEstimate(s: Shop) {
+    const jobId = await acceptedJob(s);
+    await db.admin`update platform.outbox set state = 'delivered' where state = 'waiting'`;
+    const made = await s.world.ok(s.owner, "POST", `/v1/jobs/${jobId}/estimates`, {
+      businessId: s.businessId,
+      lines: [{ text: "Rekey", quantity: 1, unitCents: 37000 }],
+    });
+    const { estimate } = (await made.json()) as { estimate: { id: string } };
+    await s.world.ok(s.owner, "POST", `/v1/estimates/${estimate.id}/send`, {
+      businessId: s.businessId,
+    });
+    await s.world.app.outbox.deliverDue();
+    return estimate.id;
+  }
+  const estimateMails = (world: World) => world.mails("Your estimate from").length;
+
+  it("Given 30 counted emails today over all businesses, when an estimate is sent, then its email goes out; at 40 it waits until one minute past UTC midnight and then goes out once, if still open", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await fillDay(s, 30);
+    await sendEstimate(s);
+    const atThirty = estimateMails(world);
+    await fillDay(s, 40);
+
+    await sendEstimate(s);
+    const atForty = estimateMails(world);
+    const waiting = await eventOf(s, "EstimateSent");
+    await comes(midnight(1));
+    await world.app.outbox.deliverDue();
+    await world.app.outbox.deliverDue();
+
+    expect([atThirty, atForty, estimateMails(world)]).toEqual([1, 1, 2]);
+    expect(waiting).toEqual(waitsUntil(midnight(1)));
+    expect((await eventOf(s, "EstimateSent"))?.state).toBe("delivered");
+  });
+
+  it("Given that waiting estimate, when it is declined by hand before midnight, then nothing is sent", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await fillDay(s);
+    const estimateId = await sendEstimate(s);
+    const waiting = await eventOf(s, "EstimateSent");
+    await world.ok(s.owner, "POST", `/v1/estimates/${estimateId}/decide`, {
+      businessId: s.businessId,
+      decision: "declined",
+      how: "phone",
+      totalCents: 37000,
+    });
+
+    await comes(midnight(1));
+    await world.app.outbox.deliverDue();
+
+    expect(waiting).toEqual(waitsUntil(midnight(1)));
+    expect(estimateMails(world)).toBe(0);
+    expect((await eventOf(s, "EstimateSent"))?.state).toBe("delivered");
+  });
+});
+
 describe("a review request over the daily cap", () => {
   const item = async (s: Shop) => {
     const rows = await db.admin<{ state: string; tries: number; run_at: Date }[]>`

@@ -27,7 +27,9 @@ describe("calendar api", () => {
     await readCalendar(A, "day", "2026-12-11");
 
     expect(calls[0]?.route).toBe(getCalendar);
-    expect(calls[0]?.input).toEqual({ query: { businessId: A, from: "2026-12-11", days: 1 } });
+    expect(calls[0]?.input).toEqual({
+      query: { businessId: A, from: "2026-12-11", days: 1, includeCanceled: "true" },
+    });
   });
 
   it("Given a person with `job.view_all` in two businesses, when the Week view opens, then it asks the calendar of the first business by id from Monday with `days` 7", async () => {
@@ -38,7 +40,9 @@ describe("calendar api", () => {
     await readCalendar(A, "week", "2025-12-11");
 
     expect(calls[0]?.route).toBe(getCalendar);
-    expect(calls[0]?.input).toEqual({ query: { businessId: A, from: "2025-12-08", days: 7 } });
+    expect(calls[0]?.input).toEqual({
+      query: { businessId: A, from: "2025-12-08", days: 7, includeCanceled: "true" },
+    });
   });
 
   it("Given the shown business is A, when the drawer asks free techs, then the call carries business A's id and the job id", async () => {

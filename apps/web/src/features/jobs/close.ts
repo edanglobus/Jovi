@@ -19,10 +19,17 @@ import type { DrawerLine } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { correctionCents, isNetworkFailure } from "../ui";
 
-/** The one place that says from which status a job closes; the API takes only `arrived`. `canClose`
- * is for display: the API checks each call. */
-export const closeShown = (status: JobStatus, canClose: boolean): boolean =>
-  canClose && status === "arrived";
+/** For display only, the API checks each call: `job.close` and `job.view_all`. */
+export interface CloseRights {
+  canClose: boolean;
+  canSeeAll: boolean;
+}
+
+/** The one place that says from which status a job closes: before Arrived only for who sees all
+ * jobs (B521), as `jobs.can_close_done` says in the database. */
+export const closeShown = (status: JobStatus, { canClose, canSeeAll }: CloseRights): boolean =>
+  canClose &&
+  (status === "arrived" || (canSeeAll && (status === "accepted" || status === "on_the_way")));
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
@@ -65,6 +72,21 @@ export const withQuote = (draft: CloseDraft, quotedPriceCents: number | null): C
   if (draft.amountTyped) return draft;
   const amount = quotedPriceCents === null ? "" : (quotedPriceCents / 100).toFixed(2);
   return { ...draft, amount };
+};
+
+/** The form opened again for another tech: what the last one had or paid is not the new one's. */
+export const forAnotherTech = (draft: CloseDraft): CloseDraft => {
+  const { other, paymentMethod, paidTo, paidToByHand } =
+    draft.paidTo === "tech" ? START_CLOSE : draft;
+  return {
+    ...draft,
+    other,
+    paymentMethod,
+    paidTo,
+    paidToByHand,
+    parts: draft.parts.filter((part) => part.paidBy === "business"),
+    part: draft.part?.paidBy === "business" ? draft.part : null,
+  };
 };
 
 type How = "cash" | "card" | "zelle" | "other";

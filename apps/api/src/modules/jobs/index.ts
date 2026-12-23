@@ -80,7 +80,7 @@ export function createJobsModule(deps: {
   maps: MapsProvider;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
   logger: Pick<Logger, "warn" | "error">;
-  /** The address lookup limit, shared by every API instance (B178). */
+  /** The address lookup (B178) and estimate email (B517) limits, shared by every API instance. */
   rateLimits: RateLimits;
 }) {
   const addresses = createAddressFinder(deps.maps);
@@ -97,7 +97,7 @@ export function createJobsModule(deps: {
   });
   const ownJobs = createOwnJobsRepo(deps.db);
   const jobTypes = createJobTypesRepo(deps.db);
-  const estimates = createEstimatesRepo(deps.db);
+  const estimates = createEstimatesRepo(deps.db, deps.rateLimits);
   return {
     jobTypes,
     addJobType: addJobType({ jobTypes }),

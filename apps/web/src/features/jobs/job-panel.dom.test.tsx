@@ -299,7 +299,7 @@ describe("the job beside the list", () => {
     expect(broken.footer).toEqual([]);
     expect(panelText()).not.toContain("The details didn't load");
     expect(words(section("Details"))).toContain("410 Lake Ave");
-    expect(footerButtons()).toEqual(["Cancel job", "Edit job"]);
+    expect(footerButtons()).toEqual(["Cancel job", "Edit job", "Close the job"]);
   });
 });
 
@@ -331,15 +331,14 @@ describe("the footer by status", () => {
     expect(techRow("Mike")).not.toMatch(/offer/i);
   });
 
-  it("Given `accepted` or `on_the_way`, then there is Edit job and Cancel job and no main button; `arrived` with `job.close` has Close the job", async () => {
+  it("Given `accepted` or `on_the_way`, or `arrived` with `job.close` and `job.view_all`, then there is Cancel job, Edit job and Close the job", async () => {
     const seen = [];
     for (const status of ["accepted", "on_the_way", "arrived"] as const) {
       await openJob(job({ status }));
       seen.push(footerButtons());
     }
 
-    const open = ["Cancel job", "Edit job"];
-    expect(seen).toEqual([open, open, [...open, "Close the job"]]);
+    expect(seen).toEqual(Array(3).fill(["Cancel job", "Edit job", "Close the job"]));
     expect(section("Who can take it")).toBeUndefined();
   });
 
@@ -556,10 +555,10 @@ describe("the job's panel: permissions", () => {
     }
 
     expect(seen).toEqual([
-      { footer: ["Cancel job", "Edit job"], share: true },
-      { footer: ["Cancel job"], share: true },
-      { footer: ["Edit job"], share: true },
-      { footer: ["Cancel job", "Edit job"], share: false },
+      { footer: ["Cancel job", "Edit job", "Close the job"], share: true },
+      { footer: ["Cancel job", "Close the job"], share: true },
+      { footer: ["Edit job", "Close the job"], share: true },
+      { footer: ["Cancel job", "Edit job", "Close the job"], share: false },
     ]);
   });
 

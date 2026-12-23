@@ -1,9 +1,10 @@
 // Who gets it: the board's techs while the drawer is open, and what the pick sends.
+import { techsOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useVisible } from "../../ui";
 import { techsQuery } from "../api";
 import type { NewJobDraft } from "../form";
-import { mainLabel, techsOf, type WhoCan, whoOf, whoOptions } from "../who";
+import { mainLabel, type WhoCan, whoOf, whoOptions } from "../who";
 
 export function useWho({
   businessId,

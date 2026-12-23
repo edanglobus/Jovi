@@ -143,7 +143,7 @@ function HeaderActions({
         </Button>
         {actions.includes("send") ? (
           <Button disabled={!canSend} onClick={editor.onAskSend}>
-            {t("estimates.markSent")}
+            {t("estimates.send")}
           </Button>
         ) : null}
       </>

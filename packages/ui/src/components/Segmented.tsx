@@ -11,13 +11,14 @@ export type SegmentedOption<T extends string> = { value: T; label: string };
 export type SegmentedProps<T extends string> = Omit<NativeProps<ViewProps>, "children"> & {
   /** Names the group for screen readers, e.g. "When". */
   label: string;
+  /** In a form: the label shows over it, as an Input's. */
+  field?: boolean;
   options: readonly SegmentedOption<T>[];
-  value?: T;
+  /** `null`: none is picked. */
+  value?: T | null;
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
-  /** In a form: the label shows above it. */
-  field?: boolean;
 };
 
 /** Above this text size three words no longer fit side by side in equal parts. */
@@ -25,16 +26,16 @@ const EQUAL_PARTS_UP_TO = 1.1;
 
 export function Segmented<T extends string>({
   label,
+  field = false,
   options,
   value,
   defaultValue,
   onValueChange,
   disabled = false,
-  field = false,
   ...props
 }: SegmentedProps<T>) {
   const [own, setOwn] = useState(defaultValue);
-  const picked = value ?? own;
+  const picked = value === undefined ? own : value;
   // In a form each part takes the room of its word, and the last ones go to a new line.
   const wraps = useWindowDimensions().fontScale > EQUAL_PARTS_UP_TO && field;
   const pick = (next: T) => {

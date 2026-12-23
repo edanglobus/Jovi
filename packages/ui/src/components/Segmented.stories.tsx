@@ -1,4 +1,4 @@
-// Phone Segmented: free and disabled (design/v4/ux-review/phone-new-job.png).
+// Phone Segmented: free, disabled and none picked (design/v4/ux-review/phone-new-job.png).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { space } from "../tokens";
@@ -25,6 +25,17 @@ const SEND_BY = [
   { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "Email" },
 ] as const;
+
+const WHO = [
+  { value: "all", label: "All free techs" },
+  { value: "assign", label: "One tech" },
+  { value: "self", label: "Me" },
+] as const;
+
+/** The pick is somewhere else ("Decide later"). */
+export const NonePicked: StoryObj = {
+  render: () => <Segmented label="Who gets it" options={WHO} value={null} field />,
+};
 
 export const States: StoryObj = {
   render: () => (

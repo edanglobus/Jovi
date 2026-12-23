@@ -26,19 +26,19 @@ from `@jovi/shared`.
 The web's names, variants and sizes, React Native's events. Native props pass through, `style` for
 layout only, no `className` (`src/native-props.ts`).
 
-| Name          | Props                                                                                                                                           |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                              |
-| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                   |
-| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                        |
-| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                         |
-| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                |
-| `Segmented`   | `label`, `options`, `value?`, `defaultValue?`, `onValueChange?`, `disabled?`, `field?` (label shown; large text wraps); plays the `tick` haptic |
-| `Card`        | `View` props; radius 24, padding 20                                                                                                             |
-| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                      |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                      |
-| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                 |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`, `disabled?`                           |
+| Name          | Props                                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                                                  |
+| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                                                       |
+| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                                                |
+| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                                                             |
+| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                    |
+| `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic |
+| `Card`        | `View` props; radius 24, padding 20                                                                                                                                                 |
+| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                                                          |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                          |
+| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                     |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check)                             |
 
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
@@ -62,9 +62,13 @@ The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 | `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset` |
 | `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`               |
 
-`SheetPage` (B377, `phone-assign-tech.png`): `title`, `subtitle?`, `lead?` (a sentence), `action?` `{label, onPress, disabled?}`
-(across from the title), `children`, `note?`, `bottomInset`. The inside of a
-route that opens as a sheet; it scrolls by itself.
+`SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
+(blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
+scrolls and over the keyboard, B379), `bottomInset`. The inside of a route that opens as a sheet; it scrolls by itself.
+
+A form (B379, `phone-new-job.png`): `ChoiceChips` `label`, `choices`, `picked`, `onPick`, `error?`, `disabled?`, `more?`
+`{label, onMore}` (a last chip that brings the rest); `MoreRow` `open`, `onOpenChange`, `label`, `title`, `hideLabel`,
+`children` (the web's `DrawerMore`: a part under a link).
 
 Invites (B480, `design/v4/invite-tech/phone-*.png`): `NoteBox` (`title`, `children`: words to look at before a press) and
 `ShareChoices` (`label?`, `follow`, `custom`, `onPick`, `onStep`: two radio cards, − and + beside the radio, never in it:
@@ -260,6 +264,12 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   - `PeriodPicker` `label`, `value`, `items`, `back`, `forward`: a `Menu` between two arrows
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
     techs' pay striped, parts gray. Only charts use them; a meaning is never by color alone
+- Calendar (B504): `CalendarDay` `label`, `fromHour`, `hours`, `now?`, `columns` `{id, name, line, isPerson, blocks, preview?}[]`;
+  a block is `{id, startMinute, minutes, title, line, status, look, late?, note?, button?, move?, onOpen, lane}`. Each line of a
+  block has a fixed height (`PART` in `CalendarBlock.tsx`): change it with the classes. `calendarBlockMinutes(block)` is how long it looks,
+  for the lanes; up to 60 minutes (`isShortCalendarBlock`) the status is beside the title. `CalendarWeek` `label`, `days`, `rows`: a table of cards.
+  The title is the block's button and covers it; other buttons sit over it
+  - `DateStepper` `title`, `back`, `forward` (`PeriodStep`); `DotLegend` `items` `{words, tone, hollow?}[]`
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
   the sidebar over the page on a phone. `PageHeader` puts its actions under the title below 600 px
 - `Sidebar` is `h-screen max-h-full`: in a story give the parent a height, else it is cut off

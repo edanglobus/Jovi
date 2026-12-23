@@ -6,6 +6,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # First, so it wins over dev-tools: the phone's auth-js must match the web's supabase-js (B530).
+      supabase:
+        patterns: ["@supabase/*"]
       dev-tools:
         dependency-type: development
       expo:

@@ -4,12 +4,10 @@ import type { ApiResult, Calendar, CalendarJob, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   assignFailedNote,
-  clearTech,
   createAssignFlow,
   draftFromSlot,
   draftOnOpen,
   overlapDialog,
-  whoGetsIt,
 } from "./assign";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import { draftLength, emptyDraft, type NewJobDraft } from "./form";
@@ -125,12 +123,12 @@ function memoryStorage(): DraftStorage {
 }
 
 describe("New job from a slot", () => {
-  it('Given New job opened from Mike\'s slot, when it shows, then When is "Pick date & time" at that time and Who gets it shows "Assign directly" selected with Mike\'s name', () => {
+  it('Given New job opened from Mike\'s slot, when it shows, then When is "Pick a day" at that time and Who gets it shows "One tech" selected with Mike\'s name', () => {
     const draft = draftFromSlot(emptyDraft(JOB), slotParams);
 
     expect(draft.when).toBe("scheduled");
     expect(draft.scheduledAt).toBe(FIVE_PM);
-    expect(whoGetsIt(draft)).toEqual({ option: "assign_directly", name: "Mike" });
+    expect(draft).toMatchObject({ who: "assign", assignTo: { id: MIKE, name: "Mike" } });
   });
 
   it("Given a saved draft with a phone and address, when New job opens from a slot, then the draft's When and tech are replaced by the slot's and the phone and address stay", () => {
@@ -164,17 +162,16 @@ describe("New job from a slot", () => {
 
     expect(loaded?.phone).toBe("5551234567");
     expect(loaded?.assignTo).toBeNull();
-    expect(loaded && whoGetsIt(loaded)).toBeNull();
+    expect(loaded?.who).toBe("all");
   });
 
-  it("Given the tech is cleared with X, when the owner taps Create job, then only Create job is sent (no assign)", async () => {
+  it("Given no tech in the draft, when the owner taps Create job, then only Create job is sent (no assign)", async () => {
     const api = fakeCall({ createJob: [created] });
     const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
-    const draft = clearTech(mikesJob);
+    const draft: NewJobDraft = { ...mikesJob, assignTo: null };
 
     const outcome = await flow.create(draft, { jobType: outletRepair });
 
-    expect(draft.assignTo).toBeNull();
     expect(api.routes()).toEqual(["createJob"]);
     expect(outcome).toEqual({ kind: "created" });
   });
@@ -335,13 +332,13 @@ describe("Permissions on New job", () => {
     });
 
     expect(draft.assignTo).toBeNull();
-    expect(whoGetsIt(draft)).toBeNull();
+    expect(draft.who).toBe("all");
   });
 
-  it("Given a saved draft with Mike, when New job opens without a slot and the person still has `job.assign`, then Mike stays (shown with his X)", () => {
-    const draft = draftOnOpen(mikesJob, { canAssign: true });
+  it("Given a saved draft with Mike, when New job opens without a slot and the person still has `job.assign`, then Mike stays picked under One tech", () => {
+    const draft = draftOnOpen({ ...mikesJob, who: "assign" }, { canAssign: true });
 
-    expect(whoGetsIt(draft)).toEqual({ option: "assign_directly", name: "Mike" });
+    expect(draft).toMatchObject({ who: "assign", assignTo: { id: MIKE, name: "Mike" } });
   });
 
   it("Given a saved draft with Mike, when New job opens after the person lost `job.assign` there, then the tech is dropped and only Create job is sent", async () => {

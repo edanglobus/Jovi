@@ -73,6 +73,43 @@ describe("visibleSettings", () => {
   });
 });
 
+// B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (Notices)
+describe("estimate answers (B333)", () => {
+  const EVERYONE = ["estimate_approved", "estimate_declined"] as const;
+  const withEstimates = (): NotificationSetting[] => [
+    ...all(),
+    ...EVERYONE.map((category) => ({
+      category,
+      audience: "everyone" as const,
+      enabled: true,
+      locked: false,
+    })),
+  ];
+
+  it("Given the settings of an owner and of a tech, when they are read, then both kinds are there with audience `everyone`, and each shows once on the phone", () => {
+    const shownTo = (...can: BusinessActions[string]) =>
+      cats(visibleSettings(withEstimates(), { [A]: can }, A));
+
+    const shown = {
+      tech: shownTo("job.accept"),
+      owner: shownTo("job.view_all"),
+      both: shownTo("job.accept", "job.view_all"),
+    };
+
+    expect(shown).toEqual({
+      tech: [...TECH, ...EVERYONE],
+      owner: [...OWNER, ...EVERYONE],
+      both: [...TECH, ...OWNER, ...EVERYONE],
+    });
+  });
+
+  it("Given both kinds, when their switches show, then they read Estimate approved and Estimate declined", () => {
+    const rows = settingRows(withEstimates().filter((s) => s.audience === "everyone"));
+
+    expect(rows.map((row) => row.title)).toEqual(["Estimate approved", "Estimate declined"]);
+  });
+});
+
 describe("settingRows", () => {
   it('Given job_offer, when settings show, then its switch is on, can\'t be changed and says "Always on"', () => {
     const [offer] = settingRows(all().filter((s) => s.category === "job_offer"));

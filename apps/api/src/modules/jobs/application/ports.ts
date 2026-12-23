@@ -642,7 +642,8 @@ export type SendEstimateRefusal =
   | "estimate_approved"
   | "no_lines"
   | "estimate_changed"
-  | "no_customer_email";
+  | "no_customer_email"
+  | "no_business_address";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
 export type DecideByHandRefusal =
@@ -686,6 +687,8 @@ export interface EstimatesRepo {
     userId: string,
     request: SeenEstimate & { changes: EstimateChanges },
   ): Promise<EstimateOutcome<EditEstimateRefusal>>;
+  /** Emails the customer, so it throws 429 over the limits of platform/document-email-limits.ts:
+   * nothing is sent then. A repeat of a key counts nothing. */
   send(
     userId: string,
     request: SeenEstimate & OnceRequest,

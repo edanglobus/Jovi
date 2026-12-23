@@ -127,4 +127,24 @@ describe("@jovi/ui ListRow", () => {
     expect(read).not.toMatch(/\bDR\b/);
     view.done();
   });
+
+  // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), One tech.
+  it("Given `picked`, then the row is a radio that says its name and line, with no chevron, and calls onPress", () => {
+    const pick = vi.fn();
+    const view = mount(
+      <>
+        <ListRow avatar="Mike Tan" title="Mike Tan" line="Free" picked onPress={pick} />
+        <ListRow avatar="Bo Lind" title="Bo Lind" picked={false} onPress={pick} />
+      </>,
+    );
+
+    const radios = view.all("radio");
+    press(radios[1] as HTMLElement);
+
+    expect(radios.map(readAloud)).toEqual(["Mike Tan, Free", "Bo Lind"]);
+    expect(radios.map((one) => one.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(view.host.querySelector(CHEVRON)).toBeNull();
+    expect(pick).toHaveBeenCalledTimes(1);
+    view.done();
+  });
 });

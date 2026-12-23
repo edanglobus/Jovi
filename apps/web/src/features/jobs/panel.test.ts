@@ -104,6 +104,7 @@ describe("panel footer", () => {
     canEdit: true,
     canCorrect: true,
     canClose: true,
+    canSeeAll: true,
     freeTechs: 2,
   };
   const none = {
@@ -112,6 +113,7 @@ describe("panel footer", () => {
     canEdit: false,
     canCorrect: false,
     canClose: false,
+    canSeeAll: false,
     freeTechs: 2,
   };
 
@@ -122,14 +124,48 @@ describe("panel footer", () => {
     expect(footer("new")).toEqual({ main: "send", others: ["cancel", "edit"] });
     expect(footer("new", { freeTechs: 0 }).main).toBeNull();
     expect(footer("offered").main).toBe("resend");
-    expect(footer("accepted").main).toBeNull();
-    expect(footer("on_the_way").main).toBeNull();
     expect(footer("arrived")).toEqual({ main: "close", others: ["cancel", "edit"] });
     expect(footer("done", { canEdit: false })).toEqual({ main: null, others: ["correct"] });
   });
 
+  // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
+  it("Given an accepted or on the way job, then Close the job is the last button but not the main one", () => {
+    for (const status of ["accepted", "on_the_way"] as const) {
+      const footer = panelFooter({ status, ...all });
+
+      expect(footer, status).toEqual({ main: null, others: ["cancel", "edit", "close"] });
+    }
+  });
+
+  it("Given an accepted or on the way job and no `job.view_all`, or no `job.close`, then there is no Close the job", () => {
+    for (const status of ["accepted", "on_the_way"] as const) {
+      for (const missing of [{ canSeeAll: false }, { canClose: false }]) {
+        const footer = panelFooter({ status, ...all, ...missing });
+
+        expect(footer, status).toEqual({ main: null, others: ["cancel", "edit"] });
+      }
+    }
+    expect(panelFooter({ status: "arrived", ...all, canSeeAll: false }).main).toBe("close");
+  });
+
+  it("Given a new or offered job, then there is no Close the job", () => {
+    for (const status of ["new", "offered"] as const) {
+      const { main, others } = panelFooter({ status, ...all });
+
+      expect([main, ...others], status).not.toContain("close");
+    }
+  });
+
   it("Given no permissions, then no status has a button", () => {
-    for (const status of ["new", "offered", "accepted", "arrived", "done", "canceled"] as const) {
+    for (const status of [
+      "new",
+      "offered",
+      "accepted",
+      "on_the_way",
+      "arrived",
+      "done",
+      "canceled",
+    ] as const) {
       expect(panelFooter({ status, ...none })).toEqual({ main: null, others: [] });
     }
   });

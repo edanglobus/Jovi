@@ -40,6 +40,12 @@
 - Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
+- Estimate email and page (B333): `messaging.estimate_email` and `messaging.estimate_page` (`jovi_api`, no caller,
+  42501 with one) read a sent version through the door `jobs.estimate_for_customer`, the one place that says if
+  it can still be decided or shown. The email goes to the saved address, also when a tech who added the job
+  typed another. `jobs.estimate_inbox` (`jovi_api`, rights of the send) is its hash for the limits (B517), same
+  care as `documents.invoice_inbox`. The API sets `jobs.emails_estimates = on` in the transaction of a send and a
+  decision; without it (an older API) no notices are written and `no_business_address` is not answered
 - A failed invoice email (B451): `documents.settle_invoice_email` (`jovi_api`, no caller, queue) sets or
   clears `email_failed_at`; only the newest email (`last_email_id`) counts. The mark alone does
   not move `updated_at`, and a tech who added the job never reads it: both would tell whether the

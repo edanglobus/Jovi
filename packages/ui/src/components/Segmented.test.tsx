@@ -89,18 +89,35 @@ describe("@jovi/ui Segmented", () => {
     view.done();
   });
 
-  // B480, spec 2026-12-23-1434-phone-team-invites.
-  it("Given a form field, then its label shows for the eye and is said once; given a `Segmented` without it, then it looks as before", () => {
-    const view = mount(<Segmented label="Send it by" options={options} value="now" />);
-    const without = view.host.textContent;
+  // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), "Building blocks".
+  it("Given `Segmented` with `value` null, then no part is checked; when one is pressed, then `onValueChange` gets it", () => {
+    const onValueChange = vi.fn();
+    const view = mount(
+      <Segmented label="When" options={options} value={null} onValueChange={onValueChange} />,
+    );
+    const checked = () => view.all("radio").map((one) => one.getAttribute("aria-checked"));
 
-    view.show(<Segmented field label="Send it by" options={options} value="now" />);
-    const label = textElement(view.host, "Send it by");
+    const before = checked();
+    press(view.all("radio")[1] as HTMLElement);
 
-    expect(without).toBe("NowLater todayPick a day");
-    expect(label.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(view.one("radiogroup").getAttribute("aria-label")).toBe("Send it by");
-    expect(view.all("radio")).toHaveLength(3);
+    expect(before).toEqual(["false", "false", "false"]);
+    expect(onValueChange.mock.calls).toEqual([["later"]]);
+    // The caller holds the pick: still none until it gives another value.
+    expect(checked()).toEqual(["false", "false", "false"]);
+    view.done();
+  });
+
+  it("Given `field`, then the label shows over it and is read once; without it, then no label shows", () => {
+    const view = mount(<Segmented field label="When" options={options} value="now" />);
+
+    const inForm = view.host.textContent;
+    const isHidden = textElement(view.host, "When").closest('[aria-hidden="true"]') !== null;
+    view.show(<Segmented label="When" options={options} value="now" />);
+
+    expect(inForm?.startsWith("When")).toBe(true);
+    expect(isHidden).toBe(true);
+    expect(view.host.textContent?.startsWith("When")).toBe(false);
+    expect(view.one("radiogroup").getAttribute("aria-label")).toBe("When");
     view.done();
   });
 });

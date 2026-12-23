@@ -1,7 +1,16 @@
-// The When row of New job (F1): "Now", or a time picked in the business time zone, never the
-// phone's. Spec: agent-os/specs/2026-12-14-2355-schedule-time
-import { addDays, businessClock, DEFAULT_LOCALE, formatDate } from "@jovi/shared";
-import { pickerDate, type WallTime } from "../job-time";
+// The When row of New job (F1, B379): Now, Later today or Pick a day, in the business time zone, never
+// the phone's. Specs: agent-os/specs/2026-12-14-2355-schedule-time, 2026-12-23-1435-phone-new-job-short
+import {
+  addDays,
+  businessClock,
+  businessTimeToUtc,
+  DEFAULT_LOCALE,
+  formatDate,
+  todayIn,
+  type When,
+} from "@jovi/shared";
+import { t } from "../../i18n";
+import { pickerDate, scheduledAtFromPick, type WallTime } from "../job-time";
 import type { NewJobDraft } from "./form";
 
 // Moved to job-time (B273, Edit job uses them too); kept here for New job's callers.
@@ -23,6 +32,55 @@ export function pickerStart(
   return minute >= MINUTES_PER_DAY
     ? { day: addDays(clock.day, 1), minute: minute - MINUTES_PER_DAY }
     : { day: clock.day, minute };
+}
+
+/** Where Later today's time picker opens: the next quarter hour, never tomorrow. */
+export function laterTodayStart(now: Date, businessTimeZone: string): WallTime {
+  const { day, minute } = businessClock(now, businessTimeZone);
+  const next = Math.ceil(minute / STEP_MINUTES) * STEP_MINUTES;
+  return { day, minute: Math.min(next, MINUTES_PER_DAY - STEP_MINUTES) };
+}
+
+/** The choices that open the phone's picker. */
+export type LaterWhen = Exclude<When, "now">;
+
+/** Where the picker of a choice opens: the time it already has, else the start of that choice. */
+export function pickerOpensAt(
+  draft: Pick<NewJobDraft, "when" | "scheduledAt">,
+  open: { when: LaterWhen; timeZone: string; now: Date },
+): WallTime {
+  const { when, timeZone, now } = open;
+  if (when === "scheduled") return pickerStart(now, timeZone, draft.scheduledAt);
+  const picked =
+    draft.when === "today" && draft.scheduledAt !== null
+      ? businessClock(new Date(draft.scheduledAt), timeZone)
+      : null;
+  return picked?.day === todayIn(now, timeZone) ? picked : laterTodayStart(now, timeZone);
+}
+
+/** The draft with a picked time; as it was when the picker was closed. */
+export function withPick(
+  draft: NewJobDraft,
+  pick: { when: LaterWhen; picked: Date | null; timeZone: string; now: Date },
+): NewJobDraft {
+  const { when, picked, timeZone, now } = pick;
+  if (picked === null) return draft;
+  // The time picker's Date may carry any day: Later today is always the business's today.
+  const scheduledAt =
+    when === "today"
+      ? businessTimeToUtc(
+          todayIn(now, timeZone),
+          picked.getHours() * 60 + picked.getMinutes(),
+          timeZone,
+        ).toISOString()
+      : scheduledAtFromPick(picked, timeZone);
+  return { ...draft, when, scheduledAt };
+}
+
+/** The line under When while there is no zone to pick a time in; Now still works. */
+export function whenNote(zone: { timeZone: string | undefined; failed: boolean }): string | null {
+  if (zone.timeZone !== undefined) return null;
+  return t(zone.failed ? "newJob.zoneFailed" : "newJob.zoneLoading");
 }
 
 /** The earliest time the picker allows: the business's now, as a picker Date. */

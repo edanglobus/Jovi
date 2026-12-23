@@ -127,18 +127,21 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
   card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
-- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Needs a tech plus a
-  column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
-  a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
-  filter are page state, not the URL. Time
-  code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
-  phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks. A block of a
-  `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
-  only with `job.assign`): techs from `/v1/jobs/{id}/free-techs` (an erased one is named in `readFreeTechs`, B466), a dashed preview in the Day
-  grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
-  `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
-  `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
-  drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
+- `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
+  and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
+  - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with
+    `includeCanceled` every 15 s while the tab is visible; `/v1/board`'s techs (free now, busy until) only for
+    today's Day; the open job's row from the Jobs table, as often (`hooks/use-calendar-job.ts`; the panel stays while another day loads)
+  - `calendar.ts`: days, columns, hours, titles, states. `blocks.ts`: what a block, card, head and the line under the
+    title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
+    `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes
+    are worked out from `calendarBlockMinutes`, not from the job's length
+  - A press on a job opens the jobs panel. Assign tech and Move (only with `job.assign`) open `AssignDrawer`
+    (B147) in its place, one panel at a time: techs from `/v1/jobs/{id}/free-techs` (an erased one is named in
+    `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens
+    the Tech busy `Dialog` (anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
+    reasons from `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
+    drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
 - `src/features/jobs/`: `/jobs`, every job of the business (B101, v4 B345, design/v4/jobs-table.png):
   views (`Segmented`), search (250 ms debounce, `q` only from 2 characters, in the POST body,
   never the URL), Filter jobs drawer (Date, Status, Technician, Payment), a chip per filter
@@ -157,11 +160,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
-  Close the job (B321, `arrived` with `job.close`; `closeShown` in `close.ts` is the one place) opens the
-  form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in `close.ts`,
-  typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`, the send
-  in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts` draws the
-  photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
+  Close the job (B321, `job.close`: on `arrived` the main button; on accepted and on the way a second one,
+  only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
+  the form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in
+  `close.ts`, typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`,
+  the send in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts`
+  draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
   An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
@@ -196,7 +200,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
   save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `use-action-keys.ts` keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
-  text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
+  text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
@@ -274,7 +278,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)
-  - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`; state in `hooks/`. `Fields.tsx`,
+  - The business can change while a send is on its way (B519): A's form is gone, so what failed goes to
+    `onLate` and the shell shows it as a banner until Close, naming the job and its business (`outcome.ts`)
+  - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`, `outcome.ts`; state in `hooks/`. `Fields.tsx`,
     `LengthChips.tsx` and `looks.ts` are for Edit job until B470
 - `src/features/team/`: `/team`, waiting invites (`WaitingTable`) over the members (B103, B479) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
