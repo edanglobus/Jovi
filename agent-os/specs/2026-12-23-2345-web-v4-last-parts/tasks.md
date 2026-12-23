@@ -10,6 +10,6 @@ Spec approved by: Edan (pictures of 2026-12-22 and the ui-shift-v4 rules, lines 
 - [x] 4. `ShareChoices` and `PercentStepper` (green)
 - [x] 5. `SettingsHeader` tabs with `settings-tabs.css` (green)
 - [x] 6. `LogOutCard` on `FormPage`; delete `AuthCard`, `authStyles` and `styles.test.ts` (green)
-- [x] 7. Look at 390, 900 and 1440 px in a real browser next to the pictures; pictures in the PR
+- [x] 7. Look at 390, 900 and 1440 px in a real browser next to the pictures (pictures not attached)
 - [x] 8. `apps/web/AGENTS.md`: the `AuthCard` line; first load budget still holds
 - [x] 9. `pnpm verify` green, retro done

@@ -60,8 +60,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   log out (`LogOutCard`) is the bare `FormPage`, no mascot (B565)
   Beside the form: one picture of the mascot with the app, `MascotWithApp` in a `ScenePanel` (B545)
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
-  looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: the router marks
-  a link as the current page itself, on every page under it too
+  looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
+  a link as the current page on every page under it too
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
