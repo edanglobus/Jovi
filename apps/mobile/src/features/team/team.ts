@@ -3,8 +3,8 @@
 // Spec: agent-os/specs/2026-12-23-1434-phone-team-invites
 import {
   type ApiClient,
+  type ApiResult,
   type BusinessActions,
-  codeOf,
   formatUsPhone,
   getBusinessSplit,
   inviteDaysLeft,
@@ -52,8 +52,21 @@ const readBusinessName = (call: Call, businessId: string): Promise<string | null
     mine.ok ? (mine.value.businesses.find(({ id }) => id === businessId)?.name ?? null) : null,
   );
 
-/** The access is gone, or the business is: nothing that was read may stay on screen. */
-const isRefused = (code: string | null): boolean => code === "forbidden" || isGoneCode(code);
+/**
+ * The access is gone, or the business is. An answer, not an error: a query keeps its last answer
+ * through errors, and nothing that was read may stay.
+ */
+interface Refused {
+  refused: string;
+}
+const refusedOf = (answers: ApiResult<unknown>[]): Refused | null => {
+  for (const answer of answers) {
+    if (answer.ok) continue;
+    const { code } = answer.error;
+    if (code === "forbidden" || isGoneCode(code)) return { refused: code };
+  }
+  return null;
+};
 
 export const teamReadOptions = (options: {
   call: Call;
@@ -66,26 +79,29 @@ export const teamReadOptions = (options: {
   return queryOptions({
     queryKey: teamKey(businessId),
     enabled: canOpen && isFront,
-    queryFn: (): Promise<TeamRead> => {
+    queryFn: (): Promise<TeamRead | Refused> => {
       const query = { businessId };
       return Promise.all([
         call(listMembers, { query }),
         call(listInvites, { query }),
         readBusinessName(call, businessId),
-      ]).then(([members, invites, businessName]) => ({
-        members: valueOrThrow(members).members,
-        invites: valueOrThrow(invites).invites,
-        businessName,
-      }));
+      ]).then(
+        ([members, invites, businessName]) =>
+          refusedOf([members, invites]) ?? {
+            members: valueOrThrow(members).members,
+            invites: valueOrThrow(invites).invites,
+            businessName,
+          },
+      );
     },
-    retry: (failedBefore, error) => failedBefore < 1 && !isRefused(codeOf(error)),
+    retry: 1,
     // Who joined changes at any time, and names and phones leave memory with the page.
     staleTime: 0,
     gcTime: 0,
   });
 };
 
-/** What the invite form shows besides what is typed; each is null when it can't be read. */
+/** What the invite form shows besides what is typed; each is null when no answer came. */
 export const inviteFactsOptions = (options: {
   call: Call;
   businessId: string;
@@ -99,10 +115,13 @@ export const inviteFactsOptions = (options: {
       Promise.all([
         readBusinessName(call, businessId),
         call(getBusinessSplit, { params: { businessId } }),
-      ]).then(([businessName, split]) => ({
-        businessName,
-        defaultPercent: split.ok ? split.value.split.defaultTechPercent : null,
-      })),
+      ]).then(
+        ([businessName, split]) =>
+          refusedOf([split]) ?? {
+            businessName,
+            defaultPercent: split.ok ? split.value.split.defaultTechPercent : null,
+          },
+      ),
     staleTime: 0,
   });
 };
@@ -137,15 +156,15 @@ function waitingRow(invite: PendingInvite, businessId: string, now: Date) {
 }
 
 function techRow(member: TeamMember) {
-  const phone = phoneText(member.phone);
+  const phone = phoneText(member.phone) || null;
   // With no name the phone is the title already.
   const line = member.name === null ? null : phone;
-  const offLine = line === null ? t("team.off") : t("team.offLine", { phone });
+  const offLine = line === null ? t("team.off") : t("team.offLine", { phone: line });
   return {
     id: member.userId,
     /** For the initials; a phone has none. */
     avatar: member.name,
-    name: member.name ?? phone,
+    name: member.name ?? phone ?? t("team.noName"),
     line: member.active ? line : offLine,
     percent: t("team.percent", { percent: member.percentInUse }),
   };
@@ -156,7 +175,7 @@ export type TechRow = ReturnType<typeof techRow>;
 
 /** One read as the screens see it. */
 export interface Read {
-  data: TeamRead | undefined;
+  data: TeamRead | Refused | undefined;
   errorCode: string | null;
   isPending: boolean;
 }
@@ -201,7 +220,7 @@ function readyView(data: TeamRead, businessId: string, now: Date) {
 
 export function teamView(options: { read: Read; now: Date; canOpen: boolean; businessId: string }) {
   const { read, now, canOpen, businessId } = options;
-  if (!canOpen || isRefused(read.errorCode)) return refusedView();
+  if (!canOpen || (read.data && "refused" in read.data)) return refusedView();
   if (read.data) {
     return {
       kind: "ready" as const,
@@ -217,8 +236,8 @@ export type TeamView = ReturnType<typeof teamView>;
 
 /** The waiting invite the address names. */
 export function openedInvite(read: Read, inviteId: string) {
-  if (isRefused(read.errorCode)) return refusedView();
   if (read.data) {
+    if ("refused" in read.data) return refusedView();
     const invite = read.data.invites.find(({ id }) => id === inviteId);
     return invite
       ? { kind: "found" as const, invite }
@@ -226,4 +245,16 @@ export function openedInvite(read: Read, inviteId: string) {
   }
   if (read.isPending) return { kind: "loading" as const, text: t("team.invite.loading") };
   return failedView();
+}
+
+/**
+ * The invite an open sheet holds on to: after a new link or a cancel the list has no such id
+ * anymore, and the sheet still has its own answer to show. A refusal takes it away.
+ */
+export function keepOpened(
+  held: PendingInvite | null,
+  opened: ReturnType<typeof openedInvite>,
+): PendingInvite | null {
+  if (opened.kind === "refused") return null;
+  return held ?? (opened.kind === "found" ? opened.invite : null);
 }

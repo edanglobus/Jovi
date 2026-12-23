@@ -24,13 +24,14 @@ The Me row "Invite a tech" becomes **Team**, with the rule of today: the first b
 - "‹ Me", "Team", "Bright Home Services · 3 techs" (active techs; the name alone with none, "3 techs" with no name) and **Invite**
 - **Waiting to join** (`listInvites`, API order): avatar, name, "By WhatsApp · 6 days left"; "By link" when `channel` is null. Expired:
   "By email · link expired" in the warning color and **Send again**. The row and Send again open the waiting invite; nothing is sent yet
-- **Techs** (`listMembers`, not those who `manages`, API order): avatar, name (none: the phone), phone, `percentInUse`.
+- **Techs** (`listMembers`, not those who `manages`, API order): avatar, name (none: the phone; no phone either: "No name"), phone, `percentInUse`.
   Turned off: "Turned off" in the line. The rows open nothing, see Decisions
 - No techs and no invites: one line and **Invite a tech**, no Invite at the top. No techs, but invites: no Techs part
 - Read under one key per business (`["team", businessId]`), `staleTime` and `gcTime` 0, so names and phones leave memory with the
   page. Read again when the page comes to the front, on pull and after every invite change. The clock ticks each minute
 - Loading, offline (the last read stays, with a line), failed (Try again). Any refusal or 404 of either read: "The owner manages the
-  team" and nothing that was read before
+  team" and nothing that was read before, also when the next read is offline: a refusal is the query's answer, not its error. The
+  form's read of the default share ends the sheet the same way
 
 ## The sheet
 

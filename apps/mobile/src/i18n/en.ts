@@ -1332,6 +1332,7 @@ export const en = {
   "team.waiting.againFor": "Send {name}'s invite again",
   "team.list": "Techs",
   "team.percent": "{percent}%",
+  "team.noName": "No name",
   "team.off": "Turned off",
   "team.offLine": "Turned off · {phone}",
   "team.empty": "No techs yet. Invite one and send them the join link.",

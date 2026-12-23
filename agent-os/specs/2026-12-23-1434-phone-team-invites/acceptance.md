@@ -11,6 +11,7 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given a row or Send again is pressed, then the waiting invite opens with only its id in the address, and nothing is sent
 - [x] Given members, then Techs lists those who do not manage, with phone and the percent in use; a turned off one says so and is not counted in "3 techs"
 - [x] Given a tech with no name, then their phone is the title
+- [x] Given a tech with no phone, then the line is "Turned off" or nothing; given no name too, then the title is "No name"
 - [x] Given no techs and no invites, then Team has one line and Invite a tech
 - [x] Given an invite was made, sent again or canceled, or the page comes to the front, then the team is read again
 - [x] Given the phone is offline with a team read before, then it stays with an offline line; given a failed first read, then there is Try again
@@ -56,6 +57,7 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given Send a new link, then the invite is resent with the picked channel and the contact in the field, and the ready step shows
 - [x] Given Cancel invite, when it is confirmed, then `cancelInvite` is sent once, the sheet closes and the team is read again; Keep invite sends nothing
 - [x] Given a cancel fails, then the dialog stays and says why; given `invite_used` or a 404, then the team is also read again
+- [x] Given a cancel worked, when the buttons are pressed while the sheet closes, then nothing is sent with the dead id
 - [x] Given an id that is not in the list, then the sheet says the invite is no longer there and sends nothing
 
 ## Permissions
@@ -63,6 +65,9 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given a person with no `team.manage` in the business of the address, when Team or the invite sheet opens, then nothing is asked and it says the owner manages the team
 - [x] Given the owner of A who is a tech in B, then every read, create, resend and cancel is only asked for A
 - [x] Given a read, create, resend or cancel is refused (403, `no_business`), or a read or create answers 404, then no name, phone, email or link stays on screen
+- [x] Given a team that was read, when a read is refused and the next one is offline, then no name, phone, email or link stays on screen or in memory
+- [x] Given a typed form, when a read says the access is gone, then the name and contact go, nothing can be sent and Team is read again
+- [x] Given a create is on its way, when a read says the access is gone, then its answer shows no link, opens nothing and gives no alert
 
 ## Shared and UI
 
@@ -71,6 +76,15 @@ Each line becomes one test with the same words. Luis Perez is invited by phone, 
 - [x] Given the share choices, then − and + can be reached by a screen reader outside the radio, also in Owner job and Job types
 - [x] Given a `SheetPage`, `TabPage`, `Segmented`, `FormNote` or `TextLink` without its new prop, then it looks as before
 - [x] Given both platforms' bundles, then they are under `bundle-limit.json`, unchanged, with no new library
+
+## After merge, on a real phone
+
+Nothing here ran on a phone or a simulator. Check once on iOS and once on Android:
+
+- [ ] Open Messages: Messages opens with the number and the whole message, and the link in it works
+- [ ] Open WhatsApp: the chat with that number opens with the message; with no WhatsApp on the phone, the ready step says so
+- [ ] Copy link or use another app: the share sheet opens over the invite sheet, and closing it leaves the ready step
+- [ ] VoiceOver and TalkBack: each new step is announced, − and + can be reached, "Send Tom Nguyen's invite again" is read out
 
 ## Out of scope
 

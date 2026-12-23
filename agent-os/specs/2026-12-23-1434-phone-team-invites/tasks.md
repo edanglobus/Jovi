@@ -14,5 +14,5 @@ derived these lines from it. "Decisions" in `shape.md` are autopilot's small cho
 - [x] 8. Compare with the five `phone-*.png`; a phone 320 wide and large text too; pictures in the PR
 - [x] 9. Bundle size of both platforms under the limit; `apps/mobile/AGENTS.md`
 - [x] 10. Tick the parent's "Web and phone form" and "Team" lines and its task 4
-- [ ] 11. `pnpm verify` green, `code-reviewer`, `security-reviewer`, `spec-verifier`, retro
+- [x] 11. `pnpm verify` green, `code-reviewer`, `security-reviewer`, `spec-verifier`, retro
 - [x] 12. Follow-up row for the web to read `invite-rules` (put it in the PR body, the run adds it)

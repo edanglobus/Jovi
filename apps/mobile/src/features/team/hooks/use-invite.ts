@@ -9,7 +9,7 @@ import { api, sessionStore } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
 import { createInviteFlow } from "../invite-flow";
 import type { InviteFacts } from "../invite-view";
-import { canManageTeam, inviteFactsOptions, openedInvite } from "../team";
+import { canManageTeam, inviteFactsOptions, keepOpened, openedInvite } from "../team";
 import { useTeamRead } from "./use-team";
 
 export const backToMe = () => (router.canGoBack() ? router.back() : router.replace("/me"));
@@ -31,10 +31,13 @@ export function useInvite(options: {
   const { userId, businessId, invite } = options;
   const client = useQueryClient();
   const read = useQuery(inviteFactsOptions({ call: api.call, businessId, canOpen: true }));
+  const known = read.data && "businessName" in read.data ? read.data : null;
+  // Not one from an earlier sheet: the access may be back.
+  const isRefused = read.isFetchedAfterMount && read.data !== undefined && known === null;
   const zone = useBusinessTimeZone(businessId);
   const facts: InviteFacts = {
-    businessName: read.data?.businessName ?? null,
-    defaultPercent: read.data?.defaultPercent ?? null,
+    businessName: known?.businessName ?? null,
+    defaultPercent: known?.defaultPercent ?? null,
     timeZone: zone ?? phoneZone(),
   };
   const latest = useRef(facts);
@@ -59,6 +62,10 @@ export function useInvite(options: {
     flow.open();
     return flow.leave;
   }, [flow]);
+  // After `open`, which starts it anew.
+  useEffect(() => {
+    if (isRefused) flow.refuse();
+  }, [flow, isRefused]);
   useSyncExternalStore(flow.subscribe, flow.state);
 
   const view = flow.view();
@@ -73,20 +80,15 @@ export function useInvite(options: {
   return { view, flow };
 }
 
-/**
- * The invite in the address. Once found it stays: after a new link or a cancel the list has no
- * such id anymore, and the open sheet still has its own answer to show.
- */
+/** The invite in the address. */
 export function useOpenedInvite(businessId: string, inviteId: string) {
   const { read, readAgain, isReading } = useTeamRead(businessId);
   const opened = openedInvite(read, inviteId);
-  const [found, setFound] = useState<PendingInvite | null>(null);
-  if (found === null && opened.kind === "found") setFound(opened.invite);
+  const [held, setHeld] = useState<PendingInvite | null>(null);
+  const invite = keepOpened(held, opened);
+  if (invite !== held) setHeld(invite);
   return {
-    opened:
-      found !== null && opened.kind !== "refused"
-        ? { kind: "found" as const, invite: found }
-        : opened,
+    opened: invite ? { kind: "found" as const, invite } : opened,
     isReading,
     readAgain: () => void readAgain(),
   };

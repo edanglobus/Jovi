@@ -6,7 +6,8 @@
 //   teamView({ read: { data, errorCode, isPending }, now, canOpen, businessId }) by `kind`: loading,
 //     refused { text }, failed { retry }, or ready { subtitle, invite, offline, waiting, techs, empty }
 //   openedInvite({ data, errorCode, isPending }, inviteId) by `kind`: loading, refused, failed, gone { text },
-//     or found { invite }
+//     or found { invite }; keepOpened(held, opened): the invite an open sheet holds on to
+//   A refused read (403, `no_business`, 404) is an answer, { refused: code }, so it takes the old one's place
 import type { PendingInvite, TeamMember } from "@jovi/shared";
 import { codeOf } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
@@ -32,7 +33,14 @@ import {
   TOM_INVITE,
   tomInvite,
 } from "./fake-team";
-import { inviteFactsOptions, openedInvite, teamReadOptions, teamView } from "./team";
+import {
+  inviteFactsOptions,
+  keepOpened,
+  openedInvite,
+  type Read,
+  teamReadOptions,
+  teamView,
+} from "./team";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -49,7 +57,6 @@ const team = (parts: Partial<Team> = {}): Team => ({
   businessName: BUSINESS_NAME,
   ...parts,
 });
-type Read = { data: Team | undefined; errorCode: string | null; isPending: boolean };
 const read = (parts: Partial<Read> = {}): Read => ({
   data: team(),
   errorCode: null,
@@ -197,6 +204,24 @@ describe("techs", () => {
     expect(techs?.rows.map(({ name }) => name)).toEqual(["(512) 555-0142"]);
   });
 
+  it('Given a tech with no phone, then the line is "Turned off" or nothing; given no name too, then the title is "No name"', () => {
+    const members = [
+      member(1, { phone: null }),
+      member(2, { phone: null, active: false }),
+      member(3, { name: null, phone: null }),
+      member(4, { name: null, phone: null, active: false }),
+    ];
+
+    const { techs } = readyView({ data: team({ members }) });
+
+    expect(techs?.rows.map(({ name, line }) => [name, line])).toEqual([
+      ["Dani Reyes", null],
+      ["Dani Reyes", "Turned off"],
+      ["No name", null],
+      ["No name", "Turned off"],
+    ]);
+  });
+
   it("Given no techs and no invites, then Team has one line and Invite a tech", () => {
     const empty = readyView({ data: team({ members: [avi], invites: [] }) });
     const full = readyView();
@@ -238,7 +263,7 @@ describe("the read", () => {
       const { page, close } = openPage(fakeCall({ ...answers(), [route]: [noAnswer()] }));
       await settle();
       const { data, error } = page.getCurrentResult();
-      codes.push(data ? data.businessName : codeOf(error));
+      codes.push(data && "members" in data ? data.businessName : codeOf(error));
       close();
     }
 
@@ -357,17 +382,76 @@ describe("permissions", () => {
     expect(facts).toEqual({ businessName: null, defaultPercent: null });
   });
 
-  it.each(["forbidden", "permission_denied", "no_business", "not_found"])(
-    "Given a read is refused (%s), then no name, phone, email or link stays on screen",
-    (errorCode) => {
-      const view = viewOf({ errorCode });
-      const sheet = openedInvite(read({ errorCode }), TOM_INVITE);
+  const REFUSED = ["forbidden", "permission_denied", "no_business", "not_found"];
+  const PERSONAL = new RegExp(`Luis|Tom|Dani|555|${TOM_EMAIL}|${BUSINESS_NAME}`);
 
-      expect(view).toMatchObject({ kind: "refused", text: "The owner manages the team" });
-      expect(sheet).toMatchObject({ kind: "refused", text: "The owner manages the team" });
-      expect(JSON.stringify([view, sheet])).not.toMatch(
-        new RegExp(`Luis|Tom|Dani|555|${TOM_EMAIL}|${BUSINESS_NAME}`),
+  it.each(
+    REFUSED.flatMap((code) => [["listMembers", code] as const, ["listInvites", code] as const]),
+  )(
+    "Given a team that was read, when a read is refused and the next one is offline, then no name, phone, email or link stays on screen or in memory (%s, %s)",
+    async (route, code) => {
+      const fake = fakeCall({
+        ...answers(),
+        [route]: [...(answers()[route] ?? []), fail(code, 403), noAnswer()],
+      });
+      const { client, page, close } = openPage(fake);
+      const shown = () => {
+        const { data, error, isPending } = page.getCurrentResult();
+        const now: Read = { data, errorCode: error ? codeOf(error) : null, isPending };
+        const view = teamView({ read: now, now: NOW, canOpen: true, businessId: BUSINESS });
+        return { view, sheet: openedInvite(now, LUIS_INVITE) };
+      };
+      await settle();
+      const first = shown();
+      let held = keepOpened(null, first.sheet);
+      const before = held;
+
+      const after = [];
+      for (const _ of ["refused", "offline"]) {
+        await page.refetch();
+        const { view, sheet } = shown();
+        held = keepOpened(held, sheet);
+        after.push({ view, sheet, held });
+      }
+      const kept = JSON.stringify([
+        after,
+        client
+          .getQueryCache()
+          .getAll()
+          .map(({ state }) => state.data),
+      ]);
+      close();
+
+      const refused = { kind: "refused", text: "The owner manages the team" };
+      expect([first.view.kind, before]).toEqual(["ready", luisInvite()]);
+      expect(after).toEqual([
+        { view: refused, sheet: refused, held: null },
+        { view: refused, sheet: refused, held: null },
+      ]);
+      expect(kept).not.toMatch(PERSONAL);
+    },
+  );
+
+  it("Given an open sheet, when its invite leaves the list or a read fails, then it keeps the invite", () => {
+    const gone = openedInvite(read({ data: team({ invites: [] }) }), TOM_INVITE);
+    const failed = openedInvite(read({ data: undefined, errorCode: "internal_error" }), TOM_INVITE);
+
+    expect([gone, failed].map((opened) => keepOpened(tomInvite(), opened))).toEqual([
+      tomInvite(),
+      tomInvite(),
+    ]);
+  });
+
+  it.each(REFUSED)(
+    "Given the read of the default share is refused (%s), then the facts say so and hold nothing else",
+    async (code) => {
+      const { call } = fakeCall({ ...answers(), getBusinessSplit: [fail(code, 403)] });
+
+      const facts = await new QueryClient().fetchQuery(
+        inviteFactsOptions({ call, businessId: BUSINESS, canOpen: true }),
       );
+
+      expect(facts).toEqual({ refused: code });
     },
   );
 });

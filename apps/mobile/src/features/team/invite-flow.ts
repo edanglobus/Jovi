@@ -70,7 +70,7 @@ export interface InviteFlowOptions {
 }
 
 export function createInviteFlow(options: InviteFlowOptions) {
-  const { businessId, facts, mayManage } = options;
+  const { businessId, facts } = options;
   const listeners = new Set<() => void>();
   /** The opened invite's id was used up by a resend or a cancel. */
   let isOpenedOver = false;
@@ -78,6 +78,9 @@ export function createInviteFlow(options: InviteFlowOptions) {
   /** One per time on screen: an answer for an older one is late. */
   let visit = 0;
   let isClosing = false;
+  /** Refused while on screen: this phone's own word on the access can be older. */
+  let isShut = false;
+  const mayManage = () => !isShut && options.mayManage();
 
   const start = (): InviteState => {
     const { invite } = options;
@@ -97,6 +100,7 @@ export function createInviteFlow(options: InviteFlowOptions) {
 
   /** Nothing personal stays, and Team under the sheet finds out by itself. */
   const refuse = () => {
+    isShut = true;
     set({ ...EMPTY, step: "refused" });
     readAgain();
   };
@@ -313,15 +317,19 @@ export function createInviteFlow(options: InviteFlowOptions) {
       return options.call(cancelInvite, input).then((answer) => {
         if (!answer.ok) return onFailed(answer.error.code, "cancel", isLate());
         isOpenedOver = true;
-        set({ busy: null });
+        // The sheet shows a moment more while it closes: nothing in it may use the dead id.
+        set({ ...EMPTY, step: "ended", name: state.name });
         readAgain();
         return isLate() ? undefined : close();
       });
     },
+    /** A read said the access is gone. */
+    refuse,
     /** The sheet is on screen. React can close and open it again with this same flow. */
     open(): void {
       isOnScreen = true;
       isClosing = false;
+      isShut = false;
       visit += 1;
       set({ ...start(), busy: state.busy });
     },

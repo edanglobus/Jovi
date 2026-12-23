@@ -7,6 +7,7 @@
 //   setName, setContact, pickChannel, pickShare("follow" | "custom"), stepShare(1 | -1)
 //   press(): the main button; way(key): a way of the ready step; headPress(): the link beside the title
 //   askCancel(), keepInvite(), confirmCancel(); open(), leave(): the sheet is on screen, was closed
+//   refuse(): a read said the access is gone
 //   state(), subscribe(fn) for React, and view(), all that the sheet draws:
 //     step ("form" | "again" | "ready" | "ended" | "refused"), title, line, head { label, disabled }, failed, note,
 //     name { label, value, error }, sendBy { label, options, value }, contact { kind, label, value, error },
@@ -911,6 +912,26 @@ describe("a waiting invite that is not waiting anymore", () => {
     expect(used.alert.mock.calls.flat().join(" ")).not.toMatch(PERSONAL);
   });
 
+  it("Given a cancel worked, when the buttons are pressed while the sheet closes, then nothing is sent with the dead id", async () => {
+    const { flow, routes, close } = await setUp(
+      { cancelInvite: [ok(undefined)] },
+      { invite: tomInvite() },
+    );
+    flow.askCancel();
+    await flow.confirmCancel();
+    const after = flow.view();
+
+    await flow.confirmCancel();
+    flow.askCancel();
+    await flow.confirmCancel();
+    await flow.press();
+
+    expect(after).toMatchObject({ step: "ended", main: null, cancel: null, failed: null });
+    expect(flow.state()).toMatchObject({ waiting: null, dialog: null });
+    expect(routes()).toEqual(["cancelInvite"]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it("Given Close is pressed twice, then the sheet closes once, so Team stays", async () => {
     const { flow, close } = await setUp({}, { invite: tomInvite() });
 
@@ -952,6 +973,42 @@ describe("permissions", () => {
     ];
     expect(asked.map((body) => body?.businessId)).toEqual([BUSINESS, BUSINESS, BUSINESS]);
   });
+
+  it("Given a typed form, when a read says the access is gone, then the name and contact go, nothing can be sent and Team is read again", async () => {
+    const { flow, sent, kept, readAgain } = await setUp({ createInvite: [made(1, byText)] });
+    fill(flow, "text");
+
+    flow.refuse();
+    await flow.press();
+
+    expect(flow.view()).toMatchObject({ step: "refused", name: null, contact: null, main: null });
+    expect(kept()).not.toMatch(PERSONAL);
+    expect(sent).toEqual([]);
+    expect(await readAgain()).toBe(1);
+  });
+
+  it.each([
+    ["made", made(1, byText)],
+    ["an email that failed", made(1, byEmail, { emailSent: false })],
+    ["no answer", noAnswer()],
+  ])(
+    "Given a create is on its way, when a read says the access is gone, then its answer shows no link, opens nothing and gives no alert (%s)",
+    async (_, answer) => {
+      const waiting = later();
+      const { flow, kept, opened, alert } = await setUp({ createInvite: [waiting.promise] });
+      fill(flow, "text");
+      const pressed = flow.press();
+
+      flow.refuse();
+      waiting.answer(answer);
+      await pressed;
+
+      expect(flow.view().step).toBe("refused");
+      expect(kept()).not.toMatch(PERSONAL);
+      expect(opened()).toEqual([]);
+      expect(alert).not.toHaveBeenCalled();
+    },
+  );
 
   const REFUSED = ["forbidden", "permission_denied", "no_business"];
   it.each([
