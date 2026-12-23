@@ -63,7 +63,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
   dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
   changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
-  keep their answer so a retry sends the rest, then step 3. Logic in `job-types-steps.ts`, state in
+  keep their answer so a retry sends the rest, then `confirmGetStartedSetup` (B488: Continue counts
+  with nothing changed; a failure never blocks), then step 3. Logic in `job-types-steps.ts`, state in
   `hooks/use-setup-job-types.ts`, the checks in `features/ui/job-type.ts` (Settings uses them too). Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
   (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
   (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and

@@ -421,4 +421,6 @@ export interface GetStartedRepo {
   read(userId: string, businessId: string): Promise<GetStarted | null>;
   /** Hides it for the business; hiding again changes nothing. Answers the checklist. */
   hide(userId: string, businessId: string): Promise<GetStarted | null>;
+  /** Continue in setup (B471): the first step is done. Confirming again changes nothing. */
+  confirmSetup(userId: string, businessId: string): Promise<GetStarted | null>;
 }

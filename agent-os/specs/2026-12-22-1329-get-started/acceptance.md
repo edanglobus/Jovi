@@ -42,7 +42,7 @@ design `design/v4/v0-release` get-started (see `shape.md`). Steps in order: `job
 
 - The phone and web cards, step texts, "about 5 minutes", Start buttons and which screen each step opens (B330)
 - Show again after Hide (no design has it). Not in V0 (default kept, #625)
-- Ticking a step by hand, or counting a step as done when the owner only opens the Job types screen without saving. "Checked" is a save (default kept, #625)
+- Ticking a step by hand, or counting a step as done when the owner only opens the Job types screen without saving. "Checked" is a save (default kept, #625), or since B471 Continue in setup (`../2026-12-23-0043-trade-packs`)
 - A tech's own first-run steps (F18: login, notification and location consent, intro slides)
 - Hiding per person: Hide is per business; a second owner or manager sees the same state. Per business stays (default kept, #625)
 - Notifications or reminders about steps left

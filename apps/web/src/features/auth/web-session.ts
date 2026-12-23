@@ -28,10 +28,10 @@ export interface WebSessionApi {
 const LIMIT_MS = 10 * 1000;
 
 /** Throws when `work` has not answered in time. What it still does later is the caller's to drop. */
-export function withinLimit<T>(work: Promise<T>): Promise<T> {
+export function withinLimit<T>(work: Promise<T>, limitMs = LIMIT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("No answer in time")), LIMIT_MS);
+    timer = setTimeout(() => reject(new Error("No answer in time")), limitMs);
   });
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }

@@ -669,6 +669,7 @@ select is(
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)', 'analytics.call_again(uuid)',
+        'analytics.confirm_get_started_setup(uuid)',
         'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
         'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',

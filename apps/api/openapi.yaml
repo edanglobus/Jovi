@@ -70,6 +70,12 @@ paths:
                   type: string
                   enum:
                     - locksmith
+                    - plumbing
+                    - electrical
+                    - heating_and_air
+                    - garage_doors
+                    - appliance_repair
+                    - other
                 defaultTechPercent:
                   default: 35
                   type: integer
@@ -5440,6 +5446,22 @@ paths:
                     - car-key
                     - safe
                     - wrench
+                    - droplets
+                    - faucet
+                    - toilet
+                    - flame
+                    - zap
+                    - plug
+                    - lightbulb
+                    - fan
+                    - air-vent
+                    - snowflake
+                    - thermometer
+                    - garage
+                    - washer
+                    - fridge
+                    - stove
+                    - microwave
                 durationMinutes:
                   type: integer
                   minimum: 5
@@ -25365,6 +25387,138 @@ paths:
       summary:
         Hide the get started card for the whole business. Hiding again changes nothing. Answers the
         checklist
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: business.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  steps:
+                    minItems: 5
+                    maxItems: 5
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          enum:
+                            - job_types_and_split
+                            - invite_tech
+                            - create_job
+                            - close_job
+                            - settle_up
+                        done:
+                          type: boolean
+                      required:
+                        - key
+                        - done
+                      additionalProperties: false
+                  doneCount:
+                    type: integer
+                    minimum: 0
+                    maximum: 5
+                  allDone:
+                    type: boolean
+                  hidden:
+                    type: boolean
+                  show:
+                    type: boolean
+                required:
+                  - steps
+                  - doneCount
+                  - allDone
+                  - hidden
+                  - show
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks business.manage
+
+            permission_denied: The caller lacks business.manage, checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/get-started/confirm-setup:
+    post:
+      operationId: confirmGetStartedSetup
+      summary:
+        "Continue in setup: the owner checked the job types and split, so that step is done even
+        with nothing changed. Confirming again changes nothing. Answers the checklist"
       tags:
         - analytics
       security:
