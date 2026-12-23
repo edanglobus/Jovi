@@ -754,7 +754,7 @@ describe("jobs page resets (B158)", () => {
 
     await press(view("In progress"));
 
-    expect(lastSearch().statuses).toEqual(["accepted", "on_the_way", "arrived"]);
+    expect(lastSearch().statuses).toEqual(["on_the_way", "arrived"]);
     expect(dialog()).toBeNull();
     expect(host.querySelector('[aria-current="true"]')).toBeNull();
   });

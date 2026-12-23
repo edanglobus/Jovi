@@ -123,7 +123,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
   card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
-- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
+- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Needs a tech plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
   filter are page state, not the URL. Time
@@ -279,7 +279,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (business default from `GET /v1/businesses/{id}/split` (B254; no number until it answers),
   or a custom whole percent with − and +;
   Save share sends `setMemberPercent`, shows only after a change and keeps the panel open), turn off with a confirm listing the tech's open jobs
-  (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
+  (`searchJobs` + `useBusinessDay` for the zone; accepted jobs will need a tech again, started
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
   hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
@@ -294,7 +294,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and

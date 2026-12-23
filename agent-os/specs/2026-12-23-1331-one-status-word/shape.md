@@ -93,4 +93,4 @@ The phone reads no `lateSince` and shows no "late" today, so nothing there is wr
 ## Web text and size
 
 PR 815 splits the web's `en.ts` at the same time. Here it gets one import and one spread, loses the words
-the list replaces, and gets no other new key: only values change. `StatusPill`, used nowhere, goes; `Pill` stays.
+the list replaces, and gets one other new key: the history's "Offered", which was `status.offered`. `StatusPill`, used nowhere, goes; `Pill` stays.

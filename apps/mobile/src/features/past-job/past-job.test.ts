@@ -480,7 +480,7 @@ const fullTimeline: JobDetail["timeline"] = [
 ];
 
 describe("Past job Timeline card (B316)", () => {
-  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the Timeline card reads "Timeline", "Status changes" and the lines "Created by Avi · Google", "Accepted by Dani", "On the way", "Arrived" and "Closed", oldest first', () => {
+  it('Given a job created by Avi from Google, accepted by Dani, on the way, arrived and closed, when Past job shows, then the Timeline card reads "Timeline", "Status changes" and the lines "Created by Avi · Google", "Accepted by Dani", "On the way", "Arrived" and "Done", oldest first', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
 
     const card = timelineCard(detail, ZONE);
@@ -492,7 +492,7 @@ describe("Past job Timeline card (B316)", () => {
       "Accepted by Dani",
       "On the way",
       "Arrived",
-      "Closed",
+      "Done",
     ]);
   });
 
@@ -532,7 +532,7 @@ describe("Past job Timeline card (B316)", () => {
     expect(labels(lines)).toEqual(["Accepted"]);
   });
 
-  it('Given the job was offered, given back to Unassigned and accepted again, when the card shows, then the lines read "Offered", "Back to Unassigned" and "Accepted by Dani" in order', () => {
+  it('Given the job was offered, given back and accepted again, when the card shows, then the lines read "Offered", "Needs a tech again" and "Accepted by Dani" in order', () => {
     const detail = job({
       timeline: [
         { fromStatus: "new", toStatus: "offered", byName: "Avi", at: "2026-11-30T14:00:00.000Z" },
@@ -543,7 +543,7 @@ describe("Past job Timeline card (B316)", () => {
 
     const lines = timelineLines(detail, ZONE);
 
-    expect(labels(lines)).toEqual(["Offered", "Back to Unassigned", "Accepted by Dani"]);
+    expect(labels(lines)).toEqual(["Offered", "Needs a tech again", "Accepted by Dani"]);
   });
 
   it("Given the cards of Past job, when it shows, then the order is header, read-only note, Close photo, Money, Timeline", () => {
@@ -557,9 +557,9 @@ describe("Past job Timeline card (B316)", () => {
 });
 
 // Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark (B319), "Phone: Past job Timeline card".
-// Design 73:4165 ("Closed · receipt sent"). Assumed door (the builder writes it):
+// Design 73:4165 ("Done · receipt sent"). Assumed door (the builder writes it):
 //   timelineLines(job, timeZone, receiptSentAt) and timelineCard(job, timeZone, receiptSentAt):
-//   the done line reads "Closed · receipt sent" when receiptSentAt is set, else "Closed"; its
+//   the done line reads "Done · receipt sent" when receiptSentAt is set, else "Done"; its
 //   time stays the close time. PastJobScreen passes `money.data?.receiptSentAt ?? null`.
 const RECEIPT_SENT_AT = "2026-11-30T21:26:10.000Z";
 
@@ -567,27 +567,27 @@ const RECEIPT_SENT_AT = "2026-11-30T21:26:10.000Z";
 const receiptSentAtOf = (read: ReturnType<typeof moneyRead>) => read.data?.receiptSentAt ?? null;
 
 describe("Past job Timeline card receipt sent (B319)", () => {
-  it('Given a done job whose money answer has `receiptSentAt`, when Past job shows, then the close line reads "Closed · receipt sent" with the close time', () => {
+  it('Given a done job whose money answer has `receiptSentAt`, when Past job shows, then the close line reads "Done · receipt sent" with the close time', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
     const read = moneyRead(money({ receiptSentAt: RECEIPT_SENT_AT }));
 
     const lines = timelineLines(detail, ZONE, receiptSentAtOf(read));
     const card = timelineCard(detail, ZONE, receiptSentAtOf(read));
 
-    expect(lines.at(-1)).toEqual({ label: "Closed · receipt sent", time: "3:25 PM" });
-    expect(card.lines.at(-1)).toEqual({ label: "Closed · receipt sent", time: "3:25 PM" });
+    expect(lines.at(-1)).toEqual({ label: "Done · receipt sent", time: "3:25 PM" });
+    expect(card.lines.at(-1)).toEqual({ label: "Done · receipt sent", time: "3:25 PM" });
   });
 
-  it('Given `receiptSentAt` is null, when Past job shows, then the close line reads "Closed"', () => {
+  it('Given `receiptSentAt` is null, when Past job shows, then the close line reads "Done"', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
     const read = moneyRead(money({ receiptSentAt: null }));
 
     const lines = timelineLines(detail, ZONE, receiptSentAtOf(read));
 
-    expect(lines.at(-1)).toEqual({ label: "Closed", time: "3:25 PM" });
+    expect(lines.at(-1)).toEqual({ label: "Done", time: "3:25 PM" });
   });
 
-  it('Given the money call is loading or failed, when Past job shows, then the close line reads "Closed" and the other lines are as before', () => {
+  it('Given the money call is loading or failed, when Past job shows, then the close line reads "Done" and the other lines are as before', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
     const before = timelineLines(detail, ZONE);
     const loading = moneyRead(undefined, { isPending: true });
@@ -598,7 +598,7 @@ describe("Past job Timeline card receipt sent (B319)", () => {
 
     for (const lines of [whileLoading, whenFailed]) {
       expect(lines).toEqual(before);
-      expect(lines.at(-1)).toEqual({ label: "Closed", time: "3:25 PM" });
+      expect(lines.at(-1)).toEqual({ label: "Done", time: "3:25 PM" });
     }
   });
 
@@ -614,7 +614,7 @@ describe("Past job Timeline card receipt sent (B319)", () => {
       "Accepted by Dani",
       "On the way",
       "Arrived",
-      "Closed · receipt sent",
+      "Done · receipt sent",
     ]);
     expect(withReceipt.map((line) => line.time)).toEqual(without.map((line) => line.time));
   });

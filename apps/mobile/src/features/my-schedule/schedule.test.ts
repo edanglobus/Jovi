@@ -130,10 +130,15 @@ describe("timeLabel", () => {
 });
 
 describe("statusPill", () => {
-  it("given a taken job, when it shows, then accepted is Scheduled and on the way or arrived is Working", () => {
-    expect(statusPill("accepted").label).toBe("Scheduled");
-    expect(statusPill("on_the_way").label).toBe("Working");
-    expect(statusPill("arrived").label).toBe("Working");
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481): the word and the Badge's look.
+  it("Given accepted, on the way and arrived jobs, when the tech's schedule shows, then they say Accepted, On the way and Arrived", () => {
+    const shown = (["accepted", "on_the_way", "arrived"] as const).map(statusPill);
+
+    expect(shown).toEqual([
+      { tone: "neutral", label: "Accepted" },
+      { tone: "info", hollow: true, label: "On the way" },
+      { tone: "info", label: "Arrived" },
+    ]);
   });
 });
 
@@ -144,7 +149,7 @@ describe("reminderLine", () => {
     expect(reminderLine(job("c1"), "America/New_York", settings)).toMatch(/^Reminder at 1:30\sPM$/);
   });
 
-  it('given a "now" job, a Working job, or a business where I turned job_reminder off, when it shows, then no reminder shows', () => {
+  it('given a "now" job, an on the way job, or a business where I turned job_reminder off, when it shows, then no reminder shows', () => {
     const off = new Map([[KEY_PRO, [reminderSetting(false)]]]);
 
     expect(reminderLine(job("c1", { scheduledAt: null }), "America/New_York", settings)).toBeNull();

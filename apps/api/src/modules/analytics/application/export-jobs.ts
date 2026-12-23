@@ -9,11 +9,12 @@ import {
   type JobFilters,
   type JobListItem,
   type JobSearchPage,
-  type JobStatus,
   type JobsExport,
   ok,
   type PaymentMethod,
   type Result,
+  statusTexts,
+  statusWord,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
@@ -23,16 +24,6 @@ import { techSheet } from "./tech-summary";
 
 /** Rows per read of the list. */
 export const EXPORT_PAGE_SIZE = 1000;
-
-const statusWords: Record<JobStatus, string> = {
-  new: "New",
-  offered: "Offered",
-  accepted: "Accepted",
-  on_the_way: "On the way",
-  arrived: "Arrived",
-  done: "Done",
-  canceled: "Canceled",
-};
 
 const methodWords: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -64,7 +55,7 @@ export function jobsSheet(
     job.customerName,
     job.address,
     job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
-    statusWords[job.status],
+    statusTexts[`status.${statusWord(job.status)}`],
     job.paymentMethod === null ? null : methodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),
     ...(manyBusinesses ? [job.businessId] : []),

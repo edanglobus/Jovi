@@ -79,8 +79,8 @@ describe("Job actions (Today)", () => {
     const laterSheet = jobActions(later, A, { [A]: ["job.view_all", "job.cancel"] });
 
     expect(opens).toEqual([true, true]);
-    expect(inProgressSheet).toMatchObject({ title: "Car lockout · Ann", status: "on the way" });
-    expect(laterSheet).toMatchObject({ title: "Car lockout · Ann", status: "accepted" });
+    expect(inProgressSheet).toMatchObject({ title: "Car lockout · Ann", status: "On the way" });
+    expect(laterSheet).toMatchObject({ title: "Car lockout · Ann", status: "Accepted" });
   });
 
   it("Given a Needs you card or a Closed today row, when the owner taps it, then no Job actions opens", () => {

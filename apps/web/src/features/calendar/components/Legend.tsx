@@ -36,7 +36,7 @@ export function Legend() {
               border: `1px ${looks[look].dashed ? "dashed" : "solid"} ${looks[look].edge}`,
             }}
           />
-          {t(`calendar.look.${look}`)}
+          {t(`status.${look}`)}
         </li>
       ))}
     </ul>
