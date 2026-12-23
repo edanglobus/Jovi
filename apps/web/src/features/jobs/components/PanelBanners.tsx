@@ -44,6 +44,7 @@ export function PanelBanners({
   job,
   cancel,
   closeNotice,
+  correctionNotice,
   share,
   choose,
   sendFree,
@@ -55,6 +56,8 @@ export function PanelBanners({
   cancel: CancelView | undefined;
   /** "Job closed", or an older try that failed (B321). */
   closeNotice: CloseNotice | null | undefined;
+  /** An older correction that failed after its form went (B469). */
+  correctionNotice: { title: string; body: string } | null;
   share: ShareView | undefined;
   choose: ChooseTechView | undefined;
   sendFree: SendFreeView | undefined;
@@ -83,6 +86,7 @@ export function PanelBanners({
           body: closeNotice.body,
         }
       : null,
+    correctionNotice ? { key: "correct", type: "error", ...correctionNotice } : null,
     share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,
     ...failures(choose, sendFree),
     given ? { key: "given", type: "info", ...given } : null,

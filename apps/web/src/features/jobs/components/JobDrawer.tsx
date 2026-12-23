@@ -1,14 +1,14 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
 // needs the owner now, details, money and history. Forms open in its place or over it.
-import type { JobDetail, JobListItem, JobStatus } from "@jovi/shared";
-import { Badge, Button, ButtonLink, Drawer, type DrawerAction, EmptyState } from "@jovi/ui/web";
+import type { JobListItem, JobStatus } from "@jovi/shared";
+import { Badge, Button, Drawer, type DrawerAction, EmptyState } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { LoadingState, useNow } from "../../ui";
+import { ContactLinks, LoadingState, useNow } from "../../ui";
 import { freeToSend, type PanelTech, panelTechs } from "../assign";
 import { cancelLine } from "../cancel";
 import { type FooterButton, panelFooter } from "../footer";
-import { panelFacts, panelLinks, panelTitle } from "../head";
+import { panelFacts, panelTitle } from "../head";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CloseJobView } from "../hooks/use-close-job";
@@ -64,6 +64,12 @@ export type JobDrawerProps = {
   /** The signed-in person: never sent an offer, and not named as the tech in the cancel dialog. */
   userId?: string | null;
   timeZone: string;
+  /** The way back to the person it was opened from (B469); none on Jobs. */
+  back?: { label: string; onBack: () => void };
+  /** Where the focus goes on closing when what opened the panel is gone. */
+  returnTo?: () => HTMLElement | null;
+  /** Opened from its customer: Details don't link to them, Back does that. */
+  isFromCustomer?: boolean;
   onClose: () => void;
 };
 
@@ -87,7 +93,7 @@ export function JobDrawer({ job, ...props }: JobDrawerProps & { job: JobListItem
       />
     );
   }
-  return <JobPanel {...props} job={job} />;
+  return <OpenJobPanel {...props} job={job} />;
 }
 
 /** The techs in words and who Send asks, from the free techs and the job's own lists. */
@@ -141,7 +147,7 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
   };
 }
 
-function JobPanel(props: OpenJob) {
+function OpenJobPanel(props: OpenJob) {
   const { job, detail, correction, choose, cancel, closePhoto, timeZone, userId = null } = props;
   const now = useNow();
   const { techs, toSend } = techsOf(props, now);
@@ -151,13 +157,14 @@ function JobPanel(props: OpenJob) {
   const shared = {
     open: true,
     closeLabel: t("ui.close"),
+    returnTo: props.returnTo,
     onOpenChange: (open: boolean) => {
       if (!open) props.onClose();
     },
   };
   const form = correction.shown && correction.open ? correction : null;
   const { close } = props;
-  const back = t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
+  const toJob = t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
   return (
     <>
       {form ? (
@@ -165,7 +172,7 @@ function JobPanel(props: OpenJob) {
           {...shared}
           subject={`${job.id} correction`}
           title={t("jobs.correct.title")}
-          back={{ label: back, onBack: form.onBack }}
+          back={{ label: toJob, onBack: form.onBack, disabled: form.saving }}
           footer={<CorrectionFooter correction={form} />}
         >
           <div style={{ display: "grid", gap: "var(--space-lg)" }}>
@@ -177,7 +184,7 @@ function JobPanel(props: OpenJob) {
           {...shared}
           subject={`${job.id} close`}
           title={t("jobs.close.title")}
-          back={{ label: back, onBack: close.onBack, disabled: close.sending }}
+          back={{ label: toJob, onBack: close.onBack, disabled: close.sending }}
           footer={<CloseJobFooter close={close} />}
         >
           <CloseJobForm close={close} />
@@ -187,10 +194,11 @@ function JobPanel(props: OpenJob) {
           {...shared}
           modal={false}
           subject={job.id}
+          back={props.back}
           title={panelTitle(job, ready)}
           eyebrow={<Status job={job} />}
           facts={panelFacts(job, ready, timeZone, now)}
-          links={ready ? <Links customer={ready.customer} /> : null}
+          links={ready?.customer ? <ContactLinks {...ready.customer} /> : null}
           {...footerProps(props, toSend, sending)}
         >
           <Body {...props} techs={techs} sending={sending} now={now} />
@@ -247,22 +255,6 @@ function Status({ job }: { job: JobListItem }) {
   );
 }
 
-/** Call, Text and Map; null when the customer has nothing to reach them by. */
-function Links({ customer }: { customer: JobDetail["customer"] }) {
-  return panelLinks(customer).map(({ label, href, icon, newTab }) => (
-    <ButtonLink
-      key={label}
-      href={href}
-      icon={icon}
-      size="sm"
-      variant="secondary"
-      {...(newTab && { target: "_blank", rel: "noopener noreferrer" })}
-    >
-      {label}
-    </ButtonLink>
-  ));
-}
-
 function Body({
   job,
   detail,
@@ -279,6 +271,7 @@ function Body({
   techs,
   sending,
   now,
+  isFromCustomer = false,
 }: OpenJob & { techs: PanelTech[]; sending: boolean; now: Date }) {
   if (detail.state === "loading") return <LoadingState label={t("jobs.detail.loading")} />;
   if (detail.state === "error") {
@@ -290,13 +283,14 @@ function Body({
       </EmptyState>
     );
   }
-  const details = <JobDetails job={detail.job} />;
+  const details = <JobDetails job={detail.job} isFromCustomer={isFromCustomer} />;
   const isDone = detail.job.status === "done";
   return (
     <>
       <PanelBanners
         job={detail.job}
         closeNotice={close?.notice}
+        correctionNotice={correction.shown ? correction.notice : null}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}

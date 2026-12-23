@@ -3,8 +3,10 @@
 // checks and saves the correction. Spec: agent-os/specs/2026-12-18-2300-web-owner-correction
 import { type Cents, type CorrectionPreview, formatMoney, type JobListItem } from "@jovi/shared";
 import { t } from "../../i18n";
-import { changeText, correctionCents } from "../ui";
+import { changeText, correctionCents, correctionErrorText } from "../ui";
+import { mayHaveSaved } from "./close";
 import { jobTechName, shortDateTime, techFirstName } from "./jobs";
+import { needsPartsConfirm } from "./parts-confirm";
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { correctionCents, correctionErrorText } from "../ui";
@@ -146,6 +148,25 @@ export const canSaveCorrection = (
   reason: string,
   percent: number | null = null,
 ): boolean => correctionToSave(text, percent, preview, reason) !== null;
+
+/** A correction that failed after its form went: names the job and why (B469). */
+export function lateCorrection(
+  job: string,
+  code: string | null,
+): { title: string; reason: string } {
+  const title = t("jobs.correct.lateFailed", { job });
+  if (mayHaveSaved(code)) return { title, reason: t("jobs.correct.lateMaybe") };
+  if (needsPartsConfirm(code)) return { title, reason: t("jobs.correct.partsBody") };
+  return { title, reason: correctionErrorText(code) };
+}
+
+/** After a lost answer: the money read again is what was sent, so it saved. */
+export const didSave = (
+  sent: { cents: number; techPercent: number | null },
+  preview: CorrectionPreview | undefined,
+): boolean =>
+  preview?.now.amountCents === sent.cents &&
+  (sent.techPercent === null || sent.techPercent === preview.techPercent);
 
 /** "Dani sees this reason." under the Reason box (B259). */
 export const reasonHint = (job: JobListItem): string =>
