@@ -27,7 +27,8 @@ body the provider refuses the retry and a sent invoice looks failed.
   `paidMark: {on: "yyyy-mm-dd", with: method}` from the row. A retry reads the item, not the row, so an
   undo or another method between two tries changes nothing. Unpaid items keep exactly today's keys
 - `on`: `issued_on` when it went out paid (`paid_at = sent_at`), else the day of `paid_at` in the
-  business's time zone
+  business's time zone. An invoice sent before `issued_on` existed has none and gets that day too, as
+  `invoice_to_email` does
 - The copy says "Total" and "Paid Dec 24, 2026 · Cash". Everything else, also the date at the top and
   `madeAt`, is as in the saved one. Same facts as the saved one (it went out paid): one file, built once
 - The email then says "$97.43 paid. Thank you." and "The PDF is attached." (`paid: "when_sent"`, a text
@@ -51,14 +52,18 @@ body the provider refuses the retry and a sent invoice looks failed.
 ## Database (`supabase/migrations/20261223225000_invoice_paid_copy.sql`)
 
 - `documents.queue_invoice_email` replaced (copy it from `20261223221000`): adds `paidMark` when paid
+  and the API says it reads it
 - No table, column, trigger or right changes
 - `packages/shared`: only the words of `resendInvoice` ("with the same PDF" is no longer true)
 
 ## Decisions (autopilot, small and reversible)
 
 - The paid copy is not saved; "Download PDF" shows the invoice as it was sent
-- Deploy: the old API refuses an item with `paidMark` for a moment and the queue tries again. Only
-  resends of paid invoices are touched
+- Deploy: an API version before this one refuses an item with `paidMark`, after 5 tries for good, and it
+  keeps running when a deploy fails after the migrations. So the new API says it reads the key
+  (`documents.paid_mark` = `on` in the transaction of a send or resend) and only then is it added. Left:
+  while both versions run, the old one may pick up a new item; the queue tries it again. The setting
+  can go in a later release
 - Went out paid also carries `paidMark`, so there is one rule
 
 ## References
