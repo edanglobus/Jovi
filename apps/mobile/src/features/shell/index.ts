@@ -1,16 +1,21 @@
-// Door of the shell feature: the four tabs, their screens before each feature lands, the
+// Door of the shell feature: the four tabs with their bar, the layer above it and the room it takes,
+// the options of a route that opens as a sheet (B351), the tabs' screens before each feature lands, the
 // server data provider every screen reads through, whether the app is in front, the business
 // time zone screens show dates in, and the count of updates waiting on the phone for the
 // offline bar, and what still waits when the person signs out (B243), and the share sheet
 // every export opens (B194), the mark and wipe of a deleted account (B324), and the notice on Today when the token left businesses out (B154).
 export type { AccountWipe } from "./account-wipe";
+export { AboveTabBar } from "./components/AboveTabBar";
+export { AppTabBar } from "./components/AppTabBar";
 export { BusinessesLeftOutNotice } from "./components/BusinessesLeftOutNotice";
 export { QueryProvider } from "./components/QueryProvider";
 export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
 export { useAppActive } from "./hooks/use-app-active";
 export { useBusinessTimeZone } from "./hooks/use-business-time-zone";
+export { useTabBarRoom } from "./hooks/use-tab-bar-room";
 export { currentUnsentSource, setUnsentSource, setWaitingCount } from "./hooks/use-waiting";
 export { TabScreen } from "./screens/TabScreen";
 export { personFiles, type ShareDevice, shareDevice } from "./share-device";
+export { sheetOptions } from "./sheet-options";
 export type { AllUnsent, UnsentChanges, UnsentSource } from "./sign-out-warning";
 export { APP_TABS, type AppTab } from "./tabs";

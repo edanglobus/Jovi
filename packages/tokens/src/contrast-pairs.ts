@@ -14,8 +14,8 @@ export const contrastPairs: readonly ContrastPair[] = [
   ...text("text/primary", pageBackgrounds),
   ...text("text/secondary", pageBackgrounds),
   ...text("text/tertiary", pageBackgrounds),
-  // bg/brand-subtle: a hovered Tertiary button (B364).
-  ...text("text/link", [...pageBackgrounds, "bg/brand-subtle"]),
+  // bg/brand-subtle: a hovered Tertiary button (B364). bg/brand-selected: the picked tab (B351).
+  ...text("text/link", [...pageBackgrounds, "bg/brand-subtle", "bg/brand-selected"]),
   ...text("money/positive", pageBackgrounds),
   // 4.23:1 on bg/page and 3.98:1 on bg/selected: white cards only (question for Edan).
   ...text("text/quaternary", ["bg/surface"]),
