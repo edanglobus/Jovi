@@ -6316,6 +6316,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -6532,6 +6535,404 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/own-jobs:
+    post:
+      operationId: addOwnJob
+      summary:
+        A tech adds a job for a business they work for. It is theirs at once (accepted), with their
+        usual split. The answer is the same whether or not the business knows the customer. Sending
+        the same id again answers the saved job
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.add_own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  description: Made on the device (UUIDv7), so a retry is safe
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                phone:
+                  description: Typed any way; saved as E.164
+                  type: string
+                customerName:
+                  description: Kept on the job; fills the business's customer only where it has no name
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                customerEmail:
+                  description: Kept on the job; fills the business's customer only where it has no email
+                  type: string
+                address:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                jobTypeId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                scheduledAt:
+                  description: UTC; leave out for now. More than 5 minutes in the past is refused
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                quotedPriceCents:
+                  description: Cents
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                notes:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                customFields:
+                  default: {}
+                  description: Keys from the job type's fields
+                  type: object
+                  propertyNames:
+                    type: string
+                  additionalProperties:
+                    anyOf:
+                      - type: string
+                        maxLength: 200
+                      - type: number
+                      - type: boolean
+                placeId:
+                  description:
+                    The picked suggestion's placeId. The API looks up its city, ZIP and point for the
+                    offer's area; if that fails the job still saves with no place
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,300}$
+                allowOpenJob:
+                  default: false
+                  description: Send true after the tech saw the warning about their own open job
+                  type: boolean
+              required:
+                - id
+                - businessId
+                - phone
+                - address
+                - jobTypeId
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobTypeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      status:
+                        type: string
+                        enum:
+                          - new
+                          - offered
+                          - accepted
+                          - on_the_way
+                          - arrived
+                          - done
+                          - canceled
+                      techId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: Who the job was given to; null until accepted or assigned
+                      address:
+                        type: string
+                      scheduledAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: UTC; null = now
+                      urgent:
+                        type: boolean
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      leadSource:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - google
+                              - yelp
+                              - repeat
+                              - referral
+                              - other
+                          - type: "null"
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                      customFields:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          anyOf:
+                            - type: string
+                              maxLength: 200
+                            - type: number
+                            - type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
+                    required:
+                      - id
+                      - number
+                      - businessId
+                      - jobTypeId
+                      - status
+                      - techId
+                      - address
+                      - scheduledAt
+                      - urgent
+                      - quotedPriceCents
+                      - leadSource
+                      - notes
+                      - customFields
+                      - createdAt
+                      - stuck
+                      - durationMinutes
+                    additionalProperties: false
+                required:
+                  - job
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: As createJob: a field is missing or wrong, a custom field breaks its
+            job type (path customFields.<key>), the job type is not in the business (path
+            jobTypeId), or scheduledAt is too far in the past (path scheduledAt). Sending the same
+            id again answers the saved job, never this
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.add_own
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            open_job_exists: The caller holds an open job for this phone in this business and
+            allowOpenJob is not true. details lists each one (path openJobIds, message = job id). An
+            open job the caller does not hold is never told
+
+
+            job_id_taken: Another job has this id, or the caller added it and it is not theirs any
+            more (undone, given back or given to someone else)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/own-jobs/{jobId}/undo:
+    post:
+      operationId: undoOwnJob
+      summary:
+        "Undo a job the caller just added: it is gone and the owner never gets a notice. The app
+        offers it for 10 seconds; the API takes it until 20 seconds after the save. A repeat answers
+        the same"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.add_own
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                required:
+                  - jobId
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.add_own
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or did not add this job as a tech"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "undo_too_late: More than 20 seconds passed, the job is not theirs and accepted any
+            more, or it has an estimate or invoice"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/status:
     post:
       operationId: moveJobStatus
@@ -6617,6 +7018,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -6923,6 +7327,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -7295,6 +7702,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -8185,6 +8595,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -8480,6 +8893,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -9090,6 +9506,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -9226,7 +9645,9 @@ paths:
                         type: string
                         description: E.164
                       email:
-                        description: "The saved email only on a job the caller created; else null (write-only, #310)"
+                        description:
+                          "Only on a job the caller created; else null (write-only, #310). On a job a tech added,
+                          the email they typed, never the saved one (B435)"
                         type:
                           - string
                           - "null"
@@ -12345,7 +12766,9 @@ paths:
         - jobs
       security:
         - bearer: []
-      x-permission: job.create
+      x-permission:
+        - job.create
+        - job.add_own
       requestBody:
         required: true
         content:
@@ -12422,7 +12845,7 @@ paths:
           description: |-
             no_business: The caller belongs to no business
 
-            permission_denied: The caller lacks job.create
+            permission_denied: The caller lacks job.create or job.add_own
           content:
             application/json:
               schema:
@@ -12473,7 +12896,9 @@ paths:
         - jobs
       security:
         - bearer: []
-      x-permission: job.create
+      x-permission:
+        - job.create
+        - job.add_own
       requestBody:
         required: true
         content:
@@ -12558,7 +12983,7 @@ paths:
           description: |-
             no_business: The caller belongs to no business
 
-            permission_denied: The caller lacks job.create
+            permission_denied: The caller lacks job.create or job.add_own
           content:
             application/json:
               schema:
@@ -14704,6 +15129,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -14968,6 +15396,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -15576,6 +16007,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -16328,6 +16762,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -16566,6 +17003,9 @@ paths:
                         type: string
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          "All zeros for a tech on a job they added: the real id would tell whether the business
+                          knew the customer (B435)"
                       jobTypeId:
                         type: string
                         format: uuid
@@ -18399,6 +18839,7 @@ paths:
                             - fix_requested
                             - job_closed
                             - job_stuck
+                            - job_added
                             - evening_summary
                             - new_device_login
                             - export_ready
@@ -18450,6 +18891,32 @@ paths:
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                             - type: "null"
                           description: The export a tap opens; null when it is not about one
+                        addedJob:
+                          anyOf:
+                            - type: object
+                              properties:
+                                techName:
+                                  description: Who added it; null when they have no name now
+                                  type:
+                                    - string
+                                    - "null"
+                                startsAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  description: "UTC: the scheduled time, or when a now job was added"
+                                customerHasOpenJob:
+                                  type: boolean
+                                  description: The customer had another open job when this one was added
+                              required:
+                                - techName
+                                - startsAt
+                                - customerHasOpenJob
+                              additionalProperties: false
+                            - type: "null"
+                          description:
+                            On a job_added row, only for a caller who may see every job; null otherwise. Never the
+                            customer (B435)
                       required:
                         - id
                         - businessId
@@ -18462,6 +18929,7 @@ paths:
                         - jobNumber
                         - amountCents
                         - exportId
+                        - addedJob
                       additionalProperties: false
                   nextCursor:
                     type:
@@ -18567,6 +19035,7 @@ paths:
                           - fix_requested
                           - job_closed
                           - job_stuck
+                          - job_added
                           - evening_summary
                           - new_device_login
                           - export_ready
@@ -18684,6 +19153,7 @@ paths:
                             - fix_requested
                             - job_closed
                             - job_stuck
+                            - job_added
                             - evening_summary
                         audience:
                           type: string
@@ -18773,6 +19243,7 @@ paths:
               - fix_requested
               - job_closed
               - job_stuck
+              - job_added
               - evening_summary
       requestBody:
         required: true
@@ -18815,6 +19286,7 @@ paths:
                           - fix_requested
                           - job_closed
                           - job_stuck
+                          - job_added
                           - evening_summary
                       audience:
                         type: string

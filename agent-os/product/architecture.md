@@ -116,7 +116,10 @@ The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).
 The stuck job alert (B201): trigger `jobs.plan_stuck_alert` plans a `messaging.stuck_job_alert`
 queue item 60 minutes after the move on the way; the handler runs `messaging.alert_stuck_job`
-(job_stuck to each `job.assign` holder once, `NotificationSaved` for the push). Messaging's
+(job_stuck to each `job.assign` holder once, `NotificationSaved` for the push).
+A job a tech adds (B435): `jobs.add_own_job` plans a `messaging.job_added` queue item {jobId} for 20
+seconds later, when the undo ends; the handler runs `messaging.tell_job_added` (job_added to each
+`job.view_all` holder but the adder; skipped when undone). Messaging's
 queue handlers leave through `messagingQueueHandlers` in its `index.ts`.
 The evening summary (B294): hourly pg_cron plans a `messaging.evening_summary` item {day} for
 19:00 business time; the handler runs `messaging.evening_summary` (owners by `analytics.view_all`)

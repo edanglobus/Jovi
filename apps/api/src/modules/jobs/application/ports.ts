@@ -61,10 +61,14 @@ export interface NewJobRow {
   customerEmail?: string | undefined;
 }
 
-export type CreateJobOutcome =
-  | { outcome: "created" | "existing"; job: Job; customer: Customer | null }
+/** Why a new job was not saved. */
+export type NewJobRefusal =
   | { outcome: "open_job_exists"; openJobIds: string[] }
   | { outcome: "id_taken" | "unknown_job_type" | "scheduled_in_past" };
+
+export type CreateJobOutcome =
+  | { outcome: "created" | "existing"; job: Job; customer: Customer | null }
+  | NewJobRefusal;
 
 export interface JobsRepo {
   /** The live job type's fields in the business, or null. Runs as the caller. */
@@ -82,6 +86,20 @@ export interface JobsRepo {
   ): Promise<FieldDefinition[] | null>;
   /** Creates the job and saves its customer in one transaction, or answers the saved job. */
   create(userId: string, job: NewJobRow): Promise<CreateJobOutcome>;
+}
+
+/** A job a tech adds for themself (B435): what createJob takes, less what is the owner's to set. */
+export type OwnJobRow = Omit<NewJobRow, "leadSource" | "urgent" | "durationMinutes">;
+
+/** On open_job_exists: only open jobs the caller holds. */
+export type AddOwnJobOutcome = { outcome: "created" | "existing"; job: Job } | NewJobRefusal;
+export type UndoOwnJobOutcome = "undone" | "too_late" | "not_found";
+
+export interface OwnJobsRepo {
+  /** Saves the job, its place, customer and the owner's notice in one transaction. Needs job.add_own. */
+  add(userId: string, job: OwnJobRow): Promise<AddOwnJobOutcome>;
+  /** Takes the caller's own add back, a few seconds after it. Needs job.add_own. */
+  undo(userId: string, businessId: string, jobId: string): Promise<UndoOwnJobOutcome>;
 }
 
 export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
@@ -516,7 +534,7 @@ export interface AddressFinder {
   }): Promise<AddressLookup<ResolvedAddress | null>>;
 }
 
-/** The caller's live job.create right (B29: the token may be an hour old). No right: 42501. */
+/** The caller's live right to make jobs, job.create or job.add_own (B29: the token may be an hour old). No right: 42501. */
 export interface JobCreateCheck {
   check(userId: string, businessId: string): Promise<void>;
 }
@@ -526,15 +544,15 @@ export type JobIdState = "free" | "here" | "taken";
 
 /** Asked before a paid place lookup, so a lookup that would save nothing is never paid (B226). */
 export interface JobIdCheck {
-  /** Needs job.create, else 42501. */
+  /** Needs job.create or job.add_own, else 42501. */
   state(userId: string, businessId: string, jobId: string): Promise<JobIdState>;
 }
 
 /** The caller's resolved picks, kept 24 hours so a job saves its place without a second paid call (B226). */
 export interface PickedPlaces {
-  /** A second resolve of the same place replaces it. Needs job.create. */
+  /** A second resolve of the same place replaces it. Needs job.create or job.add_own. */
   remember(userId: string, businessId: string, placeId: string, place: AddressPlace): Promise<void>;
-  /** The caller's own pick of that place inside 24 hours, else null. Needs job.create. */
+  /** The caller's own pick of that place inside 24 hours, else null. Needs job.create or job.add_own. */
   find(userId: string, businessId: string, placeId: string): Promise<AddressPlace | null>;
 }
 

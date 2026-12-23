@@ -86,7 +86,11 @@ export const jobSchema = z.object({
   id: z.uuid(),
   number: jobNumberSchema,
   businessId: z.uuid(),
-  customerId: z.uuid(),
+  customerId: z
+    .uuid()
+    .describe(
+      "All zeros for a tech on a job they added: the real id would tell whether the business knew the customer (B435)",
+    ),
   jobTypeId: z.uuid(),
   status: z.enum(jobStatuses),
   techId: z.uuid().nullable().describe("Who the job was given to; null until accepted or assigned"),
@@ -282,7 +286,7 @@ export const undoOwnJob = defineRoute({
     {
       status: 409,
       code: "undo_too_late",
-      when: `More than ${UNDO_ADD_TAKEN_SECONDS} seconds passed, or the job is not theirs and accepted any more`,
+      when: `More than ${UNDO_ADD_TAKEN_SECONDS} seconds passed, the job is not theirs and accepted any more, or it has an estimate or invoice`,
     },
   ],
 });
@@ -1932,7 +1936,8 @@ export const suggestAddresses = defineRoute({
   path: "/v1/addresses/suggest",
   tag: "jobs",
   summary: "Address suggestions for a new job while the address is typed, at most 5",
-  access: "job.create",
+  // A tech types an address too when they add a job (B435).
+  access: ["job.create", "job.add_own"],
   body: z.object({
     businessId: z.uuid(),
     text: z.string().trim().min(3).max(200),
@@ -1970,7 +1975,7 @@ export const resolveAddress = defineRoute({
   path: "/v1/addresses/resolve",
   tag: "jobs",
   summary: "The full address and its lat and lng for a picked suggestion. Ends the search session",
-  access: "job.create",
+  access: ["job.create", "job.add_own"],
   body: z.object({
     businessId: z.uuid(),
     placeId: placeIdSchema.describe("From suggestAddresses"),
@@ -2000,6 +2005,8 @@ export const jobRoutes = [
   listJobTypePercents,
   setJobTypePercent,
   createJob,
+  addOwnJob,
+  undoOwnJob,
   moveJobStatus,
   closeJob,
   correctJobAmount,

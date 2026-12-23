@@ -34,7 +34,7 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps, pe
   };
 
   mountRoute(app, suggestAddressesRoute, async ({ caller, body, c }) => {
-    assertCan(caller, body.businessId, "job.create");
+    assertCan(caller, body.businessId, ["job.create", "job.add_own"]);
     await countHit(caller.userId);
     const found = await deps.suggestAddresses(caller.userId, body.businessId, {
       text: body.text,
@@ -45,7 +45,7 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps, pe
   });
 
   mountRoute(app, resolveAddressRoute, async ({ caller, body, c }) => {
-    assertCan(caller, body.businessId, "job.create");
+    assertCan(caller, body.businessId, ["job.create", "job.add_own"]);
     await countHit(caller.userId);
     const found = await deps.resolveAddress(caller.userId, body.businessId, {
       placeId: body.placeId,

@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(35);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -471,6 +471,20 @@ begin
 end
 $$;
 
+-- jobs.tech_adds (B435): one row per job, as if a tech added it; no role reads it, only definer
+-- functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('jobs.tech_adds') is not null then
+    execute $q$insert into jobs.tech_adds (business_id, job_id, added_by, customer_name, customer_email)
+               select j.business_id, j.id, j.created_by, 'Carla', 'carla@example.com'
+                 from jobs.jobs j
+                where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
+
 -- documents.invoices and documents.invoice_lines (B335): one draft with a line per job; no role
 -- reads them, only definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -751,6 +765,8 @@ select is(
         'identity.user_login_of(uuid)',
         'identity.web_session_ends_at(uuid,uuid)',
         'jobs.add_job_type(uuid,text,text,integer,integer,integer)',
+        -- B435: a tech adds a job for themself (undo_own_job takes it back).
+        'jobs.add_own_job(uuid,uuid,text,text,text,text,uuid,timestamp with time zone,integer,text,jsonb,boolean,jsonb)',
         'jobs.archive_job_type(uuid,uuid)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
         'jobs.canceled_view(uuid,uuid)',
@@ -784,6 +800,7 @@ select is(
         'jobs.send_estimate(uuid,uuid)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
         'jobs.stored_job_number(uuid,uuid)',
+        'jobs.undo_own_job(uuid,uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
         'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid,bigint)',
@@ -812,6 +829,8 @@ select is(
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
         'messaging.settle_push_tickets(uuid,text[],text[])',
+        -- B435: the queue worker's notice of a job a tech added (no caller).
+        'messaging.tell_job_added(uuid,uuid)',
         'messaging.unsubscribe_email(uuid,text)', 'messaging.unsubscribe_target(uuid)',
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
@@ -914,6 +933,12 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.estimate_lines'),
   array[true],
   'Given `jobs.estimate_lines` rows of business A and B, when an owner of A reads `jobs.estimate_lines`, then they see none'
+);
+-- B435: what a tech typed is checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.tech_adds'),
+  array[true],
+  'Given `jobs.tech_adds` rows of business A and B, when an owner of A reads `jobs.tech_adds`, then they see none'
 );
 -- B335: invoices are checked by name too (one null row each: refused).
 select is(

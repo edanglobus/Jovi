@@ -58,6 +58,19 @@ describe("OpenAPI document", () => {
     expect(op(doc, "/health", "get").responses["401"]).toBeUndefined();
   });
 
+  // B435. Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
+  it("Given a route that takes any one of several permissions, when the document is built, then it names them all", () => {
+    const either = defineRoute({ ...closeJob, access: ["job.create", "job.add_own"] });
+
+    const close = op(buildOpenApi([either]), "/v1/jobs/{jobId}/close", "post");
+
+    expect(close.security).toEqual([{ bearer: [] }]);
+    expect(close["x-permission"]).toEqual(["job.create", "job.add_own"]);
+    expect(close.responses["403"].description).toContain(
+      "The caller lacks job.create or job.add_own",
+    );
+  });
+
   it("Given a money route, when the document is built, then it requires an Idempotency-Key header", () => {
     const close = op(buildOpenApi([closeJob]), "/v1/jobs/{jobId}/close", "post");
 

@@ -73,6 +73,7 @@ One helper gives the contact; every read below uses it. It applies to the caller
 - **Email typed at close**: on a job they added it fills only an empty email, and counts as typed. On a job the
   owner sent, as today. Otherwise adding a job would let a tech change any customer's email
 - After close everything hides as in B433
+- The RLS policy `jobs_read_given` leaves out a job the caller made: the row has the real `customer_id`
 
 ## Undo and the owner's notice
 
@@ -87,7 +88,9 @@ One helper gives the contact; every read below uses it. It applies to the caller
 - **Undo** locks the job, then `jobs.remove_added_job` (inner, granted to no one): soft deletes the job, writes
   address `erased`, clears notes, custom fields, place and the typed name and email. The customer: `job_count`
   down by one; deleted (all personal fields wiped) when this job made it and no other job uses it; else each
-  field this job filled goes back to empty if nobody changed it since
+  field this job filled goes back to empty if nobody changed it since and the owner made no job for them since
+- An estimate or invoice made in those seconds: 409 `undo_too_late`, the customer may have it already and
+  it holds their name and address
 - The job shows on the owner's live pages in those seconds. Only the notice waits
 
 ## What later rows get from here
