@@ -67,6 +67,15 @@
         }
       }
     },
+    "sunny": {
+      "400": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1, 0.7843, 0.2392],
+          "hex": "#FFC83D"
+        }
+      }
+    },
     "chart-blue": {
       "50": {
         "$value": {
@@ -321,6 +330,10 @@
       "brand-selected": {
         "$value": "{primitive.brand.50}",
         "$description": "The picked tab"
+      },
+      "mascot": {
+        "$value": "{primitive.sunny.400}",
+        "$description": "Behind the mascot, on log in and in pictures. Never a status"
       }
     },
     "border": {

@@ -1,4 +1,4 @@
-# Brand: name and app icon
+# Brand: name, app icon and mascot
 
 Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New look · v4", section
 383:5764). The name is not final: it may change before production. "Jovi" stays the code name.
@@ -18,6 +18,18 @@ Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New l
    plain files, a test fails until they match
 3. Icon: edit `app-icon.svg`, then `node scripts/brand-icons.mjs` draws every web and phone file
 4. Figma: the `Log in logo` component 357:4484 and the sidebar texts on page 08
+
+## Change the mascot's name or look
+
+He is "Bax" to people and `Mascot` in code (rules and pictures: [`design/v4/bax`](../v4/bax/README.md)). No screen
+names him or a picture, so a change stays here:
+
+1. `MASCOT_NAME` in `packages/shared/src/constants/product.ts`
+2. Pictures: new files with the same names in `design/v4/bax/poses`, then `node scripts/brand-mascot.mjs`
+   draws the apps' files. `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
+3. A pose that is new to an app: add it to `PICTURES` in the script, run it, then to `pictures` in that app's
+   `features/brand/Mascot.tsx`. A whole new pose: `MASCOT_POSES` too
+4. His yellow: `bg/mascot` in `packages/tokens`
 
 Not part of a rename (accounts and installed apps depend on them): the `jovi://` link, bundle ids,
 Expo slug, cloud projects, the repository, `@jovi/*` packages, storage keys and cookies.

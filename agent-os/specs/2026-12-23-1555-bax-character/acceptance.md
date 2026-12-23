@@ -12,7 +12,7 @@
 ## Phone (B541, B542, B548)
 
 - [ ] Given the app is opening, when it is ready, then the start screen goes away without waiting for Bax
-- [ ] Given no session, when Welcome opens, then he peeks over the card and Log in and Create account work as before
+- [ ] Given no session, when Welcome opens, then he stands and waves over the card and Log in and Create account work as before
 - [ ] Given Get started is not finished, when Today opens, then he peeks over that card, and is gone once it is hidden
 - [ ] Given no open jobs, when Jobs opens, then he sleeps above "Quiet. Too quiet." and New job
 - [ ] Given no internet and nothing saved to show, when Jobs opens, then he is unplugged and Try again asks again
@@ -33,8 +33,9 @@
 
 ## Web, email and notices (B545, B546, B547)
 
-- [ ] Given the web log in, when it opens, then he is beside the form, and under 900 px only the form shows
-- [ ] Given no jobs at all, when web Jobs opens, then he sleeps above New job and Bring in old jobs
+- [x] Given the web log in, when it opens, then he waves beside the form, and under 900 px only the form shows
+- [x] Given no jobs at all, when web Jobs opens, then he sleeps above New job (Bring in old jobs waits for an import on the web)
+- [x] Given web Get started shows, when Today opens, then he peeks over that card, and is gone once it is hidden
 - [ ] Given pictures are off, when the invite email opens, then its text and Join the team still say everything
 - [ ] Given a new job, split or settle-up notice, when it shows, then his face is beside it; other notices have no face
 - [ ] Given a receipt, estimate or message to a customer, when it is made, then Bax is not in it

@@ -142,7 +142,8 @@ export {
   type TextDirection,
   textDirection,
 } from "./constants/locales";
-export { PRODUCT_NAME } from "./constants/product";
+export { MASCOT_PEEK, MASCOT_POSES, type MascotPose } from "./constants/mascot";
+export { MASCOT_NAME, PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,

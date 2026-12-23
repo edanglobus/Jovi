@@ -1,3 +1,5 @@
-// Door of the brand feature: the product's logo, the same on every page. Its own feature because
-// auth and ui both sit above it. Change it: design/brand/README.md.
+// Door of the brand feature: the product's logo and its mascot, the same on every page. Its own
+// feature because auth and ui both sit above it. Change them: design/brand/README.md.
 export { AppLogo } from "./AppLogo";
+export { Mascot } from "./Mascot";
+export { MascotPeek } from "./MascotPeek";

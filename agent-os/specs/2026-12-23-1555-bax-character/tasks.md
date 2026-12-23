@@ -1,6 +1,8 @@
 # Tasks
 
-1. **B540** `Mascot`, `MascotPeek` and `MASCOT_NAME`, the brand script, both apps
+Status: approved. Spec approved by: Edan on 2026-12-23 (the 15 pictures, "make things encapsulated", and to build it now)
+
+1. **B540** `Mascot`, `MascotPeek` and `MASCOT_NAME`, the brand script, both apps (web: done with B545; phone: with B541)
 2. **B541** Phone: start, welcome, first day, no jobs, no internet, help (after 1)
 3. **B542** Phone: new offer (after 1, B352)
 4. **B543** Phone: closing a job with `MascotCheer` (after 1, B353)

@@ -53,6 +53,10 @@ His name and look may still change after the trademark check. Then only the bran
 
 ## Small choices (Claude's, easy to change)
 
+- Web log in and forgot password show him; create account keeps the phone picture, as someone new wants to see the product
+- Web Jobs with no job at all hides the search and filters, as drawn. "Bring in old jobs" is left out until the
+  web can import (no row yet), and the text does not mention Excel. This replaces the B101 rule that the page said
+  "No jobs match these filters" there; a test of `jobs-page.dom.test.tsx` changed with it
 - The start screen shows him only while the app loads; it never makes loading longer
 - Moving clips load after the screen, so the phone's size limit (B515) is checked in B540 and B543
 
