@@ -7434,9 +7434,11 @@ paths:
     post:
       operationId: closeJob
       summary:
-        "Close an arrived job with the money and parts, or close a taken job as customer canceled.
-        Splits the money and writes the tech's ledger move. For a tech the answer hides the
-        customer: address is empty, notes null, customFields {}"
+        "Close an arrived job with the money and parts (with job.view_all also an accepted or on
+        the way job: no skipped time is made up and the customer gets no receipt or review request),
+        or close a taken job as customer canceled. Splits the money and writes the tech's ledger
+        move. For a tech the answer hides the customer: address is empty, notes null, customFields
+        {}"
       tags:
         - jobs
       security:
@@ -7827,8 +7829,8 @@ paths:
             a new key per action
 
 
-            illegal_status_change: Done needs an arrived job; customer canceled needs an accepted,
-            on the way or arrived job
+            illegal_status_change: Done needs an arrived job, or with job.view_all an accepted, on
+            the way or arrived one; customer canceled needs an accepted, on the way or arrived job
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and
@@ -18450,7 +18452,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "illegal_status_change: The job is not arrived, so it can't close as done"
+          description:
+            "illegal_status_change: The job can't close as done now: it needs arrived, or with
+            job.view_all accepted, on the way or arrived"
           content:
             application/json:
               schema:
