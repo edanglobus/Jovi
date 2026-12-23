@@ -7,14 +7,15 @@ import { Button, Dialog, muted, OverPanel, text } from "../../ui";
 export function PartsConfirmDialog({
   body,
   anyway,
-  sending,
+  disabled,
   onCancel,
   onAnyway,
 }: {
   body: string;
   /** "Save anyway", "Close anyway". */
   anyway: string;
-  sending: boolean;
+  /** It can't be sent now: in flight, or the job changed. */
+  disabled: boolean;
   onCancel: () => void;
   onAnyway: () => void;
 }) {
@@ -26,7 +27,7 @@ export function PartsConfirmDialog({
           <Button variant="ghost" onPress={onCancel}>
             {t("jobs.correct.cancel")}
           </Button>
-          <Button onPress={onAnyway} disabled={sending}>
+          <Button onPress={onAnyway} disabled={disabled}>
             {anyway}
           </Button>
         </div>

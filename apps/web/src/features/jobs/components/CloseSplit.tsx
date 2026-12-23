@@ -28,6 +28,8 @@ function Split({ close }: { close: CloseJobView }) {
         </>
       );
     }
+    case "changed":
+      return <DrawerNote role="alert">{close.changed}</DrawerNote>;
     default:
       return (
         <DrawerNote
@@ -38,7 +40,7 @@ function Split({ close }: { close: CloseJobView }) {
             </Button>
           }
         >
-          {t("jobs.close.splitFailed")}
+          {t(view.kind === "offline" ? "jobs.close.splitOffline" : "jobs.close.splitFailed")}
         </DrawerNote>
       );
   }

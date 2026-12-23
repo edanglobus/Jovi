@@ -481,8 +481,8 @@ describe("the split", () => {
     await wait(400);
 
     expect(gain).toBe(true);
-    expect(panel()).toContain("-$20.00");
-    expect(isGreen("Dani gives you")).toBe(false);
+    expect(value("You give Dani")).toBeDefined();
+    expect(isGreen("You give Dani")).toBe(false);
   });
 
   it("Given the preview fails, then the split says so with Try again, and the job can still be closed", async () => {

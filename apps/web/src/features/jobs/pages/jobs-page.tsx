@@ -1,4 +1,4 @@
-import type { JobsTablePage } from "@jovi/shared";
+import type { JobListItem, JobsTablePage } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
@@ -48,6 +48,8 @@ type PanelProps = {
   drillChip: string | null;
   onDropDrill: () => void;
   selectedId: string | null;
+  /** The open job, also once the list dropped it. */
+  openJob: JobListItem | undefined;
   /** The open job's contact and timeline (B157). */
   detail: JobDetailView;
   /** The open done job's Money card and correction (B240). */
@@ -130,7 +132,7 @@ export function JobsPanel(props: PanelProps) {
   }
   // After a 403 or 404 the held jobs must not show, the drawer's either.
   const shown = props.state === "error" ? undefined : props.page;
-  const openJob = shown?.items.find((job) => job.id === props.selectedId);
+  const openJob = props.state === "error" ? undefined : props.openJob;
   const chips = filterChips({
     filters: props.filters,
     techs: props.techs,

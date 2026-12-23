@@ -39,6 +39,8 @@ export const EMPTY_PART: TypedPart = { name: "", price: "", paidBy: "business", 
 
 export interface CloseDraft extends MethodPick {
   amount: string;
+  /** Until it is typed in, the amount is the job's quote, also after Edit job. */
+  amountTyped: boolean;
   /** Other is open and shows Check and Venmo. */
   other: boolean;
   parts: PartDraft[];
@@ -46,9 +48,10 @@ export interface CloseDraft extends MethodPick {
   part: TypedPart | null;
 }
 
-/** The form starts at the quote; how they paid is never guessed. */
-export const startClose = (quotedPriceCents: number | null): CloseDraft => ({
-  amount: quotedPriceCents === null ? "" : (quotedPriceCents / 100).toFixed(2),
+/** How they paid is never guessed. */
+export const START_CLOSE: CloseDraft = {
+  amount: "",
+  amountTyped: false,
   other: false,
   paymentMethod: null,
   paidTo: "tech",
@@ -56,7 +59,13 @@ export const startClose = (quotedPriceCents: number | null): CloseDraft => ({
   parts: [],
   partsOpen: false,
   part: null,
-});
+};
+
+export const withQuote = (draft: CloseDraft, quotedPriceCents: number | null): CloseDraft => {
+  if (draft.amountTyped) return draft;
+  const amount = quotedPriceCents === null ? "" : (quotedPriceCents / 100).toFixed(2);
+  return { ...draft, amount };
+};
 
 type How = "cash" | "card" | "zelle" | "other";
 
@@ -136,36 +145,55 @@ export function sendLabel(draft: CloseDraft): string {
     : t("jobs.close.sendAmount", { amount: money(cents) });
 }
 
+/** Below zero a share is money paid, so the words turn around: no line ever has a minus. */
+function shareLabels(techHasIt: boolean, hasBusinessParts: boolean) {
+  return techHasIt
+    ? ({
+        tech: ["jobs.money.keeps", "jobs.close.paysOnTop"],
+        you: ["jobs.money.givesYou", "jobs.money.youGive"],
+      } as const)
+    : ({
+        tech: ["jobs.money.youGive", "jobs.money.givesYou"],
+        // The business's share holds the parts it paid, so it is more than what the business keeps.
+        you: [
+          hasBusinessParts ? "jobs.close.shareWithParts" : "jobs.money.youKeep",
+          "jobs.close.youPayOnTop",
+        ],
+      } as const);
+}
+
+function noteWords(preview: ClosePreview, name: string): string {
+  const { techPartsCents, techCutCents, techPercent: percent } = preview;
+  const cut = { name, percent, cut: money(Math.abs(techCutCents)) };
+  const loss = techCutCents < 0;
+  if (techPartsCents === 0) return t(loss ? "jobs.close.noteLoss" : "jobs.close.note", cut);
+  const parts = money(techPartsCents);
+  return t(loss ? "jobs.close.notePartsLoss" : "jobs.close.noteParts", { ...cut, parts });
+}
+
 /** The split as the API sent it, no sums here. */
 export function splitWords(
   preview: ClosePreview,
   name: string,
 ): { lines: DrawerLine[]; note: string } {
   const { techShareCents, businessShareCents, partsCents, techPartsCents } = preview;
-  const techHasIt = preview.paidTo === "tech";
-  // The business's share holds the parts it paid, so it is more than what the business keeps.
-  const yoursLabel =
-    partsCents > techPartsCents ? "jobs.close.shareWithParts" : "jobs.money.youKeep";
-  const cut = { name, percent: preview.techPercent, cut: money(preview.techCutCents) };
+  const labels = shareLabels(preview.paidTo === "tech", partsCents > techPartsCents);
   return {
     lines: [
       {
         key: "tech",
-        label: t(techHasIt ? "jobs.money.keeps" : "jobs.money.youGive", { name }),
-        value: money(techShareCents),
+        label: t(labels.tech[techShareCents < 0 ? 1 : 0], { name }),
+        value: money(Math.abs(techShareCents)),
       },
       {
         key: "you",
-        label: techHasIt ? t("jobs.money.givesYou", { name }) : t(yoursLabel),
-        value: money(businessShareCents),
+        label: t(labels.you[businessShareCents < 0 ? 1 : 0], { name }),
+        value: money(Math.abs(businessShareCents)),
         // Green is money that comes to you: a loss stays dark.
         ...(businessShareCents >= 0 && { look: "positive" as const }),
       },
     ],
-    note:
-      techPartsCents > 0
-        ? t("jobs.close.noteParts", { ...cut, parts: money(techPartsCents) })
-        : t("jobs.close.note", cut),
+    note: noteWords(preview, name),
   };
 }
 
@@ -182,8 +210,8 @@ const failure = (body: string, retry: boolean): CloseFailure => ({
   retry,
 });
 
-/** No answer, or the server broke after it may have saved: the job may be closed by now. */
-export const mayHaveClosed = (code: string | null): boolean =>
+/** No answer, or the server broke after it may have saved: a close or a photo may be in by now. */
+export const mayHaveSaved = (code: string | null): boolean =>
   isNetworkFailure(code) || code === "internal_error";
 
 /** Why the close failed, by error code (null: it never got an answer). */
@@ -197,8 +225,18 @@ export function closeFailure(code: string | null): CloseFailure {
   return failure(t("jobs.close.other"), true);
 }
 
+/** The upload was sent whole, but whether the API kept it is not known. */
+export const PHOTO_MAYBE_SAVED = "photo_maybe_saved";
+
 /** The photo goes first: when it fails, the job stays open. */
 export function photoFailure(code: string | null): CloseFailure {
+  if (code === PHOTO_MAYBE_SAVED) {
+    return {
+      title: t("jobs.close.photoMaybeSaved"),
+      body: t("jobs.close.photoMaybeSavedBody"),
+      retry: true,
+    };
+  }
   const refused = code === "permission_denied" || code === "forbidden";
   return {
     title: t("jobs.close.photoFailed"),
@@ -216,17 +254,21 @@ export const partWaitsFailure = (): CloseFailure => ({
 
 export type FailedStep = { step: "photo" | "close"; code: string | null };
 
-/** A close that failed after its panel closed: names the job and why, for the page. */
+/** A close that failed after its panel closed: names the job and why, for the page. `changed` is
+ * what to say when the job moved on: an older try may have closed it. */
 export function lateCloseFailure(
   job: string,
   { step, code }: FailedStep,
+  changed: string,
 ): { title: string; reason: string } {
   const title = t("jobs.close.lateFailed", { job });
   if (code === "illegal_status_change" || code === "not_found") {
-    return { title, reason: t("jobs.close.changed") };
+    return { title, reason: changed };
   }
+  if (code === PHOTO_MAYBE_SAVED) return { title, reason: t("jobs.close.latePhotoMaybeSaved") };
   if (step === "photo") return { title, reason: t("jobs.close.photoFailed") };
   if (isNetworkFailure(code)) return { title, reason: t("jobs.close.lateNoAnswer") };
+  if (mayHaveSaved(code)) return { title, reason: t("jobs.close.lateMaybe") };
   if (code === "parts_above_amount_not_confirmed") {
     return { title, reason: t("jobs.close.partsCostMore") };
   }

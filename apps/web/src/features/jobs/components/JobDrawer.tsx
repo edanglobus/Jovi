@@ -214,16 +214,16 @@ function PartsChecks({ correction, close }: Pick<JobDrawerProps, "correction" | 
         <PartsConfirmDialog
           body={`${t("jobs.correct.partsBody")} ${correction.partsConfirm}`}
           anyway={t("jobs.correct.saveAnyway")}
-          sending={correction.saving}
+          disabled={correction.saving}
           onCancel={correction.onCancelParts}
           onAnyway={correction.onConfirmParts}
         />
       ) : null}
       {close?.asking ? (
         <PartsConfirmDialog
-          body={t("jobs.close.partsCostMore")}
+          body={close.changed ?? t("jobs.close.partsCostMore")}
           anyway={t("jobs.close.anyway")}
-          sending={close.sending}
+          disabled={!close.canSend}
           onCancel={close.onKeepForm}
           onAnyway={close.onCloseAnyway}
         />

@@ -1,0 +1,464 @@
+// Spec: agent-os/specs/2026-12-23-0016-web-close-job (B321): the open job stays when the list drops
+// it, a try that may have closed it is remembered, and what a changed job or quote does to the form.
+import { getJobMoney } from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addPart,
+  backLink,
+  CLOSER,
+  closeAnswers,
+  closeButton,
+  closed,
+  field,
+  fill,
+  inPanel,
+  isOff,
+  omar,
+  openJob,
+  panel,
+  pick,
+  split,
+  startClose,
+} from "../../../test/close-job.fake";
+import {
+  A,
+  api,
+  auth,
+  B,
+  detailsOf,
+  dialog,
+  doneJob,
+  failed,
+  host,
+  job,
+  moneyPreview,
+  named,
+  ok,
+  open,
+  openButton,
+  page,
+  press,
+  readAgain,
+  renderAgain,
+  rowOf,
+  sections,
+  sentTo,
+  settle,
+  setUp,
+  tearDown,
+  view,
+  wait,
+  words,
+} from "../../../test/jobs-page.fake";
+import { JobsPage } from ".";
+
+vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
+vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
+
+const CHANGED = "This job changed. Nothing was saved from here.";
+const MAYBE = "Your last try may have closed it";
+
+beforeEach(async () => {
+  setUp();
+  auth.businesses = { [A]: CLOSER };
+  closeAnswers();
+  api.answers.previewJobCorrection = () => ok({ preview: moneyPreview() });
+  api.answers.getJobMoney = () =>
+    ok(
+      getJobMoney.response.schema.parse({
+        money: {
+          amountCents: 13_000,
+          paymentMethod: "cash",
+          paidTo: "tech",
+          techPercent: 35,
+          businessPercent: 65,
+          techName: "Dani",
+          businessName: "Bright Home",
+          partsByTechCents: 0,
+          partsByBusinessCents: 0,
+          techCutCents: 4_550,
+          businessCutCents: 8_450,
+          receiptSentAt: null,
+        },
+      }),
+    );
+  await open(<p />);
+});
+afterEach(tearDown);
+
+const linda = () => omar({ customerName: "Linda Park", quotedPriceCents: 32_000 });
+/** The form of Omar's arrived job, filled, in the In progress view, which drops done jobs. */
+async function filledInView() {
+  const row = omar();
+  const other = linda();
+  await openJob(<JobsPage />, row, {}, [other]);
+  await press(view("In progress"));
+  await press(openButton(rowOf("Omar Haddad")));
+  await startClose();
+  await pick("Cash");
+  await wait(400);
+  const leaves = () => {
+    api.table = () => page([other]);
+    api.answers.getJobDetail = detailsOf([{ ...row, status: "done" }, other]);
+  };
+  return { row, leaves };
+}
+async function filled(...more: ReturnType<typeof omar>[]) {
+  const row = await openJob(<JobsPage />, omar(), {}, more);
+  await startClose();
+  await pick("Cash");
+  await wait(400);
+  return row;
+}
+const reopen = async () => {
+  await press(openButton(rowOf("Omar Haddad")));
+  await startClose();
+};
+const holdClose = () => {
+  let answer: (value: unknown) => void = () => undefined;
+  api.answers.closeJob = () => new Promise((resolve) => (answer = resolve));
+  return async (value: unknown) => {
+    answer(value);
+    await settle();
+  };
+};
+const pageBanner = () => words(host.querySelector('[role="alert"]'));
+
+describe("a view that drops done jobs", () => {
+  it('Given the In progress view, when the job is closed and leaves the list, then the panel stays with "Job closed" and its saved money', async () => {
+    const { leaves } = await filledInView();
+    api.answers.closeJob = (input) => {
+      leaves();
+      return closed(input);
+    };
+
+    await press(closeButton());
+
+    expect(words(host)).not.toContain("Omar Haddad");
+    expect(panel()).toContain("Job closed");
+    expect(panel()).toContain("Omar Haddad");
+    expect(panel()).toContain("Done");
+    expect(sections()[0]).toBe("Money");
+    expect(panel()).toContain("Cash, Dani has it");
+    expect(panel()).toContain("$72.55");
+  });
+
+  it("Given that view and no right to correct an amount, when the job is closed, then its Money shows the amount the API saved", async () => {
+    auth.businesses = { [A]: CLOSER.filter((one) => one !== "job.change_amount_after_close") };
+    const { leaves } = await filledInView();
+    api.answers.closeJob = (input) => {
+      leaves();
+      return closed(input);
+    };
+
+    await press(closeButton());
+
+    expect(panel()).toContain("$130.00");
+    expect(panel()).toContain("Cash");
+  });
+
+  it("Given that view and typed values, when the tech closes the job meanwhile, then the form stays with what was typed and says the job changed", async () => {
+    const { leaves } = await filledInView();
+    await fill("Customer paid", "150.25");
+    leaves();
+
+    await readAgain();
+
+    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(panel()).toContain(CHANGED);
+    expect(isOff(closeButton())).toBe(true);
+  });
+
+  it("Given that view, when the panel is closed, then the job is gone; given the list can no longer be read, then so is the open job", async () => {
+    const { leaves } = await filledInView();
+    leaves();
+    await readAgain();
+    await press(inPanel("Close"));
+    const closedPanel = dialog();
+    await press(openButton(rowOf("Linda Park")));
+    const other = panel();
+    api.table = () => failed("permission_denied");
+    await readAgain();
+
+    expect(closedPanel).toBeNull();
+    expect(other).toContain("Linda Park");
+    expect(dialog()).toBeNull();
+  });
+
+  it("Given the form is open, when the job can no longer be read, then it says the job changed, and Back shows none of its details", async () => {
+    await filled();
+    api.answers.getJobDetail = () => failed("not_found");
+    await readAgain();
+    const said = { text: panel(), amount: field("Customer paid")?.value };
+
+    await press(inPanel("Back to the job"));
+
+    expect(said.text).toContain(CHANGED);
+    expect(said.amount).toBe("130.00");
+    expect(panel()).not.toContain("5 Hill Dr");
+  });
+});
+
+describe("a last try that may have closed it", () => {
+  it("Given a try with no answer or a 5xx, then the job is read again", async () => {
+    for (const code of ["service_unavailable", "internal_error"]) {
+      api.answers.closeJob = () => failed(code);
+      await filled();
+      const reads = sentTo("getJobDetail").length;
+
+      await press(closeButton());
+
+      expect(sentTo("getJobDetail").length, code).toBeGreaterThan(reads);
+    }
+  });
+
+  it("Given such a try, when the panel is closed or another job is opened and the next try finds the job changed, then it says the last try may have closed it", async () => {
+    const leave = {
+      closed: () => press(inPanel("Close")),
+      another: async () => {
+        await press(backLink());
+        await press(openButton(rowOf("Linda Park")));
+      },
+    };
+    for (const [name, go] of Object.entries(leave)) {
+      api.answers.closeJob = () => failed("internal_error");
+      await filled(linda());
+      await press(closeButton());
+      await go();
+      api.answers.closeJob = () => failed("illegal_status_change");
+
+      await reopen();
+      await pick("Cash");
+      await press(closeButton());
+
+      expect(panel(), name).toContain(MAYBE);
+      expect(panel(), name).not.toContain(CHANGED);
+    }
+  });
+
+  it("Given a try that failed after its panel closed, when the next one finds the job changed, then it says so too, and another job does not", async () => {
+    const answer = holdClose();
+    await filled(linda());
+    await press(closeButton());
+    await press(inPanel("Close"));
+    await answer(failed("service_unavailable"));
+    api.answers.closeJob = () => failed("illegal_status_change");
+
+    await press(openButton(rowOf("Linda Park")));
+    await startClose();
+    await pick("Cash");
+    await press(closeButton());
+    const other = panel();
+    await press(inPanel("Back to the job"));
+    await reopen();
+    await pick("Cash");
+    await press(closeButton());
+
+    expect(other).toContain(CHANGED);
+    expect(panel()).toContain(MAYBE);
+  });
+
+  it("Given such a try and a second one that finds the job changed after its panel closed, then the page says the last try may have closed it", async () => {
+    api.answers.closeJob = () => failed("service_unavailable");
+    await filled();
+    await press(closeButton());
+    await fill("Customer paid", "140");
+    const answer = holdClose();
+    await press(closeButton());
+    await press(inPanel("Close"));
+
+    await answer(failed("illegal_status_change"));
+
+    expect(pageBanner()).toContain(MAYBE);
+  });
+
+  it("Given such a try, when the job is then closed for sure, then the words are gone", async () => {
+    api.answers.closeJob = () => failed("service_unavailable");
+    await filled();
+    await press(closeButton());
+    api.answers.closeJob = closed;
+    await press(inPanel("Try again"));
+    // Only a fake can bring it back to arrived: the memory of the lost try must not outlive the close.
+    await readAgain();
+    await startClose();
+    await pick("Cash");
+    api.answers.closeJob = () => failed("illegal_status_change");
+
+    await press(closeButton());
+
+    expect(panel()).toContain(CHANGED);
+    expect(panel()).not.toContain(MAYBE);
+  });
+
+  it("Given a close that failed after its panel closed, then the page says why in words", async () => {
+    const why = {
+      service_unavailable: "No answer came back. Open the job to see if it closed.",
+      internal_error: "Something went wrong. Open the job to see if it closed.",
+      rate_limited: "Something went wrong. Open the job to close it again.",
+      permission_denied: "You can't close this job.",
+      illegal_status_change: CHANGED,
+    };
+    for (const [code, reason] of Object.entries(why)) {
+      const answer = holdClose();
+      const row = await filled();
+      await press(closeButton());
+      await press(inPanel("Close"));
+
+      await answer(failed(code));
+
+      const title = `Couldn't close ${row.jobType.name} · #${row.number}`;
+      expect(pageBanner(), code).toContain(title);
+      expect(pageBanner(), code).toContain(reason);
+    }
+  });
+
+  it("Given a business B job after A's lost try, then B's words are its own, and A's come back with A", async () => {
+    api.answers.closeJob = () => failed("service_unavailable");
+    const row = await filled();
+    await press(closeButton());
+    const ofB = job({ businessId: B, status: "arrived", customerName: "Linda Park" });
+    api.table = () => page([ofB]);
+    api.answers.getJobDetail = detailsOf([ofB]);
+    auth.businesses = { [B]: CLOSER };
+    await renderAgain();
+    const inB = panel();
+    api.table = () => page([row, doneJob()]);
+    api.answers.getJobDetail = detailsOf([row]);
+    api.answers.closeJob = () => failed("illegal_status_change");
+    auth.businesses = { [A]: CLOSER };
+    await renderAgain();
+    await reopen();
+    await pick("Cash");
+    await press(closeButton());
+
+    expect(inB).not.toContain(MAYBE);
+    expect(panel()).toContain(MAYBE);
+  });
+});
+
+describe("the amount and the quote", () => {
+  it("Given an amount nobody typed in, when Edit job changes the quote, then the form has the new quote; a typed amount stays", async () => {
+    const row = await filled();
+    const requote = async (quotedPriceCents: number) => {
+      api.answers.getJobDetail = detailsOf([row], { quotedPriceCents });
+      await readAgain();
+    };
+    await press(backLink());
+    await requote(15_000);
+    await startClose();
+    const untouched = { amount: field("Customer paid")?.value, button: words(closeButton()) };
+    await fill("Customer paid", "99");
+    await press(backLink());
+    await requote(17_000);
+    await startClose();
+
+    expect(untouched).toEqual({ amount: "150.00", button: "Close job · $150.00" });
+    expect(field("Customer paid")?.value).toBe("99");
+  });
+
+  it("Given a failed close, when the quote then changes an amount nobody typed in, then the old failure and its Try again are gone", async () => {
+    api.answers.closeJob = () => failed("rate_limited");
+    const row = await filled();
+    await press(closeButton());
+    const before = inPanel("Try again");
+    api.answers.getJobDetail = detailsOf([row], { quotedPriceCents: 15_000 });
+
+    await readAgain();
+
+    expect(before).toBeDefined();
+    expect(inPanel("Try again")).toBeUndefined();
+  });
+});
+
+describe("the parts question", () => {
+  it("Given the parts question is open, when the job is read as done, then Close anyway is off and the question says why", async () => {
+    const row = await filled();
+    await addPart("Safe", "200.00", 1, "tech");
+    await press(closeButton());
+    const question = () =>
+      [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find(
+        (one) => words(one).includes("Are you sure?"),
+      ) ?? document.body;
+    const before = isOff(named(question(), "Close anyway"));
+    api.answers.getJobDetail = detailsOf([row], { status: "done" });
+
+    await readAgain();
+
+    expect(before).toBe(false);
+    expect(isOff(named(question(), "Close anyway"))).toBe(true);
+    expect(words(question())).toContain(CHANGED);
+  });
+});
+
+describe("the split of a job that changed, and offline", () => {
+  it("Given the preview answers 404 or 409, then the job is read again and the split says it changed", async () => {
+    for (const code of ["illegal_status_change", "not_found"]) {
+      api.answers.previewJobClose = () => failed(code);
+      await openJob(<JobsPage />, omar());
+      await startClose();
+      const reads = sentTo("getJobDetail").length;
+
+      await pick("Cash");
+      await wait(400);
+
+      expect(panel(), code).toContain(CHANGED);
+      expect(panel(), code).not.toContain("The split couldn't load");
+      expect(isOff(closeButton()), code).toBe(true);
+      expect(sentTo("getJobDetail").length, code).toBe(reads + 1);
+    }
+  });
+
+  it("Given no connection, then the split says so with Try again, and the job can still be closed", async () => {
+    api.answers.previewJobClose = () => failed("service_unavailable");
+    await filled();
+    const off = isOff(closeButton());
+    const said = panel();
+    api.answers.previewJobClose = () => ok(split());
+
+    await press(inPanel("Try again"));
+    await wait(400);
+
+    expect(said).toContain("No connection, so the split can't show.");
+    expect(off).toBe(false);
+    expect(panel()).toContain("$53.31");
+  });
+});
+
+describe("a split below zero", () => {
+  it("Given a share below zero, then the words say who pays whom and no line has a minus", async () => {
+    const seen: string[] = [];
+    const cases = [
+      ["Cash", { paidTo: "tech", businessShareCents: -2_000 }],
+      ["Cash", { paidTo: "tech", techShareCents: -700, techCutCents: -700, techPartsCents: 0 }],
+      ["Card", { paidTo: "business", techShareCents: -700 }],
+      ["Card", { paidTo: "business", businessShareCents: -2_000, techCutCents: -2_450 }],
+    ] as const;
+    await openJob(<JobsPage />, omar());
+    await startClose();
+    for (const [method, parts] of cases) {
+      api.answers.previewJobClose = () => ok(split(parts));
+      await fill("Customer paid", String(100 + seen.length));
+      await pick(method);
+      await wait(400);
+      seen.push(panel());
+    }
+
+    expect(seen[0]).toMatch(/You give Dani ?\$20\.00/);
+    expect(seen[1]).toMatch(/Dani pays on top ?\$7\.00/);
+    expect(seen[1]).toContain("Dani pays 35% of the loss: $7.00");
+    expect(seen[2]).toMatch(/Dani gives you ?\$7\.00/);
+    expect(seen[3]).toMatch(/You pay on top ?\$20\.00/);
+    expect(seen[3]).toContain("Dani gets $12.00 back for parts, less 35% of the loss: $24.50");
+    expect(seen.join()).not.toMatch(/[-−]\$/);
+  });
+});
+
+describe("the parts lines", () => {
+  it("Given a typed part, then its name takes what the contract takes", async () => {
+    await filled();
+    await addPart("Deadbolt", "12.00");
+    await press(inPanel("Add a part"));
+
+    expect(field("Part name")?.maxLength).toBe(100);
+  });
+});

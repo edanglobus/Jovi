@@ -5,6 +5,7 @@ import { startAttachmentUpload } from "@jovi/shared";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  backLink,
   CLOSER,
   closeAnswers,
   closeButton,
@@ -15,6 +16,8 @@ import {
   pick,
   rowButton,
   startClose,
+  uploadFinished,
+  uploadStarted,
 } from "../../../test/close-job.fake";
 import {
   A,
@@ -22,6 +25,7 @@ import {
   auth,
   dialog,
   failed,
+  host,
   open,
   press,
   sentTo,
@@ -226,6 +230,65 @@ describe("photo", () => {
     expect(sentTo("startAttachmentUpload")).toHaveLength(1);
     expect(sentTo("finishAttachmentUpload")).toHaveLength(1);
     expect(puts).toHaveLength(1);
+  });
+
+  it("Given a picked photo, when Back is pressed and the form opens again, then the photo is still there and is sent", async () => {
+    await filled();
+    await choose("door.jpg");
+
+    await press(backLink());
+    await startClose();
+    const kept = panel();
+    await send();
+
+    expect(kept).toContain("door.jpg");
+    expect(puts).toHaveLength(1);
+    expect(sentTo("closeJob")).toHaveLength(1);
+  });
+
+  it("Given the finish gets no answer or a 5xx, then the form says the photo may already be saved and the job isn't closed, and Try again finishes the same photo", async () => {
+    for (const code of ["service_unavailable", "internal_error"]) {
+      api.sent.length = 0;
+      api.answers.finishAttachmentUpload = () => failed(code);
+      await filled();
+      await choose();
+      await send();
+      const said = panel();
+      const closes = sentTo("closeJob").length;
+      api.answers.startAttachmentUpload = () => failed("attachment_id_taken");
+      api.answers.finishAttachmentUpload = uploadFinished;
+
+      await press(inPanel("Try again"));
+      await settlePhoto();
+
+      expect(said, code).toContain("The photo may already be saved");
+      expect(said, code).toContain("the job isn't closed");
+      expect(closes, code).toBe(0);
+      expect(sentTo("closeJob"), code).toHaveLength(1);
+      api.answers.startAttachmentUpload = uploadStarted;
+    }
+  });
+
+  it("Given the panel was closed and the finish gets no answer, then the page says the photo may already be saved", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    api.answers.finishAttachmentUpload = () => new Promise((resolve) => (answer = resolve));
+    await filled();
+    await choose();
+    await press(closeButton());
+    for (let i = 0; i < 800 && sentTo("finishAttachmentUpload").length === 0; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5);
+        await new Promise((resolve) => realWait(resolve, 5));
+      });
+    }
+    await press(inPanel("Close"));
+
+    answer(failed("service_unavailable"));
+    await wait(50);
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "The photo may already be saved, but the job isn't closed.",
+    );
   });
 
   it("Given a file the browser can't read, then the form says to pick a JPG or PNG", async () => {

@@ -1,17 +1,7 @@
 // Close the job in the side panel (B321): what is typed for the open job, its split, and what an
 // answer does to the panel. Then every ["jobs"] query reads again. The send is in use-close-send.ts,
 // words and rules in ../close.ts and @jovi/shared `close-job`.
-import {
-  addPart,
-  changeCount,
-  type JobDetail,
-  type JobListItem,
-  type JobStatus,
-  type MoneyParty,
-  type PaymentMethod,
-  pickPaidTo,
-  removePart,
-} from "@jovi/shared";
+import type { JobDetail, JobListItem, JobStatus } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -22,21 +12,17 @@ import {
   type CloseFailure,
   closeFailure,
   closeOf,
-  EMPTY_PART,
   type FailedStep,
   howOf,
   isQuote,
-  lateCloseFailure,
-  mayHaveClosed,
+  mayHaveSaved,
   nextStep,
-  partPriceCents,
   partWaitsFailure,
   photoFailure,
-  pickHow,
-  pickOther,
-  startClose,
-  type TypedPart,
+  START_CLOSE,
+  withQuote,
 } from "../close";
+import { type Change, fieldsOf } from "../close-fields";
 import { jobTitle, techFirstName } from "../jobs";
 import type { LateFailure } from "./use-choose-tech";
 import { useClosePreview } from "./use-close-preview";
@@ -44,42 +30,15 @@ import { type CloseSend, useCloseSend } from "./use-close-send";
 import { useFinishedPhoto } from "./use-finished-photo";
 import { type JobDetailView, jobDetailKey } from "./use-job-detail";
 import { useLateFailures } from "./use-late-failures";
+import { placeOf, useLostCloses } from "./use-lost-closes";
 
 /** On top of the job, once its form is gone: it closed, or an older try failed. */
 export type CloseNotice = { done: boolean; title: string; body: string };
 
 type Failed = CloseFailure & { confirmed: boolean };
 
-type Change = (next: (now: CloseDraft) => CloseDraft) => void;
-
-/** What each field, and each part, does to what is typed. */
-const fieldsOf = (change: Change) => ({
-  onAmount: (amount: string) => change((now) => ({ ...now, amount })),
-  onHow: (how: Parameters<typeof pickHow>[1]) => change((now) => pickHow(now, how)),
-  onOther: (method: PaymentMethod) => change((now) => pickOther(now, method)),
-  onPaidTo: (paidTo: MoneyParty) => change((now) => pickPaidTo(now, paidTo)),
-  onPartsOpen: () => change((now) => ({ ...now, partsOpen: !now.partsOpen })),
-  onPart: (part: Partial<TypedPart> | null) =>
-    change((now) => ({
-      ...now,
-      // What was missing shows again on the next Add.
-      part: part && { ...EMPTY_PART, ...now.part, ...part, tried: false },
-    })),
-  onAddPart: () =>
-    change((now) => {
-      if (now.part === null) return now;
-      const { name, paidBy } = now.part;
-      const eachCents = partPriceCents(now.part) ?? 0;
-      const parts = addPart(now.parts, { name: name.trim(), eachCents, count: 1, paidBy });
-      return parts === now.parts
-        ? { ...now, part: { ...now.part, tried: true } }
-        : { ...now, parts, part: null };
-    }),
-  onCount: (index: number, by: number) =>
-    change((now) => ({ ...now, parts: changeCount(now.parts, index, by) })),
-  onRemovePart: (index: number) =>
-    change((now) => ({ ...now, parts: removePart(now.parts, index) })),
-});
+/** What came of a send, on this job: its words follow what is known by then. */
+type Landed = { done: true } | { done: false; jobTitle: string; failed: FailedStep };
 
 /** The job as last read; no status until it is. */
 const jobNow = (detail: JobDetailView) =>
@@ -88,6 +47,36 @@ const jobNow = (detail: JobDetailView) =>
     : { status: null, quote: null };
 
 const hasLeft = (status: JobStatus | null) => status !== null && status !== "arrived";
+
+/** Moved on, or no longer theirs to read: the form opened from a job that was read. */
+const isGone = (detail: JobDetailView, status: JobStatus | null) =>
+  detail.state === "error" || hasLeft(status);
+
+/** The quote as last read. `onNew` runs during render when it is another one. */
+function useQuote(detail: JobDetailView, onNew: () => void) {
+  const { status, quote } = jobNow(detail);
+  const [kept, setKept] = useState(quote);
+  if (status !== null && quote !== kept) {
+    setKept(quote);
+    onNew();
+  }
+  return { status, quote: kept };
+}
+
+const looksOf = (draft: CloseDraft | null, quote: number | null) => ({
+  invalid: draft !== null && amountInvalid(draft),
+  sameAsQuote: draft !== null && isQuote(draft, quote),
+  how: draft && howOf(draft),
+});
+
+function noticeOf(
+  landed: Landed,
+  words: (title: string, step: FailedStep) => { title: string; reason: string },
+): CloseNotice {
+  if (landed.done) return { done: true, title: t("jobs.close.closed"), body: "" };
+  const { title, reason } = words(landed.jobTitle, landed.failed);
+  return { done: false, title, body: reason };
+}
 
 /** Who is who in the form's words, also while a name is not known. */
 const namesOf = (job: JobListItem | null, business: { name: string } | undefined) => ({
@@ -104,32 +93,31 @@ export function useCloseJob(
   const client = useQueryClient();
   const jobId = job?.id ?? null;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<CloseDraft | null>(null);
+  const [typed, setTyped] = useState<CloseDraft | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [asking, setAsking] = useState(false);
   const [gone, setGone] = useState(false);
-  // A try with no answer may have closed it: a later "it changed" must not say nothing was saved.
-  const [maybeClosed, setMaybeClosed] = useState(false);
-  const [notice, setNotice] = useState<CloseNotice | null>(null);
+  const lost = useLostCloses();
+  const [landedHere, setLandedHere] = useState<Landed | null>(null);
   const photo = useFinishedPhoto();
   const late = useLateFailures<CloseSend & { failed: FailedStep }>(businessId, jobId);
 
   const clear = () => {
     setOpen(false);
-    setDraft(null);
+    setTyped(null);
     setFailed(null);
     setAsking(false);
     setGone(false);
-    setMaybeClosed(false);
     photo.clear();
   };
   // Another job, business or none starts clean, set during render so B never shows A's amount.
-  const place = `${businessId} ${jobId}`;
+  const here = { businessId, jobId };
+  const place = placeOf(here);
   const [shownPlace, setShownPlace] = useState(place);
   if (shownPlace !== place) {
     setShownPlace(place);
     clear();
-    setNotice(null);
+    setLandedHere(null);
   }
 
   // An answer can come after the panel closed, or opened again: it acts only on its own visit.
@@ -144,30 +132,44 @@ export function useCloseJob(
     onPhotoSent: photo.markSent,
     onClosed: landed,
     onFailed: (send, step) =>
-      send.visit === visit.current ? failedHere(step, send.confirmed) : failedLate(send, step),
+      send.visit === visit.current ? failedHere(send, step) : failedLate(send, step),
   });
-  const { status, quote } = jobNow(detail);
+  const { status, quote } = useQuote(detail, () => {
+    if (typed?.amountTyped !== false) return;
+    // Another amount is another send: the last failure and its question were about the old one.
+    setFailed(null);
+    setAsking(false);
+  });
+  const draft = typed && withQuote(typed, quote);
   const sending = jobId !== null && sender.waiting.includes(jobId);
-  const changed = gone || (!sending && hasLeft(status));
-  const isOpen = open && draft !== null && status !== null;
+  const isOpen = open && draft !== null;
   const close = businessId !== null && isOpen ? closeOf(businessId, draft) : null;
   const preview = useClosePreview(jobId, close);
   const names = useQuery({ ...myBusinessesQuery, enabled: isOpen });
 
+  // The split was refused because the job moved on: see how it is now.
+  const splitRefused = preview.view.kind === "changed";
+  useEffect(() => {
+    if (splitRefused) void client.invalidateQueries({ queryKey: ["jobs"] });
+  }, [splitRefused, client]);
+  const changed = gone || (!sending && (splitRefused || isGone(detail, status)));
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
   function landed(send: CloseSend) {
     const key = jobDetailKey(send.businessId, send.jobId);
     // At once, so the job never offers a second close while it is read again.
     client.setQueryData<JobDetail>(key, (now) => now && { ...now, status: "done" });
-    if (openPlace.current === `${send.businessId} ${send.jobId}`) {
+    lost.forget(send);
+    if (openPlace.current === placeOf(send)) {
       clear();
-      setNotice({ done: true, title: t("jobs.close.closed"), body: "" });
+      setLandedHere({ done: true });
     }
     readAgain();
   }
 
-  function failedHere({ step, code }: FailedStep, confirmed: boolean) {
+  function failedHere(send: CloseSend, failure: FailedStep) {
+    const { step, code } = failure;
+    const { confirmed } = send;
     if (code === "illegal_status_change" || code === "not_found") {
       setGone(true);
       readAgain();
@@ -181,19 +183,20 @@ export function useCloseJob(
       setFailed({ ...photoFailure(code), confirmed });
       return;
     }
-    if (mayHaveClosed(code)) setMaybeClosed(true);
+    lost.note(send, failure);
+    if (mayHaveSaved(code)) readAgain();
     setFailed({ ...closeFailure(code), confirmed });
   }
 
   function failedLate(send: CloseSend, step: FailedStep) {
+    lost.note(send, step);
     readAgain();
-    if (openPlace.current !== `${send.businessId} ${send.jobId}`) {
+    if (openPlace.current !== placeOf(send)) {
       late.add({ code: step.code, send: { ...send, failed: step } });
       return;
     }
     // The panel was closed and opened again on this job: its form is a new one.
-    const { title, reason } = lateCloseFailure(send.jobTitle, step);
-    setNotice({ done: false, title, body: reason });
+    setLandedHere({ done: false, jobTitle: send.jobTitle, failed: step });
   }
 
   const canSend = close !== null && !photo.preparing && !sending && !changed;
@@ -202,7 +205,7 @@ export function useCloseJob(
     const step = nextStep(draft, close, confirmed);
     setAsking(step === "confirm");
     setFailed(step === "part_waits" ? { ...partWaitsFailure(), confirmed } : null);
-    if (step === "part_waits") setDraft({ ...draft, partsOpen: true });
+    if (step === "part_waits") setTyped({ ...draft, partsOpen: true });
     if (step !== "send") return;
     sender.fire({
       businessId: close.businessId,
@@ -217,7 +220,7 @@ export function useCloseJob(
 
   /** Each change drops the last failure: the next send is another one. */
   const change: Change = (next) => {
-    setDraft((now) => now && next(now));
+    setTyped((now) => now && next(now));
     setFailed(null);
   };
   const business = names.data?.businesses.find((one) => one.id === businessId);
@@ -226,30 +229,28 @@ export function useCloseJob(
     canClose: actions.includes("job.close"),
     open: isOpen,
     draft,
-    invalid: draft !== null && amountInvalid(draft),
-    sameAsQuote: draft !== null && isQuote(draft, quote),
-    how: draft && howOf(draft),
+    ...looksOf(draft, quote),
     ...namesOf(job, business),
     preview,
     photo,
     sending,
     canSend,
     /** The job moved on: why, in place of the send. */
-    changed: changed ? t(maybeClosed ? "jobs.close.maybeSaved" : "jobs.close.changed") : null,
+    changed: changed ? lost.changedWords(here) : null,
     failed,
     asking,
-    notice,
+    notice: landedHere && noticeOf(landedHere, (title, step) => lost.lateWords(here, title, step)),
     late: late.late.map(
       ({ send: one }): LateFailure => ({
         jobId: one.jobId,
-        ...lateCloseFailure(one.jobTitle, one.failed),
+        ...lost.lateWords(one, one.jobTitle, one.failed),
         onClose: () => late.drop(one.jobId),
       }),
     ),
     onOpen: () => {
       if (status === null) return;
-      setDraft((now) => now ?? startClose(quote));
-      setNotice(null);
+      setTyped((now) => now ?? START_CLOSE);
+      setLandedHere(null);
       setOpen(true);
     },
     /** Back or Cancel: what was typed stays for this job. */

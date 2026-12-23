@@ -25,6 +25,7 @@ done, and answers its split preview, **only from `arrived`** (`jobs.close_check`
 | ---------------------------------------------------- | ------------------------------------ | ------------------- |
 | `previewJobClose` `POST /v1/jobs/{id}/close-preview` | The split. Writes nothing            | `job.close`         |
 | `closeJob` `POST /v1/jobs/{id}/close`, `done` only   | The close, with an `Idempotency-Key` | `job.close`         |
+| `getJobMoney` `GET /v1/jobs/{id}/money`              | A done job the list has dropped      | `job.view_all`      |
 | `startAttachmentUpload`, `finishAttachmentUpload`    | The photo, before the close          | `job.update_status` |
 
 Someone else's job: the database lets `job.view_all` close it; the closer is the caller, the ledger
@@ -33,7 +34,7 @@ move is the tech's. Without it, 404. The web shows the button with `job.close` (
 ## The form (same panel, `Drawer` `modal`, `back` to the job)
 
 - **Customer paid**: starts as the job's quote with "Same as the quote" while it is equal; no quote,
-  empty. Read with `correctionCents` ("1,250.50" works). $0 is allowed, blank is not
+  empty. Until it is typed in it follows the quote, also after Edit job. Read with `correctionCents` ("1,250.50" works). $0 is allowed, blank is not
 - **How**: Cash, Card, Zelle, Other; Other opens Check and Venmo. Nothing is picked at the start, as
   on the phone (the picture shows a filled form)
 - **Who has the money?**: shows once a method is picked. `defaultPaidTo`: card is the business, the
@@ -57,6 +58,8 @@ move is the tech's. Without it, 404. The web shows the button with `job.close` (
 
 - `businessShareCents` includes the parts the business paid; a done job's "You keep" does not
   (`businessKeepsCents`). So with business parts the last line is "Your share with your parts back"
+- Below zero the words turn around, never a minus: "You give {name}" for a business share the tech can't
+  cover, "{name} gives you", else "{name} pays on top" or "You pay on top"
 - Note: "{name} gets {techPartsCents} back for parts, plus {techPercent}%: {techCutCents}". The
   picture's "of $118.00" is not in the answer, so it is left out. No tech parts: only the percent
 
@@ -76,6 +79,11 @@ move is the tech's. Without it, 404. The web shows the button with `job.close` (
 
 - One send at a time (a ref, set before React knows). While it runs, fields, Back and Cancel are
   off. X or another row: a late failure shows on the page (`useLateFailures`), as for Assign
+- **The open job stays** while its panel is open, also when a view or filter drops it from the list
+  (`hooks/use-open-job.ts`): its detail and `getJobMoney` keep it current. This holds for every form of
+  the panel, so an assign that fails after its row left says so in the panel. A list that can no longer be
+  read still hides it
+- A try with no answer or a 5xx is kept by business and job until a close is sure (`use-lost-closes.ts`)
 - The job's detail says it is no longer `arrived` while the form is open: same "changed" words
 - Typed values, the photo and the last key stay per job through Back and a failure. They go on a
   close, another job, another business or closing the panel. Nothing is stored in the browser

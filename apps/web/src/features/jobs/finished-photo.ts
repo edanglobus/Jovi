@@ -9,6 +9,7 @@ import {
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { getWebAuth } from "../auth";
+import { mayHaveSaved, PHOTO_MAYBE_SAVED } from "./close";
 
 const KIND = "photo";
 const JPEG = "image/jpeg";
@@ -94,5 +95,7 @@ export async function sendPhoto(
     params: { attachmentId: photo.id },
     body: { businessId },
   });
-  return finished.ok ? null : finished.error.code;
+  if (finished.ok) return null;
+  // The answer was lost, not the photo: the job may show it already.
+  return mayHaveSaved(finished.error.code) ? PHOTO_MAYBE_SAVED : finished.error.code;
 }

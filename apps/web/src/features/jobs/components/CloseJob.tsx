@@ -110,7 +110,7 @@ function PhotoRow({ close }: { close: CloseJobView }) {
             {/* Once the API has it there is no way to take it off the job, only a newer one. */}
             {photo && !photo.sent ? (
               <TextLink onClick={close.onRemovePhoto} disabled={off}>
-                {t("jobs.close.photoRemove")}
+                {t("jobs.close.remove")}
               </TextLink>
             ) : null}
             <TextLink onClick={() => input.current?.click()} disabled={off}>

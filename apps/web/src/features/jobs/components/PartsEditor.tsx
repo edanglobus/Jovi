@@ -1,6 +1,6 @@
 // The parts of Close the job (B321): one row that says how many and what they cost, and the lines
 // that open under it. Same rules as the phone (@jovi/shared `close-job`).
-import { partsTotals } from "@jovi/shared";
+import { MAX_PART_NAME, partsTotals } from "@jovi/shared";
 import {
   Button,
   DrawerFields,
@@ -13,8 +13,6 @@ import {
 import { t } from "../../../i18n";
 import { type CloseDraft, partEach, partPriceCents, partsRow, type TypedPart } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
-
-const MAX_NAME = 100;
 
 type Props = { close: CloseJobView; draft: CloseDraft };
 
@@ -100,7 +98,7 @@ function PartLines({ close, draft }: Props) {
               onClick={() => close.onRemovePart(index)}
               disabled={off}
             >
-              {t("jobs.close.photoRemove")}
+              {t("jobs.close.remove")}
             </TextLink>
           </>
         }
@@ -124,7 +122,7 @@ function AddPart({ close, part }: { close: CloseJobView; part: TypedPart }) {
     <DrawerFields>
       <Input
         label={t("jobs.close.partName")}
-        maxLength={MAX_NAME}
+        maxLength={MAX_PART_NAME}
         autoComplete="off"
         value={part.name}
         onChange={(event) => close.onPart({ name: event.target.value })}

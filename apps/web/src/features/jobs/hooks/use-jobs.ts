@@ -23,6 +23,7 @@ import { useEditJob } from "./use-edit-job";
 import { useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
 import { useJobsPages } from "./use-jobs-pages";
+import { useOpenJob } from "./use-open-job";
 import { useResend } from "./use-resend";
 import { useSendFree } from "./use-send-free";
 
@@ -115,7 +116,9 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   });
 
   const detail = useJobDetail(businessId, selectedId);
-  const selected = list.page?.items.find((job) => job.id === selectedId);
+  const listed = list.page?.items.find((job) => job.id === selectedId);
+  // The list may drop the job while its panel is open.
+  const selected = useOpenJob(businessId, selectedId, listed, detail);
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);
@@ -159,6 +162,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     search,
     drillChip: drillName,
     selectedId,
+    openJob: selected,
     detail,
     correction,
     share,

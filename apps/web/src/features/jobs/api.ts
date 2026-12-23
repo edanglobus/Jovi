@@ -10,6 +10,7 @@ import {
   getFreeTechs,
   getJobClosePhoto,
   getJobDetail,
+  getJobMoney,
   HELD_READ_MS,
   type JobsTableSearch,
   listJobTypes,
@@ -43,6 +44,11 @@ export const jobTypesQuery = (businessId: string) => ({
 /** One job as the owner sees it: contact (with customer.view) and timeline (B157). */
 export const readJobDetail = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobDetail, { params: { jobId }, query: { businessId } })).job;
+
+/** A done job's saved money: an open job the list has dropped has no amount of its own (B321). */
+export const readJobMoney = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(getJobMoney, { params: { jobId }, query: { businessId } }))
+    .money;
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { readCorrectionPreview, saveCorrection } from "../ui";

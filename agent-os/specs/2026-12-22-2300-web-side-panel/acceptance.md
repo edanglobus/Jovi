@@ -26,8 +26,9 @@
 
 ## Close the job (B321)
 
-- [ ] Given an accepted job, when Close the job is pressed, then the form opens in the same panel with
+- [ ] Given an arrived job, when Close the job is pressed, then the form opens in the same panel with
       a Back link, and Back returns to the job
+- [ ] Accepted and on the way have no Close the job yet: they wait for issue 770
 - [ ] Given amount, method, who has the money and parts, then the split shown comes from the API
 - [ ] Given cash, check, Zelle or Venmo, then the money starts on the tech; card starts on the business
 - [ ] Given a failed close, then everything typed is still there and Try again never closes twice

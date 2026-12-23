@@ -150,6 +150,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`, the send
   in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts` draws the
   photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
+  The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
   An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split

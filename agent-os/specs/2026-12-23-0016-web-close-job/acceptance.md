@@ -14,6 +14,7 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 ## Amount, method and who has the money
 
 - [ ] Given a quote of $130.00, then Customer paid starts at 130.00 with "Same as the quote", and the hint goes once it differs
+- [ ] Given an amount nobody typed in, when Edit job changes the quote, then the form has the new quote; a typed amount stays
 - [ ] Given no quote, then Customer paid is empty and the main button is off
 - [ ] Given "1,250.50", then 125050 cents are sent; given text that is not money or is over the limit, then the field says so and the button is off
 - [ ] Given $0, then the job can be closed
@@ -28,6 +29,7 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 - [ ] Given parts, when a count changes or a part is removed, then the total and the split follow
 - [ ] Given only parts Dani paid for, then the row reads "Parts Dani paid for"; given a part the business paid, then "Parts"
 - [ ] Given a part with no name, no price or a line over the limit, then it is not added
+- [ ] Given a part typed but not added, when Close job is pressed, then nothing is sent and the form says "A part isn't added yet" and to add or clear it
 
 ## The split
 
@@ -36,12 +38,19 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 - [ ] Given the business has the money and paid for a part, then the last line is "Your share with your parts back", not "You keep"
 - [ ] Given a change after a split showed, then the old numbers go at once, and a late answer for the old values is dropped
 - [ ] Given the business loses money on the job, then its line is not green
+- [ ] Given a share below zero, then the words say who pays whom ("You give Dani $20.00") and no line has a minus
+- [ ] Given the preview answers 404 or 409, then the job is read again and the split says it changed
+- [ ] Given no connection, then the split says so with Try again, and the job can still be closed
 - [ ] Given the preview fails, then the split says so with Try again, and the job can still be closed
 
 ## Closing
 
 - [ ] Given a filled form, when Close job is pressed, then `closeJob` is sent once with `done`, the cents, parts, method, who has the money and an `Idempotency-Key`, even on two quick presses
 - [ ] Given the job closed, then the panel shows the job with its saved money first and "Job closed", and the list is read again
+- [ ] Given the In progress view, when the job is closed and leaves the list, then the panel stays with "Job closed" and its saved money
+- [ ] Given that view and typed values, when the tech closes the job meanwhile, then the form stays with what was typed and says the job changed
+- [ ] Given a try with no answer or a 5xx, then the job is read again
+- [ ] Given such a try, when a later one, also after the panel was closed or another job opened, finds the job changed, then it says "Your last try may have closed it", until a close is sure
 - [ ] Given no answer, when Try again is pressed with nothing changed, then the same key and body are sent
 - [ ] Given no answer, when a value is changed and it is sent again, then the key is new
 - [ ] Given any failed close, then the reason shows and everything typed is still there
@@ -50,14 +59,17 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 - [ ] Given a close in flight, then the fields, Back and Cancel are off; given the panel was closed and it fails, then the page names the job and why
 - [ ] Given parts above the amount, then "Are you sure? The parts cost more than the job." shows and nothing is sent; Close anyway sends the confirm flag, Cancel or Escape keeps the form
 - [ ] Given the API answers `parts_above_amount_not_confirmed`, then the same question shows
+- [ ] Given the parts question is open, when the job is read as done, then Close anyway is off and the question says why
 
 ## Photo
 
 - [ ] Given a photo is picked, then its name row shows it with Change and Remove, and nothing is uploaded yet
+- [ ] Given a picked photo, when Back is pressed and the form opens again, then the photo is still there and is sent
 - [ ] Given a photo, when the job is closed, then start, PUT and finish run before `closeJob`
 - [ ] Given a 4000 px photo, then what is sent is a JPEG of 1600 px on its long edge with no EXIF, never the picked file
 - [ ] Given the upload fails, then `closeJob` is not sent and the form says so; after Remove, the job closes with no photo
 - [ ] Given the photo was finished and the close failed, when it is tried again, then the photo is not sent again
+- [ ] Given the finish gets no answer or a 5xx, then it says the photo may already be saved and the job isn't closed, and Try again finishes the same photo
 - [ ] Given a file the browser can't read, then the form says to pick a JPG or PNG
 - [ ] Given the person logs out during the PUT, then neither finish nor `closeJob` is sent
 

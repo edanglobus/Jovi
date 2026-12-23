@@ -1,6 +1,6 @@
 // Close job / Parts used: the lines on this job with a count stepper, and "Add a part". Van
 // search, scan and recent parts wait on inventory (later versions). Rules: ../close-form.ts
-import { type Cents, formatMoney, type MoneyParty } from "@jovi/shared";
+import { type Cents, formatMoney, MAX_PART_NAME, type MoneyParty } from "@jovi/shared";
 import {
   LegacyButton as Button,
   ChoiceChips,
@@ -118,7 +118,12 @@ function AddPart({ onAdd }: { onAdd: (part: PartDraft) => boolean }) {
   const eachCents = priceCents(price);
   return (
     <View style={styles.form}>
-      <TextField label={t("close.partName")} value={name} onChangeText={setName} maxLength={100} />
+      <TextField
+        label={t("close.partName")}
+        value={name}
+        onChangeText={setName}
+        maxLength={MAX_PART_NAME}
+      />
       <TextField
         label={t("close.partPrice")}
         value={price}

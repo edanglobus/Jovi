@@ -258,7 +258,7 @@ describe("closing", () => {
     expect(dialog()).toBeNull();
     const banner = words(host.querySelector('[role="alert"]'));
     expect(banner).toContain(`${row.jobType.name} · #${row.number}`);
-    expect(banner.length).toBeGreaterThan(`${row.jobType.name} · #${row.number}Close`.length);
+    expect(banner).toContain("Something went wrong. Open the job to see if it closed.");
   });
 
   it('Given parts above the amount, then "Are you sure? The parts cost more than the job." shows and nothing is sent; Close anyway sends the confirm flag, Cancel or Escape keeps the form', async () => {
