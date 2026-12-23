@@ -3,7 +3,7 @@
 import { type ExportWithLink, getExport, type ListedNotification } from "@jovi/shared";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { api, valueOrThrow } from "../../auth";
-import { shareDevice } from "../../shell";
+import { shareDeviceNow } from "../../shell";
 import {
   type ExportRead,
   type ExportReads,
@@ -56,7 +56,8 @@ export function useExportFile(list: readonly ListedNotification[], timeZone: str
         read: () => readExport(n),
         // The tap's answer is the newest: the row's words follow it (expired, gone).
         remember: (read) => queryClient.setQueryData(exportKey(n), read),
-        device: shareDevice,
+        // Asked before the read: an answer that lands after this person left shares nothing.
+        device: shareDeviceNow(),
         timeZone,
         log: (message, data) => console.warn(message, data),
       }),

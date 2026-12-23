@@ -1,12 +1,12 @@
 // Export button: up to EXPORT_INSTANT_MAX_JOBS listed jobs go to exportJobs and the share sheet
-// (shell's shareDevice); more are queued and the building sheet shows (B302). The queue id is
+// (shell's shareDeviceNow); more are queued and the building sheet shows (B302). The queue id is
 // kept for Try again, so a retry queues nothing twice.
 import { codeOf, exportJobs, type JobSearchPage, queueJobsExport } from "@jovi/shared";
 import { useMutation } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
 import { api, isOffline, valueOrThrow } from "../../auth";
-import { shareDevice } from "../../shell";
+import { shareDeviceNow } from "../../shell";
 import {
   type ExportState,
   exportState,
@@ -30,6 +30,8 @@ export function useExport() {
   const [building, setBuilding] = useState<{ month: string; jobs: number } | null>(null);
   const run = useMutation({
     mutationFn: async ({ ctx, filters, totals, press }: Press) => {
+      // Before the API call: an answer that lands after this person left shares nothing.
+      const device = shareDeviceNow();
       const id = queueExportId(press, keptId.current, randomUUID);
       keptId.current = id;
       return runExportPress({
@@ -39,7 +41,7 @@ export function useExport() {
         filters,
         exportJobs: async (body) => valueOrThrow(await api.call(exportJobs, { body })),
         queueExport: async (body) => valueOrThrow(await api.call(queueJobsExport, { body })).export,
-        device: shareDevice,
+        device,
       });
     },
     onSuccess: (shown, { ctx, totals }) => {
