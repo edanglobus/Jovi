@@ -1,6 +1,7 @@
 -- B266 acceptance: the job search gains lead source, weekday, hour and "done in" filters, so a
 -- This month bar opens exactly the jobs it counts. Spec: agent-os/specs/2026-12-18-2201-month-drilldown
--- jobs.search_jobs takes 19 positional args: the 14 of job_search.sql, then
+-- jobs.search_jobs takes the 14 args of job_search.sql, then (B497 adds 3 more, null here, as the
+-- API version before it calls it)
 --   (lead_sources text[], weekdays int[], hours int[], done_from timestamptz, done_to timestamptz)
 -- Weekday (0 Sunday to 6) and hour are of the job start (scheduled, else created) in the time zone
 -- of the job's own business. done_from/done_to match done jobs closed in [from, to).
@@ -164,13 +165,13 @@ $$;
 
 -- Schema (run as the owner of the database).
 select is(
-  (select case when to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz)') is null then 'missing'
+  (select case when to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)') is null then 'missing'
      else coalesce(string_agg(r, ',' order by r), 'none') end
      from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
-    where to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz)') is null
-       or has_function_privilege(r, to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz)')::oid, 'EXECUTE')),
+    where to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)') is null
+       or has_function_privilege(r, to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)')::oid, 'EXECUTE')),
   'jovi_api',
-  'Given the migration, when it ran, then only jovi_api may call the 19 argument jobs.search_jobs, and the 14 argument one is gone'
+  'Given the migration, when it ran, then only jovi_api may call the 22 argument jobs.search_jobs (B497), and the older ones are gone'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '1'));
