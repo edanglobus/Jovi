@@ -2,7 +2,8 @@
 // in): channels and a save at start and each time the app comes back to the front. The token is
 // removed before sign out; when the session ends it is forgotten and delivery stops,
 // also when it was already gone at app open (B512).
-// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0036-push-stops-with-session
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0036-push-stops-with-session,
+// 2026-12-23-2110-push-stops-dead-session
 import { registerPushToken, removePushToken, valueOrThrow } from "@jovi/shared";
 import { useEffect } from "react";
 import { AppState } from "react-native";

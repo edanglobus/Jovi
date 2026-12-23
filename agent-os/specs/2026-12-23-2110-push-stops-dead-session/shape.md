@@ -22,15 +22,16 @@ Two gaps B495 left. No new route, screen or words.
 
 ## Server
 
-Migration `20261224040000_push_token_session.sql` (check again before the push):
+Migration `20261224070000_push_token_session.sql` (check again before the push):
 
 - `messaging.push_tokens.session_id uuid`, null = not known: it counts while the person has any
   live session. No foreign key: `auth.sessions` is
   Supabase's own table, and ours must not block or slow its deletes
 - `register_push_token(token text, session_id uuid default null)` replaces the one-argument one
   (dropped and made again in the same file, same body, grants and refusals). The API version still
-  running calls it with one argument and keeps working. A save always writes the session it came
-  with, also over an older one
+  running calls it with one argument and keeps working. A save writes the session it came
+  with, also over an older one. One exception: a late save by the same person from a session that is
+  not live (its access token works for up to an hour more) leaves a live stored session as it is
 - `push_tokens_of(person)` also asks for a live row in `auth.sessions` (`not_after` null or in the
   future) of the same `user_id`: the token's own session, or any one when `session_id` is null.
   Read through Supabase's own index on `user_id`. `hot_query_plans.sql` gets the new body and makes
@@ -66,6 +67,8 @@ session; with no network or a 5xx it keeps it. So the question is only "is a ses
 
 ## Accepted risks
 
+- A tech turned off, then on again, gets no offers on the phone until they log in again: turning
+  off ended their sessions, and turning on brings none back
 - An old row with no session on a logged-out phone still gets pushes while the same person is
   logged in elsewhere, until that phone opens the app (it stops itself)
 - Supabase refuses a refresh but keeps the session row (a reused refresh token): the server can't

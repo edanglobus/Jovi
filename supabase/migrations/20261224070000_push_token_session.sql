@@ -9,7 +9,9 @@ alter table messaging.push_tokens add column session_id uuid;
 -- API version still running calls it with one argument, which the default keeps working.
 drop function messaging.register_push_token(text);
 
--- As in 20261222150000, and keeps the session the save came with, also over an older one.
+-- As in 20261222150000, and keeps the session the save came with, also over an older one. Only a
+-- late save by the same person from a session no longer live (its access token works for up to an
+-- hour more) leaves a live stored session: else the phone gets nothing until the next app start.
 create function messaging.register_push_token(token text, session_id uuid default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -21,10 +23,23 @@ begin
   if not exists (select 1 from identity.users u where u.id = caller and u.deleted_at is null) then
     raise exception 'account deleted' using errcode = 'insufficient_privilege';
   end if;
-  insert into messaging.push_tokens (user_id, token, session_id)
+  insert into messaging.push_tokens as p (user_id, token, session_id)
   values (caller, register_push_token.token, register_push_token.session_id)
   on conflict on constraint push_tokens_token_key do update
-    set user_id = excluded.user_id, session_id = excluded.session_id, updated_at = now();
+    set user_id = excluded.user_id,
+        session_id = case
+          when p.user_id = excluded.user_id
+           and excluded.session_id is not null
+           and not exists (select 1 from auth.sessions s
+                            where s.id = excluded.session_id and s.user_id = excluded.user_id
+                              and (s.not_after is null or s.not_after > now()))
+           and exists (select 1 from auth.sessions s
+                        where s.id = p.session_id and s.user_id = p.user_id
+                          and (s.not_after is null or s.not_after > now()))
+          then p.session_id
+          else excluded.session_id
+        end,
+        updated_at = now();
 
   delete from messaging.push_tokens p
    where p.user_id = caller

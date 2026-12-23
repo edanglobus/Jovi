@@ -4,7 +4,7 @@
 -- as jovi_api with no claims. Helpers catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 grant usage on schema extensions to jovi_api, authenticated;
 
@@ -345,6 +345,30 @@ select is(
   (select array_agg(gave order by n) from steps where test = 'other'),
   array['ok', '', 'ok', 'e-later', ''],
   'Given person B, when they call save or remove with a session or token of person A, then A''s session never counts for B''s token, and B''s remove leaves A''s token as it was'
+);
+
+-- A save on its way when its session ended: the access token still works for up to an hour.
+-- Not live: 531 is deleted, 533 has passed, 534 is Eve's. A live one (535) takes over from 532.
+select pg_temp.log_in('0f0', s) from unnest(array['531', '532', '533', '535']) s;
+select pg_temp.log_in('0e0', '534');
+insert into steps (test, gave) select 'late', pg_temp.save_in('0f0', 'f-late', '532');
+select pg_temp.end_session('531');
+update auth.sessions set not_after = now() - interval '1 second' where id = pg_temp.id('533');
+insert into steps (test, gave) select 'late', pg_temp.save_in('0f0', 'f-late', '531');
+insert into steps (test, gave) select 'late', pg_temp.goes_to('0f0');
+insert into steps (test, gave) select 'late', pg_temp.save_in('0f0', 'f-late', '533');
+insert into steps (test, gave) select 'late', pg_temp.goes_to('0f0');
+insert into steps (test, gave) select 'late', pg_temp.save_in('0f0', 'f-late', '534');
+insert into steps (test, gave) select 'late', pg_temp.goes_to('0f0');
+insert into steps (test, gave) select 'late', pg_temp.save_in('0f0', 'f-late', '535');
+select pg_temp.end_session('532');
+insert into steps (test, gave) select 'late', pg_temp.goes_to('0f0');
+select pg_temp.end_session('535');
+insert into steps (test, gave) select 'late', pg_temp.goes_to('0f0');
+select is(
+  (select array_agg(gave order by n) from steps where test = 'late'),
+  array['ok', 'ok', 'f-late', 'ok', 'f-late', 'ok', 'f-late', 'ok', 'f-late', ''],
+  'Given a token tied to a live session, when a late save by the same person comes from a session that is not live, then the live session stays and pushes still go to it; a save from another live session takes over'
 );
 
 select pg_temp.log_in('0e' || n, '52' || n) from generate_series(1, 4) n;

@@ -9,6 +9,7 @@ lines stay true.
 - [x] Given a token saved in a session, when that session's row is deleted or its `not_after` has passed, then the person's pushes no longer go to it; with a live session they do
 - [x] Given a person with two phones, when one phone's session ends, then the other phone still gets pushes
 - [x] Given a token whose session ended, when the person logs in again on that phone and saves it, then pushes go to it again
+- [x] Given a token tied to a live session, when a late save by the same person comes from a session that is not live, then the live session stays and pushes still go to it; a save from another live session takes over
 - [x] Given a token saved with no session (before this change, or by the API version still running), when a push is sent, then it goes only while the person has some live session (a tech turned off before this change gets none); the phone's next save adds the session
 - [x] Given a save, when the API stores it, then the session is the verified access token's `session_id`, never one from the body; a missing or non-UUID claim is stored as none
 
