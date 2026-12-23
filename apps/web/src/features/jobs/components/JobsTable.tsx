@@ -47,7 +47,7 @@ function Status({ job }: { job: JobsTableRow }) {
 
 // Widths of the design (327:2679), so the columns stay put when the words change. When is wider:
 // "Wed, Dec 16, 6 days late" is never cut.
-const columns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] => [
+export const jobColumns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] => [
   {
     id: "customer",
     header: t("jobs.column.customer"),
@@ -68,12 +68,14 @@ const columns = (timeZone: string, now: Date): DataTableColumn<JobsTableRow>[] =
     width: 164,
     minWidth: 132,
     besideNeeds: "wide",
+    outline: "person",
     cell: (job) => <Tech job={job} />,
   },
   {
     id: "status",
     header: t("jobs.column.status"),
     width: 120,
+    outline: "line",
     cell: (job) => <Status job={job} />,
   },
   {
@@ -129,7 +131,7 @@ export function JobsTable({
   return (
     <DataTable
       label={t("jobs.title")}
-      columns={columns(timeZone, now)}
+      columns={jobColumns(timeZone, now)}
       groups={groups}
       rowId={(job) => job.id}
       totals={totalsStrip(page)}
@@ -145,7 +147,7 @@ export function JobsTable({
       }}
       card={(job) => cardOf(job, timeZone, now)}
       empty={
-        <EmptyState icon="briefcase" title={t("jobs.empty")} body={t("jobs.emptyBody")}>
+        <EmptyState title={t("jobs.empty")} body={t("jobs.emptyBody")}>
           {onClearFilters ? (
             <Button variant="secondary" onClick={onClearFilters}>
               {t("jobs.clearFilters")}

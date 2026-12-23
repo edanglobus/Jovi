@@ -944,10 +944,14 @@ describe("today needs you", () => {
     expect(callsOf("closeSettlement")).toEqual([]);
   });
 
-  it('Given no rows, then the card says "Nothing needs you right now"', async () => {
+  it('Given no rows, then the card says "Nothing needs you right now" and what would show here, with no button (B559)', async () => {
     await open();
 
     expect(words(card(NEEDS))).toContain("Nothing needs you right now");
+    expect(words(card(NEEDS))).toContain(
+      "Late jobs, jobs with no tech and money to settle show here.",
+    );
+    expect(controls(card(NEEDS) as Element)).toHaveLength(0);
   });
 
   it("Given `needsYouCount` above the listed rows, then a last line says how many more", async () => {
@@ -1194,10 +1198,14 @@ describe("today's schedule", () => {
     expect(pageWords()).not.toMatch(/\bnull\b|No name/);
   });
 
-  it('Given no jobs today, then the card says "No jobs today", and Open calendar still goes to `/calendar`', async () => {
+  it('Given no jobs today, then the card says "No jobs today" over the hours of the day, and Open calendar still goes to `/calendar`', async () => {
     await open();
 
     expect(words(card(SCHEDULE))).toContain("No jobs today");
+    expect(words(card(SCHEDULE))).toContain(
+      "Open the calendar and press a free time to add a job.",
+    );
+    expect(words(card(SCHEDULE)).replace(/\s/g, "")).toContain("9AM12PM3PM6PM");
     expect(hrefOf(control(card(SCHEDULE), "Open calendar"))).toBe("/calendar");
   });
 
@@ -1223,16 +1231,16 @@ describe("today's schedule", () => {
 });
 
 describe("today states and layout", () => {
-  it('Given a business with no job at all and `job.create`, then the page shows "No jobs yet" and "Create your first job", as before', async () => {
+  it("Given a business with no job at all and `job.create`, then all of Today shows, and the schedule holds the way to the first job (B559)", async () => {
     world.anyJob = false;
 
     await open();
 
     expect(title()).toBe("Good morning");
-    expect(pageWords()).toContain("No jobs yet");
-    expect(control(host, "Create your first job")).toBeDefined();
-    expect(card(NEEDS)).toBeUndefined();
-    expect(card(SCHEDULE)).toBeUndefined();
+    expect(card(NEEDS)).toBeDefined();
+    expect(card(TECHS)).toBeDefined();
+    expect(words(card(SCHEDULE))).toContain("Your first job goes here");
+    expect(control(card(SCHEDULE), "New job")).toBeDefined();
   });
 
   it("Given a quiet day in a business with jobs, or a failed any-job check, then the page shows with its calm lines", async () => {
@@ -1248,7 +1256,7 @@ describe("today states and layout", () => {
       expect(text).toContain("Nothing needs you right now");
       expect(text).toContain("No jobs today");
       expect(text).toContain("Jobs today");
-      expect(text).not.toContain("No jobs yet");
+      expect(text).not.toContain("Your first job goes here");
       expect(text).not.toContain("No activity today");
     }
   });

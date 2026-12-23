@@ -334,13 +334,82 @@ describe("@jovi/ui/web DataTable", () => {
     view.done();
   });
 
-  it("Given no rows and empty, then the empty node shows instead of the body and no footer", () => {
+  // B559: an empty table keeps its frame.
+  it("Given no rows and empty, then the column heads stay, the empty node is the one row, and there is no footer", () => {
     const view = mount(<DataTable {...base} rows={[]} empty={<p>No jobs yet</p>} />);
-    expect(view.host.textContent).toContain("No jobs yet");
-    expect(view.host.querySelector("tbody")).toBeNull();
+    expect([...view.host.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
+      "Job",
+      "Amount",
+    ]);
+    expect(view.bodyRows().map((row) => row.textContent)).toEqual(["No jobs yet"]);
+    expect(view.host.querySelector("tbody td")?.getAttribute("colspan")).toBe("2");
     expect(view.button("Next")).toBeUndefined();
     expect(view.host.textContent).not.toContain("Page 1");
     view.done();
+  });
+
+  it("Given selection and no rows, then there is no box to pick every row", () => {
+    const selection = { selectAllLabel: "Select all", rowLabel: (job: Job) => job.title };
+    const view = mount(
+      <DataTable {...base} rows={[]} selection={selection} empty={<p>No jobs yet</p>} />,
+    );
+    expect(view.box("Select all")).toBeNull();
+    expect(view.host.querySelectorAll("th")).toHaveLength(2);
+    view.done();
+  });
+
+  describe("B559: outline rows of a list that never had any", () => {
+    const outlined = { ...base, rows: [], outline: true, empty: <p>Your first job goes here</p> };
+    const hidden = (host: HTMLElement) => host.querySelectorAll('[aria-hidden="true"]');
+
+    it("Given outline, then rows of bars follow the empty node, with no words, hidden from screen readers and still", () => {
+      const view = mount(<DataTable {...outlined} />);
+      const [first, ...bars] = view.bodyRows();
+      expect(first?.textContent).toBe("Your first job goes here");
+      expect(bars.length).toBeGreaterThan(1);
+      for (const row of bars) {
+        expect(row.getAttribute("aria-hidden")).toBe("true");
+        expect(row.textContent).toBe("");
+        expect(row.children).toHaveLength(2);
+      }
+      expect(view.host.innerHTML).not.toMatch(/animate-|data-skeleton/);
+      view.done();
+    });
+
+    it("Given outline and rows, or no outline, then no outline row shows", () => {
+      const full = mount(<DataTable {...outlined} rows={jobs.slice(0, 3)} />);
+      expect(full.bodyRows()).toHaveLength(3);
+      full.done();
+      const plain = mount(<DataTable {...outlined} outline={false} />);
+      expect(plain.bodyRows()).toHaveLength(1);
+      plain.done();
+    });
+
+    it("Given emptyPicture, then it shows under the outline rows, and never with rows", () => {
+      const picture = { picture: <img src="asleep.webp" alt="" />, words: "Quiet." };
+      const view = mount(<DataTable {...outlined} emptyPicture={picture} />);
+      expect(view.host.querySelectorAll("img")).toHaveLength(1);
+      view.rerender(<DataTable {...outlined} rows={jobs.slice(0, 3)} emptyPicture={picture} />);
+      expect(view.host.querySelector("img")).toBeNull();
+      view.done();
+    });
+
+    it("Given a window under 900 px and card, then the empty node, the outline and the picture show in one card, with no table", () => {
+      setWindowWidth(390);
+      const view = mount(
+        <DataTable
+          {...outlined}
+          card={(job: Job) => ({ start: job.title })}
+          emptyPicture={{ picture: <img src="asleep.webp" alt="" />, words: "Quiet." }}
+        />,
+      );
+      expect(view.host.querySelector("table")).toBeNull();
+      expect(view.host.textContent).toBe("Your first job goes hereQuiet.");
+      expect(hidden(view.host).length).toBeGreaterThan(0);
+      expect(view.host.querySelectorAll("img")).toHaveLength(1);
+      view.done();
+      setWindowWidth(1024);
+    });
   });
 });
 
@@ -435,7 +504,7 @@ describe("@jovi/ui/web DataTable groups", () => {
       view.done();
     });
 
-    it("Given a group with no rows, then its band does not show; given every group is empty and empty, then empty shows instead of the table", () => {
+    it("Given a group with no rows, then its band does not show; given every group is empty and empty, then empty shows under the column heads", () => {
       const noRows = { id: "none", title: "Yesterday", total: "0 jobs", rows: [] };
       const some = mount(<DataTable {...shared} groups={[...groups, noRows]} />);
 
@@ -445,8 +514,8 @@ describe("@jovi/ui/web DataTable groups", () => {
 
       const none = mount(<DataTable {...shared} groups={[noRows]} empty={<p>No jobs yet</p>} />);
 
-      expect(none.host.textContent).toBe("No jobs yet");
-      expect(none.host.querySelector("table")).toBeNull();
+      expect(none.bodyRows().map((row) => row.textContent)).toEqual(["No jobs yet"]);
+      expect(none.host.querySelector("thead")).not.toBeNull();
       none.done();
     });
 

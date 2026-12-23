@@ -1,4 +1,4 @@
-// Phone WelcomePage (design/v4/bax/phone-welcome.png, Figma 413:334): the mascot on his yellow, over a
+// Phone WelcomePage (design/v4/bax/phone-welcome.png, Figma 413:334): a wide picture over a
 // sheet with the ways in. The picture is decoration: silent, and smaller when the sheet needs the room.
 import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -9,7 +9,7 @@ export type PageInsets = { top: number; bottom: number };
 
 export type WelcomePageProps = {
   logo: ReactNode;
-  /** A square picture that fills the room it is given. */
+  /** A picture that fills the width it is given, and shrinks when the room is low. */
   picture: ReactNode;
   title: string;
   subtitle: string;
@@ -20,8 +20,8 @@ export type WelcomePageProps = {
   insets?: PageInsets;
 };
 
-// The picture's empty foot goes behind the sheet, so he stands close to it.
-const PICTURE = { aspectRatio: 1, maxHeight: "110%", marginBottom: "-8%" } as const;
+// A little air between the floor they stand on and the sheet.
+const PICTURE = { aspectRatio: 1.2, maxHeight: "100%", marginBottom: 8 } as const;
 const UNDER = 16;
 /** Large text can make the sheet taller than the screen: then it scrolls. */
 const SHEET = { maxHeight: "85%" } as const;
@@ -36,9 +36,9 @@ export function WelcomePage({
   insets = { top: 0, bottom: 0 },
 }: WelcomePageProps) {
   return (
-    <View className="flex-1 overflow-hidden bg-bg-mascot" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 overflow-hidden bg-bg-selected" style={{ paddingTop: insets.top }}>
       <View aria-hidden className="min-h-0 flex-1 items-center justify-end">
-        <View className="w-full max-w-[480px]" style={PICTURE}>
+        <View className="w-full max-w-[560px]" style={PICTURE}>
           {picture}
         </View>
       </View>

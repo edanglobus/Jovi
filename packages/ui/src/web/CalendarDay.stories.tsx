@@ -70,6 +70,12 @@ const Day: StoryObj = {
             name: "Dani Reyes",
             line: "2 jobs, free until 5:15",
             isPerson: true,
+            // Seen only under the pointer.
+            slots: [870, 900, 930, 960, 990].map((startMinute) => ({
+              startMinute,
+              minutes: 30,
+              onPick: nothing,
+            })),
             blocks: [
               {
                 ...block("sarah", {

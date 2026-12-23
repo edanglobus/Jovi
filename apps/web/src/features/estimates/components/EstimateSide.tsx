@@ -1,35 +1,14 @@
 // The cards beside the items (Figma 309:2705): who it is for, its options, and the customer's answer.
 import type { Estimate, EstimateDecision, JobDetail } from "@jovi/shared";
-import { Button, Card, FormNote, Input, Textarea } from "@jovi/ui/web";
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { Button, FormNote, Input, Textarea } from "@jovi/ui/web";
+import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { muted, text } from "../../ui";
+import { muted, SideCard, text } from "../../ui";
 import { dayText, problemText } from "../estimates";
 import type { EstimateEditor } from "../hooks/use-estimate-editor";
 
 const line: CSSProperties = { ...text("callout"), margin: 0, overflowWrap: "anywhere" };
 const quiet: CSSProperties = { ...line, color: "var(--color-text-secondary)" };
-
-function SideCard({ title, children }: { title: string; children: ReactNode }) {
-  const titleId = useId();
-  return (
-    <Card role="group" aria-labelledby={titleId} className="p-6">
-      <h2 id={titleId} style={{ ...text("headline"), margin: 0 }}>
-        {title}
-      </h2>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-md)",
-          marginBlockStart: "var(--space-md)",
-        }}
-      >
-        {children}
-      </div>
-    </Card>
-  );
-}
 
 /** Who it goes to. With no email the owner reads why "Send by email" is off. */
 export function CustomerCard({

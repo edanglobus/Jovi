@@ -2,24 +2,17 @@
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
 // Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
 import type { BusinessActions } from "@jovi/shared";
-import {
-  colors,
-  FilterChips,
-  FormNote,
-  StateCard,
-  type StateCardTone,
-  space,
-  textStyles,
-} from "@jovi/ui";
+import { colors, FilterChips, FormNote, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
-import { type TextKey, t } from "../../../i18n";
+import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { sheetHandoff, useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
 import { JobGroup } from "../components/JobGroup";
+import { ListState } from "../components/ListState";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
@@ -28,8 +21,8 @@ import { useSavedSets } from "../hooks/use-saved-sets";
 import {
   allowedFilters,
   applyPicks,
-  emptyCard,
   isQuickChip,
+  isQuiet,
   type JobRowGroup,
   jobGroups,
   jobsChips,
@@ -41,31 +34,17 @@ import {
   tableTotals,
 } from "../jobs-tab";
 import {
-  type JobsListState,
   jobsBusiness,
   jobsLine,
   pickSet,
   pressSaveCurrent,
   pressShow,
-  runStateAction,
   type SearchPicks,
   savedSetsView,
   saveToggle,
   showButtonLabel,
-  stateCard,
 } from "../search";
 import { createSearchBox } from "../search-box";
-
-// Each state's card fill and its second line (the title and button come from stateCard).
-const looks: Record<
-  Exclude<JobsListState, "ready">,
-  { tone: StateCardTone; body: TextKey | null }
-> = {
-  loading: { tone: "neutral", body: null },
-  empty: { tone: "neutral", body: "search.emptyBody" },
-  failed: { tone: "danger", body: "search.failedBody" },
-  offline: { tone: "warning", body: "search.offlineBody" },
-};
 
 export function JobsList() {
   const signedIn = useSignedIn();
@@ -195,31 +174,27 @@ function Jobs({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
         ListHeaderComponent={
-          <View style={styles.top}>
-            <SearchBox
-              value={typed}
-              onChange={(text) => {
-                setTyped(text);
-                box.type(text);
-              }}
-            />
-            {ctx ? (
-              <FilterChips
-                label={t("search.chips")}
-                chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
-                onPress={(id) =>
-                  isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
-                }
+          isQuiet(state, typed, filters) ? undefined : (
+            <View style={styles.top}>
+              <SearchBox
+                value={typed}
+                onChange={(text) => {
+                  setTyped(text);
+                  box.type(text);
+                }}
               />
-            ) : null}
-            {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
-            {line ? (
-              <View style={styles.line}>
-                <Text style={styles.headline}>{line.jobs}</Text>
-                <Text style={styles.muted}>{line.total}</Text>
-              </View>
-            ) : null}
-          </View>
+              {ctx ? (
+                <FilterChips
+                  label={t("search.chips")}
+                  chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
+                  onPress={(id) =>
+                    isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
+                  }
+                />
+              ) : null}
+              <UnderChips callFailed={callFailed} line={line} />
+            </View>
+          )
         }
         ListEmptyComponent={
           state === "ready" ? undefined : (
@@ -286,36 +261,24 @@ function Jobs({
   );
 }
 
-/** Loading, empty, failed or offline: a card in the list's place. */
-function ListState({
-  state,
-  filters,
-  refetch,
-  clear,
+/** Under the chips: a call that didn't start, and how many jobs and dollars the list holds. */
+function UnderChips({
+  callFailed,
+  line,
 }: {
-  state: Exclude<JobsListState, "ready">;
-  filters: TabFilters;
-  refetch: () => void;
-  clear: () => void;
+  callFailed: boolean;
+  line: { jobs: string; total: string } | null;
 }) {
-  const { title, action } = state === "empty" ? emptyCard(filters) : stateCard(state);
-  const { tone, body } = looks[state];
-  // An empty list with nothing to clear has no second line.
-  const second = state === "empty" && !action ? null : body;
   return (
-    <StateCard
-      inline
-      tone={tone}
-      title={title}
-      body={second ? t(second) : null}
-      action={
-        action && {
-          label: action.label,
-          variant: "accent",
-          onPress: () => runStateAction(action, { refetch, clear }),
-        }
-      }
-    />
+    <>
+      {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
+      {line ? (
+        <View style={styles.line}>
+          <Text style={styles.headline}>{line.jobs}</Text>
+          <Text style={styles.muted}>{line.total}</Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 
