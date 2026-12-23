@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B524)
 import { describe, expect, it } from "vitest";
-import { oneLine } from "./index";
+import { cleanLines, oneLine } from "./index";
 
 describe("oneLine", () => {
   it("Given a text with a tab or line break inside, when it is made one line, then each run of control characters is one space", () => {
@@ -38,5 +38,23 @@ describe("oneLine", () => {
     const line = oneLine(typed);
 
     expect(line).toBe(typed);
+  });
+});
+
+describe("cleanLines", () => {
+  it("Given invisible control characters or half an emoji inside a longer text, when it is cleaned, then each run is one space", () => {
+    const typed = ["Gate\u0000\u000742", "Dana \ud83d", "Back\u009fdoor", "\u0000"];
+
+    const cleaned = typed.map(cleanLines);
+
+    expect(cleaned).toEqual(["Gate 42", "Dana", "Back door", ""]);
+  });
+
+  it("Given tabs, line breaks and a whole emoji, when it is cleaned, then they stay and every line break is \\n", () => {
+    const typed = "Gate\t42\r\nDog 😀\rBack\n\ndoor";
+
+    const cleaned = cleanLines(typed);
+
+    expect(cleaned).toBe("Gate\t42\nDog 😀\nBack\n\ndoor");
   });
 });

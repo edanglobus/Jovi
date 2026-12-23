@@ -79,7 +79,7 @@ begin
     raise exception 'only someone who adds jobs for themself can undo one'
       using errcode = 'insufficient_privilege';
   end if;
-  -- Before the lock: only the person who added the job may hold it.
+  -- Before the lock: only the person who added the job may hold it through undo.
   if not exists (select 1 from jobs.tech_adds a
                   where a.business_id = undo_own_job.business and a.job_id = undo_own_job.job
                     and a.added_by = auth.uid()) then

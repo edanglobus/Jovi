@@ -15,5 +15,12 @@ export const halfCharacter = /[\uD800-\uDFFF]/u;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
 const notInOneLine = /[\u0000-\u001F\u007F-\u009F\uD800-\uDFFF]+/gu;
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
+const notInLines = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\uD800-\uDFFF]+/gu;
+
 /** A pasted name or address as one clean line: each run of such characters is one space. */
 export const oneLine = (text: string): string => text.replace(notInOneLine, " ").trim();
+
+/** A pasted longer text made clean: tabs and lines stay, every line break is `\n`. */
+export const cleanLines = (text: string): string =>
+  text.replace(/\r\n?/g, "\n").replace(notInLines, " ").trim();

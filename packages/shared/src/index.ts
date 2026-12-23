@@ -726,8 +726,8 @@ export {
   sentFeedbackSchema,
   supportRoutes,
 } from "./contract/support";
-// A pasted text with a tab or line break, made clean before it is sent (B524).
-export { oneLine } from "./control-characters";
+// A pasted text, made clean before it is sent (B524).
+export { cleanLines, oneLine } from "./control-characters";
 export {
   type ApiError,
   apiErrorSchema,

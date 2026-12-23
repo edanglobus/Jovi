@@ -176,7 +176,7 @@
   value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
   (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
   then jobs): safe only because it refuses open jobs, and an undo takes only an open one. The undo reads
-  `jobs.tech_adds` before the job's lock, so only the adder can hold it, and again after (B514)
+  `jobs.tech_adds` before the job's lock, so only the adder can hold it through undo, and again after (B514)
 - Edit a customer (B503): `customers.edit` (`jovi_api`, `customer.edit` and `customer.view` live). A new
   way to save a customer's fields for the owner calls the door `jobs.keep_saved_customer` (granted to no
   one) after the write, or a tech's undo of an add takes the saved value back or refills an old typed one

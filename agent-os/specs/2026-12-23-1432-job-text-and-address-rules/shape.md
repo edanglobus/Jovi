@@ -30,7 +30,8 @@ What the apps send today:
 - Both new job forms send name, address with apt note, notes and custom text. A paste, or a name or
   address filled from an old customer, can hold a tab the person can't see. New `oneLine(text)` in
   `control-characters.ts` turns a run of control characters into one space and trims; both `toCreateBody`
-  use it for name, address and custom text. Notes need nothing, the contract handles `\r\n`
+  use it for name, address and custom text. Notes go through `cleanLines`: the same, but
+  tabs and line breaks stay
 - Edit in both apps sends type, time and length only: nothing to clean
 - No screen calls `addOwnJob` yet
 - Offline: only the close is queued on the phone, not these three. A failed new job stays a draft the

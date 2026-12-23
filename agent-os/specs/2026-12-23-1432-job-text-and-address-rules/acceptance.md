@@ -18,6 +18,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a picked address with a tab or line break inside, when either form builds the body, then its place is still sent
 - [x] Given a name, apt note and custom text of control characters only, when either form builds the body, then they are left out
 - [x] Given notes of two lines, when either form builds the body, then both lines stay
+- [x] Given notes with an invisible control character and half an emoji, when either form builds the body, then they are gone, tabs and lines stay, and the contract accepts it
+- [x] Given notes of control characters only, when either form builds the body, then they are left out
 
 ## Calendar address (B531)
 

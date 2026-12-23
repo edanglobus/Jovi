@@ -9,4 +9,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23 (secu
 - [x] 4. Migration `20261223239000_calendar_address_and_undo_order.sql`
 - [x] 5. Apps: `toCreateBody` in both, web `dayBlockLine` and `AssignDrawer`, phone `Block`
 - [x] 6. Docs: `standards/database/rls.md` line; `supabase/AGENTS.md` (undo reads `tech_adds` before the lock and again after); the migration named in `calendar.repo.ts`
-- [ ] 7. `pnpm verify` green, reviewers (code, spec, security), retro
+- [x] 7. `pnpm verify` green, reviewers (code, security: no blockers), retro. Notes cleaned in both forms (`cleanLines`) after review

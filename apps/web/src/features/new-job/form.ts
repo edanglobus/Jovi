@@ -7,6 +7,7 @@ import {
   type CallInput,
   type Cents,
   type CustomerLookup,
+  cleanLines,
   type createJob,
   type FieldProblem,
   formatMoney,
@@ -374,7 +375,7 @@ export function toCreateBody(
     quotedPriceCents: priceCents(draft.price) ?? undefined,
     urgent: draft.urgent,
     leadSource: draft.leadSource ?? undefined,
-    notes: optional(draft.notes),
+    notes: optional(cleanLines(draft.notes)),
     customFields: customFieldValues(draft, options.jobType),
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),

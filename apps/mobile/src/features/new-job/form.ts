@@ -4,6 +4,7 @@ import {
   addressWithNote,
   type Customer,
   centsOfText,
+  cleanLines,
   type createJob,
   customerEmailSchema,
   type FieldProblem,
@@ -244,7 +245,7 @@ export function toCreateBody(
     scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: cents ?? undefined,
     leadSource: draft.leadSource ?? undefined,
-    notes: optional(draft.notes),
+    notes: optional(cleanLines(draft.notes)),
     customFields: customFieldValues(draft, options.jobType),
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),

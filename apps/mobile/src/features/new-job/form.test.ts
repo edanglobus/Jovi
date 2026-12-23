@@ -699,4 +699,21 @@ describe("Job text in the Create job body (B524)", () => {
 
     expect(createJob.body.parse(body).notes).toBe("Gate 42\nDog in the yard");
   });
+
+  it("Given notes with an invisible control character and half an emoji, when the form builds the body, then they are gone, tabs and lines stay, and the contract accepts it", () => {
+    const draft = { ...filled, notes: "Gate\u000042\tleft\r\nDog in the yard \ud83d" };
+
+    const body = toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout });
+
+    expect(body.notes).toBe("Gate 42\tleft\nDog in the yard");
+    expect(createJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given notes of control characters only, when the form builds the body, then they are left out", () => {
+    const draft = { ...filled, notes: "\u0000\u0007" };
+
+    const body = toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout });
+
+    expect(body).not.toHaveProperty("notes");
+  });
 });
