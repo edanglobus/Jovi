@@ -74,14 +74,14 @@ lines are not tests, they are runs. They fail today:
 
 ## Results after the change
 
-| Run                                        | Before              | After                               |
-| ------------------------------------------ | ------------------- | ----------------------------------- |
-| `turbo run test --force`, 4 cores, 3 times | 12 failures, 184 s  | all pass, 225, 176 and 180 s        |
-| Web suite, 16 busy loops, first run        | 12 failures, 575 s  | 4 timeouts, 0 after them, 739 s     |
-| Web suite, 16 busy loops, after more trims | -                   | all pass, 604 s                     |
-| The two jobs files, limit 500 ms           | 1 timeout, 14 after | 6 timeouts, 0 after                 |
-| The two jobs files, limit 250 ms, twice    | -                   | 18 and 26 timeouts, 0 after         |
-| Both build tests together, 3 times         | failed 1 of 8       | all pass                            |
+| Run                                           | Before              | After                           |
+| --------------------------------------------- | ------------------- | ------------------------------- |
+| `turbo run test --force`, 4 cores, 3 times    | 12 failures, 184 s  | all pass, 225, 176 and 180 s    |
+| Web suite, 16 busy loops, first run           | 12 failures, 575 s  | 4 timeouts, 0 after them, 739 s |
+| Web suite, 16 busy loops, after more trims    | -                   | all pass, 604 s                 |
+| The two jobs files, limit 500 ms, runner only | 1 timeout, 14 after | 6 timeouts, 0 after             |
+| The two jobs files, limit 250 ms, twice       | -                   | 18 and 26 timeouts, 0 after     |
+| Both build tests together, 3 times            | failed 1 of 8       | all pass                        |
 
 The first loop run found two slow tests in `jobs-older` (trimmed: the filter change test draws 2 rows,
 not 40, and the 80 rows are drawn for one answer only) and two in the close job files, new from B321:
