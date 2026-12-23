@@ -107,7 +107,7 @@ export function useNewBusiness() {
       if (!made || isOver()) return;
       const logo = fields.logo ? await sendLogoInTime(id, fields.logo.file) : "saved";
       if (isOver()) return;
-      keep(client, id, { logo, savedPack: made.savedPack });
+      keep(client, id, { logo, savedPack: made.savedPack, trade: made.savedPack ?? trade });
       await navigate({ to: SETUP_JOB_TYPES_PATH, search: { businessId: id } });
       hold.end();
     });

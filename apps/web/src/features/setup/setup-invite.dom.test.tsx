@@ -2,14 +2,16 @@
 // router (root AuthGate) with the real Supabase adapter and the web API client on a stubbed fetch
 // (no network).
 // Spec: agent-os/specs/2026-12-19-1215-web-setup-invite
-// Design: design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png
+// Design: design/v4/onboarding/web-setup-5-invite.png
 // B479 (agent-os/specs/2026-12-23-0045-web-invite-form-panel, Setup): the form inside is the shared
 // one of Team (features/ui InviteBody), with its three ways and its ready step.
-// Assumed markup: a bare page (AuthCard: the title is the <h1> inside <main>, no <nav>); each
+// Assumed markup: a bare page (the title is the <h1> inside <main>, no <nav>); each
 // field is a `<label>` starting with the field's name holding its `<input>` (or `htmlFor` it), its
 // line in the note the input's aria-describedby points to; "Send it by" is radios (`role="radio"`), the
 // share is native radios in labels with the shared − and + stepper; "Open Messages" (or the picked way's
-// button), "Skip, I work alone", "Copy the link" (then "Copied") and "Done" are buttons.
+// button), "Skip for now", "Copy the link" (then "Copied") and, after
+// the send, "Continue" are buttons. The step's page is SetupPage since B472
+// (agent-os/specs/2026-12-23-1430-web-setup-last-steps); its picture and Ready are in setup-ready.dom.test.tsx.
 import { readdirSync, readFileSync } from "node:fs";
 import type { PhoneE164 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -261,21 +263,27 @@ async function openLoaded(options: OpenOptions = {}) {
 const atHome = (page: { pathname: () => string }) =>
   vi.waitFor(() => expect(page.pathname()).toBe("/"));
 
+const atReady = (page: { pathname: () => string }) =>
+  vi.waitFor(() => expect(page.pathname()).toBe("/setup/ready"));
+
 describe("page (B290)", () => {
-  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first technician", "Step 4 of 4 · You get a link to send them by text or chat.", the fields "Mobile phone" and "Name", the tech share with "Business default" picked, "Open Messages" and "Skip, I work alone", with no workspace sidebar', async () => {
+  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first tech", "Step 5 of 5", the shared form with "Business default" picked, "Open Messages", Back and "Skip for now", with no workspace sidebar (B472)', async () => {
     const page = await open();
 
     await vi.waitFor(() =>
-      expect(host.querySelector("main h1")?.textContent).toBe("Invite your first technician"),
+      expect(host.querySelector("main h1")?.textContent).toBe("Invite your first tech"),
     );
 
     expect(page.pathname()).toBe(PATH);
-    expect(text()).toContain("Step 4 of 4 · You get a link to send them by text or chat.");
+    expect(text()).toContain("Step 5 of 5");
+    expect(text()).toContain("They get a link, make a login and see the jobs you send them.");
+    expect(button("Back")).toBeDefined();
+    expect(button("Finish later")).toBeUndefined();
     expect(maybeField("Mobile phone")).toBeDefined();
     expect(maybeField("Name")).toBeDefined();
     expect(share("Business default")?.checked).toBe(true);
     expect(button(SEND)).toBeDefined();
-    expect(button("Skip, I work alone")).toBeDefined();
+    expect(button("Skip for now")).toBeDefined();
     expect(host.querySelector("nav")).toBeNull();
   });
 
@@ -302,7 +310,7 @@ describe("page (B290)", () => {
     await vi.waitFor(() =>
       expect(text()).toContain("Bright Home Services invited you to join the team on Servlex:"),
     );
-    expect(button("Skip, I work alone")).toBeDefined();
+    expect(button("Skip for now")).toBeDefined();
     expect(host.querySelector("nav")).toBeNull();
   });
 
@@ -316,13 +324,13 @@ describe("page (B290)", () => {
 });
 
 describe("skip (B290)", () => {
-  it('Given the invite page, when "Skip, I work alone" is pressed, then the web home shows and no API call is made', async () => {
+  it('Given the invite page, when "Skip for now" is pressed, then Ready opens and no invite is sent (B472)', async () => {
     const page = await openLoaded();
     await fill();
 
-    await press("Skip, I work alone");
+    await press("Skip for now");
 
-    await atHome(page);
+    await atReady(page);
     expect(page.invites()).toEqual([]);
   });
 });
@@ -403,13 +411,15 @@ describe("send (B290)", () => {
 });
 
 describe("after the invite (B290)", () => {
-  it("Given an invite was made there, then the ready state shows with Done, and Done opens Today (B479)", async () => {
+  it("Given an invite was made there, then the ready state shows with Continue and no Skip or Back, and Continue opens Ready (B472)", async () => {
     const page = await openLoaded();
     await fill();
 
     await press(SEND);
 
-    await vi.waitFor(() => expect(button("Done")).toBeDefined());
+    await vi.waitFor(() => expect(button("Continue")).toBeDefined());
+    expect(button("Skip for now")).toBeUndefined();
+    expect(button("Back")).toBeUndefined();
     expect(text()).toContain("Did the message to Dani go out?");
     expect(text()).toContain("Dani Levi");
     expect(text()).toMatch(/Waiting to join · works until Dec 2\d/);
@@ -421,8 +431,8 @@ describe("after the invite (B290)", () => {
         body: `Bright Home Services invited you to join the team on Servlex: ${LINK}`,
       },
     ]);
-    await press("Done");
-    await atHome(page);
+    await press("Continue");
+    await atReady(page);
   });
 
   it('Given the ready state, when "Copy the link" is pressed, then the link is copied and it reads "Copied"', async () => {
@@ -489,7 +499,7 @@ describe("a resend and the end of the session (B479)", () => {
     ["403", { status: 403, code: "permission_denied" }, "The owner manages the team"],
     ["no answer", "network", "Check the waiting list in Team"],
   ] as [string, ApiAnswer, string][])(
-    "Given a resend in setup answers 403 or nothing, then the old link is gone, a line says why and Done opens Today (%s)",
+    "Given a resend in setup answers 403 or nothing, then the old link is gone, a line says why and Continue opens Ready (%s)",
     async (_case, again, line) => {
       const page = await openLoaded({ again });
       await sendByEmail("Send the email again");
@@ -503,8 +513,8 @@ describe("a resend and the end of the session (B479)", () => {
       expect(holdsToken()).toBe(false);
       expect(button("Copy the link")).toBeUndefined();
       expect(button("Send the email again")).toBeUndefined();
-      await press("Done");
-      await atHome(page);
+      await press("Continue");
+      await atReady(page);
     },
   );
 
@@ -519,7 +529,7 @@ describe("a resend and the end of the session (B479)", () => {
 
     await act(async () => page.auth.logOut());
 
-    await vi.waitFor(() => expect(button("Done")).toBeUndefined());
+    await vi.waitFor(() => expect(button("Continue")).toBeUndefined());
     expect(holdsToken()).toBe(false);
   });
 
@@ -732,7 +742,7 @@ describe("text and styles (B290)", () => {
       (word) => !known.some((re) => re.test(word)),
     );
 
-    expect(shownWords).toContain("Invite your first technician");
+    expect(shownWords).toContain("Invite your first tech");
     expect(leftovers).toEqual([]);
     expect(colors).toEqual([]);
   });

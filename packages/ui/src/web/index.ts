@@ -131,7 +131,7 @@ export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
 export type { PeriodStep } from "./StepButton";
-export { StepPage, type StepPageProps } from "./StepPage";
+export { StepPage, type StepPageBars, type StepPageProps } from "./StepPage";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";

@@ -1,9 +1,9 @@
 // The cards and rows of Settings, Business (B474, design v4/onboarding/web-settings-business): what is
 // saved, and Edit that opens the row in its place.
 import { Button, TextLink } from "@jovi/ui/web";
-import { type DragEventHandler, type ReactElement, type ReactNode, useId } from "react";
+import { type DragEventHandler, type ReactElement, type ReactNode, useEffect, useId } from "react";
 import { t } from "../../../i18n";
-import type { OpenRow, RowKey, Rows } from "../hooks/use-open-row";
+import { focusFirstField, type OpenRow, type RowKey, type Rows } from "../hooks/use-open-row";
 import type { RowForm as Form } from "../hooks/use-row-form";
 
 export function SettingsCard({
@@ -159,13 +159,16 @@ export function RowForm<T>({
   form: Form<T>;
   children: ReactNode;
 }) {
+  const { formId } = row;
+  // Once it is drawn: a row opened from the address waits for its read.
+  useEffect(() => focusFirstField(formId), [formId]);
   const cancel = () => {
     // A save on its way can't be taken back.
     if (!form.busy) row.close();
   };
   return (
     <form
-      id={row.formId}
+      id={formId}
       noValidate
       className="settings-form"
       onSubmit={(event) => {

@@ -9,7 +9,7 @@ import {
 } from "@jovi/shared";
 
 /** Steps the web's setup has. */
-export const SETUP_STEP_COUNT = 4;
+export const SETUP_STEP_COUNT = 5;
 
 /** Step 1, the trade. A person with no business gets it at any other path too. */
 export const SETUP_PATH = "/setup";
@@ -17,8 +17,12 @@ export const SETUP_PATH = "/setup";
 export const SETUP_BUSINESS_PATH = "/setup/business";
 /** Step 3. */
 export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
-/** Step 4 (B290): invite the first technician. */
+/** Step 4 (B472): techs or alone, and the default tech share. */
+export const SETUP_TECHS_PATH = "/setup/techs";
+/** Step 5 (B290): invite the first tech. */
 export const SETUP_INVITE_PATH = "/setup/invite";
+/** After the last step (B472): what was set up. */
+export const SETUP_READY_PATH = "/setup/ready";
 
 /** The business a step acts on (B291). */
 export interface SetupSearch {
@@ -44,15 +48,30 @@ export function setupBusinessSearch(search: Record<string, unknown>): SetupBusin
 }
 
 /**
- * The business a setup step acts on: `wanted` if the token holds it with `action`, never another
- * (a stale link must not land in the wrong business). No `wanted`: the only one with `action`.
+ * `alone`: the owner said they work alone. The API has no such field, so only the address holds it: a
+ * reload keeps it, but an address without it shows the saved share and invites, as for an owner with
+ * techs. That is only a row too many, and true; saving the answer needs an API change.
+ */
+export interface SetupReadySearch extends SetupSearch {
+  alone?: true;
+}
+
+export const setupReadySearch = (search: Record<string, unknown>): SetupReadySearch => ({
+  ...setupSearch(search),
+  ...(search.alone === true && { alone: true }),
+});
+
+/**
+ * The business a setup step acts on: `wanted` if the token holds it with every action, never another
+ * (a stale link must not land in the wrong business). No `wanted`: the only one with them.
  */
 export function setupBusiness(
   businesses: BusinessActions,
   wanted: string | undefined,
-  action: PermissionKey,
+  ...actions: PermissionKey[]
 ): string | null {
-  if (wanted !== undefined) return businesses[wanted]?.includes(action) ? wanted : null;
-  const held = Object.keys(businesses).filter((id) => businesses[id]?.includes(action));
+  const mayIn = (id: string) => actions.every((action) => businesses[id]?.includes(action));
+  if (wanted !== undefined) return mayIn(wanted) ? wanted : null;
+  const held = Object.keys(businesses).filter(mayIn);
   return held.length === 1 ? (held[0] ?? null) : null;
 }
