@@ -3584,7 +3584,7 @@ paths:
   /v1/me/login:
     get:
       operationId: getMyLogin
-      summary: The caller's login email and username for Me > Login & security
+      summary: The caller's login email, username and own name (Me > Login & security, web sidebar)
       tags:
         - identity
       security:
@@ -3601,6 +3601,11 @@ paths:
                   email:
                     type: string
                   username:
+                    type:
+                      - string
+                      - "null"
+                  name:
+                    description: The person's own name; null when they never gave one. Missing from an older API
                     type:
                       - string
                       - "null"
@@ -5127,8 +5132,8 @@ paths:
     get:
       operationId: getCustomer
       summary:
-        "One customer for the customer card: name, phone, last address and past job count. Their
-        jobs come from searchJobs with customerId"
+        "One customer for the customer card: name, phone, last address, past job count, what they
+        paid, last job and since when. Their jobs come from searchJobs with customerId"
       tags:
         - customers
       security:
@@ -5188,6 +5193,32 @@ paths:
                         type:
                           - string
                           - "null"
+                      spentCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Sum of the customer's done jobs in this business
+                      lastJob:
+                        anyOf:
+                          - type: object
+                            properties:
+                              start:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              jobType:
+                                type: string
+                            required:
+                              - start
+                              - jobType
+                            additionalProperties: false
+                          - type: "null"
+                        description: The customer's newest live job in this business by start, any status; null when none
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: UTC. When the customer was first saved
                     required:
                       - id
                       - businessId
@@ -5196,6 +5227,9 @@ paths:
                       - pastJobCount
                       - lastAddress
                       - email
+                      - spentCents
+                      - lastJob
+                      - createdAt
                     additionalProperties: false
                 required:
                   - customer
@@ -11074,6 +11108,15 @@ paths:
             type: integer
             minimum: 1
             maximum: 7
+        - name: includeCanceled
+          in: query
+          required: false
+          schema:
+            description: "`true` adds canceled jobs; left out, they stay out (B502)"
+            type: string
+            enum:
+              - "true"
+              - "false"
       responses:
         "200":
           description: Done
@@ -11167,6 +11210,23 @@ paths:
                           minimum: 0
                           maximum: 9007199254740991
                           description: Techs who hold an open offer; 0 unless offered
+                        customerName:
+                          description: Null without customer.view, with no saved name, or once the customer is erased
+                          type:
+                            - string
+                            - "null"
+                        lateSince:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: UTC. Count the minutes late from here; null when the tech is not late
+                        techPhone:
+                          description: Only with team.manage, and only while the tech holds the open job
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - status
@@ -11178,6 +11238,9 @@ paths:
                         - minutes
                         - quotedPriceCents
                         - offeredTo
+                        - customerName
+                        - lateSince
+                        - techPhone
                       additionalProperties: false
                 required:
                   - timeZone

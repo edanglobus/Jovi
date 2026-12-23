@@ -148,7 +148,10 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
    * A person made through sign up (B132), with a password and a session. Made 2 hours before the
    * test's clock, so its sign up code never counts toward the test's resend wait or address caps.
    */
-  const person = async (address: string, more: { phone?: string } = {}): Promise<Person> => {
+  const person = async (
+    address: string,
+    more: { phone?: string; name?: string } = {},
+  ): Promise<Person> => {
     const now = Date.now();
     at(now - 2 * HOUR);
     setupIp += 1;
@@ -297,7 +300,11 @@ describe("Email or username and password API (B37, login spec)", () => {
 
     expect(fine.status).toBe(200);
     expect(answers).toEqual(Array(6).fill("400 validation_failed"));
-    expect(await (await myLogin(sam)).json()).toEqual({ email: sam.email, username: "sam.lee_2" });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: sam.email,
+      username: "sam.lee_2",
+      name: "Sam",
+    });
   });
 
   it('Given a username "Sam", when it is saved, then it is stored as "sam" and "sam" is taken', async () => {
@@ -390,7 +397,11 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(asked.status).toBe(202);
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("code_invalid");
-    expect(await (await myLogin(lee)).json()).toEqual({ email: lee.email, username: null });
+    expect(await (await myLogin(lee)).json()).toEqual({
+      email: lee.email,
+      username: null,
+      name: "Sam",
+    });
   });
 
   // Line 19, as the emailed code (choice 5): an `email_change` code lives 10 minutes, once.
@@ -414,6 +425,7 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(await (await myLogin(sam)).json()).toEqual({
       email: "once@example.com",
       username: null,
+      name: "Sam",
     });
   });
 
@@ -458,8 +470,16 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(leeFirst.status).toBe(200);
     expect(samLater.status).toBe(422);
     expect((await errorOf(samLater)).code).toBe("code_invalid");
-    expect(await (await myLogin(sam)).json()).toEqual({ email: sam.email, username: null });
-    expect(await (await myLogin(lee)).json()).toEqual({ email: shared, username: null });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: sam.email,
+      username: null,
+      name: "Sam",
+    });
+    expect(await (await myLogin(lee)).json()).toEqual({
+      email: shared,
+      username: null,
+      name: "Sam",
+    });
   });
 
   // Line 23, as the emailed code (choice 5): a pending email is never shown or a login name.
@@ -474,7 +494,7 @@ describe("Email or username and password API (B37, login spec)", () => {
     const text = await shown.text();
     expect(asked.status).toBe(202);
     expect(shown.status).toBe(200);
-    expect(JSON.parse(text)).toEqual({ email: sam.email, username: null });
+    expect(JSON.parse(text)).toEqual({ email: sam.email, username: null, name: "Sam" });
     expect(text).not.toContain("pending");
     expect(loggedIn.status).toBe(422);
     expect((await errorOf(loggedIn)).code).toBe("login_failed");
@@ -651,7 +671,11 @@ describe("Email or username and password API (B37, login spec)", () => {
 
     expect(response.status).toBe(409);
     expect((await errorOf(response)).code).toBe("username_taken");
-    expect(await (await myLogin(lee)).json()).toEqual({ email: lee.email, username: null });
+    expect(await (await myLogin(lee)).json()).toEqual({
+      email: lee.email,
+      username: null,
+      name: "Sam",
+    });
   });
 
   it("Given 20 username checks from one person in a minute, when the 21st comes, then it is refused", async () => {
@@ -749,9 +773,9 @@ describe("Log in (B37, login without SMS)", () => {
     expect(sentAfterWrong).toBe(0);
     expect(asked.status).toBe(202);
     expect(lastCode(to)).toMatch(/^\d{6}$/);
-    expect(before).toEqual({ email: sam.email, username: null });
+    expect(before).toEqual({ email: sam.email, username: null, name: "Sam" });
     expect(confirmed.status).toBe(200);
-    expect(await (await myLogin(sam)).json()).toEqual({ email: to, username: null });
+    expect(await (await myLogin(sam)).json()).toEqual({ email: to, username: null, name: "Sam" });
   });
 
   it("Given a logged-in person, when they add a username, then the current password is needed (choice 5)", async () => {
@@ -764,7 +788,7 @@ describe("Log in (B37, login without SMS)", () => {
 
     expect(wrong.status).toBe(422);
     expect((await errorOf(wrong)).code).toBe("login_failed");
-    expect(afterWrong).toEqual({ email: sam.email, username: null });
+    expect(afterWrong).toEqual({ email: sam.email, username: null, name: "Sam" });
     expect(right.status).toBe(200);
     expect(await right.json()).toEqual({ email: sam.email, username: "sam_keys" });
   });
@@ -899,7 +923,11 @@ describe("Emailed codes and phone rules (B37)", () => {
     expect((await errorOf(bySignUpCode)).code).toBe("code_invalid");
     expect(byResetCode.status).toBe(422);
     expect((await errorOf(byResetCode)).code).toBe("code_invalid");
-    expect(await (await myLogin(sam)).json()).toEqual({ email: sam.email, username: null });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: sam.email,
+      username: null,
+      name: "Sam",
+    });
   });
 
   it("Given a contact phone, when log in is tried with it, then it is not accepted as a name or proof (choice 6)", async () => {
@@ -1192,5 +1220,84 @@ describe("Login lockout hardening (B274)", () => {
 
     expect(samTry.status).toBe(422);
     expect(await loggedInAs(leeTry, minter.minted)).toEqual({ status: 200, user: lee.userId });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (API, Permissions). The store's new
+// `nameOf(userId)` answers the person's own name; its real read is in the db test.
+describe("Login answers the person's name (B483)", () => {
+  it("Given a person with a name, when they ask `GET /v1/me/login`, then it answers their email, username and name", async () => {
+    const { person, setUsername, myLogin } = setup();
+    const avi = await person("avi@example.com", { name: "Avi Cohen" });
+    await setUsername(avi, "avi_keys");
+
+    const response = await myLogin(avi);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      email: avi.email,
+      username: "avi_keys",
+      name: "Avi Cohen",
+    });
+  });
+
+  it.each([
+    ["null", null],
+    ["empty", ""],
+    ["blank", "   "],
+  ])(
+    "Given a person whose name is null or blank (%s), when they ask, then `name` is null and the rest is as before",
+    async (_, name) => {
+      const { person, myLogin, logins } = setup();
+      const sam = await person("sam@example.com");
+      const kept = logins.accounts.splice(0);
+      if (name !== null) logins.accounts.push(...kept.map((one) => ({ ...one, name })));
+
+      const response = await myLogin(sam);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ email: sam.email, username: null, name: null });
+    },
+  );
+
+  it("Given the name read fails, when they ask, then the request fails and never answers a null name", async () => {
+    const { person, myLogin, logins } = setup();
+    const sam = await person("sam@example.com");
+    Object.assign(logins, {
+      nameOf: async () => {
+        throw new Error("the name read failed");
+      },
+    });
+
+    const response = await myLogin(sam);
+
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(body).not.toHaveProperty("name");
+    expect(body).not.toHaveProperty("email");
+  });
+
+  it("Given a person sets a username or confirms a new email, then the answer has no `name`, as before", async () => {
+    const { person, setUsername, askEmailChange, confirmEmailChange, lastCode } = setup();
+    const avi = await person("avi@example.com", { name: "Avi Cohen" });
+    const to = "avi@new.example.com";
+
+    const named = await setUsername(avi, "avi_keys");
+    await askEmailChange(avi, to);
+    const confirmed = await confirmEmailChange(avi, to, lastCode(to));
+
+    expect(named.status).toBe(200);
+    expect(await named.json()).toEqual({ email: avi.email, username: "avi_keys" });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ email: to, username: "avi_keys" });
+  });
+
+  it("Given no session, when it is asked, then 401", async () => {
+    const { send } = setup();
+
+    const response = await send("GET", "/v1/me/login", undefined);
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).not.toHaveProperty("name");
   });
 });

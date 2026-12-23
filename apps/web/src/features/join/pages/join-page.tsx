@@ -5,9 +5,8 @@ import type { InvitePreview } from "@jovi/shared";
 import { Avatar, Button, ButtonLink, NoticeCard, NoticePage } from "@jovi/ui/web";
 import { getConfig } from "../../../config";
 import { t } from "../../../i18n";
+import { firstNameOf } from "../../ui";
 import { useInvitation } from "../hooks/use-invitation";
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
 const lastDay = (expiresAt: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(expiresAt));
@@ -48,7 +47,7 @@ function LiveInvite({ invite, appLink }: { invite: InvitePreview; appLink: strin
       <NoticeCard
         mark={<Avatar name={invite.businessName} aria-hidden="true" />}
         title={t("join.title", { business: invite.businessName })}
-        body={t("join.body", { name: firstName(invite.invitedName) })}
+        body={t("join.body", { name: firstNameOf(invite.invitedName) })}
         wideHint={t("join.onComputer")}
       >
         <ButtonLink href={appLink} size="xl">

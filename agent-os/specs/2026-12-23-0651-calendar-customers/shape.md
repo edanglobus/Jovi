@@ -55,6 +55,10 @@ Figma page 08, section 404:6589.
 
 - Edit on the customer page shows only to those who may edit
 - Canceled jobs show in the calendar in gray text with a red dot, and never block a time
+- B502: `techPhone` shows on every open job a tech holds, as in the Jobs table, not only on late ones
+- B502: the name follows the board: without `customer.view` it is null on the caller's own jobs too
+- B502: `includeCanceled` is the text `true` or `false`; `jobs.calendar` takes it as a last argument
+  with a default, so the API version still running keeps working
 
 ## Out of scope
 
