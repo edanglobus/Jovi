@@ -33,5 +33,7 @@ invite email.
 `calendar-customers/` has the approved web calendar, the phone Jobs, calendar and customer screens, and the one word
 for each job status.
 
+`bax/` has the approved character: 15 screens, poses and moving pictures. Its web log in wins over `login/web-log-in.png`.
+
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
 runs, older folders here still show the v3 look; B355 re-exports everything with `design-sync`.

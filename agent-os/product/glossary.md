@@ -34,6 +34,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Pull back         | Undo a send: the open offers, or the job a tech just took, come back and the job needs a tech again. No cancel, no reason                   | `pullBackJob`                                  |
 | Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |
 | Status word       | What both apps call a status: Needs a tech (new, offered), Accepted, On the way, Arrived, Done, Canceled. Late and unpaid are notes         | `statusWord`                                   |
+| Mascot            | The product's character, today Bax, a blue toolbox. At moments, never in tables or to the business's customers                              | `Mascot`, `MASCOT_NAME`                        |
 | Stuck job         | Not accepted in X minutes, or on the way for more than 60 minutes                                                                           | `isStuck`                                      |
 | Needs you         | A job the owner must act on now. First reason that fits: late, no tech, not closed                                                          | `needsYou`, `jobs.needs_you`                   |
 | Late              | Accepted and 15 minutes past its start, or on the way for 60 minutes. UI: "40 min late", but "On the way for 1 h" before the start          | `lateSince`, `lateNote`                        |
