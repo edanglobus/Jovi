@@ -303,7 +303,13 @@
   outline: none;
 }
 
-.settings-step:hover {
+.settings-step:disabled,
+.settings-field select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.settings-step:hover:enabled {
   background: var(--color-bg-selected);
 }
 

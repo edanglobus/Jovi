@@ -48,7 +48,11 @@ The drawer only showed it. The row edits street, unit, city, state and ZIP. Coun
   the phone, else "A tech". Closed row: one tech is named, more are counted. Open row: all are named
 - A tech who joined by invite always has their own share: the invite's percent is saved on them
   (`identity.join_invite`). So often every tech keeps their share and a new default only counts for new
-  invites. The open row then says so, never that pay changes
+  invites. The open row then says so, never that techs' pay changes
+- The owner role takes jobs too and follows the default unless their own percent is set, so then the row
+  also says jobs the owner does
+- The percent is picked at close: job, job type, tech, then the default (`pickSplitPercent`). The open row
+  says jobs and job types with their own share keep it
 - If the team can't be read, the row never says or hints that no one has a set share
 - `setBusinessSplit` changes no closed job, no ledger line and no pending invite. Save sends it once
 

@@ -8,6 +8,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given no phone, address or Google place, when the page shows, then each says "Not set" with Add in place of Edit
 - [ ] Given time zone America/Chicago, then the row says "Central Time, Chicago"
 - [ ] Given 3 active techs, 1 turned off tech and 1 pending invite, then Team says "3 techs, 1 invite waiting" and Open Team links to `/team`; given none, then it says "No techs yet"
+- [ ] Given an expired invite, then Team does not count it
+- [ ] Given Techs and pay, then its line says the rules count for jobs closed from now on
 - [ ] Given the details are loading, then a loading state shows; given they fail, then Try again reads them again
 - [ ] Given the share or team read fails, then only its row says it couldn't load, with Try again, and the other rows work
 
@@ -18,6 +20,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a changed value, when Cancel or Escape is pressed, then nothing is sent and the saved value shows, also when opened again
 - [ ] Given nothing changed, when Save is pressed, then nothing is sent and the row closes
 - [ ] Given an open row with changes, when another Edit is pressed, then the typed value stays, the other row does not open and "Save or cancel this first." shows
+- [ ] Given "Save or cancel this first." shows, when the typed value is back to the saved one, then the line goes and another Edit opens
+- [ ] Given a save on its way, then the open row's fields are read-only; given it fails, then they can be changed again
 - [ ] Given an open row with no changes, when another Edit is pressed, then the first closes and the other opens
 - [ ] Given a save on its way, when Save is pressed again, then only one is sent
 - [ ] Given an empty name, when Save is pressed, then the line shows under the field and nothing is sent
@@ -41,6 +45,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given Remove, then the logo is removed at once and the initials show; given it fails, then the row says so and the logo stays
 - [ ] Given a logo upload while another row is open, then the typed value of that row stays
 - [ ] Given the Google row is open and 3 characters or more are typed, when 300 ms pass, then up to 5 places show as radio cards; below 3 characters the cards and any error go away
+- [ ] Given text in the search and nothing picked, when another Edit is pressed, then the row stays open with the text, as with any change
 - [ ] Given a picked place, when Save is pressed, then only `{ googlePlace }` is sent; given Remove and Save, then `{ googlePlace: null }`
 - [ ] Given a saved place, when the row opens, then it is picked and nothing is searched
 - [ ] Given the search answers 503 or 429, then its line shows and Cancel still works
@@ -61,7 +66,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given the row is open, then it says "Counts for jobs closed from now on" and names every active tech with their own share and percent, also one whose share equals the default
 - [ ] Given a turned off tech or an owner with a percent, then they are not named
 - [ ] Given a tech with no name, then their phone shows, else "A tech"
-- [ ] Given every active tech has their own share, then the open row says it counts for new invites only
+- [ ] Given every active tech has their own share, then the open row says it counts for new invites, and for jobs the owner does when an active owner takes jobs on the default; else for new invites only
+- [ ] Given the row is open, then it says jobs and job types with their own share keep it
 - [ ] Given the team read failed, then the open row says techs with a set share keep it, and never that there are none
 - [ ] Given 37%, when + is pressed, then 42%; given 98%, then 100%; given 3% and −, then 0%
 - [ ] Given blank, "37.5", "-1" or "101" is typed, then the line asks for a whole number from 0 to 100, no example shows and Save sends nothing

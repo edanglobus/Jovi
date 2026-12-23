@@ -9,6 +9,7 @@ import {
   edit,
   failed,
   field,
+  hold,
   inRow,
   isOpen,
   lineUnder,
@@ -150,18 +151,69 @@ describe("Tech share, open", () => {
     expect(says(ROW)).toMatch(/A tech\b[^.]*30%/i);
   });
 
-  it("Given every active tech has their own share, then the open row says it counts for new invites only", async () => {
-    world.members = [
-      owner(),
-      tech("Carlos", { techPercent: 40 }),
-      tech("Mike", { techPercent: 35 }),
-      tech("Omar", { active: false }),
-    ];
+  const everyTechSet = (marcus = owner()) => [
+    marcus,
+    tech("Carlos", { techPercent: 40 }),
+    tech("Mike", { techPercent: 35 }),
+    tech("Omar", { active: false }),
+  ];
+
+  it("Given every active tech has their own share and the owner takes jobs on the default, then the open row says it counts for new invites and jobs the owner does", async () => {
+    world.members = everyTechSet();
 
     await openRow();
 
-    expect(says(ROW)).toMatch(/new invites only|only [^.]*new invites/i);
+    expect(says(ROW)).toContain(
+      "Every tech has a set share, so this counts for new invites and jobs the owner does.",
+    );
+    expect(says(ROW)).not.toMatch(/invites only/i);
     expect(says(ROW)).not.toContain(FROM_NOW_ON);
+  });
+
+  it.each([
+    ["has their own share", { techPercent: 60 }],
+    ["takes no jobs", { takesJobs: false }],
+    ["is turned off", { active: false }],
+  ])(
+    "Given every active tech has their own share and the owner %s, then the open row says it counts for new invites only",
+    async (_why, parts) => {
+      world.members = everyTechSet(owner(parts));
+
+      await openRow();
+
+      expect(says(ROW)).toContain("so this counts for new invites only.");
+      expect(says(ROW)).not.toContain(FROM_NOW_ON);
+    },
+  );
+
+  it.each([
+    ["was read", false],
+    ["read failed", true],
+  ])(
+    "Given the row is open and the team %s, then it says jobs and job types with their own share keep it",
+    async (_how, isFailing) => {
+      if (isFailing) world.failing.listMembers = failed("database_busy", 503);
+
+      await openRow();
+
+      expect(says(ROW)).toContain("Jobs and job types with their own share keep it.");
+    },
+  );
+
+  it("Given a share on its way, then its field is read-only and − and + are off", async () => {
+    await openRow();
+    await typeShare("45");
+    const release = hold("setBusinessSplit");
+
+    await save(ROW);
+    const during = [
+      field(ROW).readOnly,
+      inRow(ROW, "Lower share")?.hasAttribute("disabled"),
+      inRow(ROW, "Raise share")?.hasAttribute("disabled"),
+    ];
+    await release();
+
+    expect(during).toEqual([true, true, true]);
   });
 
   it("Given the team read failed, then the open row says techs with a set share keep it, and never that there are none", async () => {

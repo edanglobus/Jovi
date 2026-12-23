@@ -28,6 +28,7 @@ export type RowForm<T> = {
   /** The words under a wrong field. */
   errorOf: (field: string) => string | undefined;
   failure: TextKey | null;
+  /** A save is on its way: the fields are read-only. */
   busy: boolean;
   submit: () => Promise<void>;
 };
@@ -36,6 +37,7 @@ export function useRowForm<T>({
   row,
   start,
   isSame,
+  hasDraft = false,
   check = () => ({}),
   send,
 }: {
@@ -43,6 +45,8 @@ export function useRowForm<T>({
   /** The saved value when the row opened; a later background read never changes what is typed. */
   start: T;
   isSame: (a: T, b: T) => boolean;
+  /** Text typed beside the value (a search): not sent, but another Edit must not drop it. */
+  hasDraft?: boolean;
   check?: (value: T) => FieldErrors;
   send: (value: T) => Promise<SaveAnswer>;
 }): RowForm<T> {
@@ -55,7 +59,8 @@ export function useRowForm<T>({
   const sending = useRef(false);
   const isChanged = !isSame(first, value);
   const { markChanged } = row;
-  useEffect(() => markChanged(isChanged), [markChanged, isChanged]);
+  const hasUnsaved = isChanged || hasDraft;
+  useEffect(() => markChanged(hasUnsaved), [markChanged, hasUnsaved]);
 
   const errors: FieldErrors = {
     ...(isChecked ? check(value) : {}),

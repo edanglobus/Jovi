@@ -66,6 +66,7 @@ function TextForm({
         autoComplete="off"
         maxLength={maxLength}
         value={value}
+        readOnly={form.busy}
         onChange={({ target }) => form.change(target.value)}
         error={form.errorOf(field)}
       />
@@ -143,6 +144,7 @@ function AddressForm({ rows, business, save }: DetailsRowProps) {
               autoComplete="off"
               maxLength={maxLength}
               value={form.value[key]}
+              readOnly={form.busy}
               onChange={({ target }) => form.change({ ...form.value, [key]: target.value })}
               error={form.errorOf(key)}
             />

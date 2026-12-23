@@ -42,16 +42,21 @@ export function setSharesText(members: readonly TeamMember[] | undefined): strin
     : t("settings.share.manySet", { count: own.length });
 }
 
-/** Whose pay a new default changes, and who keeps their own share. */
-export function shareCountsText(members: readonly TeamMember[] | undefined): string {
+/** An owner can take jobs too, and gets the default at close until they have a percent of their own. */
+const ownerFollows = (members: readonly TeamMember[]) =>
+  members.some((one) => one.active && one.manages && one.takesJobs && one.techPercent === null);
+
+function countsAndKeeps(members: readonly TeamMember[] | undefined): string {
   if (!members) return `${t("settings.share.fromNowOn")} ${t("settings.share.unknown")}`;
   const own = setShares(members);
   const [first] = own;
   if (!first) return t("settings.share.fromNowOn");
-  const counts =
-    own.length === activeTechs(members).length
-      ? t("settings.share.newInvites")
-      : t("settings.share.fromNowOn");
+  const isEveryTechSet = own.length === activeTechs(members).length;
+  const counts = !isEveryTechSet
+    ? t("settings.share.fromNowOn")
+    : ownerFollows(members)
+      ? t("settings.share.newInvitesAndOwner")
+      : t("settings.share.newInvites");
   const keeps =
     own.length === 1
       ? t("settings.share.oneKeeps", first)
@@ -60,6 +65,10 @@ export function shareCountsText(members: readonly TeamMember[] | undefined): str
         });
   return `${counts} ${keeps}`;
 }
+
+/** Whose pay a new default changes, and what keeps its own share (`pickSplitPercent` in the API). */
+export const shareCountsText = (members: readonly TeamMember[] | undefined): string =>
+  `${countsAndKeeps(members)} ${t("settings.share.jobsKeep")}`;
 
 const money = (cents: Cents) => formatMoney(cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
 
@@ -78,14 +87,15 @@ export function exampleText(percent: number, saved: number): string {
   return percent === saved ? gets : `${gets} ${t("settings.share.today", words(saved))}`;
 }
 
-/** "3 techs, 1 invite waiting". */
+/** "3 techs, 1 invite waiting". An expired invite waits for no one: its link no longer works. */
 export function teamText(
   members: readonly TeamMember[],
   invites: readonly PendingInvite[],
 ): string {
   const count = activeTechs(members).length;
   const techs = t("settings.team.techs", { count });
-  const waiting = t("settings.team.invites", { count: invites.length });
-  if (invites.length === 0) return count === 0 ? t("settings.team.none") : techs;
+  const live = invites.filter((invite) => !invite.expired).length;
+  const waiting = t("settings.team.invites", { count: live });
+  if (live === 0) return count === 0 ? t("settings.team.none") : techs;
   return count === 0 ? waiting : t("settings.team.both", { techs, invites: waiting });
 }

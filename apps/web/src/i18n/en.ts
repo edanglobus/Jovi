@@ -1438,7 +1438,7 @@ export const en = {
   "settings.customers.title": "What customers see",
   "settings.customers.note": "On receipts, invoices and emails.",
   "settings.pay.title": "Techs and pay",
-  "settings.pay.note": "The rules every new job starts with.",
+  "settings.pay.note": "The rules for jobs closed from now on.",
   "settings.region.title": "Region",
   "settings.row.edit": "Edit",
   "settings.row.add": "Add",
@@ -1509,6 +1509,9 @@ export const en = {
   "settings.share.today": "Today it is {tech} and {business}.",
   "settings.share.fromNowOn": "Counts for jobs closed from now on.",
   "settings.share.newInvites": "Every tech has a set share, so this counts for new invites only.",
+  "settings.share.newInvitesAndOwner":
+    "Every tech has a set share, so this counts for new invites and jobs the owner does.",
+  "settings.share.jobsKeep": "Jobs and job types with their own share keep it.",
   "settings.share.oneSet": "{name} has a set share, {percent}%",
   "settings.share.manySet": {
     one: "{count} tech has a set share",

@@ -16,6 +16,7 @@ import {
   findRow,
   hold,
   inRow,
+  invite,
   isOpen,
   lists,
   named,
@@ -49,6 +50,7 @@ vi.mock(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SEARCH = "Find your business on Google";
+const EXPIRED = "0193b6a0-7c00-7000-8000-0000000000e2";
 const brightHome = {
   placeId: "ChIJbright-home_1",
   name: "Bright Home Services",
@@ -141,6 +143,30 @@ describe("Rows", () => {
     expect(inRow("Team", "Open Team")?.getAttribute("href")).toBe("/team");
     expect(callsOf("listMembers")).toEqual([{ query: { businessId: A } }]);
     expect(callsOf("listInvites")).toEqual([{ query: { businessId: A } }]);
+  });
+
+  it("Given an expired invite beside a waiting one, then Team counts only the waiting one", async () => {
+    world.invites = [invite(), invite({ id: EXPIRED, expired: true })];
+
+    await show();
+
+    expect(says("Team")).toContain("3 techs, 1 invite waiting");
+  });
+
+  it("Given only expired invites, then Team says nothing of invites", async () => {
+    world.invites = [invite({ expired: true })];
+
+    await show();
+
+    expect(says("Team")).toContain("3 techs");
+    expect(says("Team")).not.toMatch(/invite/i);
+  });
+
+  it("Given Techs and pay, then its line says the rules count for jobs closed from now on, not for new jobs", async () => {
+    await show();
+
+    expect(shown()).toContain("The rules for jobs closed from now on.");
+    expect(shown()).not.toMatch(/every new job/i);
   });
 
   it('Given no techs and no invite, then Team says "No techs yet"', async () => {
@@ -259,6 +285,44 @@ describe("Google reviews, kept from the drawer", () => {
     expect(cards()[0]?.text).toContain("Bright Home Services");
     expect(cards()[0]?.text).toContain("1910 Greenville Ave, Dallas, TX");
     expect(cards()[1]?.text).toContain("88 Oak Lawn Ave, Dallas, TX");
+  });
+
+  it("Given text is typed in the search and nothing is picked, when another Edit is pressed, then the row stays with the text; with the text emptied, the other opens", async () => {
+    await openNotSet();
+    await type(search(), "Bright Home");
+
+    await edit("Name");
+    const wasHeld = !isOpen("Name") && isOpen("Google reviews");
+    const text = search().value;
+    const said = says("Google reviews");
+    await type(search(), "");
+    const saidAfter = says("Google reviews");
+    await edit("Name");
+
+    expect(wasHeld).toBe(true);
+    expect(text).toBe("Bright Home");
+    expect(said).toContain("Save or cancel this first.");
+    expect(saidAfter).not.toContain("Save or cancel this first.");
+    expect(isOpen("Name")).toBe(true);
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given a picked place is on its way, then the search is read-only and another card can't be picked", async () => {
+    await openNotSet();
+    await searchFor("Bright Home");
+    await press(cards()[1]?.radio);
+    const release = hold("updateBusinessDetails");
+
+    await save("Google reviews");
+    const isReadOnly = search().readOnly;
+    const off = cards().map((one) => one.radio.getAttribute("aria-disabled"));
+    await press(cards()[0]?.radio);
+    const picked = cards().map((one) => one.picked);
+    await release();
+
+    expect(isReadOnly).toBe(true);
+    expect(new Set(off)).toEqual(new Set(["true"]));
+    expect(picked.indexOf(true)).toBe(1);
   });
 
   it("Given two searches in one opening and one in the next, then the first two share a session token and the next opening has a new one", async () => {

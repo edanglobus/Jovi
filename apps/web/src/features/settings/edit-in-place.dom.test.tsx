@@ -119,6 +119,63 @@ describe("Edit in place", () => {
     expect(writes()).toEqual([]);
   });
 
+  it('Given "Save or cancel this first." shows, when the typed value is back to the saved one, then the line goes and another Edit opens', async () => {
+    await show();
+    await edit("Name");
+    await type(field("Name"), "Bright Home Locks");
+    await edit("Phone");
+    const held = says("Name");
+
+    await type(field("Name"), "Bright Home Services");
+    const back = says("Name");
+    await edit("Phone");
+
+    expect(held).toContain("Save or cancel this first.");
+    expect(back).not.toContain("Save or cancel this first.");
+    expect(isOpen("Phone")).toBe(true);
+  });
+
+  it("Given a save on its way, then the open row's fields are read-only; given it fails, then they can be typed in again", async () => {
+    world.failing.updateBusinessDetails = failed("database_busy", 503);
+    await show();
+    await edit("Name");
+    await type(field("Name"), "Bright Home Locks");
+    const before = field("Name").readOnly;
+    const release = hold("updateBusinessDetails");
+
+    await save("Name");
+    const during = field("Name").readOnly;
+    await release();
+
+    expect([before, during, field("Name").readOnly]).toEqual([false, true, false]);
+  });
+
+  it("Given an address on its way, then all its fields are read-only", async () => {
+    await show();
+    await edit("Address");
+    await type(field("Address", "Street"), "88 Oak Lawn Ave");
+    const release = hold("updateBusinessDetails");
+
+    await save("Address");
+    const during = [...row("Address").querySelectorAll("input")].map((one) => one.readOnly);
+    await release();
+
+    expect(during).toEqual([true, true, true, true, true]);
+  });
+
+  it("Given a time zone on its way, then its list is off", async () => {
+    await show();
+    await edit("Time zone");
+    await choose(list("Time zone"), "Pacific/Honolulu");
+    const release = hold("updateBusinessDetails");
+
+    await save("Time zone");
+    const during = list("Time zone").disabled;
+    await release();
+
+    expect(during).toBe(true);
+  });
+
   it("Given an open row with no changes, when another Edit is pressed, then the first closes and the other opens", async () => {
     await show();
     await edit("Name");

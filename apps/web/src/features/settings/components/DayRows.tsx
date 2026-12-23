@@ -18,6 +18,7 @@ function SettleUpForm({ rows, business, save }: DetailsRowProps) {
       <SettingSelect
         label={t("settings.settleUp.day")}
         value={String(form.value)}
+        disabled={form.busy}
         onChange={(weekday) => form.change(Number(weekday))}
       >
         {settleUpDays().map(({ weekday, name, isDefault }) => (
@@ -63,6 +64,7 @@ function TimeZoneForm({ rows, business, save }: DetailsRowProps) {
         label={t("settings.zone.title")}
         hideLabel
         value={form.value}
+        disabled={form.busy}
         onChange={form.change}
       >
         {zoneOptions(business.timeZone).map((zone) => (

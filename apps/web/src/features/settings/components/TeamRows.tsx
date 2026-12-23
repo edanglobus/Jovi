@@ -22,9 +22,25 @@ import { EditableRow, FailedRow, RowForm, RowLoading, RowValue, SettingRow } fro
 const checkShare = (text: string): FieldErrors =>
   shareOf(text) === null ? { share: "settings.share.wrong" } : {};
 
-function Step({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function Step({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
   return (
-    <button type="button" aria-label={label} className="settings-step" onClick={onPress}>
+    <button
+      type="button"
+      aria-label={label}
+      className="settings-step"
+      disabled={disabled}
+      onClick={onPress}
+    >
       <Icon name={icon} size={18} />
     </button>
   );
@@ -34,11 +50,13 @@ function Step({ icon, label, onPress }: { icon: IconName; label: string; onPress
 function PercentField({
   label,
   value,
+  readOnly,
   onChange,
   errorId,
 }: {
   label: string;
   value: string;
+  readOnly: boolean;
   onChange: (value: string) => void;
   /** The line that says what is wrong; none when it is right. */
   errorId: string | undefined;
@@ -51,6 +69,7 @@ function PercentField({
         autoComplete="off"
         maxLength={5}
         value={value}
+        readOnly={readOnly}
         // As wide as its digits, so the % stays by them.
         size={1}
         style={{ inlineSize: `${Math.max(1, value.length)}ch` }}
@@ -88,14 +107,25 @@ function ShareForm({
   return (
     <RowForm row={row} form={form}>
       <div className="settings-share">
-        <Step icon="minus" label={t("ui.percent.lower")} onPress={() => step(-SHARE_STEP)} />
+        <Step
+          icon="minus"
+          label={t("ui.percent.lower")}
+          disabled={form.busy}
+          onPress={() => step(-SHARE_STEP)}
+        />
         <PercentField
           label={t("settings.share.title")}
           value={form.value}
+          readOnly={form.busy}
           onChange={form.change}
           errorId={error && errorId}
         />
-        <Step icon="plus" label={t("ui.percent.raise")} onPress={() => step(SHARE_STEP)} />
+        <Step
+          icon="plus"
+          label={t("ui.percent.raise")}
+          disabled={form.busy}
+          onPress={() => step(SHARE_STEP)}
+        />
         <span className="settings-value-none">{t("settings.share.ofEachJob")}</span>
       </div>
       {error ? (

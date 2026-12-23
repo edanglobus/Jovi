@@ -35,6 +35,7 @@ function GoogleForm({ rows, business, save }: DetailsRowProps) {
     row: rows,
     start: business.googlePlace,
     isSame: (a, b) => a?.placeId === b?.placeId,
+    hasDraft: searchText.trim() !== "",
     send: (googlePlace) => save({ googlePlace }),
   });
   const picked = form.value;
@@ -45,6 +46,7 @@ function GoogleForm({ rows, business, save }: DetailsRowProps) {
         autoComplete="off"
         maxLength={200}
         value={searchText}
+        readOnly={form.busy}
         onChange={({ target }) => setSearchText(target.value)}
         onKeyDown={(event) => {
           // Enter searches in people's minds; it must not save and close the row.
@@ -59,12 +61,18 @@ function GoogleForm({ rows, business, save }: DetailsRowProps) {
           place={place}
           group={group}
           picked={picked?.placeId === place.placeId}
+          busy={form.busy}
           onPick={() => form.change(place)}
         />
       ))}
       {picked ? (
         <div>
-          <Button variant="secondary" size="sm" onClick={() => form.change(null)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={form.busy}
+            onClick={() => form.change(null)}
+          >
             {t("settings.google.remove")}
           </Button>
         </div>

@@ -47,6 +47,8 @@ export function useOpenRow(): Rows {
   }, []);
   const markChanged = useCallback((isChanged: boolean) => {
     hasChanges.current = isChanged;
+    // Back to the saved value: nothing left to save or cancel.
+    if (!isChanged) setHeld(false);
   }, []);
 
   return useMemo(

@@ -5,17 +5,27 @@ import { RowValue } from "./SettingRow";
 export function PlaceCard({
   place,
   picked,
+  busy,
   group,
   onPick,
 }: {
   place: GooglePlace;
   picked: boolean;
+  /** A save is on its way: a pick does nothing. */
+  busy: boolean;
   group: string;
   onPick: () => void;
 }) {
   return (
     <label className="settings-place">
-      <input type="radio" name={group} checked={picked} onChange={onPick} />
+      <input
+        type="radio"
+        name={group}
+        checked={picked}
+        // Not `disabled`: that would drop the focus when Enter on the card saves.
+        aria-disabled={busy || undefined}
+        onChange={onPick}
+      />
       <span>
         <RowValue value={place.name} note={place.address ?? undefined} />
       </span>
