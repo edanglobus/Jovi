@@ -45,6 +45,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **A session that dies after that press** (a 401, or supabase-js finds it dead) takes the data and
   the tokens away, not the retry: the page shows only the small `LogOutCard` (B442). With "1" or no
   flag a 401 ends the tab's session and log in shows
+- **A 401 is compared with the newest token** of this person that the tab handed out or holds, also one
+  that supabase-js got while a log in runs (B491). A 401 for an older one is late and does nothing
 - **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a

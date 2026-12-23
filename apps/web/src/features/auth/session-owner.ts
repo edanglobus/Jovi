@@ -175,6 +175,10 @@ export function createSessionOwner(deps: {
   };
   const isTabOf = (userId: string) =>
     current?.keptIn === "tab" && current.session.userId === userId;
+  /** The newest token of the same person: a 401 is compared with it (B491). */
+  const keepNewest = (session: AuthSession | null) => {
+    if (current && session && isTabOf(session.userId)) current.session = session;
+  };
   /**
    * The tab's session is dead, by a 401 or by supabase-js. Once Log out was pressed with the flag up
    * the browser may still remember them: the data and tokens go, the person stays for the retry.
@@ -262,6 +266,21 @@ export function createSessionOwner(deps: {
     return shown();
   }
 
+  /** With no one signed in, a log in on its way decides first. */
+  const readSettled = async () => {
+    // Before the read too, or it gets a token held for a session that has ended (B491).
+    if (!current) await logIns;
+    const saved = await client.readTab();
+    if (!current) await logIns;
+    return saved;
+  };
+  /** Log in failed: the last person's new token goes back to the tab, unless they left or were emptied. */
+  const releaseHeld = (asked: number) => {
+    const isBack = asked === run && !current?.isEmptied;
+    tab.release(isBack);
+    if (isBack) keepNewest(tab.savedSession());
+  };
+
   const openTab = (session: AuthSession): AuthSession => {
     leftOver = tab.isLeftOver();
     change({ session, keptIn: "tab" });
@@ -286,9 +305,9 @@ export function createSessionOwner(deps: {
     async read(): Promise<AuthSession | null> {
       if (current?.keptIn === "cookie") return current.session;
       const asked = run;
-      const saved = await client.readTab();
-      if (!current) await logIns;
+      const saved = await readSettled();
       if (asked !== run || current?.isEmptied) return shown();
+      keepNewest(saved);
       // While a log in runs, supabase-js already holds the new person's.
       if (current) return !saved || isTabOf(saved.userId) ? saved : current.session;
       if (!saved) return openCookie();
@@ -309,8 +328,7 @@ export function createSessionOwner(deps: {
           if (!found) return null;
           return remember ? await acceptRemembered(found) : acceptTab(found);
         } finally {
-          // Failed: the last person's new token goes back to the tab, unless they left or were emptied.
-          tab.release(asked === run && !current?.isEmptied);
+          releaseHeld(asked);
           if (current?.keptIn !== "cookie") await client.resumeAutoRefresh();
         }
       });

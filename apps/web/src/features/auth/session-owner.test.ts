@@ -1293,3 +1293,159 @@ describe("A log out that ended meanwhile is still told (B442)", () => {
     },
   );
 });
+
+// Spec: agent-os/specs/2026-12-23-0015-web-held-refused-token (B491). Rows 56 to 61 are its table's.
+/** B's log in is on its way and supabase-js refreshed A meanwhile: A's new token is held. */
+async function holdNewToken(servers: SessionServers, tab: Tab, box: { remember: boolean }) {
+  const release = servers.hold("supabase other");
+  const loggingIn = tab.logIn(B, box);
+  await settle();
+  const asked = servers.calls("supabase refresh").length;
+  await tab.refresh();
+  expect(servers.calls("supabase refresh"), "A's new token").toHaveLength(asked + 1);
+  return async () => {
+    release();
+    const isIn = await loggingIn;
+    await settle();
+    return isIn;
+  };
+}
+
+/** As above, and that log in will fail. */
+async function holdNewTokenForFailedLogIn(servers: SessionServers, tab: Tab) {
+  servers.fail("supabase other", 503);
+  const land = await holdNewToken(servers, tab, BOX_OFF);
+  return async () => {
+    expect(await land(), "B's log in").toBe(false);
+  };
+}
+
+describe("A refused token ends its session (B491)", () => {
+  it("Given A's new token held, when a call with it gets a 401, then the tab shows log in at once and A's session is ended at Supabase [B491, B394, row 56]", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    const [session] = servers.alive(A);
+    await holdNewToken(servers, tab, BOX_OFF);
+
+    await answer401(servers, tab);
+
+    expect(tab.shows()).toBe("log_in");
+    expect(servers.calls("supabase log out").map((call) => call.sessionId)).toEqual([session]);
+    expect(servers.alive(A)).toEqual([]);
+  });
+
+  it("Given that 401, when B's log in then fails, then the tab shows log in and holds no token, also after a reload [B491, row 56]", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    const failLogIn = await holdNewTokenForFailedLogIn(servers, tab);
+    await answer401(servers, tab);
+
+    await failLogIn();
+
+    expect(tab.stored()).not.toContain("refresh-token-");
+    await expectLogIn(tab);
+    expect(tab.stored()).not.toContain("refresh-token-");
+  });
+
+  it("Given that 401 and a call that starts before B's log in fails, when it fails, then A is never shown again [B491, row 56]", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    const failLogIn = await holdNewTokenForFailedLogIn(servers, tab);
+    await answer401(servers, tab);
+    const toldAt401 = tab.told.length;
+    const calling = tab.callApi();
+    await settle();
+
+    await failLogIn();
+    await calling;
+
+    expect(tab.told.slice(toldAt401)).not.toContain(A.userId);
+    await expectLogIn(tab);
+  });
+
+  it.each(BOXES)(
+    "Given that 401, when B's log in (box on or off) then works, then the tab shows B, also after a refresh and a reload [B491, B394, row 57] (box $box)",
+    async ({ remember }) => {
+      const { servers, tab } = await signedIn(A, BOX_OFF);
+      const landLogIn = await holdNewToken(servers, tab, { remember });
+      await answer401(servers, tab);
+      const at401 = tab.shows();
+
+      const isIn = await landLogIn();
+
+      expect(at401).toBe("log_in");
+      expect(isIn).toBe(true);
+      await expectStays(tab, B);
+    },
+  );
+
+  it("Given A's new token held and B's log in then failed, when a call with that token gets a 401, then the tab shows log in, also after a reload [B491, row 58]", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    const failLogIn = await holdNewTokenForFailedLogIn(servers, tab);
+    await failLogIn();
+    servers.fail("supabase other", "none");
+
+    await answer401(servers, tab);
+
+    await expectLogIn(tab);
+  });
+
+  it.each(["the 401 first", "the failed log in first"])(
+    "Given a session pressed with the flag and A's new token held, when a call with it gets a 401 and B's log in fails, in either order, then the small card shows with its retry and no token is stored [B491, B442, row 59] (%s)",
+    async (order) => {
+      const { servers, tab } = await pressedWithFlag();
+      const failLogIn = await holdNewTokenForFailedLogIn(servers, tab);
+
+      if (order === "the 401 first") {
+        await answer401(servers, tab);
+        await failLogIn();
+      } else {
+        await failLogIn();
+        await answer401(servers, tab);
+      }
+
+      expect(tab.card()).toBe("failed");
+      expect(tab.stored()).not.toContain("refresh-token-");
+      expect(await tab.logOut(), "the retry").toBe("failed");
+      expect(servers.calls("log-out")).toHaveLength(2);
+    },
+  );
+});
+
+describe("A late 401 ends no one else (B491)", () => {
+  /** A call with the token A has now is refused; its 401 lands when the function runs. */
+  async function callOnItsWay(servers: SessionServers, tab: Tab) {
+    servers.refuseAtApi(A);
+    const release = holdNextApiAnswer();
+    const calling = tab.callApi();
+    await settle();
+    return async () => {
+      release();
+      await calling;
+      await settle();
+    };
+  }
+
+  it("Given a call with A's old token on its way, A's new token held and B's log in then failed, when the call's 401 lands, then the tab shows A, also after a refresh and a reload [B394, row 60]", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    const land401 = await callOnItsWay(servers, tab);
+    const failLogIn = await holdNewTokenForFailedLogIn(servers, tab);
+    await failLogIn();
+    servers.fail("supabase other", "none");
+
+    await land401();
+
+    await expectStays(tab, A);
+  });
+
+  it.each(BOXES)(
+    "Given a call with A's held token on its way and B's log in (box on or off) then worked, when the call's 401 lands, then the tab shows B, also after a refresh and a reload [B394, row 61] (box $box)",
+    async ({ remember }) => {
+      const { servers, tab } = await signedIn(A, BOX_OFF);
+      const landLogIn = await holdNewToken(servers, tab, { remember });
+      const land401 = await callOnItsWay(servers, tab);
+      expect(await landLogIn()).toBe(true);
+
+      await land401();
+
+      await expectStays(tab, B);
+    },
+  );
+});
