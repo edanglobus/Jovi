@@ -1,7 +1,14 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup, address
 // suggestions, who is free, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
-import { type BusinessActions, type CustomerLookup, type JobType, uuidv7 } from "@jovi/shared";
+import {
+  type BusinessActions,
+  type CustomerLookup,
+  hasMoreProblem,
+  hasMoreValue,
+  type JobType,
+  uuidv7,
+} from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUserId } from "../../auth";
@@ -20,8 +27,6 @@ import {
   fillFromCustomer,
   fillFromPick,
   formProblems,
-  hasMoreProblem,
-  hasMoreValue,
   isLastAddress,
   lookupPhone,
   type NewJobDraft,

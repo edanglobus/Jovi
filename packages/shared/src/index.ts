@@ -791,6 +791,20 @@ export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
+// New job's rules, the same on the phone and the web (B379).
+export {
+  fillFromCustomer,
+  hasMoreProblem,
+  hasMoreValue,
+  isLastAddress,
+  type MoreValues,
+  optionalFields,
+  requiredFields,
+  shownJobTypes,
+  todayIn,
+  type When,
+  whenChoices,
+} from "./new-job";
 export {
   type BusinessActions,
   type PermissionKey,
@@ -855,6 +869,10 @@ export {
   freeFirst,
   freeToOffer,
   isFreeTech,
+  type OfferTo,
+  offerTo,
   refusedTechIds,
+  type Techs,
+  techsOf,
   waitsForTech,
 } from "./who-takes-it";

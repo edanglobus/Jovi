@@ -108,11 +108,12 @@ where both have them; "Send job to 2 free techs" follows this picture.
 
 - `packages/ui/src/components`: `SheetPage` gets `titleEnd?`, `footer?` (stays over the keyboard) and
   `keyboardShouldPersistTaps`; `ChoiceChips` gets `more?` like the web's and the v4 look (same props, so the
-  other screens that show it get the look too); `Segmented` takes `value={null}` for none picked; new `MoreRow`
+  other screens that show it get the look too); `Segmented` takes `value={null}` for none picked and `field` (the web's: the label over it);
+  `ListRow` gets `picked?` (one choice of a list), `Input` gets `hintEnd?` ("Change name"); new `MoreRow`
   with the props of the web's `DrawerMore`. Stories and pictures for each, and rows in `AGENTS.md`
 - `apps/mobile/src/features/new-job`: `NewJobScreen.tsx` keeps only the route params, the business choice and the
   Pick techs step. `components/NewJobForm.tsx` puts the rows in order; one file per row (`CustomerRows`,
-  `JobTypeRow`, `WhenRow`, `WhoRow`, `MorePart`, `NewJobFooter`). Plain rules in `form.ts`, `when.ts`, `who.ts`,
+  `JobTypeRow`, `WhenRow` with `TimePicker`, `WhoRow`, `MorePart`, `NewJobFooter`). Plain rules in `form.ts`, `when.ts`, `who.ts`,
   `assign.ts`, `dispatch-flow.ts`, `customer-chip.ts`. `zone-read.ts` and its hook read zone and techs
 - Goes: `WhoGetsIt`, `JobTypeTiles`, `CustomerCard`, `WhenField`, and words nobody uses
 - `LengthChips` stays on the door for Edit job and gets the v4 `Input`
@@ -128,6 +129,11 @@ It gets `form` and shows Who gets it only when `form.who` has options. The zone 
 - The sheet stays at full height (the picture shows 82%): the keyboard takes half of it
 - No names under All free techs, as in the picture; the count is on the button
 - The Pick techs step, the business sheet and the busy dialog keep their look (B354)
+- A known customer with no past job keeps the Name field: "New customer" has no name in it
+- The Name field stays from its first touch, not only from typing: a late lookup must not take it away
+- "Draft saved" shows only when something is typed
+- A failed board read with an old answer counts as no board, as on the web
+- New job from a customer card over a draft with no phone yet: what was typed goes too, but the job id stays
 - The web's "Tech share 35%" line is not added: the phone never had it and it is not drawn
 
 ## Out of scope

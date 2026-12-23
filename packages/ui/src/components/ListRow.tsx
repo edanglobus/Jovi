@@ -25,6 +25,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   end?: ReactNode;
   /** Opens something. With `end`, only the start and the words are the button. */
   onPress?: () => void;
+  /** One choice of a list: the row is a radio, with a check when it is picked. No `end` then. */
+  picked?: boolean;
 };
 
 const LINE_TONES: Record<ListRowTone, string> = {
@@ -35,16 +37,21 @@ const LINE_TONES: Record<ListRowTone, string> = {
 
 const { icon: iconColor } = tokens.color.semantic.fg;
 
-type PartProps = ViewProps & { className: string; onPress: (() => void) | undefined };
+type PartProps = ViewProps & {
+  className: string;
+  onPress: (() => void) | undefined;
+  picked?: boolean | undefined;
+};
 
 /** A button when it has an `onPress`, else a plain view. */
-function Part({ onPress, className, ...props }: PartProps) {
+function Part({ onPress, picked, className, ...props }: PartProps) {
   const [pressed, setPressed] = useState(false);
   if (!onPress) return <View {...props} className={className} />;
   return (
     <Pressable
       {...props}
-      role="button"
+      role={picked === undefined ? "button" : "radio"}
+      aria-checked={picked}
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
@@ -64,10 +71,15 @@ function Start({ icon, avatar }: { icon: IconName | undefined; avatar: string | 
   );
 }
 
-type EndProps = { amount: string | undefined; end: ReactNode; opens: boolean };
+type EndProps = {
+  amount: string | undefined;
+  end: ReactNode;
+  opens: boolean;
+  picked: boolean;
+};
 
-function End({ amount, end, opens }: EndProps) {
-  if (!amount && !end && !opens) return null;
+function End({ amount, end, opens, picked }: EndProps) {
+  if (!amount && !end && !opens && !picked) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
@@ -79,6 +91,11 @@ function End({ amount, end, opens }: EndProps) {
       {opens ? (
         <View aria-hidden>
           <Icon name="chevron-forward" color={iconColor} />
+        </View>
+      ) : null}
+      {picked ? (
+        <View aria-hidden>
+          <Icon name="check" color={tokens.color.semantic.text.link} />
         </View>
       ) : null}
     </View>
@@ -94,6 +111,7 @@ export function ListRow({
   amount,
   end,
   onPress,
+  picked,
   ...props
 }: ListRowProps) {
   // A button inside a button can't be reached by VoiceOver, so with `end` they sit side by side.
@@ -106,6 +124,7 @@ export function ListRow({
     <Part
       {...props}
       onPress={wholeRow}
+      picked={picked}
       aria-label={wholeRow ? spoken([title, line, amount]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
@@ -122,7 +141,12 @@ export function ListRow({
           ) : null}
         </View>
       </Part>
-      <End amount={amount} end={end} opens={Boolean(wholeRow)} />
+      <End
+        amount={amount}
+        end={end}
+        opens={Boolean(wholeRow) && picked === undefined}
+        picked={Boolean(picked)}
+      />
     </Part>
   );
 }

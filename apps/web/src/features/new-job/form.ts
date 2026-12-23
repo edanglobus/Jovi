@@ -9,20 +9,21 @@ import {
   type CustomerLookup,
   type createJob,
   type FieldProblem,
+  fillFromCustomer as fillNameAndAddress,
   formatMoney,
+  isLastAddress as isLastAddressOf,
   type JobType,
   jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
   toE164,
   uuidv7,
+  type When,
+  whenChoices,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { centsOfText, type NewJobCustomer, phoneText, priceRangeText } from "../ui";
 import { type Who, whoChoices } from "./who";
-
-export const whenChoices = ["now", "today", "scheduled"] as const;
-export type When = (typeof whenChoices)[number];
 
 /** What the owner typed, as typed. Kept in the tab until the job is created. */
 export interface NewJobDraft {
@@ -200,32 +201,6 @@ export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJo
 export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
   draft.durationMinutes ?? jobType.durationMinutes;
 
-const optionalFields = (jobType: JobType | undefined) =>
-  (jobType?.fields ?? []).filter((field) => !field.required);
-
-/** Is something typed in the part under "Add price, notes or source"? The type's length is not. */
-export const hasMoreValue = (draft: NewJobDraft, jobType: JobType | undefined): boolean =>
-  [draft.price, draft.aptNote, draft.email, draft.notes].some((value) => !blank(value)) ||
-  draft.durationMinutes !== null ||
-  draft.leadSource !== null ||
-  draft.urgent ||
-  optionalFields(jobType).some((field) => !blank(draft.customFields[field.key]));
-
-const MORE_PATHS = [
-  "quotedPriceCents",
-  "durationMinutes",
-  "customerEmail",
-  "notes",
-  "leadSource",
-  "urgent",
-];
-
-/** Is one of the problems on a field of that part? */
-export const hasMoreProblem = (errors: FieldErrors, jobType: JobType | undefined): boolean =>
-  [...MORE_PATHS, ...optionalFields(jobType).map((field) => `customFields.${field.key}`)].some(
-    (path) => errors[path] !== undefined,
-  );
-
 /** The Length list: 1 h, 1 h 30 min, 2 h, the shown length when it is another, then Other. */
 export function lengthOptions(shown: number): { minutes: number; label: string }[] {
   const isKnown = (lengthChoices as readonly number[]).includes(shown);
@@ -294,11 +269,11 @@ export const fillFromPick = (
 
 /** Fills name and address from a known customer, only where nothing was typed. */
 export function fillFromCustomer(draft: NewJobDraft, customer: CustomerLookup): NewJobDraft {
-  const filled = blank(draft.address) ? withAddress(draft, customer.lastAddress ?? "") : draft;
-  return {
-    ...filled,
-    customerName: blank(draft.customerName) ? (customer.name ?? "") : draft.customerName,
-  };
+  const { name, address } = fillNameAndAddress(
+    { name: draft.customerName, address: draft.address },
+    customer,
+  );
+  return { ...withAddress(draft, address), customerName: name };
 }
 
 /**
@@ -321,7 +296,7 @@ export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJ
 
 /** True while the address is the customer's last one (the "Same as last time" line). */
 export const isLastAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
-  customer?.lastAddress != null && !blank(draft.address) && draft.address === customer.lastAddress;
+  isLastAddressOf(draft.address, customer);
 
 /** Under the phone: "4 past jobs, last $185.00", the count alone, or "New customer". */
 export function foundLine({ pastJobCount, lastJobAmountCents }: CustomerLookup): string {

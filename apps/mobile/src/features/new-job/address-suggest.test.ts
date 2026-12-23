@@ -9,7 +9,7 @@ const suggestion = (placeId: string, mainText: string, secondaryText: string | n
 });
 
 describe("address rows", () => {
-  it('Given a known customer with a last address, when the address field shows suggestions, then the last address is the first row marked "Used on her last job"', () => {
+  it('Given a known customer with a last address, when the address field shows suggestions, then the last address is the first row marked "Same as last time"', () => {
     const rows = addressRows({
       typed: "9 Oak",
       lastAddress: "9 Oak Ave, Austin, TX",

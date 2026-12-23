@@ -105,7 +105,7 @@ describe("New job filled from the customer", () => {
     expect(draft.street).toBe("");
   });
 
-  it("Given a saved draft with another phone, name, address, apt note, job type and notes, when New job opens from Tom's card, then phone, name and address are Tom's, the apt note is empty and the job type and notes stay", () => {
+  it("Given a saved draft with another phone, name, address, apt note, job type and notes, when New job opens from Tom's card, then phone, name and address are Tom's, the apt note and notes are empty and the job type stays", () => {
     const saved = savedDraft;
 
     const draft = draftFromCustomer(saved, tomParams);
@@ -116,7 +116,7 @@ describe("New job filled from the customer", () => {
       street: TOM_ADDRESS,
       aptNote: "",
       jobTypeId: LOCKOUT,
-      notes: "Gate code 1234",
+      notes: "",
     });
   });
 
@@ -137,7 +137,7 @@ describe("New job filled from the customer", () => {
 
     expect(lookupPhone(opened.phone)).toBe(TOM_PHONE);
     expect([draft.customerName, draft.street]).toEqual(["Tom Becker", TOM_ADDRESS]);
-    expect(customerChipText(answer)).toBe("3 previous jobs, last $180");
+    expect(customerChipText(answer)).toBe("Thomas Becker · 3 past jobs, last $180");
   });
 
   it("Given Tom already has an open job, when the owner taps Create job, then the open job warning shows and the owner can still continue (unchanged, B12)", async () => {

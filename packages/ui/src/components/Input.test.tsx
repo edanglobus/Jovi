@@ -95,6 +95,17 @@ describe("@jovi/ui Input", () => {
     view.done();
   });
 
+  it("Given hintEnd, then it stands across from the line under the field and stays with an error", () => {
+    const view = mount(<Input label="Phone" hint="Too short" hintEnd={<b>{FORGOT}</b>} />);
+
+    const withHint = view.host.textContent;
+    view.show(<Input label="Phone" error="Required" hintEnd={<b>{FORGOT}</b>} />);
+
+    expect(withHint).toBe(`PhoneToo short${FORGOT}`);
+    expect(view.host.textContent).toBe(`PhoneRequired${FORGOT}`);
+    view.done();
+  });
+
   // B328, spec 2026-12-22-2308-help-screens.
   it("Given multiline, then the field takes more than one line and keeps its label", () => {
     const view = mount(<Input label="Send feedback" hideLabel multiline />);

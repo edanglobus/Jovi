@@ -2,11 +2,16 @@
 // The API checks everything again; this only keeps a half-filled job from being sent.
 import {
   addressWithNote,
+  type Cents,
   type Customer,
   centsOfText,
   type createJob,
   customerEmailSchema,
   type FieldProblem,
+  fillFromCustomer as fillNameAndAddress,
+  formatMoney,
+  hasMoreProblem,
+  hasMoreValue,
   type JobType,
   jobLengthMinutesSchema,
   type LeadSource,
@@ -14,12 +19,14 @@ import {
   type RandomBytes,
   toE164,
   uuidv7,
+  whenChoices,
 } from "@jovi/shared";
 import { z } from "zod";
+import { t } from "../../i18n";
 import { type LengthChip, lengthChipsFor } from "../job-time";
 
-/** Who gets it: Send to all, Pick techs, Assign directly (a kept tech) or I'll take it. */
-export const whoChoices = ["all", "pick", "assign", "self"] as const;
+/** Who gets it: All free techs, Pick a few techs, One tech, Me, Decide later. The names are saved in drafts. */
+export const whoChoices = ["all", "pick", "assign", "self", "none"] as const;
 export type Who = (typeof whoChoices)[number];
 
 /** What the owner typed, as typed. Saved on the device until the job is created. */
@@ -43,18 +50,18 @@ export const draftSchema = z
     price: z.string(),
     leadSource: z.enum(leadSources).nullable(),
     notes: z.string(),
-    /** "now", or a time picked in the business time zone. Defaults keep drafts saved before B81. */
-    when: z.enum(["now", "scheduled"]).default("now"),
+    /** `scheduled` is Pick a day. Defaults keep drafts saved before B81. */
+    when: z.enum(whenChoices).default("now"),
     /** The picked time in UTC; null until one is picked, and cleared by "Now". */
     scheduledAt: z.iso.datetime().nullable().default(null),
-    /** "Assign directly" to this tech after Create job (B137); null keeps drafts saved before. */
+    /** One tech: who gets it after Create job (B137); null keeps drafts saved before. */
     assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
     /** The suggestion the street came from (B207); sent only while the street is unchanged. */
     picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
-  // An older draft comes back as Assign directly when it has a tech, else Send to all.
+  // An older draft comes back as One tech when it has a tech, else All free techs.
   .transform((draft) => {
     const who: Who = draft.who ?? (draft.assignTo ? "assign" : "all");
     return { ...draft, who };
@@ -157,7 +164,7 @@ export function formProblems(
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
   )
     problems.durationMinutes = "lengthInvalid";
-  if (draft.when === "scheduled") {
+  if (draft.when !== "now") {
     if (draft.scheduledAt === null) problems.scheduledAt = "required";
     // Picked earlier, or an old draft: a job can't be booked in the past.
     else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
@@ -199,10 +206,51 @@ export const fillFromPick = (
 
 /** Fills name and address from a known customer, only where nothing was typed. */
 export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJobDraft {
-  return {
-    ...withStreet(draft, blank(draft.street) ? (customer.lastAddress ?? "") : draft.street),
-    customerName: blank(draft.customerName) ? (customer.name ?? "") : draft.customerName,
-  };
+  const { name, address } = fillNameAndAddress(
+    { name: draft.customerName, address: draft.street },
+    customer,
+  );
+  return { ...withStreet(draft, address), customerName: name };
+}
+
+/** Is something typed in the part under "Add price, notes or source"? */
+const hasMore = (draft: NewJobDraft, jobType: JobType | undefined): boolean =>
+  hasMoreValue({ ...draft, email: draft.customerEmail }, jobType);
+
+/** Open when it was pressed open; before any press, only with something typed in it. */
+export const isMoreOpen = (
+  pressed: boolean | null,
+  draft: NewJobDraft,
+  jobType: JobType | undefined,
+): boolean => pressed ?? hasMore(draft, jobType);
+
+/** The next `pressed`, from the draft before an edit: emptying its last field must not close the part. */
+export const moreAfterEdit = (
+  pressed: boolean | null,
+  before: NewJobDraft,
+  jobType: JobType | undefined,
+): boolean | null => (isMoreOpen(pressed, before, jobType) ? true : pressed);
+
+/** The next `pressed` after a refused send: a problem in the part opens it. */
+export const moreAfterProblems = (
+  pressed: boolean | null,
+  errors: FieldErrors,
+  jobType: JobType | undefined,
+): boolean | null => (hasMoreProblem(errors, jobType) ? true : pressed);
+
+/** The link of the closed part; after Hide it says there is something in it. */
+export const moreLabel = (draft: NewJobDraft, jobType: JobType | undefined): string =>
+  t(hasMore(draft, jobType) ? "newJob.more.show" : "newJob.more.add");
+
+/** "Usually $120 to $220" for the line under Price; "" when the job type has no range. */
+export function usualPrice(jobType: JobType | undefined): string {
+  if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
+  const money = (cents: number) =>
+    formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+  return t("newJob.price.usual", {
+    min: money(jobType.priceMinCents),
+    max: money(jobType.priceMaxCents),
+  });
 }
 
 /** Only this job type's fields, blanks left out, numbers as numbers. */
@@ -239,7 +287,7 @@ export function toCreateBody(
     jobTypeId: options.jobType.id,
     urgent: draft.urgent,
     // "Now" sends no time, even if one was picked before.
-    scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
+    scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: cents ?? undefined,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(draft.notes),
