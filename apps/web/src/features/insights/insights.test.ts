@@ -1,123 +1,61 @@
-// Spec: agent-os/specs/2026-12-15-0555-web-insights (Tiles). Page logic in plain .ts, tested in
-// node. Assumed shape: `insightTiles(month)` gives five tiles in design order (Revenue, Business
-// profit, Jobs, Avg. ticket, Cancel rate), each `{ key, label, value, change }`, where `change` is
-// null or `{ text, news }` and `news` is "good", "bad" or "none" (no colour).
-import type { MonthInsights, MonthNumbers } from "@jovi/shared";
+// Spec: agent-os/specs/2026-12-15-0555-web-insights. Page logic in plain .ts, tested in node. The five
+// tiles left with B460; their rules live on in `difference` and `showNumber`, which Compare uses.
 import { describe, expect, it } from "vitest";
-import { insightsQuery, insightsSearch, insightTiles } from "./insights";
+import { difference, insightsQuery, insightsSearch, numberRows, showNumber } from "./insights";
 
-const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
-  revenueCents: 1842000,
-  jobsDone: 142,
-  jobsCanceled: 6,
-  averageCents: 12972,
-  cancelRateBasisPoints: 420,
-  businessProfitCents: 987000,
-  earningsCents: null,
-  ...parts,
-});
+describe("the difference between two months", () => {
+  it("Given the five numbers of a month, then they read Revenue $18,420, Business profit $9,870, Jobs 142, Avg. ticket $130, Cancel rate 4.2%; none reads —", () => {
+    const month = {
+      revenueCents: 1842000,
+      jobsDone: 142,
+      jobsCanceled: 6,
+      averageCents: 12972,
+      cancelRateBasisPoints: 420,
+      businessProfitCents: 987000,
+      earningsCents: null,
+    };
 
-const month = (
-  current: Partial<MonthNumbers> = {},
-  previous: Partial<MonthNumbers> = {},
-): MonthInsights => ({
-  timeZone: "America/Chicago",
-  month: "2026-11",
-  scope: "business",
-  current: numbers(current),
-  previous: numbers(previous),
-  myMonth: null,
-});
-
-const tile = (insights: MonthInsights, label: string) => {
-  const found = insightTiles(insights).find((one) => one.label === label);
-  if (!found) throw new Error(`no tile ${label}`);
-  return found;
-};
-
-describe("insights tiles", () => {
-  it('Given revenue 1842000, profit 987000, 142 jobs done, average 12972 and cancel rate 420, when the tiles show, then they read Revenue "$18,420", Business profit "$9,870", Jobs "142", Avg. ticket "$130", Cancel rate "4.2%"', () => {
-    const insights = month();
-
-    const tiles = insightTiles(insights);
-
-    expect(tiles.map((one) => [one.label, one.value])).toEqual([
+    expect(
+      numberRows().map(({ key, label, kind }) => [label, showNumber(kind, month[key])]),
+    ).toEqual([
       ["Revenue", "$18,420"],
       ["Business profit", "$9,870"],
       ["Jobs", "142"],
       ["Avg. ticket", "$130"],
       ["Cancel rate", "4.2%"],
     ]);
+    expect(showNumber("money", null)).toBe("—");
+    expect(showNumber("rate", null)).toBe("—");
   });
 
-  it("Given last month's revenue 1644600 and this month's 1842000, when the Revenue tile shows, then its change line reads \"↑ 12% vs Oct\"", () => {
-    const insights = month({ revenueCents: 1842000 }, { revenueCents: 1644600 });
-
-    const revenue = tile(insights, "Revenue");
-
-    expect(revenue.change).toEqual({ text: "↑ 12% vs Oct", news: "good" });
-  });
-
-  it("Given last month's revenue 0 or a profit of null, when the tile shows, then it has no change line", () => {
-    const noRevenueBefore = month({}, { revenueCents: 0 });
-    const noProfit = month({ businessProfitCents: null }, {});
-
-    const revenue = tile(noRevenueBefore, "Revenue");
-    const profit = tile(noProfit, "Business profit");
-
-    expect(revenue.change).toBeNull();
-    expect(profit.change).toBeNull();
-  });
-
-  it('Given 133 jobs last month and 142 now, when the Jobs tile shows, then it reads "↑ 9"; given an average $4 higher, Avg. ticket reads "↑ $4"', () => {
-    const insights = month(
-      { jobsDone: 142, averageCents: 12972 },
-      { jobsDone: 133, averageCents: 12572 },
-    );
-
-    const jobs = tile(insights, "Jobs");
-    const average = tile(insights, "Avg. ticket");
-
-    expect(jobs.change?.text).toBe("↑ 9");
-    expect(average.change?.text).toBe("↑ $4");
-  });
-
-  it('Given a cancel rate of 340 last month and 420 now, when the tile shows, then it reads "↑ 0.8 pt" marked as bad news; given a drop, it reads "↓" marked as good news', () => {
-    const rise = month({ cancelRateBasisPoints: 420 }, { cancelRateBasisPoints: 340 });
-    const drop = month({ cancelRateBasisPoints: 340 }, { cancelRateBasisPoints: 420 });
-
-    const up = tile(rise, "Cancel rate");
-    const down = tile(drop, "Cancel rate");
-
-    expect(up.change).toEqual({ text: "↑ 0.8 pt", news: "bad" });
-    expect(down.change?.text).toBe("↓ 0.8 pt");
-    expect(down.change?.news).toBe("good");
-  });
-
-  it('Given the same value in both months, when a tile shows, then it reads "Same as Oct"', () => {
-    const insights = month();
-
-    const tiles = insightTiles(insights);
-
-    for (const one of tiles) {
-      expect(one.change, one.label).toEqual({ text: "Same as Oct", news: "none" });
-    }
-  });
-
-  it('Given average and cancel rate null (no job closed), when the tiles show, then they read "—"', () => {
-    const insights = month({
-      revenueCents: 0,
-      jobsDone: 0,
-      jobsCanceled: 0,
-      averageCents: null,
-      cancelRateBasisPoints: null,
+  it("Given revenue 1644600 and then 1842000, then it is up 12%, good news", () => {
+    expect(difference("percent", 1842000, 1644600)).toEqual({
+      amount: "12%",
+      way: "up",
+      news: "good",
     });
+  });
 
-    const average = tile(insights, "Avg. ticket");
-    const cancel = tile(insights, "Cancel rate");
+  it("Given a month before of 0, or no value in either month, then there is no difference", () => {
+    expect(difference("percent", 1842000, 0)).toBeNull();
+    expect(difference("percent", null, 987000)).toBeNull();
+    expect(difference("money", 12972, null)).toBeNull();
+  });
 
-    expect(average.value).toBe("—");
-    expect(cancel.value).toBe("—");
+  it("Given 133 jobs and then 142, or an average $4 higher, then the amount is 9 and $4", () => {
+    expect(difference("count", 142, 133)?.amount).toBe("9");
+    expect(difference("money", 12972, 12572)?.amount).toBe("$4");
+  });
+
+  it("Given a cancel rate of 340 and then 420, then it is up 0.8 pt, bad news; a drop is good news", () => {
+    expect(difference("rate", 420, 340)).toEqual({ amount: "0.8 pt", way: "up", news: "bad" });
+    expect(difference("rate", 340, 420)).toEqual({ amount: "0.8 pt", way: "down", news: "good" });
+  });
+
+  it("Given the same value in both months, then it is the same, no news", () => {
+    for (const { kind } of numberRows()) {
+      expect(difference(kind, 420, 420), kind).toEqual({ amount: "", way: "same", news: "none" });
+    }
   });
 });
 

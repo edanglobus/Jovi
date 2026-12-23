@@ -1,5 +1,6 @@
-// This month on web (F9, F12, B106). The API decides every number (B26) and the file (B27); this
-// turns them into tiles, offers months, builds the export ask and picks the page state.
+// What every Insights page shares (F9, F12, B106): number and month words, differences, the export
+// ask and its banner, the page state. The API decides every number (B26) and the file (B27). The
+// words of Insights and one tech's page are in owner.ts (B460).
 // Spec: agent-os/specs/2026-12-15-0555-web-insights
 import {
   type BusinessActions,
@@ -9,30 +10,27 @@ import {
   formatMoney,
   type JobFilters,
   type JobsExport,
-  type MonthInsights,
   type MonthNumbers,
   monthBounds,
   monthChoices,
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { pageState, type QueryView, type StatChange } from "../ui";
+import { pageState, type QueryView, viewAllBusiness } from "../ui";
 
 // One locale for money and months until the web picks one per user.
 const LOCALE = "en-US";
 
-export interface InsightTile {
-  key: keyof MonthNumbers;
-  label: string;
-  value: string;
-  /** Against last month; null when either month has no value. */
-  change: StatChange | null;
-}
+/** Good news is green, bad news red, no news gray. */
+export type News = "good" | "bad" | "none";
+
+/** The color of the news in `@jovi/ui/web`; none for no news. */
+export const newsTone = (news: News | undefined) =>
+  news === "good" || news === "bad" ? news : undefined;
 
 // "percent": change in percent of the month before; "money": in whole dollars; "rate": in points.
 export type NumberKind = "percent" | "money" | "count" | "rate";
 
-// The design shows whole dollars on tiles.
 const wholeDollars = new Intl.NumberFormat(LOCALE, {
   style: "currency",
   currency: "USD",
@@ -43,7 +41,7 @@ const rate = (basisPoints: number) => `${(basisPoints / 100).toFixed(1)}%`;
 const show = (kind: NumberKind, value: number) =>
   kind === "rate" ? rate(value) : kind === "count" ? String(value) : dollars(value);
 
-/** One number as the tiles and the compare cards show it; "—" for none. */
+/** One number as Insights and Compare show it; "—" for none. */
 export const showNumber = (kind: NumberKind, value: number | null) =>
   value === null ? t("insights.noValue") : show(kind, value);
 
@@ -73,10 +71,10 @@ export const monthName = (month: string, form: keyof typeof MONTH_FORMS = "long"
 export const monthBefore = (month: string) => monthChoices(month)[1] as string;
 
 /** How one number moved between two months: the amount (no sign), which way, good or bad. */
-export type Difference = { amount: string; way: "up" | "down" | "same"; news: StatChange["news"] };
+export type Difference = { amount: string; way: "up" | "down" | "same"; news: News };
 
 /**
- * The one difference rule of the This month tiles and the compare Difference card. None when
+ * The one difference rule of the compare Difference card and History's vs prev. None when
  * either value is missing or a percent has nothing to compare with.
  */
 export function difference(
@@ -100,40 +98,6 @@ export function difference(
   return { amount, way: up ? "up" : "down", news: good ? "good" : "bad" };
 }
 
-/** The tile's line against last month, e.g. "↑ 12% vs Oct". */
-function tileChange(kind: NumberKind, change: Difference | null, vs: string): StatChange | null {
-  if (change === null) return null;
-  if (change.way === "same") return { text: t("insights.same", { month: vs }), news: "none" };
-  const up = change.way === "up";
-  const key =
-    kind === "percent"
-      ? up
-        ? "insights.upVs"
-        : "insights.downVs"
-      : up
-        ? "insights.up"
-        : "insights.down";
-  return { text: t(key, { amount: change.amount, month: vs }), news: change.news };
-}
-
-/** Five tiles in design order: Revenue, Business profit, Jobs, Avg. ticket, Cancel rate. */
-export function insightTiles(month: MonthInsights): InsightTile[] {
-  const vs = monthName(monthBefore(month.month), "short");
-  return numberRows().map(({ key, label, kind }) => {
-    const now = month.current[key];
-    return {
-      key,
-      label,
-      value: showNumber(kind, now),
-      change: tileChange(kind, difference(kind, now, month.previous[key]), vs),
-    };
-  });
-}
-
-/** No job done or canceled in the month (07 Empty). */
-export const isEmptyMonth = (month: MonthInsights) =>
-  month.current.jobsDone === 0 && month.current.jobsCanceled === 0;
-
 // Months in the URL are yyyy-mm.
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (value: unknown): value is string =>
@@ -150,11 +114,19 @@ export const insightsHref = (month: string) => `/insights?month=${month}`;
 export const insightsQuery = (businessId: string, month: string | null) =>
   month === null ? { businessId } : { businessId, month };
 
-/** The export ask: the month's done and canceled jobs, as the phone's month list (B27). */
-export const exportBody = (businessId: string, month: MonthInsights): JobFilters => ({
+/**
+ * The export ask: the month's done and canceled jobs, as the phone's month list (B27); on a tech's
+ * page only theirs (B460).
+ */
+export const exportBody = (
+  businessId: string,
+  month: { month: string; timeZone: string },
+  techId: string | null = null,
+): JobFilters => ({
   businessId,
   ...monthBounds(month.month, month.timeZone),
   statuses: ["done", "canceled"],
+  ...(techId !== null && { techIds: [techId] }),
 });
 
 /** A count as people read it: "1,204". `count` picks the plural form, `jobs` is shown. */
@@ -271,3 +243,7 @@ export function insightsState(businessId: string | null, query: QueryView): Insi
   if (state === "error" && query.hasData) return "stale";
   return state;
 }
+
+/** Money shows this business too, so Settle up can open it; needs `balance.view_all`. */
+export const showsInMoney = (businesses: BusinessActions, businessId: string | null) =>
+  businessId !== null && viewAllBusiness(businesses, "balance.view_all") === businessId;

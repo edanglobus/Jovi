@@ -183,6 +183,27 @@ test("web-menu keys: Enter opens on the first item, arrows move, Escape closes a
   await expect(page.getByRole("menuitem", { name: "Open job" })).toBeFocused();
 });
 
+test("web-ranktable click: a press on any number of a linked row opens it", async ({ page }) => {
+  await open(page, "web-ranktable--wide-and-narrow");
+  const row = page.getByRole("row").filter({ hasText: "$7,135 charged" }).first();
+  for (const number of ["32", "$223", "$4,047"]) {
+    await page.evaluate(() => window.location.replace("#none"));
+    // A real press at that spot: whatever is on top gets it.
+    const box = await row.getByText(number, { exact: true }).boundingBox();
+    if (!box) throw new Error(`no ${number}`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(/#dani$/);
+  }
+});
+
+test("web-columnchart keys: Tab reaches a plain column and shows its numbers", async ({ page }) => {
+  await open(page, "web-columnchart--stacked");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("group", { name: /^Jul: Charged/ }).first()).toBeFocused();
+  await expect(page.locator(":focus + div")).toBeVisible();
+  await expect(page.locator(":focus + div")).toContainText("Charged");
+});
+
 // Web/Button "Variants" draws each variant in sm, md and xl, so its "Default" buttons come in
 // threes: the first of each three is that variant's sm.
 const VARIANTS = ["primary", "secondary", "tertiary", "destructive"] as const;
