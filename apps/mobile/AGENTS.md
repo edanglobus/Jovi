@@ -101,9 +101,14 @@ npx expo-doctor              # diagnose dependency and config issues
   person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
   screen's buttons, or to the offer's own read, refreshes the session and sends it once more, by
   the same rules (B395). So does a 404 when the token lists other businesses but not the offer's (B513)
-- Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
+- Files leave the phone through `shareDeviceNow()` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
-  exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
+  exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
+  Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
+  after the sheet closes, when the person leaves, and at app start (B489)
+- New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
+  `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
+  401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
 - Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,

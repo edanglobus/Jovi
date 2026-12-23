@@ -2,7 +2,7 @@
 import { codeOf } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isOffline, valueOrThrow } from "../../auth";
-import { shareDevice } from "../../shell";
+import { shareDeviceNow } from "../../shell";
 import { askSettleUp, runSettleUpExport, settleUpExportState, settleUpsState } from "../settle-ups";
 
 export function useSettleUp(businessId: string, settlementId: string) {
@@ -13,11 +13,13 @@ export function useSettleUp(businessId: string, settlementId: string) {
   const run = useMutation({
     mutationFn: async () => {
       if (!one.data) return;
+      // Before the API call: an answer that lands after this person left shares nothing.
+      const device = shareDeviceNow();
       await runSettleUpExport(
         async (route, input) => valueOrThrow(await api.call(route, input)),
         one.data,
         businessId,
-        shareDevice,
+        device,
       );
     },
   });
