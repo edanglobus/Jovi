@@ -35,6 +35,9 @@ const job = (id: string, parts: Partial<CalendarJob> = {}): CalendarJob => ({
   minutes: 30,
   quotedPriceCents: null,
   offeredTo: 0,
+  customerName: null,
+  lateSince: null,
+  techPhone: null,
   ...parts,
 });
 

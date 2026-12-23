@@ -29,4 +29,19 @@ describe("@jovi/ui/web FormPage", () => {
     expect(out).not.toContain("hidden");
     expect(out).toContain("Fields");
   });
+
+  // B325, spec 2026-12-23-0041-terms-privacy-pages (Links)
+  it("Given a foot, then it shows at the bottom, after the form; without one there is no empty foot", () => {
+    const pageWith = (props: object) =>
+      renderToStaticMarkup(
+        <FormPage logo="Servlex" title="Hi" {...props}>
+          Fields
+        </FormPage>,
+      );
+
+    const withFoot = pageWith({ foot: <a href="/privacy">Privacy</a> });
+
+    expect(withFoot.indexOf('<a href="/privacy">')).toBeGreaterThan(withFoot.indexOf("Fields"));
+    expect(pageWith({})).not.toContain("<footer");
+  });
 });

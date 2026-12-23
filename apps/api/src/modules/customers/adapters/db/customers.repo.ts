@@ -1,7 +1,8 @@
 // Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
-// B25; search last address and last job 20261215062000, B105).
-import type { Customer, CustomerLookup } from "@jovi/shared";
+// B25; search last address and last job 20261215064100, B105; by_id money
+// and last job 20261223223000, B502).
+import type { Customer, CustomerCard, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
 import type { CustomerSearchRows, CustomersRepo, EraseAnswer } from "../../application/ports";
@@ -63,6 +64,15 @@ const eraseAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["has_open_job", "not_found"]) }),
 ]);
 
+/** What a customer paid and their last job: the list and the card read the same two fields. */
+const moneyFields = {
+  spent_cents: z.int(),
+  last_job: z
+    .object({ start: utcTime, job_type: z.string() })
+    .transform((job) => ({ start: job.start, jobType: job.job_type }))
+    .nullable(),
+};
+
 const searchAnswer = z
   .object({
     items: z.array(
@@ -73,9 +83,8 @@ const searchAnswer = z
           name: z.string().nullable(),
           phone: z.string(),
           past_job_count: z.int(),
-          spent_cents: z.int(),
           last_address: z.string().nullable(),
-          last_job: z.object({ start: utcTime, job_type: z.string() }).nullable(),
+          ...moneyFields,
           created_at: z.string(),
         })
         .transform((r) => ({
@@ -89,7 +98,7 @@ const searchAnswer = z
             pastJobCount: r.past_job_count,
             spentCents: r.spent_cents,
             lastAddress: r.last_address,
-            lastJob: r.last_job && { start: r.last_job.start, jobType: r.last_job.job_type },
+            lastJob: r.last_job,
           },
         })),
     ),
@@ -98,7 +107,21 @@ const searchAnswer = z
   .transform((a): CustomerSearchRows => a);
 
 const byIdAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("found"), ...customerFields }).transform(toCustomer),
+  z
+    .object({
+      outcome: z.literal("found"),
+      ...customerFields,
+      ...moneyFields,
+      created_at: utcTime,
+    })
+    .transform(
+      (c): CustomerCard => ({
+        ...toCustomer(c),
+        spentCents: c.spent_cents,
+        lastJob: c.last_job,
+        createdAt: c.created_at,
+      }),
+    ),
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
 ]);
 

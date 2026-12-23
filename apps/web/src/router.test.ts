@@ -376,6 +376,8 @@ describe("router split by section (B484)", () => {
     ["/setup/job-types", "SetupJobTypesPage", () => import("./features/setup")],
     ["/setup/invite", "SetupInvitePage", () => import("./features/setup")],
     ["/join", "JoinPage", () => import("./features/join")],
+    ["/terms", "TermsPage", () => import("./features/legal")],
+    ["/privacy", "PrivacyPage", () => import("./features/legal")],
   ];
 
   it.each(SECTIONS)(

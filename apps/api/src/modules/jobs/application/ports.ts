@@ -206,7 +206,13 @@ export interface BoardRepo {
 
 export interface CalendarRepo {
   /** Jobs and tech columns of `days` business days from `from`. Needs job.view_all. */
-  read(userId: string, businessId: string, from: string, days: number): Promise<Calendar>;
+  read(
+    userId: string,
+    businessId: string,
+    from: string,
+    days: number,
+    includeCanceled: boolean,
+  ): Promise<Calendar>;
 }
 
 export interface FreeTechsRepo {

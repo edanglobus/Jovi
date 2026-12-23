@@ -44,6 +44,8 @@ export { downloadFile } from "./download";
 export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
+// Today's greeting (B483): moved down from the join page.
+export { firstNameOf } from "./first-name";
 export { InviteLink } from "./InviteLink";
 // Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
 export {
@@ -86,6 +88,7 @@ export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./lin
 // Range words (B310).
 export { priceRangeText } from "./money-text";
 export { myBusinessesQuery } from "./my-businesses";
+export { myLoginQuery } from "./my-login";
 // New owner home (B286): a page opens the shell's New job drawer.
 export { type NewJobCustomer, NewJobOpener, useOpenNewJob } from "./new-job-opener";
 // The job panel (B374): what still opens over it.

@@ -158,6 +158,7 @@ export {
   type CustomerNumbers,
   callAgainSchema,
   cancelKinds,
+  confirmGetStartedSetup,
   customerNumbersSchema,
   DAY_HOURS,
   EXPORT_GIVE_UP_MINUTES,
@@ -261,10 +262,12 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerCard,
   type CustomerListItem,
   type CustomerLookup,
   type CustomerSearch,
   type CustomerSearchPage,
+  customerCardSchema,
   customerEmailSchema,
   customerListItemSchema,
   customerLookupSchema,
@@ -416,10 +419,12 @@ export {
   type MemberPercent,
   type MyBusiness,
   type MyLogin,
+  type MyLoginWithName,
   memberPercentSchema,
   memberSchema,
   myBusinessSchema,
   myLoginSchema,
+  myLoginWithNameSchema,
   newPasswordSchema,
   type PastMember,
   type PendingInvite,
@@ -758,7 +763,6 @@ export {
   cleanDevice,
   type HelpQuestion,
   helpQuestions,
-  LEGAL_PAGES,
   versionText,
   versionToSend,
 } from "./help";
@@ -774,6 +778,8 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+// Terms and Privacy (B325).
+export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export {
   type BusinessActions,

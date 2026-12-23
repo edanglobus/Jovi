@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Routes against the real database").
 // Spec: agent-os/specs/2026-12-14-2350-business-details (acceptance, all API lines).
 import { randomUUID } from "node:crypto";
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, type TradePack, tradePacks } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import { createFakeSmsProvider } from "../../../../integrations/sms";
@@ -18,21 +18,22 @@ afterAll(async () => {
 });
 
 /** A signed-up person in no business creates one through the API. */
-async function createBusinessAs(phone: string) {
+async function createBusinessAs(phone: string, tradePack = "locksmith") {
   const userId = await db.signUp(phone);
   const token = await db.tokenFor(userId);
   const businessId = randomUUID();
-  const response = await db.app().request("/v1/businesses", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token.bearer}` },
-    body: JSON.stringify({
-      id: businessId,
-      name: "Lone Star Locks",
-      timeZone: "America/Chicago",
-      tradePack: "locksmith",
-    }),
-  });
-  return { userId, businessId, response };
+  const create = async (trade = tradePack) =>
+    db.app().request("/v1/businesses", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token.bearer}` },
+      body: JSON.stringify({
+        id: businessId,
+        name: "Lone Star Locks",
+        timeZone: "America/Chicago",
+        tradePack: trade,
+      }),
+    });
+  return { userId, businessId, response: await create(), create };
 }
 
 describe("POST /v1/businesses against the real database", () => {
@@ -79,6 +80,84 @@ describe("POST /v1/businesses against the real database", () => {
     expect(response.status).toBe(201);
     expect(Object.keys(token.caller.businesses)).toEqual([businessId]);
     expect([...(token.caller.businesses[businessId] ?? [])].sort()).toEqual(ownerActions);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0043-trade-packs (B471)
+describe("POST /v1/businesses with each trade against the real database (B471)", () => {
+  const savedTypes = (businessId: string) => db.admin`
+    select key, trade_pack from jobs.job_types where business_id = ${businessId} order by sort`;
+
+  it.each([
+    ["locksmith", "+15125550211"],
+    ["plumbing", "+15125550212"],
+    ["electrical", "+15125550213"],
+    ["heating_and_air", "+15125550214"],
+    ["garage_doors", "+15125550215"],
+    ["appliance_repair", "+15125550216"],
+  ])(
+    "Given the trade %s with job types, when a business is created with it, then its job types are loaded in the pack's order",
+    async (trade, phone) => {
+      const { businessId, response } = await createBusinessAs(phone, trade);
+
+      expect(response.status, await response.clone().text()).toBe(201);
+      const answer = (await response.json()) as { jobTypes: { key: string }[] };
+      const pack = (tradePacks as Record<string, TradePack | undefined>)[trade];
+      const keys = pack?.jobTypes.map((type) => type.key) ?? [];
+      expect(keys.length).toBeGreaterThan(0);
+      expect(answer.jobTypes.map((type) => type.key)).toEqual(keys);
+      expect([...(await savedTypes(businessId))]).toEqual(
+        keys.map((key) => ({ key, trade_pack: trade })),
+      );
+    },
+  );
+
+  it('Given "other", when a business is created with it, then the answer is 201 with no job types, and the business has none', async () => {
+    const { businessId, response } = await createBusinessAs("+15125550217", "other");
+
+    expect(response.status, await response.clone().text()).toBe(201);
+    expect(await response.json()).toMatchObject({ business: { id: businessId }, jobTypes: [] });
+    expect(await savedTypes(businessId)).toHaveLength(0);
+  });
+
+  it('Given a business created with "other", when the same request is sent again, then the answer is the same business and still no job types', async () => {
+    const { businessId, response, create } = await createBusinessAs("+15125550218", "other");
+
+    const again = await create();
+
+    expect([response.status, again.status]).toEqual([201, 201]);
+    expect(await again.json()).toEqual(await response.json());
+    expect(await savedTypes(businessId)).toHaveLength(0);
+  });
+
+  it("Given a business created with one trade, when the request is sent again with another trade, then the answer is the same business with the first trade's job types, and no second pack is loaded", async () => {
+    const { businessId, response, create } = await createBusinessAs("+15125550220", "plumbing");
+    const before = [...(await savedTypes(businessId))];
+
+    const again = await create("electrical");
+
+    expect([response.status, again.status]).toEqual([201, 201]);
+    expect(await again.json()).toEqual(await response.json());
+    expect([...(await savedTypes(businessId))]).toEqual(before);
+  });
+
+  it("Given a new business, when two requests with different trades come at the same moment, then only one pack is loaded", async () => {
+    const { businessId, create } = await createBusinessAs("+15125550221", "other");
+
+    const answers = await Promise.all([create("plumbing"), create("electrical")]);
+
+    expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
+    expect(new Set((await savedTypes(businessId)).map((type) => type.trade_pack)).size).toBe(1);
+  });
+
+  it("Given a trade that is not in the list, when a business is created, then the answer is 400 validation_failed and nothing is saved", async () => {
+    const { businessId, response } = await createBusinessAs("+15125550219", "roofing");
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as ApiError).error.code).toBe("validation_failed");
+    expect(await db.admin`select 1 from identity.businesses where id = ${businessId}`).toHaveLength(
+      0,
+    );
   });
 });
 

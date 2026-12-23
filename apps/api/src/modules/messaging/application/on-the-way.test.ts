@@ -5,6 +5,7 @@
 // wrapped like app.ts wraps it (no send inside a transaction). email.repo.db.test.ts runs the
 // real fake through createApp.
 // Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
+import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
 import { createInMemoryEventBus } from "../../../platform/events";
@@ -182,6 +183,9 @@ const footerOf = (name: string, url: string) =>
     "Austin, TX 78701",
     "US",
     `You get this email because you gave your email to ${name}.`,
+    // B325, spec 2026-12-23-0041-terms-privacy-pages (Emails)
+    `Sent with ${PRODUCT_NAME} for ${name}.`,
+    `Privacy: ${PUBLIC_API_URL}/privacy`,
     `Unsubscribe: ${url}`,
   ].join("\n");
 
