@@ -6,12 +6,12 @@ product-spec 8.6 ("minimal phone cache wiped on sign-out"). No new screen, words
 
 ## Every place that writes an export file
 
-| Place                                     | Today                                                         |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| History, month (`history/use-export`)          | `shareDevice.writeFile`, cache root, never removed            |
-| One settle-up (`settle-ups/use-settle-up`) | the same                                                     |
-| Export ready (`notifications/use-export-file`) | `shareDevice.downloadFile`, cache root, never removed    |
-| Download my data (`me/use-my-data`)       | `personFiles`, own folder, removed only by the account wipe   |
+| Place                                          | Today                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| History, month (`history/use-export`)          | `shareDevice.writeFile`, cache root, never removed          |
+| One settle-up (`settle-ups/use-settle-up`)     | the same                                                    |
+| Export ready (`notifications/use-export-file`) | `shareDevice.downloadFile`, cache root, never removed       |
+| Download my data (`me/use-my-data`)            | `personFiles`, own folder, removed only by the account wipe |
 
 The first three also open the share sheet for whoever is signed in when the answer lands, so Mike could
 get Dani's file. The same guard closes that.
