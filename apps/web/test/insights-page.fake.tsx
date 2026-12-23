@@ -4,13 +4,7 @@
 // Assumed markup: a strip is a list of <dt> labels, each followed by its value and optional line; a
 // card is a <section> its <h2> names; its rows are <li>; a table is `DataTable` (a row's first
 // button is its open button; under 900 px each row is an <li>); the month menu is `Menu`.
-import {
-  type HistoryMonth,
-  type MonthBreakdowns,
-  type MonthNumbers,
-  type TechPay,
-  XLSX_MIME_TYPE,
-} from "@jovi/shared";
+import { type HistoryMonth, type MonthNumbers, type TechPay, XLSX_MIME_TYPE } from "@jovi/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -25,13 +19,12 @@ import { act, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import type { LinkComponent, LinkProvider } from "../src/features/ui";
+import { finishedValue, novemberOf142 } from "./owner-insights.fake";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const B = "0193b6a0-7c00-7000-8000-00000000000b";
 export const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
 export const BEA = "0193b6a0-7c00-7000-8000-0000000000a4";
-export const REKEY = "0193b6a0-7c00-7000-8000-0000000000e1";
-export const LOCKOUT = "0193b6a0-7c00-7000-8000-0000000000e2";
 export const OWNER = ["analytics.view_all", "job.view_all", "export.run"];
 const CHICAGO = "America/Chicago";
 
@@ -72,78 +65,6 @@ export const monthValue = (month: string, current: Partial<MonthNumbers> = {}) =
   current: { ...(month === "2026-11" ? NOVEMBER : BEFORE), ...current },
   previous: BEFORE,
   myMonth: null,
-});
-
-/** Every card has lines, two of them with no value ("Not set", no tech), and four highlights. */
-export const breakdownsValue = (month: string): MonthBreakdowns => ({
-  timeZone: CHICAGO,
-  month,
-  scope: "business",
-  revenueByMonth: [
-    { month: "2026-06", revenueCents: 921000 },
-    { month: "2026-07", revenueCents: 1210000 },
-    { month: "2026-08", revenueCents: 1390000 },
-    // The best month is not the asked one: only the asked month's bar is ink.
-    { month: "2026-09", revenueCents: 2000000 },
-    { month: "2026-10", revenueCents: 1644600 },
-    { month: "2026-11", revenueCents: 1842000 },
-  ],
-  bestMonth: "2026-09",
-  profitByJobType: [
-    { jobTypeId: REKEY, name: "Rekey", jobsDone: 54, profitCents: 421000 },
-    { jobTypeId: LOCKOUT, name: "Lockout", jobsDone: 40, profitCents: 210500 },
-  ],
-  // The API's order, not the highest first: the app never sorts.
-  byTech: [
-    { techId: BEA, name: "Bea", jobsDone: 30, revenueCents: 300000 },
-    { techId: DANI, name: "Dani", jobsDone: 58, revenueCents: 754000 },
-    { techId: null, name: null, jobsDone: 1, revenueCents: 10000 },
-  ],
-  byPaymentMethod: [
-    { method: "cash", jobsDone: 80, revenueCents: 750000, collectedByTechsCents: 750000 },
-    { method: null, jobsDone: 3, revenueCents: 250000, collectedByTechsCents: 0 },
-  ],
-  byLeadSource: [
-    { leadSource: "google", jobsDone: 50, revenueCents: 698000 },
-    { leadSource: null, jobsDone: 2, revenueCents: 20000 },
-  ],
-  byWeekday: Array.from({ length: 7 }, (_, weekday) => ({
-    weekday,
-    jobsDone: weekday === 6 ? 9 : 3,
-    revenueCents: weekday === 6 ? 421000 : 100000,
-  })),
-  byHour: Array.from({ length: 24 }, (_, hour) => ({
-    hour,
-    jobsDone: hour === 9 ? 5 : hour === 10 ? 2 : 0,
-    revenueCents: hour === 9 ? 50000 : hour === 10 ? 20000 : 0,
-  })),
-  highlights: [
-    {
-      kind: "top_job_type",
-      jobTypeId: REKEY,
-      name: "Rekey",
-      profitCents: 421000,
-      jobsDone: 54,
-      shareBasisPoints: 3800,
-    },
-    {
-      kind: "top_payment_method",
-      method: "cash",
-      revenueCents: 750000,
-      collectedByTechsCents: 750000,
-      jobsDone: 80,
-      shareBasisPoints: 7500,
-    },
-    {
-      kind: "top_tech",
-      techId: DANI,
-      name: "Dani",
-      revenueCents: 754000,
-      jobsDone: 58,
-      shareBasisPoints: 4100,
-    },
-    { kind: "best_month", month: "2026-09", revenueCents: 2000000 },
-  ],
 });
 
 /** The total is not the sum of the lines: the app must show it as answered. */
@@ -234,7 +155,16 @@ export const buildingExport = (id: unknown, businessId: unknown) => ({
 
 const usual: Answers = {
   getMonthInsights: (input) => ok(monthValue(monthOf(input))),
-  getMonthBreakdowns: (input) => ok(breakdownsValue(monthOf(input))),
+  getOwnerInsights: (input) => ok(finishedValue(monthOf(input), novemberOf142)),
+  listBalances: () => ok({ balances: [] }),
+  listMembers: () => ok({ members: [] }),
+  listMyBusinesses: () =>
+    ok({
+      businesses: [
+        { id: A, name: "Bright Home", owner: true },
+        { id: B, name: "Key Pro", owner: true },
+      ],
+    }),
   getTechPay: (input) => ok(payValue(monthOf(input))),
   listHistoryMonths: () => ok(historyValue()),
   searchJobs: ({ body }) =>
@@ -309,6 +239,10 @@ export type Pages = {
   month: Page;
   history: Page;
   compare: Page;
+  /** One tech's page (B460); its route's param is `techId`. */
+  tech?: Page;
+  /** Around every page, where the app's shell is. */
+  shell?: (page: ReactNode) => ReactNode;
   LinkProvider: typeof LinkProvider;
 };
 
@@ -318,7 +252,7 @@ function makeRouter(pages: Pages, url: string) {
   const top = createRootRoute({
     component: () => (
       <pages.LinkProvider value={RouterLink}>
-        <Outlet />
+        {pages.shell ? pages.shell(<Outlet />) : <Outlet />}
       </pages.LinkProvider>
     ),
   });
@@ -329,7 +263,9 @@ function makeRouter(pages: Pages, url: string) {
       at("/insights", pages.month),
       at("/insights/history", pages.history),
       at("/insights/compare", pages.compare),
+      ...(pages.tech ? [at("/insights/techs/$techId", pages.tech)] : []),
       at("/jobs", () => <h1>Jobs</h1>),
+      at("/money", () => <h1>Money</h1>),
     ]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
@@ -411,6 +347,11 @@ export async function openPage(pages: Pages, url: string) {
 }
 
 export const url = () => router.state.location.href;
+/** The shown page moves to another URL, as Back or a link in the app does. */
+export async function goTo(next: string) {
+  act(() => router.history.push(next));
+  await settle();
+}
 
 async function setOnline(next: boolean) {
   online = next;
@@ -484,8 +425,47 @@ export const stat = (label: string, within: ParentNode = document) => {
   const term = [...within.querySelectorAll("dt")].find((one) => words(one) === label);
   return term ? [...(term.parentElement?.children ?? [])].slice(1).map(words) : undefined;
 };
-/** The first number strip of the page. */
-export const strip = () => document.querySelector("dl") ?? undefined;
+/** The page's number strip (its first number reads Charged), never the payroll's or a chart's. */
+export const strip = () =>
+  [...document.querySelectorAll("dl")].find((one) => {
+    const labels = [...one.querySelectorAll("dt")].map(words);
+    return labels[0] === "Charged" && labels.includes("Jobs done");
+  });
+
+// v4 Insights (B460). Assumed markup: a card is a <section> with one <h2>. Its first words are its
+// topic ("Job types"), its <h2> is what it says; with nothing to say the topic is the <h2>. Its
+// rows are the <tbody> rows of a table, else its <li>s.
+
+/** The card of a topic. */
+export const topic = (name: string) =>
+  [...document.querySelectorAll("section")].find((one) => texts(one)[0] === name);
+/** What a card says: its heading. */
+export const says = (name: string) => read(topic(name)?.querySelector("h2"));
+export const topicRows = (name: string) => {
+  const inTable = [...(topic(name)?.querySelectorAll("tbody tr") ?? [])];
+  return inTable.length > 0 ? inTable : [...(topic(name)?.querySelectorAll("li") ?? [])];
+};
+export const topicRow = (name: string, text: string) =>
+  topicRows(name).find((one) => texts(one).some((part) => part === text));
+/** The card with the money kept: the page's first. */
+export const keptCard = () => document.querySelector("section") ?? undefined;
+/** A strip number's value and line, without its drawing. */
+export const number = (label: string) => {
+  const items = [...(strip()?.children ?? [])];
+  const item = items.find((one) => words(one.querySelector("dt") ?? one) === label);
+  return item ? texts(item).slice(1) : undefined;
+};
+/** The button (or link) for the month before or after the shown one. */
+export const arrow = (way: "earlier" | "later") => {
+  const name = way === "earlier" ? /\b(earlier|previous)\b/i : /\b(later|next)\b/i;
+  return [...document.querySelectorAll<HTMLElement>("button, a")].find((one) =>
+    name.test(one.getAttribute("aria-label") ?? ""),
+  );
+};
+export const isArrowOff = (one: HTMLElement | undefined) =>
+  one?.hasAttribute("disabled") || one?.getAttribute("aria-disabled") === "true";
+/** The month the month button shows. */
+export const shownMonth = () => words(menuButtons()[0] ?? document.createElement("p"));
 
 /** The <section> its <h2> names. */
 export const card = (name: string) =>
@@ -514,13 +494,17 @@ export const payroll = () => {
   return box;
 };
 
-export const table = () => document.querySelector("table") ?? undefined;
+export const table = (within: ParentNode | undefined = document) =>
+  within?.querySelector("table") ?? undefined;
 /** The table's rows, without its labels and bands. */
-export const tableRows = () =>
-  [...document.querySelectorAll<HTMLElement>("tbody tr")].filter((one) => one.querySelector("td"));
+export const tableRows = (within: ParentNode | undefined = document) =>
+  [...(within?.querySelectorAll<HTMLElement>("tbody tr") ?? [])].filter((one) =>
+    one.querySelector("td"),
+  );
 export const cells = (row: Element | undefined) =>
   [...(row?.querySelectorAll("td") ?? [])].map(read);
-export const tableRow = (name: string) => tableRows().find((one) => cells(one)[0] === name);
+export const tableRow = (name: string, within: ParentNode | undefined = document) =>
+  tableRows(within).find((one) => cells(one)[0] === name);
 export const openButton = (row: Element | undefined) => row?.querySelector("button") ?? undefined;
 
 export const radios = () => [...document.querySelectorAll<HTMLElement>('[role="radio"]')];

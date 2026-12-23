@@ -166,10 +166,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `validateSearch`, B255) opens that customer's drawer, from the page or `getCustomer` (404: "This
   customer is no longer available"); closing drops it. Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
-- `src/features/insights/`: `/insights`, This month (B106, v4 B440: `StatStrip`,
-  `ChartCard`, `DataTable`, `GroupCard`): five numbers against last month from
-  `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
-  from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
+- `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
+  from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
+  API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
+  words and drawing sizes, `components/*Cards.tsx` draw it. Under 10 jobs ever: `FirstJobs`. The
+  tech's phone, balance and the business's name are their own asks (`use-tech-facts.ts`); one that
+  fails just doesn't show. The month picker (`monthChoices` from `@jovi/shared`, as the phone) and
+  Export to Excel (`/v1/exports/jobs`, the month's done and
   canceled jobs by `monthBounds`, downloaded by `downloadFile` (`features/ui`); `hooks/use-export.ts`, shared
   with History, runs one at a time per business: runs live in the mutation cache keyed
   `["insights", "export", businessId]`, so a business change or remount keeps them running and
@@ -180,13 +183,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   after a count of 2,000 or less is queued the same way, B312), "Building file…" and an info banner
   while `getExport` is asked every `EXPORT_POLL_MS` (visible, online; by the export's own
   business), a building run stays in view across years and businesses). Logic in `insights.ts`;
-  `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight's See jobs with
-  a value is an `AppLink` to the jobs list filtered to it (B266, `drill-links.ts`; the URL shape
-  is `features/ui/jobs-drill.ts`, shared with jobs); "Not set" and no tech lines stay plain. `/insights/compare` (B190): Compare periods, two
+  `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
-  `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); This month's numbers
-  and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
-  This month's month is the URL search `month` (`insightsSearch`; the menu navigates; a business
+  `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); its
+  Difference and History's vs prev. share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
+  The month of `/insights` and a tech's page is the URL search `month` (`insightsSearch`; the menu navigates; a business
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL

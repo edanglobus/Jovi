@@ -12,6 +12,8 @@ export {
   type ChartCardHeadProps,
   type ChartCardProps,
 } from "./ChartCard";
+export { ChartLegend, type ChartLegendProps } from "./ChartLegend";
+export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export { ColumnChart, type ColumnChartColumn, type ColumnChartProps } from "./ColumnChart";
@@ -38,6 +40,7 @@ export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChi
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
+export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
@@ -54,12 +57,21 @@ export {
 } from "./NoticePage";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
+export { PeriodPicker, type PeriodPickerProps, type PeriodStep } from "./PeriodPicker";
 export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
+export {
+  RankTable,
+  type RankTableCell,
+  type RankTableProps,
+  type RankTableRow,
+} from "./RankTable";
+export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
-export { StatStrip, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { SplitBar, type SplitBarProps } from "./SplitBar";
+export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";

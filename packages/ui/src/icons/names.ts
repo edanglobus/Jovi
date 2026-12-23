@@ -32,6 +32,7 @@ export const ICONS = {
   briefcase: { lucide: "briefcase" },
   menu: { lucide: "menu" },
   message: { lucide: "message-square" },
+  phone: { lucide: "phone" },
   "arrow-up-right": { lucide: "arrow-up-right" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 

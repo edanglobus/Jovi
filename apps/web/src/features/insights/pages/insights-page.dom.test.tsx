@@ -1,20 +1,18 @@
-// Spec: agent-os/specs/2026-12-15-0555-web-insights (Month, Export to Excel, States, Permissions).
+// Spec: agent-os/specs/2026-12-15-0555-web-insights, asked with getOwnerInsights since
+// agent-os/specs/2026-12-23-0012-web-insights (Month, Export to Excel, States, Permissions).
 // The whole page with its hooks in happy-dom: what it asks the API and what it shows. No network:
 // getApi is a fake; the signed in person is a fake; the download is caught at URL.createObjectURL
 // and the link's click.
-// Assumed markup: the title is the page's <h1>; the month chip is a button with
+// Assumed markup: the month chip is a button with
 // aria-haspopup="menu" whose menu is role="menu" with one role="menuitemradio" (or "menuitem")
 // per month; Export to Excel is a button reading "Export to Excel" ("Exporting…" while it runs)
 // with `disabled` when off; each number is a <section> whose first child is its label and second its
 // value; while loading each skeleton tile has data-skeleton="tile"; banners are the shared Banner.
 import {
-  DAY_HOURS,
   exportJobs,
-  getMonthInsights,
-  type MonthNumbers,
-  monthChoices,
+  getOwnerInsights,
+  type InsightNumbers,
   PRODUCT_NAME,
-  WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -29,13 +27,13 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { finishedValue, novemberOf142, numbersOf } from "../../../../test/owner-insights.fake";
 import { InsightsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
-const CHICAGO = "America/Chicago";
 // "PK\x03\x04", the first bytes of every .xlsx file.
 const FILE_BASE64 = "UEsDBA==";
 const FILE_BYTES = [0x50, 0x4b, 0x03, 0x04];
@@ -53,7 +51,7 @@ vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id?: string }, input: Record<string, Record<string, unknown>>) => {
       api.routes.push(route);
-      if (route.id === "getMonthInsights") {
+      if (route.id === "getOwnerInsights") {
         api.monthAsked.push(input.query ?? {});
         return api.month(input.query ?? {});
       }
@@ -95,14 +93,12 @@ const queuedAnswer = (body: Record<string, unknown>) => ({
 });
 
 /**
- * The breakdowns (B191) and tech pay (B235) have their own tests (insights-breakdowns and
- * insights-tech-pay .dom.test.tsx): here they answer an empty month, so their failed lines' Try
- * again never mix with the page's. Any other route fails.
+ * Tech pay (B235) has its own tests (insights-tech-pay.dom.test.tsx): here it answers an empty
+ * month, so its failed line's Try again never mixes with the page's. Any other route fails.
  */
 function quietCards(id: string | undefined, query: Record<string, unknown>) {
   if (id === "searchJobs") return smallCount(query);
   if (id === "queueJobsExport") return queuedAnswer(query);
-  if (id === "getMonthBreakdowns") return noBreakdowns(query);
   if (id === "getTechPay") return noTechPay(query);
   return { ok: false, error: { code: "internal" } };
 }
@@ -117,38 +113,6 @@ const noTechPay = (query: Record<string, unknown>) => ({
   },
 });
 
-const noBreakdowns = (query: Record<string, unknown>) => {
-  const month = typeof query.month === "string" ? query.month : "2026-11";
-  return {
-    ok: true,
-    value: {
-      timeZone: "America/Chicago",
-      month,
-      scope: "business",
-      revenueByMonth: monthChoices(month)
-        .slice(0, 6)
-        .reverse()
-        .map((one) => ({ month: one, revenueCents: 0 })),
-      bestMonth: null,
-      profitByJobType: [],
-      byTech: [],
-      // B192 lines: an empty month answers no rows and a 0 per weekday and hour.
-      byPaymentMethod: [],
-      byLeadSource: [],
-      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
-        weekday,
-        jobsDone: 0,
-        revenueCents: 0,
-      })),
-      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
-        hour,
-        jobsDone: 0,
-        revenueCents: 0,
-      })),
-      highlights: [],
-    },
-  };
-};
 // The signed in person's businesses as a small store, like the real useBusinesses: `change`
 // tells the shown page without mounting it again (B212).
 const auth = vi.hoisted(() => ({
@@ -175,30 +139,12 @@ async function changeBusinesses(next: Record<string, string[]>) {
   await settle();
 }
 
-const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
-  revenueCents: 1842000,
-  jobsDone: 142,
-  jobsCanceled: 6,
-  averageCents: 12972,
-  cancelRateBasisPoints: 420,
-  businessProfitCents: 987000,
-  earningsCents: null,
-  ...parts,
-});
-
 /** The month answer: the asked month, else `current` (the business's current month). */
 const monthAnswer =
-  (current = "2026-11", parts: Partial<MonthNumbers> = {}) =>
+  (current = "2026-11", numbers: InsightNumbers = novemberOf142) =>
   (query: Record<string, unknown>): Answer => ({
     ok: true,
-    value: {
-      timeZone: CHICAGO,
-      month: typeof query.month === "string" ? query.month : current,
-      scope: "business",
-      current: numbers(parts),
-      previous: numbers({ revenueCents: 1644600, jobsDone: 133 }),
-      myMonth: null,
-    },
+    value: finishedValue(typeof query.month === "string" ? query.month : current, numbers),
   });
 
 const exportAnswer = (): Answer => ({
@@ -277,8 +223,9 @@ const button = (name: string) =>
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
 const exportButton = () => button("Export to Excel") ?? button("Exporting…");
-const title = () => words(document.querySelector("h1") ?? document.createElement("h1"));
 const chip = () => document.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+/** The month the page shows: its month button's words. */
+const shownMonth = () => words(chip() ?? document.createElement("p"));
 const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
 const menuItems = () => [
   ...(menu()?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? []),
@@ -363,14 +310,14 @@ afterEach(() => {
 });
 
 describe("insights page month", () => {
-  it('Given the page opens, when it asks the month, then `getMonthInsights` gets the business id and no month, and the title reads the answer\'s month ("November 2026")', async () => {
+  it('Given the page opens, when it asks the month, then `getOwnerInsights` gets the business id and no month, and the month button reads the answer\'s month ("November 2026")', async () => {
     api.month = monthAnswer("2026-11");
 
     await open();
 
-    expect(api.routes[0]).toBe(getMonthInsights);
+    expect(api.routes[0]).toBe(getOwnerInsights);
     expect(api.monthAsked[0]).toEqual({ businessId: A });
-    expect(title()).toBe("November 2026");
+    expect(shownMonth()).toBe("November 2026");
   });
 
   it("Given the answer's month 2026-12, when the month chip opens, then it offers December 2026 and the 11 months before it, newest first", async () => {
@@ -395,7 +342,7 @@ describe("insights page month", () => {
     ]);
   });
 
-  it('Given the owner picks October 2026, when the month is asked, then `getMonthInsights` gets `month` 2026-10, the title reads "October 2026", and the menu still starts at December 2026', async () => {
+  it('Given the owner picks October 2026, when the month is asked, then `getOwnerInsights` gets `month` 2026-10, the month button reads "October 2026", and the menu still starts at December 2026', async () => {
     api.month = monthAnswer("2026-12");
     await open();
     await press(chip());
@@ -404,7 +351,7 @@ describe("insights page month", () => {
     await press(chip());
 
     expect(api.monthAsked.at(-1)).toEqual({ businessId: A, month: "2026-10" });
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
     expect(menuItems().map(words)[0]).toBe("December 2026");
   });
 });
@@ -520,14 +467,7 @@ describe("insights page states", () => {
   });
 
   it('Given no job done or canceled in the month, when the page shows, then "No collected revenue in this period" shows with Change date range, which opens the month menu, and Export to Excel stays on', async () => {
-    api.month = monthAnswer("2026-11", {
-      revenueCents: 0,
-      jobsDone: 0,
-      jobsCanceled: 0,
-      averageCents: null,
-      cancelRateBasisPoints: null,
-      businessProfitCents: 0,
-    });
+    api.month = monthAnswer("2026-11", numbersOf(0, 0, 0, 0, 0));
     await open();
     const empty = shown();
 
@@ -553,7 +493,7 @@ describe("insights page states", () => {
     await open();
     await goOffline();
     const offlineBanner = bannerWith("You're offline");
-    const heldWhileOffline = tileValue("Revenue");
+    const heldWhileOffline = tileValue("Charged");
     const offlineOk = isAbove(offlineBanner, heldWhileOffline);
     online = true;
     act(() => {
@@ -565,8 +505,8 @@ describe("insights page states", () => {
 
     expect(offlineOk).toBe(true);
     expect(words(heldWhileOffline as HTMLElement)).toBe("$18,420");
-    expect(isAbove(bannerWith("You're offline"), tileValue("Revenue"))).toBe(true);
-    expect(words(tileValue("Revenue") as HTMLElement)).toBe("$18,420");
+    expect(isAbove(bannerWith("You're offline"), tileValue("Charged"))).toBe(true);
+    expect(words(tileValue("Charged") as HTMLElement)).toBe("$18,420");
   });
 
   it('Given numbers were held, when a reload fails with another code while online, then a "Couldn\'t refresh" banner shows above them', async () => {
@@ -577,16 +517,16 @@ describe("insights page states", () => {
 
     const stale = bannerWith("Couldn't refresh");
     expect(stale).toBeDefined();
-    expect(isAbove(stale, tileValue("Revenue"))).toBe(true);
-    expect(words(tileValue("Revenue") as HTMLElement)).toBe("$18,420");
+    expect(isAbove(stale, tileValue("Charged"))).toBe(true);
+    expect(words(tileValue("Charged") as HTMLElement)).toBe("$18,420");
   });
 
   it('Given a very large amount, when a tile shows, then the value stays on one line cut with "…"', async () => {
-    api.month = monthAnswer("2026-11", { revenueCents: 12_345_678_901_234 });
+    api.month = monthAnswer("2026-11", numbersOf(12_345_678_901_234, 0, 0, 142, 6));
 
     await open();
 
-    const value = tileValue("Revenue");
+    const value = tileValue("Charged");
     expect(value).toBeDefined();
     // `truncate`: one line, hidden overflow, "…".
     expect(value?.classList.contains("truncate")).toBe(true);
@@ -677,7 +617,7 @@ describe("insights page business change", () => {
 
   it("Given `/insights?month=2026-10` shows business A, when the business in view changes to B, then the URL becomes `/insights` with no `month`", async () => {
     await open("/insights?month=2026-10");
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
 
     await changeBusinesses({ [B]: OWNER });
 
@@ -685,7 +625,7 @@ describe("insights page business change", () => {
     expect(url()?.search).toEqual({});
   });
 
-  it("Given `/insights?month=2026-10` shows business A, when the business in view changes to B, then `getMonthInsights` is never asked for B with month 2026-10, B is asked with no month, and the title reads B's current month", async () => {
+  it("Given `/insights?month=2026-10` shows business A, when the business in view changes to B, then `getOwnerInsights` is never asked for B with month 2026-10, B is asked with no month, and the month button reads B's current month", async () => {
     api.month = monthAnswer("2026-11");
     await open("/insights?month=2026-10");
 
@@ -694,7 +634,7 @@ describe("insights page business change", () => {
     const askedForB = api.monthAsked.filter((one) => one.businessId === B);
     expect(askedForB).not.toContainEqual({ businessId: B, month: "2026-10" });
     expect(askedForB).toContainEqual({ businessId: B });
-    expect(title()).toBe("November 2026");
+    expect(shownMonth()).toBe("November 2026");
   });
 
   it("Given `/insights?month=2026-10` shows business A and its menu is open, when the business in view changes to B, then the menu is shut", async () => {
@@ -729,27 +669,27 @@ describe("insights page business change", () => {
     expect(url()?.pathname).toBe("/insights");
     expect(url()?.search).toEqual({ month: "2026-10" });
     expect(api.monthAsked.slice(askedBefore)).toContainEqual({ businessId: B, month: "2026-10" });
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
   });
 
-  it("Given the page opens at `/insights?month=2026-11`, when it shows, then `getMonthInsights` gets month 2026-11 and the URL keeps `month=2026-11`", async () => {
+  it("Given the page opens at `/insights?month=2026-11`, when it shows, then `getOwnerInsights` gets month 2026-11 and the URL keeps `month=2026-11`", async () => {
     await open("/insights?month=2026-11");
 
     expect(api.monthAsked).toContainEqual({ businessId: A, month: "2026-11" });
     expect(url()?.search).toEqual({ month: "2026-11" });
   });
 
-  it('Given `/insights?month=2026-10` shows business A, when the page renders again with A still in view, then the URL keeps `month=2026-10` and the title still reads "October 2026"', async () => {
+  it('Given `/insights?month=2026-10` shows business A, when the page renders again with A still in view, then the URL keeps `month=2026-10` and the month button still reads "October 2026"', async () => {
     await open("/insights?month=2026-10");
 
     await changeBusinesses({ [B]: OWNER, [A]: OWNER });
 
     expect(url()?.search).toEqual({ month: "2026-10" });
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
   });
 
   // B216 (agent-os/specs/2026-12-15-1711-month-first-business): the first id is not a change.
-  it('Given the page opens at `/insights?month=2026-11` before the business id is known, when business A\'s id arrives, then the URL keeps `month=2026-11`, `getMonthInsights` gets A with month 2026-11 and the title reads "November 2026"', async () => {
+  it('Given the page opens at `/insights?month=2026-11` before the business id is known, when business A\'s id arrives, then the URL keeps `month=2026-11`, `getOwnerInsights` gets A with month 2026-11 and the month button reads "November 2026"', async () => {
     api.month = monthAnswer("2026-12");
     auth.businesses = {};
     await open("/insights?month=2026-11");
@@ -758,21 +698,21 @@ describe("insights page business change", () => {
 
     expect(url()?.search).toEqual({ month: "2026-11" });
     expect(api.monthAsked).toContainEqual({ businessId: A, month: "2026-11" });
-    expect(title()).toBe("November 2026");
+    expect(shownMonth()).toBe("November 2026");
   });
 
-  it('Given `/insights?month=2026-10` shows business A, when the business id goes to none and then back to A, then the URL keeps `month=2026-10` and the title still reads "October 2026"', async () => {
+  it('Given `/insights?month=2026-10` shows business A, when the business id goes to none and then back to A, then the URL keeps `month=2026-10` and the month button still reads "October 2026"', async () => {
     await open("/insights?month=2026-10");
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
 
     await changeBusinesses({});
     await changeBusinesses({ [A]: OWNER });
 
     expect(url()?.search).toEqual({ month: "2026-10" });
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
   });
 
-  it("Given `/insights?month=2026-10` shows business A, when the business id goes to none and then to B, then the URL becomes `/insights` with no `month` and `getMonthInsights` is never asked for B with month 2026-10", async () => {
+  it("Given `/insights?month=2026-10` shows business A, when the business id goes to none and then to B, then the URL becomes `/insights` with no `month` and `getOwnerInsights` is never asked for B with month 2026-10", async () => {
     await open("/insights?month=2026-10");
 
     await changeBusinesses({});
@@ -783,7 +723,7 @@ describe("insights page business change", () => {
     expect(api.monthAsked).not.toContainEqual({ businessId: B, month: "2026-10" });
   });
 
-  it("Given the page opens at `/insights?month=2026-11` before the business id is known, when it shows, then `getMonthInsights` is not asked at all (display only; the API decides, 8.6)", async () => {
+  it("Given the page opens at `/insights?month=2026-11` before the business id is known, when it shows, then `getOwnerInsights` is not asked at all (display only; the API decides, 8.6)", async () => {
     auth.businesses = {};
 
     await open("/insights?month=2026-11");
@@ -805,7 +745,7 @@ describe("insights page month pick while exporting", () => {
     const running = button("Exporting…") as HTMLButtonElement | undefined;
     await press(exportButton());
 
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
     expect(running).toBeDefined();
     expect(running?.disabled).toBe(true);
     expect(api.exported).toHaveLength(1);
@@ -826,7 +766,7 @@ describe("insights page business change while exporting", () => {
     const onBeforePress = shownButton?.disabled === false;
     await press(shownButton);
 
-    expect(title()).toBe("October 2026");
+    expect(shownMonth()).toBe("October 2026");
     expect(onBeforePress).toBe(true);
     expect(api.exported).toHaveLength(2);
     expect(api.exported[1]).toEqual({
@@ -870,15 +810,18 @@ describe("insights page drill links (B266)", () => {
     );
   });
 
-  it("[M1] Given the owner picks October 2026, when the breakdowns show, then the weekday columns link to October", async () => {
+  it("[M1] Given the owner picks October 2026, when the cards show, then their rows link to October", async () => {
     await open();
     await press(chip());
 
     await press(menuItem("October 2026"));
 
     expect(hrefs()).toEqual(
-      expect.arrayContaining(["/jobs?month=2026-10&weekday=6", "/jobs?month=2026-10&hour=9"]),
+      expect.arrayContaining([
+        "/jobs?month=2026-10&payment=cash",
+        "/jobs?month=2026-10&source=google",
+      ]),
     );
-    expect(hrefs().some((href) => href?.includes("month=2026-11&weekday"))).toBe(false);
+    expect(hrefs().some((href) => href?.includes("month=2026-11&"))).toBe(false);
   });
 });

@@ -39,5 +39,15 @@ export function ChartLink({
 /** A bar's length: `size` 0 to 1 as a percent. */
 export const barPercent = (size: number) => `${Math.round(size * 100)}%`;
 
-/** Ink for the one bar that matters, warm gray for the rest. Never blue: that is for links. */
-export const barTone = (top: boolean) => (top ? "bg-text-primary" : "bg-border-strong");
+/** The full blue for the one bar that matters, a light one for the rest. */
+export const barTone = (top: boolean) => (top ? "bg-chart-kept" : "bg-chart-light");
+
+/** How a part of an amount is drawn: money kept, techs' pay, parts. Never by color alone. */
+export type ChartTone = "solid" | "striped" | "gray";
+
+export const CHART_TONES: Record<ChartTone, string> = {
+  solid: "bg-chart-kept",
+  striped:
+    "bg-chart-card-tint [background-image:repeating-linear-gradient(135deg,var(--color-chart-stripe)_0_2px,transparent_2px_5px)]",
+  gray: "bg-chart-parts",
+};

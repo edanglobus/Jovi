@@ -49,6 +49,21 @@ describe("router", () => {
     expect(component).toBe(money.MoneyPage);
   });
 
+  // Spec: agent-os/specs/2026-12-23-0012-web-insights (One tech).
+  it("Given `/insights/techs/<id>`, when it opens, then the tech page shows inside the shell and its search keeps only a month", async () => {
+    const insights = (await import("./features/insights")) as Record<string, unknown>;
+
+    const route = byPath["/insights/techs/$techId"];
+    const search = route?.options.validateSearch as (raw: unknown) => unknown;
+
+    expect(route).toBeDefined();
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+    expect(insights.TechPage).toBeTypeOf("function");
+    expect(route?.options.component).toBe(insights.TechPage);
+    expect(search({ month: "2026-11", other: "x" })).toEqual({ month: "2026-11" });
+    expect(search({ month: "soon" })).toEqual({});
+  });
+
   it("Given the log in page, when it shows, then there is no sidebar (it is not under the shell)", () => {
     const logIn = byPath["/log-in"];
 

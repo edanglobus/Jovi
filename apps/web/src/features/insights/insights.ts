@@ -1,5 +1,6 @@
-// This month on web (F9, F12, B106). The API decides every number (B26) and the file (B27); this
-// turns them into tiles, offers months, builds the export ask and picks the page state.
+// What every Insights page shares (F9, F12, B106): number and month words, differences, the export
+// ask and its banner, the page state. The API decides every number (B26) and the file (B27). The
+// words of Insights and one tech's page are in owner.ts (B460).
 // Spec: agent-os/specs/2026-12-15-0555-web-insights
 import {
   type BusinessActions,
@@ -137,10 +138,6 @@ export function insightTiles(month: MonthInsights): InsightTile[] {
   });
 }
 
-/** No job done or canceled in the month (07 Empty). */
-export const isEmptyMonth = (month: MonthInsights) =>
-  month.current.jobsDone === 0 && month.current.jobsCanceled === 0;
-
 // Months in the URL are yyyy-mm.
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (value: unknown): value is string =>
@@ -157,11 +154,19 @@ export const insightsHref = (month: string) => `/insights?month=${month}`;
 export const insightsQuery = (businessId: string, month: string | null) =>
   month === null ? { businessId } : { businessId, month };
 
-/** The export ask: the month's done and canceled jobs, as the phone's month list (B27). */
-export const exportBody = (businessId: string, month: MonthInsights): JobFilters => ({
+/**
+ * The export ask: the month's done and canceled jobs, as the phone's month list (B27); on a tech's
+ * page only theirs (B460).
+ */
+export const exportBody = (
+  businessId: string,
+  month: { month: string; timeZone: string },
+  techId: string | null = null,
+): JobFilters => ({
   businessId,
   ...monthBounds(month.month, month.timeZone),
   statuses: ["done", "canceled"],
+  ...(techId !== null && { techIds: [techId] }),
 });
 
 /** A count as people read it: "1,204". `count` picks the plural form, `jobs` is shown. */

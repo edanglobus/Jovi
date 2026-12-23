@@ -95,10 +95,10 @@ describe("history in v4", () => {
       "$130",
       "↑ 12%",
     ]);
-    expect(clicked).toEqual(["/insights?month=2026-11", "November 2026"]);
+    expect(clicked).toEqual(["/insights?month=2026-11", "Insights"]);
     expect([byKey?.type, focused]).toEqual(["button", true]);
     expect(byKey?.getAttribute("aria-label")).toContain("November 2026");
-    expect([url(), title()]).toEqual(["/insights?month=2026-11", "November 2026"]);
+    expect([url(), title()]).toEqual(["/insights?month=2026-11", "Insights"]);
   });
 });
 

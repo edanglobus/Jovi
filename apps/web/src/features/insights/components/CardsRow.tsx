@@ -4,18 +4,38 @@ import { Children, type CSSProperties, type ReactNode } from "react";
 
 const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: "var(--space-xl)" };
 
-const box = (minWidth: number): CSSProperties => ({
+const box = (minWidth: number, grow: number): CSSProperties => ({
   // grid: the card fills the box, as high as the highest of the row.
   display: "grid",
-  flex: `1 1 ${minWidth}px`,
+  gridTemplateColumns: "minmax(0, 1fr)",
+  flex: `${grow} 1 ${minWidth}px`,
   minInlineSize: `min(100%, ${minWidth}px)`,
 });
 
-/** `minWidth`: how narrow a card gets before it goes to the next line. */
-export function CardsRow({ minWidth = 280, children }: { minWidth?: number; children: ReactNode }) {
+/** One card's part of a row: how narrow it gets before it wraps, and its share of what is left. */
+export type CardWidth = { min: number; grow: number };
+
+/** `widths`: one per card; left out, all cards are `minWidth` or wider, and equal. */
+export function CardsRow({
+  minWidth = 280,
+  widths,
+  children,
+}: {
+  minWidth?: number;
+  widths?: readonly CardWidth[];
+  children: ReactNode;
+}) {
   return (
     <div style={row}>
-      {Children.map(children, (card) => (card ? <div style={box(minWidth)}>{card}</div> : null))}
+      {Children.toArray(children).map((card, index) => {
+        const { min, grow } = widths?.[index] ?? { min: minWidth, grow: 1 };
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: cards keep their places
+          <div key={index} style={box(min, grow)}>
+            {card}
+          </div>
+        );
+      })}
     </div>
   );
 }

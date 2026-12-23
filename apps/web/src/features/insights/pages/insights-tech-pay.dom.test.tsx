@@ -22,6 +22,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { finishedValue } from "../../../../test/owner-insights.fake";
 import { InsightsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,6 +54,8 @@ vi.mock("../../../api", () => ({
       const query = input.query ?? {};
       const body = input.body ?? {};
       const answers: Record<string, () => unknown> = {
+        // What This month asks since B460; the two under it are what it asked before.
+        getOwnerInsights: () => ({ ok: true, value: finishedValue(monthOf(query)) }),
         getMonthInsights: () => monthAnswer(monthOf(query)),
         getMonthBreakdowns: () => noBreakdowns(monthOf(query)),
         getTechPay: () => {

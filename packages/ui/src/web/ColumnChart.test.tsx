@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-22-2012-web-money-insights-v4 (Part 2, Shared parts): upright bars.
-// Assumed: a column is an <li>; the bar's height is `height` or `block-size` in percent; ink is
-// `bg-text-primary`.
+// Assumed: a column is an <li>; the bar's height is `height` or `block-size` in percent. No ink bar
+// since agent-os/specs/2026-12-23-0012-web-insights: the top bar has a chart color.
 import type { AnchorHTMLAttributes } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -41,15 +41,16 @@ describe("@jovi/ui/web ColumnChart", () => {
     expect([sat, sun, mon].map(heightOf)).toEqual(["100", "50", "0"]);
   });
 
-  it("Given a column chart, then only the top bar is ink, never blue, and every column holds its words", () => {
+  it("Given a column chart, then only the top bar stands out, none is ink, and every column holds its words", () => {
     const out = columnsOf(renderToStaticMarkup(<ColumnChart columns={columns} />));
 
-    expect(out.map((column) => /[" ]bg-text-primary[" ]/.test(column))).toEqual([
-      true,
-      false,
-      false,
-    ]);
-    expect(out.join("")).not.toMatch(/bg-(action|bg-brand|text-link)/);
+    const [sat, sun, mon] = out.map(
+      (column) => /<div title="[^"]*" class="([^"]*)"/.exec(column)?.[1],
+    );
+    expect(sat).toBeDefined();
+    expect(sat).not.toBe(sun);
+    expect(sun).toBe(mon);
+    expect(out.join("")).not.toMatch(/[" ]bg-text-primary[" ]/);
     columns.forEach(({ title }, index) => {
       expect(out[index]).toContain(title);
     });

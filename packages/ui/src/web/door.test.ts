@@ -107,4 +107,16 @@ describe("@jovi/ui/web door", () => {
       expect(story, name).toContain(`title: "Web/${name}"`);
     }
   });
+
+  // Spec: agent-os/specs/2026-12-23-0012-web-insights (Shared parts).
+  it.each(["RunningChart", "HeatGrid", "SplitBar"])(
+    "Given `RunningChart`, `HeatGrid` and `SplitBar`, then `@jovi/ui/web` exports each, with a story next to it: %s",
+    (name) => {
+      const stories = filesUnder(here).filter((file) => file.endsWith(`/${name}.stories.tsx`));
+
+      expect((door as Record<string, unknown>)[name]).toBeTypeOf("function");
+      expect(stories).toHaveLength(1);
+      expect(readFileSync(stories[0] as string, "utf8")).toContain(`title: "Web/${name}"`);
+    },
+  );
 });

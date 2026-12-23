@@ -19,6 +19,7 @@ import List from "lucide-react/icons/list";
 import Menu from "lucide-react/icons/menu";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
+import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
 import Search from "lucide-react/icons/search";
 import Settings from "lucide-react/icons/settings";
@@ -65,6 +66,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   briefcase: Briefcase,
   menu: Menu,
   message: MessageSquare,
+  phone: Phone,
   "arrow-up-right": ArrowUpRight,
 };
 
