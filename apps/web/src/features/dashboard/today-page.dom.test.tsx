@@ -839,12 +839,15 @@ describe("today needs you", () => {
     const assign = control(host, "Assign: Kevin Brooks · Car key") ?? control(host, "Assign");
     assign?.focus();
     await press(assign);
-    const focusIn = drawer()?.contains(document.activeElement);
+    // The loading panel gives its place to the job's: the focus is there a frame later.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(drawer()?.contains(document.activeElement)).toBe(true);
+    });
 
     await press(control(drawer(), "Cancel"));
     await settle();
 
-    expect(focusIn).toBe(true);
     expect(drawer()).toBeNull();
     expect(document.activeElement).toBe(assign);
   });
