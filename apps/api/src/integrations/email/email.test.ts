@@ -415,4 +415,29 @@ describe("a 400 or 422 from Resend", () => {
       expect(`${error?.stack} ${JSON.stringify(error)}`).not.toContain(text);
     },
   );
+
+  it.each([
+    [
+      400,
+      "a page that is not JSON",
+      () => new Response("<html>bad gateway</html>", { status: 400 }),
+    ],
+    [422, "an empty body", () => new Response("", { status: 422 })],
+    [
+      422,
+      "a body that breaks off",
+      () =>
+        new Response(new ReadableStream({ start: (c) => c.error(new Error("cut")) }), {
+          status: 422,
+        }),
+    ],
+  ])(
+    "Given Resend answers %i with %s, when an email is sent, then the reason is `not_allowed`, so the alert fires",
+    async (status, _, answer) => {
+      const error = await failure(fakeFetch(answer).fetch);
+
+      expect(error).toBeInstanceOf(EmailSendFailed);
+      expect(error).toMatchObject({ reason: "not_allowed", status });
+    },
+  );
 });

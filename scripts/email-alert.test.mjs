@@ -140,6 +140,17 @@ describe("emails stopped alert: who hears", () => {
   });
 });
 
+describe("emails stopped alert: what the email says", () => {
+  it("Given the alert's text, when step 1 is read, then it is one whole sentence that names the reason", () => {
+    const text = flat(inside(policy, "documentation {"));
+
+    assert.match(
+      text,
+      /1\. The log line says which kind, and its `reason`: \[open the logs\]\(https:[^)]+\)\. One mistyped address should not send this email 2\./,
+    );
+  });
+});
+
 describe("emails stopped alert: privacy and access", () => {
   it("Given the alert's text and labels, when they are read, then no log value is copied and the address comes only from the variable", () => {
     assert.ok(alerts, "no alerts.tf");

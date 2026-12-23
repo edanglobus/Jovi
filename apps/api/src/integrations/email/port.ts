@@ -35,7 +35,8 @@ export interface EmailSender {
 }
 
 /**
- * - rejected: the provider refused this one address. Do not retry as is, no alert
+ * - rejected: this one email can't go out: the provider refused its address, or `checkMessage` its
+ *   content. Do not retry as is, no alert
  * - not_allowed: our key, sender or request is wrong. Do not retry, alert
  * - unavailable: try later
  */

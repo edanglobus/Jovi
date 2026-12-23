@@ -25,11 +25,18 @@ It drops the lines from the `_Default` sink, so they are never stored:
 
 ```
 log_id("run.googleapis.com/requests")
-(httpRequest.requestUrl=~"(?i)^https?://[^/]+/(e|r|logo|email/unsubscribe)/" OR httpRequest.referer=~"(?i)^https?://[^/]+/(e|r|logo|email/unsubscribe)/")
+(httpRequest.requestUrl=~"<link>" OR (httpRequest.referer=~"<link>" AND httpRequest.requestUrl=~"<favicon>"))
+NOT httpRequest.requestUrl=~"<dot segment>"
 ```
 
+- `<link>` is `(?i)^https?://[^/]+/+(e|r|logo|email/unsubscribe)/`: `//e/<token>` is a 404, but still a token
+- **The caller writes the referer**, so it counts only when the call is for `/favicon.ico`. Else a made-up
+  `Referer: https://x/e/` would hide any `/auth` or `/v1` call, with its IP. Nothing else sends it: the
+  pages say `no-referrer`, have their CSS inside and no fonts or scripts, and a 404 or 429 there is JSON
+- **The caller writes the path too**: our server runs `/e/../auth/password-logins` as `/auth/password-logins` (tried), so a path
+  with a `.` or `..` part stays in the log, also as `%2e` (the server answers those 400 today)
 - The pattern starts at the host: `/v1/businesses/{id}/logo/{id}/finish` also holds `/logo/`
-- The path list is one local, used twice. A test reads the contract: a new page with a token that is not on
+- The path list is one local. A test reads the contract: a new page with a token that is not on
   the list fails, and so does a `/v1` or `/auth` route the filter would hide
 - **No replacement line**: the API already logs each of these requests, with the token cut out
 - What we lose on these paths only: the caller's IP and browser, and requests that never reached the API
@@ -61,12 +68,17 @@ changes in the cloud. The plan then says 9 to add instead of 6 (3 more if the al
 | One bad `to` address                | 400 or 422, naming `` `to` `` | `rejected`    | the same: no alert       |
 
 So `integrations/email/resend.ts` reads the answer of a 400 or 422: `rejected` only when its message names
-the quoted `to` field, or there is no message. Any other message means our side is wrong: `not_allowed`. If
+the quoted `to` field, or it is JSON without a message. Any other message, or an answer we can't read, may be
+our side: `not_allowed`. If
 Resend changes its words we get an email too many, not silence. Both reasons are "don't retry", so nothing
 else changes. The message is read, never kept.
 
 ## Known gaps
 
+- **A link typed in another way** stays in the log: `/%65/<token>` opens the same page as `/e/<token>`, and so does
+  one with a `/../` added. Our emails never write it so, only somebody who already has the link can
+- **Our own bad input** (`checkMessage`: a wrong `replyTo`, unsubscribe link or file) is `rejected` too, so no
+  alert. Its tests ask for that since the port was made, and it is about one email, not an outage
 - **Cloud Trace**: Cloud Run traces a sample of requests by itself and it can't be set. Google's docs don't
   say if the span holds the URL (their label list has `/http/url`, "complete HTTP request URL"). No filter
   exists for it. Check by hand on dev; if it shows the token, turn the Cloud Trace API off (we don't use it)

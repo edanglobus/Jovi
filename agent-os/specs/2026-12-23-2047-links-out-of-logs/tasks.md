@@ -14,4 +14,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23
 - [x] 7. `infra/README.md`: 9 to add, or 3 to add and 3 to change if the alert is on already; the typo note goes;
       the two hand checks. `standards/global/logging.md`: a new link with a token goes on the list; Sentry must
       get route patterns only
-- [ ] 8. Terraform `fmt` and `validate` (the zip from releases.hashicorp.com works), `pnpm verify`, reviews, retro, PR ready
+- [x] 8. Terraform `fmt` and `validate` (the zip from releases.hashicorp.com works), `pnpm verify`, reviews
+- [x] 9. Review fixes: a made-up referer or `/../` can't hide a call, `//e/` is left out, an unreadable 400 or 422
+      alerts, the alert's text
+- [ ] 10. Retro, PR ready

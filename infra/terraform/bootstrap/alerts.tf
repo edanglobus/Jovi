@@ -73,8 +73,8 @@ resource "google_monitoring_alert_policy" "emails_stopped" {
       The API in **${each.key}** could not send an email, or reached a daily limit. People may not get
       login codes, invites or receipts.
 
-      1. The log line says which kind: [open the logs](https://console.cloud.google.com/logs/query?project=${each.value.project_id}).
-         and its `reason`. One mistyped address never sends this email
+      1. The log line says which kind, and its `reason`: [open the logs](https://console.cloud.google.com/logs/query?project=${each.value.project_id}).
+         One mistyped address should not send this email
       2. A name that ends in `_cap_reached` is our own limit: too many emails today, or someone abuses it
       3. Else look at Resend: its [status page](https://resend-status.com), then the quota and the domain in its dashboard
       4. All fine there? Check the key: the secret `email-api-key` in Secret Manager

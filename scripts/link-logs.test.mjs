@@ -45,20 +45,26 @@ const filterLocal = block.match(/^\s*filter\s*=\s*local\.(\w+)/m)?.[1];
 const filter = (filterLocal ? textOf(terraform, filterLocal) : textOf(block, "filter"))
   .replace(/\s+/g, " ")
   .trim();
-// Two lines side by side mean AND. Nothing else may be in the filter.
-const [, urlPattern, refererPattern] =
+// Two conditions side by side mean AND. Nothing else may be in the filter.
+const [, urlPattern, refererPattern, refererOnlyFor, notFor] =
   filter.match(
-    /^log_id\("run\.googleapis\.com\/requests"\) \(httpRequest\.requestUrl=~"([^"]+)" OR httpRequest\.referer=~"([^"]+)"\)$/,
+    /^log_id\("run\.googleapis\.com\/requests"\) \(httpRequest\.requestUrl=~"([^"]+)" OR \(httpRequest\.referer=~"([^"]+)" AND httpRequest\.requestUrl=~"([^"]+)"\)\) NOT httpRequest\.requestUrl=~"([^"]+)"$/,
   ) ?? [];
 
 /** Google writes "any case" as (?i) in front, JavaScript as a flag. */
-function leftOut(pattern, url) {
+function matches(pattern, text) {
+  const anyCase = pattern.startsWith("(?i)");
+  return new RegExp(anyCase ? pattern.slice(4) : pattern, anyCase ? "i" : "").test(text);
+}
+/** Would Google drop the line of this request? */
+function leftOut(url, referer = "") {
   assert.ok(
-    pattern,
+    notFor,
     `no filter for link tokens in ${bootstrap}, or not the expected one: "${filter}"`,
   );
-  const anyCase = pattern.startsWith("(?i)");
-  return new RegExp(anyCase ? pattern.slice(4) : pattern, anyCase ? "i" : "").test(url);
+  const isLink = matches(urlPattern, url);
+  const fromLink = matches(refererPattern, referer) && matches(refererOnlyFor, url);
+  return (isLink || fromLink) && !matches(notFor, url);
 }
 
 const TOKEN = `v1.${"aB3_-".repeat(12)}`;
@@ -69,6 +75,9 @@ const links = ["/e/", "/r/", "/logo/", "/email/unsubscribe/"].flatMap((path) => 
   `${HOST}${path}${TOKEN}`,
   `${HOST}${path.toUpperCase()}${TOKEN}`,
   `${HOST}${path}${TOKEN}?utm_source=email`,
+  // The API answers 404, but the token would still be in the line.
+  `${HOST}/${path}${TOKEN}`,
+  `${HOST}${path}${TOKEN}?next=/../x`,
 ]);
 
 // Read as text: node can't import the contract (its imports have no file endings).
@@ -92,24 +101,56 @@ describe("link tokens stay out of the request log", () => {
     assert.doesNotMatch(block, /^\s*disabled\s*=\s*(?!false\s*$)/m);
   });
 
-  it("Given a request line whose URL is an estimate, receipt, logo or unsubscribe link (also in capitals, or with a query), when the filter's pattern is tried, then it matches", () => {
-    const kept = links.filter((url) => !leftOut(urlPattern, url));
+  it("Given a request line whose URL is an estimate, receipt, logo or unsubscribe link (also in capitals, with a query or with two slashes), when the filter's pattern is tried, then it matches", () => {
+    const kept = links.filter((url) => !leftOut(url));
 
     assert.deepEqual(kept, []);
   });
 
-  it("Given a request line whose referer is such a link, when the filter is read, then it is left out too", () => {
-    const kept = links.filter((url) => !leftOut(refererPattern, url));
+  it("Given the browser's favicon call whose referer is such a link, when the filter is tried, then it is left out too", () => {
+    const kept = links.filter(
+      (link) => !leftOut(`${HOST}/favicon.ico`, link) || !leftOut(`${HOST}/favicon.ico?v=2`, link),
+    );
 
     assert.deepEqual(kept, []);
+    assert.ok(!leftOut(`${HOST}/favicon.ico`, `${HOST}/jobs`));
+  });
+
+  it("Given a caller who sets such a link as the referer of any other call, when the filter is tried, then the line with the caller's IP stays", () => {
+    const urls = apiPaths.map((path) => HOST + path.replace(/\{\w+\}/g, ID));
+    urls.push(
+      `${HOST}/auth/password-logins?x=/favicon.ico`,
+      `${HOST}/auth/favicon.ico`,
+      `${HOST}/favicon.ico/../auth/password-logins`,
+      `${HOST}/faviconxico`,
+    );
+
+    const hidden = urls.filter((url) => links.some((link) => leftOut(url, link)));
+
+    assert.deepEqual(hidden, []);
+  });
+
+  it("Given a path with a dot segment that starts like a link, when the filter is tried, then the line stays (the server runs /e/../auth/password-logins as /auth/password-logins)", () => {
+    const paths = [
+      "/e/../auth/password-logins",
+      "/e/./../auth/password-logins",
+      "/e/%2e%2E/auth/password-logins",
+      "/e/.%2e/auth/password-logins",
+      "/logo/x/../../v1/me?from=mail",
+      "//e/../../auth/password-logins",
+      "/e/..",
+      "/e/..?x=1",
+    ];
+
+    const hidden = paths.filter((path) => leftOut(HOST + path));
+
+    assert.deepEqual(hidden, []);
   });
 
   it("Given every public page in the contract with a value in its path, when the pattern is tried, then it matches (a new link can't be forgotten)", () => {
     const withValue = pages.filter((path) => path?.includes("{"));
 
-    const kept = withValue.filter(
-      (path) => !leftOut(urlPattern, HOST + path.replace(/\{\w+\}/g, TOKEN)),
-    );
+    const kept = withValue.filter((path) => !leftOut(HOST + path.replace(/\{\w+\}/g, TOKEN)));
 
     assert.ok(withValue.length >= 6, `found only ${withValue}: did the way we write pages change?`);
     assert.equal(pages.length, contract.match(/\bdefinePage\(/g)?.length, "a page was not read");
@@ -118,9 +159,7 @@ describe("link tokens stay out of the request log", () => {
   });
 
   it("Given every /v1, /auth and /health route, when the pattern is tried, then none matches", () => {
-    const hidden = apiPaths.filter((path) =>
-      leftOut(urlPattern, HOST + path.replace(/\{\w+\}/g, ID)),
-    );
+    const hidden = apiPaths.filter((path) => leftOut(HOST + path.replace(/\{\w+\}/g, ID)));
 
     assert.ok(apiPaths.length > 100, `found only ${apiPaths.length} routes in openapi.yaml`);
     for (const start of ["/v1/", "/auth/", "/health"])
@@ -133,6 +172,6 @@ describe("link tokens stay out of the request log", () => {
 
   it("Given the filter, when it is read, then it covers only run.googleapis.com/requests, so the API's own lines stay", () => {
     assert.match(filter, /^log_id\("run\.googleapis\.com\/requests"\) \(/);
-    assert.ok(urlPattern && refererPattern, filter);
+    assert.ok(notFor, filter);
   });
 });
