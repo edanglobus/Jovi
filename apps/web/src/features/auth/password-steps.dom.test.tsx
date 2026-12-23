@@ -711,7 +711,7 @@ describe("the new look (B449)", () => {
 
   it("Given reset and reset code, then each shows on the same page look with its phone panel", async () => {
     await openLogIn();
-    const headline = en["auth.mascot.title"];
+    const headline = en["auth.preview.title"];
     await press("Forgot password?");
     const onReset = host.textContent;
     await press("Back to log in");

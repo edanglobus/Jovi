@@ -10,6 +10,8 @@ import {
   HOUR_HEIGHT,
 } from "./CalendarBlock";
 
+export type CalendarSlot = { startMinute: number; minutes: number; onPick: () => void };
+
 export type CalendarDayColumn = {
   id: string;
   /** The tech, or "Needs a tech". */
@@ -20,6 +22,9 @@ export type CalendarDayColumn = {
   isPerson: boolean;
   /** Blocks that would cover each other share the width. */
   blocks: readonly (CalendarBlock & { lane: { lane: number; of: number } })[];
+  /** Free spans under the blocks: a press starts something there. For the mouse and touch only, so
+   * the page needs a button that does the same. */
+  slots?: readonly CalendarSlot[] | undefined;
   /** Where the job of an open assign would land. */
   preview?: { startMinute: number; minutes: number; title: string; line: string } | undefined;
 };
@@ -116,7 +121,7 @@ function Column({
   bodyHeight: number;
   topOf: (minute: number) => number;
 }) {
-  const { blocks, preview } = column;
+  const { blocks, preview, slots = [] } = column;
   const lanes = Math.max(1, ...blocks.map((one) => one.lane.of));
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
@@ -124,8 +129,10 @@ function Column({
       role="group"
       aria-label={column.name}
       data-column={column.name}
+      // No stop: it holds the focus of a pressed slot, so closing what that opened comes back here.
+      tabIndex={-1}
       style={{ minInlineSize: lanes * LANE_WIDTH }}
-      className="flex-1 border-0 border-s border-solid border-border-default"
+      className="flex-1 border-0 border-s border-solid border-border-default outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset"
     >
       <div
         data-head=""
@@ -141,6 +148,25 @@ function Column({
         }}
         className="relative"
       >
+        <div aria-hidden="true">
+          {slots.map((slot) => (
+            // biome-ignore lint/a11y/noStaticElementInteractions: hidden from screen readers; the page has the button
+            // biome-ignore lint/a11y/useKeyWithClickEvents: a shortcut for the mouse and touch, never focused
+            <div
+              key={slot.startMinute}
+              data-slot=""
+              data-start-minute={slot.startMinute}
+              data-minutes={slot.minutes}
+              onClick={slot.onPick}
+              style={{
+                insetBlockStart: topOf(slot.startMinute),
+                blockSize: (slot.minutes / 60) * HOUR_HEIGHT,
+              }}
+              // The color stops over the hour's line; the press does not.
+              className="absolute inset-x-0 box-border cursor-pointer bg-clip-content pb-px hover:bg-bg-hover"
+            />
+          ))}
+        </div>
         {blocks.map((block) => (
           <CalendarBlockView
             key={block.id}

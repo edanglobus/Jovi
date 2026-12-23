@@ -30,6 +30,20 @@ describe("@jovi/ui/web FormPage", () => {
     expect(out).toContain("Fields");
   });
 
+  // B545, spec 2026-12-23-1555-bax-character
+  it("Given a small picture, then it is beside the logo, and hidden from 900 px, where the aside shows", () => {
+    const out = renderToStaticMarkup(
+      <FormPage logo="Servlex" title="Hi" smallPicture={<b>Him</b>} aside={<p>Panel</p>}>
+        Fields
+      </FormPage>,
+    );
+
+    const small = out.match(/<div class="([^"]*)"><b>Him/)?.[1] ?? "";
+    expect(small).toContain("@min-[900px]:hidden");
+    expect(out.indexOf("Him")).toBeGreaterThan(out.indexOf("Servlex"));
+    expect(out.indexOf("Him")).toBeLessThan(out.indexOf("<main"));
+  });
+
   // B325, spec 2026-12-23-0041-terms-privacy-pages (Links)
   it("Given a foot, then it shows at the bottom, after the form; without one there is no empty foot", () => {
     const pageWith = (props: object) =>
