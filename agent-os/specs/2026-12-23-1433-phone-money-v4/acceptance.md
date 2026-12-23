@@ -76,7 +76,7 @@ $63.00, Sara is even.
 - [x] Given a failed reload, then the last list stays
 - [x] Given no tech with entries, then "No balances to settle" shows; given only $0 techs, then their rows show
 - [x] Given the page, then it scrolls as one, with the tab bar's room under it
-- [x] Given large text or a narrow phone, then the button moves under the words and nothing is cut (looked at by hand next to the picture)
+- [ ] Given large text or a narrow phone, then the button moves under the words and nothing is cut (looked at by hand next to the picture; 320 wide is done, large text is not)
 - [x] Given the app's bundle, then it stays under `bundle-limit.json` with no new library
 
 ## Old lines this replaces
