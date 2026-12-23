@@ -20,3 +20,11 @@ export const States: StoryObj = {
     </View>
   ),
 };
+
+export const Danger: StoryObj = {
+  render: () => (
+    <View style={{ padding: space.lg, alignItems: "center" }}>
+      <TextLink tone="danger">Cancel invite</TextLink>
+    </View>
+  ),
+};

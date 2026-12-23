@@ -48,3 +48,12 @@ export const Narrow: StoryObj = {
     </View>
   ),
 };
+
+export const Off: StoryObj = {
+  render: () => (
+    <GroupCard>
+      <ListRow icon="message" title="Send as a text" disabled onPress={noop} />
+      <ListRow icon="mail" title="Send by email" disabled onPress={noop} />
+    </GroupCard>
+  ),
+};

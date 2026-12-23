@@ -25,6 +25,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   end?: ReactNode;
   /** Opens something. With `end`, only the start and the words are the button. */
   onPress?: () => void;
+  /** `onPress` is off for now (a call is on its way). */
+  disabled?: boolean;
 };
 
 const LINE_TONES: Record<ListRowTone, string> = {
@@ -35,20 +37,26 @@ const LINE_TONES: Record<ListRowTone, string> = {
 
 const { icon: iconColor } = tokens.color.semantic.fg;
 
-type PartProps = ViewProps & { className: string; onPress: (() => void) | undefined };
+type PartProps = ViewProps & {
+  className: string;
+  onPress: (() => void) | undefined;
+  disabled: boolean;
+};
 
 /** A button when it has an `onPress`, else a plain view. */
-function Part({ onPress, className, ...props }: PartProps) {
+function Part({ onPress, className, disabled, ...props }: PartProps) {
   const [pressed, setPressed] = useState(false);
   if (!onPress) return <View {...props} className={className} />;
   return (
     <Pressable
       {...props}
       role="button"
+      disabled={disabled}
+      aria-disabled={disabled}
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      className={`${className} ${pressed ? "bg-bg-selected" : "bg-transparent"}`}
+      className={`${className} ${pressed ? "bg-bg-selected" : "bg-transparent"} ${disabled ? "opacity-50" : "opacity-100"}`}
     />
   );
 }
@@ -94,6 +102,7 @@ export function ListRow({
   amount,
   end,
   onPress,
+  disabled = false,
   ...props
 }: ListRowProps) {
   // A button inside a button can't be reached by VoiceOver, so with `end` they sit side by side.
@@ -106,11 +115,13 @@ export function ListRow({
     <Part
       {...props}
       onPress={wholeRow}
+      disabled={disabled}
       aria-label={wholeRow ? spoken([title, line, amount]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
         onPress={wordsOnly}
+        disabled={disabled}
         aria-label={wordsOnly ? spoken([title, line]) : undefined}
         className="min-h-11 shrink grow basis-40 flex-row items-center gap-3 px-4 py-[11px]"
       >

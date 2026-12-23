@@ -7,16 +7,24 @@ export type FormNoteProps = {
   tone?: "neutral" | "error";
   /** Reads a neutral line out too, when it is the answer to a press ("Sent"). */
   announce?: boolean;
+  /** `center`: the line under a button. */
+  align?: "start" | "center";
   children: string;
 };
 
-export function FormNote({ tone = "neutral", announce = false, children }: FormNoteProps) {
+export function FormNote({
+  tone = "neutral",
+  announce = false,
+  align = "start",
+  children,
+}: FormNoteProps) {
   useAnnounce(tone === "error" || announce ? children : undefined);
+  const side = align === "center" ? " text-center" : "";
   return tone === "error" ? (
     <Text
       role="alert"
       aria-live="polite"
-      className="font-sans text-body-small font-[500] text-status-danger"
+      className={`font-sans text-body-small font-[500] text-status-danger${side}`}
     >
       {children}
     </Text>
@@ -24,7 +32,7 @@ export function FormNote({ tone = "neutral", announce = false, children }: FormN
     <Text
       role={announce ? "status" : undefined}
       aria-live={announce ? "polite" : undefined}
-      className="font-sans text-body-small text-text-tertiary"
+      className={`font-sans text-body-small text-text-tertiary${side}`}
     >
       {children}
     </Text>

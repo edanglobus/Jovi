@@ -16,6 +16,8 @@ export type SegmentedProps<T extends string> = Omit<NativeProps<ViewProps>, "chi
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
+  /** In a form: the label shows above it. */
+  field?: boolean;
 };
 
 export function Segmented<T extends string>({
@@ -25,6 +27,7 @@ export function Segmented<T extends string>({
   defaultValue,
   onValueChange,
   disabled = false,
+  field = false,
   ...props
 }: SegmentedProps<T>) {
   const [own, setOwn] = useState(defaultValue);
@@ -35,7 +38,7 @@ export function Segmented<T extends string>({
     setOwn(next);
     onValueChange?.(next);
   };
-  return (
+  const group = (
     <View
       {...props}
       role="radiogroup"
@@ -53,6 +56,16 @@ export function Segmented<T extends string>({
           onPress={() => pick(option.value)}
         />
       ))}
+    </View>
+  );
+  if (!field) return group;
+  return (
+    <View className="gap-0.5">
+      {/* The group says its label itself. */}
+      <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+        {label}
+      </Text>
+      {group}
     </View>
   );
 }

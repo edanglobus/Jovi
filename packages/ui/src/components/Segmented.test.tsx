@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { mount, press, readAloud, textElement } from "../../testing/phone";
 import { haptic } from "../haptic";
 import { Segmented } from "../index";
 
@@ -86,6 +86,21 @@ describe("@jovi/ui Segmented", () => {
     expect(picked(view)).toEqual(["Now"]);
     expect(onValueChange).not.toHaveBeenCalled();
     expect(haptic).not.toHaveBeenCalled();
+    view.done();
+  });
+
+  // B480, spec 2026-12-23-1434-phone-team-invites.
+  it("Given a form field, then its label shows for the eye and is said once; given a `Segmented` without it, then it looks as before", () => {
+    const view = mount(<Segmented label="Send it by" options={options} value="now" />);
+    const without = view.host.textContent;
+
+    view.show(<Segmented field label="Send it by" options={options} value="now" />);
+    const label = textElement(view.host, "Send it by");
+
+    expect(without).toBe("NowLater todayPick a day");
+    expect(label.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(view.one("radiogroup").getAttribute("aria-label")).toBe("Send it by");
+    expect(view.all("radio")).toHaveLength(3);
     view.done();
   });
 });

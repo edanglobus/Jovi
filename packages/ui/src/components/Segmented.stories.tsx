@@ -20,6 +20,12 @@ const RANGE = [
   { value: "month", label: "Month" },
 ] as const;
 
+const SEND_BY = [
+  { value: "text", label: "Text" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "email", label: "Email" },
+] as const;
+
 export const States: StoryObj = {
   render: () => (
     <View style={{ gap: space.md }}>
@@ -27,4 +33,9 @@ export const States: StoryObj = {
       <Segmented label="Range" options={RANGE} defaultValue="month" disabled />
     </View>
   ),
+};
+
+/** design/v4/invite-tech/phone-invite-whatsapp.png */
+export const Field: StoryObj = {
+  render: () => <Segmented field label="Send it by" options={SEND_BY} defaultValue="whatsapp" />,
 };

@@ -54,6 +54,19 @@ describe("@jovi/ui ListRow", () => {
     view.done();
   });
 
+  // B480, spec 2026-12-23-1434-phone-team-invites ("every way is off").
+  it("Given a disabled ListRow, then a press does nothing and a screen reader hears that it is off", () => {
+    const onPress = vi.fn();
+    const view = mount(<ListRow title="Send as a text" disabled onPress={onPress} />);
+    const row = view.one("button");
+
+    press(row);
+
+    expect(row.getAttribute("aria-disabled")).toBe("true");
+    expect(onPress).not.toHaveBeenCalled();
+    view.done();
+  });
+
   it("Given a ListRow without onPress, then it is not a button and has no chevron", () => {
     const view = mount(<ListRow title="Kevin Brooks" line="3:00 PM" />);
 

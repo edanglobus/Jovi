@@ -1,8 +1,8 @@
-// Two choices for a tech share: follow a share set elsewhere, or a custom whole percent with a
-// − and + stepper (Owner job's sheet, B187; Job types' sheet, B299). The caller picks the words
-// and keeps the rules; this draws them.
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, radius, space, textStyles } from "../tokens";
+// Phone ShareChoices (design/v4/invite-tech/phone-invite-whatsapp.png): follow a share set elsewhere,
+// or a custom whole percent with − and +. The invite form, Owner job's and Job types' share sheets
+// use it (B187, B299, B480). The caller picks the words and keeps the rules; this draws them.
+import type { ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
 
 export type ShareChoice = "follow" | "custom";
 
@@ -24,69 +24,82 @@ export interface ShareChoicesProps {
 
 export function ShareChoices({ follow, custom, onPick, onStep }: ShareChoicesProps) {
   return (
-    <View style={styles.choices} accessibilityRole="radiogroup">
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: follow.picked }}
+    <View role="radiogroup" className="gap-2">
+      <Choice
+        label={follow.label}
+        line={follow.detail ?? null}
+        picked={follow.picked}
         onPress={() => onPick("follow")}
-        style={[styles.choice, follow.picked && styles.choiceOn]}
-      >
-        <Text style={styles.headline}>{follow.label}</Text>
-        {follow.detail ? <Text style={styles.muted}>{follow.detail}</Text> : null}
-      </Pressable>
-      <View style={styles.separator} />
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: custom.picked }}
+      />
+      <Choice
+        label={custom.label}
+        line={custom.hint}
+        picked={custom.picked}
         onPress={() => onPick("custom")}
-        style={[styles.choice, styles.custom, custom.picked && styles.choiceOn]}
       >
-        <View style={styles.grow}>
-          <Text style={styles.headline}>{custom.label}</Text>
-          <Text style={styles.muted}>{custom.hint}</Text>
-        </View>
         {custom.picked ? (
-          <View style={styles.stepper}>
-            <Step label="−" name={custom.less} onPress={() => onStep(-1)} />
-            <Text style={styles.percent}>{`${custom.percent}%`}</Text>
-            <Step label="+" name={custom.more} onPress={() => onStep(1)} />
+          <View className="ms-auto flex-row items-center pe-2">
+            <Step sign="−" name={custom.less} onPress={() => onStep(-1)} />
+            <Text
+              aria-live="polite"
+              className="min-w-14 text-center font-sans text-title tabular-nums text-text-primary"
+            >
+              {`${custom.percent}%`}
+            </Text>
+            <Step sign="+" name={custom.more} onPress={() => onStep(1)} />
           </View>
         ) : null}
-      </Pressable>
+      </Choice>
     </View>
   );
 }
 
-function Step({ label, name, onPress }: { label: string; name: string; onPress: () => void }) {
+type ChoiceProps = {
+  label: string;
+  line: string | null;
+  picked: boolean;
+  onPress: () => void;
+  /** Beside the radio, not in it: a radio is read as one thing. It goes under when narrow. */
+  children?: ReactNode;
+};
+
+function Choice({ label, line, picked, onPress, children }: ChoiceProps) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      hitSlop={space.sm}
-      onPress={onPress}
-      style={styles.step}
+    <View
+      className={`min-h-16 flex-row flex-wrap items-center rounded-card border bg-bg-surface ${picked ? "border-border-brand" : "border-border-default"}`}
     >
-      <Text style={styles.stepText}>{label}</Text>
-    </Pressable>
+      {/* `aria-checked`: react-native-web, which the tests draw with, drops `accessibilityState`. */}
+      <Pressable
+        role="radio"
+        aria-checked={picked}
+        onPress={onPress}
+        className="min-h-16 shrink grow basis-36 flex-row items-center gap-3 px-3.5 py-2.5"
+      >
+        <View
+          aria-hidden
+          className={`size-[18px] shrink-0 rounded-full bg-bg-surface ${picked ? "border-[5px] border-fg-brand" : "border-[1.5px] border-border-strong"}`}
+        />
+        <View className="min-w-0 flex-1">
+          <Text className="font-sans text-body-small font-[500] text-text-primary">{label}</Text>
+          {line ? (
+            <Text className="font-sans text-body-small text-text-tertiary">{line}</Text>
+          ) : null}
+        </View>
+      </Pressable>
+      {children}
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  choices: { borderRadius: radius.lg, backgroundColor: colors.background, overflow: "hidden" },
-  choice: { gap: space.xs, padding: space.lg },
-  choiceOn: { backgroundColor: colors.accentSoft },
-  custom: { flexDirection: "row", alignItems: "center", gap: space.md },
-  grow: { flex: 1, gap: space.xs },
-  separator: { height: 1, marginHorizontal: space.lg, backgroundColor: colors.separator },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  stepper: { flexDirection: "row", alignItems: "center", gap: space.md },
-  step: { padding: space.sm },
-  stepText: { ...textStyles.title2, color: colors.accent },
-  percent: {
-    ...textStyles.title2,
-    color: colors.ink,
-    minWidth: space.xxxl * 2,
-    textAlign: "center",
-  },
-});
+function Step({ sign, name, onPress }: { sign: string; name: string; onPress: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={name}
+      onPress={onPress}
+      className="size-11 items-center justify-center"
+    >
+      <Text className="font-sans text-heading-2 text-text-link">{sign}</Text>
+    </Pressable>
+  );
+}

@@ -1,12 +1,17 @@
 // Phone TabPage (design/v4/ux-review/phone-money.png): a tab's large title on the page color, with
 // its content under it. The title stays while the content scrolls.
+
+import { tokens } from "@jovi/tokens";
 import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Icon } from "./Icon";
 
 export type TabPageProps = {
   title: string;
   /** One line under the title. */
   subtitle?: string;
+  /** The way back, above the title: "‹ Me". */
+  back?: { label: string; onPress: () => void };
   /** Before the title (the logo). */
   start?: ReactNode;
   /** After it (a button). */
@@ -16,10 +21,11 @@ export type TabPageProps = {
   children: ReactNode;
 };
 
-export function TabPage({ title, subtitle, start, end, topInset, children }: TabPageProps) {
+export function TabPage({ title, subtitle, back, start, end, topInset, children }: TabPageProps) {
   return (
     <View className="flex-1 bg-bg-page" style={{ paddingTop: topInset }}>
       <View className="px-5 pt-1 pb-3.5">
+        {back ? <Back {...back} /> : null}
         <View className="min-h-11 flex-row items-center gap-3">
           {start}
           <Text
@@ -36,5 +42,20 @@ export function TabPage({ title, subtitle, start, end, topInset, children }: Tab
       </View>
       <View className="min-h-0 flex-1 gap-4 px-4">{children}</View>
     </View>
+  );
+}
+
+function Back({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-3"
+    >
+      <View aria-hidden>
+        <Icon name="chevron-back" color={tokens.color.semantic.text.link} />
+      </View>
+      <Text className="shrink font-sans text-body font-[500] text-text-link">{label}</Text>
+    </Pressable>
   );
 }

@@ -29,6 +29,7 @@ export {
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { Logo, type LogoProps } from "./components/Logo";
+export { NoteBox, type NoteBoxProps } from "./components/NoteBox";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";

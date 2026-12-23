@@ -61,7 +61,8 @@ export default function RootLayout() {
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
           <Stack.Screen name="job-types/[businessId]" />
-          <Stack.Screen name="team/invite/[businessId]" options={{ presentation: "modal" }} />
+          <Stack.Screen name="team/[businessId]" />
+          <Stack.Screen name="team/invite/[businessId]" options={sheetOptions()} />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="change-username" />
           <Stack.Screen name="change-email" />

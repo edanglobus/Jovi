@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { Button } from "./Button";
 import { GroupCard } from "./GroupCard";
+import { Input } from "./Input";
 import { ListRow } from "./ListRow";
+import { NoteBox } from "./NoteBox";
 import { SheetPage } from "./SheetPage";
 
 const meta: Meta = {
@@ -54,6 +56,23 @@ export const Full: StoryObj = {
           />
         </GroupCard>
         <Button>Offer to both free techs</Button>
+      </SheetPage>
+    </View>
+  ),
+};
+
+const noop = () => undefined;
+
+/** design/v4/invite-tech/phone-invite-whatsapp.png */
+export const WithAction: StoryObj = {
+  render: () => (
+    <View style={FULL}>
+      <SheetPage title="Invite a tech" action={{ label: "Cancel", onPress: noop }} bottomInset={34}>
+        <Input label="Name" defaultValue="Luis Perez" />
+        <NoteBox title="Message, ready to send">
+          Bright Home Services invited you to join the team on Servlex: your join link
+        </NoteBox>
+        <Button>Open WhatsApp</Button>
       </SheetPage>
     </View>
   ),

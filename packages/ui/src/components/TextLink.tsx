@@ -10,16 +10,18 @@ export type TextLinkProps = Omit<
 > & {
   /** The words. */
   children: string;
+  /** `danger` is red: it takes something away. */
+  tone?: "link" | "danger";
   /** Layout only (`alignSelf`). */
   style?: StyleProp<ViewStyle>;
 };
 
-export function TextLink({ children, ...props }: TextLinkProps) {
+export function TextLink({ children, tone = "link", ...props }: TextLinkProps) {
   return (
     <Pressable role="button" {...props} className="-mx-2 -my-3 min-h-11 justify-center px-2">
       {({ pressed }) => (
         <Text
-          className={`font-sans text-label font-[500] text-text-link ${pressed ? "opacity-50" : "opacity-100"}`}
+          className={`font-sans text-label font-[500] ${tone === "danger" ? "text-status-danger" : "text-text-link"} ${pressed ? "opacity-50" : "opacity-100"}`}
         >
           {children}
         </Text>
