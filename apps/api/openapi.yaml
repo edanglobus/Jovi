@@ -18855,6 +18855,7 @@ paths:
                             - job_closed
                             - job_stuck
                             - job_added
+                            - invoice_email_failed
                             - evening_summary
                             - new_device_login
                             - export_ready
@@ -19051,6 +19052,7 @@ paths:
                           - job_closed
                           - job_stuck
                           - job_added
+                          - invoice_email_failed
                           - evening_summary
                           - new_device_login
                           - export_ready
@@ -19169,6 +19171,7 @@ paths:
                             - job_closed
                             - job_stuck
                             - job_added
+                            - invoice_email_failed
                             - evening_summary
                         audience:
                           type: string
@@ -19259,6 +19262,7 @@ paths:
               - job_closed
               - job_stuck
               - job_added
+              - invoice_email_failed
               - evening_summary
       requestBody:
         required: true
@@ -19302,6 +19306,7 @@ paths:
                           - job_closed
                           - job_stuck
                           - job_added
+                          - invoice_email_failed
                           - evening_summary
                       audience:
                         type: string
@@ -27073,6 +27078,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27111,6 +27127,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -27407,6 +27424,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27445,6 +27473,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -27710,6 +27739,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -27748,6 +27788,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -28051,6 +28092,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28089,6 +28141,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -28403,6 +28456,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28441,6 +28505,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -28765,6 +28830,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -28803,6 +28879,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -29122,6 +29199,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29160,6 +29248,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -29466,6 +29555,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29504,6 +29604,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false
@@ -29803,6 +29904,17 @@ paths:
                             format: date-time
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after a resend (until that
+                          fails too), once replaced and after an erase. Always null to a technician
+                          who added the job: the owner sees it (B451)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29841,6 +29953,7 @@ paths:
                       - createdAt
                       - updatedAt
                       - sentAt
+                      - emailFailedAt
                       - paidAt
                       - paymentMethod
                     additionalProperties: false

@@ -1,5 +1,6 @@
-// Documents' queue kind (B410): build, save and email one sent invoice. Queued by
-// documents.send_invoice and resend_invoice, with no requester.
+// Documents' queue kinds, with no requester. email_invoice (B410): build, save and email one sent
+// invoice, queued by documents.send_invoice and resend_invoice. invoice_email_failed (B451): such an
+// email was parked, planned by a trigger on platform.queue.
 import { z } from "zod";
 import { defineQueueKind } from "../../../platform/queue";
 
@@ -16,4 +17,11 @@ export type EmailInvoicePayload = z.infer<typeof emailInvoicePayload>;
 
 export const emailInvoiceKind = defineQueueKind("documents.email_invoice", {
   schema: emailInvoicePayload,
+});
+
+const invoiceEmailFailedPayload = emailInvoicePayload.pick({ invoiceId: true, emailId: true });
+export type InvoiceEmailFailedPayload = z.infer<typeof invoiceEmailFailedPayload>;
+
+export const invoiceEmailFailedKind = defineQueueKind("documents.invoice_email_failed", {
+  schema: invoiceEmailFailedPayload,
 });
