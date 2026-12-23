@@ -81,7 +81,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
-- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
+- `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer as a row in three
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
@@ -108,7 +108,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   change it with the words) and `LEGAL_DETAILS` (company, address, state; null stays off the page). A new vendor or
   kind of data changes the Privacy Policy in the same PR; a test fails on a new adapter it does not name
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
-  business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
+  business's clock with the first name (`myLoginQuery`, the shell's own read; Today never waits for it, B483), `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job
   change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every 4 s (60 s
   while live) while the tab is visible. `dashboard.ts` decides states, `today.ts` says every row in
@@ -286,7 +286,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
-  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
+  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:

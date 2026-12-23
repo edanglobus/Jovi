@@ -1,8 +1,9 @@
 # Builds the phone app's JS bundle for iOS and Android on a PR that can change it, and fails when
-# it does not build or is more than 10% bigger than the PR's base (B445). Meant to be bigger? Add a
-# line `Bundle-size: <reason>` to the PR body and re-run the job.
+# it does not build, is more than 10% bigger than the PR's base (B445) or is over the fixed limit in
+# apps/mobile/bundle-limit.json (B515). Meant to be bigger? Add a line `Bundle-size: <reason>` to the
+# PR body and re-run the job. Over the limit, raise `maxBytes` too.
 # Not a required check: GitHub never reports a path-filtered workflow it skipped.
-# Spec: agent-os/specs/2026-12-22-2304-phone-bundle-check.
+# Specs: agent-os/specs/2026-12-22-2304-phone-bundle-check and 2026-12-23-0851-phone-app-size.
 name: Phone bundle
 
 on:
@@ -56,19 +57,25 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # --clear: Metro's cache misses class changes, so the base could get the PR's styles.
+      # --source-maps: without it Hermes keeps 1 MB of debug info in the bundle, which no phone gets.
       - name: Export the PR
         run: >-
           pnpm --filter @jovi/mobile exec
-          expo export --clear --platform ios --platform android --output-dir "$RUNNER_TEMP/head"
-      # The same commit exports up to 1 MB bigger on another machine, so no size is kept between runs.
+          expo export --clear --platform ios --platform android --source-maps
+          --output-dir "$RUNNER_TEMP/head"
       # A base that does not build must not hide the PR's result: the compare step reports it.
       - name: Export the base, on the same machine
         continue-on-error: true
         run: |
           git checkout --quiet --force HEAD^1
+          # Before the install, so a base that does not build still gives its limit.
+          if [ -f apps/mobile/bundle-limit.json ]; then
+            cp apps/mobile/bundle-limit.json "$RUNNER_TEMP/base-limit.json"
+          fi
           pnpm install --frozen-lockfile
           pnpm --filter @jovi/mobile exec \
-            expo export --clear --platform ios --platform android --output-dir "$RUNNER_TEMP/base"
+            expo export --clear --platform ios --platform android --source-maps \
+            --output-dir "$RUNNER_TEMP/base"
       - name: Back to the PR
         run: git checkout --quiet --force "$GITHUB_SHA"
       # The body is read now, not from the event: a re-run gets the event of the first run.
@@ -79,4 +86,4 @@ jobs:
         run: |
           PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')"
           export PR_BODY
-          node scripts/phone-bundle.mjs "$RUNNER_TEMP/base" "$RUNNER_TEMP/head"
+          node scripts/phone-bundle.mjs "$RUNNER_TEMP/base" "$RUNNER_TEMP/head" "$RUNNER_TEMP/base-limit.json"

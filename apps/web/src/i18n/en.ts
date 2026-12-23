@@ -211,6 +211,7 @@ export const en = {
   "dashboard.greeting.morning": "Good morning",
   "dashboard.greeting.afternoon": "Good afternoon",
   "dashboard.greeting.evening": "Good evening",
+  "dashboard.greeting.withName": "{greeting}, {name}",
   "dashboard.subtitle": "{day}. Here is your day.",
   "dashboard.stat.jobs": "Jobs today",
   "dashboard.stat.jobsLine": "{done} done, {inProgress} in progress",
