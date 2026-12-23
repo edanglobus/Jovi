@@ -70,6 +70,7 @@ const NAMES = [
   "message",
   "phone",
   "map",
+  "directions",
   "arrow-up-right",
   "camera",
   "chat",

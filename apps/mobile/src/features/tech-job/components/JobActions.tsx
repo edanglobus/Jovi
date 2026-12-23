@@ -1,0 +1,89 @@
+// What the tech can do on the job page (B378): the quiet buttons at its end, and the fixed bar with
+// the one main button. Which of them show is decided in ../work.ts.
+import { Button, FormNote } from "@jovi/ui";
+import { View } from "react-native";
+import { errorMessage, t } from "../../../i18n";
+import type { useJobWork } from "../hooks/use-job-work";
+import type { jobButtons, NextStep } from "../work";
+
+type Buttons = ReturnType<typeof jobButtons>;
+
+/** Customer canceled and Give job back. */
+export function JobActions({
+  customerCanceled,
+  handBack,
+  onCanceled,
+  onHandBack,
+}: Pick<Buttons, "customerCanceled" | "handBack"> & {
+  onCanceled: () => void;
+  onHandBack: () => void;
+}) {
+  return (
+    <View>
+      {customerCanceled ? (
+        <Button variant="tertiary" onPress={onCanceled}>
+          {t("techJob.customerCanceled")}
+        </Button>
+      ) : null}
+      {handBack ? (
+        <Button variant="tertiary" onPress={onHandBack}>
+          {t("techJob.handBack.open")}
+        </Button>
+      ) : null}
+    </View>
+  );
+}
+
+interface JobNote {
+  text: string;
+  isError: boolean;
+}
+
+/** What the last press answered, if it needs words. They show over the main button, in sight. */
+export function jobNotes(
+  moved: ReturnType<typeof useJobWork>["moved"],
+  closeSaved: boolean,
+  linkFailed: boolean,
+): JobNote[] {
+  const notes: JobNote[] = [];
+  if (moved?.kind === "reload") notes.push({ text: t("techJob.moved"), isError: false });
+  if (moved?.kind === "offline") notes.push({ text: t("techJob.offline"), isError: true });
+  if (moved?.kind === "failed") notes.push({ text: errorMessage(moved.error), isError: true });
+  if (closeSaved) notes.push({ text: t("techJob.closeSaved"), isError: false });
+  if (linkFailed) notes.push({ text: t("techJob.linkFailed"), isError: true });
+  return notes;
+}
+
+/** The inside of the page's fixed bar. */
+export function JobFooter({
+  notes,
+  step,
+  moving,
+  onStep,
+}: {
+  notes: JobNote[];
+  step: NextStep | null;
+  moving: boolean;
+  onStep: (to: NextStep["to"]) => void;
+}) {
+  return (
+    <>
+      {notes.map(({ text, isError }) =>
+        isError ? (
+          <FormNote key={text} tone="error">
+            {text}
+          </FormNote>
+        ) : (
+          <FormNote key={text} announce>
+            {text}
+          </FormNote>
+        ),
+      )}
+      {step ? (
+        <Button icon="check" loading={moving} onPress={() => onStep(step.to)}>
+          {t(step.label)}
+        </Button>
+      ) : null}
+    </>
+  );
+}

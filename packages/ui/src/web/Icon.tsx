@@ -25,6 +25,7 @@ import Menu from "lucide-react/icons/menu";
 import MessageCircle from "lucide-react/icons/message-circle";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
+import Navigation from "lucide-react/icons/navigation";
 import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
 import Search from "lucide-react/icons/search";
@@ -74,6 +75,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   message: MessageSquare,
   phone: Phone,
   map: MapPin,
+  directions: Navigation,
   "arrow-up-right": ArrowUpRight,
   camera: Camera,
   chat: MessageCircle,
