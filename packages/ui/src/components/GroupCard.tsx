@@ -7,6 +7,8 @@ import { LINE_SHADOW } from "../shadows";
 
 export type GroupCardProps = Omit<NativeProps<ViewProps>, "children"> & {
   title?: string;
+  /** How many, at the end of the band ("3"). */
+  count?: string;
   /** At the end of the band (a tertiary sm Button). */
   action?: ReactElement;
   /** ListRows, one by one or a list; rows in one fragment get no lines. */
@@ -18,7 +20,15 @@ export type GroupCardProps = Omit<NativeProps<ViewProps>, "children"> & {
 // The first one has none: the band or the card's own line is above it.
 const line = (index: number) => (index > 0 ? "border-t border-border-default" : "border-t-0");
 
-export function GroupCard({ title, action, children, note, style, ...props }: GroupCardProps) {
+export function GroupCard({
+  title,
+  count,
+  action,
+  children,
+  note,
+  style,
+  ...props
+}: GroupCardProps) {
   const rows = Children.toArray(children);
   return (
     <View
@@ -33,6 +43,11 @@ export function GroupCard({ title, action, children, note, style, ...props }: Gr
           <Text role="heading" className="shrink font-sans text-body font-[600] text-text-primary">
             {title}
           </Text>
+          {count ? (
+            <Text className="font-sans text-body-small tabular-nums text-text-tertiary">
+              {count}
+            </Text>
+          ) : null}
           {/* The action's words line up with the rows' end, not its padding. */}
           {action ? <View className="-me-3.5">{action}</View> : null}
         </View>

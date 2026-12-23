@@ -2,18 +2,21 @@
 // bands, and what each row says. The API picks, orders and counts; this only says it.
 // Spec: agent-os/specs/2026-12-22-2006-web-jobs-v4
 import {
-  addDays,
   businessClock,
   type Cents,
   callUrl,
   DEFAULT_LOCALE,
-  formatDay,
   formatMoney,
   formatTime,
   type JobsTablePage,
   type JobsTableRow,
+  jobsDayText,
+  jobsGroupKind,
+  jobsGroupRows,
   lateNote,
+  minutesSince,
   type StatusDot,
+  spanOf,
   statusDot,
   statusWord,
 } from "@jovi/shared";
@@ -29,45 +32,23 @@ import { type DateFilter, jobTechName, jobTitle } from "./jobs";
 
 const DOT = " · ";
 const MINUTE_MS = 60_000;
-const HOUR = 60;
-const DAY = 24 * HOUR;
+
+const BAND_TITLES = {
+  needs_you: "jobs.band.needsYou",
+  rest_of_today: "jobs.band.restOfToday",
+  today: "jobs.band.today",
+  tomorrow: "jobs.band.tomorrow",
+  yesterday: "jobs.band.yesterday",
+} as const;
 
 const joined = (parts: (string | null)[], by: string) =>
   parts.filter((part) => part !== null).join(by);
 const money = (cents: number) => formatMoney(cents as Cents);
 
-/** The pages read so far as one: every row once, and the newest page's counts and groups. */
-export function onePage(pages: readonly JobsTablePage[]): JobsTablePage | undefined {
-  const last = pages.at(-1);
-  if (!last || pages.length === 1) return last;
-  // A job that changed between two reads can be on both pages.
-  const items = new Map<string, JobsTableRow>();
-  const groups = new Map<string | null, JobsTablePage["groups"][number]>();
-  for (const page of pages) {
-    for (const row of page.items) if (!items.has(row.id)) items.set(row.id, row);
-    for (const group of page.groups) groups.set(group.day, group);
-  }
-  return { ...last, items: [...items.values()], groups: [...groups.values()] };
-}
-
-/** "Sat, Dec 19", with the year when it is not this one. */
-function dateText(day: string, today: string): string {
-  if (day.slice(0, 4) === today.slice(0, 4)) return formatDay(day, DEFAULT_LOCALE);
-  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
-}
-
 function bandTitle(day: string | null, today: string, afterNeedsYou: boolean): string {
-  if (day === null) return t("jobs.band.needsYou");
-  if (day === today) return t(afterNeedsYou ? "jobs.band.restOfToday" : "jobs.band.today");
-  if (day === addDays(today, 1)) return t("jobs.band.tomorrow");
-  if (day === addDays(today, -1)) return t("jobs.band.yesterday");
-  return dateText(day, today);
+  const kind = jobsGroupKind(day, today, afterNeedsYou);
+  if (kind !== "other_day") return t(BAND_TITLES[kind]);
+  return jobsDayText(day ?? today, today);
 }
 
 /** The bands in the API's order, each with its rows and the API's numbers for the whole group. */
@@ -77,7 +58,7 @@ export function bandsOf(page: JobsTablePage, today: string): DataTableGroup<Jobs
     id: day ?? "needs-you",
     title: bandTitle(day, today, needsYou),
     total: t("jobs.band.total", { count: jobs, total: money(totalCents) }),
-    rows: page.items.filter((row) => (row.needsYou ? null : row.day) === day),
+    rows: jobsGroupRows(page, day),
   }));
 }
 
@@ -109,18 +90,11 @@ export const heldText = (page: JobsTablePage, date: DateFilter | null): string =
 
 /** "40 min", "1 h 5 min", "2 days" */
 export function spanText(minutes: number): string {
-  if (minutes >= DAY) return t("jobs.span.days", { count: Math.floor(minutes / DAY) });
-  if (minutes < HOUR) return t("jobs.span.minutes", { minutes });
-  const hours = Math.floor(minutes / HOUR);
-  const rest = minutes % HOUR;
-  return rest === 0
-    ? t("jobs.span.hours", { hours })
-    : t("jobs.span.hoursMinutes", { hours, minutes: rest });
+  const { unit, values } = spanOf(minutes);
+  return t(`jobs.span.${unit}`, values);
 }
 
-/** From 1 min: the minute the start passes already says "1 min late". */
-export const spanSince = (at: string, now: Date): string =>
-  spanText(Math.max(1, Math.floor((now.getTime() - Date.parse(at)) / MINUTE_MS)));
+export const spanSince = (at: string, now: Date): string => spanText(minutesSince(at, now));
 
 /** How soon a job with no tech starts today; null when there is no hurry to show. */
 function soonText(job: JobsTableRow, today: string, now: Date): string | null {
@@ -141,7 +115,7 @@ export interface WhenText {
 export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenText {
   const today = businessClock(now, timeZone).day;
   const time = formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone });
-  const date = job.day === today ? null : dateText(job.day, today);
+  const date = job.day === today ? null : jobsDayText(job.day, today);
   const note = lateNote(job, now);
   const late = note?.kind === "late";
   const hurry = late

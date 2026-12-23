@@ -56,11 +56,15 @@ describe("opening it", () => {
   it("Given an open job in Jobs, when the row is tapped beside Assign, then Owner job still opens: the two buttons sit side by side", () => {
     const list = code("search");
     const pressables = list.match(/<Pressable\b[\s\S]*?<\/Pressable>/g) ?? [];
+    // ListRow keeps its words and its `end` side by side (ListRow.test.tsx), B505.
+    const row = list.split("<ListRow")[1] ?? "";
 
     const nested = pressables.filter((part) => part.includes("whoTakesIt.assign"));
 
     expect(list).toContain('t("whoTakesIt.assign")');
-    expect(list).toContain("router.push(item.opens)");
+    expect(list).toMatch(/router\.push\(\w+\.opens\)/);
+    expect(row).toMatch(/\bonPress=/);
+    expect(row).toMatch(/\bend=/);
     expect(nested).toEqual([]);
   });
 });

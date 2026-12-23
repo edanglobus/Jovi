@@ -35,7 +35,7 @@ layout only, no `className` (`src/native-props.ts`).
 | `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                    |
 | `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic |
 | `Card`        | `View` props; radius 24, padding 20                                                                                                                                                 |
-| `GroupCard`   | `title?`, `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                                                          |
+| `GroupCard`   | `title?`, `count?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                       |
 | `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                          |
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                     |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check)                             |
@@ -69,6 +69,10 @@ scrolls and over the keyboard, B379), `bottomInset`. The inside of a route that 
 A form (B379, `phone-new-job.png`): `ChoiceChips` `label`, `choices`, `picked`, `onPick`, `error?`, `disabled?`, `more?`
 `{label, onMore}` (a last chip that brings the rest); `MoreRow` `open`, `onOpenChange`, `label`, `title`, `hideLabel`,
 `children` (the web's `DrawerMore`: a part under a link).
+
+`FilterChips` (B505, `phone-jobs.png`): `label`, `chips` `{id, label, on}[]`, `onPress(id)`. One row that scrolls sideways,
+to narrow a list; `ChoiceChips` is a form field. It goes 16 past its place on both sides, so chips run off the page's edge:
+its parent needs 16 of side padding and must not clip.
 
 A page about one thing (B378, `phone-tech-job.png`):
 

@@ -4,17 +4,17 @@
 // Spec: agent-os/specs/2026-12-15-1025-search-extras
 import type { ApiResult, Calendar, JobListItem, JobSearchPage, SavedFilter } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
+import { noFilters } from "./jobs-tab";
 import {
-  clearAll,
   dateBounds,
   filtersChip,
-  jobRow,
   jobRowRoute,
   jobsBusiness,
   jobsLine,
   jobsListState,
   jobsQuery,
   type Me,
+  moneyText,
   nextJobsCursor,
   noPicks,
   pickChips,
@@ -113,32 +113,12 @@ describe("Jobs tab list", () => {
     expect(line).toEqual({ jobs: "23 jobs", total: "$2,980 total" });
   });
 
-  it("given a done job, when its row shows, then it shows “Job type · #number”, “Customer · Mon d” and the amount; a job not done shows no amount", () => {
-    const done = item();
-    const open = item({
-      status: "accepted",
-      closedAt: null,
-      amountCents: null,
-      paymentMethod: null,
-    });
+  it("given totals or a job's money with cents, when they show, then the cents show too and nothing is rounded", () => {
+    const whole = moneyText(18000);
+    const cents = moneyText(12950);
 
-    const doneRow = jobRow(done, ctx.timeZone);
-    const openRow = jobRow(open, ctx.timeZone);
-
-    expect(doneRow).toMatchObject({
-      title: "Car lockout · #1042",
-      subtitle: "Maria Lopez · Dec 10",
-      amount: "$180",
-    });
-    expect(openRow.amount).toBe("");
-  });
-
-  it("given a job whose customer name is hidden, when its row shows, then the second line shows the tech name and the date", () => {
-    const hidden = item({ customerName: null });
-
-    const row = jobRow(hidden, ctx.timeZone);
-
-    expect(row.subtitle).toBe("Mike · Dec 10");
+    expect(whole).toBe("$180");
+    expect(cents).toBe("$129.50");
   });
 
   it("given a page with `nextCursor`, when the list is scrolled to the end, then the next page is asked with that cursor", () => {
@@ -331,14 +311,14 @@ describe("states", () => {
     const state = jobsListState({ ...none, data: page({ items: [], totals: [] }) });
 
     const card = stateCard(state);
-    const cleared = clearAll();
+    const cleared = noFilters();
 
     expect(state).toBe("empty");
     expect(card).toEqual({
       title: "No jobs match",
       action: { kind: "clear", label: "Clear filters" },
     });
-    expect(cleared).toEqual({ picks: noPicks(), q: "" });
+    expect(cleared).toEqual({ quick: null, picks: noPicks(), q: "" });
     const clear = vi.fn();
     runStateAction(card.action, { refetch: vi.fn(), clear });
     expect(clear).toHaveBeenCalledTimes(1);

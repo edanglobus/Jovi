@@ -93,11 +93,13 @@ describe("content and the bar", () => {
 
   it("Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it", () => {
     const code = read("features/search/screens/JobsList.tsx");
-    const card = code.split('if (state !== "ready")')[1]?.split("const line =")[0] ?? "";
+    // One list for every state (B505): the card is what the list shows when it has no rows.
+    const list = code.split("<FlatList")[1] ?? "";
+    const card = code.split("function ListState(")[1] ?? "";
 
-    expect(tagOf(card, "ScrollView")).toContain("paddingBottom: room");
-    expect(card.indexOf("<StateCard")).toBeGreaterThan(card.indexOf("<ScrollView"));
-    expect(card.indexOf("<StateCard")).toBeLessThan(card.indexOf("</ScrollView>"));
+    expect(list).toMatch(/contentContainerStyle=\{\[[^\]]*paddingBottom: room/);
+    expect(list).toMatch(/ListEmptyComponent=\{[^}]*<ListState\b/);
+    expect(card).toContain("<StateCard");
   });
 
   it("Given the Me tab, then it scrolls, and Log out is above the bar at the end", () => {

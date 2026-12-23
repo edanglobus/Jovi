@@ -808,6 +808,16 @@ export {
   type ResendEnd,
   resendEnd,
 } from "./invite-rules";
+// The Jobs table's page and group rules, the same on the web and the phone (B505).
+export {
+  type JobsGroupKind,
+  jobsDayText,
+  jobsGroupKind,
+  jobsGroupRows,
+  minutesSince,
+  onePage,
+  spanOf,
+} from "./jobs-table";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";

@@ -30,7 +30,11 @@ Before writing code that touches an Expo, EAS or React Native API:
 - A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
-  businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+- Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
+  pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
+  keeps old data under an error, so names would come back when the next read gets no answer
+- From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
 

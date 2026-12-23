@@ -11,7 +11,7 @@ import type { AppTab } from "../tabs";
 
 /**
  * A tab: title (Today, the first tab, leads with the app icon), with a feature's button on its
- * row (`titleAction`, Jobs: Saved sets, B199), a notice (`notice`, Today: businesses left out,
+ * row (`titleAction`), a notice (`notice`, Today: businesses left out,
  * B154), the offline bar (F15), then a feature's button (`action`, Jobs: Customers), then its
  * content (`children`, Today: a tech's job offers, B15). `scroll` scrolls the content and keeps the
  * tab bar's room under it; content that scrolls itself leaves it out and uses `useTabBarRoom`. With

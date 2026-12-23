@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount } from "../../testing/phone";
+import { mount, textElement } from "../../testing/phone";
 import { GroupCard, ListRow } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
@@ -38,6 +38,35 @@ describe("@jovi/ui GroupCard", () => {
     view.show(<GroupCard title="Needs you" note="Nothing needs you" />);
 
     expect(view.host.textContent).toBe("Needs youNothing needs you");
+    view.done();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1646-phone-jobs-v4 (B505), "Shared parts". Where it is drawn: visual/phone-jobs.spec.ts.
+describe("@jovi/ui GroupCard with a count", () => {
+  it("Given `GroupCard` with a count, then the count is after the title on the band, and not in the heading", () => {
+    const view = mount(
+      <GroupCard title="Needs you" count="3">
+        <ListRow title="Kevin Brooks" />
+      </GroupCard>,
+    );
+
+    const heading = view.one("heading");
+
+    expect(view.host.textContent).toBe("Needs you3Kevin Brooks");
+    expect(heading.textContent).toBe("Needs you");
+    expect(heading.contains(textElement(view.host, "3"))).toBe(false);
+    view.done();
+  });
+
+  it("Given `GroupCard` without a count, then nothing changes", () => {
+    const view = mount(
+      <GroupCard title="Needs you">
+        <ListRow title="Kevin Brooks" />
+      </GroupCard>,
+    );
+
+    expect(view.host.textContent).toBe("Needs youKevin Brooks");
     view.done();
   });
 });
