@@ -1,0 +1,234 @@
+/* Settings, Job types (B475, design v4/onboarding/web-settings-job-types). Colors only from tokens. */
+.job-types {
+  box-sizing: border-box;
+  padding: 20px 24px 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+  font-family: var(--font-family);
+  color: var(--color-text-primary);
+}
+
+.job-types :is(p, h2) {
+  margin: 0;
+}
+
+.job-types-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-block-end: 8px;
+}
+
+.job-types-head h2 {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.job-types-head p,
+.job-types-kind,
+.job-types-foot {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+.job-types-kind,
+.job-types-foot {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.job-types-foot {
+  padding-block: 12px;
+}
+
+.job-types-name {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.job-types .job-types-price {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-types-calm {
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+}
+
+.job-types-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.job-types-last > :first-child {
+  display: grid;
+}
+
+.job-types-last > svg {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+@media (width >= 900px) {
+  /* The card is this section's; the table has none of its own. */
+  .job-types .job-types-table {
+    border: none;
+    border-radius: 0;
+  }
+
+  .job-types-table table {
+    table-layout: fixed;
+  }
+
+  .job-types-table th {
+    box-sizing: border-box;
+  }
+
+  .job-types-table th:nth-child(2) {
+    inline-size: 26%;
+  }
+
+  .job-types-table th:nth-child(3) {
+    inline-size: 33%;
+  }
+
+  .job-types-table :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+
+  .job-types-table :is(th, td):last-child {
+    padding-inline-end: 0;
+  }
+}
+
+/* Cards, each on its own. */
+@media (width < 900px) {
+  .job-types {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .job-types-head {
+    padding-block-end: 16px;
+  }
+}
+
+/* The panel */
+.job-type-form {
+  display: grid;
+  gap: 24px;
+}
+
+.job-type-part {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.job-type-part legend {
+  margin-block-end: 6px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.job-type-prices {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.job-type-box {
+  inline-size: 140px;
+}
+
+.job-type-box [aria-invalid="true"] {
+  border-color: var(--color-status-danger);
+}
+
+.job-type-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-tertiary);
+}
+
+.job-type-line[data-wrong] {
+  color: var(--color-status-danger);
+}
+
+.job-type-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block-end: 4px;
+}
+
+.job-type-choice {
+  position: relative;
+  display: grid;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.job-type-choice:has(:checked) {
+  border-color: var(--color-fg-brand);
+  background: var(--color-status-info-bg);
+}
+
+.job-type-choice:has(:focus-visible) {
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+.job-type-choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.job-type-choice strong {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.job-type-stop {
+  margin-block-start: 24px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+.job-type-stop .job-type-stop-link {
+  margin-block-end: 6px;
+  font-size: 15px;
+  color: var(--color-status-danger);
+}
+
+.job-type-again {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}

@@ -129,15 +129,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                             |
-| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                              |
-| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children` |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)      |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                          |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                               |
+| Name            | Props                                                                                                                                                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                          |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                      |
+| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                       |
+| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children` |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                               |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                   |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                                                        |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
@@ -167,7 +167,7 @@ string, `packages/ui` never calls `t()`.
 - `Drawer` is the one side panel (B374, design/v4/side-panel), 560 px, the whole screen under 600 px.
   `modal` (typing) is always dimmed and only its buttons and Escape close it. `modal={false}` (looking)
   sits beside the page from 1200 px: a region with no focus trap, and the page keeps room with
-  `className={DRAWER_ROOM}`. `subject` is what it shows (a job's id): a new one takes the focus in.
+  `className={DRAWER_ROOM}`. `subject` is what it shows (a job's id): a new one takes the focus in. `startAt` / `returnTo` give another element for the focus on opening / closing (B475).
   Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
   to what replaced it
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,

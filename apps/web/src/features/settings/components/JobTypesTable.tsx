@@ -1,0 +1,133 @@
+// The table of Settings, Job types (B475, design v4/onboarding/web-settings-job-types); cards under 900 px.
+import type { JobType } from "@jovi/shared";
+import { Button, DataTable, type DataTableColumn, EmptyState, Icon, TextLink } from "@jovi/ui/web";
+import type { ReactNode } from "react";
+import { t } from "../../../i18n";
+import type { JobTypesReads } from "../hooks/use-job-types";
+import { cardShareText, shareText, usualPrice } from "../job-types";
+
+type Open = (jobType: JobType, startsAtPrice?: boolean) => void;
+
+function Price({ jobType, onOpen }: { jobType: JobType; onOpen: Open }) {
+  const price = usualPrice(jobType);
+  if (price !== null) return <span className="job-types-price">{price}</span>;
+  return (
+    <TextLink
+      className="job-types-price"
+      aria-label={t("settings.jobTypes.addPriceTo", { name: jobType.name })}
+      onClick={({ currentTarget }) => {
+        // This link goes away with the price: the focus comes back to the row.
+        currentTarget.closest("tr, li")?.querySelector("button")?.focus({ preventScroll: true });
+        onOpen(jobType, true);
+      }}
+    >
+      {t("settings.jobTypes.addPrice")}
+    </TextLink>
+  );
+}
+
+/** The last cell: the arrow says the row opens. */
+function LastCell({ children }: { children: ReactNode }) {
+  return (
+    <span className="job-types-last">
+      <span>{children}</span>
+      <Icon name="chevron-forward" size={18} />
+    </span>
+  );
+}
+
+function columnsOf(reads: JobTypesReads, seesShare: boolean, onOpen: Open) {
+  const price = (jobType: JobType) => <Price jobType={jobType} onOpen={onOpen} />;
+  const columns: DataTableColumn<JobType>[] = [
+    {
+      id: "name",
+      header: t("settings.jobTypes.name"),
+      cell: ({ name }) => <span className="job-types-name">{name}</span>,
+    },
+    {
+      id: "price",
+      header: t("settings.jobTypes.price"),
+      cell: (jobType) => (seesShare ? price(jobType) : <LastCell>{price(jobType)}</LastCell>),
+    },
+  ];
+  if (seesShare) {
+    columns.push({
+      id: "share",
+      header: t("settings.jobTypes.share"),
+      cell: (jobType) => {
+        const { top, bottom } = shareText(reads.shareOf(jobType));
+        return (
+          <LastCell>
+            <span className={bottom === undefined ? "job-types-calm" : "job-types-price"}>
+              {top}
+            </span>
+            {bottom === undefined ? null : (
+              <>
+                {" "}
+                <span className="job-types-kind">{bottom}</span>
+              </>
+            )}
+          </LastCell>
+        );
+      },
+    });
+  }
+  return columns;
+}
+
+export function JobTypesTable({
+  jobTypes,
+  reads,
+  seesShare,
+  openKey,
+  addButtonId,
+  onAdd,
+  onOpen,
+}: {
+  jobTypes: JobType[];
+  reads: JobTypesReads;
+  seesShare: boolean;
+  /** The row in the panel. */
+  openKey: string | undefined;
+  addButtonId: string;
+  onAdd: () => void;
+  onOpen: Open;
+}) {
+  return (
+    <section aria-labelledby="job-types-title" className="job-types">
+      <div className="job-types-head">
+        <div>
+          <h2 id="job-types-title">{t("settings.jobTypes.title")}</h2>
+          <p>{t("settings.jobTypes.note")}</p>
+        </div>
+        <Button id={addButtonId} icon="plus" onClick={onAdd}>
+          {t("settings.jobTypes.add")}
+        </Button>
+      </div>
+      <DataTable
+        className="job-types-table"
+        label={t("settings.jobTypes.title")}
+        columns={columnsOf(reads, seesShare, onOpen)}
+        rows={jobTypes}
+        // Not the id: an edit can answer a new one, and the row keeps the focus.
+        rowId={({ key }) => key}
+        rowOpen={{
+          label: ({ name }) => t("settings.jobTypes.open", { name }),
+          onOpen: (jobType) => onOpen(jobType),
+          openId: openKey,
+        }}
+        card={(jobType) => ({
+          start: <span className="job-types-name">{jobType.name}</span>,
+          end: <Price jobType={jobType} onOpen={onOpen} />,
+          note: seesShare ? cardShareText(reads.shareOf(jobType)) : undefined,
+        })}
+        empty={
+          <EmptyState title={t("settings.jobTypes.none")} body={t("settings.jobTypes.noneBody")} />
+        }
+      />
+      {seesShare && jobTypes.length > 0 ? (
+        <p className="job-types-foot">{t("settings.jobTypes.setSharesKeep")}</p>
+      ) : null}
+    </section>
+  );
+}
