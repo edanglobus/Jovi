@@ -21,10 +21,10 @@ point 2 of issue #641. Point 1 there (switch business) stays open.
 
 ## What each place shows
 
-| Place                 | With a name                       | No name (null, missing, blank)                | Read loading, 404 or failed |
-| --------------------- | --------------------------------- | --------------------------------------------- | --------------------------- |
-| Today title           | "Good morning, Avi" (first word)  | "Good morning"                                | "Good morning"              |
-| Sidebar, phone menu   | "Avi Cohen", the email under it   | as today: username over email, else the email | as today: no footer         |
+| Place               | With a name                      | No name (null, missing, blank)                | Read loading, 404 or failed |
+| ------------------- | -------------------------------- | --------------------------------------------- | --------------------------- |
+| Today title         | "Good morning, Avi" (first word) | "Good morning"                                | "Good morning"              |
+| Sidebar, phone menu | "Avi Cohen", the email under it  | as today: username over email, else the email | as today: no footer         |
 
 A username is never used in the greeting. Before the board is read the title stays "Today".
 
