@@ -198,7 +198,9 @@ select is(
 select is(
   pg_temp.email(1) - 'validUntil',
   jsonb_build_object(
-    'outcome', 'send', 'to', customers.email_of(pg_temp.a(), pg_temp.customer(1)), 'name', 'Key Pro',
+    'outcome', 'send', 'to', customers.email_of(pg_temp.a(), pg_temp.customer(1)),
+    -- B533: the hash the link carries.
+    'inbox', encode(sha256(convert_to('customer1@example.com', 'UTF8')), 'hex'), 'name', 'Key Pro',
     'phone', '+15125550100', 'address', identity.business_for_email(pg_temp.a()) -> 'address',
     'suppressed', false, 'logoId', null, 'timeZone', 'America/Chicago', 'number', 1001,
     'customerName', 'Sarah Miller', 'title', 'Smart lock install', 'jobAddress', '12 Oak St, Austin',

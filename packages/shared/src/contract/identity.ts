@@ -43,7 +43,7 @@ export const createBusiness = defineRoute({
     id: z.uuid().describe("Made on the device (UUIDv7)"),
     name: z.string().trim().min(1).max(80),
     timeZone: z.string().refine(isTimeZone, "Unknown time zone").describe("IANA name"),
-    tradePack: z.enum(tradePackKeys),
+    tradePack: z.enum(tradePackKeys).describe("The first one stays (B537), unless it was other"),
     defaultTechPercent: z.int().min(0).max(100).default(DEFAULT_TECH_PERCENT),
   }),
   response: {
@@ -139,9 +139,24 @@ export const businessDetailsSchema = z.object({
     .nullable()
     .describe("The Google review link's place (B295); null: not set, no review email"),
   settleUp: settleUpDaySchema.describe("The settle-up weekday and its next date (B195)"),
+  trade: z
+    .enum(tradePackKeys)
+    .optional()
+    .describe("The trade picked in setup (B537); left out: not known"),
+  worksAlone: z
+    .boolean()
+    .optional()
+    .describe("The owner's answer in setup: alone, or with techs (B537); left out: not answered"),
 });
 
 export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
+
+/** A later trade reads as not known, so an older app keeps the rest of the answer (B537). */
+const businessDetailsReads = z.object({
+  business: businessDetailsSchema.extend({
+    trade: businessDetailsSchema.shape.trade.catch(undefined),
+  }),
+});
 
 const businessParams = z.object({ businessId: z.uuid() });
 
@@ -157,11 +172,15 @@ export const getBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "The business's name, phone, address and time zone, as customer messages and receipts show them",
+    "The business's name, phone, address and time zone, as customer messages and receipts show them, and its setup answers",
   access: "business.manage",
   revalidate: "no-store",
   params: businessParams,
-  response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({ business: businessDetailsSchema }),
+    reads: businessDetailsReads,
+  },
   errors: [businessNotFound],
 });
 
@@ -194,7 +213,7 @@ export const updateBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "Change the business's name, phone, address, time zone, Google place or settle-up day. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
+    "Change the business's name, phone, address, time zone, Google place, settle-up day or whether the owner works alone. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
   access: "business.manage",
   params: businessParams,
   body: z
@@ -210,11 +229,21 @@ export const updateBusinessDetails = defineRoute({
       settleUpWeekday: settleUpWeekdaySchema
         .optional()
         .describe("B195; moves the next settle-up date only, past settle-ups stay"),
+      worksAlone: z
+        .boolean()
+        .optional()
+        .describe(
+          "B537; what the owner says in setup. The tech share and invites stay as they are",
+        ),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {
       message: "Send at least one field",
     }),
-  response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({ business: businessDetailsSchema }),
+    reads: businessDetailsReads,
+  },
   errors: [
     {
       status: 400,

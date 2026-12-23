@@ -40,8 +40,8 @@ export {
 } from "./correction";
 // Calendar assign (B147): the Tech busy check.
 export { Dialog } from "./Dialog";
-// My account downloads a file too (B324): moved down from insights.
-export { downloadFile } from "./download";
+// My account downloads a file too (B324): moved down from insights. Signed links: from notifications (B336).
+export { downloadFile, downloadLink } from "./download";
 export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
@@ -109,12 +109,17 @@ export { priceRangeText } from "./money-text";
 export { myBusinessesQuery } from "./my-businesses";
 export { myLoginQuery } from "./my-login";
 // New owner home (B286): a page opens the shell's New job drawer.
-export { type NewJobCustomer, NewJobOpener, useOpenNewJob } from "./new-job-opener";
+export {
+  type NewJobCustomer,
+  NewJobOpener,
+  type NewJobSlot,
+  useOpenNewJob,
+} from "./new-job-opener";
 // The job panel (B374): what still opens over it.
 export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
-export { PagingFooter } from "./PagingFooter";
+export { PageSearch } from "./PageSearch";
 // Job drawer tech share (B260): the stepper moved down from team.
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
@@ -124,10 +129,11 @@ export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { ReceiptPreview } from "./ReceiptPreview";
-export { SearchBox } from "./SearchBox";
 export { ShareChoices } from "./ShareChoices";
 // Settings and setup (B472): the default tech share's field and its example job.
 export { ShareField, ShareStep } from "./ShareInput";
+// The estimate and the invoice page (B336): moved down from estimates.
+export { SideCard } from "./SideCard";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
@@ -138,13 +144,12 @@ export {
   drawerCardTitle,
   muted,
   oneLine,
-  tableCard,
   text,
 } from "./styles";
-export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { EXAMPLE_WORDS, exampleShares, shareOf } from "./tech-share";
+export { useActionKeys } from "./use-action-keys";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { type InviteView, useInvite } from "./use-invite";
 export { msToNextMinute, useNow } from "./use-now";

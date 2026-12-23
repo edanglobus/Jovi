@@ -21,6 +21,7 @@ import {
   usualPrice,
   withAddress,
   withJobType,
+  withSlot,
 } from "./form";
 import { whoOf, whoOptions } from "./who";
 
@@ -229,6 +230,35 @@ describe("Who gets it (B79)", () => {
     expect(whoOf(filled({ who: "free" }), { canAssign: false })).toBe("none");
     expect(whoOf(filled({ who: "free" }), { canAssign: true })).toBe("free");
   });
+});
+
+describe("New job from a calendar slot (B536)", () => {
+  const ME = "0193b6a0-7c00-7000-8000-0000000000a9";
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
+  const scheduledAt = "2026-12-20T00:00:00.000Z";
+  const at = { when: "scheduled", scheduledAt };
+
+  it.each([
+    ["a tech's slot", MIKE, true, "none", { who: "one", techId: MIKE }],
+    ["the caller's own", ME, true, "free", { who: "me", techId: null }],
+    ["the caller's own without `job.accept`", ME, false, "one", { who: "free", techId: null }],
+    ["no tech, One tech kept", null, true, "one", { who: "free", techId: null }],
+    ["no tech, Me kept", null, true, "me", { who: "free", techId: null }],
+    ["no tech, Decide later kept", null, true, "none", { who: "none", techId: null }],
+  ] as const)(
+    "Given %s, when the slot is put in, then only When and Who gets it change",
+    (_, techId, canAccept, who, picked) => {
+      const draft = filled({ who, techId: who === "one" ? MIKE : null });
+
+      const next = withSlot(
+        draft,
+        { businessId: A, scheduledAt, techId },
+        { userId: ME, canAccept },
+      );
+
+      expect(next).toEqual({ ...draft, ...at, ...picked });
+    },
+  );
 });
 
 // Spec: agent-os/specs/2026-12-19-0605-web-job-length (B272). Design jobs-new-job-drawer

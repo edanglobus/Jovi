@@ -676,7 +676,8 @@ select is(
         'analytics.confirm_get_started_setup(uuid)',
         'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
-        'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
+        'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
+        'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.own_month(uuid,text)',
@@ -706,6 +707,7 @@ select is(
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.send_offers(uuid,uuid,uuid[],text)',
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
+        'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
         'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455
@@ -731,7 +733,7 @@ select is(
         'identity.cancel_invite(uuid,uuid)',
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.check_business_manage(uuid)',
-        'identity.create_business(uuid,text,text,smallint)',
+        'identity.create_business(uuid,text,text,smallint,text)',
         'identity.create_invite(uuid,text,text,smallint,bytea)',
         'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
@@ -770,7 +772,7 @@ select is(
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.team_members(uuid)',
-        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',
@@ -789,7 +791,7 @@ select is(
         'jobs.correction_peek(uuid,uuid)',
         'jobs.create_estimate(uuid,uuid,jsonb)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
-        'jobs.decide_estimate(uuid,uuid,text)',
+        'jobs.decide_estimate(uuid,uuid,text,text)', -- B533
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
@@ -824,7 +826,7 @@ select is(
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
-        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid)', -- B333
+        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.keep_push_tickets(uuid,jsonb)',

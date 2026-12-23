@@ -142,7 +142,7 @@ export {
   type TextDirection,
   textDirection,
 } from "./constants/locales";
-export { MASCOT_PEEK, MASCOT_POSES, type MascotPose } from "./constants/mascot";
+export { MASCOT_PEEK, MASCOT_POSES, MASCOT_WITH_APP, type MascotPose } from "./constants/mascot";
 export { MASCOT_NAME, PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
@@ -183,6 +183,7 @@ export {
   getSettleUp,
   getStartedSchema,
   getStartedStepKeys,
+  getStartedTechStepKeys,
   getTechPay,
   HISTORY_MAX_MONTHS,
   type Highlight,
@@ -293,6 +294,7 @@ export {
   getOffer,
   handBackJob,
   listMyOffers,
+  listTechsFreeAt,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,
@@ -311,7 +313,9 @@ export {
   sendOffers,
   setAvailability,
   skippedTechSchema,
+  type TechFreeAt,
   takeBackJob,
+  techFreeAtSchema,
 } from "./contract/dispatch";
 export {
   createEstimate,

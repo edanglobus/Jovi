@@ -3,7 +3,7 @@
 // design/web/01-dashboard-owner-and-dispatcher/ (loading, error, offline frames).
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { allOf, buttonNamed, expand, fire, html } from "../../../test/react-tree";
+import { buttonNamed, expand, fire, html } from "../../../test/react-tree";
 import {
   Banner,
   type BannerType,
@@ -13,27 +13,8 @@ import {
   LoadingState,
   OfflineBanner,
   PageHeader,
-  Table,
-  TableRow,
 } from ".";
 import { drawerKeyDown, tabTarget } from "./drawer";
-
-const columns = [
-  { key: "customer", header: "Customer", cell: (row: Row) => row.customer },
-  { key: "status", header: "Status", cell: (row: Row) => row.status },
-];
-type Row = { id: string; customer: string; status: string };
-const rows: Row[] = [
-  { id: "job-1", customer: "Dana Cole", status: "Open" },
-  { id: "job-2", customer: "Sam Reyes", status: "Done" },
-  { id: "job-3", customer: "Lee Park", status: "Open" },
-];
-
-/** The opening tag of each <tr> in the body, in order. */
-const bodyRows = (page: string) =>
-  [...page.matchAll(/<tr\b[^>]*>(?:<th\b)?/g)]
-    .map((match) => match[0])
-    .filter((tag) => !/<th/.test(tag));
 
 describe("PageHeader", () => {
   it("Given a PageHeader with title, subtitle and an action, when it renders, then the title is the page's heading and the action sits at the inline end", () => {
@@ -51,72 +32,6 @@ describe("PageHeader", () => {
     // B344: the door's PageHeader puts the actions at the end with a class, not an inline style.
     expect(page).toMatch(/\bjustify-between\b|\bms-auto\b/);
     expect(page).not.toMatch(/\b(left|right)\b/);
-  });
-});
-
-describe("Table", () => {
-  it("Given a Table with columns and rows, when it renders, then it shows a header row and one row per item", () => {
-    const page = renderToString(<Table columns={columns} rows={rows} onSelect={() => undefined} />);
-
-    expect(page.match(/<th\b/g)).toHaveLength(2);
-    expect(page).toContain("Customer");
-    expect(page).toContain("Status");
-    expect(page.match(/<tr\b/g)).toHaveLength(rows.length + 1);
-    expect(page).toContain("Dana Cole");
-    expect(page).toContain("Lee Park");
-  });
-
-  it("Given a table row, when it is clicked or Enter is pressed on it, then onSelect gets that row's id", () => {
-    const onSelect = vi.fn();
-    const tree = expand(<Table columns={columns} rows={rows} onSelect={onSelect} />);
-    const rowsInTree = allOf(tree).filter(
-      (element) => element.type === "tr" && typeof element.props.onClick === "function",
-    );
-
-    fire(rowsInTree[1], "onClick");
-    fire(rowsInTree[2], "onKeyDown", { key: "Enter", preventDefault: () => undefined });
-    fire(rowsInTree[0], "onKeyDown", { key: "a", preventDefault: () => undefined });
-
-    expect(rowsInTree).toHaveLength(rows.length);
-    expect(onSelect.mock.calls).toEqual([["job-2"], ["job-3"]]);
-    expect(rowsInTree.every((row) => row.props.tabIndex === 0)).toBe(true);
-  });
-
-  it("Given a selected row id, when the table renders, then that row is tinted and aria-selected is true, the others false", () => {
-    const page = renderToString(
-      <Table columns={columns} rows={rows} selectedId="job-2" onSelect={() => undefined} />,
-    );
-    const [first, selected, third] = bodyRows(page);
-
-    expect(selected).toContain('aria-selected="true"');
-    expect(selected).toContain("var(--color-accent-soft)");
-    expect(first).toContain('aria-selected="false"');
-    expect(third).toContain('aria-selected="false"');
-    expect(first).not.toContain("var(--color-accent-soft)");
-  });
-
-  it("Given a Table without onSelect, when it renders, then its rows are read-only (no click, not focusable)", () => {
-    const tree = expand(<Table columns={columns} rows={rows} />);
-    const bodyTr = allOf(tree)
-      .filter((element) => element.type === "tr")
-      .slice(1);
-
-    expect(bodyTr).toHaveLength(rows.length);
-    expect(bodyTr.every((row) => row.props.onClick === undefined)).toBe(true);
-    expect(bodyTr.every((row) => row.props.tabIndex === undefined)).toBe(true);
-  });
-
-  it("Given a read-only TableRow with no selected prop, when it renders, then it shows its cells unselected", () => {
-    const html = renderToString(
-      <table>
-        <tbody>
-          <TableRow row={rows[0] as Row} columns={columns} />
-        </tbody>
-      </table>,
-    );
-
-    expect(html).not.toContain("aria-selected");
-    expect(html).toContain("<td");
   });
 });
 

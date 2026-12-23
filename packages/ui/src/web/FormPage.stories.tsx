@@ -1,6 +1,6 @@
 // Web FormPage: a form and a panel beside it (design v4 login 362:4799).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { mark } from "../../testing/story-pictures";
+import { figure, mark } from "../../testing/story-pictures";
 import { Button } from "./Button";
 import { FormPage } from "./FormPage";
 import { Input } from "./Input";
@@ -34,3 +34,20 @@ export const Page: StoryObj = {
 };
 
 export const SmallScreen: StoryObj = { ...Page, tags: ["small-screen"] };
+
+export const SmallScreenWithPicture: StoryObj = {
+  render: () => (
+    <FormPage
+      logo={<Logo label="Servlex" mark={mark.uri} />}
+      title="Welcome back"
+      subtitle="Log in to see where the day stands."
+      smallPicture={<img src={figure.uri} alt="" width={200} height={160} />}
+    >
+      <form>
+        <Input label="Email or username" size="lg" />
+        <Button size="xl">Log in</Button>
+      </form>
+    </FormPage>
+  ),
+  tags: ["small-screen"],
+};

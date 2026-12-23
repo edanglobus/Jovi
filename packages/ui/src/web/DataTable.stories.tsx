@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { DataTable } from "./DataTable";
 import { DataTableText, type DataTableTextProps } from "./DataTableText";
 import type { DataTableColumn, DataTableGroup, DataTableTotals } from "./data-table-types";
+import { EmptyRow } from "./EmptyRow";
 import { EmptyState } from "./EmptyState";
 import { Menu } from "./Menu";
 
@@ -240,6 +241,41 @@ export const Jobs: StoryObj = {
   ),
 };
 
+/** A list that only starts: `next` is the row after the ones that are there (Team with the owner). */
+export const Next: StoryObj = {
+  render: () => (
+    <div className="bg-bg-page p-6 font-sans">
+      <DataTable
+        label="All people"
+        columns={[
+          {
+            id: "name",
+            header: "Name",
+            outline: "person",
+            cell: (row: { name: string }) => row.name,
+          },
+          { id: "status", header: "Status", outline: "line", width: 160, cell: () => "Active" },
+        ]}
+        rows={OWNER}
+        rowId={(row) => row.name}
+        outline
+        next={
+          <EmptyRow
+            icon="user"
+            title="Your first tech goes here"
+            body="Send a link by text, WhatsApp or email."
+          >
+            <Button variant="secondary" size="sm" icon="plus">
+              Invite a tech
+            </Button>
+          </EmptyRow>
+        }
+      />
+    </div>
+  ),
+};
+const OWNER = [{ name: "Avi Cohen" }];
+
 export const Empty: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
@@ -249,16 +285,30 @@ export const Empty: StoryObj = {
         rows={[]}
         rowId={(job) => job.id}
         {...labels}
+        outline
         empty={
-          <EmptyState
-            icon="briefcase"
-            title="No jobs yet"
-            body="When a customer calls, add the job and send it to a tech. You can also bring in old jobs from Excel."
+          <EmptyRow
+            title="Your first job goes here"
+            body="When a customer calls, add the job and send it to a tech."
           >
-            <Button variant="secondary" icon="plus">
+            <Button variant="secondary" size="sm" icon="plus">
               New job
             </Button>
-            <Button variant="tertiary">How jobs work</Button>
+          </EmptyRow>
+        }
+      />
+      <DataTable
+        label="Jobs that match"
+        columns={COLUMNS}
+        rows={[]}
+        rowId={(job) => job.id}
+        {...labels}
+        empty={
+          <EmptyState
+            title="No jobs match these filters"
+            body="Try another search or clear your filters to see more jobs."
+          >
+            <Button variant="secondary">Clear filters</Button>
           </EmptyState>
         }
       />

@@ -114,9 +114,10 @@ const buttonIn = (scope: Element | null, name: string) =>
 function expectCalmToday(text = pageText(), why?: string) {
   expect(text, why).toContain("Nothing needs you right now");
   expect(text, why).toContain("No jobs today");
-  expect(text, why).not.toContain("No jobs yet");
+  expect(text, why).not.toContain("Your first job goes here");
 }
-const createFirstJob = () => buttonIn(host.querySelector("main"), "Create your first job");
+/** In the schedule; the page's title line has its own New job. */
+const createFirstJob = () => buttonIn(card() ?? null, "New job");
 const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const asked = (route: string) => api.calls.filter((one) => one.route === route);
 
@@ -126,9 +127,11 @@ async function press(target: HTMLElement | undefined | null) {
   await settle();
 }
 
-/** The card's `<section>`: the one holding "No jobs yet". */
+/** The schedule's `<section>`, with the way to the first job. */
 const card = () =>
-  [...host.querySelectorAll("main section")].find((one) => clean(one).includes("No jobs yet"));
+  [...host.querySelectorAll("main section")].find((one) =>
+    clean(one).includes("Your first job goes here"),
+  );
 
 // The New job form is a file of its own; the shell has it by the time a person presses.
 beforeAll(loadNewJob);
@@ -154,22 +157,21 @@ afterEach(() => {
 });
 
 describe("New owner home", () => {
-  it('Given an owner with `job.create` whose board is empty, no tech owes and `POST /v1/jobs/search` (only the business id, `limit` 1) answers no jobs, when `/` shows, then "No jobs yet", "Create your first job. Your jobs, money and team show up here once work starts." and one button "Create your first job" show, and "No jobs today" does not', async () => {
+  // Changed by 2026-12-23-2100-empty-states (B559): the empty home keeps Today's frame.
+  it('Given an owner with `job.create` whose board is empty, no tech owes and `POST /v1/jobs/search` (only the business id, `limit` 1) answers no jobs, when `/` shows, then all of Today shows, and the schedule says "Your first job goes here" with one button "New job"', async () => {
     await show();
 
     const text = pageText();
-    const buttons = [...(host.querySelector("main")?.querySelectorAll("button") ?? [])].filter(
-      (one) => clean(one) === "Create your first job",
-    );
-    expect(text).toContain("No jobs yet");
-    expect(text).toContain(
-      "Create your first job. Your jobs, money and team show up here once work starts.",
-    );
-    expect(buttons).toHaveLength(1);
+    for (const part of ["Jobs today", "Booked", "Collected", "Needs you", "Your techs"]) {
+      expect(text).toContain(part);
+    }
+    expect(clean(card())).toContain("Today's schedule");
+    expect(clean(card())).toContain("When a customer calls, add the job and send it to a tech.");
+    expect(card()?.querySelectorAll("button")).toHaveLength(1);
     expect(text).not.toContain("No jobs today");
   });
 
-  it('Given the new owner home, when "Create your first job" is pressed, then the New job drawer opens, the same one the sidebar\'s "New job" opens', async () => {
+  it('Given the new owner home, when "New job" in the schedule is pressed, then the New job drawer opens, the same one the sidebar\'s "New job" opens', async () => {
     await show();
     await press(createFirstJob());
     const fromCard = clean(drawer()?.querySelector("h2"));
@@ -200,7 +202,7 @@ describe("New owner home", () => {
     expect(createFirstJob()).toBeUndefined();
   });
 
-  it('Given the board is empty and the jobs search answers one job (another day or closed), when `/` shows, then Today shows with its calm lines and no "Create your first job" button', async () => {
+  it('Given the board is empty and the jobs search answers one job (another day or closed), when `/` shows, then Today shows with its calm lines and no "New job" button', async () => {
     world.search = () => ok({ items: [someJob], nextCursor: null, totals: [] });
 
     await show();
@@ -264,17 +266,17 @@ describe("New owner home", () => {
     await show();
 
     expect(pageText()).toContain("Techs owe you");
-    expect(pageText()).not.toContain("No jobs yet");
+    expect(pageText()).not.toContain("Your first job goes here");
     expect(createFirstJob()).toBeUndefined();
   });
 });
 
 describe("New owner home text and styles", () => {
-  it("Given the new owner home, then every word comes from `t()` and every color from a `tokens.css` variable, and the card has no icon tile", async () => {
+  it("Given the new owner home, then every word comes from `t()` and every color from a `tokens.css` variable", async () => {
     const words = [
-      "No jobs yet",
-      "Create your first job. Your jobs, money and team show up here once work starts.",
-      "Create your first job",
+      "Your first job goes here",
+      "When a customer calls, add the job and send it to a tech.",
+      "Open the calendar and press a free time to add a job.",
     ];
     const here = join(process.cwd(), "src/features/dashboard");
     const sources = readdirSync(here, { recursive: true, encoding: "utf8" })
@@ -297,19 +299,18 @@ describe("New owner home text and styles", () => {
       ).toBe(false);
     }
     expect(styles).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
-    expect(section?.querySelector("svg")).toBeNull();
   });
 });
 
 describe("New owner home permissions", () => {
-  it('Given an owner whose dashboard business lacks `job.create`, when the board is empty and no job exists, then Today shows with its calm lines and no "Create your first job" button', async () => {
+  it('Given an owner whose dashboard business lacks `job.create`, when the board is empty and no job exists, then Today shows with its calm lines and no "New job" button', async () => {
     await show({ [A]: ["job.view_all", "balance.view_all"] });
 
     expectCalmToday();
     expect(createFirstJob()).toBeUndefined();
   });
 
-  it("Given two businesses where the drawer's business (first with `job.create`) is not the dashboard's, when the board is empty and no job exists, then no \"Create your first job\" button shows", async () => {
+  it("Given two businesses where the drawer's business (first with `job.create`) is not the dashboard's, when the board is empty and no job exists, then no \"New job\" button shows", async () => {
     await show({ [EARLIER]: ["job.create"], [A]: OWNER });
 
     expectCalmToday();

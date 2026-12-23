@@ -2,7 +2,7 @@
 // and 3 act on: the `businessId` search kept only as a uuid, then picked from the token.
 import type { BusinessActions } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { setupBusiness, setupSearch } from "./setup-steps";
+import { setupBusiness, setupReadySearch, setupSearch } from "./setup-steps";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -102,6 +102,15 @@ describe("setupSearch uuid (B292)", () => {
 
     expect(kept).toEqual({ businessId: upper.toLowerCase() });
     expect(bad).toEqual([{}, {}]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+describe("setupReadySearch (B537)", () => {
+  it("Given an old link to Ready with `alone=true`, when the search is read, then only the business is kept", () => {
+    const read = setupReadySearch({ businessId: A, alone: true });
+
+    expect(read).toEqual({ businessId: A });
   });
 });
 

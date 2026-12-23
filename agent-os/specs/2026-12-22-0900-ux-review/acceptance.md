@@ -71,10 +71,13 @@ same words.
 
 ## Close the job on one page (B353)
 
-- [ ] Given cash, check, Zelle or Venmo, then "Who has the money" starts on the tech; card starts
+- [x] Given cash, check, Zelle or Venmo, then "Who has the money" starts on the tech; card starts
       on the business; both can be changed
-- [ ] Given amount, parts and who has the money, then You keep and You give come from the API
-- [ ] Given a failed close, then everything typed is still there
+- [x] Given amount, parts and who has the money, then You keep and You give come from the API
+- [x] Given a failed close, then everything typed is still there
+- [x] Given a part typed but not added, when Close job is pressed, then the page asks to add or clear it first
+- [x] Given the sheet, then a drag never closes it (what was typed would go); Cancel does. Android can't lock a
+      sheet, so there it is a full page
 
 ## Short New job form (B379, B380)
 

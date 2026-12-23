@@ -44,7 +44,9 @@
   42501 with one) read a sent version through the door `jobs.estimate_for_customer`, the one place that says if
   it can still be decided or shown. The email goes to the saved address, also when a tech who added the job
   typed another. `jobs.estimate_inbox` (`jovi_api`, rights of the send) is its hash for the limits (B517), same
-  care as `documents.invoice_inbox`. The API sets `jobs.emails_estimates = on` in the transaction of a send and a
+  care as `documents.invoice_inbox`. B533: the link carries that hash (`inbox`); `estimate_page` answers `closed`
+  and `jobs.decide_estimate` `email_changed` once the saved email is another one, by the one rule
+  `messaging.still_sent_to` (granted to no one; null, a link from before, is true). The API sets `jobs.emails_estimates = on` in the transaction of a send and a
   decision; without it (an older API) no notices are written and `no_business_address` is not answered
 - A failed invoice email (B451): `documents.settle_invoice_email` (`jovi_api`, no caller, queue) sets or
   clears `email_failed_at`; only the newest email (`last_email_id`) counts. The mark alone does
@@ -56,6 +58,8 @@
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`. The 3-argument one calls it with null: drop it once no
   older version runs
+- `dispatch.techs_free_at(business, starts, minutes)` (B499, `jovi_api`, live `job.assign`): who is free before
+  a job exists. It gives `jobs.tech_busy_job_ids_at` the all-zero UUID: a null job makes everyone look free
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
@@ -202,6 +206,10 @@
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
   jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
+- Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
+  `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
+  known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps
+  about techs while `works_alone` and no tech was ever invited; older apps need all 5 from the old one
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
   (`replaced_by` walked), so a renamed type is one row under its current name. Month by area (B242):

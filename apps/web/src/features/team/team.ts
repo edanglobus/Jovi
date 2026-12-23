@@ -1,18 +1,18 @@
 // The owner web's Team page (B103, B479): which business, the rows of the team and of the waiting
-// invites, the header words and the page state (the invite form is in features/ui). The API decides
+// invites, what each owes, the search and the page state (the invite form is in features/ui). The API decides
 // who is on the team and what an invite makes; this only asks and shows.
 // Spec: agent-os/specs/2026-12-15-2150-web-team-settings
-import type { BusinessActions, PendingInvite, TeamMember } from "@jovi/shared";
-import { t } from "../../i18n";
 import {
-  isExpired,
-  isRefused,
-  type PageState,
-  type PillTone,
-  pageState,
-  phoneText,
-  viewAllBusiness,
-} from "../ui";
+  type BusinessActions,
+  type Cents,
+  formatMoney,
+  type PastMember,
+  type PendingInvite,
+  type TeamMember,
+} from "@jovi/shared";
+import type { DataTableTextProps } from "@jovi/ui/web";
+import { t } from "../../i18n";
+import { isExpired, isRefused, type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 
 /** The business the page shows: the first by id with team.manage. Display only, the API decides. */
 export const teamBusiness = (businesses: BusinessActions): string | null =>
@@ -21,18 +21,23 @@ export const teamBusiness = (businesses: BusinessActions): string | null =>
 export type TeamRow = {
   key: string;
   name: string;
-  phone: string;
-  role: string;
-  takesJobs: string;
+  /** The line under the name: the phone, for those who manage after their role. null: none. */
+  under: string | null;
   share: string;
-  /** The pill's words. */
   status: string;
-  tone: PillTone;
+  active: boolean;
   /** A tech's row opens the member drawer; those who manage have no action. */
   opens: boolean;
 };
 
 const percentText = (percent: number): string => t("team.share", { percent });
+
+function underName(member: TeamMember, phone: string): string | null {
+  // A nameless member shows by phone once, in the name's place.
+  const shown = member.name === null ? "" : phone;
+  if (!member.manages) return shown || null;
+  return shown ? t("team.rolePhone", { role: member.roleName, phone: shown }) : member.roleName;
+}
 
 function memberRow(member: TeamMember): TeamRow {
   const phone = phoneText(member.phone);
@@ -40,16 +45,14 @@ function memberRow(member: TeamMember): TeamRow {
     key: member.userId,
     // A person who never gave a name shows by phone.
     name: member.name ?? phone,
-    phone,
-    role: member.roleName,
-    takesJobs: member.takesJobs ? t("team.yes") : t("team.no"),
+    under: underName(member, phone),
     share: member.manages
       ? t("team.noShare")
       : member.techPercent === null
         ? t("team.shareDefault", { percent: member.percentInUse })
         : percentText(member.techPercent),
     status: member.active ? t("team.status.active") : t("team.status.disabled"),
-    tone: member.active ? "accent" : "muted",
+    active: member.active,
     opens: !member.manages,
   };
 }
@@ -94,12 +97,55 @@ export const waitingRows = (invites: PendingInvite[], now: Date): WaitingRow[] =
     };
   });
 
-/** "4 people · 2 invites pending", or "4 people" with no invite. */
-export function teamHeader(members: TeamMember[], invites: PendingInvite[]): string {
-  const people = t("team.people", { count: members.length });
-  return invites.length === 0
-    ? people
-    : t("team.header", { people, invites: t("team.invites", { count: invites.length }) });
+/** Every tech's balance, asked on its own. null: not theirs to see, so nothing was asked. */
+export type BalancesView =
+  | { state: "loading" }
+  | { state: "failed"; onRetry: () => void }
+  | { state: "ready"; byTech: ReadonlyMap<string, number> }
+  | null;
+
+/** A member's balance: below 0 they owe the business. A tech the API leaves out has no entries. */
+export const balanceOf = (byTech: ReadonlyMap<string, number>, userId: string): number =>
+  byTech.get(userId) ?? 0;
+
+/** The Owes you cell: "$412.45", or "$50.00" over "You owe". null while it loads. */
+export function owesText(
+  balances: NonNullable<BalancesView>,
+  row: Pick<TeamRow, "key" | "opens">,
+): DataTableTextProps | null {
+  if (balances.state === "loading") return null;
+  if (balances.state === "failed" || (!row.opens && !balances.byTech.has(row.key))) {
+    return { top: t("team.noShare") };
+  }
+  const cents = balanceOf(balances.byTech, row.key);
+  const top = formatMoney(Math.abs(cents) as Cents);
+  return cents > 0 ? { top, bottom: t("team.youOwe") } : { top };
+}
+
+type Lists = { members: TeamMember[]; invites: PendingInvite[]; past: PastMember[] };
+
+/** The lists with only who matches the text: part of a name, an email or a phone's digits. */
+export function searchTeam(text: string, { members, invites, past }: Lists): Lists {
+  const wanted = text.trim().toLowerCase();
+  if (wanted === "") return { members, invites, past };
+  // "(512) 555-01" too, but not the 2 of "Dani 2".
+  const digits = /^[\d\s()+.-]+$/.test(wanted) ? wanted.replace(/\D/g, "") : "";
+  const has = (phone: string | null, ...words: (string | null)[]) =>
+    words.some((one) => one?.toLowerCase().includes(wanted)) ||
+    (digits !== "" && phone !== null && phone.includes(digits));
+  return {
+    members: members.filter((one) => has(one.phone, one.name, one.loginEmail)),
+    invites: invites.filter((one) => has(one.phone, one.name, one.email)),
+    past: past.filter((one) => has(one.phone, one.name)),
+  };
+}
+
+/** "3 techs", or "1 of 3 techs" while searching. Those who manage don't count. */
+export function techCount(all: TeamMember[], shown: TeamMember[], search: string): string {
+  const [count, found] = [all, shown].map((list) => list.filter((one) => !one.manages).length);
+  return search.trim() === ""
+    ? t("team.techs", { count: count ?? 0 })
+    : t("team.techsFound", { count: count ?? 0, shown: found ?? 0 });
 }
 
 /** No tech yet and no invite out: the page asks the owner to add their first tech. */

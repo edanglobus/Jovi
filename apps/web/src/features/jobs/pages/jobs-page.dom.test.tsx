@@ -620,15 +620,19 @@ describe("jobs page states", () => {
     expect(searchBox()?.value).toBe("");
   });
 
-  it('Given no filter or search is on and the business has no job, when the page shows, then "Quiet. Too quiet." shows with the mascot, and there is nothing to search or filter (B545)', async () => {
+  it('Given no filter or search is on and the business has no job, when the page shows, then the table keeps its heads, its first row is "Your first job goes here", the mascot is there once, and there is nothing to search or filter (B545, B559)', async () => {
     api.search = () => ({ ok: true, value: tablePage([], { allJobs: 0 }) });
 
     await open();
 
+    const heads = [...document.querySelectorAll("th")].map((th) => th.textContent);
+    expect(heads.slice(0, 5)).toEqual(["Customer and job", "When", "Tech", "Status", "Amount"]);
+    expect(shown()).toContain("Your first job goes here");
+    expect(shown()).toContain("When a customer calls, add the job and send it to a tech.");
     expect(shown()).toContain("Quiet. Too quiet.");
-    expect(shown()).toContain("When a customer calls, add the job here and send it to a tech.");
-    expect(document.querySelector('img[src*="mascot-asleep"]')?.getAttribute("alt")).toBe("");
-    expect(shown()).not.toContain("No jobs match these filters");
+    const pictures = document.querySelectorAll('img[src*="mascot-asleep"]');
+    expect([...pictures].map((one) => one.getAttribute("alt"))).toEqual([""]);
+    expect(shown()).not.toMatch(/No jobs match these filters|Showing 0|\$0/);
     expect(searchBox()).toBeFalsy();
     expect(button("Clear filters")).toBeUndefined();
   });

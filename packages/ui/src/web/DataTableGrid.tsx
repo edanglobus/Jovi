@@ -1,7 +1,8 @@
 // The <table> of the web DataTable (design/v4/jobs-table.png): labels, group bands, rows.
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
-import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
+import { type DataTableEmptyProps, EmptyPicture, EmptyTableBody } from "./DataTableEmpty";
+import { ActionButton, BandText, OPENS, OpenButton, opening, openOnClick } from "./DataTableParts";
 import type {
   DataTableColumn,
   DataTableRowAction,
@@ -26,6 +27,8 @@ export type DataTableGridProps<Row extends object> = {
   onPickAll: (on: boolean) => void;
   rowOpen?: DataTableRowOpen<Row> | undefined;
   rowAction?: DataTableRowAction<Row> | undefined;
+  /** Its row and outlines go after the rows, or in their place when `sections` has none. */
+  empty?: DataTableEmptyProps | undefined;
 };
 
 /** Cells sit 16 px apart and 20 px from the card's edge. */
@@ -55,6 +58,7 @@ export function DataTableGrid<Row extends object>({
   onPickAll,
   rowOpen,
   rowAction,
+  empty,
 }: DataTableGridProps<Row>) {
   const isBeside = isOpenBeside(rowOpen);
   const columnCount = columns.length + (selection ? 1 : 0) + (rowAction ? 1 : 0);
@@ -115,7 +119,18 @@ export function DataTableGrid<Row extends object>({
             ))}
           </tbody>
         ))}
+        {empty ? (
+          <EmptyTableBody
+            empty={empty.empty}
+            outline={empty.outline}
+            outlines={empty.outlines}
+            columns={columns}
+            columnCount={columnCount}
+            cell={(column) => cn(CELL, fits(isBeside, column))}
+          />
+        ) : null}
       </table>
+      {empty?.picture ? <EmptyPicture {...empty.picture} onOutline={empty.outline} /> : null}
     </div>
   );
 }
@@ -132,17 +147,18 @@ function GridRow<Row extends object>({
   const isBeside = isOpenBeside(rowOpen);
   const isOpen = rowOpen?.openId === id;
   const action = rowAction?.forRow(row);
-  const openButton = rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null;
+  const opens = opening(rowOpen, row);
+  const openButton = opens ? <OpenButton rowOpen={opens} row={row} isOpen={isOpen} /> : null;
   return (
     // The row's open button is the keyboard way in.
     <tr
       aria-selected={selection ? picked : undefined}
-      onClick={openOnClick(rowOpen, row)}
+      onClick={openOnClick(opens, row)}
       className={cn(
         "h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
         "text-body-small text-text-primary",
         picked || isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
-        rowOpen && `relative ${OPENS}`,
+        opens && `relative ${OPENS}`,
       )}
     >
       {selection ? (

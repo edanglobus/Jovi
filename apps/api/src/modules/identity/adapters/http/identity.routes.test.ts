@@ -31,9 +31,13 @@ function setup(outcome: Outcome = "created") {
   const db = createFakeDb((text, params) => {
     if (text.includes("create_business")) {
       if (outcome !== "created") return [{ answer: { outcome } }];
-      if (saved) return [{ answer: { outcome: "existing", business: saved } }];
-      const [id, name, time_zone, default_tech_percent] = params;
-      saved = { id, name, time_zone, default_tech_percent };
+      const [id, name, time_zone, default_tech_percent, trade] = params;
+      if (saved) {
+        // B537: the first trade stays, unless it was other.
+        if (saved.trade === "other") saved.trade = trade;
+        return [{ answer: { outcome: "existing", business: saved } }];
+      }
+      saved = { id, name, time_zone, default_tech_percent, trade };
       return [{ answer: { outcome: "created", business: saved } }];
     }
     if (types.length === 0) types = JSON.parse(String(params[2])) as Record<string, unknown>[];
@@ -210,6 +214,20 @@ describe("POST /v1/businesses with each trade (B471)", () => {
 
     expect([first.status, again.status]).toEqual([201, 201]);
     expect(await again.json()).toEqual(await first.json());
+  });
+
+  // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+  it("Given a business created with one trade, when the request is sent again with another, then the saved trade's pack is asked for, never the other", async () => {
+    const { post, db } = setup();
+    await post({ ...body, tradePack: "plumbing" });
+
+    const again = await post({ ...body, tradePack: "electrical" });
+
+    const packs = db.calls
+      .filter((call) => call.text.includes("load_trade_pack"))
+      .map((call) => call.params[1]);
+    expect(again.status).toBe(201);
+    expect(packs).toEqual(["plumbing", "plumbing"]);
   });
 
   it("Given a trade that is not in the list, when a business is created, then the answer is 400 validation_failed and nothing is saved", async () => {

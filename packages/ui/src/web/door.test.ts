@@ -84,10 +84,10 @@ describe("@jovi/ui/web door", () => {
   });
 
   // Spec: agent-os/specs/2026-12-22-2330-log-in-v4.
-  it("Given @jovi/ui/web, then it exports FormPage, PhonePreview, PasswordInput, CodeInput, TextLink and FormNote, and each has a Web/<Name> story file next to it", () => {
+  it("Given @jovi/ui/web, then it exports FormPage, ScenePanel, PasswordInput, CodeInput, TextLink and FormNote, and each has a Web/<Name> story file next to it", () => {
     for (const name of [
       "FormPage",
-      "PhonePreview",
+      "ScenePanel",
       "PasswordInput",
       "CodeInput",
       "TextLink",

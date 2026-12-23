@@ -61,6 +61,11 @@ beforeEach(() => {
 });
 afterEach(tearDown);
 
+/** The shared `Dialog` (440 px) is on the panel's layer: the later one in the page is on top. */
+const isOverPanel = (check: Element | null) =>
+  check?.classList.contains("max-w-[440px]") === true &&
+  dialog()?.compareDocumentPosition(check) === Node.DOCUMENT_POSITION_FOLLOWING;
+
 async function openDani() {
   await openPage("/team");
   await pressRow("Dani Reyes");
@@ -318,12 +323,11 @@ describe("tech share and access", () => {
 
     await press(inDialog("Turn off"));
     const asked = words(confirm());
-    const layer = confirm()?.closest<HTMLElement>('[style*="z-index"]')?.style.zIndex;
+    const isOver = isOverPanel(confirm());
     await pressEscape(confirm());
 
     expect(asked).toContain("Turn off Dani?");
-    // The panel's own layer is 50.
-    expect(Number(layer)).toBeGreaterThan(50);
+    expect(isOver).toBe(true);
     expect(confirm()).toBeNull();
     expect(title()).toBe("Dani Reyes");
     expect(sentTo("disableMember")).toEqual([]);
@@ -366,10 +370,6 @@ const jordan = {
 };
 
 describe("dialogs of the page with a tech open", () => {
-  // The panel's own layer is 50.
-  const layerOf = (one: Element | null | undefined) =>
-    Number(one?.closest<HTMLElement>('[style*="z-index"]')?.style.zIndex);
-
   it("Given a tech is open, when Invite a tech is pressed, then the form opens over the panel, and Escape closes only the form", async () => {
     await openDani();
     const invite = () =>
@@ -394,10 +394,10 @@ describe("dialogs of the page with a tech open", () => {
     api.answers.listPastMembers = () => ok({ pastMembers: [jordan] });
     await openDani();
     await press(named(host, "Erase data"));
-    const layer = layerOf(confirm());
+    const isOver = isOverPanel(confirm());
     await pressEscape(confirm());
 
-    expect(layer).toBeGreaterThan(50);
+    expect(isOver).toBe(true);
     expect(confirm()).toBeNull();
     expect(title()).toBe("Dani Reyes");
   });

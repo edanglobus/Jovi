@@ -76,6 +76,7 @@ paths:
                     - garage_doors
                     - appliance_repair
                     - other
+                  description: The first one stays (B537), unless it was other
                 defaultTechPercent:
                   default: 35
                   type: integer
@@ -260,7 +261,7 @@ paths:
       operationId: getBusinessDetails
       summary:
         The business's name, phone, address and time zone, as customer messages and receipts show
-        them
+        them, and its setup answers
       tags:
         - identity
       security:
@@ -379,6 +380,20 @@ paths:
                           - nextOn
                         additionalProperties: false
                         description: The settle-up weekday and its next date (B195)
+                      trade:
+                        description: "The trade picked in setup (B537); left out: not known"
+                        type: string
+                        enum:
+                          - locksmith
+                          - plumbing
+                          - electrical
+                          - heating_and_air
+                          - garage_doors
+                          - appliance_repair
+                          - other
+                      worksAlone:
+                        description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
+                        type: boolean
                     required:
                       - id
                       - name
@@ -446,10 +461,9 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     patch:
       operationId: updateBusinessDetails
-      summary:
-        Change the business's name, phone, address, time zone, Google place or settle-up day. Only
-        the fields sent change; phone or address null clears it, an address is sent whole. Answers
-        the whole business
+      summary: Change the business's name, phone, address, time zone, Google place, settle-up day or
+        whether the owner works alone. Only the fields sent change; phone or address null clears it,
+        an address is sent whole. Answers the whole business
       tags:
         - identity
       security:
@@ -552,6 +566,9 @@ paths:
                   type: integer
                   minimum: 0
                   maximum: 6
+                worksAlone:
+                  description: B537; what the owner says in setup. The tech share and invites stay as they are
+                  type: boolean
       responses:
         "200":
           description: Done
@@ -652,6 +669,20 @@ paths:
                           - nextOn
                         additionalProperties: false
                         description: The settle-up weekday and its next date (B195)
+                      trade:
+                        description: "The trade picked in setup (B537); left out: not known"
+                        type: string
+                        enum:
+                          - locksmith
+                          - plumbing
+                          - electrical
+                          - heating_and_air
+                          - garage_doors
+                          - appliance_repair
+                          - other
+                      worksAlone:
+                        description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
+                        type: boolean
                     required:
                       - id
                       - name
@@ -16981,6 +17012,141 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/free-techs:
+    get:
+      operationId: listTechsFreeAt
+      summary:
+        "Who is free at a time before the job exists: every tech who can take jobs, except you.
+        sendOffers and assignJob check again"
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: job.assign
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+            description: UTC. When the job would start
+        - name: minutes
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 5
+            maximum: 1440
+            description: The job's length
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  techs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        isFree:
+                          type: boolean
+                          description: No other taken job overlaps the time, by the assignJob rule
+                        freeUntil:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description:
+                            UTC. Earliest start of the tech's jobs that business day, after the start; null when
+                            there is none, or not free
+                        takesOffers:
+                          description: "false: turned new offers off now. Null without job.view_all"
+                          type:
+                            - boolean
+                            - "null"
+                      required:
+                        - techId
+                        - isFree
+                        - freeUntil
+                        - takesOffers
+                      additionalProperties: false
+                    description: Sorted by techId
+                required:
+                  - techs
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: businessId is not a UUID, start is not a UTC time, or minutes is not
+            a whole number from 5 to 1440
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.assign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/hand-back:
     post:
       operationId: handBackJob
@@ -25718,8 +25884,8 @@ paths:
     get:
       operationId: getGetStarted
       summary:
-        "The owner's get started checklist: 5 steps, each done or not from the business's data, and
-        whether the card shows"
+        "The owner's get started checklist: its steps, each done or not from the business's data,
+        and whether the card shows"
       tags:
         - analytics
       security:
@@ -25733,6 +25899,16 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: steps
+          in: query
+          required: false
+          schema:
+            description:
+              "B537. needed: without the steps about techs (invite_tech, settle_up) while the owner
+              works alone and never invited one; the counts and show follow. Left out: always all 5,
+              as older apps expect"
+            type: string
+            const: needed
       responses:
         "200":
           description: Done
@@ -25742,7 +25918,7 @@ paths:
                 type: object
                 properties:
                   steps:
-                    minItems: 5
+                    minItems: 1
                     maxItems: 5
                     type: array
                     items:
@@ -25868,7 +26044,7 @@ paths:
                 type: object
                 properties:
                   steps:
-                    minItems: 5
+                    minItems: 1
                     maxItems: 5
                     type: array
                     items:
@@ -26000,7 +26176,7 @@ paths:
                 type: object
                 properties:
                   steps:
-                    minItems: 5
+                    minItems: 1
                     maxItems: 5
                     type: array
                     items:

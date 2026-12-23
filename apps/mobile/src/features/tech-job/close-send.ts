@@ -1,14 +1,16 @@
 // What the close screen does with the answer (F4). The numbers shown are the API's, never the
 // app's own split. Spec: agent-os/specs/2026-12-14-1620-close-job-screens
 // What an answer means moved down to @jovi/shared, for the web too (B321).
-import type { Cents, JobClose } from "@jovi/shared";
+import { type Cents, formatMoney, type JobClose } from "@jovi/shared";
+import type { MoneyLine } from "@jovi/ui";
+import { t } from "../../i18n";
 
 export { type CloseOutcome, closeOutcome } from "@jovi/shared";
 
 export type BalanceMove = { kind: "owed_to_you" | "you_owe" | "none"; cents: Cents };
 
 export type ClosedSummary =
-  | { kind: "done"; keepCents: Cents; businessCents: Cents; move: BalanceMove }
+  | { kind: "done"; paidCents: Cents; keepCents: Cents; move: BalanceMove }
   | { kind: "canceled" };
 
 /** Signed ledger cents (positive: the business owes the tech) as words to show. */
@@ -22,8 +24,29 @@ export function closedSummary(close: JobClose): ClosedSummary {
   if (!close.money) return { kind: "canceled" };
   return {
     kind: "done",
+    paidCents: close.money.amountCents as Cents,
     keepCents: close.money.techShareCents as Cents,
-    businessCents: close.money.businessShareCents as Cents,
     move: balanceMove(close.money.balanceChangeCents),
   };
 }
+
+/** You keep, then what goes between the tech and the business. Below zero the words turn: never a minus. */
+export function splitLines(keepCents: number, move: BalanceMove): MoneyLine[] {
+  const isShort = keepCents < 0;
+  const keep: MoneyLine = {
+    key: "keep",
+    label: t(isShort ? "close.youPayOnTop" : "close.youKeep"),
+    amount: formatMoney(Math.abs(keepCents) as Cents),
+    ...(!isShort && { look: "positive" as const }),
+  };
+  if (move.kind === "none") return [keep];
+  return [
+    keep,
+    { key: "move", label: t(`close.move.${move.kind}`), amount: formatMoney(move.cents) },
+  ];
+}
+
+export const closedLines = (summary: Extract<ClosedSummary, { kind: "done" }>): MoneyLine[] => [
+  { key: "paid", label: t("close.paid"), amount: formatMoney(summary.paidCents) },
+  ...splitLines(summary.keepCents, summary.move),
+];

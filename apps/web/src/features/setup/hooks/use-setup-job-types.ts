@@ -73,7 +73,7 @@ export function useSetupJobTypes(businessId: string) {
       const readJobTypes = () => readList().catch(() => null);
       const result = await saveJobTypes({ api: getApi(), businessId, rows, readJobTypes });
       if (isOver() || !showSaved(result)) return;
-      // Only this step's: the trade and what later steps typed stay.
+      // Only this step's: what later steps typed stays.
       keep(client, businessId, { rows: undefined, logo: undefined, savedPack: undefined });
       await navigate({ to: SETUP_TECHS_PATH, search: { businessId } });
     });

@@ -1,20 +1,10 @@
 // Owner onboarding (F18): the business, its owner and roles, then the trade pack's job types.
 // Both steps are idempotent, so a device retry with the same id finishes a half-done signup.
-// With another trade the first pack stays (jobs.load_trade_pack, B471).
-import {
-  type Business,
-  err,
-  type JobType,
-  ok,
-  type Result,
-  type TradePackKey,
-  tradePacks,
-} from "@jovi/shared";
+// The saved trade picks the pack, so a retry with another trade loads the first one's (B471, B537).
+import { type Business, err, type JobType, ok, type Result, tradePacks } from "@jovi/shared";
 import type { BusinessesRepo, JobTypesLoader, NewBusinessRow } from "./ports";
 
-export interface NewBusiness extends NewBusinessRow {
-  tradePack: TradePackKey;
-}
+export type NewBusiness = NewBusinessRow;
 
 export type CreateBusinessError =
   | "business_id_taken"
@@ -32,12 +22,14 @@ export const createBusiness =
   ({ businesses, jobTypes }: CreateBusinessDeps) =>
   async (
     userId: string,
-    { tradePack, ...row }: NewBusiness,
+    input: NewBusiness,
   ): Promise<Result<{ business: Business; jobTypes: JobType[] }, CreateBusinessError>> => {
-    const saved = await businesses.create(userId, row);
+    const saved = await businesses.create(userId, input);
     if (!("business" in saved)) {
       return err(saved.outcome === "id_taken" ? "business_id_taken" : saved.outcome);
     }
-    const types = await jobTypes.loadTradePack(userId, saved.business.id, tradePacks[tradePack]);
+    // A business from before has no trade: the pack it was sent loads, as then.
+    const pack = tradePacks[saved.trade ?? input.tradePack];
+    const types = await jobTypes.loadTradePack(userId, saved.business.id, pack);
     return ok({ business: saved.business, jobTypes: types });
   };

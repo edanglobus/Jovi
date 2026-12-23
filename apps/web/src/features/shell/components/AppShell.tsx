@@ -11,6 +11,7 @@ import {
   firstBusinessWith,
   type NewJobCustomer,
   NewJobOpener,
+  type NewJobSlot,
   PageToolbar,
 } from "../../ui";
 import { usePhoneWindow } from "../hooks/use-narrow-window";
@@ -41,8 +42,14 @@ export function AppShell({
   const { collapsed, toggle, itemPicked } = useSidebarCollapsed();
   const phone = usePhoneWindow();
   // Mounted only while open: its draft lives in the tab, not here.
-  const [newJob, setNewJob] = useState<{ customer: NewJobCustomer | undefined } | null>(null);
-  const openNewJob = useCallback((customer?: NewJobCustomer) => setNewJob({ customer }), []);
+  const [newJob, setNewJob] = useState<{
+    customer?: NewJobCustomer | undefined;
+    slot?: NewJobSlot | undefined;
+  } | null>(null);
+  const openNewJob = useCallback(
+    (customer?: NewJobCustomer, slot?: NewJobSlot) => setNewJob({ customer, slot }),
+    [],
+  );
   const closeNewJob = useCallback(() => setNewJob(null), []);
   // New job sends that failed after the business changed: their form is gone (B519). Newest first.
   const [lateJobs, setLateJobs] = useState<LateJob[]>([]);
@@ -161,6 +168,7 @@ export function AppShell({
         <NewJobDrawer
           businesses={businesses}
           customer={newJob.customer}
+          slot={newJob.slot}
           onClose={closeNewJob}
           onLate={addLate}
         />

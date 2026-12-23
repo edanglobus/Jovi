@@ -199,7 +199,7 @@ describe("a view that drops done jobs", () => {
   });
 
   it("Given the open job, when its details answer 403 or 404, then the customer's name leaves the title and the Back label too; given a 5xx, then the name stays", async () => {
-    for (const code of ["permission_denied", "not_found", "internal_error"]) {
+    for (const code of ["permission_denied", "no_business", "not_found", "internal_error"]) {
       const row = await openJob(<JobsPage />, omar());
       await startClose();
       api.table = () => page([]);

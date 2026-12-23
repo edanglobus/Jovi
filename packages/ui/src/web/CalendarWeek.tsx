@@ -102,13 +102,18 @@ export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
                 </div>
               </th>
               {days.map((day, index) => (
+                // biome-ignore lint/a11y/useKeyWithClickEvents: a shortcut for the mouse, the day's head is the button
                 <td
                   key={day.id}
                   data-day={day.id}
+                  onClick={(event) => {
+                    if (!(event.target as Element).closest("[data-job]")) day.onOpen();
+                  }}
                   className={cn(
                     LINE,
-                    "border-s border-t px-2 py-2 pb-3.5 align-top",
+                    "cursor-pointer border-s border-t px-2 py-2 pb-3.5 align-top",
                     day.isToday && TODAY,
+                    "[&:not(:has([data-job]:hover))]:hover:bg-bg-hover",
                   )}
                 >
                   <div className="flex flex-col gap-1.5">

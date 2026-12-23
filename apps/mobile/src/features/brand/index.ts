@@ -2,4 +2,6 @@
 // them: design/brand/README.md.
 export { AppLogo } from "./AppLogo";
 export { Mascot } from "./Mascot";
+export { MascotCheer } from "./MascotCheer";
 export { MascotPeek } from "./MascotPeek";
+export { MascotWithApp } from "./MascotWithApp";
