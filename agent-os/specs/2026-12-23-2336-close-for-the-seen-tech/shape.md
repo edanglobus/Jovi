@@ -40,7 +40,8 @@ No new route. Both routes take one more optional body field and have one more er
 - `closeOutcome` and `previewAnswered` read `job_tech_changed` as `changed`. That already turns the
   button off, reads the job again and keeps what was typed
 - New words: when the job reads as another tech's and can still be closed, "Mike has this job now." is
-  under "This job changed. Nothing was saved from here." No name known: "Another tech has this job now."
+  under "This job changed. Nothing was saved from here.", also after a lost try: a job that can still
+  be closed was not closed. No name known: "Another tech has this job now."
 - Opened again for Mike, the body has Mike's id, so it gets a new Idempotency-Key
 
 ## Who sends it

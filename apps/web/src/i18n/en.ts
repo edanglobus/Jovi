@@ -825,6 +825,8 @@ export const en = {
   "jobs.close.lateMaybe": "Something went wrong. Open the job to see if it closed.",
   "jobs.close.lateOther": "Something went wrong. Open the job to close it again.",
   "jobs.close.changed": "This job changed. Nothing was saved from here.",
+  "jobs.close.techHasIt": "{name} has this job now.",
+  "jobs.close.anotherTechHasIt": "Another tech has this job now.",
   "jobs.close.maybeSaved": "This job changed. Your last try may have closed it: check the amount.",
   "jobs.close.back": "Back to the job",
   "jobs.close.tryAgain": "Try again",

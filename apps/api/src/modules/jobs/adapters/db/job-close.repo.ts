@@ -144,10 +144,12 @@ async function saveCloseEmail(
   await saveCustomerEmail(query, logger, request.businessId, request.jobId, request.customerEmail);
 }
 
+type CloseRefusal = "illegal" | "job_tech_changed";
+
 export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {
     close: async (userId, request, decide): Promise<CloseOutcome> => {
-      const once = await onceAsCaller<CloseAnswer, "illegal">(db, userId, request, {
+      const once = await onceAsCaller<CloseAnswer, CloseRefusal>(db, userId, request, {
         work: async (query) => {
           const [read] = await query<{ answer: unknown }>(
             "select jobs.close_view($1, $2, $3) as answer",
@@ -155,6 +157,10 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
           );
           const view = viewAnswer.parse(read?.answer);
           if (view.outcome !== "ready") throw new Refused(view.outcome);
+          // The job row is locked, so this tech is also the one jobs.close_job pays (B535).
+          if (request.techId !== undefined && request.techId !== view.view.techId) {
+            throw new Refused("job_tech_changed");
+          }
           const write = decide(view.view);
           const [saved] = await query<{ answer: unknown }>(
             "select jobs.close_job($1, $2, $3, $4::text::jsonb, $5) as answer",

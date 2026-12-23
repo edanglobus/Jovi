@@ -118,12 +118,24 @@ export const amountInvalid = ({ amount }: CloseDraft): boolean =>
 export const isQuote = ({ amount }: CloseDraft, quotedPriceCents: number | null): boolean =>
   quotedPriceCents !== null && correctionCents(amount) === quotedPriceCents;
 
-/** What the form would close with; null while the amount or the method is missing. */
-export function closeOf(businessId: string, draft: CloseDraft): DoneClose | null {
+/** What the form would close with, for the tech it opened with; null while the amount or the
+ * method is missing. */
+export function closeOf(
+  businessId: string,
+  draft: CloseDraft,
+  tech: { techId: string | null } | null,
+): DoneClose | null {
   const amountCents = correctionCents(draft.amount);
   const { parts, paymentMethod, paidTo } = draft;
   if (amountCents === null || paymentMethod === null) return null;
-  return { businessId, amountCents, parts, paymentMethod, paidTo };
+  return {
+    businessId,
+    amountCents,
+    parts,
+    paymentMethod,
+    paidTo,
+    ...(tech?.techId && { techId: tech.techId }),
+  };
 }
 
 /** The price for one in cents; null when it is not a price a part can have. */

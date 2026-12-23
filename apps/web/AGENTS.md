@@ -178,7 +178,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
   the form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in
   `close.ts`, typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`,
-  the send in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts`
+  the send in `use-close-send.ts` (one per job, photo first, same body = same key). Both
+  send the tech the form opened for as `techId`: a 409 `job_tech_changed` closes nothing and the form names the new tech (B535). `finished-photo.ts`
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
   An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job

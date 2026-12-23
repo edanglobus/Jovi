@@ -92,7 +92,12 @@ export interface DoneClose {
   parts: PartDraft[];
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
+  /** The tech the form was opened for (B535): the API refuses the close when it is another one's. */
+  techId?: string;
 }
+
+/** Left out when there is none, so an older body and its key stay the same. */
+const seenTech = ({ techId }: DoneClose) => (techId === undefined ? {} : { techId });
 
 const partLines = (parts: PartDraft[]) =>
   parts.map((part) => ({
@@ -109,6 +114,7 @@ export const donePreviewBody = (close: DoneClose): PreviewBody => ({
   parts: partLines(close.parts),
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
+  ...seenTech(close),
 });
 
 /** The body to close a job as done with. */
@@ -120,6 +126,7 @@ export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
   confirmPartsAboveAmount,
+  ...seenTech(close),
 });
 
 export interface SentClose {
@@ -149,6 +156,7 @@ export function closeOutcome(result: ApiResult<{ close: JobClose }>): CloseOutco
     case "parts_above_amount_not_confirmed":
       return { kind: "confirm_parts" };
     case "illegal_status_change":
+    case "job_tech_changed":
     case "not_found":
       return { kind: "changed" };
     case "service_unavailable":
@@ -207,6 +215,7 @@ function viewOf(result: ApiResult<{ preview: ClosePreview }>): PreviewView {
   switch (result.error.code) {
     case "not_found":
     case "illegal_status_change":
+    case "job_tech_changed":
       return { kind: "changed" };
     case "service_unavailable":
       return { kind: "offline" };

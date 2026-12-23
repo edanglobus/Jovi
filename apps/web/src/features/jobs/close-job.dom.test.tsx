@@ -396,7 +396,7 @@ describe("the split", () => {
   const isGreen = (label: string) => value(label)?.outerHTML.includes("money-positive") === true;
 
   it("Given an amount and a method, then the split is asked 300 ms after the last change and shows the API's numbers", async () => {
-    await openForm();
+    const row = await openForm();
     await pick("Cash");
     await wait(400);
     api.sent.length = 0;
@@ -411,7 +411,14 @@ describe("the split", () => {
 
     expect(early).toBe(0);
     expect(previews()).toEqual([
-      { businessId: A, amountCents: 15_000, parts: [], paymentMethod: "cash", paidTo: "tech" },
+      {
+        businessId: A,
+        amountCents: 15_000,
+        parts: [],
+        paymentMethod: "cash",
+        paidTo: "tech",
+        techId: row.techId,
+      },
     ]);
     expect(panel()).toContain("$53.31");
     expect(panel()).toContain("$76.11");

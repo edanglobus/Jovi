@@ -18,13 +18,15 @@ import type { ClosePreviewRepo } from "./ports";
 export interface PreviewCloseInput {
   businessId: string;
   jobId: string;
+  /** The tech the caller saw on the job (B535); left out: not checked. */
+  techId?: string | undefined;
   amountCents: number;
   parts: PartLine[];
   paymentMethod: PaymentMethod;
   paidTo?: MoneyParty | undefined;
 }
 
-export type PreviewCloseError = "not_found" | "illegal_status_change";
+export type PreviewCloseError = "not_found" | "illegal_status_change" | "job_tech_changed";
 
 const sum = (parts: PartLine[]) => parts.reduce((total, part) => total + part.costCents, 0);
 
@@ -38,6 +40,7 @@ export const previewClose =
     if (view.outcome !== "ready") {
       return err(view.outcome === "not_found" ? "not_found" : "illegal_status_change");
     }
+    if (input.techId !== undefined && input.techId !== view.techId) return err("job_tech_changed");
     const techPercent = pickSplitPercent({
       job: view.jobPercent,
       jobType: view.jobTypePercent,

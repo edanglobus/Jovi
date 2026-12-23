@@ -420,3 +420,15 @@ describe("POST /v1/jobs/{jobId}/close-preview with a job type percent", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+describe("POST /v1/jobs/{jobId}/close-preview for the tech the owner saw", () => {
+  it("Given the job is another tech's now, when Olive asks for the preview with the old tech's id, then the answer is 409 `job_tech_changed`", async () => {
+    const { preview } = setup();
+
+    const response = await preview(JOB, body({ techId: EVE }), "olive");
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("job_tech_changed");
+  });
+});

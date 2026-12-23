@@ -18,7 +18,12 @@ import { balanceChange, pickSplitPercent, splitPartLines } from "../../ledger";
 import { partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
 
-export type CloseJobInput = { businessId: string; jobId: string } & (
+export type CloseJobInput = {
+  businessId: string;
+  jobId: string;
+  /** The tech the caller saw on the job (B535). */
+  techId?: string | undefined;
+} & (
   | {
       result: "done";
       amountCents: number;
@@ -36,6 +41,7 @@ export type CloseJobInput = { businessId: string; jobId: string } & (
 export type CloseJobError =
   | "not_found"
   | "illegal_status_change"
+  | "job_tech_changed"
   | "idempotency_key_reused"
   | "parts_above_amount_not_confirmed";
 
@@ -94,6 +100,7 @@ export const closeJob =
         businessId: input.businessId,
         jobId: input.jobId,
         result: input.result,
+        techId: input.techId,
         ...once,
         ...(input.result === "done" && input.customerEmail
           ? { customerEmail: input.customerEmail }
@@ -113,6 +120,8 @@ export const closeJob =
         return err("not_found");
       case "illegal":
         return err("illegal_status_change");
+      case "job_tech_changed":
+        return err("job_tech_changed");
       case "reused":
         return err("idempotency_key_reused");
     }

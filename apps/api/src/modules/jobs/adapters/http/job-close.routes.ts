@@ -27,6 +27,8 @@ export function mountJobCloseRoutes(app: Hono<AppEnv>, deps: JobCloseRouteDeps) 
           "illegal_status_change",
           "This job can't be closed that way from where it is now",
         );
+      case "job_tech_changed":
+        throw conflict("job_tech_changed", "Another tech has this job now. Read the job again");
       case "parts_above_amount_not_confirmed":
         throw conflict(
           "parts_above_amount_not_confirmed",

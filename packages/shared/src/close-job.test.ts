@@ -137,6 +137,27 @@ describe("Given the rules moved to `@jovi/shared`, then every phone close test p
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+describe("the tech the form was made for", () => {
+  it("Given a close form with no `techId`, as on the phone, then its close and preview bodies have no `techId`", () => {
+    const phone = {
+      businessId,
+      amountCents: 20_000,
+      parts: [],
+      paymentMethod: "cash" as const,
+      paidTo: "tech" as const,
+    };
+    const web = { ...phone, techId: "0193b6a0-7c00-7000-8000-0000000000a1" };
+
+    const without = [donePreviewBody(phone), doneCloseBody(phone, false)];
+    const withOne = [donePreviewBody(web), doneCloseBody(web, false)];
+
+    expect(without.map((body) => "techId" in body)).toEqual([false, false]);
+    // The other side of the rule, so "none" is not true only because nothing ever sends it.
+    expect(withOne).toMatchObject([{ techId: web.techId }, { techId: web.techId }]);
+  });
+});
+
 // Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
 describe("the text of a part name", () => {
   const typed = (name: string) => ({ name, eachCents: 500, count: 1, paidBy: "tech" as const });
