@@ -3,6 +3,8 @@ import { PRODUCT_NAME, statusTexts } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
+// The build moves each word to the code that names it (scripts/words-where-used.ts), so this file
+// holds nothing but words.
 export const en = {
   "app.name": PRODUCT_NAME,
 
