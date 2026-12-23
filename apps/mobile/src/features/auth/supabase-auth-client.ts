@@ -3,6 +3,7 @@
 // The anon key is public by design; RLS and the API protect data.
 import { type AuthClient, type AuthSession, err, ok, type SessionAdopter } from "@jovi/shared";
 import { type Session, AuthClient as SupabaseAuth } from "@supabase/auth-js";
+// An inner file on purpose: auth-js does not export its version. A test fails if it moves.
 import { version } from "@supabase/auth-js/dist/main/lib/version";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
@@ -37,6 +38,7 @@ export function createSupabaseAuthClient(
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    flowType: "implicit",
   });
 
   // Supabase's advice for apps: refresh tokens only while the app is in front.

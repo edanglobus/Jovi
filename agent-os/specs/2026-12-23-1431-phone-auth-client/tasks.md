@@ -11,4 +11,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23
 - [x] 4. `supabase-auth-client.ts` on auth-js (green)
 - [x] 5. One line in `apps/mobile/AGENTS.md`
 - [x] 6. Export again, compare with `shape.md`
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- [x] 7. `pnpm verify` green, retro done, PR ready (learnings are in the PR body, the autopilot books PR moves them)
