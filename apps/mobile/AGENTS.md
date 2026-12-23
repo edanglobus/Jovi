@@ -87,7 +87,8 @@ npx expo-doctor              # diagnose dependency and config issues
   token. `signUp` does nothing with nobody signed in (B495)
 - An answer from a push button (Accept, Can't) waits in memory (`tech-job/offer-press.ts`) and never
   in a route param: a link must not accept a job. It is sent only in front, within 30 s, by the
-  person the push was for (`notifications/offer-press.ts`, B361)
+  person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
+  screen's buttons, refreshes the session and sends it once more, by the same rules (B395)
 - Files leave the phone through `shareDevice` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302)
