@@ -3,6 +3,7 @@
 import { space } from "@jovi/ui";
 import { Fragment, type ReactNode } from "react";
 import { ScrollView, StyleSheet } from "react-native";
+import { useTabBarRoom } from "../../shell";
 import { BusinessBoard } from "./BusinessBoard";
 import { GetStartedCard } from "./GetStartedCard";
 
@@ -13,8 +14,12 @@ export function OwnerBoards({
   businessIds: readonly string[];
   children?: ReactNode;
 }) {
+  const room = useTabBarRoom();
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.content, { paddingBottom: room + space.xxl }]}
+    >
       {businessIds.map((id) => (
         <Fragment key={id}>
           <GetStartedCard businessId={id} />
@@ -28,5 +33,5 @@ export function OwnerBoards({
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { gap: space.xxl, paddingBottom: space.xxl },
+  content: { gap: space.xxl },
 });

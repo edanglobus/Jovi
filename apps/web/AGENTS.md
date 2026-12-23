@@ -182,7 +182,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
   `@jovi/shared`. `hooks/use-estimate-editor.ts` holds the typed text over the estimate it started
   from (`base`), so a background read never changes it; one action runs at a time; a save or send
-  reads again first and stops if `updatedAt` moved; a decision sends the `totalCents` and `updatedAt` its check showed (B417); `use-action-keys.ts` keeps one Idempotency-Key
+  reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
+  decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
+  save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `use-action-keys.ts` keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules

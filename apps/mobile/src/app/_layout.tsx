@@ -9,7 +9,7 @@ import "../config";
 import { useShellScreen } from "../features/auth";
 import { AppLogo } from "../features/brand";
 import { useOfferPresses } from "../features/notifications";
-import { QueryProvider } from "../features/shell";
+import { QueryProvider, sheetOptions } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
 
@@ -38,7 +38,7 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="new-job" options={{ presentation: "modal" }} />
+          <Stack.Screen name="new-job" options={sheetOptions()} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
           <Stack.Screen name="close/[jobId]" />

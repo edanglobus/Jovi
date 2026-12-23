@@ -234,35 +234,15 @@ function stubRoutes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: Ans
 let host: HTMLElement;
 let root: Root;
 
-/** This test's signal: aborted when it runs out of time. */
-let signal: AbortSignal;
-/** The step now running. A test that ran out of time still finishes it. */
-let running: Promise<unknown> = Promise.resolve();
+const waitFor = (check: () => void) => vi.waitFor(check);
 
-/**
- * One step of a test. A test out of time starts no new step, and afterEach waits for the running
- * one: two tests inside React's `act` at once break every test after them (B409).
- */
-async function step<T>(work: () => PromiseLike<T>): Promise<T> {
-  signal.throwIfAborted();
-  const result = Promise.resolve(work());
-  running = result.catch(() => undefined);
-  return result;
-}
-
-const waitFor = (check: () => void) => step(() => vi.waitFor(check));
-
-beforeEach((test) => {
-  signal = test.signal;
+beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
 });
 
-afterEach(async () => {
-  await running;
-  // Lets a test out of time reach its next step, and stop there, before the next test starts.
-  await new Promise((done) => setTimeout(done));
+afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
@@ -316,24 +296,22 @@ const pageLines = () =>
 async function fillRow(row: number, cell: 0 | 1 | 2, value: string) {
   const input = inputs(row)[cell];
   if (!input) throw new Error(`No input ${cell} in row ${row}`);
-  await step(() => act(async () => type(input, value)));
+  await act(async () => type(input, value));
 }
 
 async function fillShare(row: number, value: string) {
   const input = shareBox(row);
   if (!input) throw new Error(`No Tech share box in row ${row}`);
-  await step(() => act(async () => type(input, value)));
+  await act(async () => type(input, value));
 }
 
 async function press(target: HTMLElement | undefined, name: string) {
   if (!target) throw new Error(`No "${name}" on the page`);
-  await step(() =>
-    act(async () => {
-      if (target instanceof HTMLButtonElement && target.type === "submit" && target.form) {
-        target.form.requestSubmit(target);
-      } else target.click();
-    }),
-  );
+  await act(async () => {
+    if (target instanceof HTMLButtonElement && target.type === "submit" && target.form) {
+      target.form.requestSubmit(target);
+    } else target.click();
+  });
 }
 
 const pressContinue = () => press(button("Continue"), "Continue");
@@ -346,9 +324,7 @@ interface OpenOptions {
 }
 
 /** Signed in, on the real router (root gate, shell) at the step 2 path. */
-const open = (options: OpenOptions = {}) => step(() => openPage(options));
-
-async function openPage(options: OpenOptions) {
+async function open(options: OpenOptions = {}) {
   const browser = stubBrowser({
     businesses: (options.businesses ?? { [A]: OWNER_ACTIONS }) as never,
   });
