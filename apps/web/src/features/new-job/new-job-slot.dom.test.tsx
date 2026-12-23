@@ -19,6 +19,7 @@ import {
   failed,
   field,
   fillJob,
+  freeAt,
   keepDraft,
   ME,
   MIKE,
@@ -259,6 +260,23 @@ describe("New job from a slot", () => {
     expect(clean(field("who"))).toContain("Dani Reyes");
     expect(clean(mainButton())).toBe("Pick a tech");
     expect(mainButton()?.disabled).toBe(true);
+  });
+
+  // B499. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later
+  it("Given New job opened from Mike's calendar slot, when a job type is picked, then his line says whether he is free then", async () => {
+    api.answers.listTechsFreeAt = () => freeAt({ techId: DANI }, { techId: MIKE, isFree: false });
+    await openFrom(mikes);
+    await settle(50);
+    const before = [picked("who"), asked("listTechsFreeAt").length];
+
+    await pick("jobTypeId", "Drain cleaning");
+    await settle(50);
+
+    expect(before).toEqual([["One tech", "Mike Tan"], 0]);
+    expect(asked("listTechsFreeAt").map((one) => one.input.query)).toEqual([
+      { businessId: A, start: mikes.scheduledAt, minutes: 60 },
+    ]);
+    expect(picked("who")).toEqual(["One tech", "Mike Tan Busy then"]);
   });
 
   it("Given Mike is busy at the slot after all, when assign answers 409 `tech_busy`, then the Tech busy dialog shows", async () => {

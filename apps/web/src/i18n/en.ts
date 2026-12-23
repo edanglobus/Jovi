@@ -1485,6 +1485,7 @@ export const en = {
   "newJob.who.checkLater": "We check who is free when you send it",
   "newJob.who.everyone": "It goes to every tech who takes offers.",
   "newJob.who.noneFree": "No tech is free now. The job will wait for you in Needs you.",
+  "newJob.who.noneFreeThen": "No tech is free then. The job will wait for you in Needs you.",
   "newJob.who.loading": "Loading your techs…",
   "newJob.who.failed": "We couldn't load your techs.",
   "newJob.who.empty": "No techs yet. Invite them from Team.",

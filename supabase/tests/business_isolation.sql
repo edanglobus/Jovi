@@ -706,6 +706,7 @@ select is(
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.send_offers(uuid,uuid,uuid[],text)',
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
+        'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
         'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455

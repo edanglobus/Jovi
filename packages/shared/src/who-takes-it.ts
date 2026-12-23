@@ -53,22 +53,23 @@ export function techsOf(techs: readonly TodayTech[], me: string): Techs {
 export type OfferTo = { techIds?: string[]; only?: OfferFilter };
 
 /**
- * All free techs as `sendOffers` gets it; null: nobody is free now, so nothing is sent.
+ * All free techs as `sendOffers` gets it; null: nobody is free, so nothing is sent.
  * No `freeTechIds` and not later: there is no board, so it asks everyone who takes offers.
  */
 export function offerTo({
   freeTechIds,
   isLater = false,
 }: {
-  /** Now: the ones the owner saw. */
+  /** The ones the owner saw. */
   freeTechIds?: readonly string[] | undefined;
-  /** The API finds who is free then. */
+  /** A chosen time: the API skips who is not free then, and finds them itself with no ids. */
   isLater?: boolean | undefined;
 }): OfferTo | null {
-  // Not `free`: a tech shown as "Free until 3:30 PM" is counted on the button, so they get it too.
-  if (freeTechIds)
-    return freeTechIds.length > 0 ? { techIds: [...freeTechIds], only: "taking_offers" } : null;
-  return isLater ? { only: "free" } : {};
+  if (!freeTechIds) return isLater ? { only: "free" } : {};
+  if (freeTechIds.length === 0) return null;
+  // Now is not `free`: a tech shown as "Free until 3:30 PM" is counted on the button, so they get it
+  // too. A list for later already looked at the whole length (B499).
+  return { techIds: [...freeTechIds], only: isLater ? "free" : "taking_offers" };
 }
 
 const TECH_PATH = /^techIds\.(\d+)$/;

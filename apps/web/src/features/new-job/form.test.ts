@@ -232,8 +232,6 @@ describe("Who gets it (B79)", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-19-0605-web-job-length (B272). Design jobs-new-job-drawer
-// (212:10536): Length 1 h | 1 h 30 min | 2 h | Other in the Job card.
 describe("New job from a calendar slot (B536)", () => {
   const ME = "0193b6a0-7c00-7000-8000-0000000000a9";
   const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
@@ -263,6 +261,8 @@ describe("New job from a calendar slot (B536)", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-19-0605-web-job-length (B272). Design jobs-new-job-drawer
+// (212:10536): Length 1 h | 1 h 30 min | 2 h | Other in the Job card.
 describe("Length chips (B272)", () => {
   const HEATER = "0193b6a0-7c00-7000-8000-0000000000e4";
   const RISER = "0193b6a0-7c00-7000-8000-0000000000e5";

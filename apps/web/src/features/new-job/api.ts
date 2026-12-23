@@ -6,6 +6,7 @@ import {
   getBusinessSplit,
   HELD_READ_MS,
   listJobTypes,
+  listTechsFreeAt,
   lookupCustomer,
   suggestAddresses,
   valueOrThrow,
@@ -43,6 +44,24 @@ export const techsQuery = (businessId: string) => ({
     return { techs: board.techs, timeZone: board.timeZone };
   },
   refetchInterval: TECHS_REFRESH_MS,
+});
+
+/** Who is free at the chosen time (B499). Never kept: another look at the same time asks again. */
+export const freeAtQuery = (
+  businessId: string,
+  asked: { start: string; minutes: number } | null,
+) => ({
+  queryKey: ["newJob", "freeAt", businessId, asked?.start, asked?.minutes] as const,
+  queryFn: async () =>
+    asked
+      ? valueOrThrow(await getApi().call(listTechsFreeAt, { query: { businessId, ...asked } }))
+          .techs
+      : [],
+  enabled: asked !== null,
+  gcTime: 0,
+  // The time may pass while the form is open.
+  refetchInterval: () =>
+    asked && Date.parse(asked.start) > Date.now() ? TECHS_REFRESH_MS : (false as const),
 });
 
 /** The customer with this E.164 phone, or null. The phone goes in the body, never the URL. */

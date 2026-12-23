@@ -289,7 +289,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with
-    `only: taking_offers`; a later time: no ids, `only: free`; no board: neither. `dispatch.ts` keeps the created job, so Try
+    `only: taking_offers`; a later time: the ids `listTechsFreeAt` said with `only: free` (B499), or no ids
+    while it is not known; no board: neither. `use-who.ts` asks once time and length rest 250 ms and shows only
+    the answer for the form's own time. `dispatch.ts` keeps the created job, so Try
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)

@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short (When, Who gets it, Sending and drafts, the
-// opener, Permissions). Markup assumed: see test/new-job.fake.ts.
+// opener, Permissions), and who is free at a later time: 2026-12-23-2115-who-is-free-later (B499).
+// Markup assumed: see test/new-job.fake.ts.
 import type { BusinessActions } from "@jovi/shared";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,7 @@ import {
   buttonIn,
   choice,
   choices,
+  chooseLength,
   clean,
   client,
   DANI,
@@ -26,6 +28,7 @@ import {
   field,
   fields,
   fillJob,
+  freeAt,
   input,
   keepDraft,
   ME,
@@ -56,6 +59,7 @@ import {
   theJob,
   toolbarButton,
   type,
+  typeNamed,
   writes,
 } from "../../../test/new-job.fake";
 import { type NewJobCustomer, useOpenNewJob } from "../ui";
@@ -213,22 +217,6 @@ describe("Who gets it", () => {
     expect(writes()).toEqual(["createJob", "sendOffers"]);
     expect(ids()).toEqual([MIKE, DANI].sort());
     expect(bodyOf("sendOffers")?.only).toBe("taking_offers");
-  });
-
-  it("Given a later time and the board read, then one `sendOffers` goes with `only: free` and no ids, and `getFreeTechs` is not asked", async () => {
-    everyone();
-    await open();
-    await fillJob();
-
-    await later();
-    const before = who();
-    await pressButton("Send to free techs");
-
-    expect(before).toContain("We check who is free when you send it");
-    expect(before).not.toContain("Mike Tan");
-    expect(writes()).toEqual(["createJob", "sendOffers"]);
-    expect(bodyOf("sendOffers")).toEqual({ businessId: A, only: "free" });
-    expect(asked("getFreeTechs")).toHaveLength(0);
   });
 
   it("Given 409 `no_techs`, then the footer says the job was created but no tech can take it, with Done", async () => {
@@ -754,5 +742,410 @@ describe("Permissions (display only; the API checks every call)", () => {
     expect(asked("getFreeTechs")).toHaveLength(0);
     expect(bodyOf("sendOffers")).toEqual({ businessId: A });
     expect(shown).toBeGreaterThan(0);
+  });
+});
+
+// B499. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later. 2:00 PM in Chicago is 20:00 in UTC.
+const TWO = "2026-12-18T20:00:00.000Z";
+const FOUR = "2026-12-18T22:00:00.000Z";
+const CHECK_LATER = "We check who is free when you send it";
+/** Past the 250 ms the form waits after the last change. */
+const afterPause = () => settle(50);
+/** What was asked about who is free then, in order. */
+const askedFree = () => asked("listTechsFreeAt").map((one) => one.input.query);
+/** The techs listed under the choice, each as its name and line. */
+const rows = () =>
+  [
+    ...(field("who")?.querySelectorAll(
+      'ul[aria-label="All free techs"] > li, [role="radiogroup"][aria-label="Pick a tech"] [role="radio"]',
+    ) ?? []),
+  ].map(clean);
+/** At 2:00 PM: Dani free until 5:15 PM, Mike free, Bo busy, Fay free but taking no offers. */
+const freeThen = () =>
+  freeAt(
+    { techId: MIKE },
+    { techId: DANI, freeUntil: "2026-12-18T23:15:00.000Z" },
+    { techId: BUSY, isFree: false, takesOffers: false },
+    { techId: OFF, takesOffers: false },
+  );
+const FREE_ROWS = ["Dani Reyes Free until 5:15 PM", "Mike Tan Free"];
+/** The board's five techs and a whole job for 2:00 PM today. */
+async function openLater() {
+  everyone();
+  await open();
+  await fillJob();
+  await later();
+}
+const hold = () => {
+  let land: (answer: ReturnType<typeof ok>) => void = () => undefined;
+  const answer = new Promise<ReturnType<typeof ok>>((resolve) => {
+    land = resolve;
+  });
+  return { answer, land: (value: ReturnType<typeof ok>) => land(value) };
+};
+
+describe("All free techs, later", () => {
+  beforeEach(() => {
+    api.answers.listTechsFreeAt = freeThen;
+  });
+
+  it('Given Later today at 2:00 PM and a job type, then the free techs who take offers are listed with "Free" or "Free until 5:15 PM", without the caller, a busy tech or one not taking offers, and the button says "Send to 2 free techs"', async () => {
+    await openLater();
+
+    await afterPause();
+
+    expect(askedFree()).toEqual([{ businessId: A, start: TWO, minutes: 60 }]);
+    expect(rows()).toEqual(FREE_ROWS);
+    expect(clean(mainButton())).toBe("Send to 2 free techs");
+  });
+
+  it('Given Pick a day and a business in Chicago with the browser in New York, then `start` is that Chicago time in UTC, `minutes` is the shown length, and "Free until" is on the Chicago clock', async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    api.answers.listTechsFreeAt = () =>
+      freeAt({ techId: DANI, freeUntil: "2026-12-19T23:15:00.000Z" });
+    await open();
+    await fillJob();
+    await openMore();
+    await chooseLength("2 h");
+
+    await pick("when", "Pick a day");
+    await type("day", "2026-12-19");
+    await type("time", "14:00");
+    await afterPause();
+
+    expect(askedFree()).toEqual([
+      { businessId: A, start: "2026-12-19T20:00:00.000Z", minutes: 120 },
+    ]);
+    expect(rows()).toEqual(["Dani Reyes Free until 5:15 PM"]);
+  });
+
+  it('Given "Send to 2 free techs" is pressed, then the job is made and one `sendOffers` goes with exactly those 2 ids and `only: free`', async () => {
+    await openLater();
+    await afterPause();
+
+    await pressButton("Send to 2 free techs");
+
+    expect(writes()).toEqual(["createJob", "sendOffers"]);
+    expect(bodyOf("createJob")).toMatchObject({ scheduledAt: TWO });
+    expect(ids()).toEqual([MIKE, DANI].sort());
+    expect(bodyOf("sendOffers")).toMatchObject({ businessId: A, only: "free" });
+  });
+
+  it('Given nobody is free then, then "No tech is free then. The job will wait for you in Needs you." shows, the button is "Create job" and only `createJob` is sent', async () => {
+    api.answers.listTechsFreeAt = () =>
+      freeAt({ techId: MIKE, isFree: false }, { techId: OFF, takesOffers: false });
+    await openLater();
+    await afterPause();
+    const line = who();
+    const label = clean(mainButton());
+
+    await pressMain();
+
+    expect(line).toContain("No tech is free then. The job will wait for you in Needs you.");
+    expect(label).toBe("Create job");
+    expect(writes()).toEqual(["createJob"]);
+  });
+
+  it("Given everyone on the list got busy before the send, when the API answers 409 `no_techs`, then the footer says the job was created but no tech can take it", async () => {
+    api.answers.sendOffers = () => failed("no_techs");
+    await openLater();
+    await afterPause();
+
+    await pressButton("Send to 2 free techs");
+
+    expect(ids()).toEqual([MIKE, DANI].sort());
+    expect(text()).toContain("The job was created, but no tech is available to take it now.");
+    expect(button("Done")).toBeDefined();
+  });
+
+  it('Given no job type or no time is picked yet, or the time has passed, then nothing is asked and "We check who is free when you send it" shows', async () => {
+    everyone();
+    await open();
+    await pick("when", "Later today");
+    await afterPause();
+    const noTime = [who(), askedFree().length] as const;
+    await type("time", "14:00");
+    await afterPause();
+    const noType = [who(), askedFree().length] as const;
+    await pick("jobTypeId", "Drain cleaning");
+    await afterPause();
+    const whole = [who(), askedFree().length] as const;
+
+    await type("time", "08:00");
+    await afterPause();
+
+    expect(noTime).toEqual([expect.stringContaining(CHECK_LATER), 0]);
+    expect(noType).toEqual([expect.stringContaining(CHECK_LATER), 0]);
+    expect(whole).toEqual([expect.not.stringContaining(CHECK_LATER), 1]);
+    expect(who()).toContain(CHECK_LATER);
+    expect(askedFree()).toHaveLength(1);
+  });
+
+  it.each([
+    ["the first read", 0],
+    ["a later one, after a list", 1],
+  ])(
+    "Given the read fails, then that line shows, the button has no count and the send goes with `only: free` and no ids (%s)",
+    async (_, goodReads) => {
+      let reads = 0;
+      api.answers.listTechsFreeAt = () => {
+        reads += 1;
+        return reads > goodReads ? failed("service_unavailable") : freeThen();
+      };
+      await openLater();
+      await afterPause();
+      if (goodReads > 0) await settle(10_100);
+      const line = who();
+
+      await pressButton("Send to free techs");
+
+      expect(reads).toBe(goodReads + 1);
+      expect(line).toContain(CHECK_LATER);
+      expect(line).not.toContain("Mike Tan");
+      expect(bodyOf("sendOffers")).toEqual({ businessId: A, only: "free" });
+    },
+  );
+
+  it('Given the read is on its way, then "Loading your techs…" shows; pressing the button then sends `only: free` with no ids', async () => {
+    api.answers.listTechsFreeAt = never;
+    await openLater();
+    await afterPause();
+    const line = who();
+
+    await pressButton("Send to free techs");
+
+    expect(line).toContain("Loading your techs…");
+    expect(bodyOf("sendOffers")).toEqual({ businessId: A, only: "free" });
+  });
+});
+
+describe("The time changes", () => {
+  beforeEach(() => {
+    api.answers.listTechsFreeAt = freeThen;
+  });
+
+  it("Given a list for 2:00 PM, when the time is changed to 4:00 PM, then the list and the count are gone at once", async () => {
+    await openLater();
+    await afterPause();
+    const before = [rows(), clean(mainButton())];
+
+    await type("time", "16:00");
+
+    // Not asked yet: it is the change that took them away.
+    expect(askedFree()).toHaveLength(1);
+    expect(before).toEqual([FREE_ROWS, "Send to 2 free techs"]);
+    expect([rows(), clean(mainButton())]).toEqual([[], "Send to free techs"]);
+  });
+
+  it("Given three changes of the time within 250 ms, then only the last one is asked", async () => {
+    await openLater();
+    await type("time", "15:00");
+    await type("time", "16:00");
+    const early = askedFree().length;
+
+    await afterPause();
+
+    expect(early).toBe(0);
+    expect(askedFree()).toEqual([{ businessId: A, start: FOUR, minutes: 60 }]);
+  });
+
+  it("Given the answer for 2:00 PM comes after the one for 4:00 PM, then 4:00 PM's list stays", async () => {
+    const two = hold();
+    const four = hold();
+    api.answers.listTechsFreeAt = ({ query }) => (query?.start === TWO ? two.answer : four.answer);
+    await openLater();
+    await afterPause();
+    await type("time", "16:00");
+    await afterPause();
+
+    four.land(freeAt({ techId: MIKE }));
+    await settle();
+    two.land(freeThen());
+    await settle();
+
+    expect(askedFree().map((query) => query?.start)).toEqual([TWO, FOUR]);
+    expect(rows()).toEqual(["Mike Tan Free"]);
+    expect(clean(mainButton())).toBe("Send to 1 free tech");
+  });
+
+  it("Given the job type or Length is changed, then it is asked again with the new minutes", async () => {
+    api.answers.listJobTypes = () =>
+      ok({ jobTypes: [typeNamed("Drain cleaning", 1), typeNamed("Rekey", 2, 30)] });
+    await openLater();
+    await afterPause();
+
+    await pick("jobTypeId", "Rekey");
+    await afterPause();
+    await openMore();
+    await chooseLength("2 h");
+    await afterPause();
+
+    expect(askedFree()).toEqual(
+      [60, 30, 120].map((minutes) => ({ businessId: A, start: TWO, minutes })),
+    );
+  });
+
+  it("Given When goes back to Now, then the board's free techs show and the send is as before", async () => {
+    api.answers.listTechsFreeAt = () => freeAt({ techId: BUSY });
+    await openLater();
+    await afterPause();
+    const then = rows();
+
+    await pick("when", "Now");
+    const now = rows();
+    await pressButton("Send to 2 free techs");
+
+    expect(then).toEqual(["Bo Busy Free"]);
+    expect(now).toEqual(FREE_ROWS);
+    expect(ids()).toEqual([MIKE, DANI].sort());
+    expect(bodyOf("sendOffers")?.only).toBe("taking_offers");
+  });
+
+  it("Given the form stays open and visible for 60 seconds, then it is asked again; hidden, then it is not", async () => {
+    await openLater();
+    await afterPause();
+    const first = askedFree().length;
+    await settle(10_100);
+    const afterMinute = askedFree().length;
+
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await settle(30_000);
+
+    expect([first, afterMinute]).toEqual([1, 2]);
+    expect(askedFree()).toHaveLength(2);
+  });
+});
+
+describe("One tech, later", () => {
+  beforeEach(() => {
+    api.answers.listTechsFreeAt = freeThen;
+  });
+  async function openOneTech() {
+    await openLater();
+    await pick("who", "One tech");
+    await afterPause();
+  }
+
+  it('Given a later time, then every tech but the caller is listed with "Free", "Free until 5:15 PM", "Busy then" or "Not taking offers"', async () => {
+    await openOneTech();
+
+    expect(rows()).toEqual([...FREE_ROWS, "Bo Busy Busy then", "Fay Off Not taking offers"]);
+  });
+
+  it('Given a tech who is "Busy then", when they are picked and sent, then `assignJob` goes with `allowOverlap` false and `tech_busy` shows its dialog', async () => {
+    api.answers.assignJob = () => failed("tech_busy", [{ path: "busyJobIds", message: B }]);
+    await openOneTech();
+    const listed = rows();
+
+    await pick("who", "Bo Busy");
+    await pressButton("Assign to Bo");
+
+    expect(listed).toContain("Bo Busy Busy then");
+    expect(bodyOf("assignJob")).toEqual({ businessId: A, techId: BUSY, allowOverlap: false });
+    expect(clean(document.querySelector('[role="alertdialog"]'))).toContain("Bo Busy is busy then");
+  });
+
+  it("Given a picked tech, when the time is changed, then they stay picked", async () => {
+    api.answers.listTechsFreeAt = ({ query }) =>
+      freeAt({ techId: MIKE, isFree: query?.start === TWO });
+    await openOneTech();
+    await pick("who", "Mike Tan");
+    const before = picked("who");
+
+    await type("time", "16:00");
+    const during = [picked("who"), clean(mainButton())];
+    await afterPause();
+
+    expect(before).toEqual(["One tech", "Mike Tan Free"]);
+    expect(during).toEqual([["One tech", "Mike Tan"], "Assign to Mike"]);
+    expect(picked("who")).toEqual(["One tech", "Mike Tan Busy then"]);
+    expect(clean(mainButton())).toBe("Assign to Mike");
+  });
+
+  it("Given the read fails, then the names show with no line and can be picked", async () => {
+    api.answers.listTechsFreeAt = () => failed("service_unavailable");
+    await openOneTech();
+    const listed = rows();
+
+    await pick("who", "Mike Tan");
+    await pressButton("Assign to Mike");
+
+    expect(askedFree()).toHaveLength(1);
+    expect(listed).toEqual(["Dani Reyes", "Mike Tan", "Bo Busy", "Fay Off"]);
+    expect(bodyOf("assignJob")).toMatchObject({ techId: MIKE });
+  });
+});
+
+// Each asks once first, so "not sent" is not just a form that never asks.
+describe("Who is free later is not asked", () => {
+  beforeEach(() => {
+    api.answers.listTechsFreeAt = freeThen;
+  });
+
+  it.each(["Me", "Decide later", "Now"])(
+    "Given Me, Decide later or Now, then `listTechsFreeAt` is not sent (%s)",
+    async (choiceName) => {
+      await openLater();
+      await afterPause();
+      const before = askedFree().length;
+
+      if (choiceName === "Now") await pick("when", "Now");
+      else {
+        await pick("who", choiceName);
+        await type("time", "16:00");
+      }
+      await settle(10_100);
+
+      expect(before).toBe(1);
+      expect(askedFree()).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ["job.assign", null, undefined],
+    ["job.view_all", "It goes to every tech who takes offers.", { businessId: A }],
+  ])(
+    "Given no `job.assign` or no `job.view_all`, then it is not sent and the form is as before (%s)",
+    async (action, line, sent) => {
+      await openLater();
+      await afterPause();
+      const withIt = askedFree().length;
+      await pressButton("Cancel");
+      sessionStorage.clear();
+
+      await open({ [A]: OWNER.filter((one) => one !== action) });
+      await fillJob();
+      await later();
+      await afterPause();
+      const shown = field("who") && who();
+      await pressMain();
+
+      expect(withIt).toBe(1);
+      expect(askedFree()).toHaveLength(1);
+      expect(shown).toEqual(line && expect.stringContaining(line));
+      expect(bodyOf("sendOffers")).toEqual(sent);
+      expect(asked("createJob")).toHaveLength(1);
+    },
+  );
+
+  it('Given the board failed, then "It goes to every tech who takes offers." shows and the send has no ids and no `only`, as before', async () => {
+    await openLater();
+    await afterPause();
+    const withBoard = askedFree().length;
+    api.answers.getBoard = () => failed("service_unavailable");
+    await reload();
+    await openNewJob();
+    await afterPause();
+    const line = who();
+
+    await pressButton("Send to free techs");
+
+    expect(withBoard).toBe(1);
+    expect(askedFree()).toHaveLength(1);
+    expect(line).toContain("It goes to every tech who takes offers.");
+    expect(bodyOf("sendOffers")).toEqual({ businessId: A });
   });
 });

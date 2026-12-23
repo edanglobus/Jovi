@@ -525,6 +525,7 @@ export const dispatchRoutes = [
   getAvailability,
   setAvailability,
   listUnavailableTechs,
+  listTechsFreeAt,
   handBackJob,
   takeBackJob,
   pullBackJob,
