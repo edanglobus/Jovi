@@ -63,6 +63,13 @@ export function answerFor(
   return data.start === asked.start && data.minutes === asked.minutes ? data.techs : null;
 }
 
+/** The first answer is on its way. Once a read of this time failed it says so until one comes: each new try is
+ * pending again, and the line must not go back to loading. */
+export const isFirstAsk = (
+  techs: TechFreeAt[] | null,
+  { errorUpdateCount }: { errorUpdateCount: number },
+): boolean => techs === null && errorUpdateCount === 0;
+
 /** Runs once after this long, unless stopped before. */
 export function settleAfter(ms: number, run: () => void): () => void {
   const timer = setTimeout(run, ms);

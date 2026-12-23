@@ -12,7 +12,7 @@ Traces: `product-spec.md` F2 ("Owner picks one tech, several, or all"), F11 (job
 - [x] 3. Green: `laterTime`, `freeThen` and `waitUntil` in shared; the web uses them, its tests unchanged
 - [x] 4. Green: phone `free-at.ts`, `who.ts`, `hooks/use-free-at.ts`, `hooks/use-new-job.ts`, one line in `en.ts`
 - [x] 5. Docs: the New job line in `apps/mobile/AGENTS.md`; "done in B567" by B499's Follow-up and in B379's Out of scope
-- [ ] 6. App size under `bundle-limit.json`, web first load budget, `pnpm verify`, reviews, retro, PR ready
+- [x] 6. App size under `bundle-limit.json`, web first load budget, `pnpm verify`, reviews, retro, PR ready
 
 `when-and-who.test.ts` has 2 lines for a later time ("no count", "then no line"). They pass no answer, so they stay true
 and unchanged: that is "not known".

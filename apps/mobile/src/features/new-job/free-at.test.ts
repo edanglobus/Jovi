@@ -22,7 +22,7 @@ import {
   TWO_PM,
 } from "./fake-new-job";
 import type { NewJobDraft } from "./form";
-import { answerFor, freeAtOptions, settleAfter, timeToAsk } from "./free-at";
+import { answerFor, freeAtOptions, isFirstAsk, settleAfter, timeToAsk } from "./free-at";
 
 const FOUR_PM = "2026-12-15T22:00:00.000Z";
 const two = { start: TWO_PM, minutes: 45 };
@@ -63,6 +63,8 @@ function watch(call: Call, asked: Asked, businessId = A) {
   return {
     ask: (next: Asked) => observer.setOptions(options(next)),
     answer: (form: Asked = asked) => answerFor(form, observer.getCurrentResult()),
+    isFirst: () => isFirstAsk(null, observer.getCurrentResult()),
+    status: () => observer.getCurrentResult().status,
   };
 }
 
@@ -163,6 +165,21 @@ describe("Old answers", () => {
 
     expect(api.routes()).toEqual(["listTechsFreeAt", "listTechsFreeAt"]);
     expect(idsOf(query.answer())).toEqual([DANI]);
+  });
+
+  it("Given the first read failed, while the next one runs, then it does not go back to loading", async () => {
+    const waiting = new Promise<ApiResult<unknown>>(() => undefined);
+    const tries = [Promise.resolve(offline as ApiResult<unknown>), waiting];
+    const query = watch((() => tries.shift()) as unknown as Call, two);
+    const atFirst = query.isFirst();
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(atFirst).toBe(true);
+    // TanStack itself calls a new try pending.
+    expect(query.status()).toBe("pending");
+    expect(query.isFirst()).toBe(false);
   });
 
   it("Given an answer, when the next read fails, then the answer is gone", async () => {

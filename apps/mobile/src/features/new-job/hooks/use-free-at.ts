@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
-import { answerFor, freeAtOptions, settleAfter, timeToAsk } from "../free-at";
+import { answerFor, freeAtOptions, isFirstAsk, settleAfter, timeToAsk } from "../free-at";
 import type { WhoView } from "../who";
 
 /** The length can be typed: ask once it rests. */
@@ -52,7 +52,7 @@ export function useFreeAt({
     /** The view with who is free at its own time; another time or length than the answer's: not known. */
     addTo(view: WhoView): WhoView {
       const techs = answerFor(active ? timeToAsk(view, jobType, new Date()) : null, answer);
-      return { ...view, later: { techs, isAsking: wanted !== null && !techs && !answer.isError } };
+      return { ...view, later: { techs, isAsking: wanted !== null && isFirstAsk(techs, answer) } };
     },
   };
 }
