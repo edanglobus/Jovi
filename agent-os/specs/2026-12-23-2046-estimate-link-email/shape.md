@@ -22,7 +22,7 @@ no write path has to remember to revoke, and a new one is covered too.
 
 - All links of that customer follow, on every job
 - **Page**: the 410 "This estimate is not open anymore" that expired and replaced links show: business name, phone,
-  city and logo, nothing of the estimate or customer, and no word about an email. A stranger can't tell why
+  city and logo, nothing of the estimate or customer. Its text stays as it is, so it does not say why. A stranger can't tell why
 - **Already decided**: also closed, since it shows the name, lines and price. The decision, the job's price and the
   notices stay. A repeated press shows the same 410
 - **A new email works**: the hash is of the address that email is really sent to, taken in the same read

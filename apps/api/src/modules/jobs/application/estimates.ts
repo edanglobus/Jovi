@@ -112,8 +112,9 @@ export const decideEstimate =
     businessId: string,
     estimateId: string,
     decision: EstimateDecision,
+    inbox: string | null,
   ): Promise<DecideEstimateOutcome> => {
-    const decided = await estimates.decide(businessId, estimateId, decision);
+    const decided = await estimates.decide(businessId, estimateId, decision, inbox);
     if (decided.outcome === "decided") await outbox.deliverDue(REQUEST_DELIVER_MAX);
     return decided;
   };

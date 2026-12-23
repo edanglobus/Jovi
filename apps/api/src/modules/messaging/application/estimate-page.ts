@@ -7,6 +7,8 @@ import type { EstimatePageFacts, EstimateRepo } from "./ports";
 export interface EstimateTarget {
   businessId: string;
   estimateId: string;
+  /** Hash of the address the link was mailed to; none in links from before B533. Never log it. */
+  inbox?: string | undefined;
 }
 
 /** What the page shows: the facts, plus the logo link when there is one to show. */
@@ -19,6 +21,7 @@ export type DecideEstimate = (
   businessId: string,
   estimateId: string,
   decision: EstimateDecision,
+  inbox: string | null,
 ) => Promise<
   { outcome: "decided"; decision: EstimateDecision; decidedAt: string } | { outcome: string }
 >;
@@ -31,8 +34,8 @@ interface Deps {
 
 const pageOf =
   ({ estimates, logoUrl }: Deps) =>
-  async ({ businessId, estimateId }: EstimateTarget): Promise<EstimatePage> => {
-    const facts = await estimates.page(businessId, estimateId);
+  async ({ businessId, estimateId, inbox }: EstimateTarget): Promise<EstimatePage> => {
+    const facts = await estimates.page(businessId, estimateId, inbox ?? null);
     if (facts.outcome === "not_found") return facts;
     const logo = facts.logoId && logoUrl ? logoUrl(businessId, facts.logoId) : null;
     return { ...facts, logoUrl: logo };
@@ -56,7 +59,12 @@ export const answerEstimate =
     if (!target) return { outcome: "not_found" };
     const page = await pageOf(deps)(target);
     if (page.outcome !== "found" || page.status !== "sent") return page;
-    const answer = await decide(target.businessId, target.estimateId, decision);
+    const answer = await decide(
+      target.businessId,
+      target.estimateId,
+      decision,
+      target.inbox ?? null,
+    );
     // Saved: no second read, as a failed one would say that nothing changed.
     if ("decidedAt" in answer) {
       return { ...page, status: answer.decision, decidedAt: answer.decidedAt };
