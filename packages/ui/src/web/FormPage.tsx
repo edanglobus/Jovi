@@ -10,12 +10,23 @@ export type FormPageProps = {
   children: ReactNode;
   /** The panel, seen from 900 px. */
   aside?: ReactNode;
+  /** A wide picture at the end of the logo's line under 900 px, where the panel has no room. */
+  smallPicture?: ReactNode;
   /** Small gray links at the bottom of the form's side. */
   foot?: ReactNode;
 };
 
-export function FormPage({ logo, title, subtitle, children, aside, foot }: FormPageProps) {
+export function FormPage({
+  logo,
+  title,
+  subtitle,
+  children,
+  aside,
+  smallPicture,
+  foot,
+}: FormPageProps) {
   const hasFoot = foot !== undefined;
+  const hasSmallPicture = smallPicture !== undefined;
   return (
     <div className="@container bg-bg-surface font-sans text-text-primary">
       <div className="box-border flex min-h-svh gap-3 p-3">
@@ -25,8 +36,25 @@ export function FormPage({ logo, title, subtitle, children, aside, foot }: FormP
             hasFoot && "pb-6",
           )}
         >
-          <div className="flex">{logo}</div>
-          <main className="mx-auto box-border flex w-full max-w-[400px] flex-1 flex-col gap-7 pt-11 @min-[900px]:justify-center @min-[900px]:pt-6">
+          <div
+            className={cn(
+              "flex items-start justify-between",
+              hasSmallPicture && "mx-auto w-full max-w-[400px] @min-[900px]:max-w-none",
+            )}
+          >
+            {logo}
+            {hasSmallPicture ? (
+              <div className="w-[52%] max-w-[260px] shrink-0 @min-[900px]:hidden [&>img]:block [&>img]:h-auto [&>img]:w-full">
+                {smallPicture}
+              </div>
+            ) : null}
+          </div>
+          <main
+            className={cn(
+              "mx-auto box-border flex w-full max-w-[400px] flex-1 flex-col gap-7 pt-11 @min-[900px]:justify-center @min-[900px]:pt-6",
+              hasSmallPicture && "pt-2",
+            )}
+          >
             <div className="flex flex-col gap-1.5">
               <h1 className="m-0 text-balance text-heading-1 @min-[900px]:text-display">{title}</h1>
               {subtitle ? (

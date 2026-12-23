@@ -56,11 +56,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
-  `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
-  clear). `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
+  `PRODUCT_NAME` and `public/app-mark.svg`. `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
   are only for the failed log out now (B348)
-  Beside the form: the mascot; on create account (`isNew`) the phone picture (B545)
-- `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`) and `MascotPeek` (wraps the one card that needs a
+  Beside the form: one picture of the mascot with the app, `MascotWithApp` in a `ScenePanel` (B545)
+- `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
@@ -145,6 +144,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
     `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes
     are worked out from `calendarBlockMinutes`, not from the job's length
+  - An empty half hour is a slot (B536, `slot.ts`): a press opens New job with its time and tech
+    (`openNewJob(undefined, slot)`). Not one that started or that a job touches. Mouse and touch only, no tab stop;
+    closing goes back into that column. In Week a press beside the cards opens the day
   - A press on a job opens the jobs panel. Assign tech and Move (only with `job.assign`) open `AssignDrawer`
     (B147) in its place, one panel at a time: techs from `/v1/jobs/{id}/free-techs` (an erased one is named in
     `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens
@@ -291,6 +293,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)
+  - From a calendar slot (B536, `withSlot`): nothing is saved, the lookup's fill neither, until the person changes something
   - The business can change while a send is on its way (B519): A's form is gone, so what failed goes to
     `onLate` and the shell shows it as a banner until Close, naming the job and its business (`outcome.ts`)
   - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`, `outcome.ts`; state in `hooks/`. `Fields.tsx`,
@@ -322,7 +325,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

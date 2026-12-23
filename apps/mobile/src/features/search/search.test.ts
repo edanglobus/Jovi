@@ -341,15 +341,16 @@ describe("states", () => {
     expect(clear).not.toHaveBeenCalled();
   });
 
-  it("given no connection, when it shows, then “You're offline” and Check connection show", () => {
+  it("given no connection, when it shows, then “No internet” and Try again show, with the unplugged picture (B541)", () => {
     const state = jobsListState({ ...none, offline: true });
 
     const card = stateCard(state);
 
     expect(state).toBe("offline");
     expect(card).toEqual({
-      title: "You're offline",
-      action: { kind: "retry", label: "Check connection" },
+      title: "No internet",
+      action: { kind: "retry", label: "Try again" },
+      pose: "unplugged",
     });
     const refetch = vi.fn();
     runStateAction(card.action, { refetch, clear: vi.fn() });
