@@ -36,12 +36,12 @@ The Me row "Invite a tech" becomes **Team**, with the rule of today: the first b
 
 Same steps as the web. `invite-flow.ts` holds them in plain TypeScript, like `who-takes-it/send.ts`; the screen only draws.
 
-| Step    | Head and its link                  | Shows                                                                                           | Main button                                              |
-| ------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `form`  | "Invite a tech", Cancel            | Name, Send it by (Text first), Mobile phone or Email, Tech share, the message box                | "Open Messages", "Open WhatsApp" or "Send email invite"  |
+| Step    | Head and its link                   | Shows                                                                                                     | Main button                                               |
+| ------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `form`  | "Invite a tech", Cancel             | Name, Send it by (Text first), Mobile phone or Email, Tech share, the message box                         | "Open Messages", "Open WhatsApp" or "Send email invite"   |
 | `again` | The name; Close, or Back to `ready` | "Invited by email on Dec 14. The link expired on Dec 21.", Send it by, the field filled in, Cancel invite | "Send a new link", "The old link stops working." under it |
-| `ready` | "Invite ready", Done               | "Did the message to Luis go out? ...", the person with "Waiting to join · works until Dec 29", the ways | "Invite another tech"                                    |
-| `ended` | The name, Done                     | Only why a resend ended                                                                         | none                                                     |
+| `ready` | "Invite ready", Done                | "Did the message to Luis go out? ...", the person with "Waiting to join · works until Dec 29", the ways   | "Invite another tech"                                     |
+| `ended` | The name, Done                      | Only why a resend ended                                                                                   | none                                                      |
 
 - Checks on press, every wrong field at once, nothing sent. A typed phone and email are both kept while switching
 - Tech share: "Business default" ("35% of each job, after parts"; "Of each job, after parts" when not read) or "Only for Luis"
@@ -56,10 +56,10 @@ Same steps as the web. `invite-flow.ts` holds them in plain TypeScript, like `wh
 
 ## Sending
 
-| Way      | Call                                           | Then                                               |
-| -------- | ---------------------------------------------- | -------------------------------------------------- |
-| Text     | `createInvite` with `channel: "text"`, `phone` | `Linking.openURL(smsUrl(phone, message))`          |
-| WhatsApp | same with `"whatsapp"`                         | `Linking.openURL(whatsAppUrl(phone, message))`     |
+| Way      | Call                                           | Then                                                |
+| -------- | ---------------------------------------------- | --------------------------------------------------- |
+| Text     | `createInvite` with `channel: "text"`, `phone` | `Linking.openURL(smsUrl(phone, message))`           |
+| WhatsApp | same with `"whatsapp"`                         | `Linking.openURL(whatsAppUrl(phone, message))`      |
 | Email    | same with `"email"`, `email`                   | nothing opens. `emailSent: false`: the step says so |
 
 - `openURL` is called with no `canOpenURL` first (that one needs `app.json` changes and a new build). It refuses: the ready step says
@@ -75,16 +75,16 @@ Same steps as the web. `invite-flow.ts` holds them in plain TypeScript, like `wh
 - The sheet is swiped away before the answer: nothing opens and no link shows; the list is read again. A failure, also an email that
   did not go out, then shows an `Alert` that names nobody; none when the session or access is gone
 
-| Answer                         | The person reads                                                                                         |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| 409 `already_member`           | "This person is already on your team."                                                                   |
-| 409 `invite_used`              | "Tom already joined."                                                                                    |
-| 429 `rate_limited`             | "Too many invite emails today. Send it by text or WhatsApp, or try tomorrow."                            |
-| 400                            | "Check the name and the phone or email."                                                                 |
-| Create: no answer              | "Check your connection and try again." Safe to send again: the new invite replaces the first             |
-| Resend: no clear answer        | "We got no answer, so the old link may not work. Check the waiting list in Team and send it again there." |
-| Resend, cancel: 404            | "This invite is no longer there."                                                                        |
-| Any 403 or `no_business`; create: 404 | "The owner manages the team", every field and the link gone                                       |
+| Answer                                | The person reads                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 409 `already_member`                  | "This person is already on your team."                                                                    |
+| 409 `invite_used`                     | "Tom already joined."                                                                                     |
+| 429 `rate_limited`                    | "Too many invite emails today. Send it by text or WhatsApp, or try tomorrow."                             |
+| 400                                   | "Check the name and the phone or email."                                                                  |
+| Create: no answer                     | "Check your connection and try again." Safe to send again: the new invite replaces the first              |
+| Resend: no clear answer               | "We got no answer, so the old link may not work. Check the waiting list in Team and send it again there." |
+| Resend, cancel: 404                   | "This invite is no longer there."                                                                         |
+| Any 403 or `no_business`; create: 404 | "The owner manages the team", every field and the link gone                                               |
 
 ## Shared rules (`packages/shared/src/invite-rules.ts`, new)
 
@@ -110,12 +110,12 @@ sentences as the web's.
 
 ## Existing tests that change
 
-| File                               | What changes                                                                                                     |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `team/invite-tech.test.ts`         | The Me row says Team; `shareInvite` and its words go. Its checks, share and percent lines move to the new tests    |
-| `shell/phone-shell.test.ts`        | `team/invite` is a sheet, no longer `modal`; `delete-account` stays                                              |
-| `help/help.test.ts`                | "Go to Me, then Team, and tap Invite." The answer also drops "only for that number", untrue since B130            |
-| Visual: ShareChoices and any above | A new baseline for `components-sharechoices--picks`; the others only gain stories                                 |
+| File                               | What changes                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `team/invite-tech.test.ts`         | The Me row says Team; `shareInvite` and its words go. Its checks, share and percent lines move to the new tests |
+| `shell/phone-shell.test.ts`        | `team/invite` is a sheet, no longer `modal`; `delete-account` stays                                             |
+| `help/help.test.ts`                | "Go to Me, then Team, and tap Invite." The answer also drops "only for that number", untrue since B130          |
+| Visual: ShareChoices and any above | A new baseline for `components-sharechoices--picks`; the others only gain stories                               |
 
 `board/get-started.test.ts` and `team/join-invite.test.ts` stay as they are.
 
