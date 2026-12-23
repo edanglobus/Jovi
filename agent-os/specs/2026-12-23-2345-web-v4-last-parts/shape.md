@@ -48,7 +48,7 @@ Looks are classes with v4 variables: `features/ui/ui.css` for the shared parts, 
 | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `ui/components.test.tsx`         | Banner's colors are read as its type's mark and the css; the `minBlockSize` test keeps only its body line |
 | `auth/components/styles.test.ts` | Deleted with `authStyles`                                                                                 |
-| `auth/pages/auth-pages.test.tsx` | Its last check: auth now has no color of its own (they were in `authStyles`) |
+| `auth/pages/auth-pages.test.tsx` | Its last check: auth now has no color of its own (they were in `authStyles`)                              |
 
 Every other test passes unchanged, also those of jobs, money, team, setup and `session-end.dom.test.tsx`.
 
