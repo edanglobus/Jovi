@@ -289,7 +289,7 @@ select is(
   (select jsonb_object_agg(name, array[answer ->> 'outcome', answer ->> 'reason'])
      from answers where name in ('email before', 'email after')),
   '{"email before": ["send", null], "email after": ["skipped", "not_on_the_way"]}'::jsonb,
-  'Given an on the way email not sent yet, when the job is closed early, then it is skipped as stale'
+  'Given an on the way email not sent yet, when the job is closed early, then it is skipped as `not_on_the_way`'
 );
 
 select pg_temp.make('33', 'a1', array['accepted', 'on_the_way', 'arrived']);

@@ -38,15 +38,16 @@ Signatures and answers stay, so the API version still running keeps working. No 
   but the owner of `jobs.close_job` (`service_role` can update jobs, and could set it)
 - Start from the newest body of each function: `close_check` 20261214040000, `close_job`
   20261218160218, `close_peek` 20261220190000, `check_status_move` 20261218180000
-- Triggers `queue_receipt` and `plan_review_request` on `jobs.job_events` fire only when
-  `from_status` is `arrived` (`create or replace trigger`, nothing dropped)
+- `jobs.close_tells_customer(from_status text)`: the one rule for the receipt and the review request,
+  true only from `arrived`. Triggers `queue_receipt` and `plan_review_request` on `jobs.job_events`
+  ask it (`create or replace trigger`, nothing dropped)
 
 ## What follows from a close that skipped a step
 
 | Part                 | What happens                                                                                                                |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Events               | One row, `accepted` or `on_the_way` to `done`, by the closer, no GPS point. No other row                                    |
-| "On the way" email   | None: only an `on_the_way` event queues it. One still waiting is `stale` and is skipped                                     |
+| "On the way" email   | None: only an `on_the_way` event queues it. One still waiting is `skipped`, `not_on_the_way`                                |
 | Receipt, review      | None, see below                                                                                                             |
 | Ledger               | One move, for the job's tech, with today's percents. The owner's own job: the owner's move                                  |
 | Office               | `job_closed` to the other `job.view_all` holders, as today                                                                  |
@@ -62,7 +63,7 @@ The issue Edan approved says "no customer message goes out", and `product-spec.m
 receipt and the review request as customer messages. So a close that skips Arrived sends neither, also
 when `customerEmail` came with it (the email is saved). A close from Arrived sends both as today.
 **The later note in `../2026-12-23-0016-web-close-job/shape.md` is narrower** ("for the skipped steps"),
-so the run asks Edan if the receipt should go. If yes, only the two trigger conditions change.
+so issue #802 asks Edan if they should go. If yes, only `jobs.close_tells_customer` changes.
 
 ## The tech's phone, no change here
 
