@@ -1,17 +1,9 @@
 // The questions drawer's answer view (B241, design Money / Fix request / Accept and pay, Figma
 // 222:11034): the ask card with the saved money, then the Accept and pay card. No Reply (issue 282).
 import type { FixRequest } from "@jovi/shared";
+import { Button } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import {
-  Button,
-  cardStyle,
-  ErrorState,
-  Icon,
-  LoadingState,
-  muted,
-  TextField,
-  text,
-} from "../../ui";
+import { cardStyle, ErrorState, Icon, LoadingState, muted, TextField, text } from "../../ui";
 import { type AnswerLine, askedLine, changeLines, nowLines, reasonName } from "../accept";
 import type { AcceptView } from "../hooks/use-accept";
 import { askBlock } from "../questions";
@@ -146,10 +138,10 @@ export function AcceptAsk({
 export function AcceptFooter({ accept, onCancel }: { accept: AcceptView; onCancel: () => void }) {
   return (
     <>
-      <Button variant="ghost" onPress={onCancel}>
+      <Button variant="secondary" size="sm" onClick={onCancel}>
         {t("money.accept.cancel")}
       </Button>
-      <Button onPress={accept.onSend} disabled={!accept.canSend}>
+      <Button size="sm" onClick={accept.onSend} disabled={!accept.canSend}>
         {t("money.accept.send")}
       </Button>
     </>

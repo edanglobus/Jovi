@@ -2,6 +2,9 @@
 // newest first, for the page's banner. Opening that job, or another business, drops its line.
 import { useState } from "react";
 
+/** One of the page's banners for a call that failed after its panel closed. */
+export type LateFailure = { jobId: string; title: string; reason: string; onClose: () => void };
+
 type Send = { businessId: string; jobId: string };
 type Late<S> = { code: string | null; send: S };
 

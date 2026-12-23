@@ -35,6 +35,8 @@ export interface JobsPages {
   /** The date filter `page` was asked with: not yet the new one while its answer is awaited. */
   shownDate: DateFilter | null;
   state: JobsPageState;
+  /** The business has no job at all, whatever the filters say. */
+  noJobsYet: boolean;
   /** Show older jobs; null when there are none. */
   older: { onLoad: () => void; loading: boolean } | null;
   retry: () => void;
@@ -108,6 +110,8 @@ export function useJobsPages(ask: Ask): JobsPages {
           day.zone,
         );
 
+  const noJobsYet = read?.allJobs === 0;
+
   const hasMore = page !== undefined && page.nextCursor !== null;
   const pastDate = !hasMore && ask.filters.date === "last_7_days";
   const loadingPastDate = firstLimit !== null && query.isPlaceholderData;
@@ -128,6 +132,7 @@ export function useJobsPages(ask: Ask): JobsPages {
     readAt: query.dataUpdatedAt,
     shownDate,
     state,
+    noJobsYet,
     older: page && (hasMore || pastDate || loadingPastDate) ? { onLoad, loading } : null,
     retry: () => {
       if (day.zone === "failed") day.retry();

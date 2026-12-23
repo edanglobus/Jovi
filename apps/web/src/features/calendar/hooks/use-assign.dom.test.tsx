@@ -274,8 +274,8 @@ async function open() {
 
 const clean = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
-const busy = () => host.querySelector<HTMLElement>('[role="alertdialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const busy = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 const buttonIn = (scope: Element | null, name: string) =>
   [...(scope?.querySelectorAll("button") ?? [])].find(
     (one) => clean(one) === name || one.getAttribute("aria-label") === name,
@@ -955,7 +955,7 @@ describe("calendar assign permissions", () => {
 
     auth.businesses = { [B]: ["job.view_all", "job.assign"] };
     await rerender();
-    const onB = clean(host);
+    const onB = clean(document.body);
     const drawerOnB = drawer();
     auth.businesses = { [B]: ["job.view_all", "job.assign"], [A]: ["job.view_all", "job.assign"] };
     await rerender();
@@ -1021,7 +1021,7 @@ describe("calendar assign permissions", () => {
 // Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (Drawer header, Customer row,
 // Permissions). Design: Assign tech / Drawer 188:9350, Move to another tech / Drawer 188:9768.
 /** The line above the drawer's title. */
-const eyebrow = () => clean(drawer()?.querySelector("header h2")?.previousElementSibling);
+const eyebrow = () => clean(drawer()?.querySelector("h2")?.previousElementSibling);
 const factNames = () => [...(drawer()?.querySelectorAll("dt") ?? [])].map((one) => clean(one));
 /** The Customer row's line, or null when there is no Customer row. */
 const customerRow = () => {

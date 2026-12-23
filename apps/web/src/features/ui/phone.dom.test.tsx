@@ -2,7 +2,6 @@
 // these pin the hooks the phone CSS needs; the look is checked in a real browser at 390 px.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DrawerPanel } from "./Drawer";
 import { Table } from "./Table";
 
 function mount(node: React.ReactElement) {
@@ -36,14 +35,4 @@ describe("Pages on a phone (B416)", () => {
       ]);
     },
   );
-
-  it("Given a drawer with a footer, then its buttons may wrap", () => {
-    const host = mount(
-      <DrawerPanel title="Job" titleId="t" onClose={() => undefined} footer={<span>Edit</span>}>
-        body
-      </DrawerPanel>,
-    );
-
-    expect(host.querySelector("footer")?.style.flexWrap).toBe("wrap");
-  });
 });

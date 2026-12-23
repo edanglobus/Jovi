@@ -19,6 +19,7 @@ export function CreateAccountPage() {
   if (step.step === "code") {
     return (
       <AuthPage
+        isNew
         title={t("signUp.code.title")}
         subtitle={
           <>
@@ -35,7 +36,7 @@ export function CreateAccountPage() {
   const formStep: SignUpFormStep =
     step.step === "form" ? step : { step: "form", lines: {}, error: null };
   return (
-    <AuthPage title={t("signUp.title")} subtitle={t("signUp.subtitle")}>
+    <AuthPage isNew title={t("signUp.title")} subtitle={t("signUp.subtitle")}>
       <SignUpFormFields step={formStep} signUp={signUp} />
       <FormNote align="center">
         {t("signUp.haveAccount")} <TextLink href={LOG_IN_PATH}>{t("signUp.logIn")}</TextLink>

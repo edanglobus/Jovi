@@ -13,6 +13,7 @@ export const en = {
 
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
   // Beside every log in and create account page (B449).
+  "auth.mascot.title": "You do the job.\nI do the math.",
   "auth.preview.title": "See what needs you, then get on with the day.",
   "logIn.title": "Welcome back",
   "logIn.subtitle": "Log in to see where the day stands.",
@@ -857,6 +858,9 @@ export const en = {
   "jobs.loading": "Loading jobs list…",
   "jobs.error": "Jobs couldn't load",
   "jobs.errorBody": "Your filters are still selected. Try loading this list again.",
+  "jobs.newJob": "New job",
+  "jobs.noneYet": "Quiet. Too quiet.",
+  "jobs.noneYetBody": "When a customer calls, add the job here and send it to a tech.",
   "jobs.empty": "No jobs match these filters",
   "jobs.emptyBody": "Try another search or clear your filters to see more jobs.",
   "jobs.clearFilters": "Clear filters",

@@ -1,4 +1,4 @@
-// Key handling of the Drawer, plain so it is tested without a browser.
+// Key handling of the old Dialog and the photo, plain so it is tested without a browser.
 
 type Focusable = { focus: () => void };
 export type DrawerKey = {

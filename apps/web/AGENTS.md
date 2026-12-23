@@ -59,6 +59,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
   clear). `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
   are only for the failed log out now (B348)
+  Beside the form: the mascot; on create account (`isNew`) the phone picture (B545)
+- `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`) and `MascotPeek` (wraps the one card that needs a
+  look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
+  New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
   first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
@@ -146,7 +150,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens
     the Tech busy `Dialog` (anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
     reasons from `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
-    drawer for one job outside the calendar: it reads the job's own day, or says it couldn't open
+    panel for one job outside the calendar: it reads the job's own day, or says it couldn't open.
+    Beside the page like a job (B470, looking: a dimmed page would hide the preview, which scrolls into view)
 - `src/features/jobs/`: `/jobs`, every job of the business (B101, v4 B345, design/v4/jobs-table.png):
   views (`Segmented`), search (250 ms debounce, `q` only from 2 characters, in the POST body,
   never the URL), Filter jobs drawer (Date, Status, Technician, Payment), a chip per filter
@@ -173,7 +178,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
   An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
-  (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
+  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
@@ -183,8 +188,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
   `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again;
   a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
-  Edit job, Resend, Filters and the small dialogs are still `features/ui` ones, inside
-  `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
+  Edit job, Resend, Correct the amount and Close open in the job's place, dimmed (`openForm` in `JobDrawer`):
+  one `Drawer` element whose `subject` changes, so it still knows what opened it. Filters is a typing panel over the
+  page. The small dialogs and the photo are still `features/ui` ones, inside `OverPanel`, which puts them over the
+  panel and keeps their Escape.
   `JobsPanel` is the page without hooks (not in the door)
   Another page opens a job in its own panel through the door (B469): `useJobPanel` (call it always, nulls
   when none is open; `listed` is the row found in the page's list at each render, never a copy, `listedAt`
@@ -251,7 +258,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
   `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
   history table from one `/v1/settlements` per tech (10 newest) opening a read-only settlement.
-  Both are `DataTable`s with one band, cards under 900 px. A row opens the tech drawer with open
+  Both are `DataTable`s with one band, cards under 900 px. A tech, a settlement and the questions open in the shared
+  side panel, beside the page (B470, `openPanel` in `money-page.tsx`); answering a question dims it. A row opens the tech drawer with open
   lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one Idempotency-Key
   per confirm step, `settle.ts`; the step keeps the amount it opened with and sends it as
   `seenBalanceCents`, a 409 `balance_changed` closes it with a note, B441); its Settle up button opens the same drawer on the confirm step,
@@ -311,10 +319,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction
