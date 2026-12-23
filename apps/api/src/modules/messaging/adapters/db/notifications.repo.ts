@@ -55,7 +55,7 @@ const listedRow = notificationFields
     amount_cents: z.int().nullable(),
     // B173: set on export_ready rows (20261220204100).
     export_id: z.uuid().nullish(),
-    // B435: set on job_added rows, null when the reader may not see every job (20261223211200).
+    // B435: set on job_added rows, null when the reader may not see every job (20261223213300).
     added_job: z
       .object({
         tech_name: z.string().nullable(),

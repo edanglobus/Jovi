@@ -95,6 +95,8 @@ Each with a customer B knows (saved name, email, address, past jobs) and a new o
       stays
 - [x] Given the owner changed the job's address since, when it is undone, then the typed address leaves the customer
 - [x] Given the owner typed the same name on their own job for that customer, then it stays after the undo
+- [x] Given someone saved the same email on another job of that customer since, then it stays after the undo
+- [x] Given files on the job, when it is undone, then they are deleted too
 - [x] Given an estimate or invoice on the job, or a notice that already went out, then 409 `undo_too_late`
 - [x] Given the same undo again, then 200 and nothing changes
 - [x] Given the tech is on the way, or gave the job back, or the owner gave it to someone else, then 409 `undo_too_late`
@@ -102,6 +104,7 @@ Each with a customer B knows (saved name, email, address, past jobs) and a new o
 ## Erase and audit
 
 - [x] Given the owner erases the customer after the close, then the typed name, address and email are gone too
+- [x] Given the customer was erased, when the tech saves an email on the job they added, then nothing is kept
 - [x] Given an add and an undo, then the audit rows say who did it and show personal fields only as "changed"
 
 ## Permissions

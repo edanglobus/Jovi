@@ -89,7 +89,8 @@ One helper gives the contact; every read below uses it. It applies to the caller
 - **Undo** locks the job, then `jobs.remove_added_job` (inner, granted to no one): soft deletes the job, writes
   address `erased`, clears notes, custom fields, place and the typed name, address and email. The customer: `job_count`
   down by one; deleted (all personal fields wiped) when this job made it and no other job uses it; else each
-  field this job filled goes back to empty if nobody changed it since and the owner made no job for them since
+  field this job filled goes back to empty if nobody changed it since and the owner made no job for them since.
+  An email someone saved again since stays (`jobs.keep_saved_email`). The job's files are soft deleted
 - **Another add of that customer is left**: an emptied field takes the typed value of the oldest one that has it, and
   joins that row's `filled`, so its own undo clears it. As if the undone add never was: left empty, a new customer
   would answer `no_customer_email` where a known one sends
@@ -108,7 +109,9 @@ One helper gives the contact; every read below uses it. It applies to the caller
 
 ## Inside
 
-- Migrations: `20261223210000_job_add_own_action.sql` (key and owners, in this commit), then one for the tech role,
-  `create_business`, the table and the functions. Changed functions start from their newest text
+- Four migrations: `20261223213000_job_add_own_action.sql` (key and owners), `..213100_notifications_one_added.sql`
+  (one notice per job and person), `..213200_tech_adds_reads.sql` (the table and every read) and
+  `..213300_tech_adds_job.sql` (tech role, `create_business`, add, undo, notice). Changed functions start from
+  their newest text
 - API: `application/add-own-job.ts`, `undo-own-job.ts`, `own-jobs.repo.ts`, `own-jobs.routes.ts` in `jobs`; the
   queue handler in `messaging`. New doors go in `architecture.md`

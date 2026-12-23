@@ -538,14 +538,16 @@ end
 $$;
 
 -- Door of customers: holds the customer until commit. Its own statement, so what the caller reads next
--- has every job saved before. Order: a job first, then its customer, then jobs.tech_adds. Granted to
--- no one.
-create function customers.lock_customer(business uuid, customer uuid) returns void
+-- has every job saved before. Order: a job first, then its customer, then jobs.tech_adds. False when
+-- the customer is gone. Granted to no one.
+create function customers.lock_customer(business uuid, customer uuid) returns boolean
 language plpgsql set search_path = '' as $$
 begin
   perform 1 from customers.customers c
    where c.business_id = lock_customer.business and c.id = lock_customer.customer
+     and c.deleted_at is null
      for update;
+  return found;
 end
 $$;
 
@@ -555,6 +557,17 @@ language sql set search_path = '' as $$
   update customers.customers c set email = fill_email.email
    where c.id = fill_email.customer and c.business_id = fill_email.business
      and c.deleted_at is null and c.email is null
+$$;
+
+-- An email someone saved again is theirs now, so an undo of the add that filled it keeps it. The
+-- caller holds the customer. Granted to no one.
+create function jobs.keep_saved_email(business uuid, customer uuid, email text) returns void
+language sql set search_path = '' as $$
+  update jobs.tech_adds a set filled = array_remove(a.filled, 'email')
+    from jobs.jobs j
+   where j.business_id = keep_saved_email.business and j.customer_id = keep_saved_email.customer
+     and a.business_id = j.business_id and a.job_id = j.id and 'email' = any (a.filled)
+     and customers.email_of(j.business_id, j.customer_id) = keep_saved_email.email
 $$;
 
 -- As 20261215181000, but on a job the caller added it fills only an empty email.
@@ -581,18 +594,22 @@ begin
   -- them change any customer's. It counts as typed, and the answer is the same either way.
   if exists (select 1 from jobs.my_typed_contacts() t
               where t.business_id = saved.business_id and t.job_id = saved.id) then
-    -- An undo of another add may be emptying the email right now.
-    perform customers.lock_customer(saved.business_id, saved.customer_id);
+    -- An undo of another add may be emptying the email right now, or an erase just took them.
+    if not customers.lock_customer(saved.business_id, saved.customer_id) then
+      return jsonb_build_object('outcome', 'not_found');
+    end if;
     update jobs.tech_adds a set customer_email = save_customer_email.email
      where a.business_id = saved.business_id and a.job_id = saved.id
        and save_customer_email.email is not null;
     perform customers.fill_email(saved.business_id, saved.customer_id, save_customer_email.email);
+    perform jobs.keep_saved_email(saved.business_id, saved.customer_id, save_customer_email.email);
     return jsonb_build_object('outcome', 'saved');
   end if;
   customer := customers.set_email(saved.business_id, saved.customer_id, save_customer_email.email);
   if customer is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
+  perform jobs.keep_saved_email(saved.business_id, saved.customer_id, save_customer_email.email);
   if not platform.can(save_customer_email.business, 'customer.view') then
     return jsonb_build_object('outcome', 'saved');
   end if;
@@ -662,5 +679,5 @@ $$;
 revoke execute on function
   jobs.my_typed_contacts(), jobs.customer_id_seen(jobs.jobs), jobs.contact_seen(jobs.jobs),
   jobs.held_contact(uuid, uuid), customers.lock_customer(uuid, uuid),
-  customers.fill_email(uuid, uuid, text)
+  customers.fill_email(uuid, uuid, text), jobs.keep_saved_email(uuid, uuid, text)
   from public, anon, authenticated, service_role;

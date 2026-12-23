@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(21);
 
 -- Short ids: u('a', '1') a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql immutable as $$
@@ -265,6 +265,77 @@ select results_eq(
 );
 select has_trigger('jobs', 'tech_adds', 'set_updated_at',
   'Given an undo writes on jobs.tech_adds, then updated_at follows');
+
+-- An email someone saves since, on a job that is not newer than the add.
+create function pg_temp.save_email(person text, n text, email text) returns text language sql as $$
+  select coalesce(a ->> 'outcome', a ->> 'sqlstate')
+    from pg_temp.api(person, format('select jobs.save_customer_email(%L, %L, %L)',
+                                    pg_temp.u('b', '1'), pg_temp.u('e', n), email)) a
+$$;
+create function pg_temp.close(n text) returns void language sql as $$
+  update jobs.jobs set status = 'on_the_way' where id = pg_temp.u('e', n);
+  update jobs.jobs set status = 'arrived' where id = pg_temp.u('e', n);
+  update jobs.jobs
+     set status = 'done', amount_cents = 10000, payment_method = 'cash', paid_to = 'tech',
+         tech_percent = 40, tech_share_cents = 4000, business_share_cents = 6000,
+         closed_at = now(), closed_by = tech_id
+   where id = pg_temp.u('e', n)
+$$;
+select pg_temp.customer('5', '+15554359250', 'Sally', null, '9 Saved Rd');
+select pg_temp.sent('250', '5', '3');
+create temp table same_email as select pg_temp.add('2', '251', '+15554359250', 'Tom', 'tom@example.com') as a;
+select results_eq(
+  $$select pg_temp.save_email('1', '250', 'tom@example.com'), pg_temp.undo('2', '251'),
+           pg_temp.customer_now('+15554359250')$$,
+  $$values ('saved', 'undone', 'Sally|tom@example.com|9 Saved Rd|1')$$,
+  'Given the owner saved the same email on an older job of that customer, when the add is undone, then the email stays'
+);
+select pg_temp.customer('6', '+15554359252', 'Sally', null, '9 Saved Rd');
+create temp table closed_email as
+  select pg_temp.add('2', '252', '+15554359252', 'Tom', 'tom@example.com') as a,
+         pg_temp.add('3', '253', '+15554359252', 'Tim', allow => true) as b,
+         pg_temp.add('3', '254', '+15554359252', 'Tim', allow => true) as c;
+select pg_temp.close('253'), pg_temp.close('254');
+select results_eq(
+  $$select pg_temp.save_email('3', '254', 'tim@example.com'),
+           pg_temp.peek($q$select to_jsonb(filled) from jobs.tech_adds where job_id = pg_temp.u('e', '252')$q$),
+           pg_temp.save_email('3', '253', 'tom@example.com'),
+           pg_temp.peek($q$select to_jsonb(filled) from jobs.tech_adds where job_id = pg_temp.u('e', '252')$q$),
+           pg_temp.undo('2', '252'), pg_temp.customer_now('+15554359252')$$,
+  $$values ('saved', '["email"]'::jsonb, 'saved', '[]'::jsonb, 'undone',
+            'Sally|tom@example.com|9 Saved Rd|3')$$,
+  'Given a tech closes another added job with an email, when it is the saved one, then an undo keeps it; another one changes nothing'
+);
+
+-- The customer is gone when the tech saves an email at the close.
+create temp table gone as select pg_temp.add('2', '255', '+15554359255', 'Tom') as a;
+select pg_temp.close('255');
+update customers.customers set phone = null, name = null, last_address = null, deleted_at = now()
+ where phone = '+15554359255';
+select results_eq(
+  $$select pg_temp.save_email('2', '255', 'tom@example.com'),
+           pg_temp.peek($q$select to_jsonb(customer_email is null) from jobs.tech_adds
+                            where job_id = pg_temp.u('e', '255')$q$)$$,
+  $$values ('not_found', 'true'::jsonb)$$,
+  'Given the customer was erased, when the tech saves an email on the job they added, then not found and no email is kept'
+);
+
+-- Files the tech put on the job in those seconds.
+create temp table with_files as
+  select pg_temp.add('2', '256', '+15554359256') as a, pg_temp.add('2', '257', '+15554359257') as b;
+insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
+                               size_bytes, sha256, uploaded_by, state, finished_at)
+  select pg_temp.u('9', n), pg_temp.u('b', '1'), pg_temp.u('e', job), 'photo', 'job-media', 'b435/' || n,
+         'image/jpeg', 10, repeat('a', 64), pg_temp.u('a', '2'), state,
+         case when state = 'ready' then now() end
+    from (values ('1', '256', 'ready'), ('2', '256', 'pending'), ('3', '257', 'ready')) v(n, job, state);
+select pg_temp.undo('2', '256');
+select results_eq(
+  $$select storage_path, deleted_at is not null from files.attachments
+     where storage_path like 'b435/%' order by 1$$,
+  $$values ('b435/1', true), ('b435/2', true), ('b435/3', false)$$,
+  'Given files on the job, when it is undone, then they are deleted too; another job''s files stay'
+);
 
 -- Again
 

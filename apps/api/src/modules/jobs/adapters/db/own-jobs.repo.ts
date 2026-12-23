@@ -1,4 +1,4 @@
-// Postgres side of OwnJobsRepo: jobs.add_own_job and jobs.undo_own_job (migration 20261223211200, B435).
+// Postgres side of OwnJobsRepo: jobs.add_own_job and jobs.undo_own_job (migration 20261223213300, B435).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { OwnJobRow, OwnJobsRepo } from "../../application/ports";

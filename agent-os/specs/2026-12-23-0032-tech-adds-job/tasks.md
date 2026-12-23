@@ -14,4 +14,4 @@ Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2200-tech-web-acco
 - [x] 6. API: list access, use cases, repo, routes, queue handler, wired in `index.ts` and `app.ts`
 - [x] 7. Words in `apps/web` and `apps/mobile` `en.ts`; `architecture.md` doors, `supabase/AGENTS.md`, F17 in
       `product-spec.md`
-- [ ] 8. `pnpm verify` and `pnpm test:db` green, reviewers (code, spec, security, db), retro, PR ready
+- [x] 8. `pnpm verify` and `pnpm test:db` green, reviewers (code, spec, security, db), retro, PR ready

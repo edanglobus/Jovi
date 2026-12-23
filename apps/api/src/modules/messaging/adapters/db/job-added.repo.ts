@@ -1,4 +1,4 @@
-// Postgres side of JobAddedRepo: messaging.tell_job_added (migration 20261223211200, B435).
+// Postgres side of JobAddedRepo: messaging.tell_job_added (migration 20261223213300, B435).
 // Runs with no caller: the queue worker.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";

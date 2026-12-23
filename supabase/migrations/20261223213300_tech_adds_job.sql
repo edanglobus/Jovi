@@ -480,6 +480,15 @@ language sql stable set search_path = '' as $$
                   where i.business_id = has_invoice.business and i.job_id = has_invoice.job)
 $$;
 
+-- Door of files for the undo: soft deletes the job's files; the nightly cleanup (B174) removes the
+-- bytes. Granted to no one.
+create function files.remove_job_files(business uuid, job uuid) returns void
+language sql set search_path = '' as $$
+  update files.attachments a set deleted_at = now()
+   where a.business_id = remove_job_files.business and a.job_id = remove_job_files.job
+     and a.deleted_at is null
+$$;
+
 -- What a job_added row shows, only to who sees every job now; else null. Never the customer.
 create function jobs.added_notice_seen_by_caller(business uuid, job uuid) returns jsonb
 language sql stable set search_path = '' as $$
@@ -641,6 +650,7 @@ begin
      set deleted_at = now(), address = 'erased', notes = null, custom_fields = '{}'
    where j.id = was.id;
   delete from jobs.job_places p where p.business_id = was.business_id and p.job_id = was.id;
+  perform files.remove_job_files(was.business_id, was.id);
   update jobs.tech_adds a
      set customer_name = null, customer_address = null, customer_email = null, undone_at = now()
    where a.id = added.id;
@@ -659,7 +669,8 @@ begin
    where v.key = any (added.filled) and not owner_used;
   -- As if this add never was: the oldest other add that typed a field would have filled it. Left
   -- empty, the next answer would tell a new customer from a known one.
-  select coalesce(jsonb_object_agg(o.key, o.value), '{}'), coalesce(jsonb_object_agg(o.key, o.id), '{}')
+  select coalesce(jsonb_object_agg(o.key, o.value), '{}'),
+         coalesce(jsonb_object_agg(o.key, o.id), '{}')
     into refill, refill_from
     from (select distinct on (v.key) v.key, v.value, a.id
             from jobs.jobs j
@@ -736,7 +747,7 @@ revoke execute on function
   customers.unfill_for_job(uuid, uuid, jsonb, jsonb, boolean),
   messaging.plan_job_added(uuid, uuid, timestamptz), jobs.lock_added_job(uuid, uuid),
   messaging.tell_job_added(uuid, uuid), messaging.job_added_told(uuid),
-  documents.has_invoice(uuid, uuid),
+  documents.has_invoice(uuid, uuid), files.remove_job_files(uuid, uuid),
   jobs.added_notice_seen_by_caller(uuid, uuid), jobs.remove_added_job(uuid, uuid),
   jobs.add_own_job(uuid, uuid, text, text, text, text, uuid, timestamptz, integer, text, jsonb,
                    boolean, jsonb),
