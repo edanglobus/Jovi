@@ -118,6 +118,10 @@
   grid-column: 1;
 }
 
+.setup-job-name {
+  margin-inline-start: -4px;
+}
+
 .setup-job[data-off] .setup-job-tick {
   font-weight: 400;
   color: var(--color-text-tertiary);
@@ -145,6 +149,10 @@
 }
 
 @media (width < 600px) {
+  .setup-job-name {
+    grid-column: 2 / -1;
+  }
+
   .setup-prices {
     grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

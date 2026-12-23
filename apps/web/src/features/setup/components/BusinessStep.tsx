@@ -64,7 +64,7 @@ export function BusinessStep({
         autoComplete="organization"
         value={form.name}
         readOnly={busy}
-        onChange={({ target }) => fields.change({ name: target.value })}
+        onChange={({ target }) => fields.type("name", target.value)}
         error={words(lines.name)}
       />
       <Input
@@ -75,7 +75,7 @@ export function BusinessStep({
         autoComplete="tel"
         value={form.phone}
         readOnly={busy}
-        onChange={({ target }) => fields.change({ phone: target.value })}
+        onChange={({ target }) => fields.type("phone", target.value)}
         error={words(lines.phone)}
       />
       <LogoField fields={fields} saved={savedLogo} name={name} busy={busy} />

@@ -32,7 +32,11 @@ export function useBusinessForm(start: BusinessForm) {
     lines,
     logo,
     logoProblem,
-    change: (changes: Partial<BusinessForm>) => setForm((now) => ({ ...now, ...changes })),
+    /** The line of a typed field goes until the next Continue. */
+    type: (field: keyof BusinessForm, value: string) => {
+      setForm((now) => ({ ...now, [field]: value }));
+      setLines(({ [field]: _old, ...others }) => others);
+    },
     /** Shows every field's line; true when all is good. */
     check: () => {
       const found = checkBusiness(form);

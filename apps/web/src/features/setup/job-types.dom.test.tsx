@@ -210,6 +210,24 @@ describe("step 3, jobs and prices", () => {
     expect(offered(A).filter((name) => name === "Gas line")).toHaveLength(1);
   });
 
+  it("Given an added row that was saved but its answer got lost, when its name is changed and Continue is pressed, then that row is renamed, not added twice", async () => {
+    const page = await openStep3();
+    await addOwn("Gas line");
+    fail("addJobType", "lost");
+    await pressContinue();
+    await failed();
+    await typeIn(newNameField(), "Gas line repair");
+
+    await pressContinue();
+    await shows("Your job types changed. Check them and press Continue again.");
+    const shownNames = rowNames();
+    await pressContinue();
+
+    await atInvite(page);
+    expect(shownNames).toEqual([...NAMES, "Gas line repair"]);
+    expect(offered(A)).toEqual([...NAMES, "Gas line repair"]);
+  });
+
   it("Given an added row that is empty or unticked, when Continue is pressed, then it is skipped", async () => {
     const page = await openStep3();
     await press(ADD);
