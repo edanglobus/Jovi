@@ -1,5 +1,6 @@
-// What a card title of the owner's Insights may say (B458). Rows come in the answer's order, so a
-// tie goes to the first one. A row with fewer than MIN_JOBS_TO_NAME jobs is never named.
+// What a card title of the owner's Insights (B458) and of a tech's own pay (B459) may say. Rows come
+// in the answer's order, so a tie goes to the first one. A row with fewer than MIN_JOBS_TO_NAME jobs
+// is never named.
 // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
 import {
   BUSY_BLOCK_HOURS,

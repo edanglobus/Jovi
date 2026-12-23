@@ -382,16 +382,18 @@ select ok(coalesce(pg_temp.runs('jovi_api', 'analytics.own_month(uuid,text)')
           and (select bool_and(coalesce(not pg_temp.runs(r, f), false))
                  from unnest(array['jovi_api', 'authenticated', 'anon', 'service_role']) r,
                       unnest(array['analytics.own_month_on(uuid,uuid,text,date)', 'analytics.own_week_on(uuid,uuid,date,date)',
+                                   'analytics.own_job_lines(uuid,uuid,timestamptz,timestamptz)',
+                                   'analytics.may_read_own_pay(uuid)',
                                    'jobs.closed_by_tech_in(uuid,uuid,timestamptz,timestamptz)',
                                    'jobs.latest_job_types(uuid)']) f),
   'given the database, then only `jovi_api` can run `analytics.own_month` and `analytics.own_week`, and no role can run the inner functions');
-select ok(count(*) = 4
+select ok(count(*) = 6
           and bool_and(p.prosrc !~* '\m(from|join)\s+(jobs|identity|customers|ledger|dispatch|files|messaging)\.\w+\M(?!\s*\()')
           and bool_or(p.prosrc ~ '\mjobs\.closed_by_tech_in\s*\('),
   'given another module''s schema, then analytics functions call its definer functions and read none of its tables')
   from pg_proc p
  where p.pronamespace = 'analytics'::regnamespace
-   and p.proname in ('own_month', 'own_week', 'own_month_on', 'own_week_on');
+   and p.proname in ('own_month', 'own_week', 'own_month_on', 'own_week_on', 'own_job_lines', 'may_read_own_pay');
 
 -- The doors, on the real day: months and weeks that are long over, and what depends on today.
 select pg_temp.as_caller('ann');

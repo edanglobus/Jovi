@@ -9,4 +9,4 @@ Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2030-insights-v4`,
 - [x] 4. `domain/own-pay.ts`; `overTime` and `bestMonth` take the money to add up
 - [x] 5. Ports, use cases, repo, routes, wired in `index.ts` and `app.ts`
 - [x] 6. The new door in `agent-os/product/architecture.md`, "Earnings" in the glossary
-- [ ] 7. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
+- [x] 7. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready

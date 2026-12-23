@@ -16,7 +16,8 @@ const noSuchPay = () => notFound("not_found", "Not found");
 
 /** Asking for another person's pay is a clear 404, never a silent answer about yourself. */
 function assertOwnPay(caller: Caller, techId: string | undefined) {
-  if (techId !== undefined && techId !== caller.userId) throw noSuchPay();
+  // The contract also takes a uuid in upper case.
+  if (techId !== undefined && techId.toLowerCase() !== caller.userId) throw noSuchPay();
 }
 
 export function mountOwnPayRoutes(app: Hono<AppEnv>, deps: OwnPayRouteDeps) {

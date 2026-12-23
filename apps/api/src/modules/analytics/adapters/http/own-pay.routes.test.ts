@@ -320,7 +320,8 @@ describe("GET /v1/insights/own-month: month before, expected and months", () => 
   });
 
   it("given the 6 months, then they come oldest first, the last equals `numbers`, and an empty month has zeros", async () => {
-    const { months, numbers } = await readMonth();
+    const shuffled = [...december.months.slice(3), ...december.months.slice(0, 3)];
+    const { months, numbers } = await readMonth({ ...december, months: shuffled });
 
     expect(months.map((one) => one.month)).toEqual(december.months.map((one) => one.month));
     expect(months.at(-1)).toEqual({ month: "2026-12", ...numbers });
@@ -560,16 +561,19 @@ describe("GET /v1/insights/own-month and own-week: permissions, privacy and inpu
     },
   );
 
-  it("given a tech asks with their own `techId`, then the answer is the same as without it", async () => {
-    const api = setup();
-    const query = `businessId=${BUSINESS}&techId=${ANN}`;
+  it.each([ANN, ANN.toUpperCase()])(
+    "given a tech asks with their own `techId` (%s), then the answer is the same as without it",
+    async (techId) => {
+      const api = setup();
+      const query = `businessId=${BUSINESS}&techId=${techId}`;
 
-    const ownMonth = await bodyOf<OwnMonth>(await api.month(query));
-    const ownWeek = await bodyOf<OwnWeek>(await api.week(query));
+      const ownMonth = await bodyOf<OwnMonth>(await api.month(query));
+      const ownWeek = await bodyOf<OwnWeek>(await api.week(query));
 
-    expect(ownMonth).toEqual(await readMonth());
-    expect(ownWeek).toEqual(await readWeek());
-  });
+      expect(ownMonth).toEqual(await readMonth());
+      expect(ownWeek).toEqual(await readWeek());
+    },
+  );
 
   it("given a person without `balance.view_own`, or who lost it after the token was issued, then the answer is 403 `permission_denied`", async () => {
     const query = `businessId=${BUSINESS}`;
