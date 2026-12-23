@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { MASCOT_START } from "../apps/mobile/src/features/brand/mascot-start.ts";
-import { PICTURES } from "./brand-mascot.mjs";
+import { PICTURES, SENT } from "./brand-mascot.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -75,4 +75,11 @@ test("Given the phone's own start screen, then the app's loading page after it h
     android: { imageWidth: MASCOT_START.android },
     backgroundColor: theme.match(/--color-bg-page: (#\w+);/)?.[1],
   });
+});
+
+test("Given the pictures the API sends, then the web's public folder has them and no other", () => {
+  assert.deepEqual(
+    readdirSync(`${root}apps/web/public/mascot`).sort(),
+    SENT.map(({ file }) => file.split("/").pop()).sort(),
+  );
 });

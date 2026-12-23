@@ -19,19 +19,34 @@ export const PICTURES = [
 /** The phone's own start screen (app.json) takes only PNG. */
 const START_SCREEN = { file: "apps/mobile/assets/splash-mascot.png", pose: "wave", size: 900 };
 
+/**
+ * What the API sends (apps/api/src/platform/mascot.ts): JPEG, as mail apps and phones show no WebP,
+ * on his yellow, the color `bg/mascot`. `width` wider than `size` puts him in the middle of a banner.
+ */
+const YELLOW = "#FFC83D";
+export const SENT = [
+  { file: "apps/web/public/mascot/invite.jpg", pose: "wave", size: 660, width: 1244, height: 580 },
+  { file: "apps/web/public/mascot/face.jpg", pose: "face", size: 256 },
+  { file: "apps/web/public/mascot/face-happy.jpg", pose: "face-happy", size: 256 },
+];
+
 /** Runs in the browser: the picture at another size, as a data address. */
-async function resize({ source, size, type }) {
+async function resize({ source, size, type, width = size, height = size, color }) {
   const image = new Image();
   image.src = source;
   await image.decode();
   // Already that size: a second save would only lose quality.
   if (image.width === size && source.includes(type)) return source;
   const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d");
   context.imageSmoothingQuality = "high";
-  context.drawImage(image, 0, 0, size, size);
+  if (color) {
+    context.fillStyle = color;
+    context.fillRect(0, 0, width, height);
+  }
+  context.drawImage(image, (width - size) / 2, (height - size) / 2, size, size);
   return canvas.toDataURL(type, 0.86);
 }
 
@@ -39,10 +54,10 @@ async function main() {
   const { chromium } = createRequire(`${root}packages/ui/package.json`)("@playwright/test");
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH });
   const page = await browser.newPage();
-  const draw = async ({ file, pose, size, type = "image/webp" }) => {
+  const draw = async ({ file, pose, type = "image/webp", ...look }) => {
     const bytes = readFileSync(`${root}design/v4/bax/poses/${pose}.webp`).toString("base64");
     const source = `data:image/webp;base64,${bytes}`;
-    const drawn = await page.evaluate(resize, { source, size, type });
+    const drawn = await page.evaluate(resize, { source, type, ...look });
     writeFileSync(`${root}${file}`, Buffer.from(drawn.slice(drawn.indexOf(",") + 1), "base64"));
   };
   for (const { folder, poses } of PICTURES) {
@@ -52,6 +67,8 @@ async function main() {
     }
   }
   await draw({ ...START_SCREEN, type: "image/png" });
+  mkdirSync(`${root}apps/web/public/mascot`, { recursive: true });
+  for (const picture of SENT) await draw({ ...picture, type: "image/jpeg", color: YELLOW });
   await browser.close();
 }
 

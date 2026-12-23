@@ -14,8 +14,9 @@ const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const NOTIFICATION = "0193b6a0-7c00-7000-8000-0000000000d1";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 
-const config = () =>
+const config = (publicUrl?: string) =>
   loadConfig({
+    ...(publicUrl ? { PUBLIC_API_URL: publicUrl } : {}),
     TRUSTED_PROXY_COUNT: "1",
     LIMITS_HMAC_SECRET: "l".repeat(32),
     RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
@@ -44,10 +45,12 @@ function setup({
   tokens = [PHONE, TABLET],
   answer,
   keepFails = false,
+  publicUrl,
 }: {
   tokens?: string[];
   answer?: () => Response | Promise<Response>;
   keepFails?: boolean;
+  publicUrl?: string;
 } = {}) {
   const calls: Call[] = [];
   const asked: string[] = [];
@@ -75,7 +78,7 @@ function setup({
   }) as typeof globalThis.fetch;
   const lines: string[] = [];
   const logger = createLogger("info", {}, (line) => lines.push(line));
-  const sender = createPushSender(config(), { devices, logger, fetch });
+  const sender = createPushSender(config(publicUrl), { devices, logger, fetch });
   const sentMessages = (call = 0) => JSON.parse(String(calls[call]?.init.body)) as Sent[];
   return { sender, calls, asked, forgotten, kept, steps, sentMessages, lines };
 }
@@ -464,6 +467,39 @@ describe("offer push buttons payload", () => {
       category: "evening_summary",
       jobId: null,
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1555-bax-character (B547).
+describe("mascot's face", () => {
+  const faces: Record<string, string> = {
+    job_offer: "face",
+    job_closed: "face-happy",
+    week_closed: "face",
+  };
+
+  it("Given a new job, a closed job or a closed week, when its push is sent, then the mascot's face is its picture; every other notice has none", async () => {
+    const { sender, sentMessages } = setup({
+      tokens: [PHONE],
+      publicUrl: "https://app.example.com",
+    });
+
+    for (const category of notificationCategories) await sender.send(message({ category }));
+
+    for (const [i, category] of notificationCategories.entries()) {
+      const face = faces[category];
+      expect(sentMessages(i)[0]?.richContent, category).toEqual(
+        face && { image: `https://app.example.com/mascot/${face}.jpg` },
+      );
+    }
+  });
+
+  it("Given no public web address, when a new job's push is sent, then it has no picture", async () => {
+    const { sender, sentMessages } = setup({ tokens: [PHONE] });
+
+    await sender.send(message());
+
+    expect(sentMessages()[0]).not.toHaveProperty("richContent");
   });
 });
 

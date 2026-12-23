@@ -1,5 +1,5 @@
 // Public API of the push integration. Pick the adapter from config, nowhere else.
-import type { Config } from "../../platform/config";
+import { type Config, emailLinks, realAddress } from "../../platform/config";
 import type { Logger } from "../../platform/logger";
 import { createExpoPushSender } from "./expo";
 import { createExpoPushReceipts } from "./expo-receipts";
@@ -37,6 +37,7 @@ export function createPushSender(
         devices: deps.devices,
         logger: deps.logger,
         fetch: deps.fetch ?? globalThis.fetch,
+        webAddress: realAddress(emailLinks(config)),
       });
   }
 }

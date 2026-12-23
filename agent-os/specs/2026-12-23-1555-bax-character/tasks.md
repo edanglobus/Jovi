@@ -8,6 +8,7 @@ Status: approved. Spec approved by: Edan on 2026-12-23 (the 15 pictures, "make t
 4. **B543** Phone: closing a job with `MascotCheer` (after 1, B353)
 5. **B544** Phone: best month (after 1, B462)
 6. **B545** Web: log in, first day, no jobs (after 1)
-7. **B546** Invite email (after 1)
+7. **B546** Invite email (done)
 8. **B548** Phone: setup finished (after 1, B473)
-9. **B547** Face in phone notices (after 1). First check what Expo push can show on iOS and Android
+9. **B547** Face in phone notices (done for Android). Expo push shows a picture on Android by itself; on iOS only with a
+   notification service extension in the app: B549

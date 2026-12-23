@@ -1,6 +1,7 @@
 // Expo push adapter (B73). Tests pass a fake fetch; nothing here may log a token, title or body.
-import { offerPushCategory, pushChannelOf } from "@jovi/shared";
+import { type NotificationCategory, offerPushCategory, pushChannelOf } from "@jovi/shared";
 import type { Logger } from "../../platform/logger";
+import { type MascotPicture, mascotUrl } from "../../platform/mascot";
 import {
   type PushDevices,
   type PushFailReason,
@@ -19,7 +20,16 @@ interface ExpoOptions {
   devices: PushDevices;
   fetch: typeof globalThis.fetch;
   logger: Logger;
+  /** The public web address, for pictures; null: none. */
+  webAddress: string | null;
 }
+
+/** The notices with the mascot's face (B547): a new job, a split job, a closed week. No others. */
+const faceOf: Partial<Record<NotificationCategory, MascotPicture>> = {
+  job_offer: "face",
+  job_closed: "face-happy",
+  week_closed: "face",
+};
 
 /** Why a send call failed, from Expo's HTTP status. */
 function reasonFor(status: number): PushFailReason {
@@ -32,8 +42,11 @@ function reasonFor(status: number): PushFailReason {
  * One Expo message per token. job_offer breaks through Focus on iOS (F17) and has the Accept and
  * Can't buttons (B361); `data` holds the ids a button press needs, never text.
  */
-function messagesFor(message: PushMessage, tokens: string[]) {
+function messagesFor(message: PushMessage, tokens: string[], webAddress: string | null) {
   const offer = message.category === offerPushCategory;
+  const face = faceOf[message.category];
+  // Android shows it; an iPhone needs an extension in the app first (B549).
+  const image = face ? mascotUrl(webAddress, face) : null;
   return tokens.map((to) => ({
     to,
     title: message.text?.title ?? categoryWords[message.category],
@@ -46,6 +59,7 @@ function messagesFor(message: PushMessage, tokens: string[]) {
       userId: message.userId,
     },
     ...(offer ? { categoryId: offerPushCategory } : {}),
+    ...(image ? { richContent: { image } } : {}),
     sound: "default",
     channelId: pushChannelOf[message.category],
     priority: offer ? "high" : "default",
@@ -83,6 +97,7 @@ function readTickets(tickets: unknown, tokens: string[]) {
 export function createExpoPushSender({
   accessToken,
   devices,
+  webAddress,
   fetch,
   logger,
 }: ExpoOptions): PushSender {
@@ -114,7 +129,7 @@ export function createExpoPushSender({
             "content-type": "application/json",
             accept: "application/json",
           },
-          body: JSON.stringify(messagesFor(message, tokens)),
+          body: JSON.stringify(messagesFor(message, tokens, webAddress)),
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {
