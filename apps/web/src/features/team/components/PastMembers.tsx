@@ -1,7 +1,7 @@
 import type { PastMember } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { Button, type Column, muted, Table, tableCard, text } from "../../ui";
+import { Button, type Column, muted, OverPanel, Table, tableCard, text } from "../../ui";
 import type { PastMembersView } from "../hooks/use-past-members";
 import { type PastMemberRow, pastMemberRow } from "../past-members";
 import { EraseDialog } from "./EraseDialog";
@@ -71,13 +71,15 @@ export function PastMembers({
         rows={members.map((member) => ({ ...pastMemberRow(member, timeZone), id: member.userId }))}
       />
       {view.erasing ? (
-        <EraseDialog
-          name={view.erasing.name}
-          busy={view.busy}
-          failed={view.failed}
-          onKeep={view.onKeep}
-          onConfirm={view.onConfirm}
-        />
+        <OverPanel>
+          <EraseDialog
+            name={view.erasing.name}
+            busy={view.busy}
+            failed={view.failed}
+            onKeep={view.onKeep}
+            onConfirm={view.onConfirm}
+          />
+        </OverPanel>
       ) : null}
     </section>
   );

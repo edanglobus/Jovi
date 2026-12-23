@@ -45,7 +45,8 @@ function detailCall() {
         id: JOB,
         number: 1043,
         businessId: A,
-        status: "done",
+        // As the row: the panel shows the status of the detail (B469).
+        status: (api.job as JobListItem).status,
         urgent: false,
         scheduledAt: null,
         createdAt: "2026-12-12T15:00:00.000Z",
