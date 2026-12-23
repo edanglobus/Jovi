@@ -56,9 +56,12 @@ don't change. Only the page around them does. A move saved offline still sets th
 - **Card titles use the gray band** of `GroupCard`, the ux-review rule for groups (Figma 335:3896)
 - **Time has no row of its own**: it is in the head line, with its date on another day. No time: only the name
 - Messages about a move, a saved close or a link that can't open show over the main button, always in sight
+- **The saved move's notice** is at the top of the page, over the steps it changed; it stays until sent
+- **The check** is on all three main buttons; the picture shows only "I've arrived"
+- **Large text** (`useRoomy` in `packages/ui`): the step words go under the bars and the three links under each other
 - Loading, failed, gone, canceled and the location views keep their look (B354)
 
 ## Touches
 
 `apps/mobile/src/features/tech-job`, `apps/mobile/src/i18n/en.ts`, `packages/ui/src` (three new components, icon
-`directions`, `index.ts`), `packages/ui/visual/__screenshots__` (new only), `packages/ui/AGENTS.md`. Tables: none.
+`directions`, `index.ts`), `packages/ui/visual/__screenshots__` (new ones and the icon names), `packages/ui/AGENTS.md`. Tables: none.
