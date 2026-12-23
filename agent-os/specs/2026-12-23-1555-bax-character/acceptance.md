@@ -1,0 +1,37 @@
+# Acceptance: Bax, the product's character
+
+## Component (B540)
+
+- [ ] Given a pose and a size, when `Bax` renders, then it shows that picture, keeps its shape and is hidden from screen readers
+- [ ] Given the peeking pose on a card, when it renders at any size, then the cut under his body is on the card's top edge with no gap
+- [ ] Given both apps, when they show Bax, then the picture comes from the one component
+
+## Phone (B541, B542)
+
+- [ ] Given the app is opening, when it is ready, then the start screen goes away without waiting for Bax
+- [ ] Given no session, when Welcome opens, then he peeks over the card and Log in and Create account work as before
+- [ ] Given Get started is not finished, when Today opens, then he peeks over that card, and is gone once it is hidden
+- [ ] Given no open jobs, when Jobs opens, then he sleeps above "Quiet. Too quiet." and New job
+- [ ] Given no internet and nothing saved to show, when Jobs opens, then he is unplugged and Try again asks again
+- [ ] Given a new offer, when the tech's Today opens, then he peeks over the first offer only
+- [ ] Given setup is finished, when Ready opens, then he gives a thumbs up
+
+## Closing a job (B543)
+
+- [ ] Given the amounts are right, when Close job succeeds, then the split shows at once, he jumps once and laughs
+- [ ] Given reduced motion is on, when the job closes, then a still Bax shows
+- [ ] Given closing fails, when the error shows, then he does not cheer
+- [ ] Given he is moving, when Next job is pressed, then it works right away
+
+## Best month (B544)
+
+- [ ] Given this month's pay is above `bestMonth`, when My month opens, then "Your best month yet" names the month passed
+- [ ] Given it is not, or there is no earlier month, when My month opens, then he is not there
+
+## Web, email and notices (B545, B546, B547)
+
+- [ ] Given the web log in, when it opens, then he is beside the form, and under 900 px only the form shows
+- [ ] Given no jobs at all, when web Jobs opens, then he sleeps above New job and Bring in old jobs
+- [ ] Given pictures are off, when the invite email opens, then its text and Join the team still say everything
+- [ ] Given a new job, split or settle-up notice, when it shows, then his face is beside it; other notices have no face
+- [ ] Given a receipt, estimate or message to a customer, when it is made, then Bax is not in it
