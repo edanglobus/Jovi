@@ -110,7 +110,7 @@ The numbers leave room for the open PRs #847 (`20261224010000`) and #848 (`20261
 | `businesses.repo.test.ts`, `business-details.repo.test.ts`, `business-details.routes.test.ts`                                             | One more SQL parameter                                                                                       |
 | `supabase/tests`: `business_details.sql`, `owner_onboarding.sql`, `business_isolation.sql`, `google_review_link.sql`, `settle_up_day.sql` | New signatures, the new function                                                                             |
 | `identity.routes.test.ts`, `create-business.test.ts`, `business-places.routes.test.ts`                                                    | The fake database's answer has the trade (and `works_alone`)                                                 |
-| `identity.routes.db.test.ts`                                                                                                              | A create's saved row and audit row have the trade                                                            |
+| `identity.routes.db.test.ts`                                                                                                              | The details answer the trade it was created with                                                             |
 | `own-jobs.routes.db.test.ts`                                                                                                              | The business from before is made by the call of that time, on the database of that time                      |
 
 ## Touches
