@@ -46,7 +46,11 @@ export default function RootLayout() {
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
-          <Stack.Screen name="close/[jobId]" />
+          {/* No drag to close: it would drop the typed amount and parts. Cancel does. */}
+          <Stack.Screen
+            name="close/[jobId]"
+            options={{ ...sheetOptions(), sheetGrabberVisible: false, gestureEnabled: false }}
+          />
           <Stack.Screen name="hand-back/[jobId]" />
           <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="owner-job/edit/[jobId]" />

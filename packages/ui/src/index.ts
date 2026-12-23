@@ -1,5 +1,6 @@
 // Public API of @jovi/ui. Components get added here as they are built from Figma.
 /// <reference path="./uniwind-types.d.ts" />
+export { AmountInput, type AmountInputProps } from "./components/AmountInput";
 export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
@@ -7,6 +8,7 @@ export { Card, type CardProps } from "./components/Card";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
+export { CountRow, type CountRowProps } from "./components/CountRow";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
@@ -39,6 +41,7 @@ export {
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { Logo, type LogoProps } from "./components/Logo";
+export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/MoneyLines";
 export { MoreRow, type MoreRowProps } from "./components/MoreRow";
 export { NoteBox, type NoteBoxProps } from "./components/NoteBox";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";

@@ -59,3 +59,10 @@ delete account, log in, settle-up detail.
 
 Show the tech's likely share on an offer (Edan: does a tech see the price before accepting?), one
 search box for jobs and customers from any web page, undo after closing a job.
+
+## B353 as built (2026-12-23)
+
+- The amount is typed on the phone's own number keys, so the page fits on one screen; our number pad is gone
+- "The business" is said instead of its name: a tech's job read holds no business name (B378)
+- Under the split the note says "$12.00 back for parts, plus 35%: $60.55", all from the API, as on the web (B321)
+- The customer's email (B133) stays, under the split; the drawing has no place for it

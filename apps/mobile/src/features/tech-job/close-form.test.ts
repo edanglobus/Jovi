@@ -12,15 +12,18 @@ import {
   emailFrom,
   emailProblem,
   emptyCloseForm,
+  howOf,
   needsPartsConfirm,
   nextAction,
+  noPart,
   partsTotals,
-  pickGroup,
+  pickHow,
   pickMethod,
   pickPaidTo,
   priceCents,
   removePart,
   typeAmount,
+  typedAmount,
 } from "./close-form";
 
 const businessId = "0193b6a0-7c00-7000-8000-0000000000b1";
@@ -190,46 +193,65 @@ describe("priceCents", () => {
   });
 });
 
-describe("nextAction", () => {
-  const dear = [{ name: "Lock", eachCents: 5000, count: 1, paidBy: "tech" as const }];
-
-  it("Given steps 1 and 2 of a done close, when the footer is tapped, then the next step shows", () => {
-    expect(nextAction("done", 1, 0, [])).toBe("next");
-    expect(nextAction("done", 2, 4000, dear)).toBe("next");
-  });
-
-  it("Given Check and close with parts above the amount, when Close job is tapped, then the F4 question shows first", () => {
-    expect(nextAction("done", 3, 4000, dear)).toBe("confirm");
-    expect(nextAction("done", 3, 5000, dear)).toBe("send");
-  });
-
-  it("Given Customer canceled, when the footer is tapped, then it sends", () => {
-    expect(nextAction("canceled", 1, 0, [])).toBe("send");
+describe("typedAmount", () => {
+  it.each([
+    ["$185", "185"],
+    ["$185.5", "185.5"],
+    ["$185.555", "185.55"],
+    ["$1,850.00", "1850.00"],
+    ["185,", "185."],
+    ["$", ""],
+    ["", ""],
+  ])("Given the field holds %s, then the amount is %s", (typed, amount) => {
+    expect(typedAmount(typed)).toBe(amount);
   });
 });
 
-describe("pickGroup", () => {
-  it("Given Cash was picked, when the tech taps Other, then no method is picked until Check, Zelle or Venmo is", () => {
-    const cash = pickMethod(emptyCloseForm(), "cash");
-    expect(pickGroup(cash, "other").paymentMethod).toBeNull();
-    expect(
-      closeBody(
-        businessId,
-        { kind: "done", form: { ...pickGroup(cash, "other"), amountText: "5" } },
-        false,
-      ),
-    ).toBeNull();
+describe("nextAction", () => {
+  const dear = [{ name: "Lock", eachCents: 5000, count: 1, paidBy: "tech" as const }];
+  const form = (amountText: string) => ({
+    ...pickMethod(emptyCloseForm(), "cash"),
+    amountText,
+    parts: dear,
   });
 
-  it("Given Zelle was picked, when the tech taps Other again, then Zelle stays", () => {
-    expect(pickGroup(pickMethod(emptyCloseForm(), "zelle"), "other").paymentMethod).toBe("zelle");
+  it("Given parts above the amount, when Close job is tapped, then the F4 question shows first", () => {
+    expect(nextAction(form("40"), noPart())).toBe("confirm");
+    expect(nextAction(form("50"), noPart())).toBe("send");
   });
 
-  it("Given Cash or Card, when it is tapped, then it is the method with its paid to", () => {
-    expect(pickGroup(emptyCloseForm(), "card")).toMatchObject({
-      paymentMethod: "card",
-      paidTo: "business",
-    });
+  it("Given a part typed but not added, when Close job is tapped, then it is not lost: the tech adds or clears it first", () => {
+    expect(nextAction(form("50"), { ...noPart(), name: "Key" })).toBe("part_waits");
+    expect(nextAction(form("50"), { ...noPart(), price: "4" })).toBe("part_waits");
+    expect(nextAction(form("50"), { ...noPart(), name: " " })).toBe("send");
+  });
+});
+
+describe("pickHow", () => {
+  it("Given Cash was picked, when the tech taps Other, then no method is picked until Check or Venmo is", () => {
+    const cash = { ...pickMethod(emptyCloseForm(), "cash"), amountText: "5" };
+    const other = pickHow(cash, "other");
+
+    expect(howOf(other)).toBe("other");
+    expect(other.paymentMethod).toBeNull();
+    expect(closeBody(businessId, { kind: "done", form: other }, false)).toBeNull();
+    expect(howOf(pickMethod(other, "venmo"))).toBe("other");
+  });
+
+  it("Given Check was picked, when the tech taps Other again, then Check stays", () => {
+    const check = pickMethod(pickHow(emptyCloseForm(), "other"), "check");
+
+    expect(pickHow(check, "other").paymentMethod).toBe("check");
+  });
+
+  it("Given Cash or Zelle, then the tech has the money; given Card, then the business has it", () => {
+    const paidTo = (["cash", "zelle", "card"] as const).map(
+      (how) => pickHow(emptyCloseForm(), how).paidTo,
+    );
+
+    expect(paidTo).toEqual(["tech", "tech", "business"]);
+    expect(howOf(pickHow(emptyCloseForm(), "zelle"))).toBe("zelle");
+    expect(howOf(emptyCloseForm())).toBeNull();
   });
 });
 
@@ -294,11 +316,12 @@ describe("close customer email", () => {
     expect(emailProblem("")).toBeNull();
   });
 
-  it('Given a done close with email "dana@", when the footer shows (any step, also before the parts question), then it is disabled', () => {
+  it('Given a done close with email "dana@", when the footer shows (also before the parts question), then it is disabled; an amount and a method are needed too', () => {
     expect(canGoOn(done("dana@").form)).toBe(false);
     expect(canGoOn(done("dana@example.com").form)).toBe(true);
     expect(canGoOn(done("").form)).toBe(true);
     expect(canGoOn(emptyCloseForm())).toBe(false);
+    expect(canGoOn({ ...done("").form, amountText: "" })).toBe(false);
   });
 
   it("Given a customer canceled close, when the body is built, then it has no customerEmail", () => {
