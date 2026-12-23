@@ -19,6 +19,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   icon?: IconName;
   /** A person's name: their Avatar before the title. */
   avatar?: string;
+  /** A small calendar page before the title ("FRI", "25"); `title` is read aloud. */
+  date?: { weekday: string; day: string; title: string };
   /** Money at the end. */
   amount?: string;
   /** Badge or Button. */
@@ -69,8 +71,30 @@ function Part({ onPress, picked, className, disabled, ...props }: PartProps) {
   );
 }
 
-/** Decorative: the title already says the name. */
-function Start({ icon, avatar }: { icon: IconName | undefined; avatar: string | undefined }) {
+type StartProps = {
+  icon: IconName | undefined;
+  avatar: string | undefined;
+  date: ListRowProps["date"];
+};
+
+/** The title already says the name of an icon or avatar; a date has its own words. */
+function Start({ icon, avatar, date }: StartProps) {
+  if (date) {
+    return (
+      <View
+        accessible
+        aria-label={date.title}
+        className="min-h-11 min-w-11 items-center justify-center rounded-card bg-bg-selected px-1.5"
+      >
+        <Text className="font-sans text-caption leading-[16px] font-[600] text-status-danger uppercase">
+          {date.weekday}
+        </Text>
+        <Text className="font-sans text-body leading-[20px] font-[600] tabular-nums text-text-primary">
+          {date.day}
+        </Text>
+      </View>
+    );
+  }
   if (!icon && !avatar) return null;
   return (
     <View aria-hidden>
@@ -117,6 +141,7 @@ export function ListRow({
   tone = "neutral",
   icon,
   avatar,
+  date,
   amount,
   end,
   onPress,
@@ -142,17 +167,17 @@ export function ListRow({
       onPress={wholeRow}
       disabled={disabled}
       picked={picked}
-      aria-label={wholeRow ? spoken([title, line, amount]) : undefined}
+      aria-label={wholeRow ? spoken([title, line, date?.title, amount]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
         onPress={wordsOnly}
         disabled={disabled}
-        aria-label={wordsOnly ? spoken([title, line]) : undefined}
+        aria-label={wordsOnly ? spoken([title, line, date?.title]) : undefined}
         style={isTight ? { flexBasis: room } : undefined}
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
-        <Start icon={icon} avatar={avatar} />
+        <Start icon={icon} avatar={avatar} date={date} />
         <View className="min-w-0 flex-1">
           <Text className="font-sans text-body font-[500] text-text-primary">{title}</Text>
           {line ? (
