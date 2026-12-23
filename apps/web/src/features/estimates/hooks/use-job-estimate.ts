@@ -1,8 +1,8 @@
 // What the estimate page reads (B334): the job, its estimate, the business's zone and the email.
 import type { JobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useBusinessDay, useOnline } from "../../ui";
-import { emailQuery, estimateQuery, jobQuery } from "../api";
+import { customerEmailQuery, useBusinessDay, useOnline } from "../../ui";
+import { estimateQuery, jobQuery } from "../api";
 import type { HeldEstimate } from "../estimates";
 
 export type NotReadyState = "loading" | "failed" | "offline" | "no_job";
@@ -30,7 +30,7 @@ export function useJobEstimate(
   const day = useBusinessDay(businessId);
   const customerId = (canSeeCustomer && job.data?.customer?.id) || null;
   const email = useQuery({
-    ...emailQuery(businessId, customerId ?? ""),
+    ...customerEmailQuery(businessId, customerId ?? ""),
     enabled: customerId !== null,
   });
   const readAgain = () => {

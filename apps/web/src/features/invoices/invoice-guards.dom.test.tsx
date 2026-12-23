@@ -1,6 +1,5 @@
 // Spec: agent-os/specs/2026-12-23-1930-web-invoice-screens (B336 part 1), "Changed meanwhile, offline", "Permissions" and "Small windows and access".
 // The page on a test router with the real AuthGate; markup assumed in test/invoice-page.fake.tsx.
-import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
@@ -31,6 +30,7 @@ import {
   pickWay,
   press,
   pressable,
+  pressFocused,
   readAgain,
   sentTo,
   server,
@@ -54,6 +54,9 @@ vi.mock(
 
 beforeEach(setUp);
 afterEach(tearDown);
+
+/** What a sent invoice offers since B562. */
+const SENT_OFFERS = ["Download PDF", "Resend", "Mark as paid", "Make a new version"];
 
 describe("changed meanwhile, offline", () => {
   it("Given 409 invoice_paid, invoice_replaced, invoice_not_paid, invoice_frozen, invoice_draft, not_newest or job_canceled, when an action answers it, then the check closes, the invoice is read again and one line says why it didn't happen", async () => {
@@ -96,15 +99,15 @@ describe("changed meanwhile, offline", () => {
     await openWith(InvoicePage, invoice());
     const late = held();
     server.answers.resendInvoice = late.answer;
-    expect(pressable()).toEqual(["Download PDF", "Resend", "Mark as paid"]);
+    expect(pressable()).toEqual(SENT_OFFERS);
 
     await press(button("Resend"));
 
-    expect(offered()).toEqual(["Download PDF", "Resend", "Mark as paid"]);
+    expect(offered()).toEqual(SENT_OFFERS);
     expect(pressable()).toEqual([]);
     late.release(ok({ invoice: last() }));
     await settle();
-    expect(pressable()).toEqual(["Download PDF", "Resend", "Mark as paid"]);
+    expect(pressable()).toEqual(SENT_OFFERS);
   });
 
   it("Given the browser is offline, when the page shows, then the offline banner is up, the invoice stays and every action is off; back online they work", async () => {
@@ -115,7 +118,7 @@ describe("changed meanwhile, offline", () => {
 
     expect(shown()).toContain("You're offline");
     expect(shown()).toContain(TOTAL);
-    expect(offered()).toEqual(["Download PDF", "Resend", "Mark as paid"]);
+    expect(offered()).toEqual(SENT_OFFERS);
     expect(pressable()).toEqual([]);
     goOnline();
     await settle();
@@ -247,12 +250,6 @@ describe("permissions", () => {
 });
 
 describe("access", () => {
-  /** As a keyboard does: the button has the focus when it is pressed. */
-  const pressFocused = async (name: string) => {
-    act(() => button(name)?.focus());
-    await press(button(name));
-  };
-
   it("Given a keyboard, when a check closes, then the focus goes back to the button that opened it, or to the page's title when that button is gone; news of an action is in a live region", async () => {
     await openWith(InvoicePage, invoice());
     await pressFocused("Mark as paid");

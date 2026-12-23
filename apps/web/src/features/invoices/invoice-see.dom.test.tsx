@@ -11,6 +11,7 @@ import {
   EMAILED_AT,
   host,
   invoice,
+  invoiceWrites,
   offered,
   openWith,
   press,
@@ -176,10 +177,15 @@ describe("see an invoice", () => {
     expect(offered()).toEqual([]);
   });
 
-  it("Given a job with no invoice, when the page opens, then it says this job has no invoice yet and offers no action", async () => {
+  // Spec: agent-os/specs/2026-12-23-2230-web-create-invoice (B562), "Create".
+  it("Given a job with no invoice, when the page opens, then it says so, says what the invoice starts with and offers Create invoice, and no create call is sent", async () => {
     await openWith(InvoicePage);
 
     expect(shown()).toMatch(/this job has no invoice yet/i);
+    expect(shown()).toMatch(/approved estimate/i);
+    expect(shown()).toMatch(/price/i);
+    expect(button("Create invoice")?.disabled).toBe(false);
     expect(offered()).toEqual([]);
+    expect(invoiceWrites()).toEqual([]);
   });
 });
