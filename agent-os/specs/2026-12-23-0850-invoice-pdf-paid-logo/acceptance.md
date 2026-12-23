@@ -1,8 +1,8 @@
-# Acceptance: invoice PDF shows the logo and says paid (B454, B452, light F16)
+# Acceptance: an invoice sent again says it is paid (B452, light F16)
 
 Each line becomes one test with the same words. Tests are written before code.
 Sources: product spec F16 (a PDF invoice in the business's name) and 8.6; roadmap V0 (invoice with PDF,
-paid marked by hand); Edan on #714 (2026-12-22); backlog B452, B454; ADR 0015; the B410 and B421 specs.
+paid marked by hand); backlog B452; the B410 and B421 specs. The logo (B454) is at the end, for later.
 
 ## Paid copy
 
@@ -22,7 +22,21 @@ paid marked by hand); Edan on #714 (2026-12-22); backlog B452, B454; ADR 0015; t
 - [ ] Given an item queued before this shipped with paid true and no paidMark, when it runs, then the PDF is as it was sent and the email says "The invoice as sent is attached. It is marked paid. Thank you."
 - [ ] Given a paid invoice, when it is sent or resent, then the queue item has paidMark with the day and the method; an unpaid one has only invoiceId, emailId, paid and logoId
 
-## Logo
+## Permissions
+
+- [ ] Given a tech who may resend their job's paid invoice, when they do, then the paid copy goes only to the address it was sent to, sentTo in the answer is null, and the PDF they can open is the one as it was sent
+- [ ] Given an owner of business A, when they resend business B's paid invoice, then they get 404 and nothing is queued
+
+## Out of scope
+
+- "Download PDF" of a paid copy: it stays the invoice as it was sent
+- Screens (B336) and `went_out_paid` for the reader (B494); any change to 409 `sent_as_paid`
+- Removing the `later` text from `messaging`, once no old item can run
+- The logo in the PDF (below); telling a customer who got a paid copy that it was undone
+
+## Later: the logo (B454, waits for #795)
+
+Not part of B452: no test and no code until Edan answers issue #795.
 
 - [ ] Given a business with a PNG or a JPG logo, when an invoice is sent, then its PDF has the picture above the business name, inside 160 x 48 points with its shape kept, and the name, address and phone are still there
 - [ ] Given a business with no logo, or the logo reader off, when an invoice is sent, then its PDF is the same as today
@@ -35,21 +49,10 @@ paid marked by hand); Edan on #714 (2026-12-22); backlog B452, B454; ADR 0015; t
 - [ ] Given a small PNG that unpacks to far more than its size says, when the PDF is built, then it is refused before it is unpacked in full, and the PDF has the business name only
 - [ ] Given a logo that makes the PDF larger than 1 MB, when it is built, then the PDF is built without the logo; without a logo over 1 MB still throws
 - [ ] Given a logo was left out, when the item logs, then the log has ids and a reason and never a link, path, token or name
-
-## Permissions
-
 - [ ] Given an invoice of business A, when its PDF is made with the id of a logo of business B, then files.logo_for_invoice answers null and the PDF has the business name only
 - [ ] Given a pending logo, one whose file was removed, or an unknown id, when files.logo_for_invoice runs, then it answers null; a ready or replaced one of the business answers its path
 - [ ] Given a call with a person's claims, when files.logo_for_invoice runs, then it is refused with 42501; authenticated, anon and service_role may not run it
 - [ ] Given the logo reader, when it reads bytes, then it refuses any bucket but logos and any path that is not two uuids before a call, sends the key only to sign, follows no redirect and stops after 2 MB
 - [ ] Given a replaced logo, when its public logo link is opened, then it still answers 404
-- [ ] Given a tech who may resend their job's paid invoice, when they do, then the paid copy goes only to the address it was sent to, sentTo in the answer is null, and the PDF they can open is the one as it was sent
-- [ ] Given an owner of business A, when they resend business B's paid invoice, then they get 404 and nothing is queued
 
-## Out of scope
-
-- "Download PDF" of a paid copy: it stays the invoice as it was sent
-- Making a large logo smaller, so it always fits: needs a picture library or a step at the upload
-- Screens (B336) and `went_out_paid` for the reader (B494); any change to 409 `sent_as_paid`
-- Removing the `later` text from `messaging`, once no old item can run
-- The logo on the estimate; telling a customer who got a paid copy that it was undone
+Out of scope there: making a large logo smaller so it always fits, and the logo on the estimate.

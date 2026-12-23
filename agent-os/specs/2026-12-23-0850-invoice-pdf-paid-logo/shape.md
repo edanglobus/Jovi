@@ -1,14 +1,13 @@
-# Shape: invoice PDF shows the logo and says paid (B454, B452, light F16)
+# Shape: an invoice sent again says it is paid (B452, light F16)
 
 ## Scope
 
-Two gaps B410 left (`../2026-12-22-2107-invoice-pdf-email`):
+A gap B410 left (`../2026-12-22-2107-invoice-pdf-email`): an invoice marked paid after it was sent and
+then resent goes out with a PDF that says it is paid, when and how. Today that PDF says "Total due" and
+only the email says it is paid.
 
-- **B454**: the invoice PDF shows the business logo (Edan's yes, issue #714, ADR 0015)
-- **B452**: an invoice marked paid after it was sent and then resent goes out with a PDF that says it
-  is paid, when and how. Today that PDF says "Total due" and only the email says it is paid
-
-API only. No new route, no screen (B336), no change in `messaging` or `identity`.
+API only. No new route, no screen (B336), no change in `messaging`, `identity` or `files`. The logo in
+the PDF (B454) is a later part, at the end: nothing about the logo changes here.
 
 ## How it works today
 
@@ -49,7 +48,31 @@ body the provider refuses the retry and a sent invoice looks failed.
 - **Who sees it**: the copy goes only to the frozen `sent_to`. Technicians open only the saved PDF, so
   they see nothing new
 
-## The logo (B454)
+## Database (`supabase/migrations/20261223225000_invoice_paid_copy.sql`)
+
+- `documents.queue_invoice_email` replaced (copy it from `20261223221000`): adds `paidMark` when paid
+- No table, column, trigger or right changes
+- `packages/shared`: only the words of `resendInvoice` ("with the same PDF" is no longer true)
+
+## Decisions (autopilot, small and reversible)
+
+- The paid copy is not saved; "Download PDF" shows the invoice as it was sent
+- Deploy: the old API refuses an item with `paidMark` for a moment and the queue tries again. Only
+  resends of paid invoices are touched
+- Went out paid also carries `paidMark`, so there is one rule
+
+## References
+
+- `../2026-12-23-0002-undo-invoice-paid`, `../2026-12-23-0321-invoice-email-failed`;
+  design `design/v4/v0-release/web-invoice.png`
+
+## Later: the logo (B454, waits for #795)
+
+Not part of B452. The invoice PDF shows the business logo (Edan's yes, issue #714, ADR 0015).
+
+**Question for Edan (issue #795)**: ADR 0015 says "the business's own **current** logo". Here that is
+the logo that was current when the email was asked for, minutes earlier. Same business, bucket, key and
+reader. Suggested: yes
 
 - **Which logo**: the `logoId` already in the queue item, which was the current one when the email was
   asked for (the email body shows the same one). B410 has an accepted line that a logo changed between
@@ -66,7 +89,7 @@ body the provider refuses the retry and a sent invoice looks failed.
 - **Layout**: the design draws no logo on the paper. It goes top left above the business name, in a box
   of 160 x 48 pt, shape kept. The name, address and phone always stay
 
-### Never a failed invoice
+### Never a failed invoice (logo)
 
 | What happens                                                                            | Result                                                                           |
 | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -85,26 +108,4 @@ body the provider refuses the retry and a sent invoice looks failed.
   adapter reads the size from the header and unpacks with a hard limit first. Also from the spike: a
   picture gives the same bytes in two builds, and a bad file throws
 - Left out logos are logged with ids and a reason word, never a link, path or name
-
-## Database (`supabase/migrations/20261223225000_invoice_paid_copy_logo.sql`)
-
-- `documents.queue_invoice_email` replaced (copy it from `20261223221000`): adds `paidMark` when paid
-- `files.logo_for_invoice` new. No table, column, trigger or right changes
-- `packages/shared`: only the words of `resendInvoice` ("with the same PDF" is no longer true)
-
-## Decisions (autopilot, small and reversible)
-
-- The paid copy is not saved; "Download PDF" shows the invoice as it was sent
-- Deploy: the old API refuses an item with `paidMark` for a moment and the queue tries again. Only
-  resends of paid invoices are touched
-- Went out paid also carries `paidMark`, so there is one rule
-
-## Question for Edan (does not block)
-
-ADR 0015 says "the business's own **current** logo". Here that is the logo that was current when the
-email was asked for, minutes earlier. Same business, bucket, key and reader. Suggested: yes
-
-## References
-
-- `../2026-12-23-0002-undo-invoice-paid`, `../2026-12-23-0321-invoice-email-failed`,
-  `../2026-12-21-2227-logo-reader`; design `design/v4/v0-release/web-invoice.png`
+- Database: `files.logo_for_invoice` gets its own migration. Reference: `../2026-12-21-2227-logo-reader`
