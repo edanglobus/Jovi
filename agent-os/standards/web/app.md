@@ -101,7 +101,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   is slow and must not count in the first test's 5 s (B362)
   The router's memory history asks a leave check (`useBlocker`) only for push and replace, not for back:
   use `browserLikeHistory` of `test/estimate-page.fake.tsx`, and try Back in a real browser (B334)
-  A timed-out test runs on: don't let it overlap the next one inside React's `act`, or every later
-  test fails (`step()` in `features/setup/job-type-tech-share.dom.test.tsx`, B409)
+  A timed-out test runs on, and two tests inside React's `act` at once break every later one:
+  `test/steady-runner.ts` (the `dom` project's runner) stops it, so one timeout is one failure.
+  Read that test, not the ones after it; no guard of your own is needed (B446)
   To test a limit, start next to it: each press draws the page again, and CI is about 5 times
   slower than a laptop

@@ -88,4 +88,17 @@ describe("contrast pairs (AA, CI)", () => {
     }
     expect(checkContrast(contrastPairs, semantic)).toEqual([]);
   });
+
+  // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Color).
+  it("Given the semantic colors, then bg/brand-selected is #EFF4FF and text/link on it meets WCAG AA", () => {
+    const pair = {
+      foreground: "text/link",
+      background: "bg/brand-selected",
+      kind: "text",
+    } as const;
+
+    expect(semantic["bg/brand-selected"]).toBe("#EFF4FF");
+    expect(contrastPairs).toContainEqual(pair);
+    expect(checkContrast([pair], semantic)).toEqual([]);
+  });
 });

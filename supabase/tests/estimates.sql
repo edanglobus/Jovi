@@ -1,10 +1,11 @@
 -- B332 acceptance: estimates in the database. Spec: agent-os/specs/2026-12-22-1400-estimates
 -- B385 (decided by hand) is at the end. Spec: agent-os/specs/2026-12-22-2100-estimate-by-hand
--- B417 (what the person saw) is last. Spec: agent-os/specs/2026-12-23-0003-estimate-seen-version
+-- B417 (what the person saw) comes after it. Spec: agent-os/specs/2026-12-23-0003-estimate-seen-version
+-- B486 (an edit and a send check it too) is last. Spec: agent-os/specs/2026-12-23-0320-estimate-changed-check
 -- The route lines are in apps/api/.../estimates.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(34);
 
 -- Fixtures, written as the database owner. Ann owns business A, Bob owns business B.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -608,6 +609,77 @@ select is(
   array[:'by_hand_44', pg_temp.state(44), pg_temp.decided(44)],
   array['decided', 'approved true 9743', 'approved phone 00000000-0000-0000-0000-0000000332a1'],
   'Given the API version from before this change, when it calls jobs.decide_estimate_by_hand with five arguments, then the decision is saved as before'
+);
+
+-- Edited and sent as the person saw it (B486) -------------------------------------------------------
+
+-- Estimates 50-54 on jobs 50-54 of business A: drafts for a customer with an email, so a send can work.
+insert into customers.customers (id, business_id, phone, name, last_address, job_count, email) values
+  ('00000000-0000-0000-0000-0000000332f5', '00000000-0000-0000-0000-00000033200a', '+15551116666', 'Ivy', '5 Main St', 1,
+   'ivy@example.com');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, quoted_price_cents)
+  select pg_temp.job(n), pg_temp.a(), '00000000-0000-0000-0000-0000000332f5',
+         '00000000-0000-0000-0000-0000000332e1', '1 Main St', '00000000-0000-0000-0000-0000000332a1', 30000
+    from generate_series(50, 54) n;
+select pg_temp.seed(n) from generate_series(50, 54) n;
+select pg_temp.saved_at(n, '2026-12-22T10:00:00.123456Z') from unnest(array[50, 51, 52]) n;
+
+-- Ann edits the note of, or sends, estimate n, which she saw with this updatedAt; the outcome, or
+-- the SQLSTATE.
+create function pg_temp.edit_seen(n int, seen_at text) returns text language sql as $$
+  select pg_temp.as_ann(format(
+    'select jobs.edit_estimate(%L, %L, ''{"note": "Edited"}'', %L::timestamptz)::text',
+    pg_temp.a(), pg_temp.est(n), seen_at))
+$$;
+create function pg_temp.send_seen(n int, seen_at text) returns text language sql as $$
+  select pg_temp.as_ann(format('select jobs.send_estimate(%L, %L, %L::timestamptz)::text',
+                               pg_temp.a(), pg_temp.est(n), seen_at))
+$$;
+create function pg_temp.status_and_note(n int) returns text language sql as $$
+  select pg_temp.q(format('select concat_ws('' '', status, note) from jobs.estimates where id = %L',
+                          pg_temp.est(n)))
+$$;
+
+select pg_temp.edit_seen(50, '2026-12-22T10:00:00.123Z') as edit_50 \gset
+select pg_temp.send_seen(51, '2026-12-22T10:00:00.123Z') as send_51 \gset
+select is(
+  array[:'edit_50', pg_temp.status_and_note(50), :'send_51', pg_temp.status_and_note(51)],
+  array['edited', 'draft Edited', 'sent', 'sent Side door'],
+  'Given an estimate saved at 10:00:00.123456, when it is edited or sent with updatedAt 10:00:00.123Z, then it is saved'
+);
+
+select pg_temp.edit_seen(52, '2026-12-22T10:00:00.122Z') as edit_older \gset
+select pg_temp.edit_seen(52, '2026-12-22T10:00:00.124Z') as edit_later \gset
+select pg_temp.send_seen(52, '2026-12-22T10:00:00.122Z') as send_older \gset
+select pg_temp.send_seen(52, '2026-12-22T10:00:00.124Z') as send_later \gset
+select is(
+  array[:'edit_older', :'edit_later', :'send_older', :'send_later', pg_temp.status_and_note(52)],
+  array['estimate_changed', 'estimate_changed', 'estimate_changed', 'estimate_changed', 'draft Side door'],
+  'Given an estimate saved at 10:00:00.123456, when it is edited or sent with updatedAt 10:00:00.122Z or 10:00:00.124Z, then the database answers estimate_changed'
+);
+
+select is(
+  (select array_agg(concat_ws(' ', p.proname, p.proargtypes::regtype[]::text,
+                              has_function_privilege('jovi_api', p.oid, 'execute'),
+                              has_function_privilege('authenticated', p.oid, 'execute'),
+                              has_function_privilege('anon', p.oid, 'execute'),
+                              has_function_privilege('service_role', p.oid, 'execute'))
+                    order by p.proname, p.pronargs)
+     from pg_proc p
+    where p.pronamespace = 'jobs'::regnamespace and p.proname in ('edit_estimate', 'send_estimate')),
+  array['edit_estimate [0:3]={uuid,uuid,jsonb,"timestamp with time zone"} t f f f',
+        'send_estimate [0:2]={uuid,uuid,"timestamp with time zone"} t f f f'],
+  'Given roles authenticated, anon and service_role, when they call the new jobs.edit_estimate or jobs.send_estimate, then they are refused; only jovi_api may call them, and only one version of each exists'
+);
+
+select pg_temp.as_ann(format('select jobs.edit_estimate(%L, %L, ''{"note": "Edited"}'')::text',
+                             pg_temp.a(), pg_temp.est(53))) as edit_53 \gset
+select pg_temp.as_ann(format('select jobs.send_estimate(%L, %L)::text',
+                             pg_temp.a(), pg_temp.est(54))) as send_54 \gset
+select is(
+  array[:'edit_53', pg_temp.status_and_note(53), :'send_54', pg_temp.status_and_note(54)],
+  array['edited', 'draft Edited', 'sent', 'sent Side door'],
+  'Given the API version from before this change, when it calls jobs.edit_estimate with three arguments or jobs.send_estimate with two, then it saves as before'
 );
 
 select * from finish();
