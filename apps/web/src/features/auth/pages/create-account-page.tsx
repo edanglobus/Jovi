@@ -1,10 +1,12 @@
 // Create account by email, then the emailed code (B275). Thin: the steps are `sign-up-steps.ts`,
 // the state `use-create-account.ts`. Look: design/v4/login (B449).
+import { LEGAL_PAGES } from "@jovi/shared";
 import { Button, FormNote, Input, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { LOG_IN_PATH } from "../auth-gate";
 import { AuthPage } from "../components/AuthPage";
 import { EmailCode, FormError, lineText, PasswordField } from "../components/form-parts";
+import { LegalLink } from "../components/LegalLink";
 import { useCreateAccount } from "../hooks/use-create-account";
 import { useNow } from "../hooks/use-log-in";
 import { type SignUpCodeStep, type SignUpFormStep, signUpResendWait } from "../sign-up-steps";
@@ -91,7 +93,19 @@ function SignUpFormFields({ step, signUp }: { step: SignUpFormStep; signUp: Crea
       <Button type="submit" size="xl" disabled={signUp.busy}>
         {t("signUp.send")}
       </Button>
+      {LEGAL_PAGES.areLive ? <Agree /> : null}
     </form>
+  );
+}
+
+/** Making an account is the yes to both pages (B325). */
+function Agree() {
+  return (
+    <FormNote align="center">
+      {t("signUp.agree")} <LegalLink page="terms">{t("legal.termsOfService")}</LegalLink>{" "}
+      {t("signUp.agreeAnd")} <LegalLink page="privacy">{t("legal.privacyPolicy")}</LegalLink>
+      {t("signUp.agreeEnd")}
+    </FormNote>
   );
 }
 

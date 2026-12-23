@@ -4,7 +4,9 @@
 // With a logo, the html part starts with it next to the business name (B148).
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe (B125), 2026-12-19-0026-on-the-way-email,
 // 2026-12-21-0730-business-logo
+import { legalUrls } from "@jovi/shared";
 import { escapeHtml } from "../../../platform/html";
+import { htmlFooter, textFooter } from "./email-footer";
 import type { CustomerEmailMessage, EmailRepo, PostalAddress } from "./ports";
 
 export interface CustomerEmail {
@@ -25,29 +27,15 @@ export type PreparedEmail =
 /** The files module's logo link (B148); null when the logo reader is off. Never logged. */
 export type LogoUrl = (businessId: string, logoId: string) => string | null;
 
+/** The public web address the Privacy link opens on; null: no link (B325). */
+export type WebAddress = string | null;
+
 interface Deps {
   emails: EmailRepo;
   /** The full unsubscribe link for this business and address. */
   unsubscribeUrl: (businessId: string, email: string) => string;
   logoUrl?: LogoUrl | undefined;
-}
-
-/** Postal lines: street[, unit], "city, region postal", country. */
-const addressLines = (address: PostalAddress) => [
-  address.unit ? `${address.street}, ${address.unit}` : address.street,
-  `${address.city}, ${address.region} ${address.postal_code}`,
-  address.country,
-];
-
-const why = (name: string) => `You get this email because you gave your email to ${name}.`;
-
-function textFooter(name: string, address: PostalAddress, url: string) {
-  return ["--", name, ...addressLines(address), why(name), `Unsubscribe: ${url}`].join("\n");
-}
-
-function htmlFooter(name: string, address: PostalAddress, url: string) {
-  const lines = [name, ...addressLines(address)].map(escapeHtml).join("<br>");
-  return `<hr><p>${lines}</p><p>${escapeHtml(why(name))}<br><a href="${escapeHtml(url)}">Unsubscribe</a></p>`;
+  webAddress: WebAddress;
 }
 
 /** The logo (48 px, alt "" as the name is next to it) and the business name in one row. */
@@ -77,8 +65,7 @@ export interface EmailBusiness {
 export function composeCustomerEmail(
   sender: EmailBusiness,
   email: CustomerEmail,
-  unsubscribeUrl: Deps["unsubscribeUrl"],
-  logoUrl?: LogoUrl,
+  { unsubscribeUrl, logoUrl, webAddress }: Pick<Deps, "unsubscribeUrl" | "logoUrl" | "webAddress">,
 ): PreparedEmail {
   const to = email.to.trim().toLowerCase();
   // CAN-SPAM needs the postal address in every customer email: none, no email (fail closed).
@@ -86,6 +73,7 @@ export function composeCustomerEmail(
   if (sender.suppressed && !ALWAYS_SENT.has(email.kind))
     return { outcome: "skipped", reason: "suppressed" };
   const url = unsubscribeUrl(email.businessId, to);
+  const links = { unsubscribe: url, privacy: legalUrls(webAddress)?.privacy ?? null };
   const logo = sender.logoId && logoUrl ? logoUrl(email.businessId, sender.logoId) : null;
   const header = logo ? htmlHeader(sender.name, logo) : "";
   return {
@@ -93,10 +81,10 @@ export function composeCustomerEmail(
     message: {
       to,
       subject: email.subject,
-      text: `${email.text}\n\n${textFooter(sender.name, sender.address, url)}`,
+      text: `${email.text}\n\n${textFooter(sender.name, sender.address, links)}`,
       ...(email.html === undefined
         ? {}
-        : { html: header + email.html + htmlFooter(sender.name, sender.address, url) }),
+        : { html: header + email.html + htmlFooter(sender.name, sender.address, links) }),
       senderName: sender.name,
       unsubscribeUrl: url,
       ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
@@ -106,10 +94,10 @@ export function composeCustomerEmail(
 }
 
 export const prepareCustomerEmail =
-  ({ emails, unsubscribeUrl, logoUrl }: Deps) =>
+  ({ emails, ...links }: Deps) =>
   async (userId: string, email: CustomerEmail): Promise<PreparedEmail> => {
     const to = email.to.trim().toLowerCase();
     const context = await emails.context(userId, email.businessId, to);
     if (context.outcome === "not_found") return { outcome: "skipped", reason: "not_found" };
-    return composeCustomerEmail(context, email, unsubscribeUrl, logoUrl);
+    return composeCustomerEmail(context, email, links);
   };

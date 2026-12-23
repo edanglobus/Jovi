@@ -7,6 +7,7 @@ import {
   type BusinessActions,
   feedbackInputSchema,
   INVITE_DAYS,
+  LEGAL_PAGES,
   PRODUCT_NAME,
   type RouteContract,
   type SessionState,
@@ -15,13 +16,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHelp } from "./help";
 
-const legal = vi.hoisted(() => ({
-  pages: { areLive: false, terms: "/terms", privacy: "/privacy" },
-}));
-vi.mock("@jovi/shared", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@jovi/shared")>()),
-  LEGAL_PAGES: legal.pages,
-}));
+// The real switch, set per test: `legalUrls` reads the same object (B325).
+const legal = { pages: LEGAL_PAGES as { areLive: boolean } };
 
 // The app has no @types/node, so type just the fs calls we use.
 interface Fs {

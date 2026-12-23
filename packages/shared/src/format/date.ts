@@ -4,13 +4,15 @@ export interface DateFormat {
   locale: string;
   /** IANA name of the business time zone, like "America/New_York". */
   timeZone: string;
-  show?: "date" | "time" | "dateTime" | "weekdayDate";
+  show?: "date" | "time" | "dateTime" | "weekdayDate" | "longDate";
 }
 
 const styles = {
   date: { dateStyle: "medium" },
   time: { timeStyle: "short" },
   dateTime: { dateStyle: "medium", timeStyle: "short" },
+  /** "December 15, 2026": in a sentence of a document. */
+  longDate: { dateStyle: "long" },
   /** "Tue, Dec 15, 2026": a page header's day. */
   weekdayDate: { weekday: "short", month: "short", day: "numeric", year: "numeric" },
 } as const;

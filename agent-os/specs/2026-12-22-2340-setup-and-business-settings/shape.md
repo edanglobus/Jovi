@@ -37,6 +37,8 @@ changes. Step 1 the job list, step 2 the receipt, step 3 New job, step 4 a $300 
 Ready the Get started card. It is a picture with live words, hidden from screen readers. Under 900 px the
 panel is hidden.
 
+B322: the trade tiles of step 1 load with `import()`, so their icons (`JobTypeIcon`) stay out of the first load.
+
 ## The example money
 
 "A $300 job with $40 in parts" is worked out by the shared split rule (`@jovi/shared`), never by new

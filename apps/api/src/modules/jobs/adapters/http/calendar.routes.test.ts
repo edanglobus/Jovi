@@ -1,5 +1,6 @@
-// Spec: agent-os/specs/2026-12-14-2030-calendar and agent-os/specs/2026-12-18-2200-calendar-block-price
-// The day and overlap rules live in jobs.calendar (supabase/tests/calendar.sql). These tests check
+// Specs: agent-os/specs/2026-12-14-2030-calendar, 2026-12-18-2200-calendar-block-price and
+// 2026-12-23-0651-calendar-customers (B502).
+// The day, late and who-sees-what rules live in jobs.calendar (supabase/tests/calendar*.sql). These tests check
 // the route: who may ask, which fields are checked, and what the answer carries.
 import type { ApiError, Calendar } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -40,6 +41,9 @@ const savedJob = {
   minutes: 30,
   quoted_price_cents: null,
   offered_to: 0,
+  customer_name: null,
+  late_since: null,
+  tech_phone: null,
 };
 
 function setup(refuse = false, extraJobs: Record<string, unknown>[] = []) {
@@ -118,9 +122,15 @@ describe("GET /v1/calendar", () => {
       minutes: 30,
       quotedPriceCents: null,
       offeredTo: 0,
+      customerName: null,
+      lateSince: null,
+      techPhone: null,
     });
-    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, "2026-12-14", 1] });
-    expect(db.calls[0]?.text).toContain("jobs.calendar($1, $2, $3)");
+    expect(db.calls[0]).toMatchObject({
+      userId: OLIVE,
+      params: [BUSINESS, "2026-12-14", 1, false],
+    });
+    expect(db.calls[0]?.text).toContain("jobs.calendar($1, $2, $3, $4)");
   });
 
   it("given a job not taken yet (new or offered) scheduled today, when the owner asks the calendar, then it shows under Unassigned (no tech)", async () => {
@@ -132,14 +142,14 @@ describe("GET /v1/calendar", () => {
     expect(body.jobs[1]).toMatchObject({ id: OPEN_JOB, status: "offered", techId: null });
   });
 
-  it("given a calendar answer with a phone or money, when the owner asks the calendar, then no phone, customer or money is sent", async () => {
+  it("given a calendar answer with the customer's phone or money, when the owner asks the calendar, then neither is sent", async () => {
     const { get } = setup();
 
     const response = await get(`businessId=${BUSINESS}&from=2026-12-14`);
 
     expect(response.status).toBe(200);
     const text = await response.text();
-    expect(text).not.toMatch(/customer|phone|amount/i);
+    expect(text).not.toMatch(/customer_?phone|15551112222|amount|18000/i);
   });
 
   it("given `days` 7, when the owner asks from a Monday, then the database is asked for those seven days", async () => {
@@ -147,7 +157,7 @@ describe("GET /v1/calendar", () => {
 
     await get(`businessId=${BUSINESS}&from=2026-12-14&days=7`);
 
-    expect(db.calls[0]?.params).toEqual([BUSINESS, "2026-12-14", 7]);
+    expect(db.calls[0]?.params).toEqual([BUSINESS, "2026-12-14", 7, false]);
   });
 
   it.each([
@@ -266,6 +276,87 @@ describe("GET /v1/calendar price and offer count (B264)", () => {
     const text = await errorTextWithoutId(response, REQUEST_ID);
     expect(JSON.parse(text).error.code).toBe("not_found");
     expect(text).not.toMatch(/quotedPriceCents|offeredTo|12000|9500/);
+    expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0651-calendar-customers (B502). The database decides each value;
+// the route passes them on. Door the builder must match:
+// `select jobs.calendar($1, $2, $3, $4) as answer`, $4 include_canceled (false when left out). Each
+// job also has customer_name, late_since and tech_phone, each null when hidden or not there.
+describe("GET /v1/calendar customer, late and canceled (B502)", () => {
+  const LATE_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
+  const CANCELED_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
+  const late = {
+    ...savedJob,
+    id: LATE_JOB,
+    customer_name: "Carla Reed",
+    late_since: "2026-12-14T15:00:00.123456+00:00",
+    tech_phone: "+15553334444",
+  };
+  const canceled = { ...savedJob, id: CANCELED_JOB, status: "canceled" };
+  const jobOf = async (response: Response, id: string) =>
+    ((await response.json()) as Calendar).jobs.find((job) => job.id === id);
+
+  it("given a caller with `customer.view`, when they read the calendar, then each job has the customer's name; without it (the database answers null) the name is null", async () => {
+    const { get } = setup(false, [late]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14`);
+
+    expect(response.status).toBe(200);
+    const jobs = ((await response.json()) as Calendar).jobs;
+    expect(jobs.map((job) => job.customerName)).toEqual([null, null, "Carla Reed"]);
+  });
+
+  it("given a late job, when the calendar is read, then it has `lateSince` in UTC and `techPhone`; a job that is not late has null", async () => {
+    const { get } = setup(false, [late]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14`);
+
+    expect(response.status).toBe(200);
+    const { jobs } = (await response.json()) as Calendar;
+    expect(jobs.at(-1)).toMatchObject({
+      lateSince: "2026-12-14T15:00:00.123Z",
+      techPhone: "+15553334444",
+    });
+    expect(jobs[0]).toMatchObject({ lateSince: null, techPhone: null });
+  });
+
+  it.each([
+    ["left out", "", false],
+    ["false", "&includeCanceled=false", false],
+    ["true", "&includeCanceled=true", true],
+  ])(
+    "given `includeCanceled` %s, when the calendar is read, then the database is asked with that choice",
+    async (_, query, asked) => {
+      const { get, db } = setup();
+
+      const response = await get(`businessId=${BUSINESS}&from=2026-12-14${query}`);
+
+      expect(response.status).toBe(200);
+      expect(db.calls[0]?.params).toEqual([BUSINESS, "2026-12-14", 1, asked]);
+    },
+  );
+
+  it("given a canceled job, when the calendar is read with `includeCanceled`, then it is there", async () => {
+    const { get } = setup(false, [canceled]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14&includeCanceled=true`);
+
+    expect(response.status).toBe(200);
+    expect(await jobOf(response, CANCELED_JOB)).toMatchObject({
+      status: "canceled",
+      customerName: null,
+    });
+  });
+
+  it("given an `includeCanceled` that is not true or false, when the calendar is asked, then the answer is 400 `validation_failed`", async () => {
+    const { get, db } = setup();
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14&includeCanceled=maybe`);
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
     expect(db.calls).toHaveLength(0);
   });
 });

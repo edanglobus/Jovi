@@ -38,8 +38,8 @@ export function AboutCard() {
     <GroupCard title={t("settings.help.about")}>
       {LEGAL_PAGES.areLive ? (
         <>
-          <LegalRow label={t("settings.help.terms")} href={LEGAL_PAGES.terms} />
-          <LegalRow label={t("settings.help.privacy")} href={LEGAL_PAGES.privacy} />
+          <LegalRow label={t("legal.termsOfService")} href={LEGAL_PAGES.terms} />
+          <LegalRow label={t("legal.privacyPolicy")} href={LEGAL_PAGES.privacy} />
         </>
       ) : null}
       <ListRow
