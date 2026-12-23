@@ -35,6 +35,22 @@ export const Kinds: StoryObj = {
   ),
 };
 
+export const OnePick: StoryObj = {
+  render: () => (
+    <GroupCard role="radiogroup" aria-label="Pick a tech">
+      <ListRow avatar="Mike Tan" title="Mike Tan" line="Free" picked onPress={noop} />
+      <ListRow
+        avatar="Dana Rosen"
+        title="Dana Rosen"
+        line="Free until 5:15 PM"
+        picked={false}
+        onPress={noop}
+      />
+      <ListRow avatar="Bo Lind" title="Bo Lind" line="On a job now" picked={false} onPress={noop} />
+    </GroupCard>
+  ),
+};
+
 export const Narrow: StoryObj = {
   render: () => (
     <View style={{ width: 320, gap: space.lg }}>

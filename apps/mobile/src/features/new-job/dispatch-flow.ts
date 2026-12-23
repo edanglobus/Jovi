@@ -1,6 +1,6 @@
-// Send job (B79): Create job, then the chosen Who gets it option for the new job. The created job
+// The main button (B79, B379): Create job, then the chosen Who gets it option for the new job. The created job
 // is kept, so Try again, "anyway" and Send again never make a second job. The API decides.
-// Spec: agent-os/specs/2026-12-15-0549-who-gets-it
+// Specs: agent-os/specs/2026-12-15-0549-who-gets-it, 2026-12-23-1435-phone-new-job-short
 import {
   type ApiResult,
   type assignJob,
@@ -9,12 +9,14 @@ import {
   getFreeTechs,
   type JobType,
   listUnavailableTechs,
+  type OfferTo,
+  offerTo,
   sendOffers,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type AssignOutcome, createAssignFlow } from "./assign";
-import type { NewJobDraft } from "./form";
-import { whoOf } from "./who";
+import type { NewJobDraft, Who } from "./form";
+import { type WhoCan, whoOf } from "./who";
 
 export type DispatchOutcome =
   | AssignOutcome
@@ -67,19 +69,23 @@ function offersOutcomeOf(result: ApiResult<unknown>): DispatchOutcome {
   return { kind: "offers_failed", error: { code, message } };
 }
 
+/** Who `assignJob` names: the picked tech, or the sender for Me; null: no assign. */
+function techFor(who: Who, draft: NewJobDraft, selfId: string): NewJobDraft["assignTo"] {
+  if (who === "self") return { id: selfId, name: "" };
+  return who === "assign" ? draft.assignTo : null;
+}
+
 export function createDispatchFlow(options: {
   call: DispatchCall;
   businessId: string;
-  /** The person sending: I'll take it assigns to them. */
+  /** The person sending: Me assigns to them. */
   selfId: string;
-  /** `job.assign` here: without it only Create job is sent. */
-  canAssign: boolean;
   /** After Create job succeeded: the screen clears the draft here. */
   onJobCreated?: () => Promise<void>;
   /** Last used business on New job (B80): saved once the job is created. */
   lastBusiness?: { save(businessId: string): Promise<void> };
 }) {
-  const { call, businessId, selfId, canAssign, lastBusiness } = options;
+  const { call, businessId, selfId, lastBusiness } = options;
   const assignFlow = createAssignFlow({
     call,
     businessId,
@@ -93,33 +99,47 @@ export function createDispatchFlow(options: {
   });
   let jobId: string | null = null;
   /** What Try again repeats once the job exists. */
-  let last: { kind: "assign" } | { kind: "offers"; techIds: string[] | undefined } | null = null;
+  let last: { kind: "assign" } | { kind: "offers"; to: OfferTo } | null = null;
 
-  async function offer(techIds: string[] | undefined): Promise<DispatchOutcome> {
+  async function offer(to: OfferTo): Promise<DispatchOutcome> {
     if (!jobId) return { kind: "created" };
-    last = { kind: "offers", techIds };
-    const body = techIds ? { businessId, techIds } : { businessId };
+    last = { kind: "offers", to };
+    const body = { businessId, ...to };
     return offersOutcomeOf(await call(sendOffers, { params: { jobId }, body }));
   }
 
   return {
     async send(
       draft: NewJobDraft,
-      job: { jobType: JobType; allowOpenJob?: boolean },
+      job: {
+        jobType: JobType;
+        /** What the button was drawn with, so what is sent is what it said. */
+        can: WhoCan;
+        allowOpenJob?: boolean;
+        /** All free techs, now: the ones the owner saw. */
+        freeTechIds?: readonly string[];
+        /** All free techs, later: the API finds who is free then. With neither, there is no board. */
+        isLater?: boolean;
+      },
     ): Promise<DispatchOutcome> {
-      const who = canAssign ? whoOf(draft) : null;
-      const tech =
-        who === "assign" ? draft.assignTo : who === "self" ? { id: selfId, name: "" } : null;
-      const outcome: DispatchOutcome = await assignFlow.create({ ...draft, assignTo: tech }, job);
+      const { can, freeTechIds, isLater, ...create } = job;
+      const who = whoOf(draft, can);
+      const tech = techFor(who, draft, selfId);
+      const outcome: DispatchOutcome = await assignFlow.create(
+        { ...draft, assignTo: tech },
+        create,
+      );
       if (tech) last = { kind: "assign" };
-      if (outcome.kind !== "created" || tech || !who) return outcome;
+      if (outcome.kind !== "created" || tech) return outcome;
       jobId = draft.id;
       if (who === "pick") return { kind: "pick_techs" };
-      return offer(undefined);
+      // Nobody is free now, Decide later, or no `job.assign`: the job waits in Needs you.
+      const to = who === "all" ? offerTo({ freeTechIds, isLater }) : null;
+      return to ? offer(to) : outcome;
     },
     assignAnyway: (): Promise<DispatchOutcome> => assignFlow.assignAnyway(),
     async tryAgain(): Promise<DispatchOutcome> {
-      if (last?.kind === "offers") return offer(last.techIds);
+      if (last?.kind === "offers") return offer(last.to);
       return assignFlow.tryAgain();
     },
     async loadFreeTechs(): Promise<FreeTechsLoad> {
@@ -143,7 +163,7 @@ export function createDispatchFlow(options: {
       }
       return result.error.code === "service_unavailable" ? { kind: "offline" } : { kind: "failed" };
     },
-    sendPicked: (techIds: string[]) => offer(techIds),
+    sendPicked: (techIds: string[]) => offer({ techIds }),
     /** The X on Pick techs: no offer, the job stays new. */
     closePick: (): DispatchOutcome => ({ kind: "closed" }),
   };

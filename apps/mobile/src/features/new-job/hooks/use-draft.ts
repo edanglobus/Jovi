@@ -1,0 +1,89 @@
+// The New job draft: loaded when the form opens, saved on the device as it is typed, removed once the
+// job is made. Rules live in ../draft-store.ts and ../draft-saver.ts; this only wires them to React.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { deviceStorage } from "../../auth";
+import { createDraftSaver } from "../draft-saver";
+import { createDraftStore } from "../draft-store";
+import type { NewJobDraft } from "../form";
+import { isSignedIn } from "./app-drafts";
+
+/** Wait this long after the last change before saving the draft. */
+const SAVE_DELAY_MS = 500;
+
+export function useDraft(input: {
+  userId: string;
+  businessId: string;
+  /** The draft the form starts from, given the saved one. Read once, when the form opens. */
+  open: (saved: NewJobDraft | null) => NewJobDraft;
+}) {
+  const { userId, businessId } = input;
+  // The screen keys this hook's component by person and business, so these never change in place.
+  const store = useMemo(
+    () => createDraftStore(deviceStorage, userId, businessId, Date.now, () => isSignedIn(userId)),
+    [userId, businessId],
+  );
+  const saver = useMemo(() => createDraftSaver(store), [store]);
+  const [draft, setDraft] = useState<NewJobDraft | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  /** The draft as it is now, before React draws it; null before it loads and once the job is made. */
+  const latest = useRef<NewJobDraft | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const open = useRef(input.open);
+
+  useEffect(() => {
+    let live = true;
+    // Storage that can't be read starts an empty draft: the form must still open.
+    const saved = store.load().catch(() => null);
+    void saved.then((found) => {
+      if (!live) return;
+      latest.current = open.current(found);
+      setDraft(latest.current);
+    });
+    return () => {
+      live = false;
+    };
+  }, [store]);
+
+  // Saves run one at a time and stop once the job is created (draft-saver.ts).
+  const saveNow = useCallback(
+    (next: NewJobDraft) => {
+      if (saver.done) return;
+      void saver.save(next).then((saved) => setSaveFailed(!saved));
+    },
+    [saver],
+  );
+
+  // Leaving the sheet saves at once, so a draft typed just before closing is kept.
+  useEffect(
+    () => () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if (latest.current) saveNow(latest.current);
+    },
+    [saveNow],
+  );
+
+  /** Changes the draft and saves it soon. Answers the draft before; null when nothing changed. */
+  const change = useCallback(
+    (edit: (current: NewJobDraft) => NewJobDraft): NewJobDraft | null => {
+      const before = latest.current;
+      const next = before && edit(before);
+      if (!before || !next || next === before) return null;
+      latest.current = next;
+      setDraft(next);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => saveNow(next), SAVE_DELAY_MS);
+      return before;
+    },
+    [saveNow],
+  );
+
+  /** The job exists: stop saving and remove the draft after any write already queued. */
+  const finish = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    latest.current = null;
+    // Only shown; it must not hide that the job was created.
+    if (!(await saver.finish())) setSaveFailed(true);
+  }, [saver]);
+
+  return { draft, latest, change, finish, saveFailed };
+}

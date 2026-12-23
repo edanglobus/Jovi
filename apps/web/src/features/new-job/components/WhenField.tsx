@@ -1,10 +1,10 @@
 // When (B81, B380): Now, a time later today, or a day and a time, in the business time zone.
+import { todayIn, type When, whenChoices } from "@jovi/shared";
 import { DrawerPair, Input, Segmented } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { type When, whenChoices } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { type DayTime, dayTimeOf, noDayTime, scheduledAtOf, todayIn } from "../when";
+import { type DayTime, dayTimeOf, noDayTime, scheduledAtOf } from "../when";
 
 export function WhenField({ form }: { form: NewJobForm }) {
   const { draft, errors, zone } = form;

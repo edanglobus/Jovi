@@ -5,8 +5,10 @@ import {
   type ApiResult,
   assignJob,
   createJob,
+  type Job,
   type JobType,
-  type OfferFilter,
+  type OfferTo,
+  offerTo,
   sendOffers,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -42,8 +44,7 @@ export type DispatchCall = (
 /** What is left to do with a job that was made. */
 type NextStep =
   /** No `techIds`: everyone else. `only`: the API skips who can't get it, else it asks them all. */
-  | { kind: "offer"; techIds?: readonly string[]; only?: OfferFilter }
-  | { kind: "assign"; techId: string; allowOverlap: boolean };
+  ({ kind: "offer" } & OfferTo) | { kind: "assign"; techId: string; allowOverlap: boolean };
 
 export interface SendOptions {
   jobType: JobType;
@@ -62,10 +63,8 @@ function nextStep(draft: NewJobDraft, options: SendOptions): NextStep | null {
   if (draft.who === "one") return assign(draft.techId);
   if (draft.who === "me") return assign(options.me);
   if (draft.who === "none") return null;
-  const { freeTechIds: techIds, isLater = false } = options;
-  // Not `free`: a tech shown as "Free until 3:30 PM" is counted on the button, so they get it too.
-  if (techIds) return techIds.length > 0 ? { kind: "offer", techIds, only: "taking_offers" } : null;
-  return isLater ? { kind: "offer", only: "free" } : { kind: "offer" };
+  const offer = offerTo(options);
+  return offer && { kind: "offer", ...offer };
 }
 
 function createOutcome(result: ApiResult<unknown>): SendOutcome | null {
@@ -91,6 +90,7 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
   const { call, businessId } = options;
   /** The created job, while its next step is still to be sent. */
   let pending: { jobId: string; step: NextStep } | null = null;
+  let madeNumber: number | null = null;
 
   async function run(jobId: string, step: NextStep): Promise<SendOutcome> {
     const params = { jobId };
@@ -99,12 +99,8 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
       const body = { businessId, techId, allowOverlap };
       return stepOutcome(await call(assignJob, { params, body }));
     }
-    const { techIds, only } = step;
-    const body = {
-      businessId,
-      ...(techIds ? { techIds: [...techIds] } : {}),
-      ...(only ? { only } : {}),
-    };
+    const { kind: _kind, ...offer } = step;
+    const body = { businessId, ...offer };
     return stepOutcome(await call(sendOffers, { params, body }));
   }
 
@@ -120,8 +116,10 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
     async send(draft: NewJobDraft, send: SendOptions): Promise<SendOutcome> {
       const { jobType, allowOpenJob = false } = send;
       const body = toCreateBody(draft, { businessId, jobType, allowOpenJob });
-      const refused = createOutcome(await call(createJob, { body }));
+      const created = await call(createJob, { body });
+      const refused = createOutcome(created);
       if (refused) return refused;
+      if (created.ok) madeNumber = (created.value as { job?: Job }).job?.number ?? null;
       const step = nextStep(draft, send);
       if (!step) {
         // Me or One tech with nobody to name: the job has no tech, so never say it was given out.
@@ -133,6 +131,8 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
       pending = { jobId: draft.id, step };
       return sendStep();
     },
+    /** The made job's number, or null while none is made. */
+    madeNumber: () => madeNumber,
     /** Sends only the step that failed. */
     tryAgain: sendStep,
     /** The owner saw that the tech is busy. */

@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { Button } from "./Button";
 import { GroupCard } from "./GroupCard";
+import { Input } from "./Input";
 import { ListRow } from "./ListRow";
 import { SheetPage } from "./SheetPage";
 
@@ -54,6 +55,31 @@ export const Full: StoryObj = {
           />
         </GroupCard>
         <Button>Offer to both free techs</Button>
+      </SheetPage>
+    </View>
+  ),
+};
+
+export const WithFooter: StoryObj = {
+  parameters: {
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=331-3368",
+  },
+  render: () => (
+    <View style={FULL}>
+      <SheetPage
+        title="New job"
+        titleEnd="Draft saved"
+        footer={<Button>Send job to 2 free techs</Button>}
+        bottomInset={34}
+      >
+        <Input label="Phone" hint="Sarah Miller · 3 past jobs, last $180" />
+        <Input label="Address" hint="Same as last time" />
+        <Input label="Price" hint="Usually $120 to $220" />
+        <Input label="Apt or gate" />
+        <Input label="Email" />
+        <Input label="Notes for the tech" multiline />
+        <Input label="Minutes" />
+        <Input label="Name" />
       </SheetPage>
     </View>
   ),

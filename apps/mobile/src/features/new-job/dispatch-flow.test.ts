@@ -24,7 +24,8 @@ const outletRepair: JobType = {
   priceMaxCents: null,
   fields: [],
 };
-const JOB_TYPE = { jobType: outletRepair };
+const can = { canAssign: true, canAccept: true, canList: true };
+const JOB_TYPE = { jobType: outletRepair, can };
 
 const filled = (who: "all" | "pick" | "assign" | "self"): NewJobDraft => ({
   ...withWho(emptyDraft(JOB), who),
@@ -74,7 +75,6 @@ const flowOf = (
   fake: ReturnType<typeof fakeCall>,
   extra: {
     businessId?: string;
-    canAssign?: boolean;
     lastBusiness?: { save(businessId: string): Promise<void> };
   } = {},
 ) =>
@@ -82,7 +82,6 @@ const flowOf = (
     call: fake.call as never,
     businessId: extra.businessId ?? BUSINESS,
     selfId: OWNER,
-    canAssign: extra.canAssign ?? true,
     lastBusiness: extra.lastBusiness,
   });
 
@@ -196,7 +195,10 @@ describe("Permissions", () => {
   it("Given a person with `job.create` but without `job.assign`, when they tap Create job, then only Create job is sent", async () => {
     const fake = fakeCall({ createJob: [created] });
 
-    const outcome = await flowOf(fake, { canAssign: false }).send(filled("all"), JOB_TYPE);
+    const outcome = await flowOf(fake).send(filled("all"), {
+      ...JOB_TYPE,
+      can: { ...can, canAssign: false },
+    });
 
     expect(outcome).toEqual({ kind: "created" });
     expect(fake.routes()).toEqual(["createJob"]);
