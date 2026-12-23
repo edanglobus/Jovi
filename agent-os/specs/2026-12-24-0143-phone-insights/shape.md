@@ -9,27 +9,27 @@ formats values and sizes drawings. It adds up, subtracts and averages no number 
 
 ## Routes (`apps/mobile/src/app/insights/`)
 
-| Page     | Route                                | Asks                                                       |
-| -------- | ------------------------------------ | ---------------------------------------------------------- |
-| Insights | `/insights` (as today)               | `getOwnerInsights` (`businessId`, `month`)                 |
-| One tech | `/insights/techs/[techId]?month=`    | the same with `techId`; `listMembers` for Call             |
-| One part | `/insights/parts/[part]?month=`      | the same key as Insights: `got-away`, `areas`, `sources`, `payments` |
+| Page     | Route                             | Asks                                                                 |
+| -------- | --------------------------------- | -------------------------------------------------------------------- |
+| Insights | `/insights` (as today)            | `getOwnerInsights` (`businessId`, `month`)                           |
+| One tech | `/insights/techs/[techId]?month=` | the same with `techId`; `listMembers` for Call                       |
+| One part | `/insights/parts/[part]?month=`   | the same key as Insights: `got-away`, `areas`, `sources`, `payments` |
 
 The business: the first by id with `analytics.view_all`, as on the web. No month: the business's current one. No tab
 bar on these pages, as My month (B462).
 
 ## Insights: what each card shows
 
-| Card                    | Shows                                                                                              | From                               |
-| ----------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Header                  | "‹ Money", "Insights", the month between two arrows                                                | `month`, `isRunning`               |
-| You kept (only tint)    | The number, "About $11,755 by December 31, with the 11 jobs already booked", three lines, Today     | `numbers`, `expected`, `keptByDay` |
-| Four numbers            | Charged, Jobs done, Average job, Canceled, each with a line                                        | `numbers`, `before`                |
-| Where the money went    | Title, six stacked columns (kept solid, techs' pay striped, parts gray), the three names           | `whereMoneyWent`                   |
-| Job types               | Title; name, kept, bar, "34 jobs", "$98 per job", the best one blue                                | `jobTypes`                         |
-| Your techs              | Title; avatar, name, "32 jobs, $223 average", kept; a row opens the tech on the same month         | `techs`                            |
-| When customers need you | Title, days across and two-hour blocks down, "Quiet … Busy"                                        | `busyHours`                        |
-| Four rows               | What got away, Areas, How they found you, How they paid: the web card's title as the line          | `gotAway`, `areas`, `leadSources`, `payments` |
+| Card                    | Shows                                                                                           | From                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Header                  | "‹ Money", "Insights", the month between two arrows                                             | `month`, `isRunning`                          |
+| You kept (only tint)    | The number, "About $11,755 by December 31, with the 11 jobs already booked", three lines, Today | `numbers`, `expected`, `keptByDay`            |
+| Four numbers            | Charged, Jobs done, Average job, Canceled, each with a line                                     | `numbers`, `before`                           |
+| Where the money went    | Title, six stacked columns (kept solid, techs' pay striped, parts gray), the three names        | `whereMoneyWent`                              |
+| Job types               | Title; name, kept, bar, "34 jobs", "$98 per job", the best one blue                             | `jobTypes`                                    |
+| Your techs              | Title; avatar, name, "32 jobs, $223 average", kept; a row opens the tech on the same month      | `techs`                                       |
+| When customers need you | Title, days across and two-hour blocks down, "Quiet … Busy"                                     | `busyHours`                                   |
+| Four rows               | What got away, Areas, How they found you, How they paid: the web card's title as the line       | `gotAway`, `areas`, `leadSources`, `payments` |
 
 Each of the four rows opens its page: the topic, the month, the title and a row per reason, area, source or method, as
 the web's card. How they paid also shows what was paid to you and to your techs.
@@ -39,7 +39,7 @@ the web's card. How they paid also shows what was paid to you and to your techs.
 | Card                      | Shows                                                                                       | From                      |
 | ------------------------- | ------------------------------------------------------------------------------------------- | ------------------------- |
 | Header                    | "‹ Insights", avatar, name, "December, 35% share", Call with `team.manage` and a phone      | `tech`, `listMembers`     |
-| You kept from Dani's jobs | The number, "32 jobs, $7,135 charged, $2,179 to Dani"; no chart, as in the picture           | `numbers`                 |
+| You kept from Dani's jobs | The number, "32 jobs, $7,135 charged, $2,179 to Dani"; no chart, as in the picture          | `numbers`                 |
 | Next to your other techs  | "More jobs than the team average, and a bigger bill"; three bars with a mark at the average | `nextToTechs.team`        |
 | What you kept, by month   | "November was the best month with Dani", six columns, only the best one blue                | `whereMoneyWent`          |
 | Job types                 | "Mostly Lockout and Car key"; name with its jobs, kept, bar                                 | `jobTypes`, `mostDoneIds` |
@@ -80,13 +80,13 @@ Keys start with `ownPayKey(userId)`, so a refusal, another person or coming back
   **Not deleted**: `MonthCards`, `CompareCards`, `OwnPayPage`, `use-read-again`: they draw B462's My month
 - `packages/ui`, phone door, each with a story and a test:
 
-| Part           | Change                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Part           | Change                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
 | `BarList`      | `count?` `{text, words}` beside the name, `lineEnd?` `{text, isBest?}`, `mark?` 0 to 1; `top` takes ids too |
-| `ColumnChart`  | `isStacked?`, tone `striped` (drawn with `react-native-svg`, already in the app)                       |
-| `ProgressBar`  | `steps?`, as the web                                                                                   |
-| `HeatGrid`     | New: the web's name, days across, hours down; `HeatLegend`                                             |
-| `OutlineChart` | New: the web's name, `look` bars or line                                                               |
+| `ColumnChart`  | `isStacked?`, tone `striped` (drawn with `react-native-svg`, already in the app)                            |
+| `ProgressBar`  | `steps?`, as the web                                                                                        |
+| `HeatGrid`     | New: the web's name, days across, hours down; `HeatLegend`                                                  |
+| `OutlineChart` | New: the web's name, `look` bars or line                                                                    |
 
 ## App size
 
