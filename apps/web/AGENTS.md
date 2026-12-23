@@ -131,7 +131,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
   - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with
     `includeCanceled` every 15 s while the tab is visible; `/v1/board`'s techs (free now, busy until) only for
-    today's Day; the pressed job's row from the Jobs table (`hooks/use-calendar-job.ts`), as the panel needs one
+    today's Day; the open job's row from the Jobs table, as often (`hooks/use-calendar-job.ts`; the panel stays while another day loads)
   - `calendar.ts`: days, columns, hours, titles, states. `blocks.ts`: what a block, card, head and the line under the
     title say. `@jovi/ui/web` draws them (`CalendarDay`, `CalendarWeek`). Time code (`placeBlock`, `lanes`,
     `nowLine`, `shiftDay`) is `@jovi/shared`'s, shared with the phone. A short block is as tall as its words, so lanes

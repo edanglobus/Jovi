@@ -69,6 +69,12 @@ The other lines of `../2026-12-15-2050-web-calendar-assign/` stand; only what op
 
 - [x] Given Day or Week on screen and the tab visible, when 15 s pass, then the same day or week is asked again
 - [x] Given the panel is open, when Assign tech is pressed on a block, then its drawer takes the panel's place and the focus
+- [x] Given the panel is open, when Next day, Previous day or Week is pressed and the read is slow, then the same panel stays with what it holds
+- [x] Given the panel is open, when the job changes and 15 s pass, then the panel says so with its block
+- [x] Given the panel is open, when the job moves to another time, then its row is read at the new time
+- [x] Given the panel is open, when the tab is hidden, then nothing is asked
+- [x] Given a job that opened at once or after its loading panel, when Close is pressed, then the focus is back on its block
+- [x] Given no `job.create`, when a day has no jobs, then New job is not offered
 
 ## Out of scope
 

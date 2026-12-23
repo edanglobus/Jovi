@@ -6,9 +6,9 @@ import { jobName } from "../blocks";
 import type { CalendarJobView } from "../hooks/use-calendar-job";
 
 /** The pressed job beside the calendar: the jobs panel, and until its row is read its name. */
-export function JobSide({ view, timeZone }: { view: CalendarJobView; timeZone: string }) {
-  const { job, panel, isError, onClose, onRetry, returnTo } = view;
-  if (!job) return null;
+export function JobSide({ view }: { view: CalendarJobView }) {
+  const { job, timeZone, panel, isError, onClose, onRetry, returnTo } = view;
+  if (!job || !timeZone) return null;
   if (panel.openJob) {
     return <JobPanel view={panel} {...{ timeZone, returnTo, onClose }} />;
   }

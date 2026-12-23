@@ -47,7 +47,7 @@ export function CalendarPage() {
   const assign = useAssign(calendar, now);
   const side = useCalendarJob(
     state === "error" || state === "no_access" ? null : businessId,
-    calendar?.timeZone ?? null,
+    calendar,
   );
 
   if (state === "no_access") {
@@ -126,7 +126,7 @@ export function CalendarPage() {
         <StateBanner state={state} onRetry={retry} />
         {body()}
       </div>
-      {calendar ? <JobSide view={side} timeZone={calendar.timeZone} /> : null}
+      <JobSide view={side} />
       {assign.drawer ? <AssignDrawer {...assign.drawer} /> : null}
       {assign.busy ? <TechBusyDialog {...assign.busy} /> : null}
     </>

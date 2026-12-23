@@ -14,6 +14,7 @@ import {
   setUpCalendar,
   showWeek,
   tableAnswer,
+  world,
 } from "../../../test/calendar-page.fake";
 import {
   A,
@@ -21,6 +22,7 @@ import {
   assignTo,
   auth,
   B,
+  badgeIn,
   button,
   dialog,
   failed,
@@ -50,9 +52,19 @@ let day: ReturnType<typeof setUpCalendar>;
 beforeEach(() => {
   day = setUpCalendar();
 });
-afterEach(tearDown);
+afterEach(() => {
+  vi.restoreAllMocks();
+  tearDown();
+});
 
 const REFRESH = 15_000;
+
+/** The job changes in the API: its row in the calendar and in the Jobs table. */
+const change = (one: typeof day.omar, parts: Partial<typeof day.omar.row>) => {
+  world.jobs = world.jobs.map((held) =>
+    held === one ? { ...held, row: { ...held.row, ...parts } } : held,
+  );
+};
 
 describe("calendar side panel", () => {
   it("Given a click on a job in Day or Week, when it opens, then it is in the side panel and the calendar stays", async () => {
@@ -166,6 +178,92 @@ describe("calendar side panel", () => {
   });
 });
 
+describe("calendar side panel stays", () => {
+  it.each(["Next day", "Previous day", "Week"])(
+    "Given the panel is open, when %s is pressed and the read is slow, then the same panel stays with what it holds",
+    async (name) => {
+      await openCalendar(<CalendarPage />);
+      await openJob(day.james);
+      const panel = dialog();
+      const reads = sentTo("getJobDetail").length;
+      api.answers.getCalendar = never;
+
+      await (name === "Week" ? showWeek() : press(button(name)));
+
+      expect(words(host)).toContain("Loading…");
+      expect(panel).not.toBeNull();
+      expect(dialog()).toBe(panel);
+      expect(words(panel)).toContain("James Carter");
+      expect(sentTo("getJobDetail")).toHaveLength(reads);
+    },
+  );
+
+  it("Given the panel is open, when the job changes and 15 s pass, then the panel says so with its block", async () => {
+    await openCalendar(<CalendarPage />);
+    await openJob(day.omar);
+    const before = badgeIn(dialog()).words;
+    change(day.omar, { status: "on_the_way" });
+
+    await wait(REFRESH);
+
+    expect(before).toBe("Accepted");
+    expect(badgeIn(block(day.omar)).words).toBe("On the way");
+    expect(badgeIn(dialog()).words).toBe("On the way");
+  });
+
+  it("Given the panel is open, when the job moves to another time, then its row is read at the new time", async () => {
+    await openCalendar(<CalendarPage />);
+    await openJob(day.omar);
+    const start = "2026-12-23T00:30:00.000Z";
+    change(day.omar, { start });
+
+    await wait(2 * REFRESH);
+
+    expect(api.asked.at(-1)).toMatchObject({ from: start });
+    expect(words(dialog())).toContain("6:30 PM");
+  });
+
+  it("Given the panel is open, when the tab is hidden, then nothing is asked", async () => {
+    await openCalendar(<CalendarPage />);
+    await openJob(day.omar);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    const before = api.sent.length;
+
+    await wait(2 * REFRESH);
+
+    expect(api.sent).toHaveLength(before);
+  });
+
+  it.each(["at once", "after its loading panel"])(
+    "Given a job that opened %s, when Close is pressed, then the focus is back on its block",
+    async (when) => {
+      let answer: () => void = () => undefined;
+      await openCalendar(<CalendarPage />);
+      if (when !== "at once") {
+        api.table = (body) =>
+          new Promise((resolve) => {
+            answer = () => resolve(tableAnswer(body));
+          });
+      }
+      const pressed = block(day.james).querySelector("button");
+      pressed?.focus();
+      await press(pressed);
+      const isLoading = words(dialog()).includes("Loading");
+      act(() => answer());
+      await settle();
+      const inPanel = dialog()?.contains(document.activeElement);
+
+      await press(inDialog("Close"));
+
+      expect(isLoading).toBe(when !== "at once");
+      expect(inPanel).toBe(true);
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(pressed);
+    },
+  );
+});
+
 describe("calendar states", () => {
   it("Given a day or week with no jobs, when it shows, then the page says so and offers New job; another week offers This week too", async () => {
     const newJob = vi.fn();
@@ -259,6 +357,20 @@ describe("calendar live", () => {
 });
 
 describe("calendar permissions", () => {
+  it("Given no `job.create`, when a day has no jobs, then New job is not offered", async () => {
+    auth.businesses = { [A]: OWNER };
+
+    await openCalendar(
+      <NewJobOpener value={vi.fn()}>
+        <CalendarPage />
+      </NewJobOpener>,
+      [],
+    );
+
+    expect(words(find("section"))).toContain("No jobs");
+    expect(button("New job")).toBeUndefined();
+  });
+
   it("Given a 403 or 404 after a day was held, when it lands, then no job, tech name or open panel stays on screen", async () => {
     await openCalendar(<CalendarPage />);
     await openJob(day.james);
