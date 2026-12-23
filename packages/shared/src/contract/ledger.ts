@@ -40,6 +40,14 @@ export const balanceSchema = z.object({
 });
 export type Balance = z.infer<typeof balanceSchema>;
 
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4
+/** A balance as listBalances lists it: with the jobs behind it, as Today's balance row (B381). */
+export const listedBalanceSchema = balanceSchema.extend({
+  jobs: z.int().min(0).describe("Different jobs behind the entries not settled yet"),
+  settledAt: z.iso.datetime().nullable().describe("The tech's last settle-up; null when none yet"),
+});
+export type ListedBalance = z.infer<typeof listedBalanceSchema>;
+
 const notFound = {
   status: 404,
   code: "not_found",
