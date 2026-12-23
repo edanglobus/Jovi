@@ -58,13 +58,16 @@ export function TeamTable({
 }) {
   return (
     <section style={tableCard}>
-      <Table
-        columns={columns}
-        rows={rows.map((row) => ({ ...row, id: row.key }))}
-        selectedId={openId}
-        onSelect={onOpen}
-        canSelect={(row) => row.opens}
-      />
+      {/* Beside an open panel the columns may not fit: they scroll, none is cut off (until B348). */}
+      <div style={{ overflowX: "auto" }}>
+        <Table
+          columns={columns}
+          rows={rows.map((row) => ({ ...row, id: row.key }))}
+          selectedId={openId}
+          onSelect={onOpen}
+          canSelect={(row) => row.opens}
+        />
+      </div>
       <p
         style={{
           ...text("footnote"),

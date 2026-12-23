@@ -193,7 +193,8 @@ string, `packages/ui` never calls `t()`.
   Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
   to what replaced it
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
-  `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto` (all in `DrawerParts.tsx`): the app can't
+  `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
+  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) (all in `DrawerParts.tsx`): the app can't
   style with classes, so a new look goes there
 - A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
   over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`

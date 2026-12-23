@@ -42,6 +42,8 @@ export {
   type DrawerLine,
   DrawerLines,
   DrawerNote,
+  DrawerOpenRow,
+  type DrawerOpenRowProps,
   DrawerPeople,
   DrawerPerson,
   type DrawerPersonProps,
@@ -51,6 +53,8 @@ export {
   type DrawerRowProps,
   DrawerSection,
   type DrawerSectionProps,
+  type DrawerStat,
+  DrawerStats,
 } from "./DrawerParts";
 export type {
   DataTableAction,

@@ -61,11 +61,14 @@ export function CustomersTable({
   onSelect: (id: string) => void;
 }) {
   return (
-    <Table
-      columns={columns(timeZone)}
-      rows={customers}
-      selectedId={selectedId ?? undefined}
-      onSelect={onSelect}
-    />
+    // Beside an open panel the columns may not fit: they scroll, none is cut off (until B348).
+    <div style={{ overflowX: "auto" }}>
+      <Table
+        columns={columns(timeZone)}
+        rows={customers}
+        selectedId={selectedId ?? undefined}
+        onSelect={onSelect}
+      />
+    </div>
   );
 }

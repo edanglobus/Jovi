@@ -1,6 +1,7 @@
 // The release gate, the image tag and the jobs' rights.
 // Spec: agent-os/specs/2026-12-22-1935-off-site-backups,
-// agent-os/specs/2026-12-22-2102-backup-read-only-login
+// agent-os/specs/2026-12-22-2102-backup-read-only-login,
+// agent-os/specs/2026-12-23-0006-backup-files-read-only
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -208,14 +209,15 @@ function block(text, start) {
   return assert.fail(`no end: ${start}`);
 }
 
+/** The whole backup module: a block may sit in any of its files. */
+const backupModule = () =>
+  readdirSync(join(root, "infra/terraform/modules/backup"))
+    .filter((name) => name.endsWith(".tf"))
+    .map((name) => terraform(`modules/backup/${name}`))
+    .join(" ");
+
 describe("read-only backup login in Terraform", () => {
   const databaseJobs = ["daily", "release", "files", "frequent"];
-  /** The whole backup module: a block may sit in any of its files. */
-  const backupModule = () =>
-    readdirSync(join(root, "infra/terraform/modules/backup"))
-      .filter((name) => name.endsWith(".tf"))
-      .map((name) => terraform(`modules/backup/${name}`))
-      .join(" ");
 
   it("Given no `read_only_login`, when the Terraform is read, then it is `false` and the jobs keep the owner's login", () => {
     const jobs = backupModule();
@@ -325,5 +327,128 @@ describe("read-only backup login in Terraform", () => {
     for (const path of ["modules/backup/outputs.tf", "stack/outputs.tf"]) {
       assert.doesNotMatch(terraform(path), /password|ephemeral/, path);
     }
+  });
+});
+
+describe("read-only file backup key in Terraform", () => {
+  const newKey = "google_secret_manager_secret.storage_key.secret_id";
+  const secretKey = "var.supabase_secret_key_secret";
+  /** The module as it is with the switch on or off: of each `switch ? a : b` only the one that counts. */
+  const withSwitch = (on) =>
+    backupModule().replace(
+      /var\.read_only_storage \? (\{[^{}]*\}|\S+) : (\{[^{}]*\}|[^\s,)}]+)/g,
+      (_all, yes, no) => (on ? yes : no),
+    );
+  /** The identities that may read a secret, by the list of rights. */
+  const readersOf = (text, secret) => {
+    const rest = text.slice(text.indexOf("secret_access = merge("));
+    const rights = rest.slice(0, rest.indexOf('resource "'));
+    return [...rights.matchAll(/identity = "?(\w+)"?, secret = ([\w.]+)/g)]
+      .filter((right) => right[2] === secret)
+      .map((right) => right[1])
+      .sort();
+  };
+
+  it("Given no `read_only_storage`, when the Terraform is read, then it is `false` in every environment and `backup-files` keeps `supabase-secret-key`", () => {
+    const off = withSwitch(false);
+
+    // The default counts for every environment that does not name it.
+    assert.match(
+      terraform("stack/variables.tf"),
+      /read_only_storage = optional\(bool, false\)/,
+      "stack: backup.read_only_storage",
+    );
+    assert.match(terraform("stack/main.tf"), /read_only_storage = var\.backup\.read_only_storage/);
+    assert.match(block(off, 'variable "read_only_storage"'), /type = bool default = false/);
+    const files = block(off, " files = { schedule");
+    assert.ok(files.includes(`SUPABASE_SECRET_KEY = ${secretKey}`), files);
+    assert.doesNotMatch(files, /BACKUP_STORAGE_KEY/);
+    assert.deepEqual(readersOf(off, secretKey), ["files"]);
+    assert.match(
+      terraform("stack/main.tf"),
+      /supabase_secret_key_secret = module\.secrets\.ids\["supabase-secret-key"\]/,
+    );
+  });
+
+  it("Given `read_only_storage = true`, when the Terraform is read, then `backup-files` gets the new key and the publishable key, and no backup identity may read `supabase-secret-key`", () => {
+    const on = withSwitch(true);
+
+    const files = block(on, " files = { schedule");
+    assert.ok(files.includes(`BACKUP_STORAGE_KEY = ${newKey}`), files);
+    assert.match(files, /SUPABASE_PUBLISHABLE_KEY = var\.supabase_publishable_key/);
+    assert.doesNotMatch(files, /SUPABASE_SECRET_KEY/);
+    assert.match(
+      terraform("stack/main.tf"),
+      /supabase_publishable_key = var\.supabase_publishable_key/,
+    );
+    // Nowhere in the module, so in no right and no job.
+    assert.ok(!on.includes(secretKey), "the secret key is still used with the switch on");
+  });
+
+  it("Given `read_only_storage = true` without `read_only_login = true`, when Terraform runs, then it stops and says so", () => {
+    const settings = block(terraform("stack/variables.tf"), 'variable "backup"');
+
+    assert.match(
+      settings,
+      /validation \{ condition = !var\.backup\.read_only_storage \|\| var\.backup\.read_only_login error_message = "[^"]*read_only_storage[^"]*read_only_login[^"]*" \}/,
+    );
+  });
+
+  // Else anyone could ask `files.backup_may_read` directly. pgTAP can't see this list.
+  it("Given the API settings, when the Terraform is read, then the schema `files` is not open to the API", () => {
+    const lists = [
+      ...terraform("modules/supabase-project/main.tf").matchAll(/db_schema = "([^"]*)"/g),
+    ];
+
+    assert.equal(lists.length, 1);
+    const schemas = lists[0][1].split(",").map((name) => name.trim());
+    assert.ok(schemas.includes("public"));
+    assert.ok(!schemas.includes("files"), "the API opens the schema files");
+  });
+
+  it("Given a switch, when the Terraform is read, then the new secret right is made before the old one goes", () => {
+    const rightOf = (text) =>
+      text.match(/files-storage-key = \{ identity = "files", secret = ([\w.]+) \}/)?.[1];
+    const jobs = backupModule();
+
+    // Same key before and after, so Terraform replaces the right: only then its order counts.
+    assert.equal(rightOf(withSwitch(false)), secretKey);
+    assert.equal(rightOf(withSwitch(true)), newKey);
+    assert.match(
+      block(jobs, 'resource "google_secret_manager_secret_iam_member" "job"'),
+      /lifecycle \{ create_before_destroy = true \}/,
+    );
+    const needs = block(jobs, 'resource "google_cloud_run_v2_job" "this"').match(
+      /depends_on = \[([^\]]*)\]/,
+    )[1];
+    assert.match(needs, /google_secret_manager_secret_iam_member\.job\b/);
+    // Cloud Run refuses a job whose secret is still empty.
+    assert.match(needs, /google_secret_manager_secret_version\.storage_key\b/);
+  });
+
+  it("Given the new key, when the Terraform is read, then it is made with write-only arguments, is in no output, and only the identities `files` and `login` may read it", () => {
+    const all = backupModule();
+
+    assert.match(block(all, 'ephemeral "random_password" "storage_key"'), /length = 48 /);
+    assert.match(
+      block(all, 'resource "google_secret_manager_secret" "storage_key"'),
+      /secret_id = "backup-storage-key"/,
+    );
+    const version = block(all, 'resource "google_secret_manager_secret_version" "storage_key"');
+    assert.match(version, /secret_data_wo = ephemeral\.random_password\.storage_key\.result/);
+    assert.match(version, /secret_data_wo_version = var\.storage_key_version/);
+    assert.match(
+      terraform("stack/main.tf"),
+      /storage_key_version = var\.backup\.storage_key_version/,
+    );
+    assert.doesNotMatch(all, /resource "random_password"|secret_data =/);
+    for (const path of ["modules/backup/outputs.tf", "stack/outputs.tf"]) {
+      assert.doesNotMatch(terraform(path), /storage_key|storage-key|ephemeral/, path);
+    }
+    assert.deepEqual(readersOf(withSwitch(true), newKey), ["files", "login"]);
+    // Rights on secrets are given in one place only, the list read above.
+    assert.equal(all.match(/resource "google_secret_manager_secret_iam_\w+"/g).length, 1);
+    const login = block(all, " login = { schedule");
+    assert.ok(login.includes(`BACKUP_STORAGE_KEY = ${newKey}`), login);
   });
 });

@@ -125,6 +125,9 @@ module "backup" {
   login_password_version     = var.backup.login_password_version
   supabase_url               = module.supabase.api_url
   supabase_secret_key_secret = module.secrets.ids["supabase-secret-key"]
+  supabase_publishable_key   = var.supabase_publishable_key
+  read_only_storage          = var.backup.read_only_storage
+  storage_key_version        = var.backup.storage_key_version
   code_repository            = var.backup.code_repository
   database_schedule          = var.backup.database_schedule
   deployer_email             = module.api.deployer_email

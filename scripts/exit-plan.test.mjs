@@ -206,6 +206,17 @@ describe("finding Supabase-only parts", () => {
 
     assert.deepEqual(names, ["auth.users"]);
   });
+
+  it("Given a Storage setting (`storage.operation`) compared with an operation name, when it is scanned, then the setting is found and the name is not, but a table in quoted SQL still is", async () => {
+    const sql = [
+      "select current_setting('storage.operation', true) = 'storage.object.get_authenticated';",
+      "do $$ begin execute 'delete from storage.objects'; end $$;",
+    ].join("\n");
+
+    const names = await found(sql);
+
+    assert.deepEqual([...names].sort(), ["setting storage.operation", "storage.objects"]);
+  });
 });
 
 describe("the list", () => {

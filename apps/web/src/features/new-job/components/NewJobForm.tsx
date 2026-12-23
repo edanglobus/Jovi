@@ -6,7 +6,7 @@ import { Drawer, DrawerFields } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { Banner, type NewJobCustomer } from "../../ui";
-import { type NewJobForm as Form, useNewJob } from "../hooks/use-new-job";
+import { type NewJobForm as Form, openingFor, useNewJob } from "../hooks/use-new-job";
 import { Address, PhoneAndName } from "./CustomerRows";
 import { JobTypeField } from "./JobTypeField";
 import { MorePart } from "./MorePart";
@@ -34,16 +34,19 @@ function useFirstProblem({ refusals, outcome }: Form) {
   return body;
 }
 
-export function NewJobForm({
-  businesses,
-  customer,
-  onClose,
-}: {
+type Props = {
   businesses: BusinessActions;
   /** Opened for them: their phone, name and address are filled in. */
   customer?: NewJobCustomer | undefined;
   onClose: () => void;
-}) {
+};
+
+/** A new form when the business changes: what was typed for A must never be kept or sent in B. */
+export function NewJobForm(props: Props) {
+  return <BusinessForm key={openingFor(props.businesses, props.customer).businessId} {...props} />;
+}
+
+function BusinessForm({ businesses, customer, onClose }: Props) {
   // Closed first, then taken away: the panel gives the focus back only when it closes.
   const [open, setOpen] = useState(true);
   useEffect(() => {

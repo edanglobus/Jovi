@@ -9,7 +9,10 @@ import { customFieldText } from "../detail";
 /** As TextLink, on the router's link. */
 const linkLook = { color: "var(--color-text-link)", fontWeight: 500, textDecoration: "none" };
 
-function customerFacts(customer: NonNullable<JobDetail["customer"]>): DrawerFact[] {
+function customerFacts(
+  customer: NonNullable<JobDetail["customer"]>,
+  isFromCustomer: boolean,
+): DrawerFact[] {
   const { id, name, phone, address } = customer;
   return [
     ...(address ? [{ label: t("jobs.panel.address"), value: address }] : []),
@@ -21,21 +24,32 @@ function customerFacts(customer: NonNullable<JobDetail["customer"]>): DrawerFact
           },
         ]
       : []),
-    {
-      label: t("jobs.panel.customer"),
-      value: (
-        <AppLink href={`/customers?customer=${encodeURIComponent(id)}`} style={linkLook}>
-          {name ? t("jobs.panel.openCustomer", { name }) : t("jobs.panel.openNoName")}
-        </AppLink>
-      ),
-    },
+    ...(isFromCustomer
+      ? []
+      : [
+          {
+            label: t("jobs.panel.customer"),
+            value: (
+              <AppLink href={`/customers?customer=${encodeURIComponent(id)}`} style={linkLook}>
+                {name ? t("jobs.panel.openCustomer", { name }) : t("jobs.panel.openNoName")}
+              </AppLink>
+            ),
+          },
+        ]),
   ];
 }
 
-export function JobDetails({ job }: { job: JobDetail }) {
+export function JobDetails({
+  job,
+  isFromCustomer = false,
+}: {
+  job: JobDetail;
+  /** Opened from this customer (B469): no link to them. */
+  isFromCustomer?: boolean;
+}) {
   const { customer, leadSource } = job;
   const facts: DrawerFact[] = [
-    ...(customer ? customerFacts(customer) : []),
+    ...(customer ? customerFacts(customer, isFromCustomer) : []),
     ...(leadSource
       ? [{ label: t("jobs.panel.foundYouOn"), value: t(`jobs.detail.source.${leadSource}`) }]
       : []),

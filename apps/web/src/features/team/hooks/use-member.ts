@@ -1,5 +1,6 @@
 // The member drawer (B245): which tech is open, the share choice, Save, turn off with its
 // confirm (and the tech's open jobs), turn back on, erase a turned off tech's data (B282).
+// B469: the balance and today's jobs and a job of theirs in the same panel (use-tech-job.ts).
 // Each action reads the team again; a 403 or 404 hides the team, as a read's does.
 // The words and rules live in ../member.ts.
 import { codeOf, type JobListItem, type TeamMember } from "@jovi/shared";
@@ -10,9 +11,20 @@ import {
   type ShareChoice,
   stepPercent,
   useBusinessDay,
+  useReturnFocus,
   type ZoneState,
 } from "../../ui";
-import { eraseData, readOpenJobs, readSplit, setPercent, teamKey, turnOff, turnOn } from "../api";
+import {
+  eraseData,
+  membersQuery,
+  type readMembers,
+  readOpenJobs,
+  readSplit,
+  setPercent,
+  teamKey,
+  turnOff,
+  turnOn,
+} from "../api";
 import {
   canErase,
   eraseErrorText,
@@ -21,8 +33,10 @@ import {
   pickCustom,
   shareChanged,
   shareChoiceOf,
+  withShare,
 } from "../member";
 import { isGone } from "../team";
+import { type TechJobView, useTechJob } from "./use-tech-job";
 
 export type OpenJobs =
   | { state: "none" }
@@ -30,25 +44,31 @@ export type OpenJobs =
   | { state: "failed" }
   | { state: "ready"; jobs: JobListItem[]; timeZone: string };
 
-export type MemberView = {
+export type MemberView = TechJobView & {
   /** The open tech, from the team list's latest answer; null when the drawer is closed. */
   member: TeamMember | null;
   defaultPercent: number | null;
   choice: ShareChoice | null;
+  /** The pick is not the saved share: the footer shows. */
+  shareChanged: boolean;
+  /** Said until the next pick or tech. */
+  shareSaved: boolean;
   canSave: boolean;
   busy: boolean;
-  /** The drawer's failed save or turn on. */
-  failed: string | null;
+  /** The panel's failed save or turn on. */
+  failed: { kind: "save" | "on"; reason: string } | null;
   confirm: { open: boolean; failed: string | null; openJobs: OpenJobs };
   /** The Erase card shows: turned off, and the shown business's actions hold team.erase. */
   canErase: boolean;
   erase: { open: boolean; failed: string | null };
+  returnTo: () => HTMLElement | null;
   onOpen: (userId: string) => void;
   onClose: () => void;
   onPickDefault: () => void;
   onPickCustom: () => void;
   onStep: (delta: number) => void;
   onSave: () => void;
+  onCancelShare: () => void;
   onTurnOff: () => void;
   onKeepOn: () => void;
   onConfirmOff: () => void;
@@ -58,18 +78,24 @@ export type MemberView = {
   onConfirmErase: () => void;
 };
 
-type Action =
-  | { kind: "save"; userId: string; techPercent: number | null }
-  | { kind: "off"; userId: string }
-  | { kind: "on"; userId: string }
-  | { kind: "erase"; userId: string; name: string };
+type Change =
+  | { kind: "save"; techPercent: number | null }
+  | { kind: "off" }
+  | { kind: "on" }
+  | { kind: "erase"; name: string };
+// The business too: an answer that lands after a change of business is not about this one.
+type Action = Change & { businessId: string; userId: string };
 
-/** The answer is not read: every action reads the team again. */
-function send(businessId: string, action: Action): Promise<unknown> {
-  if (action.kind === "save") return setPercent(businessId, action.userId, action.techPercent);
-  if (action.kind === "off") return turnOff(businessId, action.userId);
-  if (action.kind === "erase") return eraseData(businessId, action.userId);
-  return turnOn(businessId, action.userId);
+/** Only a saved share is read from the answer: every action reads the team again. */
+async function send(action: Action): Promise<{ percentInUse: number } | null> {
+  const { businessId, userId } = action;
+  if (action.kind === "save") {
+    return (await setPercent(businessId, userId, action.techPercent)).member;
+  }
+  if (action.kind === "off") await turnOff(businessId, userId);
+  if (action.kind === "on") await turnOn(businessId, userId);
+  if (action.kind === "erase") await eraseData(businessId, userId);
+  return null;
 }
 
 /** The confirm's box: nothing to ask, loading, failed, or the jobs with the business zone. */
@@ -96,7 +122,8 @@ export function useMember(
   const [openId, setOpenId] = useState<string | null>(null);
   // null: untouched, the member's own choice shows.
   const [picked, setPicked] = useState<ShareChoice | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [shareSaved, setShareSaved] = useState(false);
+  const [failed, setFailed] = useState<MemberView["failed"]>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmFailed, setConfirmFailed] = useState<string | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
@@ -110,7 +137,7 @@ export function useMember(
   const choice = picked ?? (member ? shareChoiceOf(member) : null);
   const asksJobs = confirmOpen && member !== null && member.openJobs > 0 ? businessId : null;
   const zone = useBusinessDay(asksJobs);
-  const jobs = useQuery({
+  const held = useQuery({
     queryKey: [...teamKey(businessId), "openJobs", member?.userId],
     queryFn: () => readOpenJobs(asksJobs as string, member?.userId as string),
     enabled: asksJobs !== null,
@@ -123,14 +150,10 @@ export function useMember(
     enabled: businessId !== null,
   });
 
-  function open(userId: string | null) {
-    openNow.current = userId;
-    setOpenId(userId);
-  }
-
-  function close() {
-    open(null);
+  function clear() {
+    setOpenId(null);
     setPicked(null);
+    setShareSaved(false);
     setFailed(null);
     setConfirmOpen(false);
     setConfirmFailed(null);
@@ -138,79 +161,125 @@ export function useMember(
     setEraseFailed(null);
   }
 
+  function close() {
+    openNow.current = null;
+    clear();
+  }
+
+  // Set during render, so B never shows a tech, a job or a typed share of A.
+  const [shownBusiness, setShownBusiness] = useState(businessId);
+  if (shownBusiness !== businessId) {
+    setShownBusiness(businessId);
+    clear();
+  }
+  const techJob = useTechJob(businessId, member?.userId ?? null, actions);
+  const focus = useReturnFocus(openId);
+
+  const isOpenNow = (action: Action) =>
+    action.businessId === businessId && action.userId === openNow.current;
+
   const mutation = useMutation({
-    mutationFn: (action: Action) => send(businessId as string, action),
-    onSuccess: (_answer, action) => {
-      void queryClient.invalidateQueries({ queryKey: teamKey(businessId) });
-      if (action.userId !== openNow.current) return;
+    mutationFn: send,
+    onSuccess: (answer, action) => {
+      // The list says the new share at once, before it is read again.
+      if (action.kind === "save" && answer) {
+        const saved = { techPercent: action.techPercent, percentInUse: answer.percentInUse };
+        queryClient.setQueryData<Awaited<ReturnType<typeof readMembers>>>(
+          membersQuery(action.businessId).queryKey,
+          (list) => list && { ...list, members: withShare(list.members, action.userId, saved) },
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: teamKey(action.businessId) });
+      if (!isOpenNow(action)) return;
       // Erased: the person leaves the list, so the drawer goes too.
-      if (action.kind === "save" || action.kind === "erase") close();
-      if (action.kind === "off") setConfirmOpen(false);
+      if (action.kind === "erase") close();
+      if (action.kind === "off") {
+        setConfirmOpen(false);
+        setPicked(null);
+      }
+      if (action.kind === "save") {
+        // A share picked while this one was on its way stays picked.
+        setPicked((now) => (now && percentBody(now) !== action.techPercent ? now : null));
+        setShareSaved(true);
+      }
     },
     onError: (error, action) => {
       const code = codeOf(error) ?? "internal_error";
+      if (action.businessId !== businessId) return;
       if (isGone(code)) {
         // Access is gone: close and hide the team until Try again.
         close();
         onLost();
         return;
       }
-      if (action.userId !== openNow.current) return;
+      if (!isOpenNow(action)) return;
       if (action.kind === "erase") setEraseFailed(eraseErrorText(code, action.name));
       else if (action.kind === "off") setConfirmFailed(memberErrorText(code));
-      else setFailed(memberErrorText(code));
+      else setFailed({ kind: action.kind, reason: memberErrorText(code) });
     },
     onSettled: () => {
       busy.current = false;
     },
   });
 
-  function run(action: Action) {
-    if (businessId === null || busy.current) return;
+  function run(change: Change) {
+    if (businessId === null || member === null || busy.current) return;
     busy.current = true;
     setFailed(null);
     setConfirmFailed(null);
     setEraseFailed(null);
-    mutation.mutate(action);
+    mutation.mutate({ ...change, businessId, userId: member.userId });
   }
 
-  const openJobs = openJobsOf(asksJobs !== null, jobs, zone);
+  const openJobs = openJobsOf(asksJobs !== null, held, zone);
   const editable = member?.active === true;
+  const changed = editable && choice !== null && shareChanged(member, choice);
+  const pick = (next: ShareChoice | null) => {
+    setPicked(next);
+    setShareSaved(false);
+    setFailed(null);
+  };
 
   return {
     member,
     defaultPercent: split.data?.split.defaultTechPercent ?? null,
     choice,
-    canSave:
-      editable &&
-      choice !== null &&
-      member !== null &&
-      shareChanged(member, choice) &&
-      !mutation.isPending,
+    shareChanged: changed,
+    shareSaved: shareSaved && !changed,
+    canSave: changed && !mutation.isPending,
     busy: mutation.isPending,
     failed,
     confirm: { open: confirmOpen && member !== null, failed: confirmFailed, openJobs },
     canErase: member !== null && canErase(member, actions),
     erase: { open: eraseOpen && member !== null, failed: eraseFailed },
+    ...techJob,
+    returnTo: focus.returnTo,
     onOpen: (userId) => {
+      techJob.onLeaveJob();
+      focus.remember(userId);
       close();
-      open(userId);
+      openNow.current = userId;
+      setOpenId(userId);
     },
-    onClose: close,
+    onClose: () => {
+      techJob.onLeaveJob();
+      focus.closing();
+      close();
+    },
     onPickDefault: () => {
-      if (editable) setPicked({ kind: "default" });
+      if (editable) pick({ kind: "default" });
     },
     onPickCustom: () => {
-      if (editable && member && choice?.kind !== "custom") setPicked(pickCustom(member));
+      if (editable && member && choice?.kind !== "custom") pick(pickCustom(member));
     },
     onStep: (delta) => {
       if (!editable || choice?.kind !== "custom") return;
-      setPicked({ kind: "custom", percent: stepPercent(choice.percent, delta) });
+      pick({ kind: "custom", percent: stepPercent(choice.percent, delta) });
     },
     onSave: () => {
-      if (!member || !choice || !editable || !shareChanged(member, choice)) return;
-      run({ kind: "save", userId: member.userId, techPercent: percentBody(choice) });
+      if (choice && changed) run({ kind: "save", techPercent: percentBody(choice) });
     },
+    onCancelShare: () => pick(null),
     onTurnOff: () => {
       setConfirmFailed(null);
       setConfirmOpen(true);
@@ -219,12 +288,8 @@ export function useMember(
       setConfirmOpen(false);
       setConfirmFailed(null);
     },
-    onConfirmOff: () => {
-      if (member) run({ kind: "off", userId: member.userId });
-    },
-    onTurnOn: () => {
-      if (member) run({ kind: "on", userId: member.userId });
-    },
+    onConfirmOff: () => run({ kind: "off" }),
+    onTurnOn: () => run({ kind: "on" }),
     onErase: () => {
       setEraseFailed(null);
       setEraseOpen(true);
@@ -235,7 +300,7 @@ export function useMember(
     },
     onConfirmErase: () => {
       if (member && canErase(member, actions)) {
-        run({ kind: "erase", userId: member.userId, name: firstName(member) });
+        run({ kind: "erase", name: firstName(member) });
       }
     },
   };
