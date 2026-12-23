@@ -25,9 +25,10 @@ It drops the lines from the `_Default` sink, so they are never stored:
 
 ```
 log_id("run.googleapis.com/requests")
-(httpRequest.requestUrl=~"(?i)/(e|r|logo|email/unsubscribe)/" OR httpRequest.referer=~"(?i)/(e|r|logo|email/unsubscribe)/")
+(httpRequest.requestUrl=~"(?i)^https?://[^/]+/(e|r|logo|email/unsubscribe)/" OR httpRequest.referer=~"(?i)^https?://[^/]+/(e|r|logo|email/unsubscribe)/")
 ```
 
+- The pattern starts at the host: `/v1/businesses/{id}/logo/{id}/finish` also holds `/logo/`
 - The path list is one local, used twice. A test reads the contract: a new page with a token that is not on
   the list fails, and so does a `/v1` or `/auth` route the filter would hide
 - **No replacement line**: the API already logs each of these requests, with the token cut out

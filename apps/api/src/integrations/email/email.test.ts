@@ -377,3 +377,42 @@ describe("the emails stopped alert", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-2047-links-out-of-logs
+describe("a 400 or 422 from Resend", () => {
+  const refuses = (status: number, text: string) =>
+    fakeFetch(() =>
+      Response.json({ statusCode: status, name: "validation_error", message: text }, { status }),
+    ).fetch;
+
+  it.each([400, 422])(
+    "Given Resend answers %i naming the `to` field, when an email is sent, then the reason is `rejected`",
+    async (status) => {
+      const text = "Invalid `to` field. The email address needs to follow the right format.";
+
+      const error = await failure(refuses(status, text));
+
+      expect(error).toBeInstanceOf(EmailSendFailed);
+      expect(error).toMatchObject({ reason: "rejected", status });
+    },
+  );
+
+  // Each text also has a plain "to": only the quoted field name counts.
+  it.each([
+    [400, "Invalid `from` field. The email address needs to follow the right format."],
+    [422, "Invalid `from` field. The email address needs to follow the right format."],
+    [422, "Invalid `reply_to` field. It needs to be an email address."],
+    [422, "Missing `subject` field. Add one to send."],
+    [400, "Something else went wrong. Talk to support."],
+  ])(
+    "Given Resend answers %i naming `from` or anything else (%s), when an email is sent, then the reason is `not_allowed`, so the alert fires, and the error does not hold the message",
+    async (status, text) => {
+      const error = await failure(refuses(status, text));
+
+      expect(error).toBeInstanceOf(EmailSendFailed);
+      expect(error).toMatchObject({ reason: "not_allowed", status });
+      expect(error?.cause).toBeUndefined();
+      expect(`${error?.stack} ${JSON.stringify(error)}`).not.toContain(text);
+    },
+  );
+});

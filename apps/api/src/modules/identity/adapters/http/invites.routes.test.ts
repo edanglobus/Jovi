@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { type ApiError, INVITE_DAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { type AppDeps, createApp } from "../../../../app";
-import { createFakeEmailSender } from "../../../../integrations/email";
+import {
+  createFakeEmailSender,
+  type EmailSender,
+  EmailSendFailed,
+} from "../../../../integrations/email";
 import { createFakeSmsProvider } from "../../../../integrations/sms";
 import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
@@ -232,6 +236,64 @@ describe("POST /v1/invites by text, WhatsApp or email", () => {
     expect(email.sent).toHaveLength(20);
     expect((await post("/v1/invites", invite, "olive")).status).toBe(201);
   });
+});
+
+// B555. Spec: agent-os/specs/2026-12-23-2047-links-out-of-logs
+describe("The safe reason of a failed invite email", () => {
+  const EMAIL = "tia@example.com";
+  const VENDOR_TEXT = `mailbox ${EMAIL} refused`;
+  const fromPort = (reason: "rejected" | "not_allowed" | "unavailable") =>
+    Object.assign(new EmailSendFailed(reason, 422), { message: VENDOR_TEXT });
+
+  it.each([
+    { from: "rejected", error: fromPort("rejected"), reason: "rejected" },
+    { from: "not_allowed", error: fromPort("not_allowed"), reason: "not_allowed" },
+    { from: "unavailable", error: fromPort("unavailable"), reason: "unavailable" },
+    { from: "no port", error: new Error(VENDOR_TEXT), reason: "failed" },
+  ])(
+    "Given an invite email that fails with $from, when the log and the report are read, then the line has reason `$reason` and neither holds the address, the link or the vendor's text",
+    async ({ error, reason }) => {
+      // Keeps the raw fields: the real logger would scrub an address, and hide a leak from the test.
+      const lines: { message: string; fields: Record<string, unknown> | undefined }[] = [];
+      const write = (message: string, fields?: Record<string, unknown>) => {
+        lines.push({ message, fields });
+      };
+      const logger: Logger = {
+        debug: write,
+        info: write,
+        warn: write,
+        error: write,
+        fatal: write,
+        child: () => logger,
+      };
+      const errorReporter = createFakeErrorReporter();
+      const email: EmailSender = {
+        async send() {
+          throw error;
+        },
+      };
+      const emailLinks = { secret: "s".repeat(32), publicApiUrl: "https://app.example.com" };
+      const { post } = setup("joined", false, { email, emailLinks, logger, errorReporter });
+
+      const response = await post(
+        "/v1/invites",
+        { businessId: BUSINESS, name: "Tia", channel: "email", email: EMAIL },
+        "olive",
+      );
+
+      const answer = (await response.json()) as { token: string; emailSent: boolean };
+      expect(response.status).toBe(201);
+      expect(answer.emailSent).toBe(false);
+      const failed = lines.filter((line) => line.message === "invite_email_send_failed");
+      expect(failed).toHaveLength(1);
+      expect(failed[0]?.fields).toMatchObject({ reason });
+      expect(errorReporter.captured).toHaveLength(1);
+      const captured = errorReporter.captured.flatMap((a) => [String(a.error), a]);
+      const written = JSON.stringify([lines, captured]);
+      for (const raw of [EMAIL, "mailbox", answer.token, "/join#"])
+        expect(written).not.toContain(raw);
+    },
+  );
 });
 
 // B313. Spec: agent-os/specs/2026-12-21-0900-invite-and-own-business-tests

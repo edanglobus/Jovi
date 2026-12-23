@@ -1,5 +1,6 @@
 // The alert that tells us emails stopped, read as text: only a person's apply makes it real.
-// Spec: agent-os/specs/2026-12-23-1647-email-stopped-alert
+// Specs: agent-os/specs/2026-12-23-1647-email-stopped-alert and 2026-12-23-2047-links-out-of-logs
+// (the "rejected" line)
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,9 +35,8 @@ const flat = (text) => text.replace(/\s+/g, " ");
 const channel = inside(alerts, 'resource "google_monitoring_notification_channel" "email" {');
 const policy = inside(alerts, 'resource "google_monitoring_alert_policy" "emails_stopped" {');
 const events = quoted(inside(alerts, "email_stopped_events = ["));
-const filter = flat(
-  alerts.match(/email_stopped_filter = <<-EOT\n([\s\S]*?)\n\s*EOT/)?.[1] ?? "",
-).trim();
+const filterText = alerts.match(/email_stopped_filter = <<-EOT\n([\s\S]*?)\n\s*EOT/)?.[1] ?? "";
+const filter = flat(filterText).trim();
 
 const apiSource = readdirSync(join(root, "apps/api/src"), { recursive: true })
   .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
@@ -72,17 +72,26 @@ describe("emails stopped alert: what fires", () => {
     );
   });
 
-  it("Given a customer email that failed for good, when the filter is read, then the error's name matches, whatever the message, and one bad address is left out", () => {
+  it("Given a customer email that failed for good, when the filter is read, then the error's name matches, whatever the message", () => {
     assert.ok(
-      filter.includes(
-        '(severity>=ERROR AND jsonPayload.error.name="EmailSendFailed" AND NOT jsonPayload.reason="rejected")',
-      ),
+      filter.includes('(severity>=ERROR AND jsonPayload.error.name="EmailSendFailed")'),
       filter,
     );
     // The filter needs both fields on the line.
     const customerEmails = [...apiSource.matchAll(/\.error\("[^"]+ email failed", (.*)\);/g)];
     assert.ok(customerEmails.length >= 5);
     for (const [line, fields] of customerEmails) assert.equal(fields, "{ error, reason }", line);
+  });
+
+  it("Given `reason` `rejected`, when the alert's filter is read, then every line with it is left out, and a line with no `reason` is not", () => {
+    const lines = filterText.split("\n").map((line) => line.trim());
+    const before = lines.slice(0, -1).join(" ");
+
+    // On its own line, outside every bracket, it counts for all lines. `NOT a="b"` is true when the
+    // field is missing (the cap lines); `a!="b"` is not.
+    assert.equal(lines.at(-1), 'NOT jsonPayload.reason="rejected"');
+    assert.equal(before.split("(").length, before.split(")").length, before);
+    assert.doesNotMatch(before, /jsonPayload\.reason/);
   });
 
   it("Given the filter, when it is read, then it covers only the API service and not the near-cap line", () => {
