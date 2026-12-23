@@ -4,9 +4,10 @@
 import { colors, radius, StateCard, type StateCardTone, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
@@ -83,6 +84,7 @@ function Jobs({
   onSetsClose: () => void;
 }) {
   const router = useRouter();
+  const room = useTabBarRoom();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [picks, setPicks] = useState<SearchPicks>(noPicks);
@@ -207,21 +209,26 @@ function Jobs({
     const card = stateCard(state);
     return (
       <View style={styles.screen}>
-        {top}
-        <StateCard
-          tone={looks[state].tone}
-          title={card.title}
-          body={looks[state].body ? t(looks[state].body) : null}
-          action={
-            card.action
-              ? {
-                  label: card.action.label,
-                  variant: "accent",
-                  onPress: () => runStateAction(card.action, { refetch: jobs.refetch, clear }),
-                }
-              : null
-          }
-        />
+        <ScrollView
+          contentContainerStyle={[styles.top, { paddingBottom: room + space.sm }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {top}
+          <StateCard
+            tone={looks[state].tone}
+            title={card.title}
+            body={looks[state].body ? t(looks[state].body) : null}
+            action={
+              card.action
+                ? {
+                    label: card.action.label,
+                    variant: "accent",
+                    onPress: () => runStateAction(card.action, { refetch: jobs.refetch, clear }),
+                  }
+                : null
+            }
+          />
+        </ScrollView>
         {sheetView}
       </View>
     );
@@ -248,7 +255,7 @@ function Jobs({
             </View>
           </View>
         }
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
         onEndReached={() => {
           if (jobs.list.hasNextPage && !jobs.list.isFetchingNextPage) {
             void jobs.list.fetchNextPage();

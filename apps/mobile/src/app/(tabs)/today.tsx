@@ -3,10 +3,9 @@ import { useSignedIn } from "../../features/auth";
 import { boardBusinesses, OwnerBoards } from "../../features/board";
 import { OwnerCalendars, TodaySwitch, type TodayView, todayViews } from "../../features/calendar";
 import { hasScheduleRow, MyScheduleLink } from "../../features/my-schedule";
-import { JobSentToast, NewJobButton } from "../../features/new-job";
 import { BusinessesLeftOutNotice, TabScreen } from "../../features/shell";
 import { PendingJoin } from "../../features/team";
-import { acceptsJobs, HandBackToast, OutboxBar, TechOffers } from "../../features/tech-job";
+import { acceptsJobs, OutboxBar, TechOffers } from "../../features/tech-job";
 
 // Someone who sees every job gets the board (B20) or the calendar (B23); a tech's offers show
 // below the board, or alone.
@@ -29,13 +28,19 @@ export default function TodayTab() {
   const content = todayContent(boards, acceptsJobs(businesses), calendar);
   // Someone who works jobs gets the "My schedule" row (B138).
   const schedule = hasScheduleRow(businesses);
+  const hasContent = content !== null || schedule;
   // The businesses left out notice comes first, for owners and techs (B154). Saved moves and
   // closes the API refused (B28, B94) show on top of the content. No content keeps the
   // "coming soon" state.
   return (
     <>
-      <TabScreen tab="today" notice={<BusinessesLeftOutNotice />} action={<NewJobButton />}>
-        {content || schedule ? (
+      <TabScreen
+        tab="today"
+        notice={<BusinessesLeftOutNotice />}
+        // The board and the calendar, only for someone with a board, scroll by themselves.
+        scroll={hasContent && boards.length === 0}
+      >
+        {hasContent ? (
           <>
             {views.length > 0 ? <TodaySwitch view={view} onChange={setView} /> : null}
             <OutboxBar />
@@ -44,8 +49,6 @@ export default function TodayTab() {
           </>
         ) : undefined}
       </TabScreen>
-      <JobSentToast />
-      <HandBackToast />
       <PendingJoin />
     </>
   );
