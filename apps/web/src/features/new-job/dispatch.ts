@@ -12,6 +12,7 @@ import {
   sendOffers,
   type TodayTech,
 } from "@jovi/shared";
+import { t } from "../../i18n";
 import { type FieldErrors, fieldErrorsFrom, type NewJobDraft, toCreateBody } from "./form";
 
 export type SendOutcome =
@@ -149,7 +150,13 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
       const refused = createOutcome(await call(createJob, { body }));
       if (refused) return refused;
       const step = nextStep(draft, send);
-      if (!step) return { kind: "sent" };
+      if (!step) {
+        // Me or One tech with nobody to name: the job has no tech, so never say it was given out.
+        const isAssign = draft.who === "me" || draft.who === "one";
+        return isAssign
+          ? { kind: "dispatch_failed", message: t("newJob.assign.nobody") }
+          : { kind: "sent" };
+      }
       pending = { jobId: draft.id, step };
       return sendStep();
     },

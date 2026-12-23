@@ -73,6 +73,11 @@ The API can say who is free only for a job that exists (`getFreeTechs`) or for t
   `getFreeTechs` can't name them, as it also lists who takes no offers and one such id refuses the send
 - A 400 on named techs means the board was old: it is read again and the offer goes once more, to
   those of them still taking offers. None left: "no tech is available"
+- **Why the web names the techs, for now**: `sendOffers` has no "only free techs" mode, and one named
+  tech who takes no offers makes it refuse the whole list. The API still decides and refuses. A
+  planned follow-up moves this choice to the API: `sendOffers` sends to free techs only and skips
+  those who take no offers. Then the web's filter and its second send go
+- Me or One tech with nobody to name: the job is made and the footer says it wasn't assigned
 - While a send is on its way the form stays open: X, Escape, Cancel and Done do nothing
 - `tech_busy`: a small dialog, Assign anyway (`allowOverlap`) or Decide later (the job stays, no tech)
 - Offers and assigns act on the kept job: Try again sends only the step that failed, never `createJob`

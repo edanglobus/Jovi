@@ -161,6 +161,27 @@ describe("Leave unassigned (B79)", () => {
   });
 });
 
+describe("Assign with nobody to name (B380)", () => {
+  it.each([
+    ["Me, and the caller is not known", { who: "me" as const }, { me: "" }],
+    ["Me, and no caller is passed", { who: "me" as const }, {}],
+    ["One tech, and none is picked", { who: "one" as const, techId: null }, {}],
+  ])(
+    "Given %s, when the job is made, then it says the job was not given out",
+    async (_name, parts, options) => {
+      const api = fakeCall({});
+
+      const outcome = await flow(api.call).send(draft(parts), { jobType: acType, ...options });
+
+      expect(outcome).toEqual({
+        kind: "dispatch_failed",
+        message: "Open the job and pick who gets it.",
+      });
+      expect(api.routes()).toEqual(["createJob"]);
+    },
+  );
+});
+
 describe("Create job answers (F1)", () => {
   it("Given the phone already has an open job (409 open_job_exists), when Create anyway is pressed, then it sends again with allowOpenJob and the same job id", async () => {
     const api = fakeCall({ createJob: [failed("open_job_exists"), ok({ job: {} })] });

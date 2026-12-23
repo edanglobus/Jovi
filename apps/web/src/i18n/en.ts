@@ -1422,6 +1422,7 @@ export const en = {
   "newJob.offers.failed": "The job was created, but it wasn't sent. {message}",
   "newJob.assign.offline": "The job was created, but it wasn't assigned: no connection.",
   "newJob.assign.failed": "The job was created, but it wasn't assigned. {message}",
+  "newJob.assign.nobody": "Open the job and pick who gets it.",
   "newJob.busy.title": "{name} is busy then",
   "newJob.busy.titleMe": "You are busy then",
   "newJob.busy.body": "The job was created, but it overlaps another job.",
