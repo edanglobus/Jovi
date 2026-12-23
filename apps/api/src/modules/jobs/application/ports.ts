@@ -287,8 +287,9 @@ export type CloseOutcome =
 
 export interface JobCloseRepo {
   /**
-   * In one transaction: claims the key, locks the job and reads it, refuses when it is not the
-   * request's tech's now, asks `decide` for the money, then closes the job and writes the tech's ledger move. A refusal keeps nothing.
+   * In one transaction: claims the key, locks the job and reads it, and refuses when `techId` is
+   * not the job's tech now. Then asks `decide` for the money, closes the job and writes the tech's
+   * ledger move. A refusal keeps nothing.
    */
   close(
     userId: string,

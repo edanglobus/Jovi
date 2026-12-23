@@ -522,6 +522,22 @@ describe("a refusal because the job is another tech's now", () => {
     }
   });
 
+  it('Given a try with no answer, when the job then reads as Mike\'s and still open, then the form says the job changed and "Mike has this job now.", not that the last try may have closed it', async () => {
+    api.answers.closeJob = () => failed("service_unavailable");
+    const row = await filled();
+    await press(closeButton());
+    const now = { ...row, ...MIKE };
+    api.table = () => page([now]);
+    api.answers.getJobDetail = detailsOf([now]);
+
+    await readAgain();
+
+    expect(panel()).toContain(CHANGED);
+    expect(panel()).toContain("Mike has this job now.");
+    expect(panel()).not.toContain(MAYBE);
+    expect(isOff(closeButton())).toBe(true);
+  });
+
   it('Given the new tech has no name, then it says "Another tech has this job now."; given the job is new or done by then, then it names nobody', async () => {
     const saidAfter = async (now: Parameters<typeof omar>[0]) => {
       const row = await filled();

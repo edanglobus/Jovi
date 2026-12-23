@@ -18775,8 +18775,7 @@ paths:
             job.view_all accepted, on the way or arrived
 
 
-            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
-            again
+            job_tech_changed: techId is not the job's tech now: read the job again
           content:
             application/json:
               schema:

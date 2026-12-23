@@ -12,5 +12,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23 (revi
 - [x] 4. Green, shared and web: `close-job.ts`, `use-close-job.ts`, `CloseJob.tsx`, `en.ts`
 - [x] 5. Docs: `apps/web/AGENTS.md` (Close the job), `permission-matrix.md`, the "Still open" line in
       `2026-12-23-0951-owner-close-early/shape.md`
-- [ ] 6. `pnpm verify`, API db tests, reviews (code, security), retro, PR ready
-- [ ] 7. New backlog row (the run adds it): the phone sends the caller's own id with a close, also a saved one
+- [x] 6. `pnpm verify`, API db tests, reviews (code, security), retro, PR ready
+- [x] 7. New backlog row (the run adds it): the phone sends the caller's own id with a close, also a saved one

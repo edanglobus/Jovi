@@ -29,6 +29,7 @@ Each line becomes one test with the same words. Olive is the owner, Dani and Mik
 
 - [x] Given the form is open on Dani's job, when the split is asked and the job is closed, then both send Dani's id
 - [x] Given the web still shows Dani, when the close or the split answers 409 `job_tech_changed`, then the job is read again, the form says the job changed and "Mike has this job now.", what was typed stays and the button is off
+- [x] Given a try with no answer, when the job then reads as Mike's and still open, then the form says the job changed and "Mike has this job now.", not that the last try may have closed it
 - [x] Given the new tech has no name, then it says "Another tech has this job now."; given the job is new or done by then, then it names nobody
 - [x] Given that refusal, when the form is opened again and sent, then it sends Mike's id with a new key
 - [x] Given a close form with no `techId`, as on the phone, then its close and preview bodies have no `techId`

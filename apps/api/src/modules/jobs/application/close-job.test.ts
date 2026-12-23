@@ -383,13 +383,13 @@ describe("closeJob for the tech the owner saw", () => {
     const closes: JobCloseRepo = {
       close: async (_userId, request) => {
         asked.push(request);
-        return { outcome: "job_tech_changed" } as unknown as CloseOutcome;
+        return { outcome: "job_tech_changed" };
       },
     };
 
     const result = await closeJob({ closes, outbox: quietOutbox })(
       ANN,
-      done({ techId: ANN } as Partial<CloseJobInput>),
+      done({ techId: ANN }),
       once,
     );
 
