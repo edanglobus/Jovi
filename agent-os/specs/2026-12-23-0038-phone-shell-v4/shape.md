@@ -27,10 +27,10 @@ No API, contract or table change.
 
 ### `@jovi/ui` (phone), text props only, no `t()`
 
-| Name     | Props                                                                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabBar` | `items` `{id, label, icon}[]`, `active`, `onSelect(id)`, `action?` `{label, icon, onPress}`, `bottomInset`; also exports `tabBarRoom(bottomInset)` |
-| `TabPage` | `title`, `subtitle?`, `start?` (logo), `end?` (a button), `topInset`, `children`                                                           |
+| Name      | Props                                                                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)`, `action?` `{label, icon, onPress}`, `bottomInset`; also exports `tabBarRoom(bottomInset)` |
+| `TabPage` | `title`, `subtitle?`, `start?` (logo), `end?` (a button), `topInset`, `children`                                                                   |
 
 `TabBar`, from the drawings (393 wide):
 
