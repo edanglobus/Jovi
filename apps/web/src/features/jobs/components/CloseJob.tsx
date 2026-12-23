@@ -136,7 +136,7 @@ export function CloseJobFooter({ close }: { close: CloseJobView }) {
     <>
       {changed ? (
         <Said>
-          <Banner type="warning" title={changed} body="" />
+          <Banner type="warning" title={changed} body={close.newTech ?? ""} />
         </Said>
       ) : failed ? (
         <Said>

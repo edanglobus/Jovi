@@ -271,6 +271,8 @@ export interface CloseRequest {
   requestHash: string;
   /** A done close only: saved on the job's customer in the same transaction (B124). */
   customerEmail?: string | undefined;
+  /** The tech the caller saw on the job (B535); left out: not checked. */
+  techId?: string | undefined;
 }
 
 export interface CloseAnswer {
@@ -281,12 +283,13 @@ export interface CloseAnswer {
 /** A `repeat` wrote nothing: its answer is the closed job as it is now (B407). */
 export type CloseOutcome =
   | { outcome: "closed" | "repeat"; answer: CloseAnswer }
-  | { outcome: "not_found" | "illegal" | "reused" };
+  | { outcome: "not_found" | "illegal" | "job_tech_changed" | "reused" };
 
 export interface JobCloseRepo {
   /**
-   * In one transaction: claims the key, locks the job and reads it, asks `decide` for the money,
-   * then closes the job and writes the tech's ledger move. A refusal keeps nothing.
+   * In one transaction: claims the key, locks the job and reads it, and refuses when `techId` is
+   * not the job's tech now. Then asks `decide` for the money, closes the job and writes the tech's
+   * ledger move. A refusal keeps nothing.
    */
   close(
     userId: string,

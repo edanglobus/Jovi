@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
-import { moneyParties, partLineInput, paymentMethods } from "./jobs";
+import { jobTechChanged, moneyParties, partLineInput, paymentMethods, seenTechId } from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** job: the move written on close. correction: the owner changed a closed job's amount. */
@@ -215,6 +215,7 @@ export const previewJobClose = defineRoute({
       .enum(moneyParties)
       .optional()
       .describe("Who received the money; default: the business for card, else the tech"),
+    techId: seenTechId,
   }),
   response: { status: 200, schema: z.object({ preview: closePreviewSchema }) },
   errors: [
@@ -228,6 +229,7 @@ export const previewJobClose = defineRoute({
       code: "illegal_status_change",
       when: "The job can't close as done now: it needs arrived, or with job.view_all accepted, on the way or arrived",
     },
+    { ...jobTechChanged, when: "techId is not the job's tech now: read the job again" },
   ],
 });
 

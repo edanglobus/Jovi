@@ -110,6 +110,7 @@ describe("closing", () => {
       paymentMethod: "cash",
       paidTo: "tech",
       confirmPartsAboveAmount: false,
+      techId: row.techId,
     });
     expect(closeJob.body.safeParse(sent?.body).success).toBe(true);
   });
@@ -328,6 +329,21 @@ describe("closing", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+describe("the tech the form opened on", () => {
+  it("Given the form is open on Dani's job, when the split is asked and the job is closed, then both send Dani's id", async () => {
+    const row = await filled();
+
+    await press(closeButton());
+
+    const asked = sentTo("previewJobClose").map(({ input }) => input.body);
+    expect(row.techId).toEqual(expect.any(String));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.at(-1)).toMatchObject({ techId: row.techId });
+    expect(closes()[0]?.body).toMatchObject({ techId: row.techId });
+  });
+});
+
 describe("permissions", () => {
   // The closer and the ledger move are the API's (close_job.sql); here the owner only sends.
   it("Given an owner and Dani's `arrived` job, when the owner closes it, then the closer is the owner and the ledger move is Dani's", async () => {
@@ -346,6 +362,7 @@ describe("permissions", () => {
       "parts",
       "paymentMethod",
       "result",
+      "techId",
     ]);
   });
 
@@ -362,9 +379,10 @@ describe("permissions", () => {
 });
 
 describe("shared with the phone", () => {
-  // The same literal the phone's `closeBody` makes (close-form.test.ts).
+  // The same literal the phone's `closeBody` makes (close-form.test.ts), plus the tech the owner
+  // saw, which only the web sends (B535).
   it("Given the same amount in cents, parts and method, then the web and the phone send the same body", async () => {
-    await filled();
+    const row = await filled();
     await fill("Customer paid", "185");
     await addPart("Wire nuts", "18.20", 2, "tech");
 
@@ -380,6 +398,7 @@ describe("shared with the phone", () => {
       paymentMethod: "cash",
       paidTo: "tech",
       confirmPartsAboveAmount: false,
+      techId: row.techId,
     });
   });
 });

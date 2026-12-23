@@ -476,6 +476,109 @@ describe("another tech under the form", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+describe("a refusal because the job is another tech's now", () => {
+  const MIKE = { techId: "0193b6a0-7c00-7000-8000-0000000000b7", techName: "Mike" };
+  const NOBODY_NAMED = /has this job now/;
+  /** The web still shows Dani; the next read of the job answers `now`. */
+  const refuse = (
+    route: "closeJob" | "previewJobClose",
+    row: ReturnType<typeof omar>,
+    now: Parameters<typeof omar>[0],
+  ) => {
+    api.answers[route] = () => {
+      api.table = () => page([{ ...row, ...now }]);
+      api.answers.getJobDetail = detailsOf([{ ...row, ...now }]);
+      return failed("job_tech_changed");
+    };
+  };
+
+  it('Given the web still shows Dani, when the close or the split answers 409 `job_tech_changed`, then the job is read again, the form says the job changed and "Mike has this job now.", what was typed stays and the button is off', async () => {
+    const asks = {
+      closeJob: () => press(closeButton()),
+      previewJobClose: async () => {
+        await fill("Customer paid", "150.25");
+        await wait(400);
+        // The read again starts when `wait` ends: its answer needs one more turn.
+        await settle();
+      },
+    };
+    for (const [route, ask] of Object.entries(asks)) {
+      api.answers.previewJobClose = () => ok(split());
+      const row = await filled();
+      await fill("Customer paid", "150.25");
+      await wait(400);
+      refuse(route as keyof typeof asks, row, MIKE);
+      const reads = sentTo("getJobDetail").length;
+      if (route === "previewJobClose") await fill("Customer paid", "149");
+
+      await ask();
+
+      expect(sentTo("getJobDetail").length, route).toBeGreaterThan(reads);
+      expect(panel(), route).toContain(CHANGED);
+      expect(panel(), route).toContain("Mike has this job now.");
+      expect(field("Customer paid")?.value, route).toBe("150.25");
+      expect(isOff(closeButton()), route).toBe(true);
+    }
+  });
+
+  it('Given a try with no answer, when the job then reads as Mike\'s and still open, then the form says the job changed and "Mike has this job now.", not that the last try may have closed it', async () => {
+    api.answers.closeJob = () => failed("service_unavailable");
+    const row = await filled();
+    await press(closeButton());
+    const now = { ...row, ...MIKE };
+    api.table = () => page([now]);
+    api.answers.getJobDetail = detailsOf([now]);
+
+    await readAgain();
+
+    expect(panel()).toContain(CHANGED);
+    expect(panel()).toContain("Mike has this job now.");
+    expect(panel()).not.toContain(MAYBE);
+    expect(isOff(closeButton())).toBe(true);
+  });
+
+  it('Given the new tech has no name, then it says "Another tech has this job now."; given the job is new or done by then, then it names nobody', async () => {
+    const saidAfter = async (now: Parameters<typeof omar>[0]) => {
+      const row = await filled();
+      refuse("closeJob", row, now);
+      await press(closeButton());
+      return panel();
+    };
+
+    const noName = await saidAfter({ ...MIKE, techName: null });
+    const taken = await saidAfter({ status: "new", techId: null, techName: null });
+    const done = await saidAfter({ ...MIKE, status: "done" });
+
+    expect(noName).toContain(CHANGED);
+    expect(noName).toContain("Another tech has this job now.");
+    for (const said of [taken, done]) {
+      expect(said).toContain(CHANGED);
+      expect(said).not.toMatch(NOBODY_NAMED);
+    }
+  });
+
+  it("Given that refusal, when the form is opened again and sent, then it sends Mike's id with a new key", async () => {
+    const row = await filled();
+    refuse("closeJob", row, MIKE);
+    await press(closeButton());
+    api.answers.closeJob = closed;
+
+    await press(inPanel("Back to the job"));
+    await startClose();
+    await pick("Cash");
+    await wait(400);
+    await press(closeButton());
+
+    const [first, second] = sentTo("closeJob").map(
+      ({ input }) => input as unknown as { body: unknown; idempotencyKey: string },
+    );
+    expect(second?.body).toMatchObject({ techId: MIKE.techId });
+    expect(second?.idempotencyKey).toEqual(expect.any(String));
+    expect(second?.idempotencyKey).not.toBe(first?.idempotencyKey);
+  });
+});
+
 describe("the parts question", () => {
   it("Given the parts question is open, when the job is read as done, then Close anyway is off and the question says why", async () => {
     const row = await filled();

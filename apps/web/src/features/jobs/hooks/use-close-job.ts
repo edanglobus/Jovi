@@ -62,6 +62,19 @@ const jobNow = (detail: JobDetailView) =>
 const isAnotherTech = (detail: JobDetailView, tech: FormTech | null) =>
   detail.state === "ready" && tech !== null && detail.job.techId !== tech.techId;
 
+/** Who has the job now, when it is another tech's and can still be closed: then no try closed it. */
+const newTechWords = (detail: JobDetailView, tech: FormTech | null, rights: CloseRights) => {
+  if (detail.state !== "ready" || !isAnotherTech(detail, tech)) return null;
+  if (detail.job.techId === null || !closeShown(detail.job.status, rights)) return null;
+  // An erased person has no name, and "Removed person has this job now" says nothing.
+  const name = detail.job.techName?.trim() ? techFirstName(detail.job) : null;
+  return name === null ? t("jobs.close.anotherTechHasIt") : t("jobs.close.techHasIt", { name });
+};
+
+/** A job another tech can close was not closed by an older try, so nothing was saved for sure. */
+const changedWords = (newTech: string | null, unsure: string) =>
+  newTech === null ? unsure : t("jobs.close.changed");
+
 /** Can't be closed any more, or no longer theirs to read: the form opened from a job that was read. */
 const isGone = (detail: JobDetailView, status: JobStatus | null, rights: CloseRights) =>
   detail.state === "error" || (status !== null && !closeShown(status, rights));
@@ -163,7 +176,7 @@ export function useCloseJob(
   const draft = typed && withQuote(typed, quote);
   const sending = jobId !== null && sender.waiting.includes(jobId);
   const isOpen = open && draft !== null;
-  const close = businessId !== null && isOpen ? closeOf(businessId, draft) : null;
+  const close = businessId !== null && isOpen ? closeOf(businessId, draft, formTech) : null;
   const anotherTech = isAnotherTech(detail, formTech);
   // The API would answer with the new tech's split, under the old tech's name.
   const preview = useClosePreview(jobId, anotherTech ? null : close);
@@ -176,6 +189,7 @@ export function useCloseJob(
   }, [splitRefused, client]);
   const movedOn = splitRefused || anotherTech || isGone(detail, status, rights);
   const changed = gone || (!sending && movedOn);
+  const newTech = newTechWords(detail, formTech, rights);
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
   function landed(send: CloseSend) {
@@ -260,7 +274,9 @@ export function useCloseJob(
     sending,
     canSend,
     /** The job moved on: why, in place of the send. */
-    changed: changed ? lost.changedWords(here) : null,
+    changed: changed ? changedWords(newTech, lost.changedWords(here)) : null,
+    /** Under `changed`: who has the job now. */
+    newTech,
     failed,
     asking,
     notice: landedHere && noticeOf(landedHere, (title, step) => lost.lateWords(here, title, step)),

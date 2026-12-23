@@ -22,6 +22,8 @@ export function mountClosePreviewRoutes(app: Hono<AppEnv>, deps: ClosePreviewRou
           "illegal_status_change",
           "This job can't be closed as done from where it is now",
         );
+      case "job_tech_changed":
+        throw conflict("job_tech_changed", "Another tech has this job now. Read the job again");
     }
   });
 }
