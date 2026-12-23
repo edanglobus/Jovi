@@ -1,5 +1,5 @@
 // Settling with a tech (F5, B89): the Confirm settlement dialog's words, what Confirm does, and the
-// desk a page keeps for its dialogs (B381). One Idempotency-Key per dialog, so Try again never
+// desk that holds the open dialog (B381; one for all screens: settle-desks.ts). One Idempotency-Key per dialog, so Try again never
 // makes two settlements.
 // Spec: agent-os/specs/2026-12-15-0630-owner-balances, 2026-12-23-1433-phone-money-v4
 import {
@@ -60,6 +60,11 @@ export function settleFlow(options: {
   const { businessId, techId, techName, balanceCents, call, newKey, reload } = options;
   const body = { businessId, techId, seenBalanceCents: balanceCents };
   let key: string | null = null;
+  /** The server may have settled although we saw a failure: read again, but let no one wait for it. */
+  const failed = (): SettleOutcome => {
+    void reload().catch(() => undefined);
+    return { kind: "failed", text: t("money.settle.failed") };
+  };
   return {
     words: settleDialog({ techName, balanceCents }),
     async confirm(): Promise<SettleOutcome> {
@@ -69,7 +74,7 @@ export function settleFlow(options: {
         answer = await call(closeSettlement, { body, idempotencyKey: key });
       } catch {
         // No answer (e.g. no network): keep the key so Try again can't make a second settlement.
-        return { kind: "failed", text: t("money.settle.failed") };
+        return failed();
       }
       if (answer.ok) {
         await reload();
@@ -83,7 +88,7 @@ export function settleFlow(options: {
         await reload();
         return { kind: "balance_changed", text: t("money.settle.changed") };
       }
-      return { kind: "failed", text: t("money.settle.failed") };
+      return failed();
     },
     cancel(): void {
       // Nothing was sent, so nothing to undo: the next dialog gets a new flow and key.
@@ -122,22 +127,29 @@ export function settleDesk(options: {
 }) {
   const { businessId, call, newKey, reload, haptic, onChange } = options;
   let open: Settling | null = null;
-  let note: string | null = null;
+  let note: { techId: string; text: string } | null = null;
+  let closed = false;
   /** Dialogs waiting for an answer, by tech. */
   const waiting = new Map<string, Settling>();
 
+  const readAgain = async (techId: string) => {
+    if (!closed) await reload(techId);
+  };
+
   const start = (tech: Tech): Settling => ({
     tech,
-    flow: settleFlow({ businessId, ...tech, call, newKey, reload: () => reload(tech.techId) }),
+    flow: settleFlow({ businessId, ...tech, call, newKey, reload: () => readAgain(tech.techId) }),
     sending: false,
     failed: null,
   });
 
   function answered(settling: Settling, outcome: SettleOutcome) {
+    if (closed) return;
+    const { techId, techName } = settling.tech;
     if (open !== settling) {
       // They left thinking it was settled, so a refusal is told like a failure (as on the web).
       if (outcome.kind === "failed" || outcome.kind === "balance_changed") {
-        note = t("money.settle.failedWith", { name: personName(settling.tech.techName) });
+        note = { techId, text: t("money.settle.failedWith", { name: personName(techName) }) };
       }
       return;
     }
@@ -148,7 +160,7 @@ export function settleDesk(options: {
     }
     open = null;
     if (outcome.kind === "settled") haptic("success");
-    else note = outcome.text;
+    else note = { techId, text: outcome.text };
   }
 
   return {
@@ -159,8 +171,10 @@ export function settleDesk(options: {
         sending: open.sending,
         failed: open.failed,
       },
-      note,
+      note: note?.text ?? null,
     }),
+    /** The same line, only when it is about this tech. */
+    noteFor: (techId: string): string | null => (note?.techId === techId ? note.text : null),
     open(tech: Tech): void {
       // Still sending for this tech: show that dialog again, so one settle-up is never sent twice.
       open = waiting.get(tech.techId) ?? start(tech);
@@ -168,6 +182,12 @@ export function settleDesk(options: {
       onChange();
     },
     cancel(): void {
+      open = null;
+      onChange();
+    },
+    /** The person left: no dialog, and an answer still on its way does nothing here. */
+    close(): void {
+      closed = true;
       open = null;
       onChange();
     },
@@ -189,3 +209,5 @@ export function settleDesk(options: {
     },
   };
 }
+
+export type Desk = ReturnType<typeof settleDesk>;

@@ -41,7 +41,9 @@ export function BalanceCard({
         <>
           <Text style={styles.label}>{t(`money.${query.data.kind}`)}</Text>
           {query.data.kind === "settled" ? null : (
-            <Text style={styles.amount}>{formatMoney(query.data.cents)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
+              {formatMoney(query.data.cents)}
+            </Text>
           )}
         </>
       ) : state === "loading" ? (

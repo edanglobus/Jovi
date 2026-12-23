@@ -12,10 +12,12 @@ import { balancesTotal } from "../owner-balances";
 import { SettleConfirm } from "./SettleConfirm";
 
 export function OwnerBalances({
+  userId,
   businessId,
   actions,
   number,
 }: {
+  userId: string;
   businessId: string;
   actions: readonly string[];
   /** "Business 1", "Business 2" when the person runs more than one (names wait on B80). */
@@ -23,7 +25,7 @@ export function OwnerBalances({
 }) {
   const router = useRouter();
   const { query, view } = useOwnerBalances(businessId, actions);
-  const settle = useSettle(businessId);
+  const settle = useSettle({ userId, businessId });
   const total = query.data ? balancesTotal(query.data) : null;
   const settleWith = (techId: string) => {
     const tech = query.data?.find((one) => one.techId === techId);
@@ -35,7 +37,9 @@ export function OwnerBalances({
       {view.state === "ready" && total ? (
         <Card accessible>
           <Text style={styles.small}>{t("money.owner.owedToYou")}</Text>
-          <Text style={styles.amount}>{total.owedToYou}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
+            {total.owedToYou}
+          </Text>
           {total.youOwe ? <Text style={styles.small}>{total.youOwe}</Text> : null}
         </Card>
       ) : (

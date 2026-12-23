@@ -112,6 +112,46 @@ describe("settling", () => {
   });
 });
 
+describe("one desk above the screens", () => {
+  it("Given Money and the tech's balance screen, then both ask the same desks, only the one in front shows the dialog, and leaving it closes the dialog", () => {
+    const hook = read("features/money/hooks/use-settle.ts");
+
+    expect(hook).toMatch(/^const desks = settleDesks\(sessionStore\)/m);
+    expect(hook).toContain("useIsFocused()");
+    expect(hook).toMatch(/useFocusEffect\([\s\S]*desk\.cancel/);
+    expect(hook).not.toMatch(/useState|useReducer/);
+  });
+
+  it("Given another person on the phone, then no part of either screen is kept: the key has the person", () => {
+    const tech = read("features/money/screens/TechBalanceScreen.tsx");
+
+    expect(screen().match(/key=\{`\$\{userId\}\/\$\{businessId\}`\}/g)).toHaveLength(2);
+    expect(tech).toMatch(/key=\{`\$\{signedIn\.userId\}\//);
+  });
+});
+
+describe("large text", () => {
+  it("Given large text, then a big amount shrinks to one line and never breaks in the middle", () => {
+    for (const path of [
+      "components/OwnerBalances.tsx",
+      "components/BalanceCard.tsx",
+      "screens/TechBalanceScreen.tsx",
+    ]) {
+      const amounts = read(`features/money/${path}`).match(/<Text\b[^>]*styles\.amount\}[^>]*>/g);
+
+      expect(amounts, path).toHaveLength(1);
+      expect(amounts?.[0]).toMatch(/numberOfLines=\{1\} adjustsFontSizeToFit/);
+    }
+  });
+
+  it("Given large text, then a ledger line's amount moves under its words", () => {
+    const lines = read("features/money/components/LedgerLines.tsx");
+
+    expect(lines).toMatch(/row: \{[^}]*flexWrap: "wrap"/);
+    expect(lines).toMatch(/words: \{[^}]*flexBasis: \d+/);
+  });
+});
+
 describe("look back", () => {
   it("Given an owner, then Look back comes after Settle up with This month, History and Settle-ups, each opening the screen it opened before", () => {
     const rows = [

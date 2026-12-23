@@ -2,7 +2,7 @@
 // and 2026-12-23-1433-phone-money-v4 (B381: who owes you first, Settle up rows, order of the page).
 // Assumed door of owner-balances.ts for B381:
 //   balanceRows(balances, look?), balancesView({ ...query, look? }) with
-//     look = { actions, timeZone: string | undefined } (none: no Settle up, UTC days)
+//     look = { actions, timeZone: string | undefined } (none: no Settle up, no days)
 //   a row adds title ("Dani owes $310.00"), line ("6 jobs since Fri, Dec 18") and
 //     settle: { label: "Settle up", spoken: "Settle up with Dani" } | null; "Owes you" goes
 //   moneyParts(businesses): the page in order, each { kind: "owner" | "own", businessId, number },
@@ -171,6 +171,17 @@ describe("balanceRows", () => {
     const rows = balanceRows([row(sara, "Sara", 0, { jobs: 0, settledAt: FRIDAY_NIGHT })], look);
 
     expect(rows.map((one) => one.line)).toEqual(["Last settled Fri, Dec 18"]);
+  });
+
+  it('Given the business time zone is not read, then no day shows: 6 jobs and a last settle-up read "6 jobs", and no open job has no line', () => {
+    const balances = [
+      row(dani, "Dani", -31000, { jobs: 6, settledAt: FRIDAY_NIGHT }),
+      row(sara, "Sara", 0, { jobs: 0, settledAt: FRIDAY_NIGHT }),
+    ];
+
+    const rows = balanceRows(balances, { ...look, timeZone: undefined });
+
+    expect(rows.map((one) => one.line)).toEqual(["6 jobs", null]);
   });
 
   it("Given a zero balance, then it has no Settle up button", () => {

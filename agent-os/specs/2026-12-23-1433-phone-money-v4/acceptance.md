@@ -38,6 +38,7 @@ $63.00, Sara is even.
 - [x] Given balances, then the largest amount comes first, ties go by name, and $0 techs come last
 - [x] Given 6 jobs and a last settle-up at 2026-12-19T03:00Z in New York, then the line reads "6 jobs since Fri, Dec 18"; given 1 job, "1 job since Fri, Dec 18"
 - [x] Given 6 jobs and no settle-up, then the line reads "6 jobs"
+- [x] Given the business time zone is not read yet, then no day shows: "6 jobs", and no line when there is no open job
 - [x] Given no open job, then the line reads "Last settled Fri, Dec 18"
 - [x] Given a zero balance, then it has no Settle up button
 - [x] Given a row with no name, then it reads "Removed person owes $5.00" and still has Settle up
@@ -56,6 +57,11 @@ $63.00, Sara is even.
 - [x] Given Dani's dialog was closed while it sent, when `balance_changed` comes, then the line over the rows reads "Couldn't complete settlement with Dani", balances are read again and no dialog opens
 - [x] Given Dani's dialog was closed while it sent, when the answer is settled or `nothing_to_settle`, then the page says nothing: the money is settled
 - [x] Given Dani's dialog was closed while it sent, when Settle up with Dani is tapped again, then the same dialog shows, still sending, and nothing more is sent
+- [x] Given Dani's dialog was closed on Money while it sent, when Close week is tapped on Dani's balance screen, then the same dialog shows, still sending, and nothing more is sent
+- [x] Given Dani's balance screen was left while it sent, when it fails, then Money's line reads "Couldn't complete settlement with Dani"; Mike's balance screen doesn't show it
+- [x] Given a failed or lost answer, then balances and that tech's lines are read again without waiting, and Try again sends the same key
+- [x] Given the person signs out or another one signs in, then no dialog, line or late answer of theirs is left; a refreshed session keeps them
+- [x] Given Money under the tech's balance screen, then only the screen in front shows the dialog, and leaving it closes the dialog
 - [x] Given the tech's balance screen, then Close week works as before with the same dialog
 
 ## Look back
@@ -76,7 +82,8 @@ $63.00, Sara is even.
 - [x] Given a failed reload, then the last list stays
 - [x] Given no tech with entries, then "No balances to settle" shows; given only $0 techs, then their rows show
 - [x] Given the page, then it scrolls as one, with the tab bar's room under it
-- [ ] Given large text or a narrow phone, then the button moves under the words and nothing is cut (looked at by hand next to the picture; 320 wide is done, large text is not)
+- [x] Given large text or a narrow phone, then the button moves under the words, a big amount stays on one line, a ledger line's amount moves under its words, and a long dialog scrolls with its buttons in sight (checked in a browser render, text doubled, 320 and 393 wide: `visuals/large-text.png`)
+- [ ] After merge: the same with large text on a real phone, above all the big amounts (the browser can't shrink text as the phone does, so the picture imitates it)
 - [x] Given the app's bundle, then it stays under `bundle-limit.json` with no new library
 
 ## Old lines this replaces

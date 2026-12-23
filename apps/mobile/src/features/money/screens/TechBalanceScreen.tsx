@@ -20,11 +20,12 @@ export function TechBalanceScreen() {
   const businessId = params.businessId ?? "";
   const actions = signedIn?.businesses[businessId] ?? [];
   const ask = techScreenAsk(actions, businessId, params.techId ?? "");
-  if (!ask) return null;
-  // The key: another tech's screen never keeps this one's dialog.
+  if (!signedIn || !ask) return null;
+  // The key: another tech or another person never gets this screen's state.
   return (
     <TechBalance
-      key={`${ask.businessId}/${ask.techId}`}
+      key={`${signedIn.userId}/${ask.businessId}/${ask.techId}`}
+      userId={signedIn.userId}
       businessId={ask.businessId}
       techId={ask.techId}
       actions={actions}
@@ -33,17 +34,19 @@ export function TechBalanceScreen() {
 }
 
 function TechBalance({
+  userId,
   businessId,
   techId,
   actions,
 }: {
+  userId: string;
   businessId: string;
   techId: string;
   actions: readonly string[];
 }) {
   const router = useRouter();
   const { query, view } = useOwnerBalances(businessId, actions);
-  const settle = useSettle(businessId);
+  const settle = useSettle({ userId, businessId, techId });
   const head = techBalanceHead(query.data, techId);
   const row = head?.row ?? null;
   return (
@@ -101,7 +104,9 @@ function BalanceHead({
         </Text>
       ) : null}
       {cents === 0 ? null : (
-        <Text style={styles.amount}>{formatMoney(Math.abs(cents) as Cents)}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
+          {formatMoney(Math.abs(cents) as Cents)}
+        </Text>
       )}
       {note ? <Text style={styles.muted}>{note}</Text> : null}
       {onCloseWeek ? (

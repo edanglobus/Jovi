@@ -43,11 +43,11 @@ export function balancesTotal(balances: readonly Balance[]): {
   return { owedToYou: money(totals.owedToYou.cents), youOwe };
 }
 
-/** What the rows need besides the balances. Without it: no Settle up, days in UTC. */
+/** What the rows need besides the balances. Without it: no Settle up and no days. */
 export type BalancesLook = {
   /** The person's actions in this business. */
   actions: readonly string[];
-  /** The business time zone; undefined until it is read. */
+  /** The business time zone; undefined until it is read, and no day shows: UTC's could be wrong. */
   timeZone: string | undefined;
 };
 
@@ -69,9 +69,9 @@ function rowTitle(cents: number, name: string, amount: string): string {
   return t("money.owner.techSettled", { name });
 }
 
-function rowLine({ jobs, settledAt }: ListedBalance, timeZone: string): string | null {
+function rowLine({ jobs, settledAt }: ListedBalance, timeZone: string | undefined): string | null {
   const day =
-    settledAt === null
+    settledAt === null || timeZone === undefined
       ? null
       : formatDay(businessClock(new Date(settledAt), timeZone).day, DEFAULT_LOCALE);
   if (jobs > 0) {
@@ -92,7 +92,7 @@ export function balanceRows(balances: readonly ListedBalance[], look?: BalancesL
       name,
       amount,
       title: rowTitle(row.balanceCents, name, amount),
-      line: rowLine(row, look?.timeZone ?? "UTC"),
+      line: rowLine(row, look?.timeZone),
       settle: canCloseWeek(look?.actions ?? [], row.balanceCents)
         ? { label: t("money.owner.settleUp"), spoken: t("money.owner.settleUpWith", { name }) }
         : null,

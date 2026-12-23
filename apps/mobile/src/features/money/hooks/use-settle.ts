@@ -1,19 +1,26 @@
-// Settling in one business (B89, B381): one desk (../settle.ts) per page, with the app's call, keys,
-// reads and haptic.
+// Settling in one business (B89, B381): the person's one desk for it (../settle-desks.ts), with the
+// app's call, keys, reads and haptic. Money stays under a tech's balance screen, so only the screen
+// in front shows the dialog, and leaving that screen closes it.
 
 import { haptic } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { useReducer, useState } from "react";
-import { api } from "../../auth";
+import { useFocusEffect, useIsFocused } from "expo-router";
+import { useCallback, useSyncExternalStore } from "react";
+import { api, sessionStore } from "../../auth";
 import { ledgerLinesKey } from "../ledger-lines";
 import { balancesKey } from "../owner-balances";
 import { settleDesk } from "../settle";
+import { settleDesks } from "../settle-desks";
 
-export function useSettle(businessId: string) {
+const desks = settleDesks(sessionStore);
+
+/** With `techId` (their balance screen), the note is only about that tech. */
+export function useSettle(ask: { userId: string; businessId: string; techId?: string }) {
+  const { businessId, techId: noteAbout } = ask;
   const queryClient = useQueryClient();
-  const [, show] = useReducer((count: number) => count + 1, 0);
-  const [desk] = useState(() =>
+  const focused = useIsFocused();
+  const desk = desks.find(ask, (onChange) =>
     settleDesk({
       businessId,
       call: (route, input) => api.call(route, input),
@@ -25,8 +32,16 @@ export function useSettle(businessId: string) {
         ]);
       },
       haptic,
-      onChange: show,
+      onChange,
     }),
   );
-  return { ...desk.state(), open: desk.open, cancel: desk.cancel, confirm: desk.confirm };
+  const { dialog, note } = useSyncExternalStore(desk.subscribe, desk.state);
+  useFocusEffect(useCallback(() => () => desk.cancel(), [desk]));
+  return {
+    dialog: focused ? dialog : null,
+    note: noteAbout === undefined ? note : desk.noteFor(noteAbout),
+    open: desk.open,
+    cancel: desk.cancel,
+    confirm: desk.confirm,
+  };
 }

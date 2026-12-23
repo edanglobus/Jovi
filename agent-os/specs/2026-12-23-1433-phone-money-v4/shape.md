@@ -85,6 +85,12 @@ disagree. A job settled before and corrected since counts once: it has an open l
   An answer that comes after that never changes another tech's dialog. If it failed, or the
   balance had changed, a line over the rows names the tech (the web does the same). Settle up again with a tech whose
   answer is still out shows that same dialog, so one settle-up is never sent twice
+- **One settle desk per person and business**, in memory above the screens (`money/settle-desks.ts`): Money and the
+  tech's balance screen share the open dialog, the answers on their way and the line. It goes when the person does
+- **A failed or lost answer reads the balances again**: the server may have settled. The dialog and its key stay
+- **No day before the zone is read**: UTC's day can be the wrong one, so the row says "6 jobs" until then
+- **Large text**: big amounts shrink to one line, ledger lines wrap, `Dialog`'s words scroll over its buttons, and a
+  `LegacyButton` label of two lines is centered. The last two are shared, so every dialog and old button gets them
 - Both Settle-ups rows read "What was settled, and for which jobs", with the wallet icon
 - `ListRow` with an avatar and an end moves the end under the words a little sooner (words 208 wide, not 160): at 320
   the words had one word per line
@@ -95,7 +101,7 @@ disagree. A job settled before and corrected since counts once: it has an open l
 
 `apps/mobile/src/features/{money,settle-ups,history,insights,business-settings}`,
 `apps/mobile/src/features/shell/phone-shell.test.ts`, `apps/mobile/src/app/(tabs)/money.tsx`,
-`apps/mobile/src/i18n/en.ts`, `packages/ui/src` (icon `clock`, `ListRow`), `packages/shared/src/contract/ledger.ts`,
+`apps/mobile/src/i18n/en.ts`, `packages/ui/src` (icon `clock`, `ListRow`, `Dialog`, `LegacyButton`), `packages/shared/src/contract/ledger.ts`,
 `packages/shared/src/index.ts`, `apps/api/src/modules/ledger/adapters/db/ledger.repo.ts`,
 `apps/api/openapi.yaml`, `supabase/migrations`, `supabase/tests`, web test fixtures of `listBalances`.
 Tables: none changed; reads `ledger.entries`, `ledger.settlement_entries`, `ledger.settlements`.

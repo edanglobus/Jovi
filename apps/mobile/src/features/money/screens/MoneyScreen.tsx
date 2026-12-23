@@ -16,6 +16,7 @@ const NO_BUSINESS: BusinessActions = {};
 export function MoneyScreen() {
   const signedIn = useSignedIn();
   const businesses = signedIn?.businesses ?? NO_BUSINESS;
+  const userId = signedIn?.userId ?? "";
   const weekday = useSettleUpWeekday(settleDayBusiness(businesses));
   const parts = signedIn ? moneyParts(businesses) : [];
   return (
@@ -27,16 +28,17 @@ export function MoneyScreen() {
         const actions = businesses[businessId] ?? [];
         return part.kind === "owner" ? (
           <OwnerBalances
-            key={businessId}
+            key={`${userId}/${businessId}`}
+            userId={userId}
             businessId={businessId}
             actions={actions}
             number={number}
           />
         ) : (
           <BalanceCard
-            key={businessId}
+            key={`${userId}/${businessId}`}
             businessId={businessId}
-            userId={signedIn?.userId ?? ""}
+            userId={userId}
             actions={actions}
             number={number}
           />
