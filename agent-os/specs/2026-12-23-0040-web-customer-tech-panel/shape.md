@@ -6,16 +6,16 @@ here. Pictures: `design/v4/side-panel/web-customer.png`, `web-team-member.png` (
 
 ## Where each value comes from
 
-| Picture                                     | Route and field                                                                                      | Needs                                                     |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Customer name, phone, address               | `searchCustomers` row, or `getCustomer` for `?customer=` (`name`, `phone`, `lastAddress`)            | `customer.view`                                           |
-| Spent with you, Jobs                        | `searchJobs` with `customerId`: `totals` of the shown business (`amountCents`, `jobs`), as today     | `job.view_all`                                            |
-| Last job                                    | The first row of that answer (`start`): newest start first, the same job as `lastJob` in the list    | same                                                      |
-| The customer's jobs                         | Its `items`: type, number, date, tech, status, `amountCents` (done only)                             | same                                                      |
-| Tech name, phone, role, active, share       | `listMembers`; Business default from `getBusinessSplit`, as today                                    | `team.manage`                                             |
-| Balance and who owes                        | `listBalances`: the tech's `balanceCents`. Below 0 the tech owes the business                        | `balance.view_all`; without it nothing is asked           |
-| Today: rows, their count, price of open jobs | `searchJobsTable` with `techIds: [tech]`, `from`, `to`: `items` (`quotedPriceCents`), `totals.jobs`  | `job.view_all`; without it nothing is asked               |
-| The opened job                              | Everything the job panel reads today                                                                 | as today                                                  |
+| Picture                                      | Route and field                                                                                     | Needs                                           |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Customer name, phone, address                | `searchCustomers` row, or `getCustomer` for `?customer=` (`name`, `phone`, `lastAddress`)           | `customer.view`                                 |
+| Spent with you, Jobs                         | `searchJobs` with `customerId`: `totals` of the shown business (`amountCents`, `jobs`), as today    | `job.view_all`                                  |
+| Last job                                     | The first row of that answer (`start`): newest start first, the same job as `lastJob` in the list   | same                                            |
+| The customer's jobs                          | Its `items`: type, number, date, tech, status, `amountCents` (done only)                            | same                                            |
+| Tech name, phone, role, active, share        | `listMembers`; Business default from `getBusinessSplit`, as today                                   | `team.manage`                                   |
+| Balance and who owes                         | `listBalances`: the tech's `balanceCents`. Below 0 the tech owes the business                       | `balance.view_all`; without it nothing is asked |
+| Today: rows, their count, price of open jobs | `searchJobsTable` with `techIds: [tech]`, `from`, `to`: `items` (`quotedPriceCents`), `totals.jobs` | `job.view_all`; without it nothing is asked     |
+| The opened job                               | Everything the job panel reads today                                                                | as today                                        |
 
 - `from` and `to` are the business's midnights: `useBusinessDay` for the zone, `businessClock` and
   `businessTimeToUtc` from `@jovi/shared`. Never the browser's day. `limit` 25, the API's order kept
@@ -57,14 +57,14 @@ here. Pictures: `design/v4/side-panel/web-customer.png`, `web-team-member.png` (
 
 The job panel's hooks live inside `useJobs` today. They move, they are not copied:
 
-| File                                    | Change                                                                                                                                                                                                                              |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `jobs/hooks/use-job-panel.ts` (new)     | `useJobPanel({ businessId, selectedId, listed, timeZone })`: everything in `use-jobs.ts` from `useJobDetail` to `useClosePhoto`, with `estimatesOf`, `canAssign`, `canCancel`, `userId`. `useJobs` calls it and spreads the answer |
-| `jobs/components/JobPanel.tsx` (new)    | `JobPanel`: `JobDrawer` plus the `EstimateCard` that `JobsWithDrill` makes today. Takes the view, `timeZone`, `back`, `returnTo`, `onClose`, `isFromCustomer`                                                                         |
-| `jobs/components/JobDrawer.tsx`         | Passes `back` and `returnTo` to the looking `Drawer`. Rename the inner `JobPanel` to `OpenJobPanel`. Correction and Close the job keep their own Back, to the job                                                                   |
-| `jobs/components/JobDetails.tsx`        | With `isFromCustomer`, no "Open Sarah" row: Back does that                                                                                                                                                                          |
-| `jobs/index.ts`                         | Adds `useJobPanel`, `JobPanel`, `LateAssigns`. B504 (calendar) uses the same door                                                                                                                                                     |
-| `jobs/pages/jobs-page.tsx`              | Uses them. Nothing changes on screen                                                                                                                                                                                                |
+| File                                 | Change                                                                                                                                                                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs/hooks/use-job-panel.ts` (new)  | `useJobPanel({ businessId, selectedId, listed, timeZone })`: everything in `use-jobs.ts` from `useJobDetail` to `useClosePhoto`, with `estimatesOf`, `canAssign`, `canCancel`, `userId`. `useJobs` calls it and spreads the answer |
+| `jobs/components/JobPanel.tsx` (new) | `JobPanel`: `JobDrawer` plus the `EstimateCard` that `JobsWithDrill` makes today. Takes the view, `timeZone`, `back`, `returnTo`, `onClose`, `isFromCustomer`                                                                      |
+| `jobs/components/JobDrawer.tsx`      | Passes `back` and `returnTo` to the looking `Drawer`. Rename the inner `JobPanel` to `OpenJobPanel`. Correction and Close the job keep their own Back, to the job                                                                  |
+| `jobs/components/JobDetails.tsx`     | With `isFromCustomer`, no "Open Sarah" row: Back does that                                                                                                                                                                         |
+| `jobs/index.ts`                      | Adds `useJobPanel`, `JobPanel`, `LateAssigns`. B504 (calendar) uses the same door                                                                                                                                                  |
+| `jobs/pages/jobs-page.tsx`           | Uses them. Nothing changes on screen                                                                                                                                                                                               |
 
 `customers` and `team` import `../../jobs`, `team` also `../../money`. No cycle: neither imports them back.
 
@@ -114,14 +114,14 @@ pressed row's element in a ref (on select, before any job opens) and passes `ret
 Only looks and the lines below; no rule is weakened. The panel is a `role="region"` from 1200 px and a
 `role="dialog"` under it, so the `dialog()` helpers must find both (`test/jobs-page.fake.tsx` does).
 
-| File                                             | Lines that change                                                                                                                                                                                                                                                |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `customers/pages/customers-page.dom.test.tsx`    | Title and line (phone in the head, address in Details); "Total spent" card is "Spent with you"; row words (Water heater repair, job 1851); jobs failing; Esc or X and focus; `?customer=` ones only through the helper                                              |
-| `customers/removed-person.test.ts`               | `jobLine` words: number in, amount out                                                                                                                                                                                                                           |
-| `team/components/MemberDrawer.dom.test.tsx`      | Person card is the head; "Custom for" is "Only for"; "Save is off" is "no Save share"; a save keeps the panel open (was: closes); Access words; turned off: no Save. The fake API answers `listBalances`, `searchJobsTable`, `getCalendar`                         |
-| `team/pages/team-page.dom.test.tsx`, `team/components/PastMembers.dom.test.tsx` | Only if their fake API meets a route it doesn't know                                                                                                                                                                                                |
-| `jobs/panel.test.ts`                             | `panelLinks` import moves to `ui`                                                                                                                                                                                                                                |
-| Every other `jobs/*.dom.test.tsx`, `estimates/*` | Must pass unchanged: they guard the move to `use-job-panel.ts`                                                                                                                                                                                                  |
+| File                                                                            | Lines that change                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `customers/pages/customers-page.dom.test.tsx`                                   | Title and line (phone in the head, address in Details); "Total spent" card is "Spent with you"; row words (Water heater repair, job 1851); jobs failing; Esc or X and focus; `?customer=` ones only through the helper                     |
+| `customers/removed-person.test.ts`                                              | `jobLine` words: number in, amount out                                                                                                                                                                                                     |
+| `team/components/MemberDrawer.dom.test.tsx`                                     | Person card is the head; "Custom for" is "Only for"; "Save is off" is "no Save share"; a save keeps the panel open (was: closes); Access words; turned off: no Save. The fake API answers `listBalances`, `searchJobsTable`, `getCalendar` |
+| `team/pages/team-page.dom.test.tsx`, `team/components/PastMembers.dom.test.tsx` | Only if their fake API meets a route it doesn't know                                                                                                                                                                                       |
+| `jobs/panel.test.ts`                                                            | `panelLinks` import moves to `ui`                                                                                                                                                                                                          |
+| Every other `jobs/*.dom.test.tsx`, `estimates/*`                                | Must pass unchanged: they guard the move to `use-job-panel.ts`                                                                                                                                                                             |
 
 ## Differences from the pictures
 
