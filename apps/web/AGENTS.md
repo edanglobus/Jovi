@@ -101,7 +101,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
   `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
   feedback (`createFeedbackSteps`, one key per message) and the version (`src/build-info.ts`: `package.json` and
-  the commit from the build arg). Terms and Privacy show once `LEGAL_PAGES.areLive`, all in `@jovi/shared`
+  the commit from the build arg). Rules in `@jovi/shared`
+- `src/features/legal/` (B325): `/terms` and `/privacy`, open to anyone. The words are in `content/`, loaded only with
+  the page. In `@jovi/shared` `legal.ts`: `LEGAL_PAGES` (`areLive` hides every link, `updated` is the date shown:
+  change it with the words) and `LEGAL_DETAILS` (company, address, state; null stays off the page). A new vendor or
+  kind of data changes the Privacy Policy in the same PR; a test fails on a new adapter it does not name
 - `src/features/dashboard/`: `/`, the owner's Today (B100, v4 B346, Figma 334:3648): greeting by the
   business's clock, `StatStrip`, Needs you by Your techs, Today's schedule. All from `/v1/board`
   plus `/v1/calendar` (`days` 1, the board's day) for the schedule, asked again on each job

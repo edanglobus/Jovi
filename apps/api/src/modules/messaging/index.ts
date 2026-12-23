@@ -1,6 +1,7 @@
 // Module: messaging. Notification center, category settings, push (later SMS, WhatsApp).
 // This file is the only public door into the module. Other modules import from here only.
 import type { PushSender } from "../../integrations/push";
+import { realAddress } from "../../platform/config";
 import type { Db } from "../../platform/db";
 import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
@@ -116,6 +117,7 @@ export function createMessagingModule(deps: {
   const pushTokens = createPushTokensRepo(deps.db);
   const pushTickets = createPushTicketsRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
+  const webAddress = realAddress(deps.emailLinks);
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
     `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`;
@@ -133,20 +135,36 @@ export function createMessagingModule(deps: {
     removePushToken: removePushToken({ pushTokens }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
     pushSaved: pushSaved(deps),
-    prepareCustomerEmail: prepareCustomerEmail({ emails, unsubscribeUrl, logoUrl: deps.logoUrl }),
-    sendOnTheWay: sendOnTheWay({ emails, unsubscribeUrl: stableUnsubscribeUrl, ...deps }),
+    prepareCustomerEmail: prepareCustomerEmail({
+      emails,
+      unsubscribeUrl,
+      webAddress,
+      logoUrl: deps.logoUrl,
+    }),
+    sendOnTheWay: sendOnTheWay({
+      emails,
+      unsubscribeUrl: stableUnsubscribeUrl,
+      webAddress,
+      ...deps,
+    }),
     sendReceipt: sendReceipt({
       receipts,
       unsubscribeUrl: stableUnsubscribeUrl,
+      webAddress,
       receiptUrl: (businessId, jobId) =>
         `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
       ...deps,
     }),
     /** For the documents queue handler: the frozen invoice with its PDF (B410). */
-    sendInvoiceEmail: sendInvoiceEmail({ unsubscribeUrl: stableUnsubscribeUrl, ...deps }),
+    sendInvoiceEmail: sendInvoiceEmail({
+      unsubscribeUrl: stableUnsubscribeUrl,
+      webAddress,
+      ...deps,
+    }),
     sendReviewRequest: sendReviewRequest({
       reviewRequests,
       unsubscribeUrl: stableUnsubscribeUrl,
+      webAddress,
       ...deps,
     }),
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),

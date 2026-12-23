@@ -61,7 +61,12 @@ async function madeInvite(
   try {
     await deps.email.send({
       to: saved.invite.email,
-      ...inviteEmail({ businessName: saved.businessName, invitedName: saved.invite.name, link }),
+      ...inviteEmail({
+        businessName: saved.businessName,
+        invitedName: saved.invite.name,
+        link,
+        webAddress: deps.webAddress,
+      }),
     });
     return { ...made, emailSent: true };
   } catch (error) {

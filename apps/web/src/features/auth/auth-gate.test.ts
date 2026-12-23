@@ -26,6 +26,16 @@ describe("gateFor", () => {
     expect(pages.map((page) => gateFor(page, "/join"))).toEqual(pages.map(() => "show"));
   });
 
+  // B325, spec agent-os/specs/2026-12-23-0041-terms-privacy-pages (Permissions)
+  it.each(["/terms", "/privacy"])(
+    "Given anyone, signed in or not or still loading, when they open `%s`, then the page shows",
+    (path) => {
+      const pages = ["loading", "log_in", "owner", "set_up", "use_phone_app"] as const;
+
+      expect(pages.map((page) => gateFor(page, path))).toEqual(pages.map(() => "show"));
+    },
+  );
+
   it("Given the tab's session is still being read, when a page opens, then nothing shows yet", () => {
     expect(gateFor("loading", "/")).toBe("wait");
   });

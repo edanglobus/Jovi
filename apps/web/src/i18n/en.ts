@@ -66,6 +66,10 @@ export const en = {
   "signUp.emailInvalid": "Enter a full email, like name@example.com.",
   "signUp.phoneInvalid": "Enter a 10-digit US phone, or leave it empty.",
   "signUp.failed": "We couldn't create your account. Try again.",
+  // The sentence with its two links: "... agree to the Terms of Service and Privacy Policy."
+  "signUp.agree": "By creating an account, you agree to the",
+  "signUp.agreeAnd": "and",
+  "signUp.agreeEnd": ".",
   "signUp.haveAccount": "Have an account?",
   "signUp.logIn": "Log in",
   "signUp.code.title": "Enter the code",
@@ -123,6 +127,15 @@ export const en = {
     "Tech share is optional. Empty means each tech's own share, or the business default ({percent}). Clear empties it. A single job can still get its own share.",
   "setUpJobTypes.shareInfoNoDefault":
     "Tech share is optional. Empty means each tech's own share, or the business default. Clear empties it. A single job can still get its own share.",
+
+  // Terms and Privacy (B325): links and labels. The pages' long text is in features/legal/content.
+  "legal.termsOfService": "Terms of Service",
+  "legal.privacyPolicy": "Privacy Policy",
+  "legal.terms": "Terms",
+  "legal.privacy": "Privacy",
+  "legal.between": "·",
+  "legal.updated": "Last updated: {date}",
+  "legal.tabTitle": `{page} · ${PRODUCT_NAME}`,
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
   "usePhoneApp.title": `Use the ${PRODUCT_NAME} phone app`,
@@ -1622,8 +1635,6 @@ export const en = {
   "settings.help.unknown": "We couldn't check that it was sent. Try again.",
   "settings.help.failed": "We couldn't send it. Try again.",
   "settings.help.about": "About",
-  "settings.help.terms": "Terms of Service",
-  "settings.help.privacy": "Privacy Policy",
   "settings.help.version": "Version",
   // My account (B324, design v0-release/web-delete-account)
   "settings.account.email": "Email",

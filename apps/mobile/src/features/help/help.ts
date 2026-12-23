@@ -9,7 +9,7 @@ import {
   type HelpQuestion,
   helpQuestions,
   INVITE_DAYS,
-  LEGAL_PAGES,
+  legalUrls,
   type SessionState,
   versionText,
   versionToSend,
@@ -50,14 +50,15 @@ function errorOf({ step, over }: FeedbackState): string | null {
   }
 }
 
-const legalRows = (apiUrl: string | undefined): HelpView["legal"] =>
-  // The web and the API share one address (ADR 0021).
-  LEGAL_PAGES.areLive && apiUrl
+function legalRows(apiUrl: string | undefined): HelpView["legal"] {
+  const urls = legalUrls(apiUrl);
+  return urls
     ? [
-        { label: t("me.help.terms"), url: `${apiUrl}${LEGAL_PAGES.terms}` },
-        { label: t("me.help.privacy"), url: `${apiUrl}${LEGAL_PAGES.privacy}` },
+        { label: t("me.help.terms"), url: urls.terms },
+        { label: t("me.help.privacy"), url: urls.privacy },
       ]
     : [];
+}
 
 export function createHelp(deps: {
   api: Pick<ApiClient, "call">;

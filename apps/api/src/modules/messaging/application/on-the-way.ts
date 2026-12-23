@@ -6,7 +6,12 @@ import { z } from "zod";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail, type LogoUrl, notRetriedReason } from "./customer-email";
+import {
+  composeCustomerEmail,
+  type LogoUrl,
+  notRetriedReason,
+  type WebAddress,
+} from "./customer-email";
 import type { EmailPort, EmailRepo } from "./ports";
 
 /** Written by the jobs trigger queue_on_the_way (migration 20261219091000): ids only. */
@@ -25,6 +30,7 @@ interface Deps {
   unsubscribeUrl: (businessId: string, email: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
+  webAddress: WebAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -39,7 +45,7 @@ export const onTheWayLine = (techName: string | null, businessName: string) =>
  * twice carries one idempotency key. Logs ids and reasons only, never the address or the text.
  */
 export const sendOnTheWay =
-  ({ emails, email, unsubscribeUrl, logoUrl, logger, errorReporter }: Deps) =>
+  ({ emails, email, unsubscribeUrl, logoUrl, webAddress, logger, errorReporter }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { jobId, eventId } = payloadSchema.parse(event.payload);
     const log = logger.child({
@@ -65,8 +71,7 @@ export const sendOnTheWay =
         html: `<p>${escapeHtml(line)}.</p>`,
         idempotencyKey: `on-the-way-${eventId}`,
       },
-      unsubscribeUrl,
-      logoUrl,
+      { unsubscribeUrl, logoUrl, webAddress },
     );
     if (prepared.outcome === "skipped") {
       log.info("on the way email skipped", { reason: prepared.reason });

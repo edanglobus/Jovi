@@ -2,7 +2,7 @@
 // (mobile features/help/help.test.ts, web settings/pages/help-page.dom.test.tsx); here are the shared
 // rules both use.
 import { describe, expect, it } from "vitest";
-import { cleanDevice, helpQuestions, LEGAL_PAGES, versionText, versionToSend } from "./help";
+import { cleanDevice, helpQuestions, versionText, versionToSend } from "./help";
 import { type BusinessActions, feedbackInputSchema, feedbackLimits } from "./index";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -48,9 +48,5 @@ describe("Help, shared rules (B328)", () => {
     expect(feedbackInputSchema.shape.device.safeParse(sent).success).toBe(true);
     expect(sent.length).toBeLessThanOrEqual(feedbackLimits.deviceMaxChars);
     if (!device.trim()) expect(sent).toBe("unknown");
-  });
-
-  it("Given the legal pages are not live, then the flag is off and the paths are `/terms` and `/privacy`", () => {
-    expect(LEGAL_PAGES).toEqual({ areLive: false, terms: "/terms", privacy: "/privacy" });
   });
 });

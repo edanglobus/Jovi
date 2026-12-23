@@ -21,6 +21,7 @@ export const Page: StoryObj = {
       logo={<Logo label="Servlex" mark={mark.uri} />}
       title="Reset your password"
       subtitle="We email a code to the address on your account."
+      foot={<TextLink href="#privacy">Privacy</TextLink>}
       aside={<div className="w-full rounded-[28px] bg-bg-selected" />}
     >
       <form>
