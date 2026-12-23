@@ -12,6 +12,7 @@ import {
   getEstimate,
   getJobDetail,
   getJobEstimate,
+  isGoneCode,
   type JobDetail,
   reviseEstimate,
   sendEstimate,
@@ -20,8 +21,7 @@ import {
 import { getApi } from "../../api";
 import type { HeldEstimate } from "./estimates";
 
-const isRefused = <T>(answer: ApiResult<T>, codes = ["not_found", "forbidden"]): boolean =>
-  !answer.ok && codes.includes(answer.error.code);
+const isRefused = <T>(answer: ApiResult<T>): boolean => !answer.ok && isGoneCode(answer.error.code);
 
 /** The job the estimate is for; null when it is gone or not theirs. */
 async function readJob(businessId: string, jobId: string): Promise<JobDetail | null> {
@@ -33,7 +33,7 @@ async function readJob(businessId: string, jobId: string): Promise<JobDetail | n
 async function readEstimate(businessId: string, jobId: string): Promise<HeldEstimate | null> {
   const query = { businessId };
   const answer = await getApi().call(getJobEstimate, { params: { jobId }, query });
-  if (isRefused(answer, ["not_found"])) return { newest: null, previous: null };
+  if (!answer.ok && answer.error.code === "not_found") return { newest: null, previous: null };
   if (isRefused(answer)) return null;
   const newest = valueOrThrow(answer).estimate;
   if (newest.status !== "draft" || newest.previousVersionId === null) {

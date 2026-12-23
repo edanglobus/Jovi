@@ -1,6 +1,5 @@
-// What a setup step must still know when it opens (B322, B472): what was typed there before Back, what
-// step 2 has to say. In the page's QueryClient, so a reload or the next person
-// never gets it (B390).
+// What a setup step must still know when it opens (B322, B472): what was typed there before Back, and
+// what step 2 has to say. In the page's QueryClient, so a reload or the next person never gets it (B390).
 import type { TradePackKey } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import type { InviteForm } from "../ui";

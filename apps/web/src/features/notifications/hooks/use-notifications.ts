@@ -2,8 +2,8 @@
 // Download (a fresh short-lived link, opened at once, then the row is marked read). B303.
 import { type ClientListedNotification, codeOf } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { downloadLink } from "../../ui";
 import { markRead, readExport, readNotifications } from "../api";
-import { downloadLink } from "../download";
 import { exportOf, exportRow, NOTIFICATIONS_KEY, panelState, plainRow } from "../notifications";
 
 const LIST_KEY = [...NOTIFICATIONS_KEY, "list"];

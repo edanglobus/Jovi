@@ -347,14 +347,16 @@ describe("permissions", () => {
   it("Given a 403 or 404 after the page showed an estimate, when it answers, then the held estimate no longer shows", async () => {
     const refusals = [
       ["editEstimate", 404, "not_found"],
-      ["getJobEstimate", 403, "forbidden"],
+      ["editEstimate", 403, "permission_denied"],
+      ["getJobEstimate", 403, "permission_denied"],
+      ["getJobEstimate", 403, "no_business"],
     ] as const;
     for (const [route, status, code] of refusals) {
       server.answers = {};
       await draft();
       expect(shown()).toContain("E-1007");
       server.answers[route] = () => failed(status, code);
-      if (route === "editEstimate") server.answers.getJobDetail = () => failed(404, "not_found");
+      if (route === "editEstimate") server.answers.getJobDetail = () => failed(status, code);
 
       if (route === "editEstimate") {
         await type("note", "x");

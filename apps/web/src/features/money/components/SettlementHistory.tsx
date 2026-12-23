@@ -4,6 +4,7 @@ import {
   type DataTableCard,
   type DataTableColumn,
   DataTableText,
+  EmptyRow,
   GroupCard,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
@@ -77,7 +78,16 @@ export function SettlementHistory({
     return (
       <GroupCard
         title={title}
-        note={t(history.state === "loading" ? "money.history.loading" : "money.history.empty")}
+        {...(history.state === "loading" && { note: t("money.history.loading") })}
+        empty={
+          history.state === "loading" ? null : (
+            <EmptyRow
+              icon="clock"
+              title={t("money.history.empty")}
+              body={t("money.history.emptyBody")}
+            />
+          )
+        }
       />
     );
   }

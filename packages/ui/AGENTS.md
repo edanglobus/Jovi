@@ -191,7 +191,7 @@ string, `packages/ui` never calls `t()`.
 
 | Name            | Props                                                                                                                                                                                                                                                                                                                                         |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                                                                      |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                         |
 | `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
 | `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                   |
 | `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
@@ -199,6 +199,12 @@ string, `packages/ui` never calls `t()`.
 | `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                                               |
 | `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `children` (the action buttons)                                                                                                                                                                                                             |
 
+- `EmptyNote` (B558): `icon`, `title`, `body`: a slim line over a page that keeps its frame with nothing in it yet.
+  `EmptyState` is for a page with no frame to keep, and for "no match" inside a `DataTable`
+- A list that never had any (B559) shows an `EmptyRow` (`title`, `body?`, `icon?` plus, `tone?` next or done, one button as
+  `children`) where its first row will be, then `OutlineRows` (`rows?` 3) or a day's `HourLines` (`hours`). In a `DataTable`:
+  `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
+  over the faded rows. In a `GroupCard`: `empty`. Outlines are still and hidden from screen readers: loading is `Skeleton`
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
@@ -268,9 +274,9 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
   `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways
 - `Textarea` (B334): `label`, `hint?`, `error?`, `textarea` props; the Input's look and rules
-- `LineItems` (B334, estimates; invoices next): `label`, `labels` `{item, quantity, price, total}`, `rows`
+- `LineItems` (B334, estimates and invoices): `label`, `labels` `{item, quantity, price, total}`, `rows`
   `{id, item, quantity, price, total, remove?}[]` (a cell is text or an `Input`), `add?`, `totals`
-  `{label, value, strong?}[]`, `note?`. Under 560 px of card a line folds into a block
+  `{label, value, strong?}[]`, `note?`, `plain?` (no box: it is on a card already, B336). Under 560 px of card a line folds into a block
 - Charts (B440, B460): `ChartCard` `title`, `topic?` (small line above, then the title is bigger),
   `line?`, `action?`, `tint?` (the page's one blue card), `note?`, `noteAction?`, `children` (its
   `ChartCardHead` is also a `DataTable`'s `header`). `size` is always 0 to 1, `render` is the
