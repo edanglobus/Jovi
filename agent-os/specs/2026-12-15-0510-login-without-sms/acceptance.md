@@ -27,7 +27,7 @@ Each line becomes one test with the same words. Tests are written before code. L
 - [ ] Given an `email_change` code, when it is used to sign up or reset a password, then the answer is `code_invalid`
 - [ ] Given a `sign_up` or `password_reset` code, when it is used to confirm an email change, then the answer is `code_invalid`
 - [ ] Given a code sent to address A, when it is typed with address B, then the answer is `code_invalid`
-- [ ] Given the email port fails after the code is stored, when the API answers, then it is 503 `email_unavailable` and the log line holds no address or code
+- [ ] Given the email port fails after the code is stored, when the API answers, then it is 503 `email_unavailable` and the log line holds no address or code (a reset answers 202 since B468)
 - [ ] Given code rows older than 2 days, when a code is sent, then they are deleted
 
 ## Sign up (B132)

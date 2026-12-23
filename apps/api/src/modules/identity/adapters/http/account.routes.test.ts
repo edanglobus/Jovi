@@ -20,6 +20,7 @@ import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { noWait } from "../../../../platform/testing";
 import { createMemoryEmailCodeStore, createMemoryUserLoginStore } from "../../index";
 
 const AVI = "0193b6a0-7c00-7000-8000-0000000003a0";
@@ -155,6 +156,7 @@ function setup(answers: Answers, options: { email?: EmailSender } = {}) {
     leakedPasswords: { isLeaked: async () => false },
     trustedProxyCount: 1,
     limitsHmacSecret: SECRET,
+    sleep: noWait,
   });
   const auth = (token: string | null, ip = IP): Record<string, string> => ({
     "x-forwarded-for": ip,

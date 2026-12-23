@@ -75,7 +75,9 @@ spec and ADR 0015 stand unless a line here changes them.
 - Only the email port sees the raw address and the code; logs hold the limit name only
 - Rows older than 2 days are deleted on each send, like B42
 - Email send fails after the code is stored: 503 `email_unavailable`, the code stays (one
-  constant log message, no address; same idea as B151)
+  constant log message, no address; same idea as B151). A reset answers the same 202 instead, so
+  a failure never shows who has an account (changed by B468,
+  `../2026-12-23-0034-forgot-password-same-answer/`)
 
 ### Sign up (B132)
 
@@ -166,7 +168,7 @@ spec and ADR 0015 stand unless a line here changes them.
 | ------ | --------------------------------------------------------- | --------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
 | POST   | `/auth/sign-up/codes`                                     | public    | B132 | 400 `validation_failed`, 429 `resend_too_soon`, 429 `rate_limited`, 503 `email_unavailable`                      |
 | POST   | `/auth/sign-up`                                           | public    | B132 | 400 `validation_failed`, 422 `password_rejected`, 422 `code_invalid`, 429 `rate_limited`, 503 `auth_unavailable` |
-| POST   | `/auth/password-resets`                                   | public    | B132 | 400, 429 `resend_too_soon`, 429 `rate_limited`, 503 `email_unavailable`                                          |
+| POST   | `/auth/password-resets`                                   | public    | B132 | 400, 429 `resend_too_soon`, 429 `rate_limited`, 503 `database_busy`                                              |
 | POST   | `/auth/password-resets/confirm`                           | public    | B132 | 400, 422 `password_rejected`, 422 `code_invalid`, 429, 503 `auth_unavailable`                                    |
 | POST   | `/auth/password-logins`                                   | public    | B37  | 400, 422 `login_failed`, 429 `rate_limited`, 503 `auth_unavailable`                                              |
 | POST   | `/auth/invites/preview`                                   | public    | B38  | 400, 404 `invite_not_found`, 429 `rate_limited`                                                                  |
@@ -211,7 +213,8 @@ Every request that passes the caps is one `email_codes` row, sent or not (unknow
 "you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
 count it the same. So the daily cap counts requests that pass the limits, not only sent emails:
 stricter than Resend's 100 a day on purpose. A reset for an unknown name waits about as long as
-a real send (running average, `createSendPadding`), so time says nothing about accounts. A sign up
+a real send (running average, `createSendPadding`; one fixed time for every reset since B468),
+so time says nothing about accounts. A sign up
 that made a Supabase user but saved no account (taken, or the save or mint failed) deletes that
 user through `SessionMinter.removeUser` and logs its id at warn. Order on confirm: IP verify limit, password rules and leaked check (no code
 try spent), claim the code, then for sign up: Supabase user and mint, then one transaction that
