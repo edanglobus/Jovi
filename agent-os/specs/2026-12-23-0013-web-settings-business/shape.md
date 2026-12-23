@@ -49,6 +49,8 @@ The drawer only showed it. The row edits street, unit, city, state and ZIP. Coun
 - A tech who joined by invite always has their own share: the invite's percent is saved on them
   (`identity.join_invite`). So often every tech keeps their share and a new default only counts for new
   invites. The open row then says so, never that techs' pay changes
+- Edan decided on 2026-12-23 (issue 771) that it stays so: a new default never changes the pay of a
+  tech who already joined, even one whose invite was left at the default
 - The owner role takes jobs too and follows the default unless their own percent is set, so then the row
   also says jobs the owner does
 - The percent is picked at close: job, job type, tech, then the default (`pickSplitPercent`). The open row

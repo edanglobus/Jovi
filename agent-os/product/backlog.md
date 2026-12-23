@@ -513,6 +513,7 @@ conflict). New rows go at the bottom of this table.
 | B499 | New job for later: a read that says who is free at a chosen time before the job exists, so Later today and Pick a day show the list and Send to N free techs (left out of #768)                                 | F2, Web      | B380               | ready   | Design: design/v4/side-panel                                                       |
 | B500 | Photo upload: hosted Storage answers a duplicate with HTTP 400 and the 409 only in the body, so Try again after a lost answer fails for good: read the body, web and phone (#767)                               | F4, Mobile   | B321               | ready   |                                                                                    |
 | B501 | `sendOffers` gets a mode for free techs only and skips named techs who take no offers instead of refusing the whole list; then New job on the web drops its own filter and retry (review of #768)               | F2           | B380               | ready   |                                                                                    |
+| B508 | Someone with `job.view_all` can close a job as done from accepted or on the way: preview and close allow it, no made-up times, no customer message; the web button shows there; a tech still needs Arrived      | F3, F4       | B321               | ready   | Edan said yes 2026-12-23 (#770). SQL and money                                     |
 
 Rules for editing this file:
 
