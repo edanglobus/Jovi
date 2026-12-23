@@ -1,7 +1,8 @@
 // B451 acceptance "The handler": what the queue handlers of documents settle after an invoice email
 // was sent, refused or parked. The database is a fake that answers like the real one
 // (supabase/tests/invoice_email_failed.sql); the emails are composed by messaging as in the app.
-// Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
+// Then B452: the PDF that is emailed for a paid invoice, next to the one that is saved.
+// Specs: agent-os/specs/2026-12-23-0321-invoice-email-failed, 2026-12-23-0850-invoice-pdf-paid-logo
 import { describe, expect, it } from "vitest";
 import {
   createFakeEmailSender,
@@ -127,6 +128,8 @@ function setup() {
   const lines: LogLine[] = [];
   const logger = recordingLogger(lines);
   const reporter = createFakeErrorReporter();
+  const pdf = createFakePdfWriter();
+  const files = createFakeFileStorage();
   const messaging = createMessagingModule({
     db,
     push: { send: async () => undefined },
@@ -144,8 +147,8 @@ function setup() {
   const worker = createQueueWorker({
     db,
     handlers: documentsQueueHandlers(documents, {
-      pdf: createFakePdfWriter(),
-      writer: createFakeFileStorage(),
+      pdf,
+      writer: files,
       sendInvoiceEmail: messaging.sendInvoiceEmail,
       logger,
       errorReporter: reporter,
@@ -163,7 +166,13 @@ function setup() {
   /** The params of each settle: business, invoice, email, failed. */
   const settled = () =>
     db.calls.filter(({ text }) => text.includes("settle_invoice_email")).map((c) => c.params);
-  return { world, runItem, marks, settled, steps, tried, sender, lines, reporter };
+  /** The document a file was built from: the fake writer numbers its files by document. */
+  const documentIn = (bytes: Uint8Array | undefined) =>
+    pdf.built[Number(new TextDecoder().decode(bytes).replace("%PDF-fake ", "")) - 1];
+  const saved = () =>
+    files.calls.flatMap((call) => (call.op === "put" ? [documentIn(call.bytes)] : []));
+  const emailed = () => sender.sent.map((email) => documentIn(email.attachments?.[0]?.bytes));
+  return { world, runItem, marks, settled, steps, tried, sender, lines, reporter, saved, emailed };
 }
 
 describe("an invoice email that failed for good", () => {
@@ -271,5 +280,50 @@ describe("an invoice email that failed for good", () => {
         count: 2,
       },
     ]);
+  });
+});
+
+describe("the paid copy of an invoice", () => {
+  /** A resend of the invoice sent on Dec 22, after it was marked paid with cash on Dec 24. */
+  const paidItem = () =>
+    row("documents.email_invoice", {
+      paid: true,
+      logoId: null,
+      paidMark: { on: "2026-12-24", with: "cash" },
+    });
+
+  it('Given an invoice sent unpaid on Dec 22 and marked paid with cash on Dec 24, when it is resent, then the emailed PDF says "Total" and "Paid Dec 24, 2026 · Cash", not "Total due" or "Due on receipt", and its number, date, lines and sums are as before', async () => {
+    const { runItem, marks, saved, emailed } = setup();
+
+    await runItem(emailItem());
+    await runItem(paidItem());
+
+    expect(marks()).toEqual(["queue_done", "queue_done"]);
+    const [asSent, copy] = emailed();
+    expect(asSent).toMatchObject({ number: "No. 1042", date: "Dec 22, 2026" });
+    expect(asSent?.status).toBe("Due on receipt");
+    expect(copy).toEqual({
+      ...asSent,
+      sums: [
+        { label: "Subtotal", value: "$90.00" },
+        { label: "Tax 8.25%", value: "$7.43" },
+        { label: "Total", value: "$97.43" },
+      ],
+      status: "Paid Dec 24, 2026 · Cash",
+    });
+    expect(saved()).toEqual([asSent, asSent]);
+  });
+
+  it('Given that resend, when the email is read, then it says "$97.43 paid. Thank you." and "The PDF is attached.", and not "as sent"', async () => {
+    const { runItem, sender } = setup();
+
+    await runItem(paidItem());
+
+    expect(sender.sent).toHaveLength(1);
+    for (const body of [sender.sent[0]?.text, sender.sent[0]?.html]) {
+      expect(body).toContain("$97.43 paid. Thank you.");
+      expect(body).toContain("The PDF is attached.");
+      expect(body).not.toContain("as sent");
+    }
   });
 });

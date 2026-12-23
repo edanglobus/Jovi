@@ -1,11 +1,16 @@
-// Answers one offer: from the screen's buttons, or from a push button press that waits in memory
+// Reads one offer and answers it: from the screen's buttons, or from a push button press that waits in memory
 // until the offer screen takes it (B361). Never a route param: a link must not accept a job.
-// Specs: agent-os/specs/2026-12-22-1130-offer-push-buttons, 2026-12-23-0037-offer-answer-retry
+// Specs: agent-os/specs/2026-12-22-1130-offer-push-buttons, 2026-12-23-0037-offer-answer-retry,
+// 2026-12-23-0940-offer-read-again
 import {
   type ApiClient,
   type ApiResult,
   acceptOffer,
+  businessesFromToken,
+  codeOf,
   declineOffer,
+  getOffer,
+  isGoneCode,
   type JobWork,
   type OfferPushAction,
   type OfferView,
@@ -77,6 +82,25 @@ export function openOffers(
   }
 }
 
+/**
+ * For the offer's query. A gone code was already read twice when that could help, so the query's
+ * own retry would refresh the session again (B513). Other failures retry once, as in the whole app.
+ */
+export const offerReadOptions = {
+  retry: (failedBefore: number, error: Error) => failedBefore < 1 && !isGoneCode(codeOf(error)),
+};
+
+/**
+ * Whether a refusal may only mean the token is older than the tech's access: any 403 (B395), or a
+ * 404 when the token lists businesses but not this one, so the tech may have just joined (B513).
+ */
+function tokenMayBeOld(status: number | undefined, accessToken: string, businessId: string) {
+  if (status === 403) return true;
+  if (status !== 404) return false;
+  const listed = Object.keys(businessesFromToken(accessToken));
+  return listed.length > 0 && !listed.includes(businessId);
+}
+
 export interface OfferFlowDeps extends Offer {
   hold: Pick<PressHold, "take">;
   call: ApiClient["call"];
@@ -103,35 +127,41 @@ export function offerFlow(deps: OfferFlowDeps) {
   const { router, reread, saveWork, isFocused, leaveLater } = deps;
   const input = { params: { jobId }, body: { businessId } };
 
-  const personNow = () => {
+  const signedInNow = () => {
     const state = session.state();
-    return state.status === "signed_in" ? state.session.userId : null;
+    return state.status === "signed_in" ? state.session : null;
   };
 
   /**
-   * A 403 may only mean the token is older than the tech's access (B395): refresh it and send once
-   * more. Safe to send twice: the API refuses with a 403 before it changes anything.
+   * When the token may be old: refresh it and send once more. Safe to send twice: the API refuses
+   * so before it changes anything.
    */
-  async function sendAnswer<T>(
+  async function sendWithFreshToken<T>(
     send: () => Promise<ApiResult<T>>,
-    sendUntil = now() + SEND_WITHIN_MS,
+    sendUntil: number,
   ): Promise<ApiResult<T>> {
-    // Read before the first try: someone else may sign in while it is on its way.
-    const person = personNow();
+    // Read before the first try: someone else may sign in, or the token renew, while it is out.
+    const before = signedInNow();
     const first = await send();
-    if (first.ok || first.status !== 403) return first;
+    if (first.ok || before === null) return first;
+    if (!tokenMayBeOld(first.status, before.accessToken, businessId)) return first;
     try {
       await refreshSession();
     } catch (error) {
       // The second try still says what is wrong. The name only: a message may hold a token.
       console.warn("offer refresh failed", error instanceof Error ? error.name : "unknown");
     }
-    if (person === null || personNow() !== person) return first;
+    if (signedInNow()?.userId !== before.userId) return first;
     if (now() > sendUntil) {
       return { ok: false, error: { code: "service_unavailable", message: "Too late to send" } };
     }
     return send();
   }
+
+  const sendAnswer = <T>(
+    send: () => Promise<ApiResult<T>>,
+    sendUntil = now() + SEND_WITHIN_MS,
+  ): Promise<ApiResult<T>> => sendWithFreshToken(send, sendUntil);
 
   /** The router moves the screen on top, so never while that is another one. */
   function leave(step: () => void) {
@@ -162,6 +192,12 @@ export function offerFlow(deps: OfferFlowDeps) {
   }
 
   return {
+    /** Reads the offer. No time limit: a late read changes nothing. */
+    read: () =>
+      sendWithFreshToken(
+        () => call(getOffer, { params: { jobId }, query: { businessId } }),
+        Number.POSITIVE_INFINITY,
+      ),
     accept,
     pass,
     /** Sends the held press, once. Null: none was held. */

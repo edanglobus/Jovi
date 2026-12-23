@@ -1,6 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000, 20261223201000, 20261223212000 and 20261223221000), with the Idempotency-Key claimed
-// in the write's own transaction.
+// 20261223070000, 20261223201000, 20261223212000, 20261223221000 and 20261223225000), with the
+// Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -252,6 +252,8 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
+        // Says this version reads paidMark in the queue item (B452); an older one would refuse it.
+        if (emails) await query("select set_config('documents.paid_mark', 'on', true)");
         const invoice = await run(query, sql, params);
         if (emails) await countEmail(query, userId, invoice);
         return { invoice };

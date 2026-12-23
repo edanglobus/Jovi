@@ -1,6 +1,6 @@
 // The tech's offer, Accept and Pass (F2). Rules live in ../offer.ts and
 // ../offer-press.ts; this wires them to React.
-import { getOffer, type OfferView } from "@jovi/shared";
+import type { OfferView } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import {
   valueOrThrow,
 } from "../../auth";
 import { workKeyFor } from "../moved-job";
-import { type OfferAnswer, offerFlow, pressDecides } from "../offer-press";
+import { type OfferAnswer, offerFlow, offerReadOptions, pressDecides } from "../offer-press";
 import { screenState } from "../screen-state";
 import { offersKey } from "./use-offer-list";
 import { pressHold } from "./use-open-offer";
@@ -37,13 +37,6 @@ export function useOffer(businessId: string, jobId: string) {
       leave();
     }, [leave]),
   );
-  const offer = useQuery({
-    queryKey: offerKey(businessId, jobId),
-    enabled: !sendingPress,
-    queryFn: async () =>
-      valueOrThrow(await api.call(getOffer, { params: { jobId }, query: { businessId } })).offer,
-  });
-
   const flow = offerFlow({
     businessId,
     jobId,
@@ -65,6 +58,13 @@ export function useOffer(businessId: string, jobId: string) {
       }),
     isFocused: () => navigation.isFocused(),
     leaveLater: (step) => setLeave(() => step),
+  });
+
+  const offer = useQuery({
+    ...offerReadOptions,
+    queryKey: offerKey(businessId, jobId),
+    enabled: !sendingPress,
+    queryFn: async () => valueOrThrow(await flow.read()).offer,
   });
 
   const accept = useMutation({
