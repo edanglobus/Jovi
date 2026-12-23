@@ -15,7 +15,7 @@ export function AddressSuggestions(props: {
       {props.rows.map((row) => {
         const text = row.kind === "past" ? row.text : suggestionText(row);
         const note = t(
-          row.kind === "past" ? "newJob.address.usedLastJob" : "newJob.address.suggestion",
+          row.kind === "past" ? "newJob.address.lastUsed" : "newJob.address.suggestion",
         );
         return (
           <Pressable

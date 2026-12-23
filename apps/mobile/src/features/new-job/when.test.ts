@@ -91,11 +91,11 @@ describe("draft When", () => {
 });
 
 describe("canOpenPicker", () => {
-  it("Given the business time zone is loading or failed to load, when the owner taps Pick date & time, then the picker does not open", () => {
+  it("Given the business time zone is loading or failed to load, when the owner taps Pick a day, then the picker does not open", () => {
     expect(canOpenPicker(undefined)).toBe(false);
   });
 
-  it("Given the business time zone loaded, when the owner taps Pick date & time, then the picker opens", () => {
+  it("Given the business time zone loaded, when the owner taps Pick a day, then the picker opens", () => {
     expect(canOpenPicker("America/New_York")).toBe(true);
   });
 });

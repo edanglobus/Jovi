@@ -58,8 +58,8 @@ describe("shared warning Dialog", () => {
     expect(own).toEqual([]);
   });
 
-  it("given the mobile feature folders, when their files are read, then SettleConfirm (Money and a tech's balance), NewJobScreen and TabScreen import Dialog from @jovi/ui", () => {
-    const screens = ["SettleConfirm", "NewJobScreen", "TabScreen"].map((name) => {
+  it("given the mobile feature folders, when their files are read, then SettleConfirm (Money and a tech's balance), BusyDialog (New job) and TabScreen import Dialog from @jovi/ui", () => {
+    const screens = ["SettleConfirm", "BusyDialog", "TabScreen"].map((name) => {
       const path = featureFiles.find((file) => file.endsWith(`/${name}.tsx`));
       return {
         name,

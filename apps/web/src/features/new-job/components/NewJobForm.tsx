@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { Banner, type NewJobCustomer } from "../../ui";
 import { type NewJobForm as Form, openingFor, useNewJob } from "../hooks/use-new-job";
+import type { LateJob } from "../outcome";
 import { Address, PhoneAndName } from "./CustomerRows";
 import { JobTypeField } from "./JobTypeField";
 import { MorePart } from "./MorePart";
@@ -39,6 +40,8 @@ type Props = {
   /** Opened for them: their phone, name and address are filled in. */
   customer?: NewJobCustomer | undefined;
   onClose: () => void;
+  /** The page says it: this form went before its send ended (B519). */
+  onLate: (late: LateJob) => void;
 };
 
 /** A new form when the business changes: what was typed for A must never be kept or sent in B. */
@@ -46,13 +49,13 @@ export function NewJobForm(props: Props) {
   return <BusinessForm key={openingFor(props.businesses, props.customer).businessId} {...props} />;
 }
 
-function BusinessForm({ businesses, customer, onClose }: Props) {
+function BusinessForm({ businesses, customer, onClose, onLate }: Props) {
   // Closed first, then taken away: the panel gives the focus back only when it closes.
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (!open) onClose();
   }, [open, onClose]);
-  const form = useNewJob({ businesses, customer, onClose: () => setOpen(false) });
+  const form = useNewJob({ businesses, customer, onClose: () => setOpen(false), onLate });
   const body = useFirstProblem(form);
   return (
     <Drawer

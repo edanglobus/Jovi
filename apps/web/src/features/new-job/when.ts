@@ -42,6 +42,3 @@ export function dayTimeOf(scheduledAt: string | null, timeZone: string | null): 
 /** Both boxes as UTC; null while one is empty. */
 export const scheduledAtOf = ({ day, time }: DayTime, timeZone: string): string | null =>
   scheduledAtFromInput(`${day}T${time}`, timeZone);
-
-/** The business's today. */
-export const todayIn = (now: Date, timeZone: string): string => businessClock(now, timeZone).day;

@@ -1,11 +1,9 @@
 // A job type's custom fields, built from their definitions (product spec F1: a new job type needs
 // no code). Text, number, yes/no or a list of options.
-import type { JobType } from "@jovi/shared";
+import { type FieldDefinition as Field, optionalFields, requiredFields } from "@jovi/shared";
 import { ChoiceChips, DrawerPair, Input, Select } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
-
-type Field = JobType["fields"][number];
 
 function CustomField({
   field,
@@ -60,7 +58,7 @@ function CustomField({
 /** The picked type's required fields, or its optional ones; two in a line. Nothing when it has none. */
 export function CustomFields({ form, required }: { form: NewJobForm; required: boolean }) {
   const { draft, errors, jobType } = form;
-  const fields = (jobType?.fields ?? []).filter((field) => field.required === required);
+  const fields = required ? requiredFields(jobType) : optionalFields(jobType);
   const inputs = fields.map((field) => (
     <CustomField
       key={field.key}

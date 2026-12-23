@@ -16,7 +16,7 @@ export const CHUNK_SIZE = 500;
 const countKey = (key: string) => `${key}.count`;
 const chunkKey = (key: string, index: number) => `${key}.${index}`;
 
-/** The storage shape supabase-js asks for (getItem, setItem, removeItem). */
+/** The storage shape auth-js asks for (getItem, setItem, removeItem). */
 export function createChunkedStorage(store: KeyValueStore) {
   async function count(key: string): Promise<number> {
     const value = Number(await store.getItemAsync(countKey(key)));

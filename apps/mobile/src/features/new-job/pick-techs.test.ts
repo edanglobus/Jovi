@@ -24,7 +24,10 @@ const outletRepair: JobType = {
   priceMaxCents: null,
   fields: [],
 };
-const JOB_TYPE = { jobType: outletRepair };
+const JOB_TYPE = {
+  jobType: outletRepair,
+  can: { canAssign: true, canAccept: true, canList: true },
+};
 
 const tech = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -94,7 +97,7 @@ const draft = {
   jobTypeId: OUTLET,
 };
 const flowOf = (fake: ReturnType<typeof fakeCall>, businessId = BUSINESS) =>
-  createDispatchFlow({ call: fake.call as never, businessId, selfId: OWNER, canAssign: true });
+  createDispatchFlow({ call: fake.call as never, businessId, selfId: OWNER });
 
 describe("Pick techs", () => {
   it("Given Pick techs, when the owner taps Send job, then Create job is sent, then the Pick techs step loads `getFreeTechs` for the new job", async () => {
