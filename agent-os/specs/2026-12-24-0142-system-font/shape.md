@@ -6,14 +6,14 @@ permission. No SF Pro file is served or bundled (Apple's license allows mock-ups
 
 ## What changes
 
-| Where              | Today                               | After                                                                           |
-| ------------------ | ----------------------------------- | ------------------------------------------------------------------------------- |
-| Web, Apple device  | Inter                               | San Francisco. Inter's file is not downloaded                                   |
-| Web, other devices | Inter, preloaded                    | Inter, asked for as soon as the CSS is there                                    |
-| iPhone app         | Inter, four files in the build      | The iOS system font, no font file in the build                                  |
-| Android app        | Inter, four files in the build      | The same                                                                        |
-| Storybook          | Inter                               | As the web: San Francisco on a Mac for class styled parts, Inter on CI          |
-| Invoice PDF, mails | Inter in the PDF, own list in mails | The same                                                                        |
+| Where              | Today                               | After                                                                  |
+| ------------------ | ----------------------------------- | ---------------------------------------------------------------------- |
+| Web, Apple device  | Inter                               | San Francisco. Inter's file is not downloaded                          |
+| Web, other devices | Inter, preloaded                    | Inter, asked for as soon as the CSS is there                           |
+| iPhone app         | Inter, four files in the build      | The iOS system font, no font file in the build                         |
+| Android app        | Inter, four files in the build      | The same                                                               |
+| Storybook          | Inter                               | As the web: San Francisco on a Mac for class styled parts, Inter on CI |
+| Invoice PDF, mails | Inter in the PDF, own list in mails | The same                                                               |
 
 ## The web stack
 
@@ -24,7 +24,7 @@ permission. No SF Pro file is served or bundled (Apple's license allows mock-ups
   with a plain font setup: with `system-ui` first the machine's own font is used and Inter is not
   downloaded; with the stack above Inter is downloaded and used
 - `-apple-system` is Safari, Firefox and every iOS browser; `BlinkMacSystemFont` is Chrome on a Mac. Both
-  names mean nothing elsewhere and are skipped
+  names mean nothing elsewhere and are skipped (seen in Chromium on Linux; no Mac or iPhone in this run)
 - **One source**: `font.sans` in `packages/tokens/src/json/type.tokens.json` becomes a list (DTCG allows it).
   The writer turns it into `--font-sans` in `theme.css` and `tokens.font.sans`. `legacy.typography.fontFamily`
   is that same value, and `--font-family` in the web's `tokens.css` is written from it. `fontStack` and
@@ -36,7 +36,7 @@ permission. No SF Pro file is served or bundled (Apple's license allows mock-ups
 A `<link rel="preload">` downloads on every device, and there is no media query for the system. So the
 preload goes. A browser downloads an `@font-face` file only when text on the page needs it, so `index.html`
 gets one hidden word inside `#root`, in `--font-family`. Other devices ask for Inter as soon as the CSS is
-read, before the app's script runs, as the preload did. Apple devices already have a font for it and ask for
+read, before the app's script runs: a little later than the preload did. Apple devices already have a font for it and ask for
 nothing. React clears `#root` on its first render, so nothing is left. No inline script: the CSP refuses it.
 
 ## The phone
@@ -70,14 +70,14 @@ here need a plain `FONTCONFIG_FILE`, or they say "Inter" for every stack and nev
 
 ## Existing tests that change
 
-| File                                       | What changes                                                                 |
-| ------------------------------------------ | ---------------------------------------------------------------------------- |
-| `packages/tokens/src/build.test.ts`        | `--font-sans` is the stack, not `Inter`; the `--font-` shape allows a list   |
-| `packages/shared/src/tokens.test.ts`       | `typography.fontFamily` is the stack; `textStyles` still say Inter (not iOS) |
-| `apps/web/src/styles/fonts.test.ts`        | No preload; the hidden word; the `fontStack` test goes with the function     |
-| `apps/web/src/styles/css-variables.test.ts`| `--font-family` is the stack                                                 |
-| `apps/mobile/src/features/shell/fonts.test.ts` | No iOS files; Android as before                                          |
-| `scripts/phone-ui-metro.test.mjs`          | `v4Tokens` helper only; new lines for `font-sans`                            |
+| File                                           | What changes                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `packages/tokens/src/build.test.ts`            | `--font-sans` is the stack, not `Inter`; the `--font-` shape allows a list   |
+| `packages/shared/src/tokens.test.ts`           | `typography.fontFamily` is the stack; `textStyles` still say Inter (not iOS) |
+| `apps/web/src/styles/fonts.test.ts`            | No preload; the hidden word; the `fontStack` test goes with the function     |
+| `apps/web/src/styles/css-variables.test.ts`    | `--font-family` is the stack                                                 |
+| `apps/mobile/src/features/shell/fonts.test.ts` | No iOS files; Android as before                                              |
+| `scripts/phone-ui-metro.test.mjs`              | `v4Tokens` helper only; new lines for `font-sans`                            |
 
 ## Touches
 
