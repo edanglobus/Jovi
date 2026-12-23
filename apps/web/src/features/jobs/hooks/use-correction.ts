@@ -1,7 +1,7 @@
 // The open job's correction (B240): the preview (saved money, then the split for the typed
 // amount and the picked percent (B260), asked 250 ms after the last change), the typed amount,
 // the reason (B259) and Save. One Idempotency-Key per amount, percent and reason, so Try again
-// never corrects twice. A save reads every jobs query again. Below the parts cost the API asks
+// never corrects twice. A save reads the jobs and the money it changed again (../read-again.ts). Below the parts cost the API asks
 // first (B267): the popup's Save anyway resends the same key with the flag.
 import { type CorrectionPreview, codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import {
   showsCorrection,
 } from "../correction";
 import { needsPartsConfirm, partsConfirmText } from "../parts-confirm";
+import { readMoneyAgain } from "../read-again";
 
 export type CorrectionPreviewView =
   | { state: "loading" }
@@ -28,7 +29,7 @@ export type CorrectionView =
       /** The form is open in the panel, in place of the job (B374). */
       open: boolean;
       onOpen: () => void;
-      /** Back or Cancel: drops what was typed and sends nothing. */
+      /** Back or Cancel: drops what was typed and sends nothing; off while a save is on its way. */
       onBack: () => void;
       preview: CorrectionPreviewView;
       amount: string;
@@ -53,6 +54,8 @@ export type CorrectionView =
 
 /** `confirmed`: sent with `confirmPartsAboveAmount`, kept for Try again with the same key. */
 type Save = {
+  businessId: string;
+  jobId: string;
   cents: number;
   techPercent: number | null;
   reason: string;
@@ -128,19 +131,21 @@ export function useCorrection(
   const mutation = useMutation({
     mutationFn: (save: Save) =>
       saveCorrection(
-        businessId as string,
-        jobId as string,
+        save.businessId,
+        save.jobId,
         save.cents,
         save.reason,
         save.key,
         save.techPercent,
         save.confirmed,
       ),
-    onSuccess: () => {
-      clear();
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    onSuccess: (_answer, save) => {
+      // Another job may be open by now: its form is not this answer's.
+      if (save.jobId === jobId) clear();
+      readMoneyAgain(queryClient, save.businessId);
     },
     onError: (error, save) => {
+      if (save.jobId !== jobId) return;
       const code = codeOf(error);
       if (needsPartsConfirm(code) && !save.confirmed) {
         setConfirmCents(save.cents);
@@ -152,6 +157,7 @@ export function useCorrection(
   });
 
   if (!shown) return { shown: false };
+  const saving = mutation.isPending && mutation.variables.jobId === jobId;
   let preview: CorrectionPreviewView = { state: "loading" };
   if (query.data) preview = { state: "ready", preview: query.data };
   else if (query.isError) preview = { state: "error", onRetry: () => void query.refetch() };
@@ -161,14 +167,16 @@ export function useCorrection(
     shown: true,
     open,
     onOpen: () => setOpen(true),
-    onBack: clear,
+    onBack: () => {
+      if (!saving) clear();
+    },
     preview,
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,
     reason,
     percent,
     canSave,
-    saving: mutation.isPending,
+    saving,
     failed,
     onAmount: (text) => {
       setAmount(text);
@@ -194,7 +202,14 @@ export function useCorrection(
         last.techPercent !== toSave.techPercent ||
         last.reason !== trimmed
       ) {
-        sent.current = { ...toSave, reason: trimmed, key: crypto.randomUUID(), confirmed: false };
+        sent.current = {
+          ...toSave,
+          businessId: businessId as string,
+          jobId: jobId as string,
+          reason: trimmed,
+          key: crypto.randomUUID(),
+          confirmed: false,
+        };
       }
       mutation.mutate(sent.current as Save);
     },

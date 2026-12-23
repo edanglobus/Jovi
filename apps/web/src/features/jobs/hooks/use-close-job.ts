@@ -1,5 +1,5 @@
 // Close the job in the side panel (B321): what is typed for the open job, its split, and what an
-// answer does to the panel. Then every ["jobs"] query reads again. The send is in use-close-send.ts,
+// answer does to the panel. Then the jobs and the money they changed read again (../read-again.ts). The send is in use-close-send.ts,
 // words and rules in ../close.ts and @jovi/shared `close-job`.
 import type { DoneClose, JobDetail, JobListItem, JobStatus } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +24,7 @@ import {
 } from "../close";
 import { type Change, fieldsOf } from "../close-fields";
 import { jobTitle, techFirstName } from "../jobs";
+import { readMoneyAgain } from "../read-again";
 import type { LateFailure } from "./use-choose-tech";
 import { useClosePreview } from "./use-close-preview";
 import { type CloseSend, useCloseSend } from "./use-close-send";
@@ -171,7 +172,7 @@ export function useCloseJob(
       clear();
       setLandedHere({ done: true });
     }
-    readAgain();
+    readMoneyAgain(client, send.businessId);
   }
 
   function failedHere(send: CloseSend, failure: FailedStep) {
@@ -191,13 +192,13 @@ export function useCloseJob(
       return;
     }
     lost.note(send, failure);
-    if (mayHaveSaved(code)) readAgain();
+    if (mayHaveSaved(code)) readMoneyAgain(client, send.businessId);
     setFailed({ ...closeFailure(code), confirmed });
   }
 
   function failedLate(send: CloseSend, step: FailedStep) {
     lost.note(send, step);
-    readAgain();
+    readMoneyAgain(client, send.businessId);
     if (openPlace.current !== placeOf(send)) {
       late.add({ code: step.code, send: { ...send, failed: step } });
       return;

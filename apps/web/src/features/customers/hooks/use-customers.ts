@@ -23,14 +23,15 @@ import {
   customersState,
   type DrawerCustomer,
   jobsBody,
+  lostAccess,
   searchBody,
 } from "../customers";
 
 /** What the drawer shows for the open customer's jobs. */
 export type CustomerJobsView = {
   pages: JobSearchPage[];
-  /** "more_failed": the shown pages stay, the next page failed. */
-  state: "loading" | "error" | "ready" | "more_failed";
+  /** The shown pages stay in "more_failed" (the next page failed) and "stale" (reading them again did). */
+  state: "loading" | "error" | "ready" | "more_failed" | "stale";
   hasMore: boolean;
   onMore: () => void;
   onRetry: () => void;
@@ -54,17 +55,17 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
     // Addresses and amounts leave memory with the drawer.
     gcTime: 0,
   });
-  const pages = query.data?.pages ?? [];
+  // Gone, or no longer theirs: what was read before must not stay on screen.
+  const refused = query.isError && lostAccess(codeOf(query.error));
+  const pages = refused ? [] : (query.data?.pages ?? []);
+  const state = (): CustomerJobsView["state"] => {
+    if (pages.length === 0) return query.isError ? "error" : "loading";
+    if (query.isFetchingNextPage || !query.isError) return "ready";
+    return query.isFetchNextPageError ? "more_failed" : "stale";
+  };
   return {
     pages,
-    state:
-      pages.length === 0
-        ? query.isError
-          ? "error"
-          : "loading"
-        : query.isFetchNextPageError && !query.isFetchingNextPage
-          ? "more_failed"
-          : "ready",
+    state: state(),
     hasMore: query.hasNextPage,
     onMore: () => {
       if (!query.isFetchingNextPage) void query.fetchNextPage();
@@ -116,7 +117,7 @@ function useOpenCustomer(
     gcTime: 0,
   });
   const code = single.isError ? codeOf(single.error) : null;
-  const refused = !onPage && (code === "not_found" || code === "permission_denied");
+  const refused = !onPage && lostAccess(code);
   const read = onPage ?? (single.data?.id === selectedId ? single.data : undefined);
   // A new job can move them to another page: they stay open while they are asked for on their own.
   const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);

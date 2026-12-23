@@ -64,7 +64,7 @@ function useSuggestText(draft: NewJobDraft, customer: CustomerLookup | null): st
 }
 
 /** Works in the customer's business; without `job.create` there, the opening is a plain one. */
-function openingFor(businesses: BusinessActions, asked: NewJobCustomer | undefined) {
+export function openingFor(businesses: BusinessActions, asked: NewJobCustomer | undefined) {
   const customer = asked && businesses[asked.businessId]?.includes("job.create") ? asked : null;
   const businessId = customer?.businessId ?? firstBusinessWith(businesses, ["job.create"]) ?? "";
   return { businessId, customer };

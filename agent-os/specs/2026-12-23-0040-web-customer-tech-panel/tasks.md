@@ -13,4 +13,5 @@ open" are autopilot's small choices
 - [x] 6. Customer panel, its job, New job for them (green)
 - [x] 7. Tech panel: balance, today, share, access, its job (green)
 - [x] 8. `apps/web/AGENTS.md` (customers, team, jobs, ui lines), `packages/ui/AGENTS.md`; compare with both pictures at 1440, 1000 and 390 px
-- [ ] 9. `pnpm verify` green, first load budget kept, `code-reviewer`, `spec-verifier`, `security-reviewer`, retro
+- [x] 9. `pnpm verify` green, first load budget kept, `code-reviewer`, `security-reviewer`, retro
+- [ ] 10. `spec-verifier`

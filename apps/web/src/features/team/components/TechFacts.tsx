@@ -103,7 +103,11 @@ export function TodaySection({
   return (
     <DrawerSection
       title={t("team.member.today")}
-      aside={t("team.member.todayJobs", { count: today.count })}
+      aside={
+        today.count > today.jobs.length
+          ? t("team.member.todaySome", { shown: today.jobs.length, count: today.count })
+          : t("team.member.todayJobs", { count: today.count })
+      }
     >
       <DrawerPeople>
         {today.jobs.map((job) => (

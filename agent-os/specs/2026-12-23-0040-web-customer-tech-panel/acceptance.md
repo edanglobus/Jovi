@@ -10,6 +10,7 @@ Each line becomes one test with the same words. Sarah Miller is a customer, Dani
 - [x] Given their newest job starts today in the business time zone, then Last job reads "Today"; another day reads "Dec 19"; no job, then Last job is not shown
 - [x] Given a done job and an open one, then each row has type, number, date, tech and status, and only the done one has an amount
 - [x] Given more jobs than one page, when Show more jobs is pressed, then the next page is added; if it fails, the rows stay with Try again
+- [x] Given the jobs were read and a new read fails, then the rows stay with Couldn't refresh and Try again; given it answers 403 or 404, then no job and no amount stays
 - [x] Given the jobs fail to load, then the head, Details and New job stay, and Try again loads them
 - [x] Given a page 1200 px or wider, when another row is pressed, then the panel shows that customer and the list was never dimmed
 
@@ -20,6 +21,7 @@ Each line becomes one test with the same words. Sarah Miller is a customer, Dani
 - [x] Given no `job.create` in this business, then there is no such button
 - [x] Given New job is closed with Escape, then the customer's panel is still open
 - [x] Given a job was made there, then the customer's jobs and the customers list are read again
+- [x] Given New job is open when the business changes from A to B, then nothing typed for A is in the form or in B's draft
 
 ## Tech
 
@@ -31,6 +33,7 @@ Each line becomes one test with the same words. Sarah Miller is a customer, Dani
 - [x] Given Dani has two jobs today, then Today reads "2 jobs", with the done amount on the done one and the quote on the open one
 - [x] Given a business in Chicago and a browser in Tokyo, then Today asks from Chicago's midnight to the next
 - [x] Given no jobs today, then there is no Today
+- [x] Given more jobs today than the 25 listed, then Today reads "25 of 30 jobs"
 - [x] Given today's jobs fail to load, then Today says so with Try again
 
 ## Tech share and access
@@ -42,6 +45,7 @@ Each line becomes one test with the same words. Sarah Miller is a customer, Dani
 - [x] Given a turned off tech, then the share can't be changed and Turn back on shows
 - [x] Given Turn off, when it is pressed, then the confirm opens over the panel, and Escape closes only the confirm
 - [x] Given a turned off tech and `team.erase`, then Erase personal data and its confirm work as before
+- [x] Given a tech is open, when Invite a tech or a past member's Erase data is pressed, then it opens over the panel, and Escape closes only it
 
 ## A job in the same panel
 
@@ -53,10 +57,14 @@ Each line becomes one test with the same words. Sarah Miller is a customer, Dani
 - [x] Given Close the job or Correct the amount is open, when Back is pressed, then the job shows, and Back again shows the person
 - [x] Given an arrived job is closed there, then the panel shows Done with its saved money, not the old row
 - [x] Given a job was changed there, when Back is pressed, then the jobs, spent and balance are read again
+- [x] Given a close or a correction is on its way, when X is pressed, then spent, the customer's jobs and the balance are read again when it lands
+- [x] Given a correction is being saved, then Back and Cancel are off until it lands
+- [x] Given a correction on its way, when another job's form is opened, then its answer leaves that form as typed
+- [x] Given the row is older than the job's details, then the panel shows the status of the details
 - [x] Given a job from a customer, then its Details have no "Open Sarah Miller"; from a tech they do
 - [x] Given that job, when X or Escape is pressed, then the whole panel closes, `customer` leaves the URL, and the focus goes back to the row
 - [x] Given that job, when another row is pressed, then that customer or tech shows, not the job
-- [x] Given an assign that fails after the panel was closed, then the page names the job and why
+- [x] Given an assign or close that fails after the panel was closed, then the page names the job and why
 - [x] Given the Jobs page, then its panel works as before (its tests don't change)
 
 ## Permissions

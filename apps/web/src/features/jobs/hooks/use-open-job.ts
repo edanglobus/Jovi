@@ -1,5 +1,6 @@
 // The open job's row (B321). It stays while its panel is open, also when a view or filter drops it
-// from the list (a closed job leaves In progress): then its detail and saved money keep it current.
+// from the list (a closed job leaves In progress): then, or when the detail has another status, its
+// detail and saved money keep it current.
 import type { JobDetail, JobListItem } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -29,7 +30,9 @@ export function useOpenJob(
   // Set during render; a closed panel drops the row from memory.
   if (row !== held) setHeld(row);
 
-  const job = listed === undefined && detail.state === "ready" ? detail.job : null;
+  const ready = detail.state === "ready" ? detail.job : null;
+  // The row may be older than the detail: then the detail says how the job is now.
+  const job = ready !== null && ready.status !== listed?.status ? ready : null;
   const money = useQuery({
     queryKey: ["jobs", "money", businessId, selectedId],
     queryFn: () => readJobMoney(businessId as string, selectedId as string),

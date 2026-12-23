@@ -17,7 +17,7 @@ export type TechFacts = { balance: BalancePart; today: TodayPart; timeZone: stri
 
 function useBalance(businessId: string, techId: string | null): BalancePart {
   const query = useQuery({
-    queryKey: [...teamKey(businessId), "balances"],
+    queryKey: [...teamKey(businessId), "balances", techId],
     queryFn: () => readBalances(businessId),
     enabled: techId !== null,
     staleTime: 0,

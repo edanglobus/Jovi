@@ -164,7 +164,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   per amount, percent and reason. A 409 `parts_above_amount_not_confirmed` opens "Are you sure?" (B267,
   `parts-confirm.ts`): Save anyway resends the same key with `confirmPartsAboveAmount: true`. An open
   job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
-  `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again.
+  `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again;
+  a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
   Edit job, Resend, Filters and the small dialogs are still `features/ui` ones, inside
   `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
   `JobsPanel` is the page without hooks (not in the door)

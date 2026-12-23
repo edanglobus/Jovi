@@ -12,6 +12,7 @@ import {
   Icon,
   LoadingState,
   OfflineBanner,
+  OverPanel,
   PageHeader,
   phoneText,
   useBusinessDay,
@@ -105,7 +106,11 @@ export function TeamPanel(props: PanelProps) {
         <Body {...props} />
       </div>
       <Panel view={member} />
-      <InviteDialog invite={props.invite} />
+      {props.invite.open ? (
+        <OverPanel>
+          <InviteDialog invite={props.invite} />
+        </OverPanel>
+      ) : null}
     </>
   );
 }

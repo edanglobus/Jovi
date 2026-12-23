@@ -5,13 +5,16 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
+  api,
   B,
   DANI,
   dialog,
   footerButtons,
+  host,
   inDialog,
   lastAsk,
   named,
+  ok,
   section,
   sentTo,
   shown,
@@ -158,6 +161,19 @@ describe("the tech panel", () => {
     expect(open).toContain(`${numbered(1041)} · Rekey · 5:15 PM`);
     expect(open).toContain("$130.00");
     expect(open).toContain("Accepted");
+  });
+
+  it('Given more jobs today than the 25 listed, then Today reads "25 of 30 jobs"', async () => {
+    world.jobs = Array.from({ length: 30 }, (_, i) => sarahJob({ number: 1100 + i }));
+    const { table } = api;
+    api.table = async (body) => {
+      const { value } = (await table(body)) as { value: { items: unknown[] } };
+      return { ok: true, value: { ...value, items: value.items.slice(0, 25) } } as never;
+    };
+    await openDani();
+
+    expect(jobRows("Today")).toHaveLength(25);
+    expect(words(section("Today"))).toContain("25 of 30 jobs");
   });
 
   it("Given a business in Chicago and a browser in Tokyo, then Today asks from Chicago's midnight to the next", async () => {
@@ -316,6 +332,50 @@ describe("tech share and access", () => {
     ]);
     expect(panels()).toEqual([]);
     expect(shown()).not.toContain("Dani Reyes");
+  });
+});
+
+const jordan = {
+  userId: "0193b6a0-7c00-7000-8000-0000000000d0",
+  name: "Jordan Hayes",
+  phone: "+13475550188",
+  leftAt: "2026-12-03T18:00:00.000Z",
+  jobs: 38,
+  erasedAt: null,
+  balanceCents: null,
+};
+
+describe("dialogs of the page with a tech open", () => {
+  // The panel's own layer is 50.
+  const layerOf = (one: Element | null | undefined) =>
+    Number(one?.closest<HTMLElement>('[style*="z-index"]')?.style.zIndex);
+
+  it("Given a tech is open, when Invite a tech is pressed, then the form opens over the panel, and Escape closes only the form", async () => {
+    await openDani();
+    const invite = () =>
+      [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) =>
+        words(one).includes("Phone number"),
+      ) ?? null;
+    await press(named(host, "Invite a tech"));
+    const layer = layerOf(invite());
+    await pressEscape(invite());
+
+    expect(layer).toBeGreaterThan(50);
+    expect(invite()).toBeNull();
+    expect(title()).toBe("Dani Reyes");
+  });
+
+  it("Given a tech is open, when a past member's Erase data is pressed, then the confirm opens over the panel, and Escape closes only the confirm", async () => {
+    await setBusinesses({ [A]: [...EVERY, "team.erase"] });
+    api.answers.listPastMembers = () => ok({ pastMembers: [jordan] });
+    await openDani();
+    await press(named(host, "Erase data"));
+    const layer = layerOf(confirm());
+    await pressEscape(confirm());
+
+    expect(layer).toBeGreaterThan(50);
+    expect(confirm()).toBeNull();
+    expect(title()).toBe("Dani Reyes");
   });
 });
 

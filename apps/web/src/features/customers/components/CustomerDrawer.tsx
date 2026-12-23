@@ -97,6 +97,11 @@ function Jobs({
   if (rows.length === 0) return <DrawerNote>{t("customers.drawer.noJobs")}</DrawerNote>;
   return (
     <>
+      {jobs.state === "stale" ? (
+        <DrawerNote role="alert" action={retry(jobs.onRetry)}>
+          {t("customers.stale")}
+        </DrawerNote>
+      ) : null}
       <DrawerPeople>
         {rows.map((job) => (
           <DrawerOpenRow

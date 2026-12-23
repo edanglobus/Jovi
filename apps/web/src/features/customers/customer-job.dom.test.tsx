@@ -3,7 +3,7 @@
 // Tuesday Dec 22 2026, Chicago.
 import { type JobStatus, jobStatuses } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeButton, field, pick, startClose } from "../../../test/close-job.fake";
+import { closeButton, field, fill, isOff, pick, startClose } from "../../../test/close-job.fake";
 import {
   assignTo,
   failed,
@@ -19,6 +19,7 @@ import {
 } from "../../../test/jobs-page.fake";
 import {
   back,
+  correctIt,
   hold,
   jobRows,
   link,
@@ -154,6 +155,80 @@ describe("a customer's job in the same panel", () => {
     expect(jobRows("Jobs")[0]).toContain("Done");
     expect(sentTo("searchCustomers").length).toBeGreaterThan(before);
     expect(pageRow("Sarah Miller").textContent).toContain("$315.00");
+  });
+
+  it("Given a close or a correction is on its way, when X is pressed, then spent and the customer's jobs are read again when it lands", async () => {
+    const seen = [];
+    for (const [number, routeId, sendIt] of [
+      [1044, "closeJob", closeIt],
+      [1042, "correctJobAmount", correctIt],
+    ] as const) {
+      world.jobs = [sarahJob(), openSarahJob()];
+      await openSarahsJob(number);
+      const answer = hold(routeId);
+      await sendIt();
+      await press(inDialog("Close"));
+      await pressRow("Sarah Miller");
+      const before = pageRow("Sarah Miller").textContent?.includes("$185.00");
+
+      answer();
+      await wait(60);
+
+      seen.push({
+        before,
+        row: /\$[\d.]+$/.exec(pageRow("Sarah Miller").textContent ?? "")?.[0],
+        panel: /Spent with you ?(\$[\d.]+)/.exec(panelText())?.[1],
+      });
+    }
+
+    expect(seen).toEqual([
+      { before: true, row: "$315.00", panel: "$315.00" },
+      { before: true, row: "$200.00", panel: "$200.00" },
+    ]);
+  });
+
+  it("Given a correction is being saved, then Back and Cancel are off until it lands", async () => {
+    await openSarahsJob();
+    const answer = hold("correctJobAmount");
+    await correctIt();
+    const toJob = () => back(`Sarah Miller · ${numbered(1042)}`);
+    const saving = [isOff(toJob()), isOff(inDialog("Cancel"))];
+
+    answer();
+    await wait(60);
+
+    expect(saving).toEqual([true, true]);
+    expect(back("Sarah Miller")).toBeDefined();
+    expect(section("Money")?.textContent).toContain("$200.00");
+  });
+
+  it("Given a correction on its way, when another job's form is opened, then its answer leaves that form as typed", async () => {
+    world.jobs = [sarahJob(), sarahJob({ number: 1043 })];
+    await openSarahsJob(1042);
+    const answer = hold("correctJobAmount");
+    await correctIt();
+    await press(inDialog("Close"));
+    await pressRow("Sarah Miller");
+    await pressJob("Jobs", numbered(1043));
+    await press(inDialog("Correct the amount"));
+    await fill("New amount", "150.00");
+
+    answer();
+    await wait(60);
+
+    expect(title()).toBe("Correct the amount");
+    expect(field("New amount")?.value).toBe("150.00");
+  });
+
+  it("Given the row is older than the job's details, then the panel shows the status of the details", async () => {
+    world.jobs = [openSarahJob()];
+    await openPage("/customers");
+    await pressRow("Sarah Miller");
+    world.jobs = world.jobs.map((row) => ({ ...row, status: "canceled", quotedPriceCents: null }));
+    await pressJob("Jobs", numbered(1044));
+
+    expect(panelText()).toContain(`Canceled · ${numbered(1044)}`);
+    expect(panelText()).not.toContain("Arrived");
   });
 
   it('Given a job from a customer, then its Details have no "Open Sarah Miller"', async () => {

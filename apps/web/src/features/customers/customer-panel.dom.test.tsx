@@ -13,6 +13,7 @@ import {
   inDialog,
   MIKE,
   ok,
+  readAgain,
   section,
   sentTo,
   shown,
@@ -211,6 +212,35 @@ describe("the customer panel", () => {
   });
 });
 
+describe("the customer's jobs read again", () => {
+  it("Given the jobs were read and a new read fails, then the rows stay with Couldn't refresh and Try again", async () => {
+    await openSarah();
+    world.fails.searchJobs = "internal";
+    await readAgain();
+    const kept = { rows: jobRows("Jobs").length, text: words(section("Jobs")) };
+    delete world.fails.searchJobs;
+    await press(inDialog("Try again"));
+
+    expect(kept.rows).toBe(4);
+    expect(kept.text).toContain("Couldn't refresh");
+    expect(jobRows("Jobs")).toHaveLength(4);
+    expect(words(section("Jobs"))).not.toContain("Couldn't refresh");
+  });
+
+  it.each(["not_found", "permission_denied"])(
+    "Given the jobs were read and a new read answers %s, then no job and no amount stays",
+    async (code) => {
+      await openSarah();
+      world.fails.searchJobs = code;
+      await readAgain();
+
+      expect(jobRows("Jobs")).toEqual([]);
+      expect(panelText()).toContain("Jobs couldn't load");
+      expect(panelText()).not.toContain("$680.00");
+    },
+  );
+});
+
 describe("New job for this customer", () => {
   it('Given "New job for Sarah" is pressed, then New job opens with her phone, name and address, and nothing of hers is in the URL', async () => {
     await openSarah();
@@ -277,6 +307,28 @@ describe("New job for this customer", () => {
       customerId: SARAH,
     });
     expect(jobRows("Jobs")[0]).toContain(numbered(1050));
+  });
+
+  it("Given New job is open when the business changes from A to B, then nothing typed for A is in the form or in B's draft", async () => {
+    world.customers = [customer(), paulaOfB()];
+    await openSarah();
+    await press(inDialog("New job for Sarah"));
+    await pick("jobTypeId", "Drain cleaning");
+    const before = input("phone")?.value;
+
+    await setBusinesses({ [A]: without("job.create"), [B]: EVERY });
+    // Any change saves the draft of the shown business.
+    if (newJob()) await pick("jobTypeId", "Drain cleaning");
+
+    const draftOfB = Object.keys(sessionStorage)
+      .filter((key) => key.includes(B))
+      .map((key) => sessionStorage.getItem(key))
+      .join();
+    expect(before).toContain("201-4410");
+    expect(input("phone")?.value ?? "").toBe("");
+    expect(input("address")?.value ?? "").toBe("");
+    expect(draftOfB).not.toContain("201");
+    expect(draftOfB).not.toContain("Oak St");
   });
 });
 

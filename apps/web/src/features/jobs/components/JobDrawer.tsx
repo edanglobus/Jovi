@@ -172,7 +172,7 @@ function OpenJobPanel(props: OpenJob) {
           {...shared}
           subject={`${job.id} correction`}
           title={t("jobs.correct.title")}
-          back={{ label: toJob, onBack: form.onBack }}
+          back={{ label: toJob, onBack: form.onBack, disabled: form.saving }}
           footer={<CorrectionFooter correction={form} />}
         >
           <div style={{ display: "grid", gap: "var(--space-lg)" }}>

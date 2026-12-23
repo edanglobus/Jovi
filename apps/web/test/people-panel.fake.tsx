@@ -19,12 +19,14 @@ import { JobsPage } from "../src/features/jobs";
 import { MoneyPage } from "../src/features/money";
 import { AppShell } from "../src/features/shell";
 import { TeamPage } from "../src/features/team";
+import { fill } from "./close-job.fake";
 import {
   auth,
   dialog,
   press as firstPress,
   setUp as firstSetUp,
   host,
+  inDialog,
   openFresh,
   PANEL,
   section,
@@ -142,6 +144,18 @@ export async function pressJob(part: string, text: string) {
   const button = row.querySelector<HTMLElement>("button");
   if (!button) throw new Error(`The job "${text}" can't be pressed`);
   await press(button);
+}
+/** Corrects the open job to $200 and presses Save. */
+export async function correctIt() {
+  await press(inDialog("Correct the amount"));
+  await fill("New amount", "200.00");
+  // The label holds its hint too.
+  const reason = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
+    words(one).startsWith("Reason"),
+  );
+  await fill(words(reason), "Extra work");
+  await wait(400);
+  await press(inDialog("Save correction"));
 }
 /** The way back above the title, by its words. */
 export const back = (name: string) =>

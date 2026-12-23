@@ -19,7 +19,7 @@ export type JobPanelAsk = {
   businessId: string | null;
   /** The open job; null keeps the hook asking nothing, but a late failure still finds its banner. */
   selectedId: string | null;
-  /** The open job's row in the page's list now, never a copy: it wins over the detail. */
+  /** The open job's row in the page's list now, never a copy: it wins over a detail of the same status. */
   listed: JobListItem | undefined;
   /** The business's; null until known. */
   timeZone: string | null;

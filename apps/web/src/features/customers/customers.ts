@@ -153,7 +153,8 @@ export const doneAmount = (job: JobListItem): string | undefined =>
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type CustomersPageState = PageState | "stale" | "no_access";
 
-const lostAccess = (errorCode: string | null) =>
+/** Gone, or no longer theirs to read. */
+export const lostAccess = (errorCode: string | null | undefined) =>
   errorCode === "not_found" || errorCode === "permission_denied";
 
 /**

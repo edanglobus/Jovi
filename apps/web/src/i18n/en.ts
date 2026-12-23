@@ -1526,6 +1526,7 @@ export const en = {
   "team.member.settleUp": "Settle up",
   "team.member.today": "Today",
   "team.member.todayJobs": { one: "{count} job", other: "{count} jobs" },
+  "team.member.todaySome": "{shown} of {count} jobs",
   "team.member.todayFailed": "Today's jobs couldn't load.",
   "team.member.share": "Tech share",
   "team.member.shareOf": "Of each job, after parts",

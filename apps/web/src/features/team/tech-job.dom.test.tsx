@@ -7,6 +7,7 @@ import { closeButton, pick, startClose } from "../../../test/close-job.fake";
 import {
   A,
   B,
+  DANI,
   failed,
   footerButtons,
   inDialog,
@@ -21,6 +22,7 @@ import {
 } from "../../../test/jobs-page.fake";
 import {
   back,
+  correctIt,
   EVERY,
   hold,
   jobRows,
@@ -140,6 +142,39 @@ describe("a tech's job in the same panel", () => {
     const row = jobRows("Today").find((one) => one.includes(numbered(1044)));
     expect(row).toContain("Done");
     expect(row).toContain("$130.00");
+  });
+
+  it("Given a close or a correction is on its way, when X is pressed, then the balance is read again when it lands", async () => {
+    const seen = [];
+    for (const [number, routeId] of [
+      [1044, "closeJob"],
+      [1042, "correctJobAmount"],
+    ] as const) {
+      world.jobs = [sarahJob(), openSarahJob()];
+      await openDanisJob(number);
+      const answer = hold(routeId);
+      if (routeId === "closeJob") {
+        await fillClose();
+        await press(closeButton());
+      } else {
+        await correctIt();
+      }
+      await press(inDialog("Close"));
+      await pressRow("Dani Reyes");
+      const before = sentTo("listBalances").length;
+      world.balances[A] = [{ techId: DANI, techName: "Dani Reyes", balanceCents: -50_000 }];
+
+      answer();
+      await wait(60);
+
+      seen.push({
+        asked: sentTo("listBalances").length > before,
+        old: words(section("Balance")).includes("$412.45"),
+      });
+    }
+
+    const fresh = { asked: true, old: false };
+    expect(seen).toEqual([fresh, fresh]);
   });
 
   it('Given a job from a tech, then its Details have "Open Sarah Miller"', async () => {
