@@ -2,7 +2,6 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { useBusinesses } from "../../auth";
 import { LateAssigns } from "../../jobs";
 import { EmptyState, ErrorState, LoadingState, PageHeader, useNow } from "../../ui";
 import { countLine } from "../blocks";
@@ -25,6 +24,7 @@ import { Toolbar } from "../components/Toolbar";
 import { useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 import { useCalendarJob } from "../hooks/use-calendar-job";
+import { useSlots } from "../hooks/use-slots";
 import { useTechsNow } from "../hooks/use-techs-now";
 
 /** Keeps the line's height while there is nothing to count, so the page does not jump. */
@@ -36,8 +36,8 @@ export function CalendarPage() {
   const [day, setDay] = useState(() => browserDay(new Date()));
   const [view, setView] = useState<CalendarView>("day");
   const now = useNow();
-  const businesses = useBusinesses();
   const { businessId, calendar: read, state, retry } = useCalendar(view, day);
+  const { canCreate, slots } = useSlots(businessId);
   // After a 403 or 404 nothing held may show, the open job's panel either.
   const calendar: Calendar | undefined = state === "error" ? undefined : read;
   const shown = shownDay(view, calendar, day);
@@ -95,14 +95,14 @@ export function CalendarPage() {
         <CalendarEmpty
           view={view}
           isNow={isNow}
-          canCreate={businessId !== null && (businesses[businessId] ?? []).includes("job.create")}
+          canCreate={canCreate}
           onToday={() => setDay(today)}
         />
       );
     }
     return (
       <CalendarGrid
-        {...{ view, calendar, now, today, techsNow }}
+        {...{ view, calendar, now, today, techsNow, slots }}
         preview={assign.preview}
         actions={{ onOpen, opener }}
         onOpenDay={(open) => {

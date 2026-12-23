@@ -5,7 +5,7 @@ import type { BusinessActions } from "@jovi/shared";
 import { Drawer, DrawerFields } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { Banner, type NewJobCustomer } from "../../ui";
+import { Banner, type NewJobCustomer, type NewJobSlot } from "../../ui";
 import { type NewJobForm as Form, openingFor, useNewJob } from "../hooks/use-new-job";
 import type { LateJob } from "../outcome";
 import { Address, PhoneAndName } from "./CustomerRows";
@@ -39,6 +39,8 @@ type Props = {
   businesses: BusinessActions;
   /** Opened for them: their phone, name and address are filled in. */
   customer?: NewJobCustomer | undefined;
+  /** Opened from an empty slot of the calendar: its time and tech are filled in. */
+  slot?: NewJobSlot | undefined;
   onClose: () => void;
   /** The page says it: this form went before its send ended (B519). */
   onLate: (late: LateJob) => void;
@@ -46,16 +48,17 @@ type Props = {
 
 /** A new form when the business changes: what was typed for A must never be kept or sent in B. */
 export function NewJobForm(props: Props) {
-  return <BusinessForm key={openingFor(props.businesses, props.customer).businessId} {...props} />;
+  const { businessId } = openingFor(props.businesses, props);
+  return <BusinessForm key={businessId} {...props} />;
 }
 
-function BusinessForm({ businesses, customer, onClose, onLate }: Props) {
+function BusinessForm({ businesses, customer, slot, onClose, onLate }: Props) {
   // Closed first, then taken away: the panel gives the focus back only when it closes.
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (!open) onClose();
   }, [open, onClose]);
-  const form = useNewJob({ businesses, customer, onClose: () => setOpen(false), onLate });
+  const form = useNewJob({ businesses, customer, slot, onClose: () => setOpen(false), onLate });
   const body = useFirstProblem(form);
   return (
     <Drawer

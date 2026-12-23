@@ -109,7 +109,12 @@ export { priceRangeText } from "./money-text";
 export { myBusinessesQuery } from "./my-businesses";
 export { myLoginQuery } from "./my-login";
 // New owner home (B286): a page opens the shell's New job drawer.
-export { type NewJobCustomer, NewJobOpener, useOpenNewJob } from "./new-job-opener";
+export {
+  type NewJobCustomer,
+  NewJobOpener,
+  type NewJobSlot,
+  useOpenNewJob,
+} from "./new-job-opener";
 // The job panel (B374): what still opens over it.
 export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";

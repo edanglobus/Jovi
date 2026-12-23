@@ -26,12 +26,20 @@ import {
   type CalendarView,
   type DayColumn,
   dayColumns,
+  gridHours,
   lanes,
   placeBlock,
   shortTime,
   weekDays,
   weekStart,
 } from "./calendar";
+import {
+  freeHalfHours,
+  type HalfHour,
+  halfHoursAhead,
+  SLOT_MINUTES,
+  type SlotActions,
+} from "./slot";
 
 const MINUTE_MS = 60_000;
 /** The id of the column and row of jobs with no tech. */
@@ -181,22 +189,50 @@ function headLine(column: DayColumn, techsNow: TodayTech[] | undefined, seen: Se
 
 const idOf = ({ techId }: DayColumn) => techId ?? NO_TECH;
 
+/** The column's free half hours: a press starts New job then, with the column's tech. */
+const slotsOf = (
+  { techId }: DayColumn,
+  blocks: CalendarBlock[],
+  ahead: HalfHour[],
+  slots: SlotActions,
+) =>
+  slots
+    ? freeHalfHours(ahead, blocks).map(({ startMinute, scheduledAt }) => ({
+        startMinute,
+        minutes: SLOT_MINUTES,
+        onPick: () =>
+          slots.onPick({
+            businessId: slots.businessId,
+            scheduledAt,
+            techId: slots.canAssign ? techId : null,
+          }),
+      }))
+    : [];
+
 /** Day: Needs a tech, then a column per tech. `techsNow` only for the business's today. */
-export const dayView = (
+export function dayView(
   seen: Seen & { techsNow: TodayTech[] | undefined; preview: PreviewBlock | null },
   actions: JobActions,
-): CalendarDayColumn[] =>
-  dayColumns(seen.calendar).map((column) => ({
-    id: idOf(column),
-    name: column.name,
-    line: headLine(column, seen.techsNow, seen),
-    isPerson: column.techId !== null,
-    blocks: blocksOf(column.jobs, seen, actions),
-    preview:
-      seen.preview && seen.preview.techId === column.techId
-        ? { ...seen.preview, line: seen.preview.detail }
-        : undefined,
-  }));
+  slots: SlotActions,
+): CalendarDayColumn[] {
+  const { calendar, now, preview, techsNow } = seen;
+  const ahead = slots ? halfHoursAhead(calendar, gridHours(calendar), now) : [];
+  return dayColumns(calendar).map((column) => {
+    const blocks = blocksOf(column.jobs, seen, actions);
+    return {
+      id: idOf(column),
+      name: column.name,
+      line: headLine(column, techsNow, seen),
+      isPerson: column.techId !== null,
+      blocks,
+      slots: slotsOf(column, blocks, ahead, slots),
+      preview:
+        preview && preview.techId === column.techId
+          ? { ...preview, line: preview.detail }
+          : undefined,
+    };
+  });
+}
 
 function cardOf(job: CalendarJob, { calendar, now }: Seen, actions: JobActions): CalendarCard {
   const look = dayLook(job);

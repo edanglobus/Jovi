@@ -12,6 +12,7 @@ import {
   weekHeads,
   weekTitle,
 } from "../calendar";
+import type { SlotActions } from "../slot";
 
 /** One status of each word, as a job moves. */
 const LEGEND: JobStatus[] = ["new", "accepted", "on_the_way", "arrived", "done", "canceled"];
@@ -25,12 +26,14 @@ export type CalendarGridProps = {
   techsNow: TodayTech[] | undefined;
   preview: PreviewBlock | null;
   actions: JobActions;
+  /** The Day's empty half hours. */
+  slots: SlotActions;
   onOpenDay: (day: string) => void;
 };
 
 /** The held day by tech, or the week with what each dot means under it. */
 export function CalendarGrid(props: CalendarGridProps) {
-  const { view, calendar, now, today, actions } = props;
+  const { view, calendar, now, today, actions, slots } = props;
   const { from, timeZone } = calendar;
   if (view === "day") {
     const hours = gridHours(calendar);
@@ -43,7 +46,7 @@ export function CalendarGrid(props: CalendarGridProps) {
           hourLabel(hours.from + i),
         )}
         now={minute === null ? undefined : { minute, label: timeLabel(minute) }}
-        columns={dayView(props, actions)}
+        columns={dayView(props, actions, slots)}
       />
     );
   }

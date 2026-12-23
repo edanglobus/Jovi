@@ -13,7 +13,12 @@ export {
   calendarBlockMinutes,
   isShortCalendarBlock,
 } from "./CalendarBlock";
-export { CalendarDay, type CalendarDayColumn, type CalendarDayProps } from "./CalendarDay";
+export {
+  CalendarDay,
+  type CalendarDayColumn,
+  type CalendarDayProps,
+  type CalendarSlot,
+} from "./CalendarDay";
 export {
   type CalendarCard,
   CalendarWeek,

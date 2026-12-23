@@ -282,10 +282,11 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   - `PeriodPicker` `label`, `value`, `items`, `back`, `forward`: a `Menu` between two arrows
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
     techs' pay striped, parts gray. Only charts use them; a meaning is never by color alone
-- Calendar (B504): `CalendarDay` `label`, `fromHour`, `hours`, `now?`, `columns` `{id, name, line, isPerson, blocks, preview?}[]`;
+- Calendar (B504): `CalendarDay` `label`, `fromHour`, `hours`, `now?`, `columns` `{id, name, line, isPerson, blocks, slots?, preview?}[]`;
   a block is `{id, startMinute, minutes, title, line, status, look, late?, note?, button?, move?, onOpen, lane}`. Each line of a
   block has a fixed height (`PART` in `CalendarBlock.tsx`): change it with the classes. `calendarBlockMinutes(block)` is how long it looks,
   for the lanes; up to 60 minutes (`isShortCalendarBlock`) the status is beside the title. `CalendarWeek` `label`, `days`, `rows`: a table of cards.
+  `slots` `{startMinute, minutes, onPick}` (B536) are free spans under the blocks, for the mouse only: the page needs a button for the same
   The title is the block's button and covers it; other buttons sit over it
   - `DateStepper` `title`, `back`, `forward` (`PeriodStep`); `DotLegend` `items` `{words, tone, hollow?}[]`
 - `NavSheet` (B415): `label`, `trigger`, `children` (an open `Sidebar`), `open?`, `defaultOpen?`, `onOpenChange?`:
