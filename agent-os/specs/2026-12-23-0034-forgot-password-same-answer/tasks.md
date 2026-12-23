@@ -5,6 +5,6 @@ Spec approved by: Edan OK'd "neutral answers everywhere" (B132 choice 3, issue #
 Derived from it by autopilot on 2026-12-23. The 2 s is a technical default he has not seen
 
 - [x] 1. Spec, contract, notes in the B132 spec
-- [ ] 2. Red: the lines of `acceptance.md`; replace the two old reset padding tests
-- [ ] 3. Green: `requestPasswordReset` and its send in `email-codes.ts`, the wait passed in
+- [x] 2. Red: the lines of `acceptance.md`; replace the two old reset padding tests
+- [x] 3. Green: `requestPasswordReset` and its send in `email-codes.ts`, the wait passed in
 - [ ] 4. `pnpm verify` green, reviews (security too), retro, PR ready
