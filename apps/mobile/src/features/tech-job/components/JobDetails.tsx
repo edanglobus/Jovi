@@ -1,20 +1,18 @@
-// The "Know before you go" card (B369): time, note, custom fields and price. Rows come from
+// The "Know before you go" card (B369): note, custom fields and price. Rows come from
 // ../job-details.ts; with none there is no card.
-import { DEFAULT_LOCALE, type JobWork } from "@jovi/shared";
-import { GroupCard, ListRow } from "@jovi/ui";
+import type { JobWork } from "@jovi/shared";
+import { GroupCard, InfoRow } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { jobDetailRows } from "../job-details";
-
-// The phone's zone, as OfferScreen: "Today" is the tech's today.
-const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+import { phoneZone } from "../when";
 
 export function JobDetails({ work }: { work: JobWork }) {
-  const rows = jobDetailRows(work, zone, new Date());
+  const rows = jobDetailRows(work, phoneZone, new Date());
   if (rows.length === 0) return null;
   return (
     <GroupCard title={t("techJob.know")}>
-      {rows.map((row) => (
-        <ListRow key={row.key} title={row.label} line={row.value} />
+      {rows.map(({ key, ...row }) => (
+        <InfoRow key={key} {...row} />
       ))}
     </GroupCard>
   );

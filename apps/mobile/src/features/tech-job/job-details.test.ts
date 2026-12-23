@@ -47,7 +47,6 @@ const fullWork = workWith(
   carFields,
 );
 const fullRows = [
-  { label: "Time", value: "Today 10:30 AM" },
   { label: "Note from the office", value: "Gate code 4411" },
   { label: "Car make", value: "Honda" },
   { label: "Car year", value: "2008" },
@@ -61,7 +60,7 @@ const valuesOf = (work: JobWork, at = zone, when = now) =>
   rowsOf(work, at, when).map((row) => row.value);
 
 describe("the rows", () => {
-  it("Given a job with a time, notes, custom fields and a quoted price, when its page shows, then there is one row each, in that order, with its label and value", () => {
+  it("Given a job with a time, notes, custom fields and a quoted price, when its page shows, then there is one row each but the time, in that order, with its label and value", () => {
     const rows = rowsOf(fullWork);
 
     expect(rows).toEqual(fullRows);
@@ -77,29 +76,6 @@ describe("the rows", () => {
     const rows = rowsOf(workWith({ notes: "Ring twice" }));
 
     expect(rows).toEqual([{ label: "Note from the office", value: "Ring twice" }]);
-  });
-
-  it('Given a job later today, when its page shows, then the time reads "Today 10:30 AM"', () => {
-    const values = valuesOf(workWith({ scheduledAt: "2026-12-23T15:30:00.000Z" }));
-
-    expect(values).toEqual(["Today 10:30 AM"]);
-  });
-
-  it("Given a job on another day, when its page shows, then the time has its date", () => {
-    const values = valuesOf(workWith({ scheduledAt: "2026-12-24T15:30:00.000Z" }));
-
-    expect(values).toEqual(["Dec 24, 2026, 10:30 AM"]);
-  });
-
-  it("Given a time that is today in one zone and tomorrow in another, when its page shows, then the day follows the given zone", () => {
-    const lateNow = new Date("2026-12-24T03:00:00.000Z");
-    const work = workWith({ scheduledAt: "2026-12-24T06:30:00.000Z" });
-
-    const losAngeles = valuesOf(work, { ...zone, timeZone: "America/Los_Angeles" }, lateNow);
-    const newYork = valuesOf(work, zone, lateNow);
-
-    expect(losAngeles).toEqual(["Today 10:30 PM"]);
-    expect(newYork).toEqual(["Dec 24, 2026, 1:30 AM"]);
   });
 
   it('Given custom fields with text, a yes, a no and a number, when its page shows, then they read as saved, "Yes", "No" and plain digits (2008, never 2,008), in the API\'s order', () => {

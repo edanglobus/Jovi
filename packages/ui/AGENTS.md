@@ -70,6 +70,16 @@ A form (B379, `phone-new-job.png`): `ChoiceChips` `label`, `choices`, `picked`, 
 `{label, onMore}` (a last chip that brings the rest); `MoreRow` `open`, `onOpenChange`, `label`, `title`, `hideLabel`,
 `children` (the web's `DrawerMore`: a part under a link).
 
+A page about one thing (B378, `phone-tech-job.png`):
+
+| Name         | Props                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls), `footer?` (fixed; none, no bar), `insets`                             |
+| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `actions?` `{label, icon, onPress}[]` |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                              |
+
+`useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.
+
 Invites (B480, `design/v4/invite-tech/phone-*.png`): `NoteBox` (`title`, `children`: words to look at before a press) and
 `ShareChoices` (`label?`, `follow`, `custom`, `onPick`, `onStep`: two radio cards, − and + beside the radio, never in it:
 VoiceOver reads a radio as one thing).
