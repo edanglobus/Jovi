@@ -83,6 +83,8 @@ free 50 GiB per project covers them. Source: https://cloud.google.com/products/o
 - **Bootstrap, not the stack**: no new CI right, no address in this public repo, and broken CI can't turn
   the alert off
 - **Google sends the alert, not our API**: ours would go through the same email that broke
+- **An off switch**, `email_alert_on` (default `true`): off is one line in `terraform.tfvars` and an apply,
+  with no code change
 
 Not picked:
 

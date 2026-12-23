@@ -5,8 +5,8 @@ Plan and costs: `agent-os/product/reference/infrastructure.md`. Why: `agent-os/d
 
 ```
 infra/terraform/
-  bootstrap/   one-time, run by a person: projects, APIs, budgets, state buckets, GitHub OIDC, CI identities,
-               the shared API image registry
+  bootstrap/   one-time, run by a person: projects, APIs, budgets, the "emails stopped" alert, state buckets, GitHub OIDC,
+               CI identities, the shared API image registry
   stack/       everything one environment needs (same code for dev, staging, prod)
   modules/     api-service (Cloud Run + deployer), secrets, backup, supabase-project
   envs/        <env>.tfvars (non-secret values), <env>.gcs.tfbackend and bootstrap.gcs.tfbackend (where state lives)
@@ -78,7 +78,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```bash
    gcloud auth application-default login
    cd infra/terraform/bootstrap
-   cp terraform.tfvars.example terraform.tfvars   # fill billing account and 3 project ids
+   cp terraform.tfvars.example terraform.tfvars   # fill billing account, alert email and 3 project ids
    # First run only: no bucket yet, so keep state local with a temporary override file.
    printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
    terraform init
@@ -205,6 +205,37 @@ Cloudflare Email Routing. New key: add it as a new version, deploy, ask for a si
 works, and only then disable the old version: an instance reads the newest version when it starts.
 
 Google calls these mappings preview and not ready for production, so choose prod's way before launch.
+
+## Alert: emails stopped (B509)
+
+Google emails `alert_email` within minutes when the API can't send login codes, invites or customer
+emails, or reached a daily email limit; at most once an hour per environment. One bad address or a retry
+does not count. Code: `bootstrap/alerts.tf`. **Nobody hears anything until a person applies it**: CI may not
+manage alerts.
+
+Turn it on, once, from `infra/terraform/bootstrap` with your own login (new computer: first the two "On
+another computer" commands above):
+
+1. In `terraform.tfvars` add `alert_email = "<your address>"`, then keep the copy in the bucket up to date:
+   `gcloud storage cp terraform.tfvars gs://<prod project>-bootstrap-state/bootstrap/`
+2. `terraform plan -out alerts.tfplan`. It must say 6 to add (an email channel and an alert for each
+   environment), 0 to change, 0 to destroy. Anything else: stop and ask
+3. `terraform apply alerts.tfplan`
+4. Test it: write one made-up line to dev's log. The email comes within minutes. No email: look in spam,
+   then at Monitoring > Alerting in the dev project
+
+   ```bash
+   gcloud logging write alert-test '{"message":"email_code_send_failed","test":"yes"}' --payload-type=json --severity=ERROR --monitored-resource-type=cloud_run_revision --monitored-resource-labels=service_name=jovi-api --project=<dev project>
+   ```
+
+   PowerShell drops the inner quotes, so there run it through `cmd`:
+
+   ```powershell
+   cmd /c 'gcloud logging write alert-test "{\"message\":\"email_code_send_failed\",\"test\":\"yes\"}" --payload-type=json --severity=ERROR --monitored-resource-type=cloud_run_revision --monitored-resource-labels=service_name=jovi-api --project=<dev project>'
+   ```
+
+Turn it off: `email_alert_on = false` in `terraform.tfvars`, copy it to the bucket, plan and apply (3 to
+change). For a few hours only: Monitoring > Alerting > Snooze. Another address: change `alert_email`, same steps.
 
 ## Database migrations (`db-migrate.yml`)
 
