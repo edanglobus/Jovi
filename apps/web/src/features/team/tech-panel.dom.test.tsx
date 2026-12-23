@@ -67,7 +67,9 @@ const setDani = (parts: Parameters<typeof member>[0]) => {
   world.members[A] = [member(parts)];
 };
 const setBalance = (balanceCents: number) => {
-  world.balances[A] = [{ techId: DANI, techName: "Dani Reyes", balanceCents }];
+  world.balances[A] = [
+    { techId: DANI, techName: "Dani Reyes", balanceCents, jobs: 1, settledAt: null },
+  ];
 };
 const balance = () => words(section("Balance"));
 const settleUp = () => link("Settle up");
@@ -104,7 +106,10 @@ describe("the tech panel", () => {
 
   it('Given a zero balance, or a tech `listBalances` leaves out, then it reads $0.00 and "Nothing to settle" with no Settle up', async () => {
     const seen = [];
-    for (const balances of [[{ techId: DANI, techName: "Dani Reyes", balanceCents: 0 }], []]) {
+    for (const balances of [
+      [{ techId: DANI, techName: "Dani Reyes", balanceCents: 0, jobs: 0, settledAt: null }],
+      [],
+    ]) {
       world.balances[A] = balances;
       await openDani();
       seen.push({

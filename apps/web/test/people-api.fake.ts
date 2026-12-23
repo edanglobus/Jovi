@@ -5,6 +5,7 @@
 import {
   type CustomerListItem,
   type JobsTableRow,
+  type ListedBalance,
   type RouteContract,
   type TeamMember,
   uuidv7,
@@ -49,7 +50,7 @@ export const world = {
   customers: [] as Person[],
   jobs: [] as JobsTableRow[],
   members: {} as Record<string, TeamMember[]>,
-  balances: {} as Record<string, { techId: string; techName: string; balanceCents: number }[]>,
+  balances: {} as Record<string, ListedBalance[]>,
   /** Routes that fail now, with their code. */
   fails: {} as Record<string, string>,
 };
@@ -370,7 +371,11 @@ export function fillWorld() {
   ];
   world.jobs = designJobs();
   world.members = { [A]: [avi(), member(), mike()], [B]: [avi()] };
-  world.balances = { [A]: [{ techId: DANI, techName: "Dani Reyes", balanceCents: -41_245 }] };
+  world.balances = {
+    [A]: [
+      { techId: DANI, techName: "Dani Reyes", balanceCents: -41_245, jobs: 4, settledAt: null },
+    ],
+  };
   auth.businesses = { [A]: EVERY };
   auth.userId = ME;
   fillInvites();

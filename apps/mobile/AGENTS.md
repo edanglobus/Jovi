@@ -31,6 +31,8 @@ Before writing code that touches an Expo, EAS or React Native API:
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
   businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+- Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
+  `{id, title, line, icon, href}` or null, like `historyLookBack`
 
 ## Commands
 

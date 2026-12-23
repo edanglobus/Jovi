@@ -1,17 +1,22 @@
-// The owner's Balances on the Money tab (F5, B89): one total, a row per tech, who sees it and who
-// may close a week. The API computes every number; this only picks, sorts and words them.
-// Spec: agent-os/specs/2026-12-15-0630-owner-balances
+// The Money tab (F5): its parts in order, the owner's total and a row per tech with Settle up, who
+// sees it and who may settle (B89, B381). The API computes every number; this only picks, sorts
+// and words them. Spec: agent-os/specs/2026-12-15-0630-owner-balances, 2026-12-23-1433-phone-money-v4
 import {
   type Balance,
   type BusinessActions,
   balanceTotals,
+  businessClock,
   type Cents,
   compareBalances,
+  DEFAULT_LOCALE,
+  formatDay,
   formatMoney,
+  type ListedBalance,
   listBalances,
+  weekdayName,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { balanceState } from "./balance";
+import { balanceBusinesses, balanceState } from "./balance";
 
 export const balancesKey = (businessId: string) => ["balances", businessId] as const;
 
@@ -38,26 +43,61 @@ export function balancesTotal(balances: readonly Balance[]): {
   return { owedToYou: money(totals.owedToYou.cents), youOwe };
 }
 
+/** What the rows need besides the balances. Without it: no Settle up, days in UTC. */
+export type BalancesLook = {
+  /** The person's actions in this business. */
+  actions: readonly string[];
+  /** The business time zone; undefined until it is read. */
+  timeZone: string | undefined;
+};
+
 export type BalanceRow = {
   techId: string;
   name: string;
   amount: string;
-  label: string;
-  cents: number;
+  /** "Dani owes $310.00", "You owe Carlos $63.00" or "All settled with Sara". */
+  title: string;
+  /** "6 jobs since Fri, Dec 18"; null when there is nothing to say. */
+  line: string | null;
+  /** The Settle up button, for someone who settles and a balance not 0. */
+  settle: { label: string; spoken: string } | null;
 };
 
-/** One row per tech with a balance not 0: largest amount first, then name. */
-export function balanceRows(balances: readonly Balance[]): BalanceRow[] {
-  return balances
-    .filter((row) => row.balanceCents !== 0)
-    .sort(compareBalances)
-    .map((row) => ({
+function rowTitle(cents: number, name: string, amount: string): string {
+  if (cents < 0) return t("money.owner.techOwesAmount", { name, amount });
+  if (cents > 0) return t("money.owner.youOweOne", { name, amount });
+  return t("money.owner.techSettled", { name });
+}
+
+function rowLine({ jobs, settledAt }: ListedBalance, timeZone: string): string | null {
+  const day =
+    settledAt === null
+      ? null
+      : formatDay(businessClock(new Date(settledAt), timeZone).day, DEFAULT_LOCALE);
+  if (jobs > 0) {
+    return day === null
+      ? t("money.owner.jobs", { count: jobs })
+      : t("money.owner.jobsSince", { count: jobs, day });
+  }
+  return day === null ? null : t("money.owner.lastSettled", { day });
+}
+
+/** One row per tech: largest amount first, then name; techs at 0 come last. */
+export function balanceRows(balances: readonly ListedBalance[], look?: BalancesLook): BalanceRow[] {
+  return [...balances].sort(compareBalances).map((row) => {
+    const name = personName(row.techName);
+    const amount = money(Math.abs(row.balanceCents));
+    return {
       techId: row.techId,
-      name: personName(row.techName),
-      amount: money(Math.abs(row.balanceCents)),
-      label: t(row.balanceCents < 0 ? "money.owner.owesYou" : "money.owner.youOweThem"),
-      cents: row.balanceCents,
-    }));
+      name,
+      amount,
+      title: rowTitle(row.balanceCents, name, amount),
+      line: rowLine(row, look?.timeZone ?? "UTC"),
+      settle: canCloseWeek(look?.actions ?? [], row.balanceCents)
+        ? { label: t("money.owner.settleUp"), spoken: t("money.owner.settleUpWith", { name }) }
+        : null,
+    };
+  });
 }
 
 export type BalancesView = {
@@ -69,9 +109,10 @@ export type BalancesView = {
 
 /** Which state the Balances block shows. A failed reload keeps the last list. */
 export function balancesView(query: {
-  balances: readonly Balance[] | undefined;
+  balances: readonly ListedBalance[] | undefined;
   isPending: boolean;
   errorCode: string | null;
+  look?: BalancesLook;
 }): BalancesView {
   const { balances } = query;
   if (balances === undefined) {
@@ -80,7 +121,7 @@ export function balancesView(query: {
     const shown = state === "ready" ? "failed" : state;
     return { state: shown, rows: [], message: t(`money.owner.${shown}`) };
   }
-  const rows = balanceRows(balances);
+  const rows = balanceRows(balances, query.look);
   if (rows.length === 0) return { state: "empty", rows, message: t("money.owner.empty") };
   return { state: "ready", rows, message: null };
 }
@@ -107,6 +148,47 @@ export const ownerBalanceBusinesses = (businesses: BusinessActions): string[] =>
     .map(([id]) => id)
     .sort();
 
+/** A part of the Money page. `number` names the business when there is more than one of its kind. */
+export type MoneyPart =
+  /** The total card and the Settle up rows. */
+  | { kind: "owner"; businessId: string; number: number | null }
+  | { kind: "look_back" }
+  /** The person's own balance card. */
+  | { kind: "own"; businessId: string; number: number | null }
+  /** No balance to show in any business. */
+  | { kind: "none" };
+
+const numbered = <K extends "owner" | "own">(kind: K, ids: string[]) =>
+  ids.map((businessId, index) => ({
+    kind,
+    businessId,
+    number: ids.length > 1 ? index + 1 : null,
+  }));
+
+/** The page, top to bottom. A tech's own lines can be long, so Look back comes before them. */
+export function moneyParts(businesses: BusinessActions): MoneyPart[] {
+  const owner = numbered("owner", ownerBalanceBusinesses(businesses));
+  const own = numbered("own", balanceBusinesses(businesses));
+  const hasNone = owner.length + own.length === 0;
+  return [...owner, { kind: "look_back" }, ...own, ...(hasNone ? [{ kind: "none" } as const] : [])];
+}
+
+/** Whose settle-up day shows under the title: the one owner business, if they may read its day. */
+export function settleDayBusiness(businesses: BusinessActions): string | null {
+  const [only, ...others] = ownerBalanceBusinesses(businesses);
+  if (only === undefined || others.length > 0) return null;
+  return businesses[only]?.includes("business.manage") ? only : null;
+}
+
+/** "Settle-up day is Friday"; null while the day is not read or there is none to show. */
+export const settleDayLine = (
+  businesses: BusinessActions,
+  weekday: number | undefined,
+): string | null =>
+  weekday === undefined || settleDayBusiness(businesses) === null
+    ? null
+    : t("money.owner.settleUpDay", { day: weekdayName(weekday, DEFAULT_LOCALE) });
+
 /** The tech screen's line over the amount: who owes whom, or all settled. */
 export const techBalanceLabel = (cents: number, name: string): string =>
   cents < 0
@@ -115,7 +197,7 @@ export const techBalanceLabel = (cents: number, name: string): string =>
       ? t("money.owner.youOweTech", { name })
       : t("money.owner.techSettled", { name });
 
-/** Close week shows for someone who settles, and only when there is money to settle. */
+/** Settle up and Close week show for someone who settles, and only when there is money to settle. */
 export const canCloseWeek = (actions: readonly string[], cents: number): boolean =>
   actions.includes("settlement.manage") && cents !== 0;
 

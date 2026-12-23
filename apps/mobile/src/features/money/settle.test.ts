@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-0630-owner-balances (B89: Confirm settlement dialog and Close week)
 import { type ApiResult, closeSettlement, type Settlement, settleSide } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { settleDialog, settleFlow } from "./settle";
+import { settleDesk, settleDialog, settleFlow } from "./settle";
 
 const dani = "0193b6a0-7c00-7000-8000-0000000000a1";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
@@ -258,5 +258,240 @@ describe("settleFlow sends the amount seen", () => {
       ["key-1", -41650],
       ["key-2", -47000],
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381, Settling). Assumed: settle.ts exports
+//   settleDesk({ businessId, call, newKey, reload(techId), haptic, onChange }), what the page holds:
+//     state(): { dialog: { techId, words, sending, failed: string | null } | null, note: string | null }
+//       (note: the line over the rows)
+//     open({ techId, techName, balanceCents }), cancel(), confirm(): Promise<void>
+//   use-settle.ts keeps one desk per business and shows its state; `onChange` tells React.
+describe("settling from the Money page", () => {
+  const mike = "0193b6a0-7c00-7000-8000-0000000000a2";
+  const carlos = "0193b6a0-7c00-7000-8000-0000000000a3";
+  const daniOwes = { techId: dani, techName: "Dani", balanceCents: -31000 };
+  const mikeOwes = { techId: mike, techName: "Mike", balanceCents: -10650 };
+  type Sent = {
+    body: { businessId: string; techId: string; seenBalanceCents: number };
+    idempotencyKey: string;
+    answer: (value: Answer) => void;
+  };
+
+  /** A desk whose calls wait until the test answers them. */
+  function desk() {
+    const sent: Sent[] = [];
+    const reloaded: string[] = [];
+    const haptics: string[] = [];
+    let keys = 0;
+    const page = settleDesk({
+      businessId: shopA,
+      call: (_route, input) =>
+        new Promise<Answer>((answer) => {
+          sent.push({ ...input, answer });
+        }),
+      newKey: () => {
+        keys += 1;
+        return `key-${keys}`;
+      },
+      reload: async (techId) => {
+        reloaded.push(techId);
+      },
+      haptic: (kind) => {
+        haptics.push(kind);
+      },
+      onChange: () => undefined,
+    });
+    /** Confirms the open dialog and answers its call. */
+    const confirmWith = async (answer: Answer) => {
+      const done = page.confirm();
+      sent.at(-1)?.answer(answer);
+      await done;
+    };
+    return { page, sent, reloaded, haptics, confirmWith };
+  }
+
+  it('Given Dani\'s Settle up, then the dialog asks "Mark $310.00 as received?" and nothing is sent; given Carlos\'s, "Mark $63.00 as paid?"', () => {
+    const { page, sent } = desk();
+
+    page.open(daniOwes);
+    const danis = page.state().dialog?.words.title;
+    page.cancel();
+    page.open({ techId: carlos, techName: "Carlos", balanceCents: 6300 });
+    const carlosTitle = page.state().dialog?.words.title;
+
+    expect(danis).toBe("Mark $310.00 as received?");
+    expect(carlosTitle).toBe("Mark $63.00 as paid?");
+    expect(sent).toEqual([]);
+  });
+
+  it("Given Mark as received, then `closeSettlement` is sent with that business, that tech and the balance seen, and balances and that tech's lines are read again", async () => {
+    const { page, sent, reloaded, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(settled);
+
+    expect(sent.map((one) => one.body)).toEqual([
+      { businessId: shopA, techId: dani, seenBalanceCents: -31000 },
+    ]);
+    expect(reloaded).toEqual([dani]);
+  });
+
+  it("Given the answer is settled, then the dialog closes and the success haptic plays", async () => {
+    const { page, haptics, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(settled);
+
+    expect(page.state()).toEqual({ dialog: null, note: null });
+    expect(haptics).toEqual(["success"]);
+  });
+
+  it("Given a failure and Try again, then the same Idempotency-Key is sent", async () => {
+    const { page, sent, haptics, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(failure("internal_error", 500));
+    const failed = page.state();
+    await confirmWith(settled);
+
+    expect(failed.dialog).toMatchObject({
+      techId: dani,
+      sending: false,
+      failed: "Couldn't complete settlement",
+    });
+    expect(failed.note).toBeNull();
+    expect(sent.map((one) => one.idempotencyKey)).toEqual(["key-1", "key-1"]);
+    expect(haptics).toEqual(["success"]);
+  });
+
+  it.each([
+    [
+      "balance_changed",
+      "The balance changed, so this didn't go through. Check the amount and try again.",
+    ],
+    ["nothing_to_settle", "Already settled"],
+  ])(
+    "Given `%s`, then the dialog closes, balances are read again and the line over the rows says why",
+    async (code, why) => {
+      const { page, reloaded, haptics, confirmWith } = desk();
+      page.open(daniOwes);
+
+      await confirmWith(failure(code, 409));
+
+      expect(page.state()).toEqual({ dialog: null, note: why });
+      expect(reloaded).toEqual([dani]);
+      expect(haptics).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["settled", settled],
+    ["failed", failure("internal_error", 500)],
+    ["balance_changed", failure("balance_changed", 409)],
+  ])(
+    "Given Dani's dialog was closed while it sent and Mike's is open, when Dani's answer comes (%s), then Mike's dialog stays as it was and can be confirmed",
+    async (_name, danisAnswer) => {
+      const { page, sent } = desk();
+      page.open(daniOwes);
+      const danis = page.confirm();
+      page.cancel();
+      page.open(mikeOwes);
+      const before = page.state().dialog;
+
+      sent[0]?.answer(danisAnswer);
+      await danis;
+      const after = page.state().dialog;
+      void page.confirm();
+
+      expect(before).toMatchObject({ techId: mike, sending: false, failed: null });
+      expect(after).toEqual(before);
+      expect(sent.map((one) => [one.body.techId, one.body.seenBalanceCents])).toEqual([
+        [dani, -31000],
+        [mike, -10650],
+      ]);
+    },
+  );
+
+  it("Given Dani's dialog was closed while it sent, when it fails, then the line over the rows reads \"Couldn't complete settlement with Dani\"; the next Settle up clears it", async () => {
+    const { page, sent } = desk();
+    page.open(daniOwes);
+    const danis = page.confirm();
+    page.cancel();
+
+    sent[0]?.answer(failure("internal_error", 500));
+    await danis;
+    const failed = page.state();
+    page.open(mikeOwes);
+
+    expect(failed).toEqual({ dialog: null, note: "Couldn't complete settlement with Dani" });
+    expect(page.state().note).toBeNull();
+  });
+
+  it("Given Dani's dialog was closed while it sent, when `balance_changed` comes, then the line over the rows reads \"Couldn't complete settlement with Dani\", balances are read again and no dialog opens", async () => {
+    const { page, sent, reloaded, haptics } = desk();
+    page.open(daniOwes);
+    const danis = page.confirm();
+    page.cancel();
+
+    sent[0]?.answer(failure("balance_changed", 409));
+    await danis;
+
+    expect(page.state()).toEqual({
+      dialog: null,
+      note: "Couldn't complete settlement with Dani",
+    });
+    expect(reloaded).toEqual([dani]);
+    expect(haptics).toEqual([]);
+  });
+
+  it.each([
+    ["settled", settled],
+    ["nothing_to_settle", failure("nothing_to_settle", 409)],
+  ])(
+    "Given Dani's dialog was closed while it sent, when the answer is %s, then the page says nothing: the money is settled",
+    async (_name, answer) => {
+      const { page, sent, reloaded } = desk();
+      page.open(daniOwes);
+      const danis = page.confirm();
+      page.cancel();
+
+      sent[0]?.answer(answer);
+      await danis;
+
+      expect(page.state()).toEqual({ dialog: null, note: null });
+      expect(reloaded).toEqual([dani]);
+    },
+  );
+
+  it("Given Dani's dialog was closed while it sent, when Settle up with Dani is tapped again, then the same dialog shows, still sending, and nothing more is sent", async () => {
+    const { page, sent } = desk();
+    page.open(daniOwes);
+    const danis = page.confirm();
+    page.cancel();
+
+    page.open(daniOwes);
+    const again = page.state().dialog;
+    await page.confirm();
+    sent[0]?.answer(settled);
+    await danis;
+
+    expect(again).toMatchObject({ techId: dani, sending: true });
+    expect(sent).toHaveLength(1);
+    expect(page.state().dialog).toBeNull();
+  });
+
+  it("Given a dialog that is sending, when Mark as received is tapped again, then nothing more is sent", async () => {
+    const { page, sent } = desk();
+    page.open(daniOwes);
+
+    const first = page.confirm();
+    const second = page.confirm();
+    const sending = page.state().dialog?.sending;
+    sent[0]?.answer(settled);
+    await Promise.all([first, second]);
+
+    expect(sending).toBe(true);
+    expect(sent).toHaveLength(1);
   });
 });

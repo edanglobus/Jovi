@@ -12,6 +12,7 @@ import Check from "lucide-react/icons/check";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import CircleCheck from "lucide-react/icons/circle-check";
+import Clock from "lucide-react/icons/clock";
 import Download from "lucide-react/icons/download";
 import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
@@ -78,6 +79,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   chat: MessageCircle,
   mail: Mail,
   link: Link,
+  clock: Clock,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

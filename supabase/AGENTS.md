@@ -192,8 +192,8 @@
   `jobs.closed_by_tech_in`: the same filter and money as `jobs.closed_rows_in`, keep them in step
 - Today (B375): `jobs.board` answers `jobs.board_at` plus `jobs.today_at` (needs you, techs now,
   totals; both take the moment). Questions and balances show only with `balance.view_all` and
-  `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum
-  of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
+  `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
+  jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest

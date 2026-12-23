@@ -63,7 +63,7 @@ export const listBalances = defineRoute({
     "Balances in one business: every tech with entries if you see every balance, else only your own",
   access: "balance.view_own",
   query: z.object({ businessId: z.uuid() }),
-  response: { status: 200, schema: z.object({ balances: z.array(balanceSchema) }) },
+  response: { status: 200, schema: z.object({ balances: z.array(listedBalanceSchema) }) },
   errors: [notFound],
 });
 

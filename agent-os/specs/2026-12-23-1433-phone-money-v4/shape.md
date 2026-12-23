@@ -82,8 +82,12 @@ disagree. A job settled before and corrected since counts once: it has an open l
 - **Settle up works on a list kept after a failed reload**, as Close week does today: the amount seen is sent
   (`seenBalanceCents`) and the API refuses another one
 - **One dialog, one answer**: the phone has no time limit on a call, so Cancel works while it sends.
-  An answer that comes after that never changes another tech's dialog. If it failed, a line over the
-  rows names the tech
+  An answer that comes after that never changes another tech's dialog. If it failed, or the
+  balance had changed, a line over the rows names the tech (the web does the same). Settle up again with a tech whose
+  answer is still out shows that same dialog, so one settle-up is never sent twice
+- Both Settle-ups rows read "What was settled, and for which jobs", with the wallet icon
+- `ListRow` with an avatar and an end moves the end under the words a little sooner (words 208 wide, not 160): at 320
+  the words had one word per line
 - Success plays the success haptic. "Balances", "By technician", the long note about cash and the row arrow go
 - The tech's balance screen, Settle-ups, History and This month keep their v3 look (B354, B461, B462)
 
@@ -91,7 +95,7 @@ disagree. A job settled before and corrected since counts once: it has an open l
 
 `apps/mobile/src/features/{money,settle-ups,history,insights,business-settings}`,
 `apps/mobile/src/features/shell/phone-shell.test.ts`, `apps/mobile/src/app/(tabs)/money.tsx`,
-`apps/mobile/src/i18n/en.ts`, `packages/ui/src` (icon `clock`), `packages/shared/src/contract/ledger.ts`,
+`apps/mobile/src/i18n/en.ts`, `packages/ui/src` (icon `clock`, `ListRow`), `packages/shared/src/contract/ledger.ts`,
 `packages/shared/src/index.ts`, `apps/api/src/modules/ledger/adapters/db/ledger.repo.ts`,
 `apps/api/openapi.yaml`, `supabase/migrations`, `supabase/tests`, web test fixtures of `listBalances`.
 Tables: none changed; reads `ledger.entries`, `ledger.settlement_entries`, `ledger.settlements`.

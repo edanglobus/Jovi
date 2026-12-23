@@ -2,25 +2,17 @@
 // screen", B89): the B19 card words, B91 LedgerLines for that tech, and Close week for someone
 // who settles. Spec: agent-os/specs/2026-12-15-0630-owner-balances
 import { type Cents, formatMoney } from "@jovi/shared";
-import {
-  LegacyButton as Button,
-  colors,
-  Dialog,
-  IconButton,
-  radius,
-  space,
-  textStyles,
-} from "@jovi/ui";
+import { LegacyButton as Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { LedgerLines } from "../components/LedgerLines";
+import { SettleConfirm } from "../components/SettleConfirm";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
 import { canCloseWeek, techBalanceHead, techScreenAsk } from "../owner-balances";
-import type { SettleDialog as SettleWords } from "../settle";
 
 export function TechBalanceScreen() {
   const signedIn = useSignedIn();
@@ -29,7 +21,15 @@ export function TechBalanceScreen() {
   const actions = signedIn?.businesses[businessId] ?? [];
   const ask = techScreenAsk(actions, businessId, params.techId ?? "");
   if (!ask) return null;
-  return <TechBalance businessId={ask.businessId} techId={ask.techId} actions={actions} />;
+  // The key: another tech's screen never keeps this one's dialog.
+  return (
+    <TechBalance
+      key={`${ask.businessId}/${ask.techId}`}
+      businessId={ask.businessId}
+      techId={ask.techId}
+      actions={actions}
+    />
+  );
 }
 
 function TechBalance({
@@ -42,17 +42,10 @@ function TechBalance({
   actions: readonly string[];
 }) {
   const router = useRouter();
-  const { query, view } = useOwnerBalances(businessId);
-  const settle = useSettle(businessId, techId);
+  const { query, view } = useOwnerBalances(businessId, actions);
+  const settle = useSettle(businessId);
   const head = techBalanceHead(query.data, techId);
   const row = head?.row ?? null;
-  const words = row !== null ? settle.words : null;
-  const { outcome } = settle;
-  const failed = outcome?.kind === "failed" ? outcome.text : null;
-  const note =
-    outcome?.kind === "already_settled" || outcome?.kind === "balance_changed"
-      ? outcome.text
-      : null;
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.bar}>
@@ -69,7 +62,7 @@ function TechBalance({
             <BalanceHead
               cents={head.cents}
               title={head.title}
-              note={note}
+              note={settle.note}
               onCloseWeek={
                 row !== null && canCloseWeek(actions, head.cents) ? () => settle.open(row) : null
               }
@@ -83,35 +76,8 @@ function TechBalance({
           <LedgerLines businessId={businessId} techId={techId} />
         </View>
       </ScrollView>
-      <SettleConfirm words={words} failed={failed} settle={settle} />
+      <SettleConfirm settle={settle} />
     </SafeAreaView>
-  );
-}
-
-/** Confirm settlement (design owner-companion-balances): failed, Confirm becomes Try again. */
-function SettleConfirm({
-  words,
-  failed,
-  settle,
-}: {
-  words: SettleWords | null;
-  failed: string | null;
-  settle: ReturnType<typeof useSettle>;
-}) {
-  return (
-    <Dialog
-      visible={words !== null}
-      title={words?.title ?? ""}
-      body={words?.body ?? ""}
-      failed={failed}
-      main={{
-        label: failed ? t("money.retry") : (words?.confirm ?? ""),
-        loading: settle.sending,
-        onPress: () => void settle.confirm(),
-      }}
-      second={{ label: words?.cancel ?? "", onPress: settle.cancel }}
-      onClose={settle.cancel}
-    />
   );
 }
 

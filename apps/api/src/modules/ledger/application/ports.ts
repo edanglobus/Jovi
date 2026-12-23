@@ -1,10 +1,10 @@
 // What the ledger's use cases need from the outside. Adapters implement these.
 import type {
-  Balance,
   FixReason,
   FixRequest,
   JobLine,
   LedgerEntry,
+  ListedBalance,
   ListedLedgerEntry,
   Settlement,
 } from "@jovi/shared";
@@ -27,7 +27,7 @@ export type EntriesOutcome = { outcome: "ok"; entries: PagedEntry[] } | { outcom
 
 export interface LedgerRepo {
   /** ledger.balances: every tech with entries, or only the caller, by their actions. */
-  balances(userId: string, businessId: string): Promise<Balance[]>;
+  balances(userId: string, businessId: string): Promise<ListedBalance[]>;
   /** ledger.entries_page: newest first; another tech's lines need balance.view_all. */
   entriesPage(userId: string, request: EntriesRequest): Promise<EntriesOutcome>;
 }

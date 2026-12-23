@@ -1,6 +1,7 @@
-// Close week for one tech (F5, B89): the Confirm settlement dialog's words and what Confirm does.
-// One Idempotency-Key per dialog, so Try again never makes two settlements.
-// Spec: agent-os/specs/2026-12-15-0630-owner-balances
+// Settling with a tech (F5, B89): the Confirm settlement dialog's words, what Confirm does, and the
+// desk a page keeps for its dialogs (B381). One Idempotency-Key per dialog, so Try again never
+// makes two settlements.
+// Spec: agent-os/specs/2026-12-15-0630-owner-balances, 2026-12-23-1433-phone-money-v4
 import {
   type ApiResult,
   type Cents,
@@ -86,6 +87,105 @@ export function settleFlow(options: {
     },
     cancel(): void {
       // Nothing was sent, so nothing to undo: the next dialog gets a new flow and key.
+    },
+  };
+}
+
+type Tech = { techId: string; techName: string | null; balanceCents: number };
+
+/** One dialog, from Settle up to its answer. It lives on after Cancel while its call is out. */
+type Settling = {
+  tech: Tech;
+  flow: ReturnType<typeof settleFlow>;
+  sending: boolean;
+  failed: string | null;
+};
+
+export type SettleDeskState = {
+  dialog: { techId: string; words: SettleDialog; sending: boolean; failed: string | null } | null;
+  /** The line over the rows: why the last Settle up didn't go through. */
+  note: string | null;
+};
+
+/**
+ * One business's Settle up: one open dialog, and answers that may come after it was closed. A late
+ * answer never changes another tech's dialog. `onChange` runs after each change of `state()`.
+ */
+export function settleDesk(options: {
+  businessId: string;
+  call: Parameters<typeof settleFlow>[0]["call"];
+  newKey: () => string;
+  /** Reads the balances and that tech's lines again. */
+  reload: (techId: string) => Promise<void>;
+  haptic: (kind: "success") => void;
+  onChange: () => void;
+}) {
+  const { businessId, call, newKey, reload, haptic, onChange } = options;
+  let open: Settling | null = null;
+  let note: string | null = null;
+  /** Dialogs waiting for an answer, by tech. */
+  const waiting = new Map<string, Settling>();
+
+  const start = (tech: Tech): Settling => ({
+    tech,
+    flow: settleFlow({ businessId, ...tech, call, newKey, reload: () => reload(tech.techId) }),
+    sending: false,
+    failed: null,
+  });
+
+  function answered(settling: Settling, outcome: SettleOutcome) {
+    if (open !== settling) {
+      // They left thinking it was settled, so a refusal is told like a failure (as on the web).
+      if (outcome.kind === "failed" || outcome.kind === "balance_changed") {
+        note = t("money.settle.failedWith", { name: personName(settling.tech.techName) });
+      }
+      return;
+    }
+    if (outcome.kind === "failed") {
+      // The dialog stays, with its key, for Try again.
+      settling.failed = outcome.text;
+      return;
+    }
+    open = null;
+    if (outcome.kind === "settled") haptic("success");
+    else note = outcome.text;
+  }
+
+  return {
+    state: (): SettleDeskState => ({
+      dialog: open && {
+        techId: open.tech.techId,
+        words: open.flow.words,
+        sending: open.sending,
+        failed: open.failed,
+      },
+      note,
+    }),
+    open(tech: Tech): void {
+      // Still sending for this tech: show that dialog again, so one settle-up is never sent twice.
+      open = waiting.get(tech.techId) ?? start(tech);
+      note = null;
+      onChange();
+    },
+    cancel(): void {
+      open = null;
+      onChange();
+    },
+    async confirm(): Promise<void> {
+      const settling = open;
+      if (!settling || settling.sending) return;
+      const { techId } = settling.tech;
+      settling.sending = true;
+      waiting.set(techId, settling);
+      onChange();
+      try {
+        answered(settling, await settling.flow.confirm());
+      } finally {
+        // A throw (e.g. in the reload) must not leave Confirm stuck on sending.
+        settling.sending = false;
+        waiting.delete(techId);
+        onChange();
+      }
     },
   };
 }
