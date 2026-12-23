@@ -27714,6 +27714,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -27738,6 +27745,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -28060,6 +28068,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -28084,6 +28099,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -28375,6 +28391,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -28399,6 +28422,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -28728,6 +28752,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -28752,6 +28783,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -29092,6 +29124,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -29116,6 +29155,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -29466,6 +29506,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -29490,6 +29537,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -29835,6 +29883,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -29859,6 +29914,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -30191,6 +30247,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -30215,6 +30278,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -30541,6 +30605,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -30565,6 +30636,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice

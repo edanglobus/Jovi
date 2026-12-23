@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { type AnchorHTMLAttributes, createContext, type ReactNode, useContext } from "react";
 
 // A link that works with or without the router: a plain <a href> by default (tests,
@@ -13,6 +14,9 @@ const PlainLink: LinkComponent = ({ href, children, ...rest }) => (
     {children}
   </a>
 );
+
+/** Moves through the router, not a full page load. */
+export const RouterLink: LinkComponent = ({ href, ...rest }) => <Link to={href} {...rest} />;
 
 const LinkContext = createContext<LinkComponent>(PlainLink);
 

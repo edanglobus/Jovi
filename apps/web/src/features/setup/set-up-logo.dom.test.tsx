@@ -318,12 +318,12 @@ describe("step 2 with a saved business", () => {
     await typeIn(field("Toilet repair, from"), "80");
     await pressContinue();
 
-    await atPath(page, "/setup/invite");
+    await atPath(page, "/setup/techs");
     expect(page.search()).toEqual({ businessId: B });
     const used = world.calls
       .map((one) => one.params.businessId ?? one.body.businessId ?? one.query.businessId)
       .filter((id) => id !== undefined);
-    expect(writes()).toEqual(["updateBusinessDetails", "editJobType", "confirmGetStartedSetup"]);
+    expect(writes()).toEqual(["updateBusinessDetails", "editJobType"]);
     expect(new Set(used)).toEqual(new Set([B]));
     expect(businessOf(A).details.name).toBe(NAME);
   });

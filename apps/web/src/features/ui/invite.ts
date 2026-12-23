@@ -82,6 +82,20 @@ export const inviteMessage = (businessName: string | null, link: string): string
     ? t("team.invite.messageNoName", { product: PRODUCT_NAME, link })
     : t("team.invite.message", { name: businessName, product: PRODUCT_NAME, link });
 
+/**
+ * What the picked way sends, with a stand-in for the link. Null: an email with no business name yet.
+ * The API writes the email.
+ */
+export function messageText(
+  { businessName, form }: { businessName: string | null; form: InviteForm },
+  link: string,
+): string | null {
+  if (form.channel !== "email") return inviteMessage(businessName, link);
+  return businessName === null
+    ? null
+    : t("team.invite.emailMessage", { name: businessName, product: PRODUCT_NAME });
+}
+
 const INVITE_ERRORS: Record<string, Parameters<typeof t>[0]> = {
   already_member: "team.invite.alreadyMember",
   rate_limited: "team.invite.limited",

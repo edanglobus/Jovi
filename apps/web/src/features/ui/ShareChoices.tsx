@@ -85,7 +85,14 @@ export function ShareChoices({
   const group = useId();
   const custom = choice?.kind === "custom" ? choice.percent : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
+    <div
+      style={{
+        display: "grid",
+        // One under the other in a panel; setup's page sets them side by side.
+        gridTemplateColumns: "var(--share-choices, minmax(0, 1fr))",
+        gap: "var(--space-md)",
+      }}
+    >
       <Choice
         group={group}
         picked={choice?.kind === "default"}
