@@ -6,7 +6,7 @@ import { InviteTechLink } from "../../features/team";
 
 export default function MeTab() {
   return (
-    <TabScreen tab="me">
+    <TabScreen tab="me" scroll>
       <NotificationsLinks />
       <MeLinks />
       <JobTypesLink />

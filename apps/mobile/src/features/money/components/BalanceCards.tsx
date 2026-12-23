@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { useTabBarRoom } from "../../shell";
 import { balanceBusinesses, balanceState } from "../balance";
 import { useMyBalance } from "../hooks/use-my-balance";
 import { linesAsk } from "../ledger-lines";
@@ -17,6 +18,7 @@ import { OwnerBalances } from "./OwnerBalances";
 
 export function BalanceCards() {
   const signedIn = useSignedIn();
+  const room = useTabBarRoom();
   if (!signedIn) return null;
   const ids = balanceBusinesses(signedIn.businesses);
   const ownerIds = ownerBalanceBusinesses(signedIn.businesses);
@@ -24,7 +26,7 @@ export function BalanceCards() {
     return <Text style={styles.muted}>{t("money.none")}</Text>;
   }
   return (
-    <ScrollView contentContainerStyle={styles.list}>
+    <ScrollView contentContainerStyle={[styles.list, { paddingBottom: room + space.xxl }]}>
       {ownerIds.map((businessId, index) => (
         <OwnerBalances
           key={businessId}
@@ -100,7 +102,7 @@ function BalanceCard({
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space.lg, paddingBottom: space.xxl },
+  list: { gap: space.lg },
   card: {
     gap: space.sm,
     padding: space.xl,

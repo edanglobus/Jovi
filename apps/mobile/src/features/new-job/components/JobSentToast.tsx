@@ -1,4 +1,4 @@
-// "Job sent · Offered to 3 · waiting" on Today, with Undo on the right (design
+// "Job sent · Offered to 3 · waiting" above the tab bar, with Undo on the right (design
 // owner-companion-new-job, Today / Job sent). Undo rules live in ../sent-toast.ts (B233).
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
