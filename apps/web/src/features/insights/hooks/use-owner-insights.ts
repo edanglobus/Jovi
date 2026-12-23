@@ -122,7 +122,8 @@ export function useOwnerInsights(techId: string | null) {
     online,
   });
   const insights = state === "error" ? undefined : held;
-  const exporter = useExport(businessId, online, monthExport(businessId, held, techId));
+  // The shown answer, never a held one the owner may no longer see: then Export is off.
+  const exporter = useExport(businessId, online, monthExport(businessId, insights, techId));
   const choices = current.data ? monthChoices(current.data.month) : [];
   const shownMonth = insights?.month ?? picked;
   const steps = monthSteps(shownMonth, choices);

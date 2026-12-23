@@ -1,6 +1,7 @@
 // The words and rows of Insights and one tech's page (B460). The API decides every number, order and
 // title (`getOwnerInsights`); this picks the words by each title's `kind`, formats values and scales
-// drawings. It never adds up, subtracts or averages a number it shows.
+// drawings. It never adds up, subtracts or averages a number it shows as a value; a sum here only sets
+// how tall a drawing is (`moneyWent`'s scale).
 // Spec: agent-os/specs/2026-12-23-0012-web-insights/shape.md
 import {
   type InsightNumbers,

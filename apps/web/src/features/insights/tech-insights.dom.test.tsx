@@ -72,6 +72,12 @@ const open = (at = page(DANI, "2026-12")) => {
   );
 };
 
+/** The button is there and can be pressed. */
+const isOn = (name: string) => {
+  const one = button(name) as HTMLButtonElement | undefined;
+  return one !== undefined && !one.disabled && one.getAttribute("aria-disabled") !== "true";
+};
+
 const WHERE = "Where the money from Dani's jobs went";
 const SAME = "The same job, next to your other techs";
 const TYPES = "What you kept, by job type";
@@ -360,6 +366,9 @@ describe("one tech", () => {
     expect(shown()).toMatch(/tech.*(wasn't|not) found/i);
     expect(document.querySelector('a[href^="/insights"]')).not.toBeNull();
     expect(sentTo("getOwnerInsights").filter((one) => one?.techId !== undefined)).toEqual([]);
+    // Nor whose phone or balance it could be.
+    expect(sentTo("listMembers")).toEqual([]);
+    expect(sentTo("listBalances")).toEqual([]);
   });
 
   it("Given the balance or the phone fails to load, then the page still shows without that line or button", async () => {
@@ -454,6 +463,7 @@ describe("one tech: permissions", () => {
   it("Given a 403 on a reload, then no held number shows: one tech", async () => {
     await open();
     const held = texts(keptCard()).includes("$4,047");
+    const couldExport = isOn("Export to Excel");
     api.answers.getOwnerInsights = () => failed("permission_denied");
 
     await reload();
@@ -462,6 +472,9 @@ describe("one tech: permissions", () => {
     for (const old of ["$4,047", "$7,135", "Lockout", "$310.00"]) {
       expect(shown()).not.toContain(old);
     }
+    // The export would be of the month that may no longer be seen.
+    expect(couldExport).toBe(true);
+    expect(isOn("Export to Excel")).toBe(false);
   });
 
   it("Given no `export.run`, then no export button on both pages", async () => {

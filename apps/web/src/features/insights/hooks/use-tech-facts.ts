@@ -1,6 +1,6 @@
 // What one tech's page shows beside the numbers (B460): the business's name, the tech's phone and
 // balance. Each is its own ask; one that fails or isn't theirs to see just doesn't show.
-import type { BusinessActions } from "@jovi/shared";
+import { type BusinessActions, isUuid } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { readBalances, readBusinessName, readMembers } from "../api";
 import { showsInMoney } from "../insights";
@@ -14,9 +14,11 @@ export type TechFacts = {
 
 export function useTechFacts(
   businesses: BusinessActions,
-  businessId: string | null,
+  shownBusinessId: string | null,
   techId: string,
 ): TechFacts {
+  // An id that is no id is not found: nothing to ask.
+  const businessId = isUuid(techId) ? shownBusinessId : null;
   const actions = businessId ? (businesses[businessId] ?? []) : [];
   const name = useQuery({
     queryKey: ["insights", "business-name", businessId],
