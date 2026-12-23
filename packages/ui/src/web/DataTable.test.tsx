@@ -385,6 +385,29 @@ describe("@jovi/ui/web DataTable", () => {
       plain.done();
     });
 
+    it("Given next and rows, then it is the row after the last, with fewer outline rows under it (B560)", () => {
+      const next = <p>Your first tech goes here</p>;
+      const view = mount(<DataTable {...outlined} rows={jobs.slice(0, 1)} next={next} />);
+      const [person, after, ...bars] = view.bodyRows();
+      expect(person?.textContent).not.toBe("");
+      expect(after?.textContent).toBe("Your first tech goes here");
+      expect(bars.map((row) => row.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
+      view.done();
+
+      setWindowWidth(390);
+      const small = mount(
+        <DataTable
+          {...outlined}
+          rows={jobs.slice(0, 1)}
+          next={next}
+          card={(job: Job) => ({ start: job.title })}
+        />,
+      );
+      expect(small.host.textContent).toMatch(/.+Your first tech goes here$/);
+      small.done();
+      setWindowWidth(1024);
+    });
+
     it("Given emptyPicture, then it shows under the outline rows, and never with rows", () => {
       const picture = { picture: <img src="asleep.webp" alt="" />, words: "Quiet." };
       const view = mount(<DataTable {...outlined} emptyPicture={picture} />);

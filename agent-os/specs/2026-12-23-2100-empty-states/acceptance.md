@@ -22,11 +22,11 @@
 
 ## Web Customers, Insights, Team (B560)
 
-- [ ] Given no customers, when Customers shows, then the heads are there and the first row says "Your first customer shows here" with New job
-- [ ] Given no customer matches a search, when Customers shows, then search and heads stay, with one button that clears the search
+- [x] Given no customers, when Customers shows, then the heads are there and the first row says "Your first customer shows here" with New job
+- [x] Given no customer matches a search, when Customers shows, then search and heads stay, with one button that clears the search
 - [x] Given fewer than ten closed jobs, when Insights shows, then it says what was kept, how many of ten jobs are closed, and which cards will come
-- [ ] Given only the owner, when Team shows, then the owner's row is there and the next row invites the first tech
-- [ ] Given no `team.invite`, when Team has no techs, then that row has no button
+- [x] Given only the owner, when Team shows, then the owner's row is there and the next row invites the first tech
+- [x] Given a waiting invite and no tech, when Team shows, then that row is not there: the next step is done
 
 ## Phone Jobs, Money (B561)
 

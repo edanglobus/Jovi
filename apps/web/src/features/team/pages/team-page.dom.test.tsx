@@ -366,15 +366,16 @@ describe("team page list", () => {
     expect(shown()).toContain("You're offline");
   });
 
-  it("Given a business with only the owner and no invite, when the page shows, then the owner's row shows and a line invites the owner to add their first tech", async () => {
+  it("Given a business with only the owner and no invite, when the page shows, then the owner's row shows and the row after it invites the first tech (B560)", async () => {
     world.members = () => ({ ok: true, value: { members: [owner()] } });
     world.invites = () => ({ ok: true, value: { invites: [] } });
 
     await open();
 
-    expect(rows()).toHaveLength(1);
-    expect(words(rows()[0])).toContain("Avi Cohen");
-    expect(shown()).toMatch(/first tech/i);
+    const read = rows().filter((row) => row.getAttribute("aria-hidden") !== "true");
+    expect(read).toHaveLength(2);
+    expect(words(read[0])).toContain("Avi Cohen");
+    expect(words(read[1])).toMatch(/first tech/i);
   });
 });
 
