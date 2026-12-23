@@ -18,11 +18,11 @@ No API, contract, table or permission change. No new screen: the grid of B504 an
 `useOpenNewJob()` gives `(customer?, slot?)`, with `NewJobSlot = { businessId, scheduledAt, techId: string | null }`.
 The shell passes the slot on as it does the customer. Nothing goes in the URL. `() => openNewJob()` stays the plain opening.
 
-| Slot                                 | When                    | Who gets it                                                                               |
-| ------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------- |
-| A tech's                             | Pick a day, day and time in | One tech, that tech                                                                   |
-| The caller's own, with `job.accept`  | same                    | Me (One tech never lists the caller)                                                      |
-| No tech, or own without `job.accept` | same                    | No tech is kept: One tech and Me go back to All free techs. All free techs and Decide later stay |
+| Slot                                 | When                        | Who gets it                                                                                      |
+| ------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| A tech's                             | Pick a day, day and time in | One tech, that tech                                                                              |
+| The caller's own, with `job.accept`  | same                        | Me (One tech never lists the caller)                                                             |
+| No tech, or own without `job.accept` | same                        | No tech is kept: One tech and Me go back to All free techs. All free techs and Decide later stay |
 
 - The form works in the slot's business. Without `job.create` there it is a plain opening, as for a customer
 - A saved draft keeps its id and all else typed (phone, address, job type, notes). The slot is put in once
