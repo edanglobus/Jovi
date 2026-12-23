@@ -30,5 +30,8 @@ invite email.
 
 `tech-accounts/` has the approved screens for techs: adding a job for an owner, and techs on the web.
 
+`calendar-customers/` has the approved web calendar, the phone Jobs, calendar and customer screens, and the one word
+for each job status.
+
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
 runs, older folders here still show the v3 look; B355 re-exports everything with `design-sync`.

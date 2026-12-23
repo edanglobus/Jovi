@@ -33,6 +33,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Take back         | The owner takes a job from the tech who holds it, before arriving: to Unassigned, or straight to another person                             | `takeBackJob`                                  |
 | Pull back         | Undo a send: the open offers, or the job a tech just took, come back and the job returns to Unassigned. No cancel, no reason                | `pullBackJob`                                  |
 | Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |
+| Status word       | What both apps call a status: Needs a tech (new, offered), Accepted, On the way, Arrived, Done, Canceled. Late and unpaid are notes         | `statusWord`                                   |
 | Stuck job         | Not accepted in X minutes, or on the way for more than 60 minutes                                                                           | `isStuck`                                      |
 | Needs you         | A job the owner must act on now. First reason that fits: late, no tech, not closed                                                          | `needsYou`, `jobs.needs_you`                   |
 | Late              | Accepted and 15 minutes past its start, or on the way for 60 minutes. UI: "40 min late"                                                     | `lateSince`, `late`                            |
