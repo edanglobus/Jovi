@@ -1,7 +1,7 @@
-// Spec: agent-os/specs/2026-12-22-2304-phone-bundle-check
+// Specs: agent-os/specs/2026-12-22-2304-phone-bundle-check and 2026-12-23-0851-phone-app-size
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -38,14 +38,39 @@ function exported(platforms) {
 
 const both = (ios, android = ios) => exported({ ios: { js: ios }, android: { js: android } });
 
-function check(base, head, prBody = "") {
+const LIMIT_FILE = "apps/mobile/bundle-limit.json";
+
+/** A checkout with only the limit file, as text. No file when `text` is undefined. */
+function checkout(text) {
+  const out = join(folder, `checkout-${count++}`);
+  mkdirSync(join(out, dirname(LIMIT_FILE)), { recursive: true });
+  if (text !== undefined) writeFileSync(join(out, LIMIT_FILE), text);
+  return out;
+}
+
+const limitOf = (maxBytes) => JSON.stringify({ maxBytes });
+
+/**
+ * Runs the check from the PR's checkout. `limit` and `baseLimit` are the texts of the limit files,
+ * undefined for no file. By default the limit is far away, and the same in both.
+ */
+function check(base, head, prBody = "", limits = {}) {
+  const { limit, baseLimit } = { limit: limitOf(1e9), baseLimit: limitOf(1e9), ...limits };
   const summary = join(folder, `summary-${count++}.md`);
-  const run = spawnSync(process.execPath, [script, base, head], {
-    encoding: "utf8",
-    env: { PATH: process.env.PATH, PR_BODY: prBody, GITHUB_STEP_SUMMARY: summary },
-  });
+  const run = spawnSync(
+    process.execPath,
+    [script, base, head, join(checkout(baseLimit), LIMIT_FILE)],
+    {
+      cwd: checkout(limit),
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, PR_BODY: prBody, GITHUB_STEP_SUMMARY: summary },
+    },
+  );
   return { status: run.status, output: run.stdout + run.stderr, summary };
 }
+
+/** The same limit in the PR and its base. */
+const sameLimit = (maxBytes) => ({ limit: limitOf(maxBytes), baseLimit: limitOf(maxBytes) });
 
 describe("phone bundle size", () => {
   it("Given an export, when it is measured, then each platform's size is its JS bundle plus its own assets, each file once", async () => {
@@ -137,6 +162,150 @@ describe("phone bundle size", () => {
   });
 });
 
+describe("phone bundle fixed limit", () => {
+  const REASON = "Bundle-size: the map library";
+
+  it("Given `apps/mobile/bundle-limit.json`, when it is read, then it holds one whole number, `maxBytes`, and nothing else", () => {
+    const text = readFileSync(new URL(`../${LIMIT_FILE}`, import.meta.url), "utf8");
+
+    const limit = JSON.parse(text);
+
+    assert.deepEqual(Object.keys(limit), ["maxBytes"]);
+    assert.ok(Number.isSafeInteger(limit.maxBytes) && limit.maxBytes > 0, text);
+  });
+
+  it("Given a platform exactly at the limit, when checked, then it passes", () => {
+    const atLimit = check(both(990), both(1000), "", sameLimit(1000));
+    const aByteOver = check(both(990), both(1000), "", sameLimit(999));
+
+    assert.equal(atLimit.status, 0, atLimit.output);
+    assert.doesNotMatch(atLimit.output, /::(error|warning)/);
+    assert.equal(aByteOver.status, 1, "the edge is the limit itself");
+  });
+
+  it("Given one platform a byte over the limit and bigger than its base, when checked, then it fails and says to cut or to raise `maxBytes` with a `Bundle-size: <reason>` line", () => {
+    for (const [platform, head] of [
+      ["ios", both(1001, 1000)],
+      ["android", both(1000, 1001)],
+    ]) {
+      const result = check(both(1000), head, "", sameLimit(1000));
+
+      assert.equal(result.status, 1, result.output);
+      const error = result.output.match(/^::error.*$/m)?.[0];
+      assert.match(error, new RegExp(platform));
+      assert.match(error, /\bcut\b/i);
+      assert.match(error, /raise.*maxBytes.*Bundle-size: <reason>/);
+    }
+  });
+
+  it("Given a platform over the limit and a line `Bundle-size: <reason>` but the same limit, when checked, then it still fails", () => {
+    const result = check(both(1000), both(1001), REASON, sameLimit(1000));
+
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /^::error.*maxBytes/m);
+  });
+
+  it("Given a platform over the limit that is not bigger than its base, when checked, then it passes with a warning", () => {
+    for (const head of [both(1100), both(1050)]) {
+      const result = check(both(1100), head, "", sameLimit(1000));
+
+      assert.equal(result.status, 0, result.output);
+      assert.match(result.output, /^::warning.*limit/m);
+      assert.doesNotMatch(result.output, /::error/);
+    }
+  });
+
+  it("Given a platform over the limit and no base size, when checked, then it fails, even with the line", () => {
+    const missing = join(folder, "no-such-export");
+
+    for (const body of ["", REASON]) {
+      const result = check(missing, both(1001), body, sameLimit(1000));
+
+      assert.equal(result.status, 1, result.output);
+      assert.match(result.output, /^::error.*limit/m);
+    }
+  });
+
+  it("Given a PR that raises `maxBytes` without the line, when checked, then it fails, also when the bundle fits", () => {
+    const raised = { limit: limitOf(1001), baseLimit: limitOf(1000) };
+
+    for (const head of [both(1001), both(900)]) {
+      const result = check(both(1000), head, "", raised);
+
+      assert.equal(result.status, 1, result.output);
+      assert.match(result.output, /^::error.*maxBytes.*Bundle-size: <reason>/m);
+    }
+  });
+
+  it("Given a PR that raises `maxBytes` with the line, when checked, then it passes with a warning that shows both limits and the reason", () => {
+    const raised = { limit: limitOf(5_600_000), baseLimit: limitOf(5_400_000) };
+
+    const result = check(both(5_300_000), both(5_500_000), REASON, raised);
+
+    assert.equal(result.status, 0, result.output);
+    const warning = result.output.match(/^::warning.*$/m)?.[0] ?? "";
+    // In MB or in bytes.
+    assert.match(warning, /5(\.40? MB|,?400,?000)/);
+    assert.match(warning, /5(\.60? MB|,?600,?000)/);
+    assert.match(warning, /the map library/);
+  });
+
+  it("Given a PR that lowers `maxBytes`, or a base with no limit file, when checked, then no line is needed", () => {
+    const limit = limitOf(1000);
+
+    const lowered = check(both(900), both(900), "", { limit, baseLimit: limitOf(1001) });
+    const first = check(both(900), both(900), "", { limit, baseLimit: undefined });
+    const raised = check(both(900), both(900), "", { limit, baseLimit: limitOf(999) });
+
+    for (const result of [lowered, first]) {
+      assert.equal(result.status, 0, result.output);
+      assert.doesNotMatch(result.output, /::(error|warning)/);
+    }
+    assert.equal(raised.status, 1, "only a raise needs the line");
+  });
+
+  it("Given a missing or broken limit file in the PR, when checked, then it fails and names the file", () => {
+    const broken = [
+      undefined,
+      "",
+      "{ maxBytes",
+      "null",
+      "{}",
+      '{ "maxBytes": "5400000" }',
+      '{ "maxBytes": 5400000.5 }',
+      '{ "maxBytes": -1 }',
+    ];
+
+    for (const limit of broken) {
+      const result = check(both(1000), both(1000), REASON, { limit });
+
+      assert.equal(result.status, 1, `${limit}: ${result.output}`);
+      assert.match(result.output, /^::error.*apps\/mobile\/bundle-limit\.json/m, `${limit}`);
+    }
+  });
+
+  it("Given a job summary file, when the check runs, then it shows the limit and how much is left per platform", () => {
+    const head = both(5_100_000, 5_200_000);
+
+    const { summary } = check(both(5_100_000), head, "", sameLimit(5_400_000));
+
+    const text = readFileSync(summary, "utf8");
+    assert.match(text, /5\.40 MB/);
+    assert.match(text, /^\| ios \|.*\b0\.30 MB/m);
+    assert.match(text, /^\| android \|.*\b0\.20 MB/m);
+  });
+
+  it("Given a platform more than 10% bigger than its base but under the limit, when checked, then it fails as before, and the line lets it through", () => {
+    const failed = check(both(1000), both(1101), "", sameLimit(2000));
+    const allowed = check(both(1000), both(1101), REASON, sameLimit(2000));
+
+    assert.equal(failed.status, 1, failed.output);
+    assert.match(failed.output, /^::error.*more than 10%25 bigger/m);
+    assert.equal(allowed.status, 0, allowed.output);
+    assert.match(allowed.output, /^::warning.*the map library/m);
+  });
+});
+
 describe("phone-bundle workflow", () => {
   const workflow = () =>
     readFileSync(new URL("../.github/workflows/phone-bundle.yml", import.meta.url), "utf8");
@@ -197,5 +366,40 @@ describe("phone-bundle workflow", () => {
     );
     assert.doesNotMatch(workflow(), /\|\| true|secrets\.|environment:|pull_request_target|: write/);
     assert.match(workflow(), /^permissions:\n {2}contents: read\n {2}pull-requests: read\n/m);
+  });
+
+  it("Given phone-bundle.yml, when it is read, then both exports use `--source-maps`", () => {
+    const named = steps();
+
+    for (const name of ["Export the PR", "Export the base, on the same machine"]) {
+      assert.match(named[name], /expo export [^\n]*--source-maps\b/, name);
+    }
+  });
+
+  it("Given phone-bundle.yml, when it is read, then the base's limit is copied before the base's install and given to the compare step", () => {
+    const named = steps();
+    const compare = named["Compare the sizes"];
+
+    const kept = compare.match(
+      /phone-bundle\.mjs "\$RUNNER_TEMP\/base" "\$RUNNER_TEMP\/head" "\$RUNNER_TEMP\/([^"]+)"/,
+    )?.[1];
+    assert.ok(kept, "the compare step gets the base's limit as its third argument");
+    const copy = named["Export the base, on the same machine"].match(
+      /git checkout [^\n]*HEAD\^1\n([\s\S]*?)^ *pnpm install/m,
+    )[1];
+
+    // Run as GitHub does (`bash -e`): a base with no limit file must not stop its export.
+    for (const text of [limitOf(1000), undefined]) {
+      const temp = join(folder, `runner-${count++}`);
+      mkdirSync(temp);
+      const run = spawnSync("bash", ["-e", "-c", copy], {
+        cwd: checkout(text),
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, RUNNER_TEMP: temp },
+      });
+      assert.equal(run.status, 0, run.stderr);
+      assert.equal(existsSync(join(temp, kept)), text !== undefined);
+      if (text) assert.equal(readFileSync(join(temp, kept), "utf8"), text);
+    }
   });
 });
