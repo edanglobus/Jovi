@@ -14,8 +14,8 @@
 - [x] Given the app is opening, when it is ready, then the start screen goes away without waiting for Bax
 - [x] Given no session, when Welcome opens, then he waves beside a phone that shows the app, covers none of its words, and Log in and Create account work as before
 - [x] Given Get started is not finished, when Today opens, then he peeks over that card, and is gone once it is hidden
-- [ ] Given no open jobs, when Jobs opens, then he sleeps above "Quiet. Too quiet." and New job
-- [ ] Given no internet and nothing saved to show, when Jobs opens, then he is unplugged and Try again asks again
+- [x] Given no job at all, when Jobs opens, then he sleeps above "Quiet. Too quiet." and New job (a tech who can't add jobs reads other words, no button)
+- [x] Given no internet and nothing saved to show, when Jobs opens, then he is unplugged and Try again asks again
 - [ ] Given a new offer, when the tech's Today opens, then he peeks over the first offer only
 - [ ] Given setup is finished, when Ready opens, then he gives a thumbs up
 

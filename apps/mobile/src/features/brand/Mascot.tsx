@@ -4,8 +4,10 @@ import { MASCOT_START } from "./mascot-start";
 
 /** The poses the phone shows. One more: add it to scripts/brand-mascot.mjs and run it. */
 export const pictures = {
+  asleep: require("../../../assets/mascot-asleep.webp"),
   peek: require("../../../assets/mascot-peek.webp"),
   sticker: require("../../../assets/mascot-sticker.webp"),
+  unplugged: require("../../../assets/mascot-unplugged.webp"),
   wave: require("../../../assets/mascot-wave.webp"),
   "with-app": require("../../../assets/mascot-with-app.webp"),
 } satisfies Partial<Record<MascotPose, number>>;

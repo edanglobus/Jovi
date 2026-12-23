@@ -65,6 +65,9 @@ His name and look may still change after the trademark check. Then only the bran
   it; Edan: "just do him near the phone", the other arm down). The title is one line,
   centered over the two. Every page of log in, reset and create account has the same panel (2026-12-23).
   The phone holds 174 KB of him now (limit 180 KB, was 120): the picture of the app alone was 266 KB and is gone
+- Phone Jobs with no job at all, or no internet and nothing to show, hides the search and chips, as drawn. The offline bar
+  of every tab stays (it counts what waits to send), so his page doesn't say that again: "Connect, then try again to see
+  your jobs." Six pictures on the phone are 234 KB (limit 240)
 - Web Jobs with no job at all hides the search and filters, as drawn. "Bring in old jobs" is left out until the
   web can import (no row yet), and the text does not mention Excel. This replaces the B101 rule that the page said
   "No jobs match these filters" there; a test of `jobs-page.dom.test.tsx` changed with it

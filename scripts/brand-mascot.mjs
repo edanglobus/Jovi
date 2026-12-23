@@ -13,7 +13,10 @@ export const PICTURES = [
     folder: "apps/web/src/features/brand/assets",
     poses: { asleep: 720, peek: 600, "with-app": 1440 },
   },
-  { folder: "apps/mobile/assets", poses: { peek: 600, sticker: 240, wave: 900, "with-app": 1200 } },
+  {
+    folder: "apps/mobile/assets",
+    poses: { asleep: 480, peek: 600, sticker: 240, unplugged: 480, wave: 900, "with-app": 1200 },
+  },
 ];
 
 /** The phone's own start screen (app.json) takes only PNG. */

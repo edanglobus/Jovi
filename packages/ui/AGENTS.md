@@ -48,6 +48,7 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | Name            | Props                                                                                                                              |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                      |
+| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                              |
 | `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                   |
 | `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?` |
 | `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                         |
