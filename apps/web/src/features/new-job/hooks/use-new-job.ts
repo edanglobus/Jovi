@@ -17,6 +17,7 @@ import {
   firstBusinessWith,
   myBusinessesQuery,
   type NewJobCustomer,
+  type NewJobSlot,
   SEARCH_DEBOUNCE_MS,
   useBusinessDay,
 } from "../../ui";
@@ -36,6 +37,7 @@ import {
   withAddress,
   withCustomer,
   withJobType,
+  withSlot,
 } from "../form";
 import { isMade, type LateJob, lateJob } from "../outcome";
 import { useWho } from "./use-who";
@@ -63,46 +65,67 @@ function useSuggestText(draft: NewJobDraft, customer: CustomerLookup | null): st
   return wanted === null ? null : asked;
 }
 
-/** Works in the customer's business; without `job.create` there, the opening is a plain one. */
-export function openingFor(businesses: BusinessActions, asked: NewJobCustomer | undefined) {
-  const customer = asked && businesses[asked.businessId]?.includes("job.create") ? asked : null;
-  const businessId = customer?.businessId ?? firstBusinessWith(businesses, ["job.create"]) ?? "";
-  return { businessId, customer };
+/** What New job is opened for; neither is a plain opening. */
+type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
+
+/** Works in the customer's or slot's business; without `job.create` there, the opening is a plain one. */
+export function openingFor(businesses: BusinessActions, asked: OpenedFor) {
+  const allowed = <T extends { businessId: string }>(one: T | undefined): T | null =>
+    one && businesses[one.businessId]?.includes("job.create") ? one : null;
+  const customer = allowed(asked.customer);
+  const slot = allowed(asked.slot);
+  const businessId =
+    (customer ?? slot)?.businessId ?? firstBusinessWith(businesses, ["job.create"]) ?? "";
+  return { businessId, customer, slot };
 }
 
 type MyBusinesses = Awaited<ReturnType<typeof myBusinessesQuery.queryFn>>;
 
 type Saved = "none" | "saved" | "refused";
 
-function openDraft(kept: NewJobDraft | null, startWith: NewJobCustomer | null) {
-  const draft = kept ?? emptyDraft(uuidv7());
-  const saved: Saved = kept && !startWith ? "saved" : "none";
-  return { draft: startWith ? withCustomer(draft, startWith) : draft, saved };
+function openDraft(
+  kept: NewJobDraft | null,
+  { customer, slot }: ReturnType<typeof openingFor>,
+  caller: Parameters<typeof withSlot>[2],
+) {
+  const saved: Saved = kept && !customer && !slot ? "saved" : "none";
+  let draft = kept ?? emptyDraft(uuidv7());
+  if (customer) draft = withCustomer(draft, customer);
+  if (slot) draft = withSlot(draft, slot, caller);
+  return { draft, saved };
 }
 
 export function useNewJob({
   businesses,
-  customer: openedFor,
+  customer: openedForCustomer,
+  slot: openedFromSlot,
   onClose,
   onLate,
-}: {
+}: OpenedFor & {
   businesses: BusinessActions;
-  customer?: NewJobCustomer | undefined;
   onClose: () => void;
   /** A send failed after the business changed and this form went (B519). */
   onLate: (late: LateJob) => void;
 }) {
   const userId = useUserId() ?? "";
-  const { businessId, customer: startWith } = openingFor(businesses, openedFor);
+  const opening = openingFor(businesses, { customer: openedForCustomer, slot: openedFromSlot });
+  const { businessId } = opening;
   const held = businesses[businessId] ?? [];
   const canLookup = held.includes("customer.view");
   // getBusinessSplit is team.manage: without it there is no tech share line.
   const canSeeSplit = held.includes("team.manage");
   const client = useQueryClient();
 
-  const [opened] = useState(() => openDraft(readDraft(tab(), userId, businessId), startWith));
+  const [opened] = useState(() =>
+    openDraft(readDraft(tab(), userId, businessId), opening, {
+      userId,
+      canAccept: held.includes("job.accept"),
+    }),
+  );
   const [draft, setDraft] = useState<NewJobDraft>(opened.draft);
   const [saved, setSaved] = useState<Saved>(opened.saved);
+  /** Only looked at so far: closing now must leave the kept draft without the slot. */
+  const isSlotOnly = useRef(opening.slot !== null);
   const [errors, setErrors] = useState<FieldErrors>({});
   /** Counts the refused sends, so the form can go to the first problem each time. */
   const [refusals, setRefusals] = useState(0);
@@ -138,6 +161,7 @@ export function useNewJob({
     if (next.phone !== draft.phone && outcome?.kind === "open_job") setOutcome(null);
     // Emptying its last field must not close the part under the person's hands.
     if (moreOpen) setMorePressed(true);
+    isSlotOnly.current = false;
     setDraft(next);
     keep(next);
   };
@@ -156,7 +180,9 @@ export function useNewJob({
     filledFor.current = customer.id;
     setDraft((current) => {
       const next = fillFromCustomer(current, customer);
-      setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
+      if (!isSlotOnly.current) {
+        setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
+      }
       return next;
     });
   }, [customer, userId, businessId]);

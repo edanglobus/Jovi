@@ -1074,7 +1074,11 @@ describe("money page settlement history", () => {
 
     await open();
 
-    expect(none).toEqual(["Settlement history", "No settle-ups yet"]);
+    expect(none).toEqual([
+      "Settlement history",
+      "No settle-ups yet",
+      "Each one is saved here with its date and amount.",
+    ]);
     expect(texts(sectionTitled("Settlement history"))).toEqual([
       "Settlement history",
       "Loading settle-ups…",
@@ -1172,6 +1176,24 @@ describe("money page opens by URL", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-2100-empty-states (B559).
+describe("money page with no balances", () => {
+  it("Given no tech and no settle-up, then both sides say $0, the table keeps its heads with one row that says what goes there, and the history says so", async () => {
+    api.balances = () => ok({ balances: [] });
+    api.settlements = () => ok({ items: [], nextCursor: null });
+
+    await open();
+
+    const heads = [...document.querySelectorAll("th")].map((th) => th.textContent);
+    expect(shown()).toContain("Techs owe you$0");
+    expect(shown()).toContain("You owe$0");
+    expect(heads.slice(0, 4)).toEqual(["Tech", "Status", "Last settled", "Balance"]);
+    expect(shown()).toContain("Each tech's balance shows here");
+    expect(shown()).toContain("When a tech closes a job, you see who owes whom.");
+    expect(shown()).toContain("No settle-ups yet");
+  });
+});
+
 describe("money page v4 layout", () => {
   it("Given loading, error, empty, offline, a failed reload, or a time zone not known, then the page shows what it showed before, in the same words", async () => {
     const calendar = api.answers.getCalendar;
@@ -1188,7 +1210,7 @@ describe("money page v4 layout", () => {
     expect(shown(), "error").toContain("Money couldn't load");
     api.balances = () => ok({ balances: [] });
     await fresh();
-    expect(shown(), "empty").toContain("No balances to settle");
+    expect(shown(), "empty").toContain("Each tech's balance shows here");
     api.balances = () => ok({ balances: WEEK });
     api.answers.getCalendar = never;
     await fresh();
@@ -1262,12 +1284,12 @@ describe("money page states", () => {
     expect(document.querySelector("[data-skeleton]")).not.toBeNull();
   });
 
-  it('Given no tech with entries, when the page shows, then "No balances to settle" shows and no Settle up', async () => {
+  it("Given no tech with entries, when the page shows, then the way it will look shows and no Settle up", async () => {
     api.balances = () => ok({ balances: [] });
 
     await open();
 
-    expect(shown()).toContain("No balances to settle");
+    expect(shown()).toContain("Each tech's balance shows here");
     expect(button("Settle up")).toBeUndefined();
   });
 

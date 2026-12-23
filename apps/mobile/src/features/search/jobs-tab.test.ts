@@ -23,6 +23,7 @@ import {
   allowedFilters,
   applyPicks,
   emptyCard,
+  isQuiet,
   jobGroups,
   jobsAsk,
   jobsChips,
@@ -449,12 +450,27 @@ describe("states", () => {
     expect(cleared).toEqual({ quick: null, picks: noPicks(), q: "" });
   });
 
-  it("Given an empty list, then Needs you alone says Nothing needs you right now; nothing on says No jobs yet", () => {
+  it("Given an empty list, then Needs you alone says Nothing needs you right now; nothing on says it is quiet, with the sleeping picture (B541)", () => {
     const needsYou = emptyCard(filters({ quick: "needs_you" }));
     const nothingOn = emptyCard(noFilters());
 
     expect(needsYou.title).toBe("Nothing needs you right now");
-    expect(nothingOn).toMatchObject({ title: "No jobs yet", action: null });
+    expect(nothingOn).toEqual({ title: "Quiet. Too quiet.", action: null, pose: "asleep" });
+    expect(needsYou.pose).toBeUndefined();
+  });
+});
+
+describe("isQuiet (B541)", () => {
+  it("Given an empty list or no internet, then it is quiet only with no words typed and nothing picked", () => {
+    const quiet = isQuiet("empty", "", noFilters());
+    const typing = isQuiet("empty", "oak", noFilters());
+    const picked = isQuiet("empty", "", filters({ quick: "needs_you" }));
+    const offline = isQuiet("offline", "", noFilters());
+    const pickedOffline = isQuiet("offline", "", filters({ quick: "needs_you" }));
+    const loading = isQuiet("loading", "", noFilters());
+
+    expect([quiet, offline]).toEqual([true, true]);
+    expect([typing, picked, pickedOffline, loading]).toEqual([false, false, false, false]);
   });
 });
 
@@ -487,7 +503,7 @@ describe("permissions", () => {
     expect(labels(tech, noFilters())).toEqual(["All", "In progress", "Canceled", "Filters"]);
   });
 
-  it("Given Needs you was on, when `job.view_all` is taken away, then it is ignored: All is on and an empty list says No jobs yet", () => {
+  it("Given Needs you was on, when `job.view_all` is taken away, then it is ignored: All is on and an empty list says it is quiet", () => {
     const pressed = filters({ quick: "needs_you" });
 
     const left = allowedFilters(tech, A, pressed);
@@ -496,7 +512,7 @@ describe("permissions", () => {
     expect(left).toEqual(noFilters());
     expect(jobsAsk(ctx, tech, left)).toEqual({ kind: "own", body: { businessId: A } });
     expect(chips.filter((chip) => chip.on).map((chip) => chip.label)).toEqual(["All"]);
-    expect(emptyCard(left).title).toBe("No jobs yet");
+    expect(emptyCard(left).title).toBe("Quiet. Too quiet.");
     expect(allowedFilters(owner, A, pressed)).toEqual(pressed);
     expect(allowedFilters(tech, A, filters({ quick: "in_progress" })).quick).toBe("in_progress");
   });

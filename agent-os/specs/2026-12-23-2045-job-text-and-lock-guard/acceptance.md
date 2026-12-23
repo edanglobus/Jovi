@@ -20,6 +20,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a cancel or close reason with an invisible control character, when either app builds the body, then it is gone and the lines stay
 - [x] Given a part name or reason of control characters only, when it is typed, then it counts as blank; a search with fewer than 2 characters left asks without `q`
 - [x] Given closes saved offline by an older build, one with a tab in a part name, when the phone reads them, then all are kept and that one is sent clean with its same key
+- [x] Given a saved close whose cancel reason cleans to nothing, when the phone reads it, then it is kept and sent as "Customer canceled"
 - [x] Given a saved close refused as `validation_failed` for such a text, when the updated app reads it, then it is sent once more with its same key; one that cleaning does not change stays not sent
 - [x] Given an added job type row of control characters only, when setup checks and saves, then it is skipped
 

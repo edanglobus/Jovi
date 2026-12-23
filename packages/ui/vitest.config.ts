@@ -43,6 +43,7 @@ export default defineConfig({
       "src/web/**/*.test.{ts,tsx}",
       "src/icons/**/*.test.ts",
       "src/components/*.test.tsx",
+      "src/motion/*.test.ts",
     ],
     environment: "node",
     server: { deps: { inline: ["lucide-react-native", "react-native-svg"] } },

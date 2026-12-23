@@ -8,12 +8,17 @@ import {
   blockButton,
   calendarAnswer,
   calendarAsks,
+  column,
+  columns,
   find,
+  headOf,
   openCalendar,
   openJob,
   setUpCalendar,
   showWeek,
   tableAnswer,
+  weekRow,
+  weekRows,
   world,
 } from "../../../test/calendar-page.fake";
 import {
@@ -29,6 +34,7 @@ import {
   freeTechs,
   host,
   inDialog,
+  MIKE,
   never,
   OWNER,
   ok,
@@ -58,6 +64,8 @@ afterEach(() => {
 });
 
 const REFRESH = 15_000;
+/** Over an empty grid with a time ahead to book. */
+const NOTE = "Nothing booked yet";
 
 /** The job changes in the API: its row in the calendar and in the Jobs table. */
 const change = (one: typeof day.omar, parts: Partial<typeof day.omar.row>) => {
@@ -265,31 +273,70 @@ describe("calendar side panel stays", () => {
 });
 
 describe("calendar states", () => {
-  it("Given a day or week with no jobs, when it shows, then the page says so and offers New job; another week offers This week too", async () => {
+  // Spec: agent-os/specs/2026-12-23-2100-empty-states (B558): an empty calendar is still a calendar.
+  it("Given a day with no jobs, when Day shows, then the hours and every column are there and a free time starts New job", async () => {
     const newJob = vi.fn();
-    const empty = () => find("section");
-    const inEmpty = (name: string) =>
-      [...(empty()?.querySelectorAll("button") ?? [])].find((one) => words(one) === name);
     await openCalendar(
       <NewJobOpener value={newJob}>
         <CalendarPage />
       </NewJobOpener>,
       [],
     );
-    const emptyDay = words(empty());
-    await press(inEmpty("New job"));
+    await press(button("Next day"));
+    const slots = column("Mike Tan")?.querySelectorAll<HTMLElement>("[data-slot]");
+
+    await press(slots?.[0]);
+
+    expect(columns()).toEqual(["Needs a tech", "Dani Reyes", "Mike Tan", "Carlos Mendez"]);
+    expect(headOf("Mike Tan")).toMatch(/No jobs$/);
+    expect(words(host)).toContain("8 AM");
+    expect(words(host)).toContain(NOTE);
+    expect(newJob).toHaveBeenCalledWith(undefined, {
+      businessId: A,
+      scheduledAt: "2026-12-23T14:00:00.000Z",
+      techId: MIKE,
+    });
+  });
+
+  it("Given a week with no jobs, when Week shows, then the days and a row per tech are there, and a day's head opens it", async () => {
+    await openCalendar(
+      <NewJobOpener value={vi.fn()}>
+        <CalendarPage />
+      </NewJobOpener>,
+      [],
+    );
     await showWeek();
-    const emptyWeek = words(empty());
-    const offersThisWeek = inEmpty("This week") !== undefined;
-    await press(button("Next week"));
+    const rows = weekRows();
+    const days = weekRow("Mike Tan")?.querySelectorAll("[data-day]").length;
+    const week = words(host);
 
-    await press(inEmpty("This week"));
+    await press([...host.querySelectorAll("th button")][3] as HTMLElement);
 
-    expect(emptyDay).toContain("No jobs");
-    expect(newJob).toHaveBeenCalledWith();
-    expect(emptyWeek).toContain("No jobs this week");
-    expect(offersThisWeek).toBe(false);
-    expect(calendarAsks().at(-1)).toMatchObject({ from: "2026-12-21", days: 7 });
+    expect(rows).toEqual(["Needs a tech", "Dani Reyes", "Mike Tan", "Carlos Mendez"]);
+    expect(days).toBe(7);
+    expect(week).toContain(NOTE);
+    expect(calendarAsks().at(-1)).toMatchObject({ from: "2026-12-24", days: 1 });
+  });
+
+  it("Given a past day or week with no jobs, or a day with a job, when it shows, then the grid has no note", async () => {
+    const page = (
+      <NewJobOpener value={vi.fn()}>
+        <CalendarPage />
+      </NewJobOpener>
+    );
+    await openCalendar(page);
+    const withJobs = words(host);
+    await openCalendar(page, []);
+    await press(button("Previous day"));
+    const yesterday = [words(host), columns().length] as const;
+    await showWeek();
+    await press(button("Previous week"));
+
+    expect(withJobs).not.toContain(NOTE);
+    expect(yesterday[0]).not.toContain(NOTE);
+    expect(yesterday[1]).toBe(4);
+    expect(words(host)).not.toContain(NOTE);
+    expect(weekRows()).toHaveLength(4);
   });
 
   it("Given a slow answer, when nothing is held yet, then the page says it is loading and the toolbar stays", async () => {
@@ -357,7 +404,7 @@ describe("calendar live", () => {
 });
 
 describe("calendar permissions", () => {
-  it("Given no `job.create`, when a day has no jobs, then New job is not offered", async () => {
+  it("Given no `job.create`, when a day has no jobs, then the grid shows and New job is not offered", async () => {
     auth.businesses = { [A]: OWNER };
 
     await openCalendar(
@@ -367,8 +414,9 @@ describe("calendar permissions", () => {
       [],
     );
 
-    expect(words(find("section"))).toContain("No jobs");
-    expect(button("New job")).toBeUndefined();
+    expect(columns()).toHaveLength(4);
+    expect(words(host)).not.toContain(NOTE);
+    expect(find("[data-slot]")).toBeNull();
   });
 
   it("Given a 403 or 404 after a day was held, when it lands, then no job, tech name or open panel stays on screen", async () => {

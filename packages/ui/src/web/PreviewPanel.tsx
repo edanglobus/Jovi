@@ -1,10 +1,10 @@
-// Web PreviewPanel (design v4 login and onboarding): a headline over a picture on the warm panel, cut by
+// Web PreviewPanel (design v4 onboarding): a headline over a picture on the warm panel, cut by
 // its bottom edge.
 import type { ReactNode } from "react";
 
 export type PreviewPanelProps = {
   title: string;
-  /** The picture: a PhonePreview's image, a PhoneFrame, a receipt. */
+  /** The picture: a PhoneFrame, a receipt. */
   children: ReactNode;
 };
 

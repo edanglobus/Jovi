@@ -58,7 +58,7 @@ for update
 Postgres locks only rows that match, and checks the `where` again on the new row after a wait, so one
 read does both (`jobs.take_back` does this already; tried on Postgres 16). The check after the read goes away.
 
-Migration `20261224010000_own_job_before_lock.sql`, `create or replace` with the same signatures, so grants
+Migration `20261224050000_own_job_before_lock.sql`, `create or replace` with the same signatures, so grants
 and `business_isolation.sql` stay:
 
 | Function                                                      | Newest body                            | Used by                                       |
@@ -86,6 +86,7 @@ decides, as in 2026-12-23-1432. No policy changes in this item.
   (`close.partNoName`) or "Customer canceled" (`close.canceledTitle`). Dropping the part would drop its cost,
   and an empty text would lose the whole saved list
 - The part forms, the reason field and the web job type name also count such a text as blank
+- On the one-page close (#853) a typed part whose name and price are both blank this way does not hold Close job
 - An export queued with a tab in `q` just before the deploy ends as failed; the person asks again
 
 ## Docs and other open PRs

@@ -12,6 +12,7 @@ import {
   type PendingInvite,
   type Result,
 } from "@jovi/shared";
+import { emailFailReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -71,8 +72,12 @@ async function madeInvite(
     return { ...made, emailSent: true };
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
-    // The vendor error may hold the address: log and report a constant, never the error.
-    const where = { businessId: saved.invite.businessId, inviteId: saved.invite.id };
+    // The vendor error may hold the address: log and report its safe reason, never the error.
+    const where = {
+      businessId: saved.invite.businessId,
+      inviteId: saved.invite.id,
+      reason: emailFailReason(error),
+    };
     deps.logger.error("invite_email_send_failed", where);
     deps.errorReporter.capture(new Error("invite_email_send_failed"), {
       alert: "invite_email_send_failed",

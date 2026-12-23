@@ -1,4 +1,4 @@
-// The close form (F4): number pad, payment method, paid to, parts and the body to send. The API
+// The close form (F4): amount, payment method, paid to, parts and the body to send. The API
 // splits the money; this only collects what the tech typed. Spec: 2026-12-14-1620-close-job-screens
 // The parts, method, body and key rules moved down to @jovi/shared, for the web too (B321).
 import {
@@ -8,9 +8,10 @@ import {
   doneCloseBody,
   MAX_CLOSE_CENTS,
   type MethodPick,
+  type MoneyParty,
   needsPartsConfirm,
+  oneLine,
   type PartDraft,
-  type PaymentMethod,
   pickMethod,
 } from "@jovi/shared";
 
@@ -37,7 +38,17 @@ export function amountCents(text: string): number {
   return Number(whole || "0") * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-/** One key on the number pad. A key that would break the amount is ignored. */
+/** The amount in the field as text without its sign: "$1,850.5" is "1850.5". What breaks it is dropped. */
+export function typedAmount(typed: string): string {
+  // Some phones have a comma on the number keys: with no point yet, the last one is the point.
+  const text = typed.includes(".") ? typed : typed.replace(/,(\d{0,2})$/, ".$1");
+  return [...text.replace(/[^\d.]/g, "")].reduce(
+    (kept, key) => typeAmount(kept, key as AmountKey),
+    "",
+  );
+}
+
+/** One key of the amount. A key that would break the amount is ignored. */
 export function typeAmount(text: string, key: AmountKey): string {
   if (key === "delete") return text.slice(0, -1);
   if (key === ".") {
@@ -52,6 +63,8 @@ export function typeAmount(text: string, key: AmountKey): string {
 
 export interface CloseForm extends MethodPick {
   amountText: string;
+  /** Other is open and shows Check and Venmo. */
+  other: boolean;
   parts: PartDraft[];
   /** Customer email as typed (B133); prefilled only on a job the tech created. */
   email: string;
@@ -62,6 +75,7 @@ export const emptyCloseForm = (): CloseForm => ({
   paymentMethod: null,
   paidTo: "tech",
   paidToByHand: false,
+  other: false,
   parts: [],
   email: "",
 });
@@ -76,32 +90,41 @@ export function emailProblem(text: string): "emailInvalid" | null {
   return customerEmailSchema.safeParse(text).success ? null : "emailInvalid";
 }
 
-/** A done close can go on (or send) only with a method and no bad email: never a silent no-op. */
+/** A done close can send only with an amount, a method and no bad email: never a silent no-op. */
 export const canGoOn = (form: CloseForm): boolean =>
-  form.paymentMethod !== null && emailProblem(form.email) === null;
+  form.amountText !== "" && form.paymentMethod !== null && emailProblem(form.email) === null;
 
-export type MethodGroup = "cash" | "card" | "other";
+/** How they paid, as the page asks it: Check and Venmo are under Other. */
+export type How = "cash" | "card" | "zelle" | "other";
 
-/** The group a method sits in on the screen: Check, Zelle and Venmo are under Other. */
-export const groupOf = (method: PaymentMethod | null): MethodGroup | null =>
-  method === "cash" || method === "card" ? method : method ? "other" : null;
+export const howOf = ({ other, paymentMethod }: CloseForm): How | null =>
+  other ? "other" : (paymentMethod as Exclude<How, "other"> | null);
 
-/** Cash or Card is the method. Other clears Cash or Card until Check, Zelle or Venmo is picked. */
-export function pickGroup(form: CloseForm, group: MethodGroup): CloseForm {
-  if (group !== "other") return pickMethod(form, group);
-  return groupOf(form.paymentMethod) === "other" ? form : { ...form, paymentMethod: null };
+/** Other clears the method until Check or Venmo is picked. */
+export function pickHow(form: CloseForm, how: How): CloseForm {
+  if (how !== "other") return { ...pickMethod(form, how), other: false };
+  return form.other ? form : { ...form, other: true, paymentMethod: null };
 }
 
-/** What the footer button does: the next step, the F4 question, or send. */
-export function nextAction(
-  mode: "done" | "canceled",
-  step: number,
-  amount: number,
-  parts: PartDraft[],
-): "next" | "confirm" | "send" {
-  if (mode === "canceled") return "send";
-  if (step < 3) return "next";
-  return needsPartsConfirm(amount, parts) ? "confirm" : "send";
+/** A part being typed, before it is added. */
+export interface TypedPart {
+  name: string;
+  price: string;
+  paidBy: MoneyParty;
+}
+
+export const noPart = (): TypedPart => ({ name: "", price: "", paidBy: "business" });
+
+/** The name as it is added: one clean line, "" when nothing readable is typed (B552). */
+export const partName = (part: TypedPart): string => oneLine(part.name);
+
+export const isPartTyped = (part: TypedPart): boolean =>
+  partName(part) !== "" || oneLine(part.price) !== "";
+
+/** What Close job does: a part that is typed but not added first, then the F4 question, then send. */
+export function nextAction(form: CloseForm, part: TypedPart): "part_waits" | "confirm" | "send" {
+  if (isPartTyped(part)) return "part_waits";
+  return needsPartsConfirm(amountCents(form.amountText), form.parts) ? "confirm" : "send";
 }
 
 export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"; reason: string };

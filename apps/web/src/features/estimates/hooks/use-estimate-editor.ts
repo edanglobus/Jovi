@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
+import { useActionKeys } from "../../ui";
 import {
   createDraft,
   decideByHand,
@@ -36,7 +37,6 @@ import {
   holdsBody,
   refusalText,
 } from "../estimates";
-import { useActionKeys } from "./use-action-keys";
 import { useFieldFocus } from "./use-field-focus";
 
 /** The page asks for job.close, so whoever is here may decide by hand. */
@@ -124,7 +124,8 @@ export function useEstimateEditor({
     if (refused !== null) return showAsItIsNow(refused);
     switch (code) {
       case "not_found":
-      case "forbidden":
+      case "permission_denied":
+      case "no_business":
         return forget();
       case "estimate_exists":
         return setNotice({ kind: "conflict" });

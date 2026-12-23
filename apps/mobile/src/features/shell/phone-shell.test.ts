@@ -95,7 +95,7 @@ describe("content and the bar", () => {
     const code = read("features/search/screens/JobsList.tsx");
     // One list for every state (B505): the card is what the list shows when it has no rows.
     const list = code.split("<FlatList")[1] ?? "";
-    const card = code.split("function ListState(")[1] ?? "";
+    const card = read("features/search/components/ListState.tsx");
 
     expect(list).toMatch(/contentContainerStyle=\{\[[^\]]*paddingBottom: room/);
     expect(list).toMatch(/ListEmptyComponent=\{[^}]*<ListState\b/);

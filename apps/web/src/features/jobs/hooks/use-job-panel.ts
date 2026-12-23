@@ -73,8 +73,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     edit,
     close,
     closePhoto,
-    /** B334: the business whose jobs may have an Estimate card (`job.close`), else null. */
-    estimatesOf: actions.includes("job.close") ? businessId : null,
+    /** The business whose jobs may have an Estimate (B334) and an Invoice card (B336): `job.close`, else null. */
+    documentsOf: actions.includes("job.close") ? businessId : null,
     userId,
     /** Assigns, sends, closes and corrections that failed after their panel closed: for `LateAssigns`. */
     late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late],

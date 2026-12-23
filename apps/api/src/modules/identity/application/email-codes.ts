@@ -11,6 +11,7 @@ import {
   usernameSchema,
 } from "@jovi/shared";
 import { EMAIL_CODES_PER_DAY } from "../../../platform/email-cap";
+import { emailFailReason, type SafeEmailFailReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -204,10 +205,10 @@ async function storeUnderLimits(
   return ok({ to: outgoing.to, senderName: SENDER_NAME, ...content });
 }
 
-/** Still sending when the request had to answer, or the vendor's error. */
-type SendFailure = "too_slow" | "failed";
+/** Still sending when the request had to answer, or why the send failed. */
+type SendFailure = "too_slow" | SafeEmailFailReason;
 
-/** The vendor error may hold the address: log and report a constant, never the error. */
+/** The vendor error may hold the address: log and report its safe reason, never the error. */
 function reportSendFailed(deps: SendDeps, reason: SendFailure, scope?: RequestScope) {
   (scope?.logger ?? deps.logger).error("email_code_send_failed", {
     code: "email_unavailable",
@@ -237,7 +238,7 @@ export async function sendUnderLimits(
     await deps.email.send(stored.value);
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
-    reportSendFailed(deps, "failed", scope);
+    reportSendFailed(deps, emailFailReason(error), scope);
     return err("email_unavailable");
   }
   return ok(undefined);
@@ -270,7 +271,7 @@ export async function sendInFixedTime(
       answerTime.then(() => "too_slow" as const),
     ]).catch((error) => {
       if (error instanceof VendorCallInTransaction) throw error;
-      return "failed" as const;
+      return emailFailReason(error);
     });
     if (failure) reportSendFailed(deps, failure, scope);
   }

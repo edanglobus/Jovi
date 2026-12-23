@@ -27,15 +27,19 @@ export type LineItemsProps = {
   totals: readonly { label: string; value: string; strong?: boolean }[];
   /** A calm line under the totals. */
   note?: string;
+  /** On a card of the page's own (an invoice): no box around it. */
+  plain?: boolean;
 };
 
-const PADDING = "px-4 @min-[560px]:px-5";
+const BOX = "overflow-clip rounded-sheet border border-solid border-border-default bg-bg-surface";
+const BOX_PADDING = "px-4 @min-[560px]:px-5";
 const WIDE = "@min-[560px]:grid-cols-[minmax(0,1fr)_72px_112px_104px]";
 const WIDE_WITH_REMOVE = "@min-[560px]:grid-cols-[minmax(0,1fr)_72px_112px_96px_32px]";
 const HEAD = "text-caption text-text-tertiary";
 const TEXT = "flex items-center text-body-small tabular-nums @min-[560px]:min-h-10";
 
-export function LineItems({ label, labels, rows, add, totals, note }: LineItemsProps) {
+export function LineItems({ label, labels, rows, add, totals, note, plain }: LineItemsProps) {
+  const padding = plain ? "px-0" : BOX_PADDING;
   const isForm = rows.some((row) => row.remove);
   const wide = isForm ? WIDE_WITH_REMOVE : WIDE;
   // The totals line up with the lines' totals, not with the X.
@@ -46,16 +50,17 @@ export function LineItems({ label, labels, rows, add, totals, note }: LineItemsP
     <section
       aria-label={label}
       className={cn(
-        "@container m-0 box-border overflow-clip rounded-sheet border border-solid border-border-default bg-bg-surface font-sans text-text-primary",
-        LINE_SHADOW,
+        "@container m-0 box-border font-sans text-text-primary",
+        !plain && [BOX, LINE_SHADOW],
       )}
     >
       {/* Every cell says its own label to a screen reader. */}
       <div
         aria-hidden="true"
         className={cn(
-          "hidden gap-x-3 bg-bg-page py-3 @min-[560px]:grid",
-          PADDING,
+          "hidden gap-x-3 py-3 @min-[560px]:grid",
+          !plain && "bg-bg-page",
+          padding,
           wide,
           HEAD,
           "[&>*:nth-child(n+2)]:text-end",
@@ -72,7 +77,7 @@ export function LineItems({ label, labels, rows, add, totals, note }: LineItemsP
             key={row.id}
             className={cn(
               "m-0 box-border grid grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-0 border-t border-solid border-border-default py-3 first:border-t-0 @min-[560px]:py-2.5 @min-[560px]:first:border-t",
-              PADDING,
+              padding,
               wide,
             )}
           >
@@ -123,7 +128,7 @@ export function LineItems({ label, labels, rows, add, totals, note }: LineItemsP
       <dl
         className={cn(
           "m-0 flex flex-col gap-2 border-0 border-t border-solid border-border-default py-4",
-          PADDING,
+          padding,
           totalsEnd,
         )}
       >
@@ -155,7 +160,7 @@ export function LineItems({ label, labels, rows, add, totals, note }: LineItemsP
         <p
           className={cn(
             "m-0 pb-4 text-body-small text-text-tertiary @min-[560px]:text-end",
-            PADDING,
+            padding,
             totalsEnd,
           )}
         >

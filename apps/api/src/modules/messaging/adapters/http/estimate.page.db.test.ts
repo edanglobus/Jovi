@@ -2,7 +2,8 @@
 // frozen version, the answer decides it and tells the office and the tech, and the email limits.
 // The vendors are fakes. The page's look and headers are in estimate.page.test.ts, the rights in
 // supabase/tests/estimate_approve_page.sql, the daily cap in platform/email-cap.db.test.ts.
-// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page, and for a corrected email (B533)
+// agent-os/specs/2026-12-23-2046-estimate-link-email
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Estimate, ListedNotification, NotificationSetting } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +15,13 @@ import {
 import { createFakePushSender } from "../../../../integrations/push";
 import { createLogger } from "../../../../platform/logger";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import {
+  expectNoCrash,
+  inOrderAtRow,
+  startTestDb,
+  type TestDb,
+  untilWaiting,
+} from "../../../../platform/testing";
 import { makeEstimateToken } from "../../index";
 
 const SECRET = "test-email-link-secret-0123456789abcdef";
@@ -129,18 +136,26 @@ async function shop(world: World) {
 }
 type Shop = Awaited<ReturnType<typeof shop>>;
 
-/** A new customer each time, unless `phone` names one; many customers may share one `email`. */
+const jobTypeOf = async (s: Shop) =>
+  (
+    await db.admin`
+      select id from jobs.job_types where business_id = ${s.businessId} and fields = '[]'::jsonb
+       order by sort limit 1`
+  )[0]?.id as string;
+
+/**
+ * A new customer each time, unless `phone` names one; many customers may share one `email`.
+ * `typedEmail` is saved by the route itself, as when the owner types it on the job.
+ */
 async function newJob(
   s: Shop,
   {
     email = SARAH,
     phone = nextPhone(),
     tech,
-  }: { email?: string; phone?: string; tech?: Person } = {},
+    typedEmail,
+  }: { email?: string; phone?: string; tech?: Person; typedEmail?: string } = {},
 ) {
-  const [type] = await db.admin`
-    select id from jobs.job_types where business_id = ${s.businessId} and fields = '[]'::jsonb
-     order by sort limit 1`;
   const jobId = randomUUID();
   await expectStatus(
     await callAs(s.world, s.olive, "POST", "/v1/jobs", {
@@ -149,16 +164,19 @@ async function newJob(
       phone,
       customerName: "Sarah Miller",
       address: "12 Oak St, Austin",
-      jobTypeId: type?.id,
+      jobTypeId: await jobTypeOf(s),
       customFields: {},
       quotedPriceCents: 13_000,
       allowOpenJob: true,
+      ...(typedEmail ? { customerEmail: typedEmail } : {}),
     }),
     201,
   );
-  await db.admin`
-    update customers.customers set email = ${email}
-     where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  if (!typedEmail) {
+    await db.admin`
+      update customers.customers set email = ${email}
+       where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  }
   if (tech) {
     const body = { businessId: s.businessId, techId: tech.userId, allowOverlap: true };
     await expectStatus(
@@ -283,7 +301,7 @@ const cancel = async (s: Shop, jobId: string) => {
   const body = { businessId: s.businessId, reason: "Changed mind" };
   await expectStatus(await callAs(s.world, s.olive, "POST", `/v1/jobs/${jobId}/cancel`, body), 200);
 };
-async function closeDone(s: Shop, jobId: string) {
+async function closeDone(s: Shop, jobId: string, more: object = {}) {
   for (const status of ["on_the_way", "arrived"]) {
     const body = { businessId: s.businessId, status };
     await expectStatus(await callAs(s.world, s.ann, "POST", `/v1/jobs/${jobId}/status`, body), 200);
@@ -294,6 +312,7 @@ async function closeDone(s: Shop, jobId: string) {
     amountCents: 46_981,
     parts: [],
     paymentMethod: "cash",
+    ...more,
   };
   await expectStatus(await callAs(s.world, s.ann, "POST", `/v1/jobs/${jobId}/close`, body), 200);
 }
@@ -858,5 +877,418 @@ describe("estimate email limits (B517)", () => {
         expect(text).not.toContain(secret);
       }
     }
+  });
+});
+
+// B533: a link works only while the address it was mailed to is the customer's saved email.
+describe("estimate link after the email is corrected (B533)", () => {
+  const NEW = "sarah.muller@example.com";
+  const customerOf = async (jobId: string) =>
+    (await db.admin`select customer_id from jobs.jobs where id = ${jobId}`)[0]
+      ?.customer_id as string;
+  const edit = async (s: Shop, jobId: string, changes: object) =>
+    callAs(s.world, s.olive, "PATCH", `/v1/customers/${await customerOf(jobId)}`, {
+      businessId: s.businessId,
+      ...changes,
+    });
+  const correct = async (s: Shop, jobId: string, email: string | null = NEW) =>
+    expectStatus(await edit(s, jobId, { email }), 200);
+  const open = async (s: Shop, path: string) => read(await s.world.app.request(path));
+  const answer = async (s: Shop, path: string, decision: string) =>
+    read(await press(s.world, path, decision));
+  type Page = Awaited<ReturnType<typeof read>>;
+
+  /** Whose estimate it was, and nothing of the estimate, the customer or why it closed. */
+  function expectClosed({ status, html }: Page) {
+    expect(status, html).toBe(410);
+    for (const words of ["not open anymore", "Bright Home Services", "(512) 555-0100"]) {
+      expect(html).toContain(words);
+    }
+    expect(html).not.toMatch(
+      /\$|Sarah|Rekey|Smart lock|Old locks|E-1\d{3}|<button\b|example\.com|correct|changed|address/i,
+    );
+  }
+  function expectOpen({ status, html }: Page) {
+    expect(status, html).toBe(200);
+    expect(html).toContain("Approve estimate");
+    expect(html).toContain("Decline");
+  }
+  const runDue = async (world: World) => {
+    await db.admin`
+      update platform.outbox set next_try_at = now() - interval '1 second' where state = 'waiting'`;
+    await world.app.outbox.deliverDue();
+  };
+
+  it("Given a sent estimate, when the owner corrects the customer's email, then the old link is closed on GET and on Approve and Decline, and the estimate, the job's price, the outbox and the notices do not change", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate, path } = await sent(s);
+    expectOpen(await open(s, path));
+    const before = await everything(s);
+
+    await correct(s, jobId);
+
+    expectClosed(await open(s, path));
+    expectClosed(await answer(s, path, "approved"));
+    expectClosed(await answer(s, path, "declined"));
+    expect((await rowOf(estimate.id))?.status).toBe("sent");
+    expect(await quotedPrice(jobId)).toBe(13_000);
+    expect(await everything(s)).toBe(before);
+  });
+
+  it.each(["saved on a new job", "saved at the close of another job", "cleared"])(
+    "Given a sent estimate, when a new email is saved on the job instead, or the saved one is cleared (%s), then the old link is closed",
+    async (change) => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const phone = nextPhone();
+      const other = await newJob(s, { phone, tech: s.ann });
+      const { jobId, path } = await sent(s, { phone });
+      expectOpen(await open(s, path));
+
+      if (change === "saved on a new job") await newJob(s, { phone, typedEmail: NEW });
+      if (change.includes("close")) await closeDone(s, other, { customerEmail: NEW });
+      if (change === "cleared") await correct(s, jobId, null);
+
+      const [saved] = await db.admin`
+        select email from customers.customers where id = ${await customerOf(jobId)}`;
+      expect(saved?.email).toBe(change === "cleared" ? null : NEW);
+      expectClosed(await open(s, path));
+      expectClosed(await answer(s, path, "approved"));
+    },
+  );
+
+  it("Given an estimate sent to an email that only a tech's added job filled in, when that job is undone, then the old link is closed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const phone = nextPhone();
+    const known = await newJob(s, { phone });
+    await correct(s, known, null);
+    const addedJob = randomUUID();
+    await expectStatus(
+      await callAs(world, s.ann, "POST", "/v1/own-jobs", {
+        id: addedJob,
+        businessId: s.businessId,
+        phone,
+        customerEmail: NEW,
+        address: "12 Oak St, Austin",
+        jobTypeId: await jobTypeOf(s),
+        customFields: {},
+      }),
+      201,
+    );
+    const draft = await draftFor(s, known);
+    await expectStatus(await send(s, draft.id), 200);
+    expect(world.mails().map((mail) => mail.to)).toEqual([NEW]);
+    const path = linkIn(world);
+    expectOpen(await open(s, path));
+
+    const undo = { businessId: s.businessId };
+    await expectStatus(
+      await callAs(world, s.ann, "POST", `/v1/own-jobs/${addedJob}/undo`, undo),
+      200,
+    );
+
+    expectClosed(await open(s, path));
+    expectClosed(await answer(s, path, "approved"));
+  });
+
+  it("Given a closed link, when it is compared with the link of an expired estimate of that business, then status and page are the same", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const corrected = await sent(s);
+    const expired = await sent(s);
+    await correct(s, corrected.jobId);
+    await expire(expired.estimate.id);
+
+    const opened = [await open(s, corrected.path), await open(s, expired.path)];
+    const pressed = [
+      await answer(s, corrected.path, "approved"),
+      await answer(s, expired.path, "approved"),
+    ];
+
+    expect(opened[1]?.status).toBe(410);
+    expect(opened[0]).toEqual(opened[1]);
+    expect(pressed[0]).toEqual(pressed[1]);
+  });
+
+  it("Given a corrected email, when a new version is sent, then its link in the email to the new address opens and approves, and the old link stays closed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate, path } = await sent(s);
+    await correct(s, jobId);
+    expectClosed(await open(s, path));
+
+    const second = await revise(s, estimate.id);
+    await expectStatus(await send(s, second.id), 200);
+
+    expect(world.mails().map((mail) => mail.to)).toEqual([SARAH, NEW]);
+    const newPath = linkIn(world);
+    expectOpen(await open(s, newPath));
+    expect((await answer(s, newPath, "approved")).html).toContain("Estimate approved");
+    expect((await rowOf(second.id))?.status).toBe("approved");
+    expectClosed(await open(s, path));
+  });
+
+  it("Given an email corrected after the send but before the listener runs, when it runs, then the new address gets the email and its link opens", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    const draft = await draftFor(s, jobId);
+    world.provider.down = true;
+    await expectStatus(await send(s, draft.id), 200);
+    await correct(s, jobId);
+    world.provider.down = false;
+
+    await runDue(world);
+
+    expect(world.mails().map((mail) => mail.to)).toEqual([NEW]);
+    const path = linkIn(world);
+    expectOpen(await open(s, path));
+    // The link is the new address's: it closes with that one.
+    await correct(s, jobId, SARAH);
+    expectClosed(await open(s, path));
+  });
+
+  it.each([
+    ["approved", 46_981],
+    ["declined", 13_000],
+  ])(
+    "Given an estimate approved or declined by link (%s), when the email is corrected, then the link is closed, also for the same press again, and the decision and the job's price stay",
+    async (decision, price) => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { jobId, estimate, path } = await sent(s);
+      expect((await answer(s, path, decision)).status).toBe(200);
+      const before = await everything(s);
+
+      await correct(s, jobId);
+
+      expectClosed(await open(s, path));
+      expectClosed(await answer(s, path, decision));
+      expect((await rowOf(estimate.id))?.status).toBe(decision);
+      expect(await quotedPrice(jobId)).toBe(price);
+      expect(await everything(s)).toBe(before);
+    },
+  );
+
+  it("Given an email saved again in other case or with spaces, or an edit of only name, phone or address, when the link is opened, then it still shows Approve and Decline", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, path } = await sent(s);
+
+    for (const changes of [
+      { email: "  Sarah.MILLER@Example.com " },
+      { name: "Sara Miller" },
+      { phone: nextPhone() },
+      { lastAddress: "14 Oak St, Austin" },
+    ]) {
+      await expectStatus(await edit(s, jobId, changes), 200);
+      expectOpen(await open(s, path));
+    }
+
+    // Another address does close this link, so the checks above are not empty.
+    await correct(s, jobId);
+    expectClosed(await open(s, path));
+  });
+
+  it("Given an email corrected and then set back to the first address, when the first link is opened, then it works again", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate, path } = await sent(s);
+    await correct(s, jobId);
+    expectClosed(await open(s, path));
+
+    await correct(s, jobId, SARAH);
+
+    expectOpen(await open(s, path));
+    expect((await answer(s, path, "approved")).status).toBe(200);
+    expect((await rowOf(estimate.id))?.status).toBe("approved");
+  });
+
+  it("Given two jobs of one customer with a sent estimate each, when the email is corrected, then both old links are closed; another customer's link still works", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const phone = nextPhone();
+    const first = await sent(s, { phone });
+    const second = await sent(s, { phone });
+    // The same address on another customer: only the one who was edited counts.
+    const other = await sent(s);
+
+    await correct(s, first.jobId);
+
+    expectClosed(await open(s, first.path));
+    expectClosed(await open(s, second.path));
+    expectOpen(await open(s, other.path));
+  });
+
+  it("Given a job a tech added with an email that was not saved, when the link sent to the saved address is opened, then it works", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const phone = nextPhone();
+    const known = await newJob(s, { phone });
+    const jobId = randomUUID();
+    await expectStatus(
+      await callAs(world, s.ann, "POST", "/v1/own-jobs", {
+        id: jobId,
+        businessId: s.businessId,
+        phone,
+        customerEmail: "typed.by.ann@example.com",
+        address: "12 Oak St, Austin",
+        jobTypeId: await jobTypeOf(s),
+        customFields: {},
+      }),
+      201,
+    );
+    expect(await customerOf(jobId)).toBe(await customerOf(known));
+    const draft = await draftFor(s, jobId);
+
+    await expectStatus(await send(s, draft.id, s.ann), 200);
+
+    expect(world.mails().map((mail) => mail.to)).toEqual([SARAH]);
+    const path = linkIn(world);
+    expectOpen(await open(s, path));
+    // It follows the saved address, not the typed one.
+    await correct(s, jobId, "typed.by.ann@example.com");
+    expectClosed(await open(s, path));
+  });
+
+  it("Given an erased customer, when their link is opened, then it answers 404 as before", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, path } = await sent(s);
+    await correct(s, jobId);
+    expectClosed(await open(s, path));
+    await cancel(s, jobId);
+
+    await erase(s, jobId);
+
+    for (const page of [await open(s, path), await answer(s, path, "approved")]) {
+      expect(page.status).toBe(404);
+      expect(page.html).toContain(LINK_BAD);
+      expect(page.html).not.toContain("Bright Home Services");
+    }
+  });
+
+  it("Given a link with no address in it (mailed before this change), when the email is corrected, then it works as before", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate, path } = await sent(s);
+    const oldLink = pathTo(s, estimate.id);
+    expect(oldLink).not.toBe(path);
+
+    await correct(s, jobId);
+
+    expectClosed(await open(s, path));
+    expectOpen(await open(s, oldLink));
+    expect((await answer(s, oldLink, "approved")).html).toContain("Estimate approved");
+    expect((await rowOf(estimate.id))?.status).toBe("approved");
+  });
+
+  it("Given a link of business A, when business B saves the same or another email on its own customer, then A's link does not change", async () => {
+    const world = makeWorld();
+    const [a, b] = [await shop(world), await shop(world)];
+    const phone = nextPhone();
+    const mine = await sent(a, { phone });
+    const theirs = await newJob(b, { phone, email: "first@example.com" });
+
+    for (const email of [SARAH, NEW, null]) {
+      await correct(b, theirs, email);
+      expectOpen(await open(a, mine.path));
+    }
+
+    // A's own correction does close it, also while B has the first address saved.
+    await correct(b, theirs, SARAH);
+    await correct(a, mine.jobId);
+    expectClosed(await open(a, mine.path));
+  });
+
+  it("Given a closed link that was opened and answered, when the log is read, then neither address, nor its hash, nor the token is in it", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, path } = await sent(s);
+    await correct(s, jobId);
+
+    expectClosed(await open(s, path));
+    expectClosed(await answer(s, path, "approved"));
+
+    const log = world.lines.join("\n");
+    expect(log).toContain("/e/:token");
+    const hashes = [SARAH, NEW].map((email) => createHash("sha256").update(email).digest("hex"));
+    for (const secret of [SARAH, NEW, ...hashes, path.slice("/e/".length)]) {
+      expect(log).not.toContain(secret);
+    }
+  });
+
+  describe("races", () => {
+    const atCustomer = async (jobId: string, calls: (() => Promise<Response>)[]) => {
+      const customer = await customerOf(jobId);
+      const answers = await inOrderAtRow(
+        db.admin,
+        (tx) => tx`select 1 from customers.customers where id = ${customer} for update`,
+        calls,
+      );
+      await expectNoCrash(answers);
+      return answers as [Response, Response];
+    };
+    const pressing = (s: Shop, path: string) => async () => press(s.world, path, "approved");
+
+    it("Given a page that was read as open, when the email is corrected before the decision is saved, then nothing changes and the page is closed", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { jobId, estimate, path } = await sent(s);
+      const before = await everything(s);
+      let pressed: Promise<Response> | undefined;
+
+      // The press has read the open page once it waits for the job.
+      await db.admin.begin(async (tx) => {
+        const [me] = await tx`select pg_backend_pid() as pid`;
+        await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
+        pressed = pressing(s, path)();
+        await untilWaiting(db.admin, me?.pid as number, 1);
+        await correct(s, jobId);
+      });
+      const page = await read((await pressed) as Response);
+
+      expectClosed(page);
+      expect((await rowOf(estimate.id))?.status).toBe("sent");
+      expect(await everything(s)).toBe(before);
+    });
+
+    it("Given a correction that is not committed yet, when Approve is pressed, then it waits and is refused", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { jobId, estimate, path } = await sent(s);
+      const before = await everything(s);
+
+      const [corrected, pressed] = await atCustomer(jobId, [
+        () => edit(s, jobId, { email: NEW }),
+        pressing(s, path),
+      ]);
+
+      expect(corrected.status).toBe(200);
+      expectClosed(await read(pressed));
+      expect((await rowOf(estimate.id))?.status).toBe("sent");
+      expect(await everything(s)).toBe(before);
+    });
+
+    it("Given an Approve that is not committed yet, when the email is corrected, then the correction waits and the approval stands", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { jobId, estimate, path } = await sent(s);
+
+      const [pressed, corrected] = await atCustomer(jobId, [
+        pressing(s, path),
+        () => edit(s, jobId, { email: NEW }),
+      ]);
+
+      const page = await read(pressed);
+      expect(page.status).toBe(200);
+      expect(page.html).toContain("Estimate approved");
+      expect(corrected.status).toBe(200);
+      expect((await rowOf(estimate.id))?.status).toBe("approved");
+      expect(await quotedPrice(jobId)).toBe(46_981);
+      expectClosed(await open(s, path));
+    });
   });
 });

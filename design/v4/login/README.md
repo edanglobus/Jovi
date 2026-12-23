@@ -1,5 +1,7 @@
 # Log in (Ledger v4.4, approved 2026-12-22)
 
+Since 2026-12-23 the panel beside the form and the phone Welcome show the mascot with the app: `../bax`.
+
 "The app itself": the form beside a phone that shows the owner's Today screen. Edan picked this
 direction (D) on 2026-12-22 and turned down two street maps, a soft light and a big letter. The
 other screens were drawn after his pick in the same look. Figma page "08 New look · v4", section

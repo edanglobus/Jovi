@@ -1,0 +1,46 @@
+// Close the job, the parts row: how many and what they cost, and the lines under it once it is open.
+import { type Cents, formatMoney } from "@jovi/shared";
+import { ListRow, TextLink } from "@jovi/ui";
+import { View } from "react-native";
+import { t } from "../../../i18n";
+import { partsTotals } from "../close-form";
+import type { ClosePage } from "../hooks/use-close-page";
+import { PartsEditor } from "./PartsEditor";
+
+export function PartsRow({ page }: { page: ClosePage }) {
+  const { form, part, sending, partsOpen: isOpen } = page;
+  const { lines, totalCents, businessPaidCents } = partsTotals(form.parts);
+  const isAllMine = lines > 0 && businessPaidCents === 0;
+  const word = isOpen ? "close.partsDone" : lines === 0 ? "close.partsAdd" : "close.partsEdit";
+  return (
+    <View>
+      <ListRow
+        icon="briefcase"
+        title={t(isAllMine ? "close.partsMine" : "close.parts")}
+        line={
+          lines === 0
+            ? t("close.optional")
+            : t("close.partsCount", { count: lines, cost: formatMoney(totalCents as Cents) })
+        }
+        end={
+          <TextLink
+            aria-label={`${t(word)}: ${t("close.parts")}`}
+            disabled={sending}
+            onPress={() => page.setPartsOpen(!isOpen)}
+          >
+            {t(word)}
+          </TextLink>
+        }
+      />
+      {isOpen ? (
+        <PartsEditor
+          parts={form.parts}
+          part={part}
+          disabled={sending}
+          onChange={(parts) => page.setForm({ ...form, parts })}
+          onPart={page.setPart}
+        />
+      ) : null}
+    </View>
+  );
+}

@@ -1,11 +1,13 @@
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, pageRoutes } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { createApp } from "../../app";
+import { createFakeDb } from "../db";
 import { AppError, conflict, notFound, rateLimited } from "../errors";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
-import { type AppEnv, createErrorHandler, requestContext } from "./index";
+import { type AppEnv, createErrorHandler, rejectAllTokens, requestContext } from "./index";
 
 function setup({ causeCode }: { causeCode?: unknown } = {}) {
   const lines: Record<string, unknown>[] = [];
@@ -103,6 +105,37 @@ describe("request context", () => {
 
     expect(JSON.stringify(lines)).not.toContain("5550001111");
   });
+});
+
+// Spec: agent-os/specs/2026-12-23-2047-links-out-of-logs. Google's own line for these is left out
+// (infra/terraform/bootstrap), so ours is the only one.
+describe("the request line of a link in a customer email", () => {
+  it.each(pageRoutes.map((page) => [page.method.toUpperCase(), page.path] as const))(
+    "Given a call to %s %s, when the API's lines are read, then there is one request line with the route pattern and no token",
+    async (method, path) => {
+      const token = `v1.${"aB3_-".repeat(12)}`;
+      const lines: string[] = [];
+      const app = createApp({
+        logger: createLogger("debug", {}, (line) => lines.push(line)),
+        errorReporter: createFakeErrorReporter(),
+        verifyToken: rejectAllTokens,
+        db: createFakeDb(() => []),
+      });
+      const url = path.replace("{token}", token);
+
+      await app.request(`${url}?from=${token}`, {
+        method,
+        headers: { referer: `https://api.example.com${url}` },
+      });
+
+      const requestLines = lines
+        .map((line) => JSON.parse(line))
+        .filter((line) => /^request( rejected| failed)?$/.test(line.message));
+      expect(requestLines).toHaveLength(1);
+      expect(requestLines[0]).toMatchObject({ method, route: path.replace("{token}", ":token") });
+      expect(lines.join("\n")).not.toContain(token.slice(3));
+    },
+  );
 });
 
 describe("error handler", () => {

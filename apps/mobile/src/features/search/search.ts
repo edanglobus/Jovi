@@ -2,7 +2,7 @@
 // the list, the totals and the saved sets; this builds the asks, the words and the states.
 // Spec: agent-os/specs/2026-12-15-1025-search-extras
 
-import type { ApiResult } from "@jovi/shared";
+import type { ApiResult, MascotPose } from "@jovi/shared";
 import {
   activeJobStatuses,
   addDays,
@@ -440,8 +440,15 @@ export function jobsListState(query: {
 
 export type StateAction = { kind: "clear" | "retry"; label: string } | null;
 
-/** The card of a state: its words and its one button. "ready" shows no card. */
-export function stateCard(state: JobsListState): { title: string; action: StateAction } {
+/** A state's words and its one button, with a mascot when the whole page has nothing to show. */
+export type StateWords = {
+  title: string;
+  action: StateAction;
+  pose?: Extract<MascotPose, "asleep" | "unplugged">;
+};
+
+/** The card of a state. "ready" shows no card. */
+export function stateCard(state: JobsListState): StateWords {
   switch (state) {
     case "loading":
       return { title: t("search.loading"), action: null };
@@ -452,7 +459,8 @@ export function stateCard(state: JobsListState): { title: string; action: StateA
     case "offline":
       return {
         title: t("search.offline"),
-        action: { kind: "retry", label: t("search.checkConnection") },
+        action: { kind: "retry", label: t("search.retry") },
+        pose: "unplugged",
       };
     case "ready":
       return { title: "", action: null };

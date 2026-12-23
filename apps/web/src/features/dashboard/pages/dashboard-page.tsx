@@ -1,5 +1,5 @@
 import type { Board, BoardJob } from "@jovi/shared";
-import { Button, Card, DRAWER_ROOM, StatStrip, EmptyState as WebEmptyState } from "@jovi/ui/web";
+import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
@@ -33,11 +33,14 @@ function TodayBody({
   data,
   now,
   onAssign,
+  onFirstJob,
 }: {
   board: Board;
   data: DashboardData;
   now: Date;
   onAssign: (job: BoardJob) => void;
+  /** The business has no job at all: opens New job. */
+  onFirstJob: (() => void) | null;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
@@ -54,7 +57,13 @@ function TodayBody({
         <NeedsYou board={board} now={now} can={data.can} onAssign={(item) => onAssign(item.job)} />
         <YourTechs board={board} />
       </div>
-      <Schedule board={board} schedule={data.schedule} onRetry={data.retrySchedule} />
+      <Schedule
+        board={board}
+        schedule={data.schedule}
+        onRetry={data.retrySchedule}
+        canAdd={data.can.create}
+        onFirstJob={onFirstJob}
+      />
     </div>
   );
 }
@@ -73,8 +82,7 @@ function NoBoard({ data }: { data: DashboardData }) {
 
 /** The offline or "Couldn't refresh" banner above a held board; nothing otherwise. */
 function StateBanner({ data }: { data: DashboardData }) {
-  // The new owner home shows no schedule, so a failed one is not said there.
-  const state = data.newOwner ? data.state : bannerState(data.state, data.schedule);
+  const state = bannerState(data.state, data.schedule);
   if (state === "offline") return <OfflineBanner onRetry={data.retry} />;
   if (state !== "stale") return null;
   return (
@@ -84,51 +92,6 @@ function StateBanner({ data }: { data: DashboardData }) {
       body={t("dashboard.staleBody")}
       action={{ label: t("ui.error.retry"), onPress: data.retry }}
     />
-  );
-}
-
-/** The day; for a new owner (`onNewJob`) one of the two empty homes instead. */
-function DayBody({
-  board,
-  data,
-  now,
-  setUp,
-  onNewJob,
-  onAssign,
-}: {
-  board: Board;
-  data: DashboardData;
-  now: Date;
-  /** The Get started card shows. */
-  setUp: boolean;
-  onNewJob: (() => void) | null;
-  onAssign: (job: BoardJob) => void;
-}) {
-  if (!onNewJob) return <TodayBody board={board} data={data} now={now} onAssign={onAssign} />;
-  if (setUp) return <NothingToday onNewJob={onNewJob} />;
-  return (
-    <EmptyState
-      title={t("dashboard.newOwner")}
-      body={t("dashboard.newOwnerBody")}
-      action={{ label: t("dashboard.createFirstJob"), onPress: onNewJob }}
-    />
-  );
-}
-
-/** Under the Get started card while there is no job at all (B330). */
-function NothingToday({ onNewJob }: { onNewJob: () => void }) {
-  return (
-    <Card style={{ borderRadius: "var(--radius-sheet)" }}>
-      <WebEmptyState
-        icon="calendar"
-        title={t("dashboard.nothingToday")}
-        body={t("dashboard.nothingTodayBody")}
-      >
-        <Button variant="secondary" icon="plus" onClick={onNewJob}>
-          {t("dashboard.newJob")}
-        </Button>
-      </WebEmptyState>
-    </Card>
   );
 }
 
@@ -145,7 +108,7 @@ export function DashboardPage() {
   const board = data.state === "error" || data.state === "no_access" ? undefined : data.board;
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
-  const assigning = useAssigning(board && !newOwner ? data.businessId : null, data.can.assign);
+  const assigning = useAssigning(board ? data.businessId : null, data.can.assign);
   if (!board || data.businessId === null) {
     return (
       <>
@@ -181,13 +144,12 @@ export function DashboardPage() {
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
           {card}
-          <DayBody
+          <TodayBody
             board={board}
             data={data}
             now={now}
-            setUp={card !== null}
-            onNewJob={newOwner ? newJob : null}
             onAssign={assigning.onOpen}
+            onFirstJob={newOwner ? newJob : null}
           />
         </div>
       </div>
