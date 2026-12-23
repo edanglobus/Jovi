@@ -2,9 +2,10 @@
 
 1. **B540** The `Bax` component in both apps
 2. **B541** Phone: start, welcome, first day, no jobs, no internet, help (after 1)
-3. **B542** Phone: new offer and setup finished (after 1, B352, B473)
+3. **B542** Phone: new offer (after 1, B352)
 4. **B543** Phone: closing a job, moving (after 1, B353)
 5. **B544** Phone: best month (after 1, B462)
 6. **B545** Web: log in, first day, no jobs (after 1)
 7. **B546** Invite email (after 1)
-8. **B547** Face in phone notices (after 1). First check what Expo push can show on iOS and Android
+8. **B548** Phone: setup finished (after 1, B473)
+9. **B547** Face in phone notices (after 1). First check what Expo push can show on iOS and Android

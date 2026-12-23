@@ -6,7 +6,7 @@
 - [ ] Given the peeking pose on a card, when it renders at any size, then the cut under his body is on the card's top edge with no gap
 - [ ] Given both apps, when they show Bax, then the picture comes from the one component
 
-## Phone (B541, B542)
+## Phone (B541, B542, B548)
 
 - [ ] Given the app is opening, when it is ready, then the start screen goes away without waiting for Bax
 - [ ] Given no session, when Welcome opens, then he peeks over the card and Log in and Create account work as before

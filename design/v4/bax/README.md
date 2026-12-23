@@ -12,7 +12,7 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/202
 | `phone-no-internet`    | 413:735  | B541 | Unplugged, Try again                                        |
 | `phone-help`           | 413:865  | B541 | Sticker beside "Stuck? Ask me."                             |
 | `phone-new-offer`      | 413:598  | B542 | Peeks over a new offer on the tech's Today                  |
-| `phone-setup-finished` | 413:376  | B542 | Thumbs up after setup                                       |
+| `phone-setup-finished` | 413:376  | B548 | Thumbs up after setup                                       |
 | `phone-job-closed`     | 413:691  | B543 | Jumps and laughs with the split (moving)                    |
 | `phone-best-month`     | 413:791  | B544 | Trophy when a tech passes their best month                  |
 | `web-log-in`           | 413:1006 | B545 | Leans on a wrench, replaces the phone picture from `login/` |

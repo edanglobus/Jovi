@@ -26,13 +26,14 @@ under ten words, the useful part first: "Quiet. Too quiet.", "Keep working. I sa
 - **B540** One `Bax` component per app (web and phone), with `pose` and `size`, behind the UI door. It holds the
   pictures, the peeking edge and the reduced motion rule. Pictures come from `design/v4/bax/poses`, in the size each app needs
 - **B541** Phone: start, welcome, first day, no jobs, no internet, help
-- **B542** Phone: new offer on the tech's Today, and setup finished
+- **B542** Phone: new offer on the tech's Today
 - **B543** Phone: closing a job. `idle` while the tech checks the amounts, then `cheer` once, then `laugh`. The split shows
   at once and never waits for him. Next job works during the movement
 - **B544** Phone My month: "Your best month yet" when this month's pay passes `bestMonth`, which the API already sends
 - **B545** Web: log in (Bax on yellow replaces the phone picture), first day, no jobs
 - **B546** The invite email to a tech gets the `wave` picture, hosted by us, with text that works when pictures are off
 - **B547** Notices on the phone show his face: new job, job split, settle-up day
+- **B548** Phone: setup finished, waits for the phone setup (B473)
 
 ## Small choices (Claude's, easy to change)
 
