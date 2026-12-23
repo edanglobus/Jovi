@@ -118,6 +118,8 @@ export function ListRow({
   const hasEnd = Boolean(end);
   const wholeRow = hasEnd ? undefined : onPress;
   const wordsOnly = hasEnd ? onPress : undefined;
+  // How narrow the words get before the end moves under them; the avatar takes 52 of it.
+  const wordsBasis = avatar && hasEnd ? "basis-52" : "basis-40";
   // Said in full, else the avatar's name would be read too.
   const spoken = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
   return (
@@ -131,7 +133,7 @@ export function ListRow({
       <Part
         onPress={wordsOnly}
         aria-label={wordsOnly ? spoken([title, line]) : undefined}
-        className="min-h-11 shrink grow basis-40 flex-row items-center gap-3 px-4 py-[11px]"
+        className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${wordsBasis}`}
       >
         <Start icon={icon} avatar={avatar} />
         <View className="min-w-0 flex-1">

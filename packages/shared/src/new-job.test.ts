@@ -94,6 +94,8 @@ describe("New job rules both apps use", () => {
     expect(hasMoreValue(nothing, lockout)).toBe(false);
     expect(hasMoreValue({ ...nothing, customFields: { unit: "4B" } }, lockout)).toBe(false);
     expect(hasMoreValue(nothing, undefined)).toBe(false);
+    // Sent as nothing by `oneLine`, so it is nothing here too.
+    expect(hasMoreValue({ ...nothing, notes: "\u0000 \u0007" }, lockout)).toBe(false);
   });
 
   it("Given a problem on a hidden field, from the form or the API, then that part opens", () => {

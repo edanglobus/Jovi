@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-19-0240-shared-warning-dialog (B253).
+// Spec: agent-os/specs/2026-12-19-0240-shared-warning-dialog (B253), 2026-12-23-1433-phone-money-v4 (B381).
 // File guard (the mobile tests are node only, so we read files instead of rendering). It sits in
 // shell (the folder needs a door for `pnpm structure`) but checks every feature folder.
 import { describe, expect, it } from "vitest";
@@ -58,8 +58,8 @@ describe("shared warning Dialog", () => {
     expect(own).toEqual([]);
   });
 
-  it("given the mobile feature folders, when their files are read, then TechBalanceScreen, BusyDialog (New job) and TabScreen import Dialog from @jovi/ui", () => {
-    const screens = ["TechBalanceScreen", "BusyDialog", "TabScreen"].map((name) => {
+  it("given the mobile feature folders, when their files are read, then SettleConfirm (Money and a tech's balance), BusyDialog (New job) and TabScreen import Dialog from @jovi/ui", () => {
+    const screens = ["SettleConfirm", "BusyDialog", "TabScreen"].map((name) => {
       const path = featureFiles.find((file) => file.endsWith(`/${name}.tsx`));
       return {
         name,

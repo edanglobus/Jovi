@@ -9,6 +9,7 @@ import {
   archiveSections,
   archiveState,
   historyLinkRoute,
+  historyLookBack,
   monthDetailBackRoute,
   monthDetailSubtitle,
   monthRoute,
@@ -147,5 +148,26 @@ describe("History permissions", () => {
 
     expect(row.line).toContain("earned $2,000");
     expect(row.line).not.toMatch(/profit/i);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381)
+describe("History in Look back (B381)", () => {
+  it('Given an owner or a tech, then History reads "Past jobs, month by month" and opens the screen it opened before; a person in no business has no row', () => {
+    const business = "0193b6a0-7c00-7000-8000-00000000000a";
+
+    const rows = [["balance.view_all"], ["balance.view_own"]].map((actions) =>
+      historyLookBack({ [business]: actions } as never),
+    );
+
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        title: "History",
+        line: "Past jobs, month by month",
+        icon: "clock",
+        href: historyLinkRoute(),
+      });
+    }
+    expect(historyLookBack({})).toBeNull();
   });
 });

@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short
 import { businessClock } from "./calendar/calendar";
 import type { CustomerLookup } from "./contract/customers";
+import { oneLine } from "./control-characters";
 import type { FieldDefinition } from "./trade-packs";
 
 type TypeWithFields = { fields: readonly FieldDefinition[] } | undefined;
@@ -15,7 +16,7 @@ export type When = (typeof whenChoices)[number];
 export const todayIn = (now: Date, timeZone: string): string => businessClock(now, timeZone).day;
 
 const isBlank = (value: string | boolean | null | undefined): boolean =>
-  value == null || (typeof value === "string" && value.trim() === "");
+  value == null || (typeof value === "string" && oneLine(value) === "");
 
 /** The picked type's fields shown right under Job type. */
 export const requiredFields = (jobType: TypeWithFields): FieldDefinition[] =>

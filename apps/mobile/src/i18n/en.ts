@@ -673,21 +673,20 @@ export const en = {
   "money.lines.offline": "No connection. Your lines show when you're back online.",
   "money.lines.showMore": "Show more",
   "money.lines.moreFailed": "We couldn't load more lines.",
-  // The owner's Balances by tech and Close week (B89)
-  "money.owner.title": "Balances",
-  "money.owner.subtitle": "Who owes whom, from closed jobs",
-  "money.owner.owedToYou": "Owed to you",
+  // Who owes you, Settle up and Close week (B89, B381)
+  "money.owner.settleUpDay": "Settle-up day is {day}",
+  "money.owner.owedToYou": "Techs owe you",
   "money.owner.youOweOne": "You owe {name} {amount}",
   "money.owner.youOweMany": {
     one: "You owe {count} tech {amount}",
     other: "You owe {count} techs {amount}",
   },
-  "money.owner.note":
-    "Cash your techs collected that belongs to the business. It drops to $0 when you mark it paid.",
-  "money.owner.byTech": "By technician",
-  "money.owner.byTechHint": "Tap a name to see every job behind the number",
-  "money.owner.owesYou": "Owes you",
-  "money.owner.youOweThem": "You owe them",
+  "money.owner.settleUp": "Settle up",
+  "money.owner.settleUpWith": "Settle up with {name}",
+  "money.owner.techOwesAmount": "{name} owes {amount}",
+  "money.owner.jobs": { one: "{count} job", other: "{count} jobs" },
+  "money.owner.jobsSince": { one: "{count} job since {day}", other: "{count} jobs since {day}" },
+  "money.owner.lastSettled": "Last settled {day}",
   "money.owner.empty": "No balances to settle",
   "money.owner.loading": "Loading…",
   "money.owner.failed": "We couldn't load balances.",
@@ -697,7 +696,6 @@ export const en = {
   "money.owner.techSettled": "All settled with {name}",
   "money.owner.back": "Balances",
   "money.owner.closeWeek": "Close week",
-  "money.owner.rowArrow": "›",
   "money.settle.received.title": "Mark {amount} as received?",
   "money.settle.received.body":
     "Confirm that {name} paid you. This closes {name}'s week and starts a new balance at $0.",
@@ -707,6 +705,8 @@ export const en = {
     "Confirm that you paid {name}. This closes {name}'s week and starts a new balance at $0.",
   "money.settle.paid.confirm": "Mark as paid",
   "money.settle.cancel": "Cancel",
+  // Look back (B381); each row's words are with its own feature
+  "money.lookBack": "Look back",
   // "Question a line" (B69). Design: earnings-settle-up-dispute-a-line
   "money.question.title": "Question a line",
   "money.question.header": "Settle-up · {business}",
@@ -728,6 +728,7 @@ export const en = {
   "money.question.offline": "No connection. This line shows when you're back online.",
   "money.question.back": "Back",
   "money.settle.failed": "Couldn't complete settlement",
+  "money.settle.failedWith": "Couldn't complete settlement with {name}",
   "money.settle.already": "Already settled",
   "money.settle.changed":
     "The balance changed, so this didn't go through. Check the amount and try again.",
@@ -857,8 +858,11 @@ export const en = {
   "insights.gone": "You no longer have access to this business.",
   "insights.retry": "Try again",
   "insights.open": "This month",
+  "insights.openBusinessLine": "Income, profit, best job types",
+  "insights.openOwnLine": "Your earnings and best job types",
   // History, Month detail and Excel export (B27)
   "history.open": "History",
+  "history.openLine": "Past jobs, month by month",
   "history.back": "History & Export",
   "history.eyebrow": "History",
   "history.subtitle": "Export sends exactly what you see.",
@@ -1222,6 +1226,7 @@ export const en = {
   "ownerJob.edit.jobTypeHelper": "Picking a type sets its usual length. You can still change it.",
   "ownerJob.edit.jobTypeUsually": "Usually {length}",
   "settleUps.open": "Settle-ups",
+  "settleUps.openLine": "What was settled, and for which jobs",
   "settleUps.back": "Balances",
   "settleUps.eyebrow": "Money",
   "settleUps.title": "Settle-ups",
@@ -1253,6 +1258,7 @@ export const en = {
   "settleUps.export": "Export this settle-up",
   "settleUps.fileName": `${PRODUCT_NAME} · Settle-up · {name} · {day}.xlsx`,
   "mySettleUps.open": "My settle-ups",
+  "mySettleUps.openLine": "What was settled, and for which jobs",
   "mySettleUps.back": "Money",
   "mySettleUps.eyebrow": "Money · only your own",
   "mySettleUps.title": "My settle-ups",

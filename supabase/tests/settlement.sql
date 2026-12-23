@@ -1,5 +1,5 @@
 -- B18 acceptance: weekly settlement, balances since it, locked jobs and read-only settlements.
--- Spec: agent-os/specs/2026-12-14-0700-settlement
+-- Spec: agent-os/specs/2026-12-14-0700-settlement, 2026-12-23-1433-phone-money-v4 (B381: jobs and settled_at)
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -288,7 +288,11 @@ select is(
         ledger.balances(pg_temp.key_pro())::text,
         ledger.entries_page(pg_temp.key_pro(), pg_temp.ann(), null, null, 25) ->> 'entries'],
   array['closed', '-8900', '3', 'true',
-        '[{"tech_id": "00000000-0000-0000-0000-0000000042a1", "tech_name": "Ann", "balance_cents": 0}, {"tech_id": "00000000-0000-0000-0000-0000000042a3", "tech_name": "Dan", "balance_cents": -3000}]',
+        jsonb_build_array(
+          jsonb_build_object('tech_id', pg_temp.ann(), 'tech_name', 'Ann', 'balance_cents', 0, 'jobs', 0,
+                             'settled_at', (select answer -> 'settlement' -> 'closed_at' from first_week)),
+          jsonb_build_object('tech_id', pg_temp.dan(), 'tech_name', 'Dan', 'balance_cents', -3000, 'jobs', 1,
+                             'settled_at', null))::text,
         '[]'],
   'Given a tech with unsettled entries, when the owner closes their week, then one settlement holds exactly those entries with their sum, the tech''s balance is 0 and their lines are empty; other techs keep theirs'
 );

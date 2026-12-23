@@ -1,7 +1,14 @@
 // Spec: agent-os/specs/2026-12-15-0630-owner-balances (B89: Confirm settlement dialog and Close week)
-import { type ApiResult, closeSettlement, type Settlement, settleSide } from "@jovi/shared";
+import {
+  type ApiResult,
+  closeSettlement,
+  type SessionState,
+  type Settlement,
+  settleSide,
+} from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { settleDialog, settleFlow } from "./settle";
+import { type Desk, settleDesk, settleDialog, settleFlow } from "./settle";
+import { settleDesks } from "./settle-desks";
 
 const dani = "0193b6a0-7c00-7000-8000-0000000000a1";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
@@ -258,5 +265,416 @@ describe("settleFlow sends the amount seen", () => {
       ["key-1", -41650],
       ["key-2", -47000],
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381, Settling). Assumed: settle.ts exports
+//   settleDesk({ businessId, call, newKey, reload(techId), haptic, onChange }), what the page holds:
+//     state(): { dialog: { techId, words, sending, failed: string | null } | null, note: string | null }
+//       (note: the line over the rows)
+//     open({ techId, techName, balanceCents }), cancel(), confirm(): Promise<void>
+//   noteFor(techId): the same line, only when it is about that tech (their balance screen)
+//   settle-desks.ts keeps one desk per person and business, above every screen (use-settle.ts).
+describe("settling from the Money page", () => {
+  const mike = "0193b6a0-7c00-7000-8000-0000000000a2";
+  const carlos = "0193b6a0-7c00-7000-8000-0000000000a3";
+  const daniOwes = { techId: dani, techName: "Dani", balanceCents: -31000 };
+  const mikeOwes = { techId: mike, techName: "Mike", balanceCents: -10650 };
+  type Sent = {
+    body: { businessId: string; techId: string; seenBalanceCents: number };
+    idempotencyKey: string;
+    answer: (value: Answer) => void;
+    /** No answer comes, e.g. no network. */
+    lose: () => void;
+  };
+
+  /** A desk whose calls wait until the test answers them. */
+  function desk(read?: () => Promise<void>) {
+    const sent: Sent[] = [];
+    const reloaded: string[] = [];
+    const haptics: string[] = [];
+    let keys = 0;
+    const page = settleDesk({
+      businessId: shopA,
+      call: (_route, input) =>
+        new Promise<Answer>((answer, reject) => {
+          sent.push({ ...input, answer, lose: () => reject(new Error("no network")) });
+        }),
+      newKey: () => {
+        keys += 1;
+        return `key-${keys}`;
+      },
+      reload: async (techId) => {
+        reloaded.push(techId);
+        await read?.();
+      },
+      haptic: (kind) => {
+        haptics.push(kind);
+      },
+      onChange: () => undefined,
+    });
+    /** Confirms the open dialog and answers its call. */
+    const confirmWith = async (answer: Answer) => {
+      const done = page.confirm();
+      sent.at(-1)?.answer(answer);
+      await done;
+    };
+    return { page, sent, reloaded, haptics, confirmWith };
+  }
+
+  it('Given Dani\'s Settle up, then the dialog asks "Mark $310.00 as received?" and nothing is sent; given Carlos\'s, "Mark $63.00 as paid?"', () => {
+    const { page, sent } = desk();
+
+    page.open(daniOwes);
+    const danis = page.state().dialog?.words.title;
+    page.cancel();
+    page.open({ techId: carlos, techName: "Carlos", balanceCents: 6300 });
+    const carlosTitle = page.state().dialog?.words.title;
+
+    expect(danis).toBe("Mark $310.00 as received?");
+    expect(carlosTitle).toBe("Mark $63.00 as paid?");
+    expect(sent).toEqual([]);
+  });
+
+  it("Given Mark as received, then `closeSettlement` is sent with that business, that tech and the balance seen, and balances and that tech's lines are read again", async () => {
+    const { page, sent, reloaded, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(settled);
+
+    expect(sent.map((one) => one.body)).toEqual([
+      { businessId: shopA, techId: dani, seenBalanceCents: -31000 },
+    ]);
+    expect(reloaded).toEqual([dani]);
+  });
+
+  it("Given the answer is settled, then the dialog closes and the success haptic plays", async () => {
+    const { page, haptics, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(settled);
+
+    expect(page.state()).toEqual({ dialog: null, note: null });
+    expect(haptics).toEqual(["success"]);
+  });
+
+  it("Given a failure and Try again, then the same Idempotency-Key is sent", async () => {
+    const { page, sent, haptics, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(failure("internal_error", 500));
+    const failed = page.state();
+    await confirmWith(settled);
+
+    expect(failed.dialog).toMatchObject({
+      techId: dani,
+      sending: false,
+      failed: "Couldn't complete settlement",
+    });
+    expect(failed.note).toBeNull();
+    expect(sent.map((one) => one.idempotencyKey)).toEqual(["key-1", "key-1"]);
+    expect(haptics).toEqual(["success"]);
+  });
+
+  it.each([
+    [
+      "balance_changed",
+      "The balance changed, so this didn't go through. Check the amount and try again.",
+    ],
+    ["nothing_to_settle", "Already settled"],
+  ])(
+    "Given `%s`, then the dialog closes, balances are read again and the line over the rows says why",
+    async (code, why) => {
+      const { page, reloaded, haptics, confirmWith } = desk();
+      page.open(daniOwes);
+
+      await confirmWith(failure(code, 409));
+
+      expect(page.state()).toEqual({ dialog: null, note: why });
+      expect(reloaded).toEqual([dani]);
+      expect(haptics).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["settled", settled],
+    ["failed", failure("internal_error", 500)],
+    ["balance_changed", failure("balance_changed", 409)],
+  ])(
+    "Given Dani's dialog was closed while it sent and Mike's is open, when Dani's answer comes (%s), then Mike's dialog stays as it was and can be confirmed",
+    async (_name, danisAnswer) => {
+      const { page, sent } = desk();
+      page.open(daniOwes);
+      const danis = page.confirm();
+      page.cancel();
+      page.open(mikeOwes);
+      const before = page.state().dialog;
+
+      sent[0]?.answer(danisAnswer);
+      await danis;
+      const after = page.state().dialog;
+      void page.confirm();
+
+      expect(before).toMatchObject({ techId: mike, sending: false, failed: null });
+      expect(after).toEqual(before);
+      expect(sent.map((one) => [one.body.techId, one.body.seenBalanceCents])).toEqual([
+        [dani, -31000],
+        [mike, -10650],
+      ]);
+    },
+  );
+
+  it("Given Dani's dialog was closed while it sent, when it fails, then the line over the rows reads \"Couldn't complete settlement with Dani\"; the next Settle up clears it", async () => {
+    const { page, sent } = desk();
+    page.open(daniOwes);
+    const danis = page.confirm();
+    page.cancel();
+
+    sent[0]?.answer(failure("internal_error", 500));
+    await danis;
+    const failed = page.state();
+    page.open(mikeOwes);
+
+    expect(failed).toEqual({ dialog: null, note: "Couldn't complete settlement with Dani" });
+    expect(page.state().note).toBeNull();
+  });
+
+  it("Given Dani's dialog was closed while it sent, when `balance_changed` comes, then the line over the rows reads \"Couldn't complete settlement with Dani\", balances are read again and no dialog opens", async () => {
+    const { page, sent, reloaded, haptics } = desk();
+    page.open(daniOwes);
+    const danis = page.confirm();
+    page.cancel();
+
+    sent[0]?.answer(failure("balance_changed", 409));
+    await danis;
+
+    expect(page.state()).toEqual({
+      dialog: null,
+      note: "Couldn't complete settlement with Dani",
+    });
+    expect(reloaded).toEqual([dani]);
+    expect(haptics).toEqual([]);
+  });
+
+  it.each([
+    ["settled", settled],
+    ["nothing_to_settle", failure("nothing_to_settle", 409)],
+  ])(
+    "Given Dani's dialog was closed while it sent, when the answer is %s, then the page says nothing: the money is settled",
+    async (_name, answer) => {
+      const { page, sent, reloaded } = desk();
+      page.open(daniOwes);
+      const danis = page.confirm();
+      page.cancel();
+
+      sent[0]?.answer(answer);
+      await danis;
+
+      expect(page.state()).toEqual({ dialog: null, note: null });
+      expect(reloaded).toEqual([dani]);
+    },
+  );
+
+  it("Given Dani's dialog was closed while it sent, when Settle up with Dani is tapped again, then the same dialog shows, still sending, and nothing more is sent", async () => {
+    const { page, sent } = desk();
+    page.open(daniOwes);
+    const danis = page.confirm();
+    page.cancel();
+
+    page.open(daniOwes);
+    const again = page.state().dialog;
+    await page.confirm();
+    sent[0]?.answer(settled);
+    await danis;
+
+    expect(again).toMatchObject({ techId: dani, sending: true });
+    expect(sent).toHaveLength(1);
+    expect(page.state().dialog).toBeNull();
+  });
+
+  it("Given a dialog that is sending, when Mark as received is tapped again, then nothing more is sent", async () => {
+    const { page, sent } = desk();
+    page.open(daniOwes);
+
+    const first = page.confirm();
+    const second = page.confirm();
+    const sending = page.state().dialog?.sending;
+    sent[0]?.answer(settled);
+    await Promise.all([first, second]);
+
+    expect(sending).toBe(true);
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    ["fails", (one: Sent) => one.answer(failure("internal_error", 500))],
+    ["is lost", (one: Sent) => one.lose()],
+  ])(
+    "Given an answer that %s, then balances are read again without waiting, and Try again keeps the key",
+    async (_name, end) => {
+      let reads = 0;
+      // A read that never ends must not hold the dialog on sending.
+      const { page, sent } = desk(() => {
+        reads += 1;
+        return new Promise(() => undefined);
+      });
+      page.open(daniOwes);
+      const danis = page.confirm();
+
+      const [first] = sent;
+      if (first) end(first);
+      await danis;
+      const failed = page.state().dialog;
+      void page.confirm();
+
+      expect(reads).toBe(1);
+      expect(failed).toMatchObject({ sending: false, failed: "Couldn't complete settlement" });
+      expect(sent.map((one) => one.idempotencyKey)).toEqual(["key-1", "key-1"]);
+    },
+  );
+
+  it("Given a failure and a read that fails too, then the dialog still offers Try again", async () => {
+    const { page, confirmWith } = desk(() => Promise.reject(new Error("no network")));
+    page.open(daniOwes);
+
+    await confirmWith(failure("internal_error", 500));
+
+    expect(page.state().dialog).toMatchObject({ sending: false, failed: expect.any(String) });
+  });
+
+  it("Given a line about Dani, then Dani's balance screen shows it and Mike's does not", async () => {
+    const { page, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(failure("nothing_to_settle", 409));
+
+    expect(page.noteFor(dani)).toBe("Already settled");
+    expect(page.noteFor(mike)).toBeNull();
+  });
+
+  describe("one desk above Money and the tech's balance screen", () => {
+    const owner = "0193b6a0-7c00-7000-8000-0000000000c1";
+    const other = "0193b6a0-7c00-7000-8000-0000000000c2";
+    const shopB = "0193b6a0-7c00-7000-8000-0000000000b2";
+    const signedIn = (userId: string, accessToken = "token"): SessionState => ({
+      status: "signed_in",
+      session: { userId, accessToken },
+    });
+
+    /** The app: a session that can change, and each screen asking for its desk. */
+    function app() {
+      let state = signedIn(owner);
+      const listeners = new Set<() => void>();
+      const desks = settleDesks({
+        state: () => state,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      });
+      const sent: Sent[] = [];
+      const reloaded: string[] = [];
+      const haptics: string[] = [];
+      const make =
+        (businessId: string) =>
+        (onChange: () => void): Desk =>
+          settleDesk({
+            businessId,
+            call: (_route, input) =>
+              new Promise<Answer>((answer, reject) => {
+                sent.push({ ...input, answer, lose: () => reject(new Error("no network")) });
+              }),
+            newKey: () => `key-${sent.length + 1}`,
+            reload: async (techId) => {
+              reloaded.push(techId);
+            },
+            haptic: (kind) => {
+              haptics.push(kind);
+            },
+            onChange,
+          });
+      const screen = (userId = owner, businessId = shopA) =>
+        desks.find({ userId, businessId }, make(businessId));
+      const session = (next: SessionState) => {
+        state = next;
+        for (const listener of listeners) listener();
+      };
+      return { screen, session, sent, reloaded, haptics };
+    }
+
+    it("Given Dani's dialog was closed on Money while it sent, when Close week is tapped on Dani's balance screen, then the same dialog shows, still sending, and nothing more is sent", async () => {
+      const { screen, sent } = app();
+      const money = screen();
+      money.open(daniOwes);
+      void money.confirm();
+      money.cancel();
+
+      const techScreen = screen();
+      techScreen.open(daniOwes);
+      await techScreen.confirm();
+
+      expect(techScreen.state().dialog).toMatchObject({ techId: dani, sending: true });
+      expect(sent).toHaveLength(1);
+    });
+
+    it("Given Dani's balance screen was left while it sent, when it fails, then Money's line reads \"Couldn't complete settlement with Dani\"", async () => {
+      const { screen, sent } = app();
+      const money = screen();
+      let changes = 0;
+      money.subscribe(() => {
+        changes += 1;
+      });
+      const techScreen = screen();
+      techScreen.open(daniOwes);
+      const danis = techScreen.confirm();
+      techScreen.cancel();
+      const before = changes;
+
+      sent[0]?.answer(failure("internal_error", 500));
+      await danis;
+
+      expect(money.state().note).toBe("Couldn't complete settlement with Dani");
+      expect(changes).toBeGreaterThan(before);
+      // React reads the state again and again: the same object until it changes.
+      expect(money.state()).toBe(money.state());
+    });
+
+    it("Given two businesses, then each has its own desk", () => {
+      const { screen } = app();
+      screen().open(daniOwes);
+
+      expect(screen(owner, shopB).state().dialog).toBeNull();
+    });
+
+    it("Given a refreshed session of the same person, then the desk stays", () => {
+      const { screen, session } = app();
+      screen().open(daniOwes);
+
+      session(signedIn(owner, "token-2"));
+
+      expect(screen().state().dialog).toMatchObject({ techId: dani });
+    });
+
+    it.each<[string, SessionState, string]>([
+      ["signs out and in again", { status: "signed_out" }, owner],
+      ["is replaced by another person", signedIn(other), other],
+    ])(
+      "Given a settle-up on its way, when the person %s, then the next desk is empty and the late answer does nothing",
+      async (_name, next, nextUser) => {
+        const { screen, session, sent, reloaded, haptics } = app();
+        const money = screen();
+        money.open(daniOwes);
+        const danis = money.confirm();
+
+        session(next);
+        session(signedIn(nextUser));
+        sent[0]?.answer(settled);
+        await danis;
+
+        expect(screen(nextUser).state()).toEqual({ dialog: null, note: null });
+        expect(haptics).toEqual([]);
+        expect(reloaded).toEqual([]);
+      },
+    );
   });
 });

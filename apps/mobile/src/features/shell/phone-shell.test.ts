@@ -71,7 +71,6 @@ describe("content and the bar", () => {
     ["the board", "features/board/components/OwnerBoards.tsx"],
     ["the calendar", "features/calendar/components/OwnerCalendars.tsx"],
     ["the jobs list", "features/search/screens/JobsList.tsx"],
-    ["the balances", "features/money/components/BalanceCards.tsx"],
   ])("Given %s, then its end has the bar's room under it", (_name, path) => {
     const code = read(path);
 
@@ -83,6 +82,13 @@ describe("content and the bar", () => {
     expect(code).toContain("useTabBarRoom()");
     expect(ends).not.toEqual([]);
     expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
+  });
+
+  it("Given the balances, then the page scrolls with the bar's room under it (`TabScreen scroll`)", () => {
+    const tag = tagOf(read("features/money/screens/MoneyScreen.tsx"), "TabScreen");
+
+    expect(tag).toContain('tab="money"');
+    expect(tag).toMatch(/\bscroll\b/);
   });
 
   it("Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it", () => {
@@ -119,7 +125,11 @@ describe("content and the bar", () => {
 
     const order = ["<TabPage", "<OfflineBar", "{children"].map((part) => screen.indexOf(part));
 
-    expect(TABS.filter((tab) => !tabRoute(tab).includes(`<TabScreen`))).toEqual([]);
+    // Money's route renders only its screen (B381).
+    const pageOf = (tab: string) =>
+      tab === "money" ? read("features/money/screens/MoneyScreen.tsx") : tabRoute(tab);
+    expect(tabRoute("money")).toContain("<MoneyScreen />");
+    expect(TABS.filter((tab) => !pageOf(tab).includes(`<TabScreen`))).toEqual([]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(bar?.count).toContain("2 waiting");

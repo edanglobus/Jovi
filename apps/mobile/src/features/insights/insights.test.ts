@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import {
   insightsBusiness,
   insightsLink,
+  insightsLookBack,
   insightsQuery,
   insightsState,
   insightTiles,
@@ -466,5 +467,30 @@ describe("insightsState for My month", () => {
     expect(insightsState({ ...base, isPending: true, offline: false })).toBe("loading");
     expect(insightsState({ ...base, isPending: false, offline: false })).toBe("failed");
     expect(insightsState({ ...base, isPending: false, offline: true })).toBe("offline");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381). Assumed: each feature gives its Look
+// back row as { id, title, line, icon, href } or null; here insightsLookBack(businesses).
+describe("This month in Look back (B381)", () => {
+  const A = "0193b6a0-7c00-7000-8000-00000000000a";
+  const B = "0193b6a0-7c00-7000-8000-00000000000b";
+
+  it('Given `analytics.view_all` in the business This month shows, then its line reads "Income, profit, best job types"; without it, "Your earnings and best job types"', () => {
+    const owner = insightsLookBack({ [A]: ["analytics.view_all"] });
+    const tech = insightsLookBack({ [A]: ["balance.view_own"] });
+    // This month shows the first business by id: the right in the other one doesn't count.
+    const other = insightsLookBack({ [B]: ["analytics.view_all"], [A]: ["balance.view_own"] });
+
+    expect(owner).toMatchObject({ title: "This month", line: "Income, profit, best job types" });
+    expect(tech?.line).toBe("Your earnings and best job types");
+    expect(other?.line).toBe("Your earnings and best job types");
+  });
+
+  it("Given an owner, then This month opens the screen it opened before; a person in no business has no row", () => {
+    const row = insightsLookBack({ [A]: ["analytics.view_all"] });
+
+    expect(row).toMatchObject({ icon: "chart", href: "/insights" });
+    expect(insightsLookBack({})).toBeNull();
   });
 });
