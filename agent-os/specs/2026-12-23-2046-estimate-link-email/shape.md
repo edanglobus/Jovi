@@ -10,15 +10,15 @@ The link carries, sealed, the hash of the address it was mailed to. Opening and 
 customer's saved email **now**. Another one, or none: the link is closed. One check where the link is read, so
 no write path has to remember to revoke, and a new one is covered too.
 
-| What changes the saved email                                             | Old link                           |
-| ------------------------------------------------------------------------ | ---------------------------------- |
-| Customer edit (`customers.edit`), also clearing it                       | closed                             |
-| An email saved on a job, by who creates jobs or at the close             | closed                             |
-| Undo of a job a tech added, when it takes the email away or changes it   | closed                             |
-| Only upper or lower case, or spaces around it (`messaging.email_hash`)   | works                              |
-| Name, phone or address of the customer; an email a tech typed that was not saved (B435) | works               |
-| Corrected back to the first address                                      | works again, if still open         |
-| Customer erased                                                          | 404, as today                      |
+| What changes the saved email                                                            | Old link                   |
+| --------------------------------------------------------------------------------------- | -------------------------- |
+| Customer edit (`customers.edit`), also clearing it                                      | closed                     |
+| An email saved on a job, by who creates jobs or at the close                            | closed                     |
+| Undo of a job a tech added, when it takes the email away or changes it                  | closed                     |
+| Only upper or lower case, or spaces around it (`messaging.email_hash`)                  | works                      |
+| Name, phone or address of the customer; an email a tech typed that was not saved (B435) | works                      |
+| Corrected back to the first address                                                     | works again, if still open |
+| Customer erased                                                                         | 404, as today              |
 
 - All links of that customer follow, on every job
 - **Page**: the 410 "This estimate is not open anymore" that expired and replaced links show: business name, phone,
