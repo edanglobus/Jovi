@@ -62,10 +62,10 @@ beforeEach(async () => {
 });
 afterEach(tearDown);
 
-async function filled(method = "Cash") {
-  const row = await openJob(<JobsPage />, omar());
+async function filled(parts: Parameters<typeof omar>[0] = {}) {
+  const row = await openJob(<JobsPage />, omar(parts));
   await startClose();
-  await pick(method);
+  await pick("Cash");
   await wait(400);
   return row;
 }
@@ -226,14 +226,35 @@ describe("closing", () => {
     }
   });
 
-  it("Given the form is open, when the job is read and is no longer `arrived`, then it says the job changed and the button is off", async () => {
-    const row = await filled();
-    api.answers.getJobDetail = detailsOf([row], { status: "on_the_way" });
+  // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
+  it("Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed", async () => {
+    const row = await filled({ status: "accepted" });
+    await fill("Customer paid", "150.25");
 
-    await readAgain();
+    for (const status of ["on_the_way", "arrived"] as const) {
+      api.answers.getJobDetail = detailsOf([row], { status });
+      await readAgain();
 
-    expect(panel()).toContain("This job changed. Nothing was saved from here.");
-    expect(isOff(closeButton())).toBe(true);
+      expect(panel(), status).not.toContain("This job changed");
+      expect(field("Customer paid")?.value, status).toBe("150.25");
+    }
+    await press(closeButton());
+
+    expect(closes().map(({ body }) => body)).toMatchObject([
+      { result: "done", amountCents: 15_025 },
+    ]);
+  });
+
+  it("Given the form is open on an accepted job, when the job is given back, canceled or done, then it says the job changed and the button is off", async () => {
+    for (const status of ["new", "canceled", "done"] as const) {
+      const row = await filled({ status: "accepted" });
+      api.answers.getJobDetail = detailsOf([row], { status });
+
+      await readAgain();
+
+      expect(panel(), status).toContain("This job changed. Nothing was saved from here.");
+      expect(isOff(closeButton()), status).toBe(true);
+    }
   });
 
   it("Given a close in flight, then the fields, Back and Cancel are off; given the panel was closed and it fails, then the page names the job and why", async () => {

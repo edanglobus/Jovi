@@ -2,6 +2,7 @@
 # If the projects don't exist yet, apply in two steps (see infra/README.md).
 billing_account_id = "000000-000000-000000"
 budget_currency    = "USD" # must match the billing account's currency
+alert_email        = "alerts@example.com" # who hears when our emails stop
 
 environments = {
   dev     = { project_id = "jovi-dev-xxxx", budget_usd = 10, branch = "develop" }

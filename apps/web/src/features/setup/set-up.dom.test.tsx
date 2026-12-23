@@ -81,13 +81,13 @@ afterEach(tearDown);
 
 describe("step 1, trade", () => {
   it.each(["/", "/setup", "/money"])(
-    'Given a new owner with no business, when any page opens (%s), then the seven trades show in pack order with "Step 1 of 4", and no Back or Finish later',
+    'Given a new owner with no business, when any page opens (%s), then the seven trades show in pack order with "Step 1 of 5", and no Back or Finish later',
     async (address) => {
       await open(address);
 
       await until(() => expect(trades().map(nameOf)).toEqual(TRADE_NAMES));
 
-      expect(shown()).toContain("Step 1 of 4");
+      expect(shown()).toContain("Step 1 of 5");
       expect(main()?.querySelector("h1")?.textContent).toBe("What kind of work do you do?");
       expect(pickedTrade()).toEqual([]);
       expect(button("Back")).toBeUndefined();
@@ -177,7 +177,7 @@ describe("step 2, business", () => {
     expect(receipt).toContain("Thanks, Sarah.");
     expect(receipt).toContain("Drain cleaning");
     expect(receipt).toContain("$300");
-    expect(shown()).toContain("Step 2 of 4");
+    expect(shown()).toContain("Step 2 of 5");
     expect(main()?.querySelector("h1")?.textContent).toBe("What is your business called?");
     expect(button("Back")).toBeDefined();
     expect(button("Finish later")).toBeUndefined();
@@ -451,7 +451,7 @@ describe("step 2, business", () => {
 
       await until(() => expect(trades()).toHaveLength(7));
 
-      expect(shown()).toContain("Step 1 of 4");
+      expect(shown()).toContain("Step 1 of 5");
       expect(findField("Business name")).toBeUndefined();
     },
   );

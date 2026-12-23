@@ -2,7 +2,7 @@ import { JobTypesLink, SettleUpDayLink } from "../../features/business-settings"
 import { MeLinks } from "../../features/me";
 import { NotificationsLinks } from "../../features/notifications";
 import { TabScreen } from "../../features/shell";
-import { InviteTechLink } from "../../features/team";
+import { TeamLink } from "../../features/team";
 
 export default function MeTab() {
   return (
@@ -11,7 +11,7 @@ export default function MeTab() {
       <MeLinks />
       <JobTypesLink />
       <SettleUpDayLink />
-      <InviteTechLink />
+      <TeamLink />
     </TabScreen>
   );
 }

@@ -80,4 +80,18 @@ describe("@jovi/ui/web StepPage", () => {
     expect(narrow.host.textContent).toContain("Fields");
     narrow.done();
   });
+
+  // B472, spec 2026-12-23-1430-web-setup-last-steps (Ready).
+  it("Given no step, then the title shows with no bars and no step label", () => {
+    const view = mount(
+      <StepPage logo="Servlex" title="You're ready." actions={<button type="button">Go</button>}>
+        Rows
+      </StepPage>,
+    );
+
+    expect(view.host.querySelector("main h1")?.textContent).toBe("You're ready.");
+    expect(view.host.querySelectorAll("[data-step]")).toHaveLength(0);
+    expect(view.host.querySelector("main")?.textContent).toBe("You're ready.RowsGo");
+    view.done();
+  });
 });

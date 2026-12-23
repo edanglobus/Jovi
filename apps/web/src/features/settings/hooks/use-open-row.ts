@@ -1,8 +1,9 @@
 // Which row of Settings, Business is open (B474): one at a time, and typed text is never dropped by
-// another Edit.
+// another Edit. `/settings?edit=share` opens one at once (B472).
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-export type RowKey = "name" | "phone" | "address" | "google" | "share" | "settleUp" | "timeZone";
+const ROW_KEYS = ["name", "phone", "address", "google", "share", "settleUp", "timeZone"] as const;
+export type RowKey = (typeof ROW_KEYS)[number];
 
 /** What the form of the open row needs. */
 export type OpenRow = {
@@ -19,26 +20,26 @@ export type Rows = OpenRow & {
   editButtonId: (key: RowKey) => string;
 };
 
-const focusFirstField = (formId: string) =>
+export const focusFirstField = (formId: string) =>
   document
     .getElementById(formId)
     ?.querySelector<HTMLElement>('input:not([type="radio"]), select')
     ?.focus();
 
-export function useOpenRow(): Rows {
+/** `wanted`: the row the address names. An unknown name opens none. */
+export function useOpenRow(wanted: unknown): Rows {
   const id = useId();
   const formId = `${id}-form`;
-  const [open, setOpen] = useState<RowKey | null>(null);
+  const [open, setOpen] = useState(() => ROW_KEYS.find((key) => key === wanted) ?? null);
   const [isHeld, setHeld] = useState(false);
   const hasChanges = useRef(false);
   const last = useRef<RowKey | null>(null);
 
-  // Focus follows: into the row that opens, back to the Edit of the one that closed.
+  // Focus goes back to the Edit of the row that closed. `RowForm` takes it in.
   useEffect(() => {
-    if (open) focusFirstField(formId);
-    else if (last.current) document.getElementById(`${id}-${last.current}`)?.focus();
+    if (!open && last.current) document.getElementById(`${id}-${last.current}`)?.focus();
     last.current = open;
-  }, [open, id, formId]);
+  }, [open, id]);
 
   const show = useCallback((key: RowKey | null) => {
     hasChanges.current = false;

@@ -74,8 +74,15 @@ so issue #802 asks Edan if they should go. If yes, only `jobs.close_tells_custom
 
 ## Clients, after this PR
 
-- **Web**: `closeShown` in `apps/web/src/features/jobs/close.ts` is the one place. PR 784 changes that
-  folder, so it is the last task
+- **Web** (B521): `closeShown` in `apps/web/src/features/jobs/close.ts` is the one place, for the footer
+  and for the open form's "this job changed". No new words.
+  Autopilot default (Edan can change): on accepted and on the way the button is a secondary one,
+  because the usual next step is the tech's; on arrived it stays the main one
+- **Another tech under the open form** (B521): the form remembers the tech it opened with. Another one is
+  "this job changed", and no split is asked or shown. Opened again it keeps what is about the customer or the business, never what
+  the old tech had or paid (`forAnotherTech` in `close.ts`)
+- **Still open**: `closeJob` and `previewJobClose` don't name a tech, so a change the web has not read
+  yet is not caught. A `techId` the caller saw, checked under the job's lock, would close that gap
 - **Phone**: there is no owner close. `OwnerJobScreen` has none, and `CloseJobScreen` reads
   `getJobWork`, which answers only the caller's own active job. It needs a Close button on
   `owner-job`, the close screen fed from `getJobDetail`, and a design. An owner on their own job

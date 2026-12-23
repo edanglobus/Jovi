@@ -30,4 +30,29 @@ describe("@jovi/ui FormNote", () => {
     expect(view.host.querySelector('[role="alert"]')).toBeNull();
     view.done();
   });
+
+  // B480, spec 2026-12-23-1434-phone-team-invites.
+  it('Given align="center", then the line is centered, in both tones; given a `FormNote` without it, then it looks as before', () => {
+    const view = mount(<FormNote>{RESEND}</FormNote>);
+    const lineClass = () => view.host.querySelector("[data-class]")?.getAttribute("data-class");
+    const without = lineClass();
+
+    view.show(
+      <FormNote align="center" tone="neutral">
+        {RESEND}
+      </FormNote>,
+    );
+    const neutral = lineClass();
+    view.show(
+      <FormNote align="center" tone="error">
+        {AGAIN}
+      </FormNote>,
+    );
+    const error = lineClass();
+
+    expect(without).toBe("font-sans text-body-small text-text-tertiary");
+    expect(neutral).toContain("text-center");
+    expect(error).toContain("text-center");
+    view.done();
+  });
 });

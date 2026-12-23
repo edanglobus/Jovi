@@ -1,5 +1,6 @@
 // Settings, the Business tab (B295, rows since B474, design v4/onboarding/web-settings-business): every
 // setup answer as a row, edited in place one at a time, by a preview of a receipt.
+import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
@@ -40,7 +41,8 @@ function BusinessRows({ businessId, seesTeam }: { businessId: string; seesTeam: 
   const { business, failed, retry, save } = useBusinessDetails(businessId);
   const logo = useBusinessLogo(businessId);
   const team = useTeamRows(businessId, seesTeam);
-  const rows = useOpenRow();
+  const { edit } = useSearch({ strict: false }) as { edit?: unknown };
+  const rows = useOpenRow(edit);
   const [typed, setTyped] = useState<Typed>(null);
   const isNarrow = useNarrowWindow();
   if (!business) {

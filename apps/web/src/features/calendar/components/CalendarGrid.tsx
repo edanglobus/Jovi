@@ -1,0 +1,64 @@
+import { type Calendar, type JobStatus, nowLine, type TodayTech } from "@jovi/shared";
+import { CalendarDay, CalendarWeek, DotLegend } from "@jovi/ui/web";
+import { headStatus } from "../../jobs";
+import type { PreviewBlock } from "../assign";
+import { dayView, type JobActions, weekView } from "../blocks";
+import {
+  type CalendarView,
+  dayTitle,
+  gridHours,
+  hourLabel,
+  timeLabel,
+  weekHeads,
+  weekTitle,
+} from "../calendar";
+
+/** One status of each word, as a job moves. */
+const LEGEND: JobStatus[] = ["new", "accepted", "on_the_way", "arrived", "done", "canceled"];
+
+export type CalendarGridProps = {
+  view: CalendarView;
+  calendar: Calendar;
+  now: Date;
+  /** The business's today. */
+  today: string;
+  techsNow: TodayTech[] | undefined;
+  preview: PreviewBlock | null;
+  actions: JobActions;
+  onOpenDay: (day: string) => void;
+};
+
+/** The held day by tech, or the week with what each dot means under it. */
+export function CalendarGrid(props: CalendarGridProps) {
+  const { view, calendar, now, today, actions } = props;
+  const { from, timeZone } = calendar;
+  if (view === "day") {
+    const hours = gridHours(calendar);
+    const minute = nowLine(now, from, timeZone);
+    return (
+      <CalendarDay
+        label={dayTitle(from)}
+        fromHour={hours.from}
+        hours={Array.from({ length: hours.to - hours.from + 1 }, (_, i) =>
+          hourLabel(hours.from + i),
+        )}
+        now={minute === null ? undefined : { minute, label: timeLabel(minute) }}
+        columns={dayView(props, actions)}
+      />
+    );
+  }
+  return (
+    <div style={{ display: "grid", gap: "var(--space-xl)" }}>
+      <CalendarWeek
+        label={weekTitle(from)}
+        days={weekHeads(from, today).map(({ day, ...head }) => ({
+          ...head,
+          id: day,
+          onOpen: () => props.onOpenDay(day),
+        }))}
+        rows={weekView(props, actions)}
+      />
+      <DotLegend items={LEGEND.map((status) => headStatus({ status }))} />
+    </div>
+  );
+}

@@ -76,9 +76,9 @@ const contactForm = (
   email: invite.email ?? "",
 });
 
-const startOf = (invite: PendingInvite | null): State => ({
+const startOf = (invite: PendingInvite | null, start = EMPTY_INVITE): State => ({
   step: invite ? "again" : "form",
-  form: invite ? contactForm(invite) : EMPTY_INVITE,
+  form: invite ? contactForm(invite) : start,
   errors: {},
   failed: null,
   busy: false,
@@ -173,6 +173,8 @@ export type InviteOptions = {
   businessId: string | null;
   /** A waiting invite to send again. */
   invite?: PendingInvite | null;
+  /** What a new invite's form starts with: typed before the page was left. */
+  start?: InviteForm | undefined;
   /** An invite was made or is gone: read the list again. */
   onChanged?: () => void;
   /** Access is gone (403, 404). Left out: the form says it failed; a resend's link goes. */
@@ -181,8 +183,8 @@ export type InviteOptions = {
 
 export type InviteView = ReturnType<typeof useInvite>;
 
-export function useInvite({ businessId, invite = null, onChanged, onLost }: InviteOptions) {
-  const [state, setState] = useState(() => startOf(invite));
+export function useInvite({ businessId, invite = null, start, onChanged, onLost }: InviteOptions) {
+  const [state, setState] = useState(() => startOf(invite, start));
   // A new business starts clean, set during render so nothing of A shows on B.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {

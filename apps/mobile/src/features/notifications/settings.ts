@@ -10,14 +10,15 @@ import type {
 import { t } from "../../i18n";
 import { loadState } from "./inbox";
 
-/** Tech categories where the person may accept jobs, owner ones where they see every job. */
+/** Tech categories where the person may accept jobs, owner ones where they see every job, and those for everyone. */
 export function visibleSettings(
   settings: readonly NotificationSetting[],
   actions: BusinessActions,
   businessId: string,
 ): NotificationSetting[] {
   const { tech, owner } = audiences(actions, businessId);
-  return settings.filter((s) => (s.audience === "tech" ? tech : owner));
+  const shown = { tech, owner, everyone: true };
+  return settings.filter((s) => shown[s.audience]);
 }
 
 function audiences(actions: BusinessActions, businessId: string) {

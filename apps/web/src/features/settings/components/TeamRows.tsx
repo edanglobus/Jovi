@@ -1,86 +1,17 @@
 // The Tech share and Team rows (B474).
 import type { TeamMember } from "@jovi/shared";
-import { Icon, type IconName } from "@jovi/ui/web";
 import { useId } from "react";
 import { t } from "../../../i18n";
-import { AppLink, stepPercent } from "../../ui";
+import { AppLink, ShareField, ShareStep, shareOf } from "../../ui";
 import type { FieldErrors } from "../business-details";
 import type { OpenRow, Rows } from "../hooks/use-open-row";
 import { type SaveAnswer, useRowForm } from "../hooks/use-row-form";
 import type { TeamRows } from "../hooks/use-team-rows";
-import {
-  exampleText,
-  exampleTitle,
-  SHARE_STEP,
-  setSharesText,
-  shareCountsText,
-  shareOf,
-  teamText,
-} from "../tech-share";
+import { exampleText, exampleTitle, setSharesText, shareCountsText, teamText } from "../tech-share";
 import { EditableRow, FailedRow, RowForm, RowLoading, RowValue, SettingRow } from "./SettingRow";
 
 const checkShare = (text: string): FieldErrors =>
   shareOf(text) === null ? { share: "settings.share.wrong" } : {};
-
-function Step({
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="settings-step"
-      disabled={disabled}
-      onClick={onPress}
-    >
-      <Icon name={icon} size={18} />
-    </button>
-  );
-}
-
-/** Typed text with a % after it, one number to the eye. */
-function PercentField({
-  label,
-  value,
-  readOnly,
-  onChange,
-  errorId,
-}: {
-  label: string;
-  value: string;
-  readOnly: boolean;
-  onChange: (value: string) => void;
-  /** The line that says what is wrong; none when it is right. */
-  errorId: string | undefined;
-}) {
-  return (
-    <label className="settings-percent" data-wrong={errorId ? "" : undefined}>
-      <span className="settings-hidden">{label}</span>
-      <input
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={5}
-        value={value}
-        readOnly={readOnly}
-        // As wide as its digits, so the % stays by them.
-        size={1}
-        style={{ inlineSize: `${Math.max(1, value.length)}ch` }}
-        onChange={({ target }) => onChange(target.value.replace("%", ""))}
-        aria-invalid={errorId ? true : undefined}
-        aria-describedby={errorId}
-      />
-      <span aria-hidden="true">%</span>
-    </label>
-  );
-}
 
 function ShareForm({
   row,
@@ -103,29 +34,19 @@ function ShareForm({
   const percent = shareOf(form.value);
   const error = form.errorOf("share");
   const errorId = useId();
-  const step = (by: number) => form.change(String(stepPercent(percent ?? saved, by)));
+  const step = { value: form.value, saved, disabled: form.busy, onChange: form.change };
   return (
     <RowForm row={row} form={form}>
       <div className="settings-share">
-        <Step
-          icon="minus"
-          label={t("ui.percent.lower")}
-          disabled={form.busy}
-          onPress={() => step(-SHARE_STEP)}
-        />
-        <PercentField
+        <ShareStep way="lower" {...step} />
+        <ShareField
           label={t("settings.share.title")}
           value={form.value}
           readOnly={form.busy}
           onChange={form.change}
           errorId={error && errorId}
         />
-        <Step
-          icon="plus"
-          label={t("ui.percent.raise")}
-          disabled={form.busy}
-          onPress={() => step(SHARE_STEP)}
-        />
+        <ShareStep way="raise" {...step} />
         <span className="settings-value-none">{t("settings.share.ofEachJob")}</span>
       </div>
       {error ? (

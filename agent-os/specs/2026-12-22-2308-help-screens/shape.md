@@ -15,16 +15,17 @@ client does not see `Retry-After`, so the words say "later", not a time.
 ## Common questions
 
 Shown by action (display only): with the action in at least one of their businesses. The estimate
-question in the pictures is **left out**: the web can write one (B334), but nothing sends it to the customer
-until B333. B333 adds the question (one line in the list).
+question is on the web only: B333 made Send by email real there, and the phone has no estimate screens yet
+(B485 adds it there).
 
-| Key       | Needs               | Where | Question                                                                                 |
-| --------- | ------------------- | ----- | ---------------------------------------------------------------------------------------- |
-| `invite`  | `team.manage`       | both  | How do I invite a tech?                                                                  |
-| `split`   | none                | both  | How is the money split worked out?                                                       |
-| `settle`  | `settlement.manage` | both  | How do I settle up with a tech?                                                          |
-| `export`  | `export.run`        | web   | How do I export my jobs to Excel?                                                        |
-| `offline` | none                | both  | Phone: Can I close a job without internet? Web: Can a tech close a job without internet? |
+| Key        | Needs               | Where | Question                                                                                 |
+| ---------- | ------------------- | ----- | ---------------------------------------------------------------------------------------- |
+| `invite`   | `team.manage`       | both  | How do I invite a tech?                                                                  |
+| `split`    | none                | both  | How is the money split worked out?                                                       |
+| `settle`   | `settlement.manage` | both  | How do I settle up with a tech?                                                          |
+| `estimate` | `job.close`         | web   | How do I send an estimate?                                                               |
+| `export`   | `export.run`        | web   | How do I export my jobs to Excel?                                                        |
+| `offline`  | none                | both  | Phone: Can I close a job without internet? Web: Can a tech close a job without internet? |
 
 Answers, checked against the code on 2026-12-22 (source in brackets):
 
@@ -38,6 +39,8 @@ Answers, checked against the code on 2026-12-22 (source in brackets):
 - **settle**, phone: "Pay or collect the money first, outside the app. Then go to Money, tap the tech's name
   and tap Close week. Their balance starts again at $0." Web: "... Then go to Money, press Settle up next to
   the tech and confirm. ..." [`TechBalanceScreen`, `money.settle.*`]
+- **estimate**: "Open the job and press Create estimate. Add the items, save the draft and press Send by email. The
+  customer gets a link to approve or decline, and we tell you their answer." [`EstimateCard`, `EstimateScreen`, B333]
 - **export**: "Go to Insights, pick a month and press Export to Excel. A big file takes longer: we tell you in
   Notifications when it's ready." [`use-export.ts`, B303]
 - **offline**, phone: "Yes, if the job is already open on your phone. Close it as usual: it's saved on your phone and

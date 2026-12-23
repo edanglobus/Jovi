@@ -1,6 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000, 20261223201000, 20261223212000, 20261223221000 and 20261223225000), with the
-// Idempotency-Key claimed in the write's own transaction.
+// 20261223070000, 20261223201000, 20261223212000, 20261223221000, 20261223225000 and
+// 20261224001000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -12,10 +12,10 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
+import { documentEmailLimits } from "../../../../platform/document-email-limits";
 import { rateLimited } from "../../../../platform/errors";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
-import { invoiceEmailLimits } from "../../application/email-limits";
 import { INVOICES_BUCKET } from "../../application/invoice-file";
 import {
   type InvoiceChanges,
@@ -74,6 +74,7 @@ const invoiceRow = z
     email_failed_at: utcTime.nullable(),
     paid_at: utcTime.nullable(),
     payment_method: z.enum(paymentMethods).nullable(),
+    went_out_paid: z.boolean(),
   })
   .transform(
     (i): Invoice => ({
@@ -105,6 +106,7 @@ const invoiceRow = z
       emailFailedAt: i.email_failed_at,
       paidAt: i.paid_at,
       paymentMethod: i.payment_method,
+      wentOutPaid: i.went_out_paid,
     }),
   );
 
@@ -232,7 +234,7 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
     if (!row?.inbox) throw new Error("A sent invoice has no inbox to count");
     const { inbox } = row;
     const full = await rateLimits.take(
-      invoiceEmailLimits({ userId, businessId, jobId, inbox }),
+      documentEmailLimits("invoice", { userId, businessId, jobId, inbox }),
       query,
     );
     if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));

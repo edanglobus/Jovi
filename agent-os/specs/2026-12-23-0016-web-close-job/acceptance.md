@@ -5,7 +5,7 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 ## Opening the form
 
 - [ ] Given an `arrived` job and `job.close`, then the main button is Close the job, with Edit job and Cancel job
-- [ ] Given `accepted` or `on_the_way`, then there is no Close the job (waits for B508, see `shape.md`)
+- [ ] Given `accepted` or `on_the_way` and no `job.view_all`, then there is no Close the job; with it, there is (B521, `../2026-12-23-0951-owner-close-early/`)
 - [ ] Given Close the job is pressed, then the form opens in the same panel, dimmed, with a Back link to the job, and nothing is sent but the preview
 - [ ] Given typed values, when Back or Cancel is pressed and the form opens again, then they are all still there
 - [ ] Given typed values, when the dimmed page is clicked, then the form and the values stay
@@ -55,7 +55,7 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 - [ ] Given no answer, when a value is changed and it is sent again, then the key is new
 - [ ] Given any failed close, then the reason shows and everything typed is still there
 - [ ] Given the tech closed it meanwhile, when the close answers 409 `illegal_status_change` or 404, then the panel says the job changed, offers Back to the job and reads it again
-- [ ] Given the form is open, when the job is read and is no longer `arrived`, then it says the job changed and the button is off
+- [ ] Given the form is open, when the job is read and can no longer be closed (B521), then it says the job changed and the button is off
 - [ ] Given a close in flight, then the fields, Back and Cancel are off; given the panel was closed and it fails, then the page names the job and why
 - [ ] Given parts above the amount, then "Are you sure? The parts cost more than the job." shows and nothing is sent; Close anyway sends the confirm flag, Cancel or Escape keeps the form
 - [ ] Given the API answers `parts_above_amount_not_confirmed`, then the same question shows
@@ -87,6 +87,6 @@ Each line becomes one test with the same words. "Dani" is the tech, "Bright Home
 
 ## Out of scope
 
-- Closing from accepted or on the way: a question for Edan, see `shape.md`
+- Closing from accepted or on the way: built in B521, see `shape.md`
 - Customer email, Customer canceled, saving a close offline
 - Tech accounts on the web (B425), new API fields, deleting an uploaded photo

@@ -2,7 +2,8 @@
 // item builds, saves and emails, and the routes answer. The vendors are fakes.
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
-// 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap
+// 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
+// 2026-12-23-1721-invoice-went-out-paid
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -286,6 +287,11 @@ const resend = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
   call(who, "POST", `/v1/invoices/${id}/resend`, { businessId: s.businessId }, key);
 const link = (s: Shop, who: Person, id: string) =>
   call(who, "GET", `/v1/invoices/${id}/pdf?businessId=${s.businessId}`);
+const read = (s: Shop, who: Person, id: string) =>
+  call(who, "GET", `/v1/invoices/${id}?businessId=${s.businessId}`);
+const byId = async (s: Shop, id: string) => answer(await read(s, s.owner, id));
+const ofJob = async (s: Shop, jobId: string) =>
+  answer(await call(s.owner, "GET", `/v1/jobs/${jobId}/invoice?businessId=${s.businessId}`));
 const revise = async (s: Shop, id: string) =>
   answer(
     await call(
@@ -1177,6 +1183,93 @@ describe("invoice PDF and email after an undo of paid", () => {
   });
 });
 
+describe("an invoice that went out paid and was undone", () => {
+  /** Sent as paid with cash, then the owner undid the mark. */
+  async function undoneAfterPaidSend(s: Shop) {
+    const made = await draft(s);
+    await answer(await send(s, s.owner, made.invoice.id, { paymentMethod: "cash" }));
+    return { jobId: made.jobId, undone: await undoPaid(s, made.invoice.id) };
+  }
+
+  it("Given an invoice that went out paid, when the paid mark is undone, then the undo, getInvoice and getJobInvoice answer wentOutPaid true, and a resend answers 409 sent_as_paid", async () => {
+    const s = await shop(makeWorld());
+
+    const { jobId, undone } = await undoneAfterPaidSend(s);
+
+    expect(undone).toMatchObject({ status: "sent", wentOutPaid: true });
+    expect((await byId(s, undone.id)).wentOutPaid).toBe(true);
+    expect((await ofJob(s, jobId)).wentOutPaid).toBe(true);
+    await refused(await resend(s, s.owner, undone.id), 409, "sent_as_paid");
+  });
+
+  it("Given a draft, a sent invoice, one that went out paid and one marked paid after the send and then undone, when they are read, then wentOutPaid is false, and all but the draft can be resent", async () => {
+    const s = await shop(makeWorld());
+    const unsent = (await draft(s)).invoice;
+    const unpaid = (await sent(s)).invoice;
+    const outPaid = (await sent(s, {}, { paymentMethod: "cash" })).invoice;
+    const paidLater = (await sent(s)).invoice;
+    await markPaid(s, paidLater.id);
+    await undoPaid(s, paidLater.id);
+
+    const all = [unsent, unpaid, outPaid, paidLater];
+    const flags = await Promise.all(all.map(async ({ id }) => (await byId(s, id)).wentOutPaid));
+
+    expect(flags).toEqual([false, false, false, false]);
+    for (const { id } of [unpaid, outPaid, paidLater]) await answer(await resend(s, s.owner, id));
+  });
+
+  it("Given an undone invoice that went out paid, when it is marked paid again, then wentOutPaid is false and it can be resent; undone again it is true", async () => {
+    const s = await shop(makeWorld());
+    const { undone } = await undoneAfterPaidSend(s);
+
+    const paidAgain = await markPaid(s, undone.id, "check");
+    const resent = await answer(await resend(s, s.owner, undone.id));
+    const undoneAgain = await undoPaid(s, undone.id);
+
+    expect(paidAgain.wentOutPaid).toBe(false);
+    expect(resent.wentOutPaid).toBe(false);
+    expect(undoneAgain.wentOutPaid).toBe(true);
+  });
+
+  it("Given an undone invoice that went out paid, when it is revised and version 2 is sent unpaid, then wentOutPaid is false on version 2, as a draft and sent, and on the replaced version 1", async () => {
+    const s = await shop(makeWorld());
+    const { undone } = await undoneAfterPaidSend(s);
+
+    const second = await revise(s, undone.id);
+    const secondSent = await answer(await send(s, s.owner, second.id));
+    const first = await byId(s, undone.id);
+
+    expect(second).toMatchObject({ version: 2, status: "draft", wentOutPaid: false });
+    expect(secondSent).toMatchObject({ status: "sent", wentOutPaid: false });
+    expect(first).toMatchObject({ status: "replaced", wentOutPaid: false });
+  });
+
+  it("Given a tech assigned to the job, when they read that undone invoice before and after the close, then wentOutPaid is true and sentTo is null", async () => {
+    const s = await shop(makeWorld());
+    const { jobId, undone } = await undoneAfterPaidSend(s);
+    await assign(s, jobId);
+
+    const before = await answer(await read(s, s.ann, undone.id));
+    await closeDone(s, jobId);
+    const after = await answer(await read(s, s.ann, undone.id));
+
+    expect(before).toMatchObject({ wentOutPaid: true, sentTo: null });
+    expect(after).toMatchObject({ wentOutPaid: true, sentTo: null });
+  });
+
+  it("Given a tech of another job or an owner of another business, when they read that undone invoice, then they get 404 not_found", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const other = await shop(world);
+    const { undone } = await undoneAfterPaidSend(s);
+    await assign(s, await newJob(s));
+
+    await refused(await read(s, s.ann, undone.id), 404, "not_found");
+    await refused(await read(s, other.owner, undone.id), 404, "not_found");
+    await refused(await read(other, other.owner, undone.id), 404, "not_found");
+  });
+});
+
 async function tooMany(response: Response) {
   await refused(response.clone(), 429, "rate_limited");
   expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
@@ -1508,10 +1601,6 @@ describe("an invoice email that failed for good", () => {
     await world.app.queue.runDue();
     world.email.send = works;
   }
-  const byId = async (s: Shop, id: string) =>
-    answer(await call(s.owner, "GET", `/v1/invoices/${id}?businessId=${s.businessId}`));
-  const ofJob = async (s: Shop, jobId: string) =>
-    answer(await call(s.owner, "GET", `/v1/jobs/${jobId}/invoice?businessId=${s.businessId}`));
   const failedNotices = async (s: Shop) => {
     const path = `/v1/notifications?businessId=${s.businessId}`;
     const response = await expectStatus(await call(s.owner, "GET", path), 200);

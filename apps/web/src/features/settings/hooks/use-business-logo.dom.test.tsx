@@ -8,6 +8,12 @@
 // and Remove. The red line is a `role="alert"` in the row.
 import type { BusinessDetails, BusinessLogo } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -126,10 +132,15 @@ const settle = async () => {
 
 async function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The page reads which row to open from the address (B472).
+  const router = createRouter({
+    routeTree: createRootRoute({ component: SettingsPage }),
+    history: createMemoryHistory({ initialEntries: ["/settings"] }),
+  });
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <SettingsPage />
+        <RouterProvider router={router as never} />
       </QueryClientProvider>,
     ),
   );

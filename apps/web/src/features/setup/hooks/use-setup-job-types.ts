@@ -1,12 +1,12 @@
 // Setup step 3's state (B285, B322): the job types read, the ticked and typed rows, and Continue (one
 // at a time). Typed rows wait in the page's QueryClient (kept.ts), so Back keeps them.
-import { confirmGetStartedSetup, listJobTypes, valueOrThrow } from "@jovi/shared";
+import { listJobTypes, valueOrThrow } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
-import { useOnce, withinLimit } from "../../auth";
+import { useOnce } from "../../auth";
 import {
   type JobTypeRow,
   type Lines,
@@ -16,11 +16,8 @@ import {
   saveJobTypes,
 } from "../job-types-steps";
 import { dropKept, keep, keptOf } from "../kept";
-import { SETUP_BUSINESS_PATH, SETUP_INVITE_PATH } from "../setup-steps";
+import { SETUP_BUSINESS_PATH, SETUP_TECHS_PATH } from "../setup-steps";
 import { watchSession } from "../watch-session";
-
-/** How long Continue waits for the confirm, so that a hung call holds no page. */
-const CONFIRM_LIMIT_MS = 5 * 1000;
 
 const newId = () => crypto.randomUUID();
 /** "Something else" has no job types: it starts with a row to type in. */
@@ -76,13 +73,9 @@ export function useSetupJobTypes(businessId: string) {
       const readJobTypes = () => readList().catch(() => null);
       const result = await saveJobTypes({ api: getApi(), businessId, rows, readJobTypes });
       if (isOver() || !showSaved(result)) return;
-      // B488: Continue counts as checked even with nothing changed. A failure or no answer is
-      // ignored on purpose: it only leaves the step open in Get started.
-      const confirm = getApi().call(confirmGetStartedSetup, { body: { businessId } });
-      await withinLimit(confirm, CONFIRM_LIMIT_MS).catch(() => null);
-      if (isOver()) return;
-      dropKept(client, businessId);
-      await navigate({ to: SETUP_INVITE_PATH, search: { businessId } });
+      // Only this step's: the trade and what later steps typed stay.
+      keep(client, businessId, { rows: undefined, logo: undefined, savedPack: undefined });
+      await navigate({ to: SETUP_TECHS_PATH, search: { businessId } });
     });
 
   return {

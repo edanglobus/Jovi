@@ -39,9 +39,9 @@ export function BusinessStep({
   return (
     <SetupPage
       step={2}
-      title="setUp.title"
-      subtitle="setUp.subtitle"
-      previewTitle="setUp.preview"
+      title={t("setUp.title")}
+      subtitle={t("setUp.subtitle")}
+      previewTitle={t("setUp.preview")}
       preview={
         <ReceiptPreview
           isWhole

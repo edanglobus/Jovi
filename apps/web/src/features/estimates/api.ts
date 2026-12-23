@@ -100,7 +100,7 @@ export const editDraft = async (
     }),
   ).estimate;
 
-export const markSent = async (
+export const sendDraft = async (
   businessId: string,
   { id, updatedAt }: Seen,
   idempotencyKey: string,

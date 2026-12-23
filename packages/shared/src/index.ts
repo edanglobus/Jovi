@@ -662,14 +662,12 @@ export {
 export {
   type ClientListedNotification,
   type ClientNotification,
-  confirmUnsubscribe,
   getQuietHours,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,
-  messagingPages,
   type Notification,
   type NotificationCategory,
   type NotificationSetting,
@@ -697,9 +695,16 @@ export {
   removePushToken,
   setNotificationSetting,
   setQuietHours,
+} from "./contract/messaging";
+export {
+  answerEstimate,
+  confirmUnsubscribe,
+  estimateAnswerFormSchema,
+  messagingPages,
+  showEstimate,
   showReceipt,
   showUnsubscribe,
-} from "./contract/messaging";
+} from "./contract/messaging-pages";
 export { buildOpenApi } from "./contract/openapi";
 export {
   definePage,
@@ -790,6 +795,18 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+// What an invite form and its waiting list decide (B480, moved down from the web).
+export {
+  checkInviteContact,
+  type InviteContact,
+  type InviteContactError,
+  inviteAppUrl,
+  inviteDaysLeft,
+  inviteWays,
+  isInviteExpired,
+  type ResendEnd,
+  resendEnd,
+} from "./invite-rules";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";

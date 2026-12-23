@@ -81,4 +81,20 @@ describe("@jovi/ui/web ChoiceTiles", () => {
     expect(line?.textContent).toBe("Pick the work you do most.");
     view.done();
   });
+
+  // B472, spec 2026-12-23-1430-web-setup-last-steps (Step 4).
+  it("Given a tile with a line and no icon, then both are its name, with a space between", () => {
+    const view = mount(
+      <ChoiceTiles
+        label="Do you work with techs?"
+        choices={[{ value: "alone", label: "I work alone", line: "Everything stays with you" }]}
+        picked={null}
+        onPick={() => undefined}
+      />,
+    );
+
+    expect(view.radios()[0]?.textContent).toBe("I work alone Everything stays with you");
+    expect(view.radios()[0]?.querySelector("[aria-hidden]")).toBeNull();
+    view.done();
+  });
 });

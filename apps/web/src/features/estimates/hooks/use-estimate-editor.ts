@@ -24,11 +24,12 @@ import {
   editDraft,
   estimateQuery,
   jobQuery,
-  markSent,
   newVersion,
+  sendDraft,
 } from "../api";
 import {
   amountsChanged,
+  checkProblem,
   countingEstimate,
   type HeldEstimate,
   hasMoved,
@@ -80,7 +81,7 @@ export function useEstimateEditor({
   const [refusedEmail, setRefusedEmail] = useState(false);
   const [check, setCheck] = useState<EstimateCheck | null>(null);
   const [way, setWay] = useState<HandDecisionWay | null>(null);
-  const [checkFailed, setCheckFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const { focusOn, root } = useFieldFocus();
 
   // Gone once the page shows another job or business, or the person left: a late answer stops here.
@@ -107,7 +108,7 @@ export function useEstimateEditor({
     running.current = true;
     setBusy(true);
     setNotice(null);
-    setCheckFailed(false);
+    setProblem(null);
     try {
       await action();
     } catch (error) {
@@ -134,7 +135,7 @@ export function useEstimateEditor({
         return setRefusedEmail(true);
       default:
         // An open check stays open: its Confirm is the way to try again.
-        if (check) return setCheckFailed(true);
+        if (check) return setProblem(checkProblem(code));
         return setNotice({ kind: "failed", onRetry: () => void latest.current(action) });
     }
   }
@@ -255,7 +256,7 @@ export function useEstimateEditor({
       if (!(wasTried && isSent)) saysChanged();
       return;
     }
-    const answer = await keys.withKey(action, (key) => markSent(businessId, estimate, key));
+    const answer = await keys.withKey(action, (key) => sendDraft(businessId, estimate, key));
     await hold(answer, null);
     setCheck(null);
     setRefusedEmail(false);
@@ -350,7 +351,7 @@ export function useEstimateEditor({
     check: check && {
       ...check,
       way,
-      failed: checkFailed,
+      problem,
       canConfirm: !busy && online && (check.kind === "send" || way !== null),
       onWay: setWay,
       onCancel: () => {
