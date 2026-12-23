@@ -17,6 +17,7 @@ export interface IconButtonProps {
   size?: IconButtonSize;
   /** Its press is on its way: read aloud. The caller refuses the next press. */
   busy?: boolean;
+  disabled?: boolean;
 }
 
 const looks: Record<IconButtonStyle, { background: string; border: string; ink: string }> = {
@@ -34,6 +35,7 @@ export function IconButton({
   look = "plain",
   size = 48,
   busy = false,
+  disabled = false,
 }: IconButtonProps) {
   const colorsFor = looks[look];
   // Smaller buttons keep a 44 pt tap (ui-and-design.md).
@@ -43,6 +45,8 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       aria-busy={busy}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={onPress}
       hitSlop={slop}
       style={({ pressed }) => [
@@ -54,6 +58,7 @@ export function IconButton({
           borderColor: colorsFor.border,
         },
         pressed && styles.pressed,
+        disabled && styles.disabled,
       ]}
     >
       <Icon name={icon} color={colorsFor.ink} />
@@ -69,4 +74,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pressed: { opacity: 0.85 },
+  disabled: { opacity: 0.5 },
 });

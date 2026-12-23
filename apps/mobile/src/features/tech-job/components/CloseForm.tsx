@@ -2,8 +2,8 @@
 // canceled (F4), in a sheet with its one button under it.
 import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { useLockedSheetInsets } from "../../shell";
 import { amountCents, emailProblem } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
@@ -21,7 +21,7 @@ export function CloseForm({
   mode: CloseMode;
   onBack: () => void;
 }) {
-  const { bottom } = useSafeAreaInsets();
+  const insets = useLockedSheetInsets();
   const isCanceled = mode === "canceled";
   return (
     <>
@@ -30,7 +30,7 @@ export function CloseForm({
         {...(page.number !== null && { subtitle: `#${page.number}` })}
         action={{ label: t("close.cancel"), onPress: onBack, disabled: page.sending }}
         footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
-        bottomInset={bottom}
+        {...insets}
       >
         {isCanceled ? <Reason page={page} /> : <Done page={page} />}
       </SheetPage>
@@ -126,7 +126,8 @@ function Footer({
   );
 }
 
-function problemOf({ outcome }: ClosePage): string | null {
+function problemOf({ outcome, partWaits }: ClosePage): string | null {
+  if (partWaits) return t("close.partWaits");
   if (outcome?.kind === "changed") return t("close.changed");
   if (outcome?.kind === "offline") return t("close.offline");
   return outcome?.kind === "failed" ? errorMessage(outcome.error) : null;

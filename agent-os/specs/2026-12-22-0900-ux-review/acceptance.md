@@ -76,7 +76,8 @@ same words.
 - [x] Given amount, parts and who has the money, then You keep and You give come from the API
 - [x] Given a failed close, then everything typed is still there
 - [x] Given a part typed but not added, when Close job is pressed, then the page asks to add or clear it first
-- [x] Given the sheet, then a drag never closes it (what was typed would go); Cancel does
+- [x] Given the sheet, then a drag never closes it (what was typed would go); Cancel does. Android can't lock a
+      sheet, so there it is a full page
 
 ## Short New job form (B379, B380)
 

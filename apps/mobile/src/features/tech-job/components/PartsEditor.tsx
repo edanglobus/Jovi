@@ -22,15 +22,15 @@ const payers = () =>
 export function PartsEditor({
   parts,
   part,
-  waits,
+  disabled,
   onChange,
   onPart,
 }: {
   parts: PartDraft[];
   /** The part being typed: the page holds it, so Close job can't lose it. */
   part: TypedPart;
-  /** Close job was pressed while it waits. */
-  waits: boolean;
+  /** While the close is being sent, nothing changes. */
+  disabled: boolean;
   onChange: (parts: PartDraft[]) => void;
   onPart: (part: TypedPart) => void;
 }) {
@@ -42,12 +42,14 @@ export function PartsEditor({
           // biome-ignore lint/suspicious/noArrayIndexKey: see above
           key={index}
           part={line}
+          disabled={disabled}
           onCount={(by) => onChange(changeCount(parts, index, by))}
           onRemove={() => onChange(removePart(parts, index))}
         />
       ))}
       <AddPart
         part={part}
+        disabled={disabled}
         onPart={onPart}
         onAdd={(added) => {
           const next = addPart(parts, added);
@@ -56,17 +58,18 @@ export function PartsEditor({
           return true;
         }}
       />
-      {waits ? <FormNote tone="error">{t("close.partWaits")}</FormNote> : null}
     </View>
   );
 }
 
 function PartLine({
   part,
+  disabled,
   onCount,
   onRemove,
 }: {
   part: PartDraft;
+  disabled: boolean;
   onCount: (by: 1 | -1) => void;
   onRemove: () => void;
 }) {
@@ -77,6 +80,7 @@ function PartLine({
       title={name}
       line={`${each} · ${t(`close.paidBy.${part.paidBy}`)}`}
       count={part.count}
+      disabled={disabled}
       onLess={() => onCount(-1)}
       onMore={() => onCount(1)}
       onRemove={onRemove}
@@ -93,10 +97,12 @@ function PartLine({
 /** `onAdd` answers false when the line was refused (50 lines, or over the close limit). */
 function AddPart({
   part,
+  disabled,
   onPart,
   onAdd,
 }: {
   part: TypedPart;
+  disabled: boolean;
   onPart: (part: TypedPart) => void;
   onAdd: (part: PartDraft) => boolean;
 }) {
@@ -122,6 +128,7 @@ function AddPart({
       <Input
         label={t("close.partName")}
         value={part.name}
+        disabled={disabled}
         maxLength={MAX_PART_NAME}
         onChangeText={(text) => onPart({ ...part, name: text })}
         {...(tried && name === "" && { error: t("close.partNameNeeded") })}
@@ -129,6 +136,7 @@ function AddPart({
       <Input
         label={t("close.partPrice")}
         value={part.price}
+        disabled={disabled}
         inputMode="decimal"
         onChangeText={(text) => onPart({ ...part, price: text })}
         {...(tried && eachCents === null && { error: t("close.partPriceInvalid") })}
@@ -138,14 +146,15 @@ function AddPart({
         label={t("close.partPaidBy")}
         options={payers()}
         value={part.paidBy}
+        disabled={disabled}
         onValueChange={(paidBy) => onPart({ ...part, paidBy })}
       />
       {refused ? <FormNote tone="error">{t("close.partRefused")}</FormNote> : null}
-      <Button variant="secondary" size="md" onPress={add}>
+      <Button variant="secondary" size="md" disabled={disabled} onPress={add}>
         {t("close.savePart")}
       </Button>
       {isTyped ? (
-        <Button variant="tertiary" size="md" onPress={start}>
+        <Button variant="tertiary" size="md" disabled={disabled} onPress={start}>
           {t("close.clearPart")}
         </Button>
       ) : null}

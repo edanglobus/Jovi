@@ -3,9 +3,9 @@
 import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, Card, DonePage, FormNote, MoneyLines, SheetPage } from "@jovi/ui";
 import type { ReactNode } from "react";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { MascotCheer } from "../../brand";
+import { useLockedSheetInsets } from "../../shell";
 import type { CloseBody } from "../close-form";
 import { savedMoney } from "../close-outbox";
 import { type ClosedSummary, closedLines } from "../close-send";
@@ -22,7 +22,7 @@ export function Closed({
   number: number | null;
   onDone: () => void;
 }) {
-  const { bottom } = useSafeAreaInsets();
+  const insets = useLockedSheetInsets();
   if (summary.kind === "canceled") {
     return (
       <End title={t("close.canceledTitle")} button={t("close.done")} onDone={onDone}>
@@ -36,7 +36,7 @@ export function Closed({
       title={t("close.doneTitle")}
       {...(number !== null && { subtitle: t("techJob.number", { number }) })}
       footer={<Button onPress={onDone}>{t("close.nextJob")}</Button>}
-      bottomInset={bottom}
+      {...insets}
     >
       <Card>
         <MoneyLines lines={closedLines(summary)} />
@@ -73,13 +73,9 @@ function End({
   onDone: () => void;
   children: ReactNode;
 }) {
-  const { bottom } = useSafeAreaInsets();
+  const insets = useLockedSheetInsets();
   return (
-    <SheetPage
-      title={title}
-      footer={<Button onPress={onDone}>{button}</Button>}
-      bottomInset={bottom}
-    >
+    <SheetPage title={title} footer={<Button onPress={onDone}>{button}</Button>} {...insets}>
       {children}
     </SheetPage>
   );

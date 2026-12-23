@@ -8,6 +8,8 @@ export type CountRowProps = {
   title: string;
   line: string;
   count: number;
+  /** While it is being sent. */
+  disabled?: boolean;
   onLess: () => void;
   onMore: () => void;
   onRemove: () => void;
@@ -17,21 +19,48 @@ export type CountRowProps = {
 
 const START = { alignSelf: "flex-start" } as const;
 
-export function CountRow({ title, line, count, onLess, onMore, onRemove, words }: CountRowProps) {
+export function CountRow({
+  title,
+  line,
+  count,
+  disabled = false,
+  onLess,
+  onMore,
+  onRemove,
+  words,
+}: CountRowProps) {
   return (
     <View className="flex-row flex-wrap items-center gap-3">
       <View className="min-w-0 shrink grow basis-32 gap-1">
         <Text className="font-sans text-body font-[500] text-text-primary">{title}</Text>
         <Text className="font-sans text-body-small text-text-tertiary">{line}</Text>
-        <TextLink tone="danger" style={START} aria-label={words.removeNamed} onPress={onRemove}>
+        <TextLink
+          tone="danger"
+          style={START}
+          aria-label={words.removeNamed}
+          disabled={disabled}
+          onPress={onRemove}
+        >
           {words.remove}
         </TextLink>
       </View>
-      <IconButton icon="minus" size={44} accessibilityLabel={words.less} onPress={onLess} />
+      <IconButton
+        icon="minus"
+        size={44}
+        accessibilityLabel={words.less}
+        disabled={disabled}
+        onPress={onLess}
+      />
       <Text className="min-w-6 text-center font-sans text-body font-[500] tabular-nums text-text-primary">
         {count}
       </Text>
-      <IconButton icon="plus" size={44} accessibilityLabel={words.more} onPress={onMore} />
+      <IconButton
+        icon="plus"
+        size={44}
+        accessibilityLabel={words.more}
+        disabled={disabled}
+        onPress={onMore}
+      />
     </View>
   );
 }

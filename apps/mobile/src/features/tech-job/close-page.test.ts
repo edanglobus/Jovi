@@ -28,7 +28,19 @@ describe("Close the job on one page", () => {
     const layout = read("../../app/_layout.tsx");
 
     expect(page).not.toMatch(/setForm\(emptyCloseForm/);
-    expect(layout).toMatch(/name="close\/\[jobId\]"[\s\S]{0,120}gestureEnabled: false/);
+    expect(layout).toMatch(
+      /name="close\/\[jobId\]"\s*options=\{lockedSheetOptions\(Platform\.OS\)\}/,
+    );
+  });
+
+  it("Given a part that waits when Close job is pressed, then its lines stay open while it is fixed and the note is next to the button", () => {
+    const page = read("./hooks/use-close-page.ts");
+
+    expect(page).toMatch(/"part_waits"\) \{\s*setPartWaits\(true\);\s*setPartsOpen\(true\);/);
+    expect(read("./components/PartsRow.tsx")).not.toContain("partWaits");
+    expect(read("./components/CloseForm.tsx")).toContain(
+      'if (partWaits) return t("close.partWaits")',
+    );
   });
 
   it("Given the API closed the job, then the phone plays success, once and never before", () => {

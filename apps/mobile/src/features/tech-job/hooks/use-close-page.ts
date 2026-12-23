@@ -31,6 +31,7 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
     email: work ? emailFrom(work) : "",
   }));
   const [part, setPart] = useState<TypedPart>(noPart);
+  const [partsOpen, setPartsOpen] = useState(false);
   const [partWaits, setPartWaits] = useState(false);
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
@@ -56,6 +57,8 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
       setPart(next);
     },
     partWaits,
+    partsOpen,
+    setPartsOpen,
     reason,
     setReason,
     reasonNeeded: triedReason && reason.trim() === "",
@@ -71,8 +74,10 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
       clearOutcome();
       setTriedReason(true);
       const action = mode === "canceled" ? "send" : nextAction(form, part);
-      if (action === "part_waits") setPartWaits(true);
-      else if (action === "confirm") setAskConfirm(true);
+      if (action === "part_waits") {
+        setPartWaits(true);
+        setPartsOpen(true);
+      } else if (action === "confirm") setAskConfirm(true);
       else sendClose(false);
     },
     onConfirm: (yes: boolean) => {

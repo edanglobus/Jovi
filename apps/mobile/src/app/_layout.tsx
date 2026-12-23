@@ -2,7 +2,7 @@ import "@jovi/ui/styles.css";
 import { colors, StartPage, space } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
@@ -11,7 +11,7 @@ import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
 import { useOfferPresses } from "../features/notifications";
-import { QueryProvider, sheetOptions } from "../features/shell";
+import { lockedSheetOptions, QueryProvider, sheetOptions } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
 
@@ -47,10 +47,7 @@ export default function RootLayout() {
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
           {/* No drag to close: it would drop the typed amount and parts. Cancel does. */}
-          <Stack.Screen
-            name="close/[jobId]"
-            options={{ ...sheetOptions(), sheetGrabberVisible: false, gestureEnabled: false }}
-          />
+          <Stack.Screen name="close/[jobId]" options={lockedSheetOptions(Platform.OS)} />
           <Stack.Screen name="hand-back/[jobId]" />
           <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="owner-job/edit/[jobId]" />

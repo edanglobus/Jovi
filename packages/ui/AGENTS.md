@@ -49,9 +49,9 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                       |
 | `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                 |
-| `CountRow`      | `title`, `line`, `count`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                                 |
+| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                    |
 | `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with what each is, green for money that comes to the reader (B353)                      |
-| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `bottomInset`: something is done, e.g. a closed job (B543)                          |
+| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)             |
 | `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543) |
 | `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                               |
 | `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                    |
