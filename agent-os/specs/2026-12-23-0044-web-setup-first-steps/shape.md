@@ -12,11 +12,11 @@ the sidebar with a tech share column. Step 3 is the invite card.
 
 All three are bare pages (no sidebar), under the root route.
 
-| Step | Address                                      | Who gets it                                                                     |
-| ---- | -------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1    | `/setup`, and any other path                 | Signed in with no business (the gate, as today). With a business: to Today      |
+| Step | Address                                       | Who gets it                                                                       |
+| ---- | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1    | `/setup`, and any other path                  | Signed in with no business (the gate, as today). With a business: to Today        |
 | 2    | `/setup/business?trade=<key>&businessId=<id>` | No business yet: makes the business with this id. Business in the token: edits it |
-| 3    | `/setup/job-types?businessId=<id>`           | As today (B291): the business in the search, else the only one, else Today      |
+| 3    | `/setup/job-types?businessId=<id>`            | As today (B291): the business in the search, else the only one, else Today        |
 
 - Continue on step 1 makes the id (UUIDv7) and puts it with the trade in the address. So a reload on step 2
   keeps the trade, and sends the same id again: one business, never two
@@ -112,14 +112,14 @@ invite "Step 4 of 4". One constant, `SETUP_STEP_COUNT` in `setup-steps.ts`; B472
 
 ## New and moved parts
 
-| Part                                                             | Where                                                                                        |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `StepPage`, `ChoiceTiles` (radio tiles), `PhoneFrame`            | New in `@jovi/ui/web`, each with a story and a test                                          |
-| `PreviewPanel` (headline over the warm panel)                    | New in `@jovi/ui/web`, taken out of `PhonePreview`; log in looks the same                    |
-| `fileProblem`, `fileSize`, the start, PUT, finish steps of a logo | `settings/hooks/use-business-logo.ts` to `ui/business-logo.ts`; the session run check moves with it |
-| `LogoTile`, `ReceiptPreview` and their CSS                       | `settings/components` to `features/ui`. New props for thanks, paid with and questions; Settings looks the same |
-| `saveJobType`, `stopOffering`, `usualPrice` and their types      | `settings/job-types.ts` to `ui/job-type-save.ts`. Setup passes no share, so none is sent     |
-| Their words                                                      | `settings.logo.*`, `settings.preview.*`, `settings.jobTypes.priceFrom` and `priceUpTo` to `logo.*`, `receipt.*`, `jobType.*` |
+| Part                                                              | Where                                                                                                                        |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `StepPage`, `ChoiceTiles` (radio tiles), `PhoneFrame`             | New in `@jovi/ui/web`, each with a story and a test                                                                          |
+| `PreviewPanel` (headline over the warm panel)                     | New in `@jovi/ui/web`, taken out of `PhonePreview`; log in looks the same                                                    |
+| `fileProblem`, `fileSize`, the start, PUT, finish steps of a logo | `settings/hooks/use-business-logo.ts` to `ui/business-logo.ts`; the session run check moves with it                          |
+| `LogoTile`, `ReceiptPreview` and their CSS                        | `settings/components` to `features/ui`. New props for thanks, paid with and questions; Settings looks the same               |
+| `saveJobType`, `stopOffering`, `usualPrice` and their types       | `settings/job-types.ts` to `ui/job-type-save.ts`. Setup passes no share, so none is sent                                     |
+| Their words                                                       | `settings.logo.*`, `settings.preview.*`, `settings.jobTypes.priceFrom` and `priceUpTo` to `logo.*`, `receipt.*`, `jobType.*` |
 
 Setup's own `changesOf`, `send`, `failureOf` and the tech share column go. `features/setup` and
 `features/settings` never import each other.
@@ -133,15 +133,15 @@ router's `PageError`. Only `setup-steps.ts` (paths, search, checks) may stay in 
 
 ## Existing tests that change
 
-| File                                                  | Change                                                                                                                                |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `features/setup/set-up.dom.test.tsx`                  | Goes through step 1 first; new title and words; `tradePack` is the pick; done opens step 3. Retry, hold and one id lines stay          |
-| `features/setup/job-types.dom.test.tsx`               | No sidebar or table; pack names are text; "Step 3 of 4"; `+ Add your own`. Save, business pick and confirm lines stay                  |
-| `features/setup/job-types-steps.test.ts`              | Rows with a tick; changes and failures are now the shared `job-type-save`                                                             |
-| `features/setup/job-type-tech-share.dom.test.tsx`     | Removed with the column (the picture has none). Settings, Job types edits the share, tested in `settings/job-types-save.dom.test.tsx` |
-| `features/setup/setup-invite.dom.test.tsx`            | Subtitle "Step 4 of 4"                                                                                                                |
-| `router.test.ts`                                      | `/setup/job-types` is bare; `/setup` and `/setup/business` added                                                                      |
-| `features/settings/hooks/use-business-logo.dom.test.tsx` | Imports only. Settings' other tests stay as they are and must pass                                                                   |
+| File                                                     | Change                                                                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `features/setup/set-up.dom.test.tsx`                     | Goes through step 1 first; new title and words; `tradePack` is the pick; done opens step 3. Retry, hold and one id lines stay         |
+| `features/setup/job-types.dom.test.tsx`                  | No sidebar or table; pack names are text; "Step 3 of 4"; `+ Add your own`. Save, business pick and confirm lines stay                 |
+| `features/setup/job-types-steps.test.ts`                 | Rows with a tick; changes and failures are now the shared `job-type-save`                                                             |
+| `features/setup/job-type-tech-share.dom.test.tsx`        | Removed with the column (the picture has none). Settings, Job types edits the share, tested in `settings/job-types-save.dom.test.tsx` |
+| `features/setup/setup-invite.dom.test.tsx`               | Subtitle "Step 4 of 4"                                                                                                                |
+| `router.test.ts`                                         | `/setup/job-types` is bare; `/setup` and `/setup/business` added                                                                      |
+| `features/settings/hooks/use-business-logo.dom.test.tsx` | Imports only. Settings' other tests stay as they are and must pass                                                                    |
 
 ## Small choices (Claude's, easy to change)
 
