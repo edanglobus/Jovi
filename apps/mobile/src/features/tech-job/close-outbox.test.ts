@@ -13,6 +13,7 @@ import {
   createActionRounds,
   dropUnsent,
   jobCloseState,
+  type NotSentReason,
   OUTBOX_KEY_PREFIX,
   QUEUE_KEY_PREFIX,
   queueSummary,
@@ -540,7 +541,7 @@ describe("closes saved offline by an older build", () => {
   const savedAs = (key: string, savedAt: number, itsBody: CloseBody) => ({
     ...entry(key, JOB, savedAt),
     body: itsBody,
-    notSent: null,
+    notSent: null as NotSentReason | null,
   });
   const left = (cancelReason: string): CloseBody => ({
     businessId: BUSINESS,
@@ -609,6 +610,58 @@ describe("closes saved offline by an older build", () => {
         { ...body, parts: [part("Part")] },
         left("Customer canceled"),
       ]);
+    },
+  );
+
+  const refusedAs = (code: string, saved: ReturnType<typeof savedAs>) => ({
+    ...saved,
+    notSent: { code, message: code },
+  });
+  const tabbed = { ...body, parts: [part("Dead\tbolt")] };
+
+  it.each(lists)(
+    "Given a close refused as validation_failed for a tab, when the updated app reads it, then it is sent once more with its same key (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        refusedAs("validation_failed", savedAs("key-1", 1, tabbed)),
+      ]);
+      const sent: SavedClose[] = [];
+      const start = () => {
+        const outbox = createActionQueue(storage, ANN);
+        const rounds = createSendRounds(outbox, async (saved) => {
+          sent.push(saved);
+          return fail("validation_failed", 400);
+        });
+        return { outbox, rounds };
+      };
+
+      await start().rounds.run();
+      const restarted = start();
+      await restarted.rounds.run();
+
+      expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+        ["key-1", { ...body, parts: [part("Dead bolt")] }],
+      ]);
+      expect((await restarted.outbox.list())[0]?.notSent?.code).toBe("validation_failed");
+    },
+  );
+
+  it.each([
+    ["cleaning changes nothing", [refusedAs("validation_failed", savedAs("key-1", 1, body))]],
+    ["the reason is another", [refusedAs("illegal_status_change", savedAs("key-1", 1, tabbed))]],
+    [
+      "the job has a newer close saved",
+      [refusedAs("validation_failed", savedAs("key-1", 1, tabbed)), savedAs("key-2", 2, body)],
+    ],
+  ])(
+    "Given a refused close, when the updated app reads it and %s, then it stays not sent",
+    async (_, saved) => {
+      const outbox = createActionQueue(storageWith(QUEUE_KEY_PREFIX, saved), ANN);
+
+      const [first] = await outbox.list();
+
+      expect(first?.key).toBe("key-1");
+      expect(first?.notSent).toEqual(saved[0]?.notSent);
     },
   );
 });

@@ -72,7 +72,7 @@ export const newRow = (newId: () => string): JobTypeRow => ({
 });
 
 const isBlank = (row: JobTypeRow) =>
-  row.saved === null && Object.values(row.typed).every((value) => value.trim() === "");
+  row.saved === null && Object.values(row.typed).every((value) => oneLine(value) === "");
 
 /** Ticked with a name: what New job will offer. */
 export const isOffered = (row: JobTypeRow) => row.isTicked && oneLine(row.typed.name) !== "";

@@ -123,3 +123,12 @@ describe("isOffered", () => {
     expect(offered.map(isOffered)).toEqual([false, true]);
   });
 });
+
+describe("an added row of control characters only", () => {
+  it("Given an added row of control characters only, when Continue checks and saves, then it is skipped", () => {
+    const rows = [added("a", { name: "\u0000\u0007", min: "\u0000" })];
+
+    expect(checkRows(rows)).toEqual({});
+    expect(saveOrder(rows)).toEqual([]);
+  });
+});

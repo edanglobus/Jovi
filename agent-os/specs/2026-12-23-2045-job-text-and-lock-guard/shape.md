@@ -37,7 +37,9 @@ Phone `board/cancel.ts` cuts the note at 250 characters, which can split an emoj
 **Offline closes (money).** `tech-job/close-outbox.ts` checks the whole saved list with `closeJob.body`: one
 entry that fails makes the list count as broken, and every waiting close is lost. So the read first cleans the
 part names and `cancelReason` of each saved close, in today's list and the B28 one, as `fromOldUri` does for
-photos. The key stays. An older app that sends a tab gets a 400 and keeps the close as not sent.
+photos. The key stays. An older app that sends a tab gets a 400 and keeps the close as not sent;
+the updated app sends it once more, clean, with the same key (a 400 never claims the key). Not when the job has
+another close saved: the older amount could land first.
 
 **Edit forms: nothing to do.** The backlog row asks that they clean saved custom fields. Web `jobs/edit.ts` and
 phone `owner-job/edit-job.ts` send type, time and length only, and `customFields: {}` with a new type. A

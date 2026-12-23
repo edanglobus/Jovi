@@ -9,4 +9,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23 (secu
 - [x] 4. Apps: clean where `shape.md` says; saved offline closes cleaned on read
 - [x] 5. Migration `20261224010000_own_job_before_lock.sql`: three functions
 - [x] 6. Docs: `rls.md`, `supabase/AGENTS.md`
-- [ ] 7. `pnpm verify` green (done), reviewers (code, security), retro
+- [x] 7. `pnpm verify` green, reviewers (code, security), retro

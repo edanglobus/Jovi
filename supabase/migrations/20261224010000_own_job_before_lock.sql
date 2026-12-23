@@ -2,6 +2,7 @@
 -- tech who knew an id could hold, or wait on, any job of the business. The own-job rule is now in the
 -- `where` of the locking read: Postgres locks only rows that match, and checks the rule again on the
 -- new row after a wait. Nothing else changes; a replace keeps the grants.
+-- `job.view_all` taken away during the wait is not noticed: accepted, the action check ran before.
 -- Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard
 
 -- As 20261214030000, but for the lock.
