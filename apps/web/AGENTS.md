@@ -73,14 +73,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 3, `/setup/job-types`: ticks and prices. `saveJobTypes` sends prices, added rows, then archives, through
     `features/ui`'s `saveJobType`
   - Step 4, `/setup/techs` (B472): techs or alone, and the default tech share. Continue sends `setBusinessSplit` (also
-    unchanged; never when alone), then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
+    unchanged; never when alone), then `worksAlone` when it is not what is saved (B537: a failure keeps the page),
+    then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
     The share's field, checks and example are `features/ui`'s (`ShareField`, `ShareStep`, `shareOf`, `exampleShares`)
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
-  - `/setup/ready` (B472): what was set up, read from the API; `&alone=true` hides the tech share and invites. No Edit
-    when Settings shows another business. The trade is only known in the visit that picked it. New job opens over it
-  - `kept.ts`: what was typed before Back, step 2's notes and the trade wait in the `QueryClient` (B390)
+  - `/setup/ready` (B472): what was set up, all read from the API; `worksAlone` hides the tech share and invites (B537). No
+    Edit when Settings shows another business. No Trade row when the API has none. New job opens over it
+  - `kept.ts`: what was typed before Back and step 2's notes wait in the `QueryClient` (B390)
   - Steps act on `?businessId=` (B291): `setupBusiness` picks it if the token holds it with every action the step
     needs (else home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
@@ -132,7 +133,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   drawer's business (first with `job.create`) asks `searchJobs` (`businessId`, `limit` 1) on the same poll (B286): with
   no job at all the schedule's row is "Your first job goes here" with New job (`useOpenNewJob`).
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
-  (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
+  (`["dashboard", "get-started", id]`, every 60 s, `steps=needed`: 3 steps for an owner who works alone, B537), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
@@ -223,12 +224,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
   reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
   reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check
-- `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
-  as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
-  the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
+- `src/features/customers/`: `/customers`, the business's customers (B105, v4 B348): `PageSearch` (same rules
+  as jobs), a `DataTable` 25 at a time from `POST /v1/customers/search` (Show more customers joins the next page
+  by cursor, `heldPage`; an open customer stays), and the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
   from `POST /v1/jobs/search` (`customerId`, newest first, "Show more jobs"), Details, and "New job for
   Sarah" (`useOpenNewJob`). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
-  `validateSearch`, B255) opens that customer, from the page or `getCustomer` (404: "This
+  `validateSearch`, B255) opens that customer, from the list or `getCustomer` (404: "This
   customer is no longer available"); closing drops it. A job opens in the same place (`openJobId`, never in
   the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
   goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
@@ -319,7 +320,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
   hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
-  those who manage stay read only (`Table` `canSelect`). Invite a tech and a waiting invite open in one
+  those who manage stay read only (`rowOpen.canOpen`). Owes you (B348) is one `listBalances` for the page and the
+  panel (`useBalances`, only with `balance.view_all`; a failure or refusal hides only the amounts). The search
+  (`searchTeam`: name, phone, email) filters what was read, asks nothing and is page state. Invite a tech and a waiting invite open in one
   typing panel (B479): `hooks/use-team-invites.ts` says which is open, `InviteDrawer` draws around the
   shared form of `features/ui`, `hooks/use-cancel-invite.ts` is Cancel invite. A 403, or a 404 of a
   read or a new invite, hides every row until Try again; a 404 of a resend or cancel only means the
@@ -327,11 +330,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Past members (B305): with `team.erase`, `GET /v1/past-members` under `teamKey` (part of the
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
-  (plain props) through `hooks/use-past-members.ts`
+  (plain props) through `hooks/use-past-members.ts`; once erased its button goes, so the focus goes to the open panel (`openDrawer`)
+  or else the page's title (`pageHeading`)
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
-  `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
+  `PageSearch` (a page's search box), `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,

@@ -18,6 +18,7 @@ import type {
   PendingInvite,
   TeamMember,
   TradePack,
+  TradePackKey,
 } from "@jovi/shared";
 
 export interface NewBusinessRow {
@@ -25,10 +26,12 @@ export interface NewBusinessRow {
   name: string;
   timeZone: string;
   defaultTechPercent: number;
+  tradePack: TradePackKey;
 }
 
 export type CreateBusinessOutcome =
-  | { outcome: "created" | "existing"; business: Business }
+  /** `trade`: the saved one, which may be an earlier try's; null: not known (B537). */
+  | { outcome: "created" | "existing"; business: Business; trade: TradePackKey | null }
   | {
       outcome:
         | "id_taken"
@@ -53,6 +56,7 @@ export interface BusinessDetailsChange {
   googlePlace?: GooglePlace | null | undefined;
   /** B195: 0 Sunday to 6 Saturday; left out: kept. */
   settleUpWeekday?: number | undefined;
+  worksAlone?: boolean | undefined;
 }
 
 export type BusinessDetailsOutcome =

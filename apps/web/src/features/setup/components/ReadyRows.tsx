@@ -4,7 +4,6 @@ import {
   DEFAULT_LOCALE,
   DEFAULT_SETTLE_UP_WEEKDAY,
   type JobType,
-  type TradePackKey,
   tradePacks,
   weekdayName,
 } from "@jovi/shared";
@@ -48,18 +47,17 @@ function settleUpText(weekday: number): string {
 
 export function ReadyRows({
   answers: { business, jobTypes, percent, invited },
-  trade,
   canEdit,
 }: {
   answers: SetupAnswers;
-  /** null: only the visit that picked it knows, so no row rather than a guess. */
-  trade: TradePackKey | null;
   /** Settings shows this business. */
   canEdit: boolean;
 }) {
   return (
     <div className="setup-answers">
-      {trade ? <Row title={t("setUpReady.trade")} value={tradePacks[trade].name} /> : null}
+      {business.trade ? (
+        <Row title={t("setUpReady.trade")} value={tradePacks[business.trade].name} />
+      ) : null}
       <Row
         title={t("setUpReady.name")}
         value={business.name}

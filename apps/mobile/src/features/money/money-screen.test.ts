@@ -2,6 +2,8 @@
 // don't load in node, so they are read from disk; the rules are in owner-balances.test.ts,
 // settle.test.ts and each Look back feature's own test.
 import { describe, expect, it } from "vitest";
+import { en } from "../../i18n/en";
+import { balancesTotal } from "./owner-balances";
 
 interface Entry {
   name: string;
@@ -88,6 +90,20 @@ describe("who owes you", () => {
     expect(owner()).toContain("refetch()");
     expect(owner()).not.toContain("LookBack");
     expect(screen()).toContain("<LookBack");
+  });
+});
+
+describe("no balances yet (B561)", () => {
+  it("Given no tech with a balance, then the total says $0.00 and the Settle up card says what goes there", () => {
+    const code = owner();
+
+    expect(balancesTotal([])).toEqual({ owedToYou: "$0.00", youOwe: null });
+    expect(code).toMatch(/view\.state === "empty"/);
+    expect(code).toContain("<NoBalances />");
+    expect(read("features/money/components/NoBalances.tsx")).toMatch(
+      /<EmptyRow\b[\s\S]*<OutlineRows avatar/,
+    );
+    expect(en["money.owner.empty"]).toBe("Each tech's balance shows here");
   });
 });
 

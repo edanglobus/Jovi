@@ -1,17 +1,22 @@
+// @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-15-0555-web-customers (Table). Design:
 // design/web/new-customers-owner-and-dispatcher (Customers list Default and Long content).
 // CustomersPanel is the page without hooks: data and state come in as props.
-// Assumed props: `page` (the searchCustomers answer), `state` ("loading" | "ready" | "empty" |
+// B348: drawn in happy-dom, as `DataTable` asks the window's width.
+// Assumed props: `page` (the searchCustomers answer; with more loaded, every held row in one), `state` ("loading" | "ready" | "empty" |
 // "error" | "offline" | "stale" | "no_access"), `timeZone` (the business's), `search` (the box
-// text), `pageNumber` (1 based), `selectedId` and the handlers below; drawer props, if any, are
+// text), `selectedId` and the handlers below; drawer props, if any, are
 // not needed while `selectedId` is null. Assumed markup: body rows are `<tr>` in `<tbody>`; a cut
-// cell is one element with the ellipsis style whose (or whose cell's) `title` holds the full text.
+// line is one element with the class `truncate` whose `title` holds the full text.
 import type { CustomerListItem, CustomerSearchPage } from "@jovi/shared";
 import type { ComponentProps } from "react";
-import { renderToString } from "react-dom/server";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { html as escaped, wordsOn } from "../../../../test/react-tree";
 import { CustomersPanel } from "..";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type PanelProps = ComponentProps<typeof CustomersPanel>;
 
@@ -46,19 +51,24 @@ const props = (overrides: Partial<PanelProps> = {}): PanelProps =>
     state: "ready",
     timeZone: "America/Chicago",
     search: "",
-    pageNumber: 1,
     selectedId: null,
     onSearch: noop,
     onSelect: noop,
     onCloseCustomer: noop,
-    onBack: noop,
-    onAhead: noop,
+    onMore: noop,
     onRetry: noop,
     ...overrides,
   }) as PanelProps;
 
-const page = (overrides: Partial<PanelProps> = {}) =>
-  renderToString(<CustomersPanel {...props(overrides)} />);
+/** The page's HTML in a wide window. */
+function page(overrides: Partial<PanelProps> = {}) {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() => root.render(<CustomersPanel {...props(overrides)} />));
+  const html = host.innerHTML;
+  act(() => root.unmount());
+  return html;
+}
 
 /** Readable words of each table body row, joined by one space. */
 const tableRows = (html: string) =>
@@ -81,24 +91,20 @@ afterEach(() => {
 });
 
 describe("customers page table", () => {
-  it('Given an answer row (Maria Gonzalez-Whitfield, +17185550142, 412 7th Ave, last job Dec 11 Lockout, 6 jobs, 124000 cents), when the page shows, then the row reads the name, "(718) 555-0142", "412 7th Ave", "Dec 11 · Lockout", "6" and "$1,240.00"', () => {
+  it('Given an answer row (Maria Gonzalez-Whitfield, +17185550142, 412 7th Ave, last job Dec 11 Lockout, 6 jobs, 124000 cents), when the page shows, then the row reads the name, "412 7th Ave", "Dec 11", "Lockout", "6" and "$1,240.00"', () => {
     const html = page({ page: answer([customer()]) });
 
     const [row] = tableRows(html);
 
     const words = row ?? [];
     const line = words.join(" ");
-    const at = [
-      "Maria Gonzalez-Whitfield",
-      "(718) 555-0142",
-      "412 7th Ave",
-      "Dec 11 · Lockout",
-      "$1,240.00",
-    ].map((part) => line.indexOf(part));
+    const at = ["Maria Gonzalez-Whitfield", "412 7th Ave", "Dec 11", "Lockout", "$1,240.00"].map(
+      (part) => line.indexOf(part),
+    );
     expect(at.every((index) => index > -1)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(words).toContain("6");
-    expect(line).not.toContain("+1 (718)");
+    expect(line).not.toContain("555-0142");
   });
 
   it('Given a last job starting 2026-12-16 03:30 UTC in a business in America/Chicago, when its row shows, then the date reads "Dec 15", whatever the browser\'s time zone', () => {
@@ -107,11 +113,11 @@ describe("customers page table", () => {
 
     const [row] = tableRows(page({ page: answer([late]), timeZone: "America/Chicago" }));
 
-    expect(row?.join(" ")).toContain("Dec 15 · Rekey");
+    expect(row?.join(" ")).toMatch(/Dec 15 Rekey/);
     expect(row?.join(" ")).not.toContain("Dec 16");
   });
 
-  it('Given a customer with no name, no address, no job and 0 cents, when their row shows, then it reads "No name", "—", "—", "0" and "$0.00"', () => {
+  it('Given a customer with no name, no address, no job and 0 cents, when their row shows, then it reads the phone, "—", "0" and "$0.00"', () => {
     const bare = customer({
       name: null,
       lastAddress: null,
@@ -122,13 +128,14 @@ describe("customers page table", () => {
 
     const [row] = tableRows(page({ page: answer([bare]) }));
 
-    expect(row).toContain("No name");
-    expect(row?.filter((word) => word === "—")).toHaveLength(2);
+    expect(row).toContain("(718) 555-0142");
+    expect(row).not.toContain("No name");
+    expect(row?.filter((word) => word === "—")).toHaveLength(1);
     expect(row).toContain("0");
     expect(row).toContain("$0.00");
   });
 
-  it('Given a long name or address, when its row shows, then it stays on one line cut with "…" and its full text is in the cell\'s title', () => {
+  it('Given a long name or address, when its row shows, then it stays on one line cut with "…" and its full text is in its title', () => {
     const longName = "Lakeshore Property Management Group of Greater Chicago LLC";
     const longAddress = "2100 North Lakeshore Drive, Building C, Suite 1400, Chicago";
     const html = page({
@@ -136,20 +143,18 @@ describe("customers page table", () => {
     });
 
     const [body] = html.match(/<tbody\b[^>]*>.*?<\/tbody>/s) ?? [""];
-    const styleOf = (words: string) =>
-      body.match(new RegExp(`<\\w+[^>]*style="([^"]*)"[^>]*>${escaped(words)}</\\w+>`))?.[1] ?? "";
+    const tagOf = (words: string) =>
+      body.match(new RegExp(`<\\w+[^>]*>(?=${escaped(words)}</\\w+>)`))?.[0] ?? "";
 
     for (const words of [longName, longAddress]) {
-      expect(styleOf(words)).toContain("text-overflow:ellipsis");
-      expect(styleOf(words)).toContain("white-space:nowrap");
-      expect(styleOf(words)).toContain("overflow:hidden");
-      expect(body).toContain(`title="${escaped(words)}"`);
+      expect(tagOf(words)).toMatch(/class="[^"]*\btruncate\b/);
+      expect(tagOf(words)).toContain(`title="${escaped(words)}"`);
     }
   });
 
-  it('Given an answer `total` of 412, when the page shows, then the subtitle reads "412 customers"', () => {
+  it('Given an answer `total` of 412, when the page shows, then the footer reads "1 of 412 customers"', () => {
     const html = page({ page: answer([customer()], 412, "c2") });
 
-    expect(plain(html)).toContain("412 customers");
+    expect(plain(html)).toContain("1 of 412 customers");
   });
 });

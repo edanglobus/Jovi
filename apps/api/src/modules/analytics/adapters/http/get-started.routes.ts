@@ -23,7 +23,7 @@ export function mountGetStartedRoutes(app: Hono<AppEnv>, deps: GetStartedRouteDe
   mountRoute(app, getGetStartedRoute, async ({ caller, query }) => {
     // The token is checked first; the database checks again live (42501: 403).
     assertCan(caller, query.businessId, "business.manage");
-    const found = await deps.getGetStarted(caller.userId, query.businessId);
+    const found = await deps.getGetStarted(caller.userId, query.businessId, query.steps);
     if (found === null) throw notFound("not_found", "Not found");
     return found;
   });

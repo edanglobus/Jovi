@@ -2,7 +2,7 @@
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
 import { type DataTableEmptyProps, EmptyPicture, EmptyTableBody } from "./DataTableEmpty";
-import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
+import { ActionButton, BandText, OPENS, OpenButton, opening, openOnClick } from "./DataTableParts";
 import type {
   DataTableColumn,
   DataTableRowAction,
@@ -27,7 +27,7 @@ export type DataTableGridProps<Row extends object> = {
   onPickAll: (on: boolean) => void;
   rowOpen?: DataTableRowOpen<Row> | undefined;
   rowAction?: DataTableRowAction<Row> | undefined;
-  /** Shown as the body in place of `sections`: there are no rows. */
+  /** Its row and outlines go after the rows, or in their place when `sections` has none. */
   empty?: DataTableEmptyProps | undefined;
 };
 
@@ -98,16 +98,7 @@ export function DataTableGrid<Row extends object>({
             ) : null}
           </tr>
         </thead>
-        {empty ? (
-          <EmptyTableBody
-            empty={empty.empty}
-            outline={empty.outline}
-            columns={columns}
-            columnCount={columnCount}
-            cell={(column) => cn(CELL, fits(isBeside, column))}
-          />
-        ) : null}
-        {(empty ? [] : sections).map((section) => (
+        {sections.map((section) => (
           <tbody key={section.id}>
             {section.title === undefined ? null : (
               <tr className="h-12 border-b border-border-default bg-bg-selected">
@@ -128,6 +119,16 @@ export function DataTableGrid<Row extends object>({
             ))}
           </tbody>
         ))}
+        {empty ? (
+          <EmptyTableBody
+            empty={empty.empty}
+            outline={empty.outline}
+            outlines={empty.outlines}
+            columns={columns}
+            columnCount={columnCount}
+            cell={(column) => cn(CELL, fits(isBeside, column))}
+          />
+        ) : null}
       </table>
       {empty?.picture ? <EmptyPicture {...empty.picture} onOutline={empty.outline} /> : null}
     </div>
@@ -146,17 +147,18 @@ function GridRow<Row extends object>({
   const isBeside = isOpenBeside(rowOpen);
   const isOpen = rowOpen?.openId === id;
   const action = rowAction?.forRow(row);
-  const openButton = rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null;
+  const opens = opening(rowOpen, row);
+  const openButton = opens ? <OpenButton rowOpen={opens} row={row} isOpen={isOpen} /> : null;
   return (
     // The row's open button is the keyboard way in.
     <tr
       aria-selected={selection ? picked : undefined}
-      onClick={openOnClick(rowOpen, row)}
+      onClick={openOnClick(opens, row)}
       className={cn(
         "h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
         "text-body-small text-text-primary",
         picked || isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
-        rowOpen && `relative ${OPENS}`,
+        opens && `relative ${OPENS}`,
       )}
     >
       {selection ? (

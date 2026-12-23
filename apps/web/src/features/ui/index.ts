@@ -119,7 +119,7 @@ export {
 export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
-export { PagingFooter } from "./PagingFooter";
+export { PageSearch } from "./PageSearch";
 // Job drawer tech share (B260): the stepper moved down from team.
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
@@ -129,7 +129,6 @@ export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { ReceiptPreview } from "./ReceiptPreview";
-export { SearchBox } from "./SearchBox";
 export { ShareChoices } from "./ShareChoices";
 // Settings and setup (B472): the default tech share's field and its example job.
 export { ShareField, ShareStep } from "./ShareInput";
@@ -145,10 +144,8 @@ export {
   drawerCardTitle,
   muted,
   oneLine,
-  tableCard,
   text,
 } from "./styles";
-export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { EXAMPLE_WORDS, exampleShares, shareOf } from "./tech-share";

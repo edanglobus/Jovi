@@ -1,80 +1,108 @@
-import type { CSSProperties } from "react";
+import { DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
+import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { type Column, muted, Pill, Table, tableCard, text } from "../../ui";
-import type { TeamRow } from "../team";
+import { type BalancesView, owesText, type TeamRow } from "../team";
 
-const nowrap: CSSProperties = { whiteSpace: "nowrap" };
+/** The calm words between the name and the amount; off: a turned off tech's status. */
+function Quiet({ children, off = false }: { children: ReactNode; off?: boolean }) {
+  const color = off ? "var(--color-text-tertiary)" : "var(--color-text-secondary)";
+  return <span style={{ color, whiteSpace: "nowrap" }}>{children}</span>;
+}
 
-const columns: Column<TeamRow & { id: string }>[] = [
+const Name = ({ row }: { row: TeamRow }) => (
+  <DataTableText top={row.name} {...(row.under !== null && { bottom: row.under })} />
+);
+
+const Status = ({ row }: { row: TeamRow }) => <Quiet off={!row.active}>{row.status}</Quiet>;
+
+function Owes({ balances, row }: { balances: NonNullable<BalancesView>; row: TeamRow }) {
+  const words = owesText(balances, row);
+  return words && <DataTableText {...words} />;
+}
+
+// Widths of the design (387:6611), where all four stand beside an open panel.
+const columns = (balances: BalancesView): DataTableColumn<TeamRow>[] => [
   {
-    key: "person",
-    header: t("team.column.person"),
-    cell: (row) => (
-      <>
-        <span style={{ display: "block" }}>{row.name}</span>
-        {/* A nameless member shows by phone once, in the name's place. */}
-        {row.name === row.phone ? null : (
-          <>
-            {" "}
-            <span style={{ ...muted, ...nowrap, display: "block" }}>{row.phone}</span>
-          </>
-        )}
-      </>
-    ),
+    id: "name",
+    header: t("team.column.name"),
+    width: 220,
+    minWidth: 120,
+    outline: "person",
+    cell: (row) => <Name row={row} />,
   },
-  { key: "role", header: t("team.column.role"), cell: (row) => row.role },
-  { key: "takesJobs", header: t("team.column.takesJobs"), cell: (row) => row.takesJobs },
   {
-    key: "share",
+    id: "share",
     header: t("team.column.share"),
-    cell: (row) => <span style={nowrap}>{row.share}</span>,
+    width: 100,
+    outline: "line",
+    cell: (row) => <Quiet>{row.share}</Quiet>,
   },
   {
-    key: "status",
+    id: "status",
     header: t("team.column.status"),
-    cell: (row) => <Pill label={row.status} tone={row.tone} />,
+    width: 90,
+    outline: "line",
+    cell: (row) => <Status row={row} />,
   },
+  ...(balances
+    ? [
+        {
+          id: "owes",
+          header: t("team.column.owes"),
+          align: "end" as const,
+          width: 120,
+          outline: "line" as const,
+          cell: (row: TeamRow) => <Owes balances={balances} row={row} />,
+        },
+      ]
+    : []),
 ];
 
 /**
- * The members (design Team & roles). A tech's row opens the member drawer (B245); rows of those
- * who manage are read only.
+ * The members (design/v4/side-panel/web-team-member.png); under 900 px they are cards. A tech's
+ * row opens the tech (B245); rows of those who manage only show.
  */
 export function TeamTable({
   rows,
-  firstTech,
+  note,
+  next,
+  balances,
   openId,
   onOpen,
 }: {
   rows: TeamRow[];
-  firstTech: boolean;
-  openId?: string;
+  /** How many techs; none while `next` says it all. */
+  note?: string | undefined;
+  /** The row after the owner's, before the first tech. */
+  next?: ReactNode;
+  balances: BalancesView;
+  openId: string | undefined;
   onOpen: (userId: string) => void;
 }) {
+  const retry = balances?.state === "failed" ? balances.onRetry : null;
   return (
-    <section style={tableCard}>
-      {/* Beside an open panel the columns may not fit: they scroll, none is cut off (until B348). */}
-      <div style={{ overflowX: "auto" }}>
-        <Table
-          columns={columns}
-          rows={rows.map((row) => ({ ...row, id: row.key }))}
-          selectedId={openId}
-          onSelect={onOpen}
-          canSelect={(row) => row.opens}
-        />
-      </div>
-      {firstTech ? (
-        <p
-          style={{
-            ...text("footnote"),
-            margin: 0,
-            padding: "var(--space-md) var(--space-lg)",
-            color: "var(--color-ink-muted)",
-          }}
-        >
-          {t("team.firstTech")}
-        </p>
-      ) : null}
-    </section>
+    <DataTable
+      label={t("team.title")}
+      columns={columns(balances)}
+      rows={rows}
+      rowId={(row) => row.key}
+      rowOpen={{
+        label: (row) => t("team.open", { name: row.name }),
+        onOpen: (row) => onOpen(row.key),
+        canOpen: (row) => row.opens,
+        openId,
+        beside: true,
+      }}
+      card={(row) => ({
+        start: <Name row={row} />,
+        end: balances && <Owes balances={balances} row={row} />,
+        note: row.share,
+        status: <Status row={row} />,
+      })}
+      next={next}
+      outline={next !== undefined}
+      footerNote={retry ? t("team.balancesFailed") : note}
+      {...(retry && { loadMore: { label: t("ui.error.retry"), onLoad: retry } })}
+    />
   );
 }

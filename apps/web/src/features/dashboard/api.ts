@@ -25,7 +25,7 @@ export const hasAnyJob = async (businessId: string) =>
 
 /** The get started checklist and whether its card shows (B330). */
 export const readGetStarted = async (businessId: string) =>
-  valueOrThrow(await getApi().call(getGetStarted, { query: { businessId } }));
+  valueOrThrow(await getApi().call(getGetStarted, { query: { businessId, steps: "needed" } }));
 
 /** Hides the card for the whole business; answers the checklist. */
 export const sendHideGetStarted = async (businessId: string) =>

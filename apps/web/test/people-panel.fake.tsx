@@ -27,6 +27,7 @@ import {
   setUp as firstSetUp,
   host,
   inDialog,
+  lines,
   openFresh,
   PANEL,
   section,
@@ -119,11 +120,46 @@ export const pageRow = (text: string) => {
   if (!row) throw new Error(`No row with "${text}"`);
   return row;
 };
-/** Presses a row as a person does: it has the focus. */
-export async function pressRow(text: string) {
-  const row = pageRow(text);
-  act(() => row.focus());
-  await press(row);
+export const pressRow = (text: string) => press(pageRow(text));
+/** Presses a button as a person does: it has the focus first. */
+export async function pressFocused(target: HTMLElement | null | undefined) {
+  act(() => target?.focus());
+  await press(target);
+}
+
+/** The keyboard's way into a row or card of `DataTable` (the browser turns Enter into its click). */
+export const openerOf = (row: Element | null | undefined) =>
+  row?.querySelector<HTMLButtonElement>("button[data-row-open]") ?? null;
+/** Is the row marked as the open one? */
+export const isMarked = (row: Element) =>
+  openerOf(row)?.getAttribute("aria-current") === "true" &&
+  row.classList.contains("bg-bg-brand-subtle");
+/** The page's table whose first column has this name. */
+export const tableOf = (firstColumn: string) =>
+  [...host.querySelectorAll("table")].find((one) => words(one.querySelector("th")) === firstColumn);
+export const headersOf = (table: Element | undefined) =>
+  [...(table?.querySelectorAll("thead th") ?? [])].map(words);
+/** Each cell of a row as its lines. */
+export const cellsOf = (row: Element | undefined) =>
+  [...(row?.querySelectorAll("td") ?? [])].map(lines);
+/** Under 900 px: the card with these words. */
+export const cardOf = (text: string) => {
+  const card = [...host.querySelectorAll<HTMLElement>("li")].find((one) =>
+    words(one).includes(text),
+  );
+  if (!card) throw new Error(`No card with "${text}"`);
+  return card;
+};
+/** Types in the page's search box with these words in it, and waits longer than any debounce. */
+export async function searchFor(placeholder: string, text: string, ms = 300) {
+  const input = host.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
+  if (!input) throw new Error(`No search box "${placeholder}"`);
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setValue?.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await wait(ms);
 }
 
 export const panels = () => [...document.querySelectorAll<HTMLElement>(PANEL)];

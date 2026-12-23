@@ -60,7 +60,6 @@ describe("web build", () => {
     expect(build.status, String(build.stderr)).toBe(0);
     expect(css).toMatch(/\[data-skeleton\]\s*\{\s*animation:/);
     expect(css).toContain("@keyframes jovi-pulse");
-    expect(css).toContain("[data-phone-rows]");
   }, 120_000);
 
   // Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (First load). The size is the

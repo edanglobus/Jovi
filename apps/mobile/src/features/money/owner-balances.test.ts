@@ -228,13 +228,13 @@ describe("balanceRows", () => {
 });
 
 describe("balancesView", () => {
-  it('Given no tech with entries, then "No balances to settle" shows; given only $0 techs, then their rows show', () => {
+  it("Given no tech with entries, then the words of the empty card show; given only $0 techs, then their rows show", () => {
     const query = { isPending: false, errorCode: null, look };
 
     const none = balancesView({ ...query, balances: [] });
     const even = balancesView({ ...query, balances: [row(zed, "Zed", 0)] });
 
-    expect([none.state, none.message]).toEqual(["empty", "No balances to settle"]);
+    expect([none.state, none.message]).toEqual(["empty", "Each tech's balance shows here"]);
     expect([even.state, even.message]).toEqual(["ready", null]);
     expect(even.rows.map((one) => one.name)).toEqual(["Zed"]);
   });

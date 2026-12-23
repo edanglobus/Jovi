@@ -76,6 +76,7 @@ paths:
                     - garage_doors
                     - appliance_repair
                     - other
+                  description: The first one stays (B537), unless it was other
                 defaultTechPercent:
                   default: 35
                   type: integer
@@ -260,7 +261,7 @@ paths:
       operationId: getBusinessDetails
       summary:
         The business's name, phone, address and time zone, as customer messages and receipts show
-        them
+        them, and its setup answers
       tags:
         - identity
       security:
@@ -379,6 +380,20 @@ paths:
                           - nextOn
                         additionalProperties: false
                         description: The settle-up weekday and its next date (B195)
+                      trade:
+                        description: "The trade picked in setup (B537); left out: not known"
+                        type: string
+                        enum:
+                          - locksmith
+                          - plumbing
+                          - electrical
+                          - heating_and_air
+                          - garage_doors
+                          - appliance_repair
+                          - other
+                      worksAlone:
+                        description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
+                        type: boolean
                     required:
                       - id
                       - name
@@ -446,10 +461,9 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     patch:
       operationId: updateBusinessDetails
-      summary:
-        Change the business's name, phone, address, time zone, Google place or settle-up day. Only
-        the fields sent change; phone or address null clears it, an address is sent whole. Answers
-        the whole business
+      summary: Change the business's name, phone, address, time zone, Google place, settle-up day or
+        whether the owner works alone. Only the fields sent change; phone or address null clears it,
+        an address is sent whole. Answers the whole business
       tags:
         - identity
       security:
@@ -552,6 +566,9 @@ paths:
                   type: integer
                   minimum: 0
                   maximum: 6
+                worksAlone:
+                  description: B537; what the owner says in setup. The tech share and invites stay as they are
+                  type: boolean
       responses:
         "200":
           description: Done
@@ -652,6 +669,20 @@ paths:
                           - nextOn
                         additionalProperties: false
                         description: The settle-up weekday and its next date (B195)
+                      trade:
+                        description: "The trade picked in setup (B537); left out: not known"
+                        type: string
+                        enum:
+                          - locksmith
+                          - plumbing
+                          - electrical
+                          - heating_and_air
+                          - garage_doors
+                          - appliance_repair
+                          - other
+                      worksAlone:
+                        description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
+                        type: boolean
                     required:
                       - id
                       - name
@@ -25718,8 +25749,8 @@ paths:
     get:
       operationId: getGetStarted
       summary:
-        "The owner's get started checklist: 5 steps, each done or not from the business's data, and
-        whether the card shows"
+        "The owner's get started checklist: its steps, each done or not from the business's data,
+        and whether the card shows"
       tags:
         - analytics
       security:
@@ -25733,6 +25764,16 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: steps
+          in: query
+          required: false
+          schema:
+            description:
+              "B537. needed: without the steps about techs (invite_tech, settle_up) while the owner
+              works alone and never invited one; the counts and show follow. Left out: always all 5,
+              as older apps expect"
+            type: string
+            const: needed
       responses:
         "200":
           description: Done
@@ -25742,7 +25783,7 @@ paths:
                 type: object
                 properties:
                   steps:
-                    minItems: 5
+                    minItems: 1
                     maxItems: 5
                     type: array
                     items:
@@ -25868,7 +25909,7 @@ paths:
                 type: object
                 properties:
                   steps:
-                    minItems: 5
+                    minItems: 1
                     maxItems: 5
                     type: array
                     items:
@@ -26000,7 +26041,7 @@ paths:
                 type: object
                 properties:
                   steps:
-                    minItems: 5
+                    minItems: 1
                     maxItems: 5
                     type: array
                     items:

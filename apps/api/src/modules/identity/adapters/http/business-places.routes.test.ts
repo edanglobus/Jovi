@@ -68,6 +68,8 @@ function fakeDb() {
     time_zone: "America/Chicago",
     google_place: state.googlePlace,
     settle_up_weekday: 5,
+    trade: null,
+    works_alone: null,
   });
   return createFakeDb((text, params) => {
     if (text.includes("check_job_create")) return [{ check_job_create: null }];

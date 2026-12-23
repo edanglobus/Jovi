@@ -385,6 +385,29 @@ describe("@jovi/ui/web DataTable", () => {
       plain.done();
     });
 
+    it("Given next and rows, then it is the row after the last, with fewer outline rows under it (B560)", () => {
+      const next = <p>Your first tech goes here</p>;
+      const view = mount(<DataTable {...outlined} rows={jobs.slice(0, 1)} next={next} />);
+      const [person, after, ...bars] = view.bodyRows();
+      expect(person?.textContent).not.toBe("");
+      expect(after?.textContent).toBe("Your first tech goes here");
+      expect(bars.map((row) => row.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
+      view.done();
+
+      setWindowWidth(390);
+      const small = mount(
+        <DataTable
+          {...outlined}
+          rows={jobs.slice(0, 1)}
+          next={next}
+          card={(job: Job) => ({ start: job.title })}
+        />,
+      );
+      expect(small.host.textContent).toMatch(/.+Your first tech goes here$/);
+      small.done();
+      setWindowWidth(1024);
+    });
+
     it("Given emptyPicture, then it shows under the outline rows, and never with rows", () => {
       const picture = { picture: <img src="asleep.webp" alt="" />, words: "Quiet." };
       const view = mount(<DataTable {...outlined} emptyPicture={picture} />);
@@ -784,6 +807,43 @@ describe("@jovi/ui/web DataTable groups", () => {
       expect(view.host.innerHTML).toBe(before);
       view.done();
     });
+
+    // Spec: agent-os/specs/2026-12-23-1931-web-customers-team-v4 (B348), Shared parts.
+    it.each([1024, 899])(
+      "Given `rowOpen.canOpen` answers false for a row, then it has no open button and a click does not open it, in the table and the cards; without `canOpen` every row opens: %s px",
+      (width) => {
+        setWindowWidth(width);
+        const onOpen = vi.fn();
+        const canOpen = (job: Job) => job.id !== "job-2";
+        const withOpen = (rowOpen: object) => (
+          <DataTable
+            {...base}
+            card={(job) => ({ start: job.title, end: job.amount })}
+            rowOpen={{ label: openLabel, onOpen, ...rowOpen }}
+          />
+        );
+        const view = mount(withOpen({ canOpen }));
+        const openers = () =>
+          [...view.host.querySelectorAll("[data-row-open]")].map((one) => nameOf(one));
+        const some = openers();
+        const pointers = ["$10.00", "$20.00"].map((text) =>
+          rowOf(view.host, text).classList.contains("cursor-pointer"),
+        );
+
+        click(leaf(view.host, "$20.00"));
+        click(leaf(view.host, "$30.00"));
+        const opened = onOpen.mock.calls.map(([job]) => job.id);
+        view.rerender(withOpen({}));
+        click(leaf(view.host, "$20.00"));
+
+        expect(some).toEqual(["Open job #1001", "Open job #1003"]);
+        expect(pointers).toEqual([true, false]);
+        expect(opened).toEqual(["job-3"]);
+        expect(openers()).toEqual(["Open job #1001", "Open job #1002", "Open job #1003"]);
+        expect(onOpen.mock.calls.at(-1)?.[0]).toEqual(jobs[1]);
+        view.done();
+      },
+    );
   });
 
   describe("Row button", () => {
