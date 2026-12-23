@@ -42,7 +42,10 @@ begin
 end
 $$;
 
--- As 20261223000000, plus the notices.
+-- As 20261223000000, plus the notices. Only for an API that sets jobs.emails_estimates (it sends the
+-- estimate email and knows its notices): the version before this one fails to read the two new kinds,
+-- and it keeps running while a deploy goes on or when one fails after the migrations. Without it the
+-- decision is as before.
 create or replace function jobs.save_estimate_decision(estimate_id uuid, decision text, how text)
 returns jobs.estimates
 language plpgsql set search_path = '' as $$
@@ -62,9 +65,11 @@ begin
   insert into platform.outbox (business_id, name, payload, occurred_at)
   values (saved.business_id, 'EstimateDecided',
           jsonb_build_object('estimateId', saved.id, 'decision', saved.status), saved.decided_at);
-  perform messaging.notify_estimate_decided(saved.business_id, saved.job_id,
-    (select j.tech_id from jobs.jobs j where j.business_id = saved.business_id and j.id = saved.job_id),
-    saved.status, saved.decided_by);
+  if current_setting('jobs.emails_estimates', true) = 'on' then
+    perform messaging.notify_estimate_decided(saved.business_id, saved.job_id,
+      (select j.tech_id from jobs.jobs j where j.business_id = saved.business_id and j.id = saved.job_id),
+      saved.status, saved.decided_by);
+  end if;
   return saved;
 end
 $$;
@@ -110,7 +115,9 @@ begin
     return jsonb_build_object('outcome', 'no_customer_email');
   end if;
   -- Every customer email needs the postal address (CAN-SPAM); without it the listener sends nothing.
-  if identity.business_for_email(send_estimate.business) ->> 'address' is null then
+  -- Only for an API that sets jobs.emails_estimates: the one before does not know this refusal.
+  if current_setting('jobs.emails_estimates', true) = 'on'
+     and identity.business_for_email(send_estimate.business) ->> 'address' is null then
     return jsonb_build_object('outcome', 'no_business_address');
   end if;
   update jobs.estimates e set status = 'replaced'

@@ -40,7 +40,8 @@ B517, `reference/v0-acceptance.md` F17 and Security, ADR 0020, design `v4/v0-rel
 - [x] Given an approved estimate whose job is done, when its link is opened within 30 days of the decision, then it still shows
 - [x] Given a changed token, a receipt or unsubscribe token, or one of a draft, a deleted estimate or job, a removed business or an erased customer, when it is opened, then it answers the same 404 page
 - [x] Given a token that is not well formed, when it is opened, then it answers 404 with no database call
-- [x] Given the database is down, when the page is opened or answered, then it answers a 503 page that says nothing changed
+- [x] Given the database is down, when the page is opened or answered, then it answers a 503 page: opened, that nothing changed; answered, to open the link again to see if the answer was saved
+- [x] Given the connection is lost while an answer is saved, when Approve is pressed, then it answers the same 503 page, and the log has the error and not the token
 - [x] Given any answer of the page, when its headers are read, then it has no-store, no-referrer, noindex, no script, no framing and `form-action 'self'`, and no log line holds the token, a name or an address
 - [x] Given the owner web is hosted, when `/e/` or an unknown path under it is asked for, then the API answers, never the web page
 - [x] Given one address over the public page cap, when it opens `/e/{token}`, then it answers 429
@@ -70,10 +71,18 @@ B517, `reference/v0-acceptance.md` F17 and Security, ADR 0020, design `v4/v0-rel
 - [x] Given each kind on phone, web and push, when its row shows, then it reads "Estimate approved" or "Estimate declined" with the job and business, and no amount
 - [x] Given a tap on it on the phone, when the person has `job.view_all` in that business, then the owner's job screen opens, else the tech's job screen
 
+## Deploy, and an API rolled back (B527)
+
+- [x] Given the API version from before this change, when it marks an estimate by hand, then the decision is saved and nobody gets a notice it can't read; the new API in the same database gets them written
+- [x] Given that version and a business with no postal address, when it sends, then the estimate is marked sent as before
+- [x] Given a notice of a kind this API does not know, when the list is read, then it is left out, the rest come, and the next page follows
+- [x] Given such a kind, when the settings are read, then the rest come; when that notice is marked read, then it answers 404
+- [x] Given a `NotificationSaved` of such a kind, when it runs, then nothing is pushed, a log line names the kind, and it is not tried again
+
 ## Web
 
 - [x] Given a saved draft, when Send by email is pressed, then a check shows the total and says the customer gets an email with a link to approve or decline and that it can't be changed after; nothing is sent before Confirm
-- [x] Given 422 no_business_address or 429 rate_limited, when the send answers, then the check stays open with that reason and the draft stays
+- [x] Given 422 no_business_address or 429 rate_limited, when the send answers, then the check stays open with that reason (429: "Too many tries. Try again later.") and the draft stays
 - [x] Given a customer with no email, when the draft shows, then Send by email is off, the line says to add one, and by hand still works
 
 ## Permissions

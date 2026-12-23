@@ -139,7 +139,7 @@ describe("send by email", () => {
 
   it.each([
     [422, "no_business_address", /address/i],
-    [429, "rate_limited", /too many|later/i],
+    [429, "rate_limited", /Too many tries\. Try again later\./],
   ] as const)(
     "Given 422 no_business_address or 429 rate_limited (%i %s), when the send answers, then the check stays open with that reason and the draft stays",
     async (status, code, reason) => {

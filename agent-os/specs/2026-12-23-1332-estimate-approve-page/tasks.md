@@ -17,4 +17,5 @@ numbers and "Autopilot defaults" in `shape.md` are our picks, so this does not s
 - [x] 8. Notices: push words, phone and web words, phone settings and tap
 - [x] 9. Web estimate words and refusals
 - [x] 10. Docs: `architecture.md`, `supabase/AGENTS.md`, `apps/web/AGENTS.md` if it says "Mark as sent"
-- [ ] 11. Reviews (code, spec, security, db), page by eye, `pnpm verify`, `pnpm test:db`, retro, PR ready
+- [x] 11. B527 and the help question "How do I send an estimate?" (left for B333 by B328), from the reviews
+- [ ] 12. Reviews (code, spec, security, db), page by eye, `pnpm verify`, `pnpm test:db`, retro, PR ready

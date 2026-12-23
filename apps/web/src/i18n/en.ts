@@ -872,7 +872,7 @@ export const en = {
   "estimates.checkFailed": "That didn't go through. Try again.",
   "estimates.sendNoAddress":
     "Add your business address in Settings first. Every customer email shows it.",
-  "estimates.sendLimited": "Too many estimate emails in the last hour. Try again later.",
+  "estimates.sendLimited": "Too many tries. Try again later.",
   "estimates.sendCheck": "Send {number} for {total}?",
   "estimates.sendCheckBody":
     "The customer gets an email with a link to approve or decline. After this the estimate can't be changed, only replaced by a new version.",
@@ -1707,6 +1707,9 @@ export const en = {
   "settings.help.q.settle": "How do I settle up with a tech?",
   "settings.help.a.settle":
     "Pay or collect the money first, outside the app. Then go to Money, press Settle up next to the tech and confirm. Their balance starts again at $0.",
+  "settings.help.q.estimate": "How do I send an estimate?",
+  "settings.help.a.estimate":
+    "Open the job and press Create estimate. Add the items, save the draft and press Send by email. The customer gets a link to approve or decline, and we tell you their answer.",
   "settings.help.q.export": "How do I export my jobs to Excel?",
   "settings.help.a.export":
     "Go to Insights, pick a month and press Export to Excel. A big file takes longer: we tell you in Notifications when it's ready.",

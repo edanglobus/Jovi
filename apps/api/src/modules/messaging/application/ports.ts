@@ -32,12 +32,15 @@ export interface NotifiedOffers {
 
 /** A center row as the list shows it: with its business name and job title (B141). */
 export interface ListedRow {
-  notification: ListedNotification;
+  id: string;
   at: string;
+  /** null: a kind this API does not know, written for a newer version (B527). */
+  notification: ListedNotification | null;
 }
 
 export interface SavedSetting {
-  category: NotificationCategory;
+  /** May be a kind this API does not know (B527): it has no switch for it. */
+  category: string;
   enabled: boolean;
 }
 
@@ -61,6 +64,7 @@ export interface NotificationsRepo {
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
   ): Promise<PageOutcome>;
+  /** null: not theirs, or a kind this API does not know (B527). */
   markRead(userId: string, notificationId: string): Promise<Notification | null>;
   /** Saved settings only (no row = on); null when the caller is not in the business. */
   settings(userId: string, businessId: string): Promise<SavedSetting[] | null>;

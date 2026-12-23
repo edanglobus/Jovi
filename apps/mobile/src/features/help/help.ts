@@ -112,8 +112,8 @@ export function createHelp(deps: {
   return {
     view: (): HelpView => ({
       questions: helpQuestions("phone", deps.businesses).flatMap((key) =>
-        // The export is on the web only.
-        key === "export"
+        // Both are on the web only.
+        key === "export" || key === "estimate"
           ? []
           : [
               {

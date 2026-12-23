@@ -282,6 +282,52 @@ describe("POST /v1/notifications/{notificationId}/read", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+describe("A kind this API does not know (B527)", () => {
+  it("Given a notice of a kind this API does not know, when the list is read, then it is left out, the rest come, and the next page follows", async () => {
+    const rows = annRows.map((r, i) => (i === 1 ? { ...r, category: "brand_new" } : r));
+    const { call } = setup({
+      answer: {
+        notifications_page: ([, beforeAt]) => ({
+          outcome: "ok",
+          notifications: rows.filter((r) => !beforeAt || r.created_at < String(beforeAt)),
+        }),
+      },
+    });
+
+    const first = await call("GET", "/v1/notifications?limit=2");
+    const page = (await first.json()) as { items: Notification[]; nextCursor: string | null };
+    const next = await call("GET", `/v1/notifications?limit=2&cursor=${page.nextCursor}`);
+
+    expect(first.status).toBe(200);
+    expect(page.items.map((n) => n.id)).toEqual([rows[0]?.id]);
+    expect(await next.json()).toMatchObject({ items: [{ id: rows[2]?.id }], nextCursor: null });
+  });
+
+  it("Given such a kind, when the settings are read, then the rest come; when that notice is marked read, then it answers 404", async () => {
+    const { call } = setup({
+      answer: {
+        settings_of: () => ({
+          outcome: "ok",
+          settings: [
+            { category: "brand_new", enabled: false },
+            { category: "job_stuck", enabled: false },
+          ],
+        }),
+        mark_read: () => ({ outcome: "ok", notification: { ...row(1), category: "brand_new" } }),
+      },
+    });
+
+    const settings = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
+    const read = await call("POST", `/v1/notifications/${annRows[0]?.id}/read`);
+
+    const body = (await settings.json()) as { settings: { category: string; enabled: boolean }[] };
+    expect(body.settings.filter((s) => !s.enabled).map((s) => s.category)).toEqual(["job_stuck"]);
+    expect(body.settings.map((s) => s.category)).not.toContain("brand_new");
+    expect(read.status).toBe(404);
+  });
+});
+
 describe("notification settings", () => {
   it("given a user, when they get settings for a business, then every category comes with audience, enabled and locked, and job_offer is locked on", async () => {
     const { call } = setup();

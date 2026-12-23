@@ -59,17 +59,26 @@ const decided = (status: "approved" | "declined") =>
 const closed: Answer = { outcome: "closed", business, logoId: null };
 const notFound: Answer = { outcome: "not_found" };
 
+/** What jobs.decide_estimate answers. */
+const decideAnswer = (outcome: string, decision: "approved" | "declined") =>
+  outcome === "decided"
+    ? { outcome, estimate_id: ESTIMATE, decision, decided_at: "2026-12-24T03:00:00+00:00" }
+    : { outcome };
+
 function setup({
   page = found(),
   /** What the page answers once decide_estimate ran; not set: the decision, when it was saved. */
   after,
   decide = "decided",
   dbDown = false,
+  lostOnDecide = false,
 }: {
   page?: Answer;
   after?: Answer;
   decide?: string;
   dbDown?: boolean;
+  /** The connection closes at the decision's commit. */
+  lostOnDecide?: boolean;
 } = {}) {
   let now = page;
   const db = createFakeDb((text, params) => {
@@ -78,21 +87,12 @@ function setup({
       return [{ answer: own ? now : notFound }];
     }
     if (text.includes("decide_estimate")) {
+      if (lostOnDecide) {
+        throw Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
+      }
       const decision = params[2] as "approved" | "declined";
       now = after ?? (decide === "decided" ? decided(decision) : now);
-      return [
-        {
-          answer:
-            decide === "decided"
-              ? {
-                  outcome: "decided",
-                  estimate_id: ESTIMATE,
-                  decision,
-                  decided_at: "2026-12-24T03:00:00+00:00",
-                }
-              : { outcome: decide },
-        },
-      ];
+      return [{ answer: decideAnswer(decide, decision) }];
     }
     return [];
   });
@@ -336,7 +336,7 @@ describe("estimate page: decided, closed or not ours", () => {
     expect(db.calls).toEqual([]);
   });
 
-  it("Given the database is down, when the page is opened or answered, then it answers a 503 page that says nothing changed", async () => {
+  it("Given the database is down, when the page is opened or answered, then it answers a 503 page: opened, that nothing changed; answered, to open the link again to see if the answer was saved", async () => {
     const { app } = setup({ dbDown: true });
 
     const pages = [await open(app), await press(app, "approved")];
@@ -345,8 +345,21 @@ describe("estimate page: decided, closed or not ours", () => {
       expect(status).toBe(503);
       expect(headers.get("content-type")).toMatch(/^text\/html/);
       expect(shown).toContain("Try again in a minute");
-      expect(shown).toMatch(/nothing (was |has )?changed/i);
     }
+    expect(pages[0]?.shown).toContain("Nothing changed.");
+    expect(pages[1]?.shown).toContain("Open the link again to see if your answer was saved.");
+    expect(pages[1]?.shown).not.toMatch(/nothing (was |has )?changed/i);
+  });
+
+  it("Given the connection is lost while an answer is saved, when Approve is pressed, then it answers the same 503 page, and the log has the error and not the token", async () => {
+    const { app, lines } = setup({ lostOnDecide: true });
+
+    const page = await press(app, "approved");
+
+    expect(page.status).toBe(503);
+    expect(page.shown).toContain("Open the link again to see if your answer was saved.");
+    expect(lines.join()).toContain("CONNECTION_CLOSED");
+    expect(lines.join()).not.toContain(goodToken());
   });
 
   it("Given any answer of the page, when its headers are read, then it has no-store, no-referrer, noindex, no script, no framing and `form-action 'self'`, and no log line holds the token, a name or an address", async () => {

@@ -228,10 +228,12 @@ function savedSetup({ pushFails = false } = {}) {
   const db = createFakeDb(() => []);
   const pushed: Parameters<PushPort["send"]>[0][] = [];
   const errors: string[] = [];
+  const warnings: unknown[] = [];
   const quiet = createLogger("fatal");
   const logger: Logger = {
     ...quiet,
     error: (message) => errors.push(message),
+    warn: (message, fields) => warnings.push({ message, fields }),
     child: () => logger,
   };
   const reporter = createFakeErrorReporter();
@@ -255,7 +257,7 @@ function savedSetup({ pushFails = false } = {}) {
   });
   const bus = createInMemoryEventBus();
   subscribeMessaging(bus, messaging);
-  return { messaging, bus, pushed, errors, reporter, db };
+  return { messaging, bus, pushed, errors, warnings, reporter, db };
 }
 
 describe("NotificationSaved", () => {
@@ -323,6 +325,25 @@ describe("NotificationSaved", () => {
 });
 
 // Spec: agent-os/specs/2026-12-18-2232-offer-push-area, B208.
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+describe("A kind this API does not know (B527)", () => {
+  it("Given a `NotificationSaved` of such a kind, when it runs, then nothing is pushed, a log line names the kind, and it is not tried again", async () => {
+    const { bus, pushed, warnings, reporter } = savedSetup();
+
+    const run = bus.publish(saved({ ...goodPayload, category: "brand_new" }));
+
+    await expect(run).resolves.toBeUndefined();
+    expect(pushed).toEqual([]);
+    expect(reporter.captured).toEqual([]);
+    expect(warnings).toEqual([
+      {
+        message: "push of an unknown kind dropped",
+        fields: { notificationId: NOTE, category: "brand_new" },
+      },
+    ]);
+  });
+});
+
 describe("NotificationSaved push text", () => {
   it("given a NotificationSaved event (other categories), when it is pushed, then `text` is null", async () => {
     const { bus, pushed } = savedSetup();

@@ -1,7 +1,7 @@
 // The estimate page (B333): GET and POST /e/{token}, tiny HTML, no login, outside /v1. GET shows
 // the version and changes nothing, as mail scanners open links; only the POST of a button decides.
-// Layout from design/v4/v0-release/customer-approve-estimate.png. The token is never logged: the
-// access log keeps the route pattern only.
+// Layout from design/v4/v0-release/customer-approve-estimate.png. The API never logs the
+// token: its access log keeps the route pattern only.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
 import {
   answerEstimate as answerEstimateRoute,
@@ -16,6 +16,7 @@ import {
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { isConnectionLost } from "../../../../platform/db";
 import { escapeHtml } from "../../../../platform/html";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
 import type { DecideEstimate, EstimatePage } from "../../application/estimate-page";
@@ -65,6 +66,8 @@ const text = {
   tooBig: "Nothing changed. Open the link from the email again.",
   downTitle: "Try again in a minute",
   down: "We could not reach this estimate right now. Nothing changed.",
+  // The connection can be lost after the answer was saved.
+  downOnAnswer: "Open the link again to see if your answer was saved.",
 };
 
 // Colors from packages/tokens. Text a person typed may be one long word: it wraps, never widens.
@@ -187,8 +190,12 @@ export function mountEstimatePage(app: Hono<AppEnv>, deps: EstimatePageDeps) {
     try {
       return await work(parsed.data);
     } catch (error) {
-      if (toAppError(error).kind !== "unavailable") throw error;
-      return answer(c, 503, messagePage(text.downTitle, text.down));
+      const isLost = isConnectionLost(error);
+      if (!isLost && toAppError(error).kind !== "unavailable") throw error;
+      // Handled here, so the error handler does not write it. Never the token.
+      if (isLost) c.get("logger").error("estimate page lost the database", { error });
+      const line = c.req.method === "POST" ? text.downOnAnswer : text.down;
+      return answer(c, 503, messagePage(text.downTitle, line));
     }
   };
 

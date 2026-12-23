@@ -4,7 +4,9 @@
 -- The email, page and routes are in apps/api/.../estimate.page.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(29);
+-- These calls come from the API that sends the email; what the one before gets is tested last.
+set local jobs.emails_estimates = 'on';
 
 -- Fixtures, written as the database owner. Olive owns Key Pro and works jobs too; Ann, Dan and Rex
 -- are techs (Rex is removed later); Hal sees every job but can't close one. Bob owns Bob Locks.
@@ -440,6 +442,40 @@ select results_eq(
            ('estimate_inbox', 'jovi_api', 's'), ('estimate_page', 'jovi_api', 's'),
            ('notify_estimate_decided', null, 'v')$$,
   'Given anon, authenticated and service_role, when the grants are read, then they may run none of the new functions, and the reads change nothing'
+);
+
+-- A removed business -------------------------------------------------------------------------------
+
+update identity.businesses set deleted_at = now() where id = pg_temp.b();
+select is(
+  array[pg_temp.page(20, pg_temp.b())::text, pg_temp.email(20, pg_temp.b()) ->> 'reason'],
+  array['{"outcome": "not_found"}', 'not_found'],
+  'Given a link of a removed business, when it is opened, then it answers not_found, as for no estimate, and no email goes out'
+);
+
+-- The API version from before this change ------------------------------------------------------------
+
+set local jobs.emails_estimates = '';
+select pg_temp.seed(n) from generate_series(34, 35) n;
+update jobs.jobs set tech_id = pg_temp.person('ann') where id = pg_temp.job(34);
+insert into answers values (34, pg_temp.by_hand('olive', 34, 'approved'));
+select is(
+  (select array[a.answer, e.status, j.quoted_price_cents::text, pg_temp.told(34)::text, pg_temp.pushed(34)::text]
+     from answers a, jobs.estimates e, jobs.jobs j
+    where a.n = 34 and e.id = pg_temp.est(34) and j.id = pg_temp.job(34)),
+  array['decided', 'approved', '9743', '{}', '{}'],
+  'Given the API version from before this change, when it marks an estimate by hand, then the decision is saved and nobody gets a notice it can''t read'
+);
+
+select pg_temp.version(55, 35, 2, pg_temp.est(35), null);
+update identity.businesses set address_street = null, address_city = null, address_region = null,
+       address_postal_code = null, address_country = null where id = pg_temp.a();
+insert into answers values
+  (55, pg_temp.api('olive', format('select jobs.send_estimate(%L, %L) ->> ''outcome''', pg_temp.a(), pg_temp.est(55))));
+select is(
+  (select array[a.answer, e.status] from answers a, jobs.estimates e where a.n = 55 and e.id = pg_temp.est(55)),
+  array['sent', 'sent'],
+  'Given that version and a business with no postal address, when it sends, then the estimate is marked sent as before'
 );
 
 select * from finish();

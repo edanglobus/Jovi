@@ -26,7 +26,7 @@ POST /e/{token} -> read the page; open? -> jobs.decide_estimate (exists) -> HTML
 | `answerEstimate` | POST `/e/{token}` | token; form `decision=approved` or `declined`, 1 KB (`estimateAnswerFormSchema`) |
 
 All page contracts now sit in `contract/messaging-pages.ts`, so the web does not load them (first load: 348,189 of 350,000
-bytes). Both are exported and not yet in `messagingPages`: `test-writer` adds them (drift test).
+bytes). Both are in `messagingPages` (drift test).
 
 | Status | Page                                                                                                                       |
 | ------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ bytes). Both are exported and not yet in `messagingPages`: `test-writer` adds th
 | 409    | POST the other answer after a decision: shows the one that stands                                                          |
 | 410    | expired, replaced, job done or canceled while open, or decided over 30 days ago: business name and phone only              |
 | 413    | body too large                                                                                                             |
-| 503    | database down                                                                                                              |
+| 503    | database down or the connection lost. GET: nothing changed. POST: open the link again to see if the answer was saved       |
 
 `sendEstimate` gains 422 `no_business_address` (the listener would skip it silently; invoices refuse the same way)
 and 429 `rate_limited` with `Retry-After`. No other JSON route changes.
@@ -44,6 +44,14 @@ and 429 `rate_limited` with `Retry-After`. No other JSON route changes.
 Notifications: kinds `estimate_approved` and `estimate_declined`, audience `everyone`, and `everyone` joins the
 settings `audience` enum. Safe for older apps: the client reads of B511 show an unknown kind as a plain notice and
 leave out its switch before looking at its audience. `test-writer` adds these, as every word list must follow.
+
+## Deploy, and an API rolled back (B527)
+
+The API version before this one can run on the new database: during a deploy, or after one that failed. Its reader refuses the
+two new kinds (500 on the whole list) and `no_business_address` (500 on a send). So the API sets `jobs.emails_estimates = on`
+in the transaction of a send and a decision, as `documents.paid_mark` (B452); without it `jobs.save_estimate_decision` writes no
+notices and `jobs.send_estimate` does not look at the address. For the next new kind the API's own reader is no longer strict:
+the list and the settings leave out a kind it does not know, reading one answers 404, and its push is dropped with a log line.
 
 ## Link token
 
@@ -60,7 +68,7 @@ price they did not see. A new version has a new link; the old one answers 410 on
 - Decided: "Estimate approved" or "Estimate declined" with the day, the same lines, no buttons. Neutral words, as it
   may have been marked by hand. Declined adds "Changed your mind? Call {phone}"
 - No script. Headers as the receipt page (`no-store`, `no-referrer`, `noindex`, `default-src 'none'`, no frames) plus
-  `form-action 'self'`. The token is never logged
+  `form-action 'self'`. The API never logs the token (Cloud Run's own request log: a next row)
 - Shell, header, initials, phone and headers move from `receipt.page.ts` to one `customer-page.ts` that both use. The
   receipt's look does not change. Works at 320 px, buttons at least 44 px, visible focus
 - `/e/*` gets the per address cap of the public pages (`app.ts`) and joins `API_PREFIXES` and `API_PATHS` in `web-host.ts`
@@ -69,7 +77,7 @@ price they did not see. A new version has a new link; the old one answers 410 on
 
 - Sender name: the business. Subject "Your estimate from {name}: $469.81". "Hi Sarah," ("Hi," with no name), job type and
   street, number, total, "Valid until Jan 21, 2027", View and approve, "Questions? Call {phone}." (left out with no phone).
-  Text part says the same. `composeCustomerEmail` adds logo, postal footer and unsubscribe link
+  Text part says the same. No initials badge when there is no logo, as every customer email. `composeCustomerEmail` adds logo, postal footer and unsubscribe link
 - Read when it is sent: skipped (logged, nothing retried) when the estimate is not open any more, the email is gone or the
   customer is erased. Key `estimate-<estimateId>`: one email per version
 - A provider that is down: the outbox tries again. Refused for good: log and Sentry, as the receipt
@@ -129,10 +137,18 @@ send the estimate". `no_business_address` and `rate_limited` get their own line 
   should replies go to? (ADR 0020: the business email, which we don't save)
 - `estimates@mail.jovi.app` in the design: we send from `EMAIL_FROM`, as every email
 
+## Known risk
+
+- The link is the only proof of who answers. When the first address was mistyped, whoever got that email can still open the
+  link and answer until a new version is sent (or it expires or its job closes). Correcting the email does not close it
+
 ## Out of scope: next rows
 
 - **Estimate email failed**: mark it, tell the owner, Resend, as B451 did for invoices. Until then a new version sends again
-- The phone estimate screens (B334 part 2); a reply address; reminders before it expires; a signature (V1)
+- **Mistyped address**: a way to close a sent link when the customer's email is corrected (Known risk)
+- **Request log**: Cloud Run's own request log keeps full paths, so also `/e/`, `/r/` and unsubscribe tokens; leave them out
+- **Clean up**: drop `jobs.emails_estimates` when no older API version runs (with B529)
+- The phone estimate screens (B485), with their help question; a reply address; reminders before it expires; a signature (V1)
 
 ## Overlap
 
