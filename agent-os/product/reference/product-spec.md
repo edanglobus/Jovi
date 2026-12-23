@@ -440,6 +440,7 @@ Modular monolith: one server, closed modules; any module can become a service la
 | Edit amount after close         | yes   | yes          | no              | no (asks for a fix)    |
 | Cancel job                      | yes   | yes          | yes             | no                     |
 | See customer details            | yes   | yes          | yes             | only on own active job |
+| Edit a customer (B503)          | yes   | no           | no              | no                     |
 | Balances and settlements        | yes   | yes          | no              | own only, view         |
 | Monthly analytics               | full  | full         | operations only | own only               |
 | Export to Excel                 | yes   | yes          | no              | own only               |

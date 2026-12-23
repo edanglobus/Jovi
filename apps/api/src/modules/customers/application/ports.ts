@@ -3,6 +3,7 @@ import type {
   CustomerCard,
   CustomerListItem,
   CustomerLookup,
+  EditCustomer,
   ErasedCustomer,
   PhoneE164,
 } from "@jovi/shared";
@@ -10,6 +11,13 @@ import type {
 export type EraseAnswer =
   | { outcome: "erased"; customer: ErasedCustomer }
   | { outcome: "has_open_job" | "not_found" };
+
+/** The fields to change; one left out stays, null clears it. */
+export type CustomerChanges = Omit<EditCustomer, "businessId">;
+
+export type EditAnswer =
+  | { outcome: "edited"; customer: CustomerCard }
+  | { outcome: "phone_taken" | "not_found" };
 
 /** What the customers list asks the database; null means "no filter". */
 export interface CustomerSearchRequest {
@@ -39,4 +47,11 @@ export interface CustomersRepo {
   search(userId: string, request: CustomerSearchRequest): Promise<CustomerSearchRows>;
   /** One live customer of the business, or null (customers.by_id). Runs as the caller. */
   byId(userId: string, businessId: string, customerId: string): Promise<CustomerCard | null>;
+  /** Changes a live customer of the business (customers.edit). Runs as the caller. */
+  edit(
+    userId: string,
+    businessId: string,
+    customerId: string,
+    changes: CustomerChanges,
+  ): Promise<EditAnswer>;
 }

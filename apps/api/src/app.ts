@@ -37,7 +37,11 @@ import {
   mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
-import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
+import {
+  createCustomersModule,
+  mountCustomerEditRoutes,
+  mountCustomerRoutes,
+} from "./modules/customers";
 import {
   createDispatchModule,
   mountDispatchRoutes,
@@ -308,7 +312,9 @@ export function createApp(deps: AppDeps) {
     placesLimit: createAddressLimiter(rateLimits),
   });
   mountIdentityRoutes(app, identity);
-  mountCustomerRoutes(app, createCustomersModule({ db }));
+  const customers = createCustomersModule({ db });
+  mountCustomerRoutes(app, customers);
+  mountCustomerEditRoutes(app, customers);
   mountJobRoutes(app, jobs);
   const dispatch = createDispatchModule({ db, outbox, rateLimits });
   mountDispatchRoutes(app, dispatch);
