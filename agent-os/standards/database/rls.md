@@ -51,9 +51,9 @@
   tested ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - `anon` gets one thing only: the Storage policy `backup_read` (B419, approved by Edan on 2026-12-23,
   #743; ADR 0015). It opens reads of `job-media`, `receipts`, `logos` and `invoices` to the file
-  backup's own key, checked by `files.backup_may_read` for the one operation that reads a file. The key's
+  backup's own key, checked once per query by `(select files.backup_may_read())` for the one operation that reads a file. The key's
   hash is in `platform.backup_storage_key` (no `business_id`; RLS on, no policy, no grant). A new bucket: add it
-  there or to the ones not backed up, `backup_reads_files.sql` fails until then
+  to the policy or to the ones not backed up, `backup_reads_files.sql` fails until then
 - Service role only in named background jobs. Never in the app
 - No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
   only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201

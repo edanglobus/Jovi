@@ -132,7 +132,7 @@ exit $code
 /**
  * Runs login.mjs like the job does: PG* is the owner, BACKUP_PGUSER (`<role>.<ref>`) and
  * BACKUP_PGPASSWORD the login to make, BACKUP_STORAGE_KEY the key to store and check. `lets`: what
- * Storage wrongly allows, see fakeKeyStorage.
+ * Storage wrongly allows, see fakeKeyStorage. `unset`: a setting the job does not get.
  */
 async function makeLogin({
   secret = password,
@@ -140,10 +140,11 @@ async function makeLogin({
   refuse = 0,
   key = storageKey,
   lets = "nothing",
+  unset,
 } = {}) {
   const pooler = fakePooler(refuse);
   keyStorage.start(lets);
-  const result = await node(["scripts/backup/login.mjs"], {
+  const env = {
     ...as(`${by}.testref`, ownerPassword),
     BACKUP_PGUSER: `${login}.testref`,
     BACKUP_PGPASSWORD: secret,
@@ -153,7 +154,9 @@ async function makeLogin({
     WAIT_TRIES: "3",
     WAIT_SECONDS: "0",
     PATH: pooler.path,
-  });
+  };
+  if (unset) delete env[unset];
+  const result = await node(["scripts/backup/login.mjs"], env);
   return { ...result, sent: pooler.sent(), tries: pooler.tries(), asked: keyStorage.asked() };
 }
 
@@ -328,11 +331,13 @@ function askedFor(method, url) {
 /**
  * Storage as the access rule makes it: with the stored key a file of a backed-up bucket can be
  * read, a list is empty (Storage answers 200) and no link is signed. `lets` opens one thing too
- * many: `no key`, `wrong key`, `list` or `sign`. It keeps what it was asked.
+ * many: `no key`, `wrong key`, `list` or `sign`. With `cache` something in front of it keeps what the
+ * right key read and gives it to everyone. It keeps what it was asked.
  */
 async function fakeKeyStorage() {
   let lets = "nothing";
   let asked = [];
+  let cached = new Set();
   const listed = () => (lets === "list" ? [{ name: "two.jpg" }] : []);
   const answers = {
     list: () => ["list", 200, listed()],
@@ -341,9 +346,10 @@ async function fakeKeyStorage() {
       "sign",
       ...(lets === "sign" ? [200, { signedURL: `/object/sign/${file}?token=t` }] : NOT_FOUND),
     ],
-    read: (file, key) => {
+    read: (file, key, url) => {
       const kind = keyKind(key);
-      const may = (kind === "right key" || kind === lets) && isBackedUp(file);
+      const may = (kind === "right key" || kind === lets || cached.has(url)) && isBackedUp(file);
+      if (may && lets === "cache") cached.add(url);
       return [kind, ...(may ? [200, "photo"] : NOT_FOUND)];
     },
     other: () => ["other", ...NOT_FOUND],
@@ -353,7 +359,7 @@ async function fakeKeyStorage() {
     const { action, file } = askedFor(request.method, request.url);
     const [kind, status, body] =
       request.headers.apikey === publishableKey
-        ? answers[action](file, request.headers["x-backup-key"])
+        ? answers[action](file, request.headers["x-backup-key"], request.url)
         : ["not the publishable key", 401, { message: "Invalid API key" }];
     asked.push(kind);
     response.writeHead(status);
@@ -365,6 +371,7 @@ async function fakeKeyStorage() {
     start: (wrong) => {
       lets = wrong;
       asked = [];
+      cached = new Set();
     },
     asked: () => [...new Set(asked)].sort(),
     close: () => new Promise((done) => server.close(done)),
@@ -683,6 +690,26 @@ describe("read-only backup login", () => {
 
       assert.equal(code, 1, `${lets}: ${out}`);
       assert.match(errorOf(out) ?? "", name, `${lets}: ${out}`);
+    }
+  });
+
+  it("Given a cache that keeps the answer to the right key for everyone, when `backup-login` checks the key, then it fails: the same url also opens without a key", async () => {
+    const { code, out } = await makeLogin({ lets: "cache" });
+
+    assert.equal(code, 1, out);
+    assert.match(errorOf(out) ?? "", /without a key/);
+  });
+
+  it('Given no storage key, no publishable key or no Supabase url, when `backup-login` runs, then the login is made and "is ready", and only then it fails and names what to set', async () => {
+    for (const unset of ["BACKUP_STORAGE_KEY", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_URL"]) {
+      dropLogin();
+      const { code, out, asked } = await makeLogin({ unset });
+
+      assert.equal(code, 1, `${unset}: ${out}`);
+      assert.ok(opens(password), `${unset}: no login`);
+      assert.match(out, /is ready[\s\S]*::error::backup login: /, unset);
+      assert.ok(errorOf(out).includes(unset), `${unset}: ${out}`);
+      assert.deepEqual(asked, []);
     }
   });
 

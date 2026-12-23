@@ -33,23 +33,27 @@ gateway passes the header on and logs nothing of it. **Only the run on dev says*
 2. **Migration** `20261223224000_backup_reads_files.sql`:
    - table `platform.backup_storage_key`: at most one row, `key_hash` (sha256, `bytea`) and `set_at` (default now). No
      `business_id` (it belongs to no business); RLS on, no policy, no grant. **Empty = the rule opens nothing**
-   - `files.backup_may_read(bucket text) returns boolean`, definer, run right for `anon` only: true when the
-     bucket is `job-media`, `receipts`, `logos` or `invoices`, `storage.operation` is
-     `storage.object.get_authenticated`, and the sha256 of header `x-backup-key` equals the row
-   - policy `backup_read` on `storage.objects`, `for select to anon`. No insert, update or delete policy
+   - `files.backup_may_read() returns boolean`, definer, run right for `anon` only: true when
+     `storage.operation` is `storage.object.get_authenticated` and the sha256 of header `x-backup-key`
+     equals the row
+   - policy `backup_read` on `storage.objects`, `for select to anon`: the bucket is `job-media`, `receipts`,
+     `logos` or `invoices`, and `(select files.backup_may_read())`, so the key is checked once per query. No insert, update or delete policy
 3. **`backup-login`** also stores the hash (as the owner), then proves the key through real Storage: it
    reads one file; the same read without the key and with a wrong one is refused; so are listing files and
    making a signed link. No file in Storage yet: it fails and says so. Storage may answer a refused list
-   with 200 and an empty list, so the content counts. An unclear answer (a fault, a limit) fails too
+   with 200 and an empty list, so the content counts. An unclear answer (a fault, a limit) fails too.
+   The settings of this check are looked at only after the login "is ready": without them the login is still made
 4. **`files.mjs`**: with `BACKUP_STORAGE_KEY` set it sends `apikey: <publishable key>` and `x-backup-key`;
-   without it, the secret key as today. Both set: it stops
+   without it, the secret key as today. Both set: it stops. Each read has a random value in its url, so a cache
+   that ignores our header can't give the file to someone else
 5. **Switch** `backup.read_only_storage` in `envs/<env>.tfvars`, default `false` = as today. `true`: the job
    gets the new key and the publishable key, and its identity loses the right on `supabase-secret-key`
 
 ## Decisions
 
-- **Off until proven**, one environment at a time, undone by one line, as in B405. Its own switch, so that
-  either can go back alone. Turn on `read_only_login` first: the owner's database password can write too
+- **Off until proven**, one environment at a time, undone by one line, as in B405. Its own switch, so
+  that it can go back alone. Terraform refuses it without `read_only_login`: the owner's database password
+  can write too
 - **No fall back to the secret key**: a refused read fails the backup loudly
 - **One operation only.** Without it, a stolen key could list names or make read links that outlive a new key.
   If Supabase renames the operation, reads are refused and the backup fails loudly
@@ -69,6 +73,7 @@ After promotion to `develop`, Database migrate and the Infra apply; dev first, B
 2. It passes: a one-line PR sets `read_only_storage = true`; after its apply run `backup-files` once by hand.
    It fails: the backups are unchanged, the log names the check
 3. Undo: set it to `false` and apply. Leaked key: set a new one as above
+4. After every restore run `backup-login` again: an older backup holds the hash of an older key
 
 ## Touches
 

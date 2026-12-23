@@ -208,7 +208,8 @@ async function checkStorageKey({ url, publishableKey, key }, file) {
   const readUrl = `${storage}/${urlPath(file)}`;
   const folder = file.path.split("/").slice(0, -1).join("/");
 
-  // The right key first: were Storage to keep that answer for others, the next two reads show it.
+  // The right key first, and the same url each time (files.mjs adds a random value): were a cache to
+  // keep that answer for others, the next two reads show it.
   const read = await askStorage(readUrl, right);
   if (!read.ok)
     throw new Error(`Storage refused to read a file with the storage key (${read.status})`);
@@ -262,16 +263,15 @@ async function main() {
   if (!role || !BACKUP_PGPASSWORD) throw new Error("set BACKUP_PGUSER and BACKUP_PGPASSWORD");
   if (role === roleOf(owner.PGUSER)) throw new Error("BACKUP_PGUSER must not be the owner");
   if (!/^[\x21-\x7e]+$/.test(BACKUP_PGPASSWORD)) throw new Error("the password must be ASCII");
-  if (!BACKUP_STORAGE_KEY || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-    throw new Error("set BACKUP_STORAGE_KEY, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY");
-  }
 
   const made = psql(owner, makeRole(scramHash(BACKUP_PGPASSWORD)), ["-v", `role=${role}`]);
   if (!made.ok) throw new Error(`${made.lines.at(-1) ?? "log in as the owner"} failed${made.why}`);
 
   // Before the checks: after a new key the file backups fail until its hash is here.
-  const stored = psql(owner, storeKey(BACKUP_STORAGE_KEY));
-  if (!stored.ok) throw new Error(`store the hash of the storage key failed${stored.why}`);
+  if (BACKUP_STORAGE_KEY) {
+    const stored = psql(owner, storeKey(BACKUP_STORAGE_KEY));
+    if (!stored.ok) throw new Error(`store the hash of the storage key failed${stored.why}`);
+  }
 
   const login = { ...owner, PGUSER: BACKUP_PGUSER, PGPASSWORD: BACKUP_PGPASSWORD };
   // The pooler may know only the old password for a while. Few and slow tries: too many wrong ones
@@ -286,6 +286,12 @@ async function main() {
       "no right to run security definer functions in our schemas; no cron jobs of its own. " +
       "Not checked: writes in other schemas",
   );
+  // Only now: the login does not need these.
+  if (!BACKUP_STORAGE_KEY || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error(
+      "to check the storage key, set BACKUP_STORAGE_KEY, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY",
+    );
+  }
   await checkStorageKey(
     { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY, key: BACKUP_STORAGE_KEY },
     files[0],

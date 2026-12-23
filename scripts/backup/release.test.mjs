@@ -385,6 +385,27 @@ describe("read-only file backup key in Terraform", () => {
     assert.ok(!on.includes(secretKey), "the secret key is still used with the switch on");
   });
 
+  it("Given `read_only_storage = true` without `read_only_login = true`, when Terraform runs, then it stops and says so", () => {
+    const settings = block(terraform("stack/variables.tf"), 'variable "backup"');
+
+    assert.match(
+      settings,
+      /validation \{ condition = !var\.backup\.read_only_storage \|\| var\.backup\.read_only_login error_message = "[^"]*read_only_storage[^"]*read_only_login[^"]*" \}/,
+    );
+  });
+
+  // Else anyone could ask `files.backup_may_read` directly. pgTAP can't see this list.
+  it("Given the API settings, when the Terraform is read, then the schema `files` is not open to the API", () => {
+    const lists = [
+      ...terraform("modules/supabase-project/main.tf").matchAll(/db_schema = "([^"]*)"/g),
+    ];
+
+    assert.equal(lists.length, 1);
+    const schemas = lists[0][1].split(",").map((name) => name.trim());
+    assert.ok(schemas.includes("public"));
+    assert.ok(!schemas.includes("files"), "the API opens the schema files");
+  });
+
   it("Given a switch, when the Terraform is read, then the new secret right is made before the old one goes", () => {
     const rightOf = (text) =>
       text.match(/files-storage-key = \{ identity = "files", secret = ([\w.]+) \}/)?.[1];

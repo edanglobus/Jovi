@@ -11,5 +11,7 @@ Spec approved by: Edan on 2026-12-23 (issue #743)
 - [x] 6. Terraform: secret, `storage_key_version`, `read_only_storage` (`false`, with why), rights with
       `create_before_destroy`; fix the text of `supabase_secret_key_secret` ("Storage has no read-only key")
 - [x] 7. `node scripts/backup/image.mjs --write`, then the steps, undo and new key in `infra/README.md`
-- [ ] 8. `pnpm verify`, reviews (security and database too), retro, PR
+- [x] 8. `pnpm verify`, retro, PR, first review findings fixed (one key check per query, no cached answers,
+      the login does not depend on the key)
+- [ ] 8b. Last look by the reviewers (security and database too)
 - [ ] 9. After promotion, by Edan: run `backup-login` on dev, then the switch PR

@@ -4,7 +4,7 @@
 -- Each "gets nothing" test also reads with the right key, so it can't pass while the rule is missing.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000419' || tag)::uuid
@@ -152,6 +152,20 @@ select is(
   'Given the right key, when the operation is another one (list, sign, S3) or missing, then it gets no rows'
 );
 
+-- Counted by Postgres itself. Once per file, anyone with the public key could make lists slow.
+set local track_functions = 'all';
+create function pg_temp.checks_run() returns bigint language sql volatile as $$
+  select coalesce(sum(calls), 0)::bigint from pg_stat_xact_user_functions
+   where schemaname = 'files' and funcname = 'backup_may_read'
+$$;
+create temp table one_read as
+  select pg_temp.checks_run() as before, pg_temp.read(pg_temp.headers('right-key')) as answer;
+select is(
+  (select array[answer, (pg_temp.checks_run() - before)::text] from one_read),
+  array['invoices job-media logos receipts', '1'],
+  'Given many files, when `anon` reads them in one query, then the key is checked once, not once per file'
+);
+
 -- A new bucket fails here until someone decides: backed up (the rule) or made to expire.
 select is(
   array(select b.id from storage.buckets b
@@ -212,8 +226,8 @@ select is(
 
 select is(
   array[
-    pg_temp.code_of('authenticated', $$select files.backup_may_read('job-media')$$),
-    pg_temp.code_of('jovi_api', $$select files.backup_may_read('job-media')$$)
+    pg_temp.code_of('authenticated', $$select files.backup_may_read()$$),
+    pg_temp.code_of('jovi_api', $$select files.backup_may_read()$$)
   ],
   array['42501', '42501'],
   'Given `authenticated` or `jovi_api`, when they run `files.backup_may_read`, then Postgres refuses'

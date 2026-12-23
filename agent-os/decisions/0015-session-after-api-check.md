@@ -107,8 +107,8 @@ These are hard requirements, each becomes an acceptance line:
   With no logo, or when it can't be read, the PDF shows the business name
 - **A key of its own for the fifth use (B419, approved by Edan on 2026-12-23, recorded on #743):**
   `backup-files` reads Storage with `backup-storage-key`, our own random key in the header
-  `x-backup-key`, next to the publishable key. A Storage rule for `anon` (`backup_read`) checks its
-  hash. Whoever has it can download any business's job photos, receipts, logos and invoices when they
+  `x-backup-key`, next to the publishable key. A Storage rule for `anon` (`backup_read`) checks the
+  bucket by name and, once per query, the key's hash. Whoever has it can download any business's job photos, receipts, logos and invoices when they
   know the file's path, and can't change, delete or list anything. Only the jobs `backup-files` and
   `backup-login` may read it. Until `backup.read_only_storage` is `true` in an environment, the job there
   keeps the secret key; after that no backup job holds it. Rejected: a second secret key, S3 keys, a

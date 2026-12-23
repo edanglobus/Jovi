@@ -648,7 +648,7 @@ select is(
                                                                      'documents.may_read_invoice(text,text)'))
       -- B419: Storage RLS asks it about the file backup's own key; it answers only a boolean
       -- (backup_reads_files.sql tests it).
-      and not (r = 'anon' and p.oid::regprocedure::text = 'files.backup_may_read(text)')),
+      and not (r = 'anon' and p.oid::regprocedure::text = 'files.backup_may_read()')),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );

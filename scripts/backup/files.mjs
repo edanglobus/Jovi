@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-22-1935-off-site-backups, agent-os/specs/2026-12-22-1230-backup-costs,
 // agent-os/specs/2026-12-23-0006-backup-files-read-only
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { forEach } from "./each.mjs";
@@ -69,10 +70,14 @@ function storageHeaders(env) {
 /** Reads one file from Storage; undefined when it can't. */
 function storageReader({ url, headers }) {
   return async (file) => {
-    const response = await fetch(`${url}/storage/v1/object/${urlPath(file)}`, {
-      headers,
-      signal: AbortSignal.timeout(120_000),
-    }).catch(() => undefined);
+    // A new url each time: a cache that ignores our key header can't give this answer to someone else.
+    const response = await fetch(
+      `${url}/storage/v1/object/${urlPath(file)}?nonce=${randomUUID()}`,
+      {
+        headers,
+        signal: AbortSignal.timeout(120_000),
+      },
+    ).catch(() => undefined);
     return response?.ok ? Buffer.from(await response.arrayBuffer()) : undefined;
   };
 }

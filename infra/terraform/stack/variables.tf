@@ -156,4 +156,10 @@ variable "backup" {
     storage_key_version = optional(number, 1)
   })
   default = {}
+
+  # The owner's database password can write too, so the login goes first.
+  validation {
+    condition     = !var.backup.read_only_storage || var.backup.read_only_login
+    error_message = "backup.read_only_storage = true needs backup.read_only_login = true (infra/README.md)."
+  }
 }

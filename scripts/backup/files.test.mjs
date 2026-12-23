@@ -149,7 +149,7 @@ const storageKey = "read-only-storage-key";
 
 /**
  * Runs the job itself with these settings: one file in the list (a fake psql), a fake Storage that
- * answers `status`, a fake bucket. `requests` are the headers Storage got; `asked` says whether
+ * answers `status`, a fake bucket. `requests` are the headers Storage got, `urls` what it was asked for; `asked` says whether
  * anything at all was asked: the database, Storage or the bucket.
  */
 async function runJob(settings, { status = 200 } = {}) {
@@ -159,8 +159,10 @@ async function runJob(settings, { status = 200 } = {}) {
     mode: 0o755,
   });
   const requests = [];
+  const urls = [];
   const storage = createServer((request, response) => {
     requests.push(request.headers);
+    urls.push(request.url);
     response.writeHead(status);
     response.end("photo");
   });
@@ -186,7 +188,7 @@ async function runJob(settings, { status = 200 } = {}) {
     });
     const asked = existsSync(join(dir, "listed")) || requests.length > 0 || gcs.calls.length > 0;
     const copies = [...gcs.objects.keys()].filter((name) => name.startsWith("files/"));
-    return { code, out, requests, asked, copies };
+    return { code, out, requests, urls, asked, copies };
   } finally {
     await gcs.close();
     await new Promise((done) => storage.close(done));
@@ -207,6 +209,20 @@ describe("the key that reads files", () => {
     assert.equal(requests[0].apikey, publishableKey);
     assert.equal(requests[0]["x-backup-key"], storageKey);
     assert.doesNotMatch(JSON.stringify(requests), /sb_secret_/);
+  });
+
+  it("Given two reads of one file, when they are sent, then each url has its own random value, so no cache can answer one with the other", async () => {
+    const settings = { BACKUP_STORAGE_KEY: storageKey, SUPABASE_PUBLISHABLE_KEY: publishableKey };
+    const first = await runJob(settings);
+    const second = await runJob(settings);
+
+    const urls = [...first.urls, ...second.urls].map((url) => new URL(url, "http://fake"));
+    assert.deepEqual(
+      urls.map(({ pathname }) => pathname),
+      Array(2).fill("/storage/v1/object/job-media/biz/1"),
+    );
+    for (const { search } of urls) assert.match(search, /^\?\w+=[\w-]{20,}$/);
+    assert.notEqual(urls[0].search, urls[1].search);
   });
 
   it("Given no `BACKUP_STORAGE_KEY`, when a file is read, then the secret key is used as before", async () => {
