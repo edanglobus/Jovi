@@ -106,7 +106,9 @@ type CommonProps<Row extends object> = {
   /** The one row when there are none, under the column heads; "load older" and the note stay under
    * it. An `EmptyRow` when there never was any, an `EmptyState` when nothing matches. */
   empty?: ReactNode;
-  /** With `empty`: outline rows under it, for a list that never had any. Not for "no match". */
+  /** The row after the last one: what goes there next, while the list only starts (an `EmptyRow`). */
+  next?: ReactNode;
+  /** With `empty` or `next`: outline rows under it, for a list that starts. Not for "no match". */
   outline?: boolean;
   /** With `empty`: a picture with its words, at the end of the card. */
   emptyPicture?: DataTablePicture;

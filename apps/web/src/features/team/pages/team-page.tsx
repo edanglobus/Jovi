@@ -1,7 +1,7 @@
 // `/team`: the owner's waiting invites and members, Invite a tech in a side panel (B479), a
 // tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
 import type { PastMember, PendingInvite, TeamMember } from "@jovi/shared";
-import { Button, DRAWER_ROOM, EmptyState } from "@jovi/ui/web";
+import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { useMemo } from "react";
 import { t } from "../../../i18n";
 import { JobPanel, LateAssigns } from "../../jobs";
@@ -53,6 +53,17 @@ type PanelProps = {
   onRetry: () => void;
 };
 
+/** Where the first tech will be (design/v4/empty-states/web-team.png). */
+function FirstTech({ onInvite }: { onInvite: () => void }) {
+  return (
+    <EmptyRow icon="user" title={t("team.first")} body={t("team.firstBody")}>
+      <Button variant="secondary" size="sm" icon="plus" onClick={onInvite}>
+        {t("team.inviteTech")}
+      </Button>
+    </EmptyRow>
+  );
+}
+
 type Lists = { members: TeamMember[]; invites: PendingInvite[] };
 
 /** The lists, each only with who matches the search; one with no match is not drawn. */
@@ -64,13 +75,18 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
     [search, members, invites, pastMembers],
   );
   const rows = useMemo(() => teamRows(found.members), [found.members]);
+  const isFirst = needsFirstTech(members, invites);
   if (rows.length + found.invites.length + found.past.length === 0) {
     return (
       <EmptyState
         icon="search"
         title={t("team.noMatch", { q: search.trim() })}
         body={t("team.noMatchBody")}
-      />
+      >
+        <Button variant="secondary" size="sm" onClick={() => props.onSearch("")}>
+          {t("ui.clearSearch")}
+        </Button>
+      </EmptyState>
     );
   }
   return (
@@ -86,11 +102,9 @@ function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & L
       {rows.length > 0 ? (
         <TeamTable
           rows={rows}
-          note={
-            needsFirstTech(members, invites)
-              ? t("team.firstTech")
-              : techCount(members, found.members, search)
-          }
+          {...(isFirst
+            ? { next: <FirstTech onInvite={invite.onNew} /> }
+            : { note: techCount(members, found.members, search) })}
           balances={balances}
           openId={member.member?.userId}
           onOpen={member.onOpen}

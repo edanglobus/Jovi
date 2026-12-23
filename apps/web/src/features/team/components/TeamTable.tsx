@@ -27,18 +27,21 @@ const columns = (balances: BalancesView): DataTableColumn<TeamRow>[] => [
     header: t("team.column.name"),
     width: 220,
     minWidth: 120,
+    outline: "person",
     cell: (row) => <Name row={row} />,
   },
   {
     id: "share",
     header: t("team.column.share"),
     width: 100,
+    outline: "line",
     cell: (row) => <Quiet>{row.share}</Quiet>,
   },
   {
     id: "status",
     header: t("team.column.status"),
     width: 90,
+    outline: "line",
     cell: (row) => <Status row={row} />,
   },
   ...(balances
@@ -48,6 +51,7 @@ const columns = (balances: BalancesView): DataTableColumn<TeamRow>[] => [
           header: t("team.column.owes"),
           align: "end" as const,
           width: 120,
+          outline: "line" as const,
           cell: (row: TeamRow) => <Owes balances={balances} row={row} />,
         },
       ]
@@ -61,13 +65,16 @@ const columns = (balances: BalancesView): DataTableColumn<TeamRow>[] => [
 export function TeamTable({
   rows,
   note,
+  next,
   balances,
   openId,
   onOpen,
 }: {
   rows: TeamRow[];
-  /** How many techs, or how to add the first. */
-  note: string;
+  /** How many techs; none while `next` says it all. */
+  note?: string | undefined;
+  /** The row after the owner's, before the first tech. */
+  next?: ReactNode;
   balances: BalancesView;
   openId: string | undefined;
   onOpen: (userId: string) => void;
@@ -92,6 +99,8 @@ export function TeamTable({
         note: row.share,
         status: <Status row={row} />,
       })}
+      next={next}
+      outline={next !== undefined}
       footerNote={retry ? t("team.balancesFailed") : note}
       {...(retry && { loadMore: { label: t("ui.error.retry"), onLoad: retry } })}
     />

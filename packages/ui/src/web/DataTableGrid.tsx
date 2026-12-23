@@ -27,7 +27,7 @@ export type DataTableGridProps<Row extends object> = {
   onPickAll: (on: boolean) => void;
   rowOpen?: DataTableRowOpen<Row> | undefined;
   rowAction?: DataTableRowAction<Row> | undefined;
-  /** Shown as the body in place of `sections`: there are no rows. */
+  /** Its row and outlines go after the rows, or in their place when `sections` has none. */
   empty?: DataTableEmptyProps | undefined;
 };
 
@@ -98,16 +98,7 @@ export function DataTableGrid<Row extends object>({
             ) : null}
           </tr>
         </thead>
-        {empty ? (
-          <EmptyTableBody
-            empty={empty.empty}
-            outline={empty.outline}
-            columns={columns}
-            columnCount={columnCount}
-            cell={(column) => cn(CELL, fits(isBeside, column))}
-          />
-        ) : null}
-        {(empty ? [] : sections).map((section) => (
+        {sections.map((section) => (
           <tbody key={section.id}>
             {section.title === undefined ? null : (
               <tr className="h-12 border-b border-border-default bg-bg-selected">
@@ -128,6 +119,16 @@ export function DataTableGrid<Row extends object>({
             ))}
           </tbody>
         ))}
+        {empty ? (
+          <EmptyTableBody
+            empty={empty.empty}
+            outline={empty.outline}
+            outlines={empty.outlines}
+            columns={columns}
+            columnCount={columnCount}
+            cell={(column) => cn(CELL, fits(isBeside, column))}
+          />
+        ) : null}
       </table>
       {empty?.picture ? <EmptyPicture {...empty.picture} onOutline={empty.outline} /> : null}
     </div>
