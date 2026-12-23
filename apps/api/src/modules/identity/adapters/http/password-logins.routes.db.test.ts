@@ -129,7 +129,10 @@ function setup(secrets: { limitsHmacSecret?: string; reservedNamesHmacSecret?: s
       .at(-1)
       ?.text.match(/\b(\d{6})\b/)?.[1] ?? "no code";
   /** A person made through sign up (B132) with PASSWORD and one session. */
-  const person = async (address: string, more: { phone?: string } = {}): Promise<Person> => {
+  const person = async (
+    address: string,
+    more: { phone?: string; name?: string } = {},
+  ): Promise<Person> => {
     await send("POST", "/auth/sign-up/codes", { email: address });
     const answer = await send("POST", "/auth/sign-up", {
       email: address,
@@ -732,5 +735,44 @@ describe("Login lockout hardening on the real database (B274)", () => {
     const limits = lines.map((line) => line.fields?.limit).filter(Boolean);
     expect([response.status, await errorCode(response)]).toEqual([429, "rate_limited"]);
     expect(limits.at(-1)).toBe("login_per_ip");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (API, Permissions)
+describe("Login answers the person's name on the real database (B483)", () => {
+  it("Given the real database, when a person asks, then `name` is their own `identity.users` name (read as the caller)", async () => {
+    const { person, send } = setup();
+    const avi = await person("avi@b483.example.com", { name: "Avi Cohen" });
+    await db.admin`update identity.users set name = 'Avi Levi' where id = ${avi.userId}`;
+
+    const response = await send("GET", "/v1/me/login", undefined, avi.token);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: avi.email, username: null, name: "Avi Levi" });
+  });
+
+  // An owner may read their techs' rows, so row security alone does not pick the right name.
+  it("Given two people, when each asks `GET /v1/me/login`, then each gets only their own name", async () => {
+    const { person, send } = setup();
+    const owner = await person("owner@b483.example.com", { name: "Olive Owner" });
+    const tech = await person("tech@b483.example.com", { name: "Tess Tech" });
+    const businessId = randomUUID();
+    const created = await send(
+      "POST",
+      "/v1/businesses",
+      { id: businessId, name: "Key Pro", timeZone: "America/Chicago", tradePack: "locksmith" },
+      owner.token,
+    );
+    await db.admin`
+      insert into identity.memberships (business_id, user_id, role_id)
+      select ${businessId}, ${tech.userId}, id from identity.roles
+       where business_id = ${businessId} and key = 'technician'`;
+
+    const ofOwner = await send("GET", "/v1/me/login", undefined, owner.token);
+    const ofTech = await send("GET", "/v1/me/login", undefined, tech.token);
+
+    expect(created.status).toBe(201);
+    expect(await ofOwner.json()).toMatchObject({ email: owner.email, name: "Olive Owner" });
+    expect(await ofTech.json()).toMatchObject({ email: tech.email, name: "Tess Tech" });
   });
 });

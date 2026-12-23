@@ -20,6 +20,7 @@ import {
 } from "@jovi/shared";
 import type { BadgeTone, StatStripItem } from "@jovi/ui/web";
 import { personName, type TextKey, t } from "../../i18n";
+import { firstNameOf } from "../ui";
 import { elapsedText } from "./dashboard";
 
 const DOT = " · ";
@@ -33,10 +34,17 @@ const timeOf = (at: string, timeZone: string) =>
   formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
 
 /** By the business's clock, not the browser's. */
-export function greeting(now: Date, timeZone: string): string {
+function partOfDay(now: Date, timeZone: string): string {
   const { minute } = businessClock(now, timeZone);
   if (minute < NOON) return t("dashboard.greeting.morning");
   return t(minute < EVENING ? "dashboard.greeting.afternoon" : "dashboard.greeting.evening");
+}
+
+/** "Good morning, Avi"; with no name (none given, or not read yet) "Good morning" (B483). */
+export function greeting(now: Date, timeZone: string, name?: string | null): string {
+  const words = partOfDay(now, timeZone);
+  const first = firstNameOf(name);
+  return first ? t("dashboard.greeting.withName", { greeting: words, name: first }) : words;
 }
 
 /**
