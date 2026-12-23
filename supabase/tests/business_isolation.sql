@@ -846,7 +846,10 @@ select is(
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
         'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
+        -- B467: an event or queue item that waits for a later day, without spending a try.
+        'platform.event_later(uuid,timestamp with time zone)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
+        'platform.queue_later(uuid,timestamp with time zone)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
         'platform.take_rate_limits_wait(text[],text[],integer[],integer[])',
         'support.feedback_email(uuid)', 'support.send_feedback(uuid,text,text,text,text)',

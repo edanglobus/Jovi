@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../../platform/db";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
+import { createTestEmailCap } from "../../../../platform/testing";
 import { createInvitesRepo } from "./invites.repo";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -23,7 +24,13 @@ describe("invites repo", () => {
       { answer: { outcome: "created", invite: saved, business_name: "Key Pro" } },
     ]);
     const row = { businessId: BUSINESS, phone: "+15551234567", name: "Tia" };
-    expect(await createInvitesRepo(db, createMemoryRateLimits()).create(OLIVE, row, HASH)).toEqual({
+    expect(
+      await createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).create(
+        OLIVE,
+        row,
+        HASH,
+      ),
+    ).toEqual({
       outcome: "created",
       invite: {
         id: saved.id,
@@ -49,7 +56,13 @@ describe("invites repo", () => {
   it("given an invite with a percent, when it is created, then the percent is sent", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "already_member" } }]);
     const row = { businessId: BUSINESS, phone: "+15551234567", name: "Tia", techPercent: 40 };
-    expect(await createInvitesRepo(db, createMemoryRateLimits()).create(OLIVE, row, HASH)).toEqual({
+    expect(
+      await createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).create(
+        OLIVE,
+        row,
+        HASH,
+      ),
+    ).toEqual({
       outcome: "already_member",
     });
     expect(db.calls[0]?.params[5]).toBe(40);
@@ -63,7 +76,9 @@ describe("invites repo", () => {
       default_tech_percent: 35,
     };
     const db = createFakeDb(() => [{ answer: { outcome: "joined", business } }]);
-    expect(await createInvitesRepo(db, createMemoryRateLimits()).join(OLIVE, HASH)).toEqual({
+    expect(
+      await createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).join(OLIVE, HASH),
+    ).toEqual({
       outcome: "joined",
       business: {
         id: BUSINESS,
@@ -84,7 +99,7 @@ describe("invites repo", () => {
   it("given an answer outside the known shape, when it is read, then it throws instead of guessing", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "joined" } }]);
     await expect(
-      createInvitesRepo(db, createMemoryRateLimits()).join(OLIVE, HASH),
+      createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap()).join(OLIVE, HASH),
     ).rejects.toThrow();
   });
 
@@ -100,7 +115,7 @@ describe("invites repo", () => {
         },
       },
     ]);
-    const repo = createInvitesRepo(db, createMemoryRateLimits());
+    const repo = createInvitesRepo(db, createMemoryRateLimits(), createTestEmailCap());
     const contact = { channel: "email", email: "tia@example.com" } as const;
 
     const made = await repo.create(OLIVE, { businessId: BUSINESS, name: "Tia", ...contact }, HASH);
