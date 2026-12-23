@@ -2,7 +2,7 @@
 // Close week through the real route on a real Postgres. Races run on two connections in forced
 // order: one transaction holds the week lock or an open job close while the owner confirms.
 import { randomUUID } from "node:crypto";
-import type { ApiError, Settlement } from "@jovi/shared";
+import type { ApiError, ListedBalance, Settlement } from "@jovi/shared";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -335,5 +335,44 @@ describe("Races", () => {
     const refused = answers.find((one) => one.status === 409) as Response;
     expect(await codeOf(refused)).toBe("nothing_to_settle");
     expect([await settlements(s), await openLines(s)]).toEqual([1, 0]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381)
+describe("Jobs since the last settle-up", () => {
+  /** The balances as this person reads them. */
+  const balancesFor = async (s: Shop, who: Person) => {
+    const response = await who.app.request(`/v1/balances?businessId=${s.businessId}`, {
+      headers: { authorization: `Bearer ${who.bearer}` },
+    });
+    const body = (await (await expectStatus(response, 200)).json()) as {
+      balances: ListedBalance[];
+    };
+    return body.balances;
+  };
+
+  it("Given the route, then it answers `jobs` and `settledAt` as a UTC time, and every balance is the number it was before", async () => {
+    const s = await shop();
+    await doneJob(s);
+    await doneJob(s, 9_000);
+    const neverSettled = await balancesFor(s, s.owner);
+    const seen = await balanceOf(s);
+
+    const settlement = await settlementOf(await expectStatus(await confirm(s, seen), 201));
+    const justSettled = await balancesFor(s, s.owner);
+    await doneJob(s, 9_000);
+    const later = await balancesFor(s, s.owner);
+    const own = await balancesFor(s, s.ann);
+
+    const [line] = await db.admin`
+      select e.cents::int as cents from ledger.entries e
+       where e.business_id = ${s.businessId}
+         and not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id)`;
+    const ann = { techId: s.ann.userId, techName: "Ann" };
+    const { closedAt } = settlement;
+    expect(neverSettled).toEqual([{ ...ann, balanceCents: seen, jobs: 2, settledAt: null }]);
+    expect(justSettled).toEqual([{ ...ann, balanceCents: 0, jobs: 0, settledAt: closedAt }]);
+    expect(later).toEqual([{ ...ann, balanceCents: line?.cents, jobs: 1, settledAt: closedAt }]);
+    expect(own).toEqual(later);
   });
 });

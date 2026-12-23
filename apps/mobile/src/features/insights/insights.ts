@@ -88,9 +88,24 @@ export const insightsQuery = (businessId: string, month: string | null) =>
 export const insightsBusiness = (businesses: BusinessActions): string | null =>
   Object.keys(businesses).sort()[0] ?? null;
 
-/** The Money tab's This month link (B139): shown to anyone the screen has a business for. */
+/** Where Look back's This month opens (B139): shown to anyone the screen has a business for. */
 export const insightsLink = (businesses: BusinessActions): { href: "/insights" } | null =>
   insightsBusiness(businesses) === null ? null : { href: "/insights" };
+
+/** This month's row in Look back (B381). Its line says what the screen's own business lets them see. */
+export function insightsLookBack(businesses: BusinessActions) {
+  const link = insightsLink(businesses);
+  if (!link) return null;
+  const seesBusiness =
+    businesses[insightsBusiness(businesses) ?? ""]?.includes("analytics.view_all");
+  return {
+    id: "insights",
+    title: t("insights.open"),
+    line: t(seesBusiness ? "insights.openBusinessLine" : "insights.openOwnLine"),
+    icon: "chart",
+    ...link,
+  } as const;
+}
 
 export type InsightsState = "loading" | "offline" | "failed" | "gone" | "empty" | "ready";
 

@@ -15,19 +15,27 @@ const detailsKey = (businessId: string | null) => ["businessDetails", businessId
 
 const call: typeof api.call = (route, input) => api.call(route, input);
 
-/** The Me row: the business with business.manage, its details, and a hide after 403 or 404. */
-export function useSettleUpRow() {
-  const signedIn = useSignedIn();
-  const businesses = signedIn?.businesses ?? {};
-  const businessId = settleUpBusiness(businesses);
-  const [hidden, setHidden] = useState(false);
-  const details = useQuery({
+/** One business's details. One key, so a day saved in the sheet shows wherever it is read. */
+const useDetails = (businessId: string | null) =>
+  useQuery({
     queryKey: detailsKey(businessId),
     enabled: businessId !== null,
     queryFn: async () =>
       valueOrThrow(await api.call(getBusinessDetails, { params: { businessId: businessId ?? "" } }))
         .business,
   });
+
+/** A business's settle-up weekday for another feature (Money, B381); undefined until it is read. */
+export const useSettleUpWeekday = (businessId: string | null): number | undefined =>
+  useDetails(businessId).data?.settleUp.weekday;
+
+/** The Me row: the business with business.manage, its details, and a hide after 403 or 404. */
+export function useSettleUpRow() {
+  const signedIn = useSignedIn();
+  const businesses = signedIn?.businesses ?? {};
+  const businessId = settleUpBusiness(businesses);
+  const [hidden, setHidden] = useState(false);
+  const details = useDetails(businessId);
   return {
     row: hidden ? null : settleUpRow(businesses, details.data),
     business: details.data,

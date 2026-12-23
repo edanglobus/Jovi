@@ -212,7 +212,7 @@ export function settleUpsState(query: {
   return query.offline ? "offline" : "failed";
 }
 
-/** The owner's Settle-ups link: the business where they see every balance, else none. */
+/** The owner's Settle-ups: the business where they see every balance, else none. */
 export const canOpenSettleUps = (
   businesses: Readonly<Record<string, readonly string[]>>,
 ): string | null =>
@@ -221,6 +221,18 @@ export const canOpenSettleUps = (
     .find((id) => businesses[id]?.includes("balance.view_all")) ?? null;
 
 export const settleUpsRoute = () => ({ pathname: "/settle-ups" }) as const;
+
+/** Settle-ups' row in Look back (B381), for someone who sees every balance. */
+export const settleUpsLookBack = (businesses: Readonly<Record<string, readonly string[]>>) =>
+  canOpenSettleUps(businesses) === null
+    ? null
+    : ({
+        id: "settleUps",
+        title: t("settleUps.open"),
+        line: t("settleUps.openLine"),
+        icon: "wallet",
+        href: settleUpsRoute(),
+      } as const);
 
 export const settleUpRoute = (settlementId: string) =>
   ({ pathname: "/settle-ups/[settlementId]", params: { settlementId } }) as const;
