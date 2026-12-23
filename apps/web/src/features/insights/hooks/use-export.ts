@@ -94,15 +94,17 @@ const stillBuilding = (client: QueryClient, run: Run) => {
 // A copy of the state, not the mutation: the mutation object stays the same, so it never renders.
 const asRun = (one: Mutation): Run => ({ id: one.mutationId, state: one.state as Run["state"] });
 
-/** What a run is of: its bounds, or its two months. */
+/** What a run is of: its bounds and tech, or its two months. */
 const askKey = (ask: ExportAsk | null | undefined) => {
   if (!ask) return null;
   const { body } = ask;
-  return "with" in body ? `${body.month} ${body.with}` : `${body.from} ${body.to}`;
+  return "with" in body
+    ? `${body.month} ${body.with}`
+    : `${body.from} ${body.to} ${body.techIds ?? ""}`;
 };
 
 /**
- * Same bounds or months: a run for another year or month is not this view's (B213). No business
+ * Same bounds, tech or months: a run for another year, month or tech is not this view's (B213). No business
  * check: runs are read by a key that holds the business, so they are always this business's.
  */
 const sameAsk = (asked: ExportAsk | undefined, ask: ExportAsk | null) =>

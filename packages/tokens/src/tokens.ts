@@ -13,6 +13,14 @@ export const tokens = {
         "700": "#004EEB",
         "800": "#0040C1"
       },
+      "chart-blue": {
+        "50": "#E4EDFF",
+        "100": "#CADCFF",
+        "200": "#BBD2FC",
+        "300": "#A3C2FB",
+        "400": "#7AA6F5",
+        "500": "#5086EE"
+      },
       "gray": {
         "25": "#FBFAF8",
         "50": "#F7F6F3",
@@ -93,6 +101,18 @@ export const tokens = {
       "fg": {
         "brand": "#155EEF",
         "icon": "#6F7682"
+      },
+      "chart": {
+        "cardTint": "#E4EDFF",
+        "kept": "#5086EE",
+        "light": "#BBD2FC",
+        "stripe": "#A3C2FB",
+        "parts": "#D6D2C9",
+        "none": "#F1EFEA",
+        "busy2": "#CADCFF",
+        "busy3": "#A3C2FB",
+        "busy4": "#7AA6F5",
+        "best": "#0040C1"
       }
     }
   },

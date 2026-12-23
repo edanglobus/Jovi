@@ -18,6 +18,7 @@ export function DataTableText({ top, bottom, tone, muted }: DataTableTextProps) 
   return (
     <span className="flex min-w-0 flex-col font-sans tabular-nums">
       <span
+        title={top}
         className={cn(
           "truncate text-body-small",
           muted ? "font-[400] text-text-tertiary" : "font-[500] text-text-primary",
@@ -27,7 +28,10 @@ export function DataTableText({ top, bottom, tone, muted }: DataTableTextProps) 
         {top}
       </span>
       {bottom === undefined ? null : (
-        <span className={cn("truncate text-[13px] font-[400] leading-5 text-text-tertiary", toned)}>
+        <span
+          title={bottom}
+          className={cn("truncate text-[13px] font-[400] leading-5 text-text-tertiary", toned)}
+        >
           {bottom}
         </span>
       )}
