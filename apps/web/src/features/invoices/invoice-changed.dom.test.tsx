@@ -86,6 +86,33 @@ describe("changed meanwhile, offline, leaving", () => {
     }
   });
 
+  it("Given nothing typed and a draft another person saved, when Send by email is pressed, then no check opens, the saved one shows and a line says it changed", async () => {
+    await draft();
+    change(last().id, { note: "Their words" });
+
+    await press(button("Send by email"));
+
+    expect(check()).toBeNull();
+    expect(news()).toMatch(/invoice changed/i);
+    expect(values("note")).toEqual(["Their words"]);
+    await press(button("Send by email"));
+    expect(check()).not.toBeNull();
+    expect(invoiceWrites()).toEqual([]);
+  });
+
+  it("Given typed text on version 2, when See version 1 is refused, then a line says why and the text stays unsaved", async () => {
+    const first = invoice();
+    const getInvoice = () => failed(404, "not_found");
+    await openOver(InvoicePage, { getInvoice }, first, draftOver(first));
+    await type("note", "My words");
+
+    await press(button("See version 1"));
+
+    expect(news()).toMatch(/can.t be done any more/i);
+    expect(values("note")).toEqual(["My words"]);
+    expect(isOff("Save draft")).toBe(false);
+  });
+
   it("Given 409 invoice_frozen, invoice_paid or job_canceled, or 404 not_found, when a save answers it, then the invoice is read again, shows read only as it is now, and one line says why nothing was saved", async () => {
     const cases = [
       [409, "invoice_frozen", () => change(last().id, { status: "sent", sentTo: EMAIL })],

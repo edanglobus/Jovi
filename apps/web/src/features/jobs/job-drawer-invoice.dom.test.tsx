@@ -45,9 +45,9 @@ const answers = (one: ReturnType<typeof invoice>) => {
   api.answers.getJobInvoice = () => ok({ invoice: one });
 };
 
-async function openDrawer(row = job()) {
+async function openDrawer(row = job(), parts: Parameters<typeof detailsOf>[1] = {}) {
   api.table = () => page([row]);
-  api.answers.getJobDetail = detailsOf([row]);
+  api.answers.getJobDetail = detailsOf([row], parts);
   await openFresh(<JobsPage />);
   await press(openButton(rowOf(row.customerName as string)));
   return row;
@@ -116,6 +116,19 @@ describe("the Invoice card in the job drawer", () => {
     expect(dialog()).not.toBeNull();
     expect(sentTo("getJobInvoice").length).toBeGreaterThan(before);
     expect(card()).toBeUndefined();
+  });
+
+  it("Given an erased customer, when the drawer of a job with no invoice opens, then there is no Invoice card; a person without `customer.view` still has Create invoice", async () => {
+    api.answers.getJobInvoice = () => failed("not_found");
+    const erased = { customer: null };
+    auth.businesses = { [A]: [...OWNER, "job.close", "customer.view"] };
+    await openDrawer(job(), erased);
+    expect(dialog()).not.toBeNull();
+    expect(card()).toBeUndefined();
+
+    auth.businesses = { [A]: [...OWNER, "job.close"].filter((one) => one !== "customer.view") };
+    await openDrawer(job(), erased);
+    expect(createLink()).toBeDefined();
   });
 
   it("Given an invoice with `emailFailedAt`, or a draft whose version before it has it, when the drawer opens, then the card says the email failed", async () => {

@@ -13,6 +13,7 @@ Three B336 lines change here, marked (B336); its tests change with them. The est
 
 - [x] Given an open or a done job with no invoice, when its drawer opens, then the Invoice card shows Create invoice linking to `/jobs/<id>/invoice`; while the read runs there is no card (B336)
 - [x] Given a canceled job with no invoice, when its drawer opens, then there is no Invoice card
+- [x] Given an erased customer, when the drawer of a job with no invoice opens, then there is no Invoice card; a person without `customer.view` still has Create invoice
 
 ## Create
 
@@ -57,6 +58,12 @@ Three B336 lines change here, marked (B336); its tests change with them. The est
 - [x] Given an open job, when the check shows, then Not paid yet is picked and can be changed
 - [x] Given a method is picked, when the send is confirmed, then `sendInvoice` gets that `paymentMethod`, the page shows Paid, and the line says it went out as paid
 - [x] Given Not paid yet, when the send is confirmed, then no `paymentMethod` is sent and the page shows Unpaid
+- [x] Given a job closed after the check opened as open, when Not paid yet is confirmed, then nothing is sent and the check asks again with the job's payment method; the next Confirm sends it as paid
+- [x] Given Not paid yet was pressed on an open job, when a background read shows it done, then the pick is the job's payment method
+- [x] Given a done job whose payment method was corrected, or is read only now, when another way is confirmed, then nothing is sent and the check asks again with it
+- [x] Given Not paid yet picked before a done job's payment method was read, when that lands and the pick is confirmed, then nothing is sent and the check asks again with it
+- [x] Given a job canceled after the check opened, when the send is confirmed, then nothing is sent, the check closes and a line says the job is canceled
+- [x] Given the job, or a payment method read before, can't be read again, when the send is confirmed, then nothing is sent and the check says it didn't go through
 
 ## New version
 
@@ -69,6 +76,8 @@ Three B336 lines change here, marked (B336); its tests change with them. The est
 ## Changed meanwhile, offline, leaving
 
 - [x] Given another person saved the draft after the page read it, when Save draft or Send by email is pressed, then nothing is written, a banner says it changed, the typed text stays, and Show the saved one loads it
+- [x] Given nothing typed and a draft another person saved, when Send by email is pressed, then no check opens, the saved one shows and a line says it changed
+- [x] Given typed text on version 2, when See version 1 is refused, then a line says why and the text stays unsaved
 - [x] Given 409 invoice_frozen, invoice_paid or job_canceled, or 404 not_found, when a save answers it, then the invoice is read again, shows read only as it is now, and one line says why nothing was saved
 - [x] Given typed text, when the invoice is read again in the background, then the text stays
 - [x] Given typed text on version 2, when a background read shows version 1 paid, then version 2 is read only and leaving asks nothing; when it shows version 2 sent, then the text stays and Save draft says it changed

@@ -75,6 +75,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     closePhoto,
     /** The business whose jobs may have an Estimate (B334) and an Invoice card (B336): `job.close`, else null. */
     documentsOf: actions.includes("job.close") ? businessId : null,
+    /** Holds `customer.view`: a job with no customer is then an erased one. */
+    canSeeCustomer: actions.includes("customer.view"),
     userId,
     /** Assigns, sends, closes and corrections that failed after their panel closed: for `LateAssigns`. */
     late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late],

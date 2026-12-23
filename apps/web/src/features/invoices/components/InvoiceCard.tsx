@@ -1,10 +1,10 @@
-import type { JobStatus } from "@jovi/shared";
+import type { JobDetail } from "@jovi/shared";
 import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { AppLink, centsText, muted, text } from "../../ui";
 import { invoiceQuery } from "../api";
-import { fixedBy, type HeldInvoice, invoiceHref, STATUS_TONES } from "../invoices";
+import { fixedBy, type HeldInvoice, invoiceHref, STATUS_TONES, whyNoInvoice } from "../invoices";
 
 const row = {
   display: "flex",
@@ -21,17 +21,18 @@ const row = {
  */
 export function InvoiceCard({
   businessId,
-  jobId,
-  status,
+  job,
+  canSeeCustomer,
 }: {
   businessId: string;
-  jobId: string;
-  status: JobStatus;
+  job: Pick<JobDetail, "id" | "status" | "customer">;
+  canSeeCustomer: boolean;
 }) {
+  const jobId = job.id;
   const held = useQuery(invoiceQuery(businessId, jobId));
   if (held.data?.current) return <Shown held={held.data} jobId={jobId} />;
   if (held.data) {
-    return status === "canceled" ? null : (
+    return whyNoInvoice(job, canSeeCustomer) ? null : (
       <DrawerSection title={t("invoices.card")}>
         <PageLink jobId={jobId} label={t("invoices.create")} />
       </DrawerSection>

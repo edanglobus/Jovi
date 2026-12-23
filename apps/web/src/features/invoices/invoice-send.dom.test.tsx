@@ -25,6 +25,7 @@ import {
   openWith,
   pickWay,
   press,
+  readAgain,
   real,
   sentTo,
   server,
@@ -247,5 +248,110 @@ describe("send as already paid", () => {
     expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([{ businessId: A }]);
     expect(badge()).toBe("Unpaid");
     expect(news()).not.toMatch(/as paid/i);
+  });
+
+  /** The job was closed with Venmo while the page showed it as open. */
+  const closeMeanwhile = () => {
+    server.jobStatus = "done";
+    server.answers.getJobMoney = () => paidWith("venmo");
+  };
+
+  it("Given a job closed after the check opened as open, when Not paid yet is confirmed, then nothing is sent and the check asks again with the job's payment method; the next Confirm sends it as paid", async () => {
+    await draft();
+    await send();
+    expect(picked()).toEqual(["Not paid yet"]);
+    closeMeanwhile();
+
+    await confirm();
+
+    expect(sentTo("sendInvoice")).toEqual([]);
+    expect(picked()).toEqual(["Venmo"]);
+    expect(words(check())).toMatch(/job changed/i);
+    await confirm();
+    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([
+      { businessId: A, paymentMethod: "venmo" },
+    ]);
+    expect(badge()).toBe("Paid");
+  });
+
+  it("Given Not paid yet was pressed on an open job, when a background read shows it done, then the pick is the job's payment method", async () => {
+    await draft();
+    await send();
+    await pickWay("Cash");
+    await pickWay("Not paid yet");
+    closeMeanwhile();
+
+    await readAgain();
+
+    expect(picked()).toEqual(["Venmo"]);
+  });
+
+  it("Given a done job whose payment method was corrected, or is read only now, when another way is confirmed, then nothing is sent and the check asks again with it", async () => {
+    server.jobStatus = "done";
+    const firstReads = [() => paidWith("cash"), () => failed(500, "internal_error")];
+    for (const getJobMoney of firstReads) {
+      await openOver(InvoicePage, { getJobMoney }, invoice({ status: "draft" }));
+      await send();
+      await pickWay("Not paid yet");
+      server.answers.getJobMoney = () => paidWith("card");
+
+      await confirm();
+
+      expect(sentTo("sendInvoice")).toEqual([]);
+      expect(picked()).toEqual(["Card"]);
+      expect(words(check())).toMatch(/job changed/i);
+      // Told so, the person decides.
+      await pickWay("Not paid yet");
+      await confirm();
+      expect(badge()).toBe("Unpaid");
+    }
+  });
+
+  it("Given Not paid yet picked before a done job's payment method was read, when that lands and the pick is confirmed, then nothing is sent and the check asks again with it", async () => {
+    server.jobStatus = "done";
+    const late = held();
+    await openOver(InvoicePage, { getJobMoney: late.answer }, invoice({ status: "draft" }));
+    await send();
+    await pickWay("Not paid yet");
+    late.release(paidWith("check"));
+    await settle();
+    expect(picked()).toEqual(["Not paid yet"]);
+    server.answers.getJobMoney = () => paidWith("check");
+
+    await confirm();
+
+    expect(sentTo("sendInvoice")).toEqual([]);
+    expect(picked()).toEqual(["Check"]);
+  });
+
+  it("Given a job canceled after the check opened, when the send is confirmed, then nothing is sent, the check closes and a line says the job is canceled", async () => {
+    await draft();
+    await send();
+    server.jobStatus = "canceled";
+
+    await confirm();
+
+    expect(sentTo("sendInvoice")).toEqual([]);
+    expect(check()).toBeNull();
+    expect(news()).toMatch(/job is canceled/i);
+    expect(button("Send by email")).toBeUndefined();
+  });
+
+  it("Given the job, or a payment method read before, can't be read again, when the send is confirmed, then nothing is sent and the check says it didn't go through", async () => {
+    for (const route of ["getJobDetail", "getJobMoney"]) {
+      server.jobStatus = "done";
+      const getJobMoney = () => paidWith("card");
+      await openOver(InvoicePage, { getJobMoney }, invoice({ status: "draft" }));
+      await send();
+      server.answers[route] = offlineFailure;
+
+      await confirm();
+
+      expect([route, sentTo("sendInvoice")]).toEqual([route, []]);
+      expect(words(check())).toMatch(/didn.t go through/i);
+      server.answers = { getJobMoney };
+      await confirm();
+      expect([route, sentTo("sendInvoice").length]).toEqual([route, 1]);
+    }
   });
 });

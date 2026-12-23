@@ -89,7 +89,7 @@ export function useInvoiceActions({
   });
   const focus = useFocusBack(!busy && check === null, arrived !== null);
 
-  const { way, onWay, startAgain } = usePaidWay({
+  const { way, onWay, startAgain, jobNow } = usePaidWay({
     businessId,
     job,
     canSend: isEditing,
@@ -99,9 +99,7 @@ export function useInvoiceActions({
   async function explain(code: string | null, action: () => Promise<void>) {
     const refused = refusalText(code);
     if (refused !== null) {
-      setCheck(null);
-      setNotice({ kind: "refused", line: refused });
-      await readAgain();
+      await refuse(refused);
       // Nothing can save what was typed on this draft now.
       if (isEditing && isAlive()) draft.drop();
       return;
@@ -119,6 +117,13 @@ export function useInvoiceActions({
 
   /** The invoice, the job and the lists behind them; a failed read shows on the page by itself. */
   const readAgain = () => client.invalidateQueries({ queryKey: ["jobs"] });
+
+  /** Says why nothing happened, and reads all again. */
+  async function refuse(line: string) {
+    setCheck(null);
+    setNotice({ kind: "refused", line });
+    await readAgain();
+  }
 
   /** The page shows the version the API answered. */
   async function show(answer: Invoice) {
@@ -205,15 +210,41 @@ export function useInvoiceActions({
     return null;
   };
 
+  /** Someone else changed the draft and nothing is typed on it: it shows as it is now. */
+  const showChanged = async (now: Invoice) => {
+    await show(now);
+    if (isAlive()) await refuse(t("invoices.refused.changed"));
+  };
+
   const askSend = async () => {
-    const invoice = draft.typedNow() ? await save() : shown;
-    // Text typed while it was saved: the check would ask about less than the page shows.
+    const isTyped = draft.typedNow() !== null;
+    const invoice = isTyped ? await save() : await readVersion(businessId, shown.id);
+    if (invoice && !isTyped && isAlive() && invoice.updatedAt !== shown.updatedAt) {
+      // Text typed during the read stays, over the draft it was typed on.
+      return draft.typedNow() ? setNotice({ kind: "conflict" }) : showChanged(invoice);
+    }
+    // Text typed while it was saved or read: the check would ask about less than the page shows.
     if (!invoice || draft.typedNow() || !isAlive()) return;
     startAgain();
     setCheck({ kind: "send", invoice });
   };
 
-  /** `sendInvoice` can't check what the person saw, so the draft is read again right before it. */
+  /** Whether the open check still asks the right thing; else it says why, and nothing is sent. */
+  const canStillSend = async (invoice: Invoice, now: Invoice, how: SendWay): Promise<boolean> => {
+    if (now.updatedAt !== invoice.updatedAt) {
+      await showChanged(now);
+      return false;
+    }
+    const jobIs = await jobNow(how);
+    if (!isAlive()) return false;
+    if (jobIs === "changed") {
+      startAgain();
+      setProblem(t("invoices.problem.jobChanged"));
+    } else if (jobIs !== "same") await refuse(t(`invoices.refused.${jobIs}`));
+    return jobIs === "same";
+  };
+
+  /** `sendInvoice` can't check what the person saw, so the draft and the job are read right before it. */
   const confirmSend = async (invoice: Invoice, how: SendWay) => {
     const action = actionOver("send", invoice, how);
     const wasTried = keys.has(action);
@@ -221,16 +252,23 @@ export function useInvoiceActions({
     if (!isAlive()) return;
     // The try before landed and only its answer got lost.
     const isSent = wasTried && isSentAs(now, how);
-    if (!isSent && now.updatedAt !== invoice.updatedAt) {
-      await show(now);
-      if (!isAlive()) return;
-      setCheck(null);
-      setNotice({ kind: "refused", line: t("invoices.refused.changed") });
-      return readAgain();
-    }
+    if (!isSent && !(await canStillSend(invoice, now, how))) return;
     const answer = isSent ? now : await write(action, invoice, (parts) => sendDraft(parts, how));
     const line = answer.status === "paid" ? "invoices.sentPaid" : "invoices.sent";
     await finish(answer, done(t(line, { email: answer.sentTo ?? "" })));
+  };
+
+  /** Only a read: when it is refused, what is typed on the draft that shows can still be saved. */
+  const see = async (id: string) => {
+    try {
+      await show(
+        versionsOf(held).find((one) => one.id === id) ?? (await readVersion(businessId, id)),
+      );
+    } catch (error) {
+      const refused = refusalText(codeOf(error));
+      if (refused === null) throw error;
+      if (isAlive()) await refuse(refused);
+    }
   };
 
   const showSaved = async () => {
@@ -287,10 +325,7 @@ export function useInvoiceActions({
     onAction,
     canAct: online && !busy,
     /** Shows another version; one not read yet is read first. */
-    onSee: (id: string) => {
-      const known = versionsOf(held).find((one) => one.id === id);
-      run(async () => show(known ?? (await readVersion(businessId, id))));
-    },
+    onSee: (id: string) => run(() => see(id)),
     notice,
     check: check && {
       ...check,

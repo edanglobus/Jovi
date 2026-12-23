@@ -8,6 +8,7 @@ import {
   formatTime,
   type Invoice,
   type InvoiceStatus,
+  type JobDetail,
   type PaymentMethod,
   type PricedFormBody,
   pricedForm,
@@ -234,6 +235,16 @@ export const refusalText = (code: string | null): string | null => {
   const key = code === null ? undefined : REFUSALS[code];
   return key ? t(key) : null;
 };
+
+/** Why this job can have no invoice; null when it can. Display only: the API decides. */
+export function whyNoInvoice(
+  job: Pick<JobDetail, "status" | "customer">,
+  canSeeCustomer: boolean,
+): TextKey | null {
+  if (job.status === "canceled") return "invoices.create.canceled";
+  // Without customer.view the job never says who it is for.
+  return canSeeCustomer && job.customer === null ? "invoices.create.erased" : null;
+}
 
 /** Why no invoice was made; null when trying again may work. */
 const CREATE_REFUSALS: Record<string, TextKey> = {

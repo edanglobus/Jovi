@@ -12,9 +12,10 @@ New here: `createInvoice`, `editInvoice`, `getCustomer` (the email, with `custom
 ## Create
 
 - **Who and when, as the API says**: `job.close` (the page also asks `job.view_all`), any open or done job. Not on a
-  canceled job, nor once the customer is erased (404)
-- **Card** in the drawer: "Create invoice", a link to `/jobs/<id>/invoice`. `JobPanel` passes the job's `status`, as it
-  does for the Estimate card: the one line this changes in `features/jobs`
+  canceled job, nor once the customer is erased (404); the
+  drawer's job says so, so its card offers none either
+- **Card** in the drawer: "Create invoice", a link to `/jobs/<id>/invoice`. `JobPanel` passes the job and
+  whether the person has `customer.view`
 - **Page**: nothing is made by looking. It says what the invoice starts with and has one button, Create invoice
 - The button sends `createInvoice` with only the business. **The API picks the lines**: the approved estimate's lines and tax
   (on a done job only when its total is the amount charged), else one line with the job type and price, else none. The
@@ -38,6 +39,9 @@ New here: `createInvoice`, `editInvoice`, `getCustomer` (the email, with `custom
 - Done job: the payment method it was closed with is picked, read from `getJobMoney` (`job.view_all`) once a draft shows as
   a form. While that loads or when it fails nothing is picked, and the send waits for a pick (decided by autopilot). Open
   job: Not paid yet is picked. Either can be changed
+- The job is read again right before the send, and a done one's payment method too. Closed or paid another way meanwhile:
+  nothing is sent and the check asks again with the job's payment method; canceled: a line says so; not readable: nothing is
+  sent. A payment method that never could be read doesn't stop a pick by hand
 - The way is part of the send's Idempotency-Key action: another way is another send. After a lost answer the read before the
   next Confirm finds it sent the way it was tried (`paid` with that method, or unpaid): that counts as sent
 
@@ -61,7 +65,8 @@ Paid, replaced, erased and canceled rows stay as in B336. A sent version of a ca
 - **Create** has one `Idempotency-Key` per page until it is answered: Try again never makes two
 - **Save** is a PATCH with no key. After a lost answer the read before Try again finds the draft holding what was typed: that
   counts as saved
-- A refusal (409, 403, 404) reads the invoice again, drops the typed text (nothing can save it) and says why in one line.
+- With nothing typed, Send by email reads the draft before its check opens; a changed one shows with a line instead
+- A refusal (409, 403, 404) of a save or send reads the invoice again, drops the typed text (nothing can save it) and says why in one line.
   `total_too_large` keeps it
 - A background read never takes typed text away. Typed text is not kept in `sessionStorage`: the note may name a customer
 
