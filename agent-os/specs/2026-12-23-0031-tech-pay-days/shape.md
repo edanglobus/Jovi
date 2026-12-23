@@ -45,16 +45,16 @@ Compare, on the phone (B462) and later the web (B427). Pictures: `design/v4/insi
 
 ## What the screens need
 
-| Card                        | From                                                                         |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| You earned, the line        | `numbers`, `expected`, `earningsByDay`                                       |
-| You owe, settle up on       | Already there: `listBalances`, and `settleUp` in `listHistoryMonths`         |
-| Your days                   | `days`; a tap asks `getOwnWeek` with that `day`                              |
-| Four tiles, web small bars  | `numbers`, `before.numbers`, `months`                                        |
-| What pays you best          | `jobTypes`                                                                   |
-| Month by month              | `months`, `bestMonth`                                                        |
-| My week                     | `getOwnWeek`; the arrows ask with `from` less or plus 7 days                 |
-| Compare (2 or more)         | `getOwnMonth` once per employer; `techPercent`; job types matched by `key`   |
+| Card                       | From                                                                       |
+| -------------------------- | -------------------------------------------------------------------------- |
+| You earned, the line       | `numbers`, `expected`, `earningsByDay`                                     |
+| You owe, settle up on      | Already there: `listBalances`, and `settleUp` in `listHistoryMonths`       |
+| Your days                  | `days`; a tap asks `getOwnWeek` with that `day`                            |
+| Four tiles, web small bars | `numbers`, `before.numbers`, `months`                                      |
+| What pays you best         | `jobTypes`                                                                 |
+| Month by month             | `months`, `bestMonth`                                                      |
+| My week                    | `getOwnWeek`; the arrows ask with `from` less or plus 7 days               |
+| Compare (2 or more)        | `getOwnMonth` once per employer; `techPercent`; job types matched by `key` |
 
 Compare's sentences come from putting two answers side by side on the screen. No route sees two employers and
 no total of both exists.
