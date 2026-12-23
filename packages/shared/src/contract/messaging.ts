@@ -1,6 +1,7 @@
 // Messaging routes and shapes: the notification center and category settings (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
+import { estimateDecisions } from "./estimates";
 import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
@@ -388,6 +389,34 @@ export const showReceipt = definePage({
   summary:
     "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close it shows only how to reach the business",
   params: z.object({ token: pageTokenSchema }),
+});
+
+// The estimate page (B333): no login, the sealed token names one sent version. A GET changes
+// nothing (mail scanners open links); only the POST decides.
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+const estimatePageParams = z.object({ token: pageTokenSchema });
+
+/** The form the page's two buttons post (application/x-www-form-urlencoded). */
+export const estimateAnswerFormSchema = z.object({ decision: z.enum(estimateDecisions) });
+
+export const showEstimate = definePage({
+  id: "showEstimate",
+  method: "get",
+  path: "/e/{token}",
+  tag: "messaging",
+  summary:
+    "The link in the estimate email: the sent version in the business's name, with Approve and Decline while it can be decided. Changes nothing; expired, replaced or closed shows only how to reach the business",
+  params: estimatePageParams,
+});
+
+export const answerEstimate = definePage({
+  id: "answerEstimate",
+  method: "post",
+  path: "/e/{token}",
+  tag: "messaging",
+  summary:
+    "The page's Approve or Decline: decides that version once. The same answer again shows the first; the other one is refused",
+  params: estimatePageParams,
 });
 
 export const messagingPages = [showUnsubscribe, confirmUnsubscribe, showReceipt] as const;
