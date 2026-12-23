@@ -1,10 +1,12 @@
 import type { MascotPose } from "@jovi/shared";
 import asleep from "./assets/mascot-asleep.webp";
 import peek from "./assets/mascot-peek.webp";
-import wave from "./assets/mascot-wave.webp";
+import withApp from "./assets/mascot-with-app.webp";
 
 /** The poses the web shows. One more: add it to scripts/brand-mascot.mjs and run it. */
-export const pictures = { asleep, peek, wave } satisfies Partial<Record<MascotPose, string>>;
+export const pictures = { asleep, peek, "with-app": withApp } satisfies Partial<
+  Record<MascotPose, string>
+>;
 
 /** The product's character. Decoration only: silent to screen readers, so words must say it all. */
 export function Mascot({ pose, size }: { pose: keyof typeof pictures; size: number }) {

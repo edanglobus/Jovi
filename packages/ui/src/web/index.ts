@@ -115,7 +115,6 @@ export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";
 export { PhoneFrame, type PhoneFrameProps } from "./PhoneFrame";
-export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
 export { PreviewPanel, type PreviewPanelProps } from "./PreviewPanel";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export {
@@ -125,6 +124,7 @@ export {
   type RankTableRow,
 } from "./RankTable";
 export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
+export { ScenePanel, type ScenePanelProps } from "./ScenePanel";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Sidebar, type SidebarProps } from "./Sidebar";

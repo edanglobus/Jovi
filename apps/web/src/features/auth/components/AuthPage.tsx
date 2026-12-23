@@ -1,9 +1,8 @@
 import { LEGAL_PAGES } from "@jovi/shared";
-import { FormPage, PhonePreview } from "@jovi/ui/web";
+import { FormPage, ScenePanel } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { AppLogo, Mascot } from "../../brand";
-import appToday from "../assets/app-today.webp";
+import { AppLogo, MascotWithApp } from "../../brand";
 import { LegalLink } from "./LegalLink";
 
 /** As drawn, without Help: that one needs a log in. */
@@ -18,9 +17,9 @@ function LegalFoot() {
 }
 
 /**
- * The page look of log in, create account and reset (design/v4/bax/web-log-in.png): the form beside a
- * phone with the Today screen, and the mascot who waves in front of it. A new name, icon or mascot:
- * `design/brand/README.md`, and `assets/app-today.webp`.
+ * The page look of log in, create account and reset (design/v4/bax/web-log-in.png): the form beside the
+ * mascot, who waves with a hand on a phone with the Today screen. A new name, icon or mascot:
+ * `design/brand/README.md`.
  */
 export function AuthPage(props: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
@@ -29,13 +28,9 @@ export function AuthPage(props: { title: string; subtitle?: ReactNode; children:
       logo={<AppLogo />}
       foot={LEGAL_PAGES.areLive ? <LegalFoot /> : undefined}
       aside={
-        <PhonePreview
-          title={t("auth.preview.title")}
-          src={appToday}
-          width={438}
-          height={924}
-          beside={<Mascot pose="wave" size={440} />}
-        />
+        <ScenePanel title={t("auth.preview.title")}>
+          <MascotWithApp />
+        </ScenePanel>
       }
     />
   );

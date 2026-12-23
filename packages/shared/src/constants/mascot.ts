@@ -15,9 +15,13 @@ export const MASCOT_POSES = [
   "trophy",
   "unplugged",
   "wave",
+  "with-app",
 ] as const;
 
 export type MascotPose = (typeof MASCOT_POSES)[number];
+
+/** The "with-app" picture is wide: he waves with a hand on a phone that shows the app. All others are square. */
+export const MASCOT_WITH_APP = { width: 720, height: 600 } as const;
 
 /**
  * The "peek" picture, as parts of its height: where he starts, and where his body is cut. The cut

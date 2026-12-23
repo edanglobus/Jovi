@@ -46,7 +46,7 @@ His name and look may still change after the trademark check. Then only the bran
 - **B543** Phone: closing a job. `idle` while the tech checks the amounts, then `cheer` once, then `laugh`. The split shows
   at once and never waits for him. Next job works during the movement
 - **B544** Phone My month: "Your best month yet" when this month's pay passes `bestMonth`, which the API already sends
-- **B545** Web: log in (Bax in front of the phone picture), first day, no jobs
+- **B545** Web: log in (Bax with a hand on the phone), first day, no jobs
 - **B546** The invite email to a tech gets the `wave` picture, hosted by us, with text that works when pictures are off
 - **B547** Notices on the phone show his face: new job, job split, settle-up day
 - **B548** Phone: setup finished, waits for the phone setup (B473)
@@ -59,9 +59,10 @@ His name and look may still change after the trademark check. Then only the bran
   business day, but Edan has made no such promise (spec 2026-12-22-2308-help-screens)
 - Invite email: the words of #539 stay (who invited is never named); the picture goes over the business's name
 - Notices with his face: `job_offer`, `job_closed` and `week_closed` (there is no settle-up day notice)
-- Log in on web and phone: Edan first saw him alone on yellow, then said "I liked more the login with the app and bax
-  with it" (2026-12-23). So the picture of the app is back on the warm panel, and he stands in front of it. Every page
-  of log in, reset and create account has the same panel
+- Log in on web and phone: Edan saw him alone on yellow ("I liked more the login with the app and bax with it"), then in
+  front of the picture of the app ("make them more synchronized together, and also the title above the phone"). So both
+  are one 3D picture, "with-app": same floor and light, his hand on the phone, no word covered. The title is one line,
+  centered over the two. Every page of log in, reset and create account has the same panel (2026-12-23)
 - Web Jobs with no job at all hides the search and filters, as drawn. "Bring in old jobs" is left out until the
   web can import (no row yet), and the text does not mention Excel. This replaces the B101 rule that the page said
   "No jobs match these filters" there; a test of `jobs-page.dom.test.tsx` changed with it

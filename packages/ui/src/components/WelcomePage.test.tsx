@@ -17,8 +17,7 @@ describe("@jovi/ui WelcomePage", () => {
     const view = mount(
       <WelcomePage
         logo={<Logo label="Servlex" mark={{ uri: "data:," }} />}
-        picture={{ uri: "data:,phone" }}
-        beside={<Image source={{ uri: "data:,him" }} accessibilityLabel="A picture" />}
+        picture={<Image source={{ uri: "data:,phone" }} accessibilityLabel="A picture" />}
         title="Your day, sorted"
         subtitle="Jobs, techs and money in one place."
         note="By continuing, you agree."

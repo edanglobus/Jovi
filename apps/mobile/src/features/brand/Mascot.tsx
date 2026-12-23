@@ -7,6 +7,7 @@ export const pictures = {
   peek: require("../../../assets/mascot-peek.webp"),
   sticker: require("../../../assets/mascot-sticker.webp"),
   wave: require("../../../assets/mascot-wave.webp"),
+  "with-app": require("../../../assets/mascot-with-app.webp"),
 } satisfies Partial<Record<MascotPose, number>>;
 
 /**

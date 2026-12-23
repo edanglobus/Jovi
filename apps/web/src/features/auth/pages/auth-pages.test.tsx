@@ -82,12 +82,11 @@ describe("log in page", () => {
   });
 
   // B545
-  it("Given log in and create account, then the mascot is with the phone picture beside the form", async () => {
+  it("Given log in and create account, then the mascot with the app is beside the form", async () => {
     const { logIn, createAccount } = await renderPages();
 
     for (const page of [logIn, createAccount]) {
-      expect(page).toContain("app-today");
-      expect(page.indexOf("mascot-wave")).toBeGreaterThan(page.indexOf("app-today"));
+      expect(page).toContain("mascot-with-app");
     }
   });
 });

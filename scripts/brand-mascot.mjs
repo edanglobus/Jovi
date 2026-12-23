@@ -7,13 +7,13 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-/** Who shows which pose, in px of the file: twice its size on the page, at most the source's. */
+/** Who shows which pose, in px of the file's width: twice its size on the page, at most the source's. */
 export const PICTURES = [
   {
     folder: "apps/web/src/features/brand/assets",
-    poses: { asleep: 720, peek: 600, wave: 900 },
+    poses: { asleep: 720, peek: 600, "with-app": 1440 },
   },
-  { folder: "apps/mobile/assets", poses: { peek: 600, sticker: 240, wave: 900 } },
+  { folder: "apps/mobile/assets", poses: { peek: 600, sticker: 240, wave: 900, "with-app": 1200 } },
 ];
 
 /** The phone's own start screen (app.json) takes only PNG. */
@@ -31,22 +31,29 @@ export const SENT = [
 ];
 
 /** Runs in the browser: the picture at another size, as a data address. */
-async function resize({ source, size, type, width = size, height = size, color }) {
+async function resize({ source, size, type, width = size, height, color }) {
   const image = new Image();
   image.src = source;
   await image.decode();
   // Already that size: a second save would only lose quality.
   if (image.width === size && source.includes(type)) return source;
+  const drawnHeight = (size * image.height) / image.width;
   const canvas = document.createElement("canvas");
   canvas.width = width;
-  canvas.height = height;
+  canvas.height = height ?? Math.round(drawnHeight);
   const context = canvas.getContext("2d");
   context.imageSmoothingQuality = "high";
   if (color) {
     context.fillStyle = color;
-    context.fillRect(0, 0, width, height);
+    context.fillRect(0, 0, canvas.width, canvas.height);
   }
-  context.drawImage(image, (width - size) / 2, (height - size) / 2, size, size);
+  context.drawImage(
+    image,
+    (width - size) / 2,
+    (canvas.height - drawnHeight) / 2,
+    size,
+    drawnHeight,
+  );
   return canvas.toDataURL(type, 0.86);
 }
 
