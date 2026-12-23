@@ -7561,6 +7561,13 @@ paths:
                     customerEmail:
                       description: Saved on the job's customer; leave out to keep the saved one
                       type: string
+                    techId:
+                      description:
+                        The job's tech the person saw. Always send it; without it (older apps) the close is for
+                        the job's tech of now, unchecked
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   required:
                     - businessId
                     - result
@@ -7579,6 +7586,13 @@ paths:
                       type: string
                       minLength: 1
                       maxLength: 300
+                    techId:
+                      description:
+                        The job's tech the person saw. Always send it; without it (older apps) the close is for
+                        the job's tech of now, unchecked
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   required:
                     - businessId
                     - result
@@ -7863,6 +7877,10 @@ paths:
 
             illegal_status_change: Done needs an arrived job, or with job.view_all an accepted, on
             the way or arrived one; customer canceled needs an accepted, on the way or arrived job
+
+
+            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
+            again
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and
@@ -18643,6 +18661,13 @@ paths:
                   enum:
                     - tech
                     - business
+                techId:
+                  description:
+                    The job's tech the person saw. Always send it; without it (older apps) the close is for
+                    the job's tech of now, unchecked
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - businessId
                 - amountCents
@@ -18745,9 +18770,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description:
-            "illegal_status_change: The job can't close as done now: it needs arrived, or with
-            job.view_all accepted, on the way or arrived"
+          description: >-
+            illegal_status_change: The job can't close as done now: it needs arrived, or with
+            job.view_all accepted, on the way or arrived
+
+
+            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
+            again
           content:
             application/json:
               schema:
