@@ -7,24 +7,24 @@ their checks; only the shared `setUp` gets `isSignedIn`, true by default.
 
 ## The session ends by itself
 
-- [ ] Given a saved token, when a 401 or the auth client ends the session, then delivery is stopped on the phone once and no remove is sent
-- [ ] Given no token was read in this run or the permission is off, when the session ends by itself, then delivery is still stopped
-- [ ] Given a token read on its way, when the session ends by itself, then delivery is stopped only after that read ended and nothing is saved; when the next person's sign-up already started, it is not stopped
-- [ ] Given a stop on its way after a 401, when the next person logs in, then their token is read only after the stop ended, and saved
-- [ ] Given stopping delivery fails after a 401, when the next person logs in, then their token is saved and only the error's name is logged
-- [ ] Given a refreshed session of the same person, when it arrives, then delivery is not stopped
-- [ ] Given a normal sign out, when the session ends after its before step, then delivery is not stopped a second time
-- [ ] Given a simulator or an app built before `expo-notifications`, when the session ends by itself, then nothing is stopped
+- [x] Given a saved token, when a 401 or the auth client ends the session, then delivery is stopped on the phone once and no remove is sent
+- [x] Given no token was read in this run or the permission is off, when the session ends by itself, then delivery is still stopped
+- [x] Given a token read on its way, when the session ends by itself, then delivery is stopped only after that read ended and nothing is saved; when the next person's sign-up already started, it is not stopped
+- [x] Given a stop on its way after a 401, when the next person logs in, then their token is read only after the stop ended, and saved
+- [x] Given stopping delivery fails after a 401, when the next person logs in, then their token is saved and only the error's name is logged
+- [x] Given a refreshed session of the same person, when it arrives, then delivery is not stopped
+- [x] Given a normal sign out, when the session ends after its before step, then delivery is not stopped a second time
+- [x] Given a simulator or an app built before `expo-notifications`, when the session ends by itself, then nothing is stopped
 
 ## A yes after the session ended
 
-- [ ] Given the permission dialog is open, when the session ends and the person then says yes, then no token is read, nothing is saved and delivery stays stopped
-- [ ] Given a token read that outlives its 10 s cap, when the session ends, a yes comes and then that read ends, then delivery is stopped again
-- [ ] Given a yes after the session ended, when a person logs in, then their token is saved once
+- [x] Given the permission dialog is open, when the session ends and the person then says yes, then no token is read, nothing is saved and delivery stays stopped
+- [x] Given a token read that outlives its 10 s cap, when the session ends, a yes comes and then that read ends, then delivery is stopped again
+- [x] Given a yes after the session ended, when a person logs in, then their token is saved once
 
 ## Permissions
 
-- [ ] Given an owner or a tech, in business A or B, when their session ends by itself, then the same steps run with no role and no business id, and the phone is never asked for the permission
+- [x] Given an owner or a tech, in business A or B, when their session ends by itself, then the same steps run with no role and no business id, and the phone is never asked for the permission
 
 ## Out of scope
 

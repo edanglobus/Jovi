@@ -82,7 +82,9 @@ npx expo-doctor              # diagnose dependency and config issues
   the phone (F17); `usePushSignUp` in the tabs layout saves the token, kept in memory only and
   never logged. `followSignedInRun` removes it in an `onBeforeSignOut` step (it needs the session;
   3 s cap), also stops delivery on the phone (`stopDelivery`, on again at the next token read,
-  B388), and forgets it when the session ends: a 401 sign out runs no before step (B359)
+  B388), and forgets it when the session ends. A 401 or a session that ends by itself runs no
+  before step (B359): `sessionEnded` then stops delivery on the phone, but the server keeps the
+  token. `signUp` does nothing with nobody signed in (B495)
 - An answer from a push button (Accept, Can't) waits in memory (`tech-job/offer-press.ts`) and never
   in a route param: a link must not accept a job. It is sent only in front, within 30 s, by the
   person the push was for (`notifications/offer-press.ts`, B361)
