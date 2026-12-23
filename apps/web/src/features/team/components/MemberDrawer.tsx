@@ -2,7 +2,7 @@
 // balance, today's jobs, tech share, access and erase. A job opens in the same place (`JobPanel`).
 import { Badge, Button, Drawer, DrawerNote, DrawerRow, DrawerSection } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { ContactLinks, OverPanel, phoneText, ShareChoices, text } from "../../ui";
+import { ContactLinks, phoneText, ShareChoices, text } from "../../ui";
 import type { MemberView } from "../hooks/use-member";
 import { firstName } from "../member";
 import { EraseDialog } from "./EraseDialog";
@@ -137,21 +137,15 @@ export function MemberDrawer({ view }: { view: MemberView }) {
         <AccessSection view={view} name={name} />
         <EraseSection view={view} name={name} />
       </Drawer>
-      {view.confirm.open ? (
-        <OverPanel>
-          <TurnOffDialog view={view} name={name} />
-        </OverPanel>
-      ) : null}
+      {view.confirm.open ? <TurnOffDialog view={view} name={name} /> : null}
       {view.erase.open ? (
-        <OverPanel>
-          <EraseDialog
-            name={name}
-            busy={view.busy}
-            failed={view.erase.failed}
-            onKeep={view.onKeepData}
-            onConfirm={view.onConfirmErase}
-          />
-        </OverPanel>
+        <EraseDialog
+          name={name}
+          busy={view.busy}
+          failed={view.erase.failed}
+          onKeep={view.onKeepData}
+          onConfirm={view.onConfirmErase}
+        />
       ) : null}
     </>
   );

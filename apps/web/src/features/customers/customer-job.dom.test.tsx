@@ -25,6 +25,7 @@ import {
   link,
   manySarahJobs,
   numbered,
+  openerOf,
   openPage,
   openSarahJob,
   pageRow,
@@ -311,7 +312,7 @@ describe("a customer's job in the same panel", () => {
     for (const leave of [() => press(inDialog("Close")), () => pressEscape()]) {
       await openSarahsJob();
       await leave();
-      const focused = document.activeElement === pageRow("Sarah Miller");
+      const focused = document.activeElement === openerOf(pageRow("Sarah Miller"));
       const closed = panels().length;
 
       await openPage(`/customers?customer=${SARAH}`);

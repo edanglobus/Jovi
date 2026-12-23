@@ -1,7 +1,7 @@
 // The <table> of the web DataTable (design/v4/jobs-table.png): labels, group bands, rows.
 import { Checkbox } from "./Checkbox";
 import { cn } from "./cn";
-import { ActionButton, BandText, OPENS, OpenButton, openOnClick } from "./DataTableParts";
+import { ActionButton, BandText, OPENS, OpenButton, opening, openOnClick } from "./DataTableParts";
 import type {
   DataTableColumn,
   DataTableRowAction,
@@ -132,17 +132,18 @@ function GridRow<Row extends object>({
   const isBeside = isOpenBeside(rowOpen);
   const isOpen = rowOpen?.openId === id;
   const action = rowAction?.forRow(row);
-  const openButton = rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null;
+  const opens = opening(rowOpen, row);
+  const openButton = opens ? <OpenButton rowOpen={opens} row={row} isOpen={isOpen} /> : null;
   return (
     // The row's open button is the keyboard way in.
     <tr
       aria-selected={selection ? picked : undefined}
-      onClick={openOnClick(rowOpen, row)}
+      onClick={openOnClick(opens, row)}
       className={cn(
         "h-14 border-b border-border-default in-[tbody:last-child]:last:border-b-0",
         "text-body-small text-text-primary",
         picked || isOpen ? "bg-bg-brand-subtle hover:bg-bg-brand-subtle" : "hover:bg-bg-hover",
-        rowOpen && `relative ${OPENS}`,
+        opens && `relative ${OPENS}`,
       )}
     >
       {selection ? (

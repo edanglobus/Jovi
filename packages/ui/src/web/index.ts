@@ -42,7 +42,7 @@ export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DotLegend, type DotLegendProps } from "./DotLegend";
-export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps } from "./Drawer";
+export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps, openDrawer } from "./Drawer";
 export {
   DrawerField,
   type DrawerFieldProps,

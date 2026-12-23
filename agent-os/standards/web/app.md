@@ -75,14 +75,14 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `features/shell/nav.ts`, shown by action (display only). Log out sits in the user footer's menu
   (B393). Under 900 px (`useNarrowWindow`) the sidebar starts collapsed (B402): check a new toolbar
   or sidebar control at 390 px too. Under 600 px is a phone (`usePhoneWindow`, B415): the sidebar opens
-  over the page. Phone looks of shared parts are the one media block in `features/ui/ui.css` (B416):
-  table rows become labeled lines, so give every `Column` a `header`. A new section page swaps one
+  over the page. Phone looks of shared parts are the one media block in `features/ui/ui.css` (B416).
+  A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
-- **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
+- **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `Pill`, `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
-  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. `Table` without `onSelect` has
-  read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
-  (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,
+  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. A table is
+  `DataTable` with a `card` for under 900 px. Owner tables also take from `features/ui` `PageSearch`, `useDebouncedSearch`
+  (`SEARCH_DEBOUNCE_MS`, `searchText`), `oneLine`,
   `useBusinessDay` (time zone) and `firstBusinessWith(businesses, actions)`. Links use `AppLink` (plain `<a>` in tests, the router's
   `Link` inside the shell)
 - **Page states**: `pageState()` (`loading | empty | error | offline | ready`) and `showsData()`

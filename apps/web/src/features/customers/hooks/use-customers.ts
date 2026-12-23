@@ -1,5 +1,5 @@
-// The customers page's state (search text, page, open customer) and its queries: the list,
-// asked again on each change; the business day, read once for the time zone; and the open
+// The customers page's state (search text, open customer) and its queries: the list, asked again
+// on each change and longer by Show more customers; the business day, read once for the time zone; and the open
 // customer's jobs, a page at a time. B255: `?customer=<id>` (the job drawer's Open) opens that
 // customer's drawer, from the shown page or from getCustomer; closing drops it from the URL.
 // B469: a job of theirs opens in the same panel (`openJobId`, never in the URL).
@@ -11,7 +11,7 @@ import {
 } from "@jovi/shared";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useJobPanel } from "../../jobs";
 import { useBusinessDay, useDebouncedSearch, useOnline, useReturnFocus } from "../../ui";
@@ -22,6 +22,7 @@ import {
   customersSearch,
   customersState,
   type DrawerCustomer,
+  heldPage,
   jobsBody,
   lostAccess,
   searchBody,
@@ -104,14 +105,14 @@ function useUrlCustomer() {
   return { selectedId, select, closeCustomer, openJobId, setOpenJobId };
 }
 
-/** The open customer: the shown page's row, else getCustomer's answer; `gone` after a 404. */
+/** The open customer: a row of the list, else getCustomer's answer; `gone` after a 404. */
 function useOpenCustomer(
   businessId: string | null,
   page: CustomerSearchPage | undefined,
   selectedId: string | null,
 ): { open: DrawerCustomer | undefined; gone: boolean } {
   const onPage = page?.items.find((customer) => customer.id === selectedId);
-  // Not on the shown page (opened from the URL): asked once on its own.
+  // Not in the list (opened from the URL): asked once on its own.
   const single = useQuery({
     queryKey: ["customers", "one", businessId, selectedId],
     queryFn: () => readCustomer(businessId as string, selectedId as string),
@@ -122,7 +123,7 @@ function useOpenCustomer(
   const code = single.isError ? codeOf(single.error) : null;
   const refused = !onPage && lostAccess(code);
   const read = onPage ?? (single.data?.id === selectedId ? single.data : undefined);
-  // A new job can move them to another page: they stay open while they are asked for on their own.
+  // A new job can move them to a page not loaded yet: they stay open while they are asked for on their own.
   const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);
   const open = refused ? undefined : (read ?? (held?.id === selectedId ? held : undefined));
   if (open !== held) setHeld(open);
@@ -137,41 +138,42 @@ export function useCustomers() {
   const day = useBusinessDay(businessId);
   const { timeZone } = day;
   const [search, setSearch] = useState("");
-  // The cursor of each page asked so far; page one has none. A new search goes back to page one.
-  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const { selectedId, select, closeCustomer, openJobId, setOpenJobId } = useUrlCustomer();
   const focus = useReturnFocus(selectedId);
-  const toPageOne = useCallback(() => {
-    setCursors([undefined]);
-    select(null);
-  }, [select]);
-  const { asked: q, setAsked } = useDebouncedSearch(search, toPageOne);
+  // Another search is another list, from its page one.
+  const closePanel = useCallback(() => select(null), [select]);
+  const { asked: q, setAsked } = useDebouncedSearch(search, closePanel);
   // A new business starts clean, set during render so no list asks B with A's cursor.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setSearch("");
     setAsked(undefined);
-    toPageOne();
+    closePanel();
   }
-  const cursor = cursors.at(-1);
   // The list waits for the time zone, so rows never show a date in the wrong zone.
   const body =
-    businessId === null || timeZone === null ? null : searchBody({ businessId, q, cursor });
+    businessId === null || timeZone === null
+      ? null
+      : searchBody({ businessId, q, cursor: undefined });
 
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ["customers", "search", body],
-    queryFn: () => readCustomers(body as CustomerSearch),
+    queryFn: ({ pageParam }) =>
+      readCustomers({ ...(body as CustomerSearch), ...(pageParam && { cursor: pageParam }) }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
     enabled: body !== null,
     staleTime: 0,
-    // The held page stays while the next one loads, but never another business's rows.
+    // The held rows stay while another search loads, but never another business's rows.
     placeholderData: (previous, previousQuery) =>
       (previousQuery?.queryKey[2] as CustomerSearch | null | undefined)?.businessId === businessId
         ? previous
         : undefined,
     gcTime: 0,
   });
-  const { open, gone } = useOpenCustomer(businessId, query.data, selectedId);
+  const page = useMemo(() => heldPage(query.data?.pages ?? []), [query.data]);
+  const { open, gone } = useOpenCustomer(businessId, page, selectedId);
   const jobs = useCustomerJobs(businessId, open?.id ?? null);
 
   const state: CustomersPageState =
@@ -180,8 +182,8 @@ export function useCustomers() {
       : customersState(
           {
             isPending: query.isPending,
-            hasData: query.data !== undefined,
-            isEmpty: query.data !== undefined && query.data.items.length === 0,
+            hasData: page !== undefined,
+            isEmpty: page?.items.length === 0,
             errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
             online,
           },
@@ -203,12 +205,11 @@ export function useCustomers() {
   };
 
   return {
-    page: query.data,
+    page,
     state,
     // Null until the business day is read; nothing with a date shows before then.
     timeZone,
     search,
-    pageNumber: cursors.length,
     selectedId,
     customer: open,
     gone,
@@ -233,18 +234,15 @@ export function useCustomers() {
       readAgain();
       setOpenJobId(null);
     },
-    onBack: () => {
-      select(null);
-      setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all));
-    },
-    onAhead: () => {
-      const nextCursor = query.data?.nextCursor;
-      if (!nextCursor) return;
-      select(null);
-      setCursors((all) => [...all, nextCursor]);
+    // A reload counts too: a page added in the middle of it would stop it.
+    isLoadingMore: query.isFetching,
+    onMore: () => {
+      if (!query.isFetching) void query.fetchNextPage({ cancelRefetch: false });
     },
     onRetry: () => {
       if (day.zone === "failed") day.retry();
+      // Only the next page failed: ask for it again. After a 403 or 404 everything is read again.
+      else if (query.isFetchNextPageError && state !== "error") void query.fetchNextPage();
       else void query.refetch();
     },
   };
