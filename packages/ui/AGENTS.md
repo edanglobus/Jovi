@@ -62,6 +62,9 @@ The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 | `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset` |
 | `TabPage` | `title`, `subtitle?`, `start?` (logo), `end?` (a button), `topInset`, `children`                                                             |
 
+`SheetPage` (B377, `phone-assign-tech.png`): `title`, `subtitle?`, `children`, `note?`, `bottomInset`. The inside of a
+route that opens as a sheet; it scrolls by itself.
+
 `TabBar` floats over the page: what scrolls under it ends with `tabBarRoom(bottomInset)` free. Its height is fixed, so its
 words grow only to 1.2.
 

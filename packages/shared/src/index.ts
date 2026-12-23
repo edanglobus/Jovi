@@ -832,3 +832,11 @@ export {
   tradePackSchema,
   tradePacks,
 } from "./trade-packs";
+// Who can get a job that waits for a tech (B377).
+export {
+  freeFirst,
+  freeToOffer,
+  isFreeTech,
+  refusedTechIds,
+  waitsForTech,
+} from "./who-takes-it";

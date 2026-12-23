@@ -1,0 +1,248 @@
+// Spec: agent-os/specs/2026-12-23-1046-who-should-take-it (B377), "Assign", "Offer to all free techs" and "States": the calls.
+// Assumed: createSendFlow({ call, client, businessId, jobId, jobTitle, done, alert }) gives state(),
+// subscribe(fn), assign({ id, name }), assignAnyway(), pickAnother(), offer(techIds), tryAgain() and
+// leave() (the sheet was swiped away).
+//   client: the QueryClient; it worked or the job changed: every read on screen runs again
+//   jobTitle(): names the job in a late alert
+//   done(text): the hook plays the haptic, reads the text aloud and closes the sheet
+//   alert(title, body): the phone's own alert
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BUSINESS, CARLOS, DANI, fail, fakeCall, JOB, later, MIKE, noAnswer, ok } from "./fake-who";
+import { createSendFlow } from "./send";
+
+const carlos = { id: CARLOS, name: "Carlos" };
+const dani = { id: DANI, name: "Dani" };
+const JOB_TITLE = "#1042 Car key";
+const assignBody = (techId: string, allowOverlap: boolean) => ({
+  businessId: BUSINESS,
+  techId,
+  allowOverlap,
+});
+
+const closers: (() => void)[] = [];
+afterEach(() => {
+  for (const close of closers.splice(0)) close();
+});
+
+/** The flow with a fake API, and two reads on screen under keys this feature doesn't know. */
+async function setUp(answers: Parameters<typeof fakeCall>[0]) {
+  const fake = fakeCall(answers);
+  const client = new QueryClient();
+  const reads = [vi.fn(async () => 1), vi.fn(async () => 1)];
+  reads.forEach((queryFn, index) => {
+    const screen = new QueryObserver(client, { queryKey: [`screen${index}`], queryFn });
+    closers.push(screen.subscribe(() => undefined));
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+  await settle();
+  const done = vi.fn<(text: string) => void>();
+  const alert = vi.fn<(title: string, body: string) => void>();
+  const flow = createSendFlow({
+    call: fake.call,
+    client,
+    businessId: BUSINESS,
+    jobId: JOB,
+    jobTitle: () => JOB_TITLE,
+    done,
+    alert,
+  });
+  /** How many times each screen read again since it opened. */
+  const readAgain = async () => {
+    await settle();
+    return reads.map((read) => read.mock.calls.length - 1);
+  };
+  return { ...fake, flow, done, alert, readAgain };
+}
+
+describe("assign", () => {
+  it("Given a free tech, when Assign is tapped, then assignJob is sent once with allowOverlap false, and the sheet closes", async () => {
+    const { flow, sent, done } = await setUp({ assignJob: [ok()] });
+
+    await flow.assign(carlos);
+
+    expect(sent).toEqual([
+      {
+        route: "assignJob",
+        input: { params: { jobId: JOB }, body: assignBody(CARLOS, false) },
+      },
+    ]);
+    expect(done.mock.calls).toEqual([["Assigned to Carlos"]]);
+  });
+
+  it("Given a busy tech is picked, also one who became busy after the list was read, then the overlap question shows before the job is assigned", async () => {
+    const { flow, bodies, done } = await setUp({ assignJob: [fail("tech_busy")] });
+
+    await flow.assign(dani);
+
+    expect(flow.state().overlap).toEqual(dani);
+    expect(bodies()).toEqual([assignBody(DANI, false)]);
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it('Given the overlap question, when "Assign to Dani anyway" is tapped, then the same call goes with allowOverlap true', async () => {
+    const { flow, bodies, done } = await setUp({ assignJob: [fail("tech_busy"), ok()] });
+    await flow.assign(dani);
+
+    await flow.assignAnyway();
+
+    expect(bodies()).toEqual([assignBody(DANI, false), assignBody(DANI, true)]);
+    expect(flow.state().overlap).toBeNull();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the overlap question, when "Pick another tech" is tapped, then nothing is sent', async () => {
+    const { flow, bodies, done } = await setUp({ assignJob: [fail("tech_busy")] });
+    await flow.assign(dani);
+
+    flow.pickAnother();
+
+    expect(flow.state()).toMatchObject({ overlap: null, failed: null, sending: null });
+    expect(bodies()).toHaveLength(1);
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("Given the picked tech can't take jobs now, then the flow keeps the failure and the list reads again", async () => {
+    const refused = fail("validation_failed", [{ path: "techId", message: "Not active" }]);
+    const { flow, readAgain, done } = await setUp({ assignJob: [refused] });
+
+    await flow.assign(carlos);
+
+    expect(flow.state().failed).toBe("validation_failed");
+    expect(await readAgain()).toEqual([1, 1]);
+    expect(done).not.toHaveBeenCalled();
+  });
+});
+
+describe("offer", () => {
+  it("Given Offer to all free techs, then sendOffers goes once with their ids, and the sheet closes", async () => {
+    const { flow, sent, done } = await setUp({ sendOffers: [ok({ offers: [{}, {}] })] });
+
+    await flow.offer([CARLOS, MIKE]);
+
+    expect(sent).toEqual([
+      {
+        route: "sendOffers",
+        input: {
+          params: { jobId: JOB },
+          body: { businessId: BUSINESS, techIds: [CARLOS, MIKE] },
+        },
+      },
+    ]);
+    expect(done.mock.calls).toEqual([["Offered to 2 techs"]]);
+  });
+
+  it("Given a 400 for one tech, then that tech is kept as refused and the list reads again; nobody else is", async () => {
+    const refused = fail("validation_failed", [{ path: "techIds.1", message: "Unavailable" }]);
+    const { flow, readAgain, done } = await setUp({ sendOffers: [refused] });
+
+    await flow.offer([CARLOS, MIKE]);
+
+    expect(flow.state().refused).toEqual([MIKE]);
+    expect(await readAgain()).toEqual([1, 1]);
+    expect(done).not.toHaveBeenCalled();
+  });
+});
+
+describe("states", () => {
+  it("Given 409 job_not_open while the sheet is open, then the reads run again, to say who has it now", async () => {
+    const { flow, readAgain } = await setUp({ assignJob: [fail("job_not_open")] });
+
+    await flow.assign(carlos);
+
+    expect(flow.state().failed).toBe("job_not_open");
+    expect(await readAgain()).toEqual([1, 1]);
+  });
+
+  it("Given no answer to an assign or an offer, then Try again sends the same call", async () => {
+    const assign = await setUp({ assignJob: [fail("tech_busy"), noAnswer(), ok()] });
+    const offer = await setUp({ sendOffers: [noAnswer(), ok({ offers: [{}] })] });
+    await assign.flow.assign(dani);
+    await assign.flow.assignAnyway();
+    await offer.flow.offer([MIKE]);
+    const failed = [assign.flow.state().failed, offer.flow.state().failed];
+
+    await assign.flow.tryAgain();
+    await offer.flow.tryAgain();
+
+    expect(failed).toEqual(["service_unavailable", "service_unavailable"]);
+    expect(assign.bodies().slice(1)).toEqual([assignBody(DANI, true), assignBody(DANI, true)]);
+    expect(offer.sent[1]).toEqual(offer.sent[0]);
+    expect(offer.sent).toHaveLength(2);
+    expect(assign.flow.state().failed).toBeNull();
+  });
+
+  it("Given two quick taps, then one call is sent", async () => {
+    const waiting = later();
+    const { flow, sent, done } = await setUp({
+      assignJob: [waiting.promise],
+      sendOffers: [ok({ offers: [{}] })],
+    });
+
+    const taps = [flow.assign(carlos), flow.assign(carlos), flow.assign(dani), flow.offer([MIKE])];
+    const sending = flow.state().sending;
+    waiting.answer(ok());
+    await Promise.all(taps);
+
+    expect(sent.map(({ route }) => route)).toEqual(["assignJob"]);
+    expect(sending).toEqual({ kind: "assign", techId: CARLOS });
+    expect(flow.state().sending).toBeNull();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given the sheet was swiped away while sending, then a success reads the screens again, closes nothing and shows no alert", async () => {
+    const waiting = later();
+    const { flow, done, alert, readAgain } = await setUp({ assignJob: [waiting.promise] });
+    const sent = flow.assign(carlos);
+
+    flow.leave();
+    waiting.answer(ok());
+    await sent;
+
+    expect(await readAgain()).toEqual([1, 1]);
+    // A second close would take away the screen under the sheet.
+    expect(done).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it.each(["tech_busy", "job_not_open", "service_unavailable"])(
+    "Given the sheet was swiped away while sending, then a failure (%s) shows one alert that names the job and no tech",
+    async (code) => {
+      const waiting = later();
+      const { flow, done, alert } = await setUp({ assignJob: [waiting.promise] });
+      const sent = flow.assign(carlos);
+
+      flow.leave();
+      waiting.answer(fail(code));
+      await sent;
+
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert.mock.calls[0]?.[0]).toContain(JOB_TITLE);
+      expect(alert.mock.calls[0]?.join(" ")).not.toContain("Carlos");
+      expect(done).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Given it worked, then every read on screen runs again", async () => {
+    const assign = await setUp({ assignJob: [ok()] });
+    const offer = await setUp({ sendOffers: [ok({ offers: [{}] })] });
+
+    await assign.flow.assign(carlos);
+    await offer.flow.offer([MIKE]);
+
+    expect(await assign.readAgain()).toEqual([1, 1]);
+    expect(await offer.readAgain()).toEqual([1, 1]);
+  });
+
+  it("Given a call starts and ends, then the sheet hears of each change", async () => {
+    const { flow } = await setUp({ assignJob: [noAnswer()] });
+    const seen: unknown[] = [];
+    const stop = flow.subscribe(() => seen.push(flow.state().sending));
+
+    await flow.assign(carlos);
+    stop();
+
+    expect(seen[0]).toEqual({ kind: "assign", techId: CARLOS });
+    expect(seen.at(-1)).toBeNull();
+  });
+});

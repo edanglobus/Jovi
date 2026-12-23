@@ -89,3 +89,10 @@ has either, and it has both). Display only: the API checks each call.
 - The words follow the phone picture ("Free at 3:00", "Offer to both free techs"); the web says
   "Free until 5:15 PM" and "Send to 2 free techs"
 - No Undo after an offer here; New job's toast keeps its own
+- `whoTakesItRoute` gets the person's whole permission map, not one business's actions, so it can't be asked
+  with another business's rights
+- After a swipe away, a success only reads the screens again: closing once more would take away the
+  screen under the sheet
+- A 409 `job_not_open` hides the list at once ("This job was already taken."); the name comes with the next read
+- A failed offer or assign that names a tech reads "That tech can't take jobs now", for both calls
+- Today's and Jobs' Assign is their v3 button (`LegacyButton`) until B352 and B505

@@ -1,7 +1,8 @@
 // The Pick techs step of New job (B79): rows from `getFreeTechs`, the button and the states.
 // Spec: agent-os/specs/2026-12-15-0549-who-gets-it
-import { DEFAULT_LOCALE, type FreeTechs, formatTime } from "@jovi/shared";
+import type { FreeTechs } from "@jovi/shared";
 import { t } from "../../i18n";
+import { shortTime } from "../job-time";
 
 export interface PickRow {
   id: string;
@@ -13,10 +14,6 @@ export interface PickRow {
 }
 
 const MINUTE_MS = 60_000;
-
-/** Clock time without the period, as designed ("3:30"). */
-const shortTime = (at: number, timeZone: string) =>
-  formatTime(new Date(at), { locale: DEFAULT_LOCALE, timeZone }).split(" ")[0] ?? "";
 
 /**
  * One row per tech, without the caller (they have I'll take it) and without a tech who already
@@ -45,7 +42,7 @@ export function pickRows(
       const done = Math.max(
         ...tech.clashes.map((clash) => Date.parse(clash.start) + clash.minutes * MINUTE_MS),
       );
-      const time = shortTime(done, list.timeZone);
+      const time = shortTime(new Date(done), list.timeZone);
       return { id: tech.id, name: tech.name, detail: t("newJob.pick.onJob", { time }) };
     });
   return [...rows.filter((row) => !row.unavailable), ...rows.filter((row) => row.unavailable)];
