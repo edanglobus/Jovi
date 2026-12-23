@@ -16,14 +16,13 @@ import {
   lengthChips,
   lookupPhone,
   type NewJobDraft,
-  pricePlaceholder,
   problemText,
   toCreateBody,
-  whoOf,
-  whoOptions,
+  usualPrice,
   withAddress,
   withJobType,
 } from "./form";
+import { whoOf, whoOptions } from "./who";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000f1";
@@ -86,7 +85,7 @@ describe("New job form (F1)", () => {
     expect(errors).toEqual({ address: "Too long", "customFields.unit": "Needed" });
   });
 
-  it("Given the phone of a known customer, when it is typed in full, then name and last address fill in (only empty fields) and Found shows", () => {
+  it("Given the phone of a known customer, when it is typed in full, then name and last address fill in (only empty fields) and the past jobs show", () => {
     const fromEmpty = fillFromCustomer({ ...emptyDraft(JOB), phone: "7185550142" }, maria);
     const typed = fillFromCustomer(
       { ...emptyDraft(JOB), customerName: "Mary", address: "1 Main St" },
@@ -97,8 +96,8 @@ describe("New job form (F1)", () => {
     expect(isLastAddress(fromEmpty, maria)).toBe(true);
     expect(typed).toMatchObject({ customerName: "Mary", address: "1 Main St" });
     expect(isLastAddress(typed, maria)).toBe(false);
-    expect(foundLine(maria)).toBe("Found: Maria Lopez · 3 jobs");
-    expect(foundLine({ ...maria, pastJobCount: 1 })).toBe("Found: Maria Lopez · 1 job");
+    expect(foundLine(maria)).toBe("3 past jobs, last $180.00");
+    expect(foundLine({ ...maria, pastJobCount: 1 })).toBe("1 past job, last $180.00");
   });
 
   it("Given (718) 555-0142 or 7185550142, when it is looked up or sent, then both go as +17185550142", () => {
@@ -125,22 +124,22 @@ describe("New job form (F1)", () => {
     expect(numberProblem["customFields.floors"]).toBe("numberInvalid");
   });
 
-  it("Given a type with a price range, when it is picked, then Price shows $95 to $185 as its placeholder; $150 is sent as 15000 cents and abc is refused", () => {
+  it("Given a type with a price range, when it is picked, then Price shows $95 to $185; $150 is sent as 15000 cents and abc is refused", () => {
     const body = toCreateBody(filled({ price: "$150" }), { businessId: A, jobType: acType });
     const problems = formProblems(filled({ price: "abc" }), acType, NOW);
 
-    expect(pricePlaceholder(acType)).toBe("$95 to $185");
-    expect(pricePlaceholder({ ...acType, priceMinCents: null })).toBe("");
+    expect(usualPrice(acType)).toBe("$95 to $185");
+    expect(usualPrice({ ...acType, priceMinCents: null })).toBe("");
     expect(body.quotedPriceCents).toBe(15000);
     expect(problems.quotedPriceCents).toBe("priceInvalid");
     expect(problemText("priceInvalid")).toBe("Enter an amount like 150 or 150.50.");
   });
 
   // Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310)
-  it("Given the new job form, when a job type with a range is picked, then the empty Price box still shows `$95 to $185` (same words from `features/ui`)", () => {
+  it("Given the new job form, when a job type with a range is picked, then the line under Price shows `$95 to $185` (same words from `features/ui`)", () => {
     const shared = priceRangeText(9500, 18500);
 
-    const placeholder = pricePlaceholder(acType);
+    const placeholder = usualPrice(acType);
 
     expect(placeholder).toBe("$95 to $185");
     expect(placeholder).toBe(shared);
@@ -211,19 +210,22 @@ describe("New job form (F1)", () => {
 });
 
 describe("Who gets it (B79)", () => {
-  it("Given job.assign, when the drawer opens, then Send to free techs (chosen) and Leave unassigned show", () => {
-    const fresh = whoOptions({ canAssign: true, who: emptyDraft(JOB).who });
-    const none = whoOptions({ canAssign: true, who: "none" });
+  it("Given job.assign, when the drawer opens, then All free techs (chosen), One tech, Me and Decide later show", () => {
+    const fresh = whoOptions({ canAssign: true, canAccept: true, who: emptyDraft(JOB).who });
+    const none = whoOptions({ canAssign: true, canAccept: true, who: "none" });
 
     expect(fresh).toEqual([
       { id: "free", selected: true },
+      { id: "one", selected: false },
+      { id: "me", selected: false },
       { id: "none", selected: false },
     ]);
-    expect(none.find((one) => one.selected)?.id).toBe("none");
+    expect(none.filter((one) => one.selected).map((one) => one.id)).toEqual(["none"]);
+    expect(emptyDraft(JOB)).toMatchObject({ when: "now", who: "free", techId: null });
   });
 
   it("Given no job.assign, when the drawer opens, then Who gets it is hidden and only Create job is sent", () => {
-    expect(whoOptions({ canAssign: false, who: "free" })).toEqual([]);
+    expect(whoOptions({ canAssign: false, canAccept: true, who: "free" })).toEqual([]);
     expect(whoOf(filled({ who: "free" }), { canAssign: false })).toBe("none");
     expect(whoOf(filled({ who: "free" }), { canAssign: true })).toBe("free");
   });

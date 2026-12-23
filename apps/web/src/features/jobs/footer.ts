@@ -3,14 +3,15 @@
 import type { JobStatus } from "@jovi/shared";
 import { chooseTechShown } from "./assign";
 import { cancelShown } from "./cancel";
+import { closeShown } from "./close";
 
-export type FooterButton = "send" | "resend" | "cancel" | "edit" | "correct";
+export type FooterButton = "send" | "resend" | "close" | "cancel" | "edit" | "correct";
 
 export interface PanelFooter {
   /** The next step, the last button. */
-  main: Extract<FooterButton, "send" | "resend"> | null;
+  main: Extract<FooterButton, "send" | "resend" | "close"> | null;
   /** Before it, in this order. */
-  others: Exclude<FooterButton, "send" | "resend">[];
+  others: Exclude<FooterButton, "send" | "resend" | "close">[];
 }
 
 export function panelFooter({
@@ -19,6 +20,7 @@ export function panelFooter({
   canCancel,
   canEdit,
   canCorrect,
+  canClose,
   freeTechs,
 }: {
   status: JobStatus;
@@ -26,13 +28,15 @@ export function panelFooter({
   canCancel: boolean;
   canEdit: boolean;
   canCorrect: boolean;
+  canClose: boolean;
   /** How many techs Send would ask: none, no button. */
   freeTechs: number;
 }): PanelFooter {
   const waits = chooseTechShown(status, canAssign);
   const send = status === "new" && freeTechs > 0 ? "send" : null;
+  const close = closeShown(status, canClose) ? "close" : null;
   return {
-    main: waits ? (status === "offered" ? "resend" : send) : null,
+    main: waits ? (status === "offered" ? "resend" : send) : close,
     others: [
       ...(cancelShown(status, canCancel) ? (["cancel"] as const) : []),
       ...(canEdit ? (["edit"] as const) : []),

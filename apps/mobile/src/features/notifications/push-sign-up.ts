@@ -1,8 +1,10 @@
 // Saves this phone's push token for the signed-in person and removes it before sign out (B359).
-// Sign out also stops delivery on the phone, whatever the server still knows (B388).
+// Sign out also stops delivery on the phone, whatever the server still knows (B388), and so does a
+// session that ends by itself (B495).
 // Only reads the permission: the explainer is the one place that asks (F17). The token stays in
 // memory only and is never logged.
-// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0009-push-follow-ups
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0009-push-follow-ups,
+// 2026-12-23-0036-push-stops-with-session
 import {
   offerPushActions,
   offerPushCategory,
@@ -21,6 +23,8 @@ export interface PushSignUpDeps {
   register: (token: string) => Promise<void>;
   /** removePushToken; rejects when the remove fails or finds no network. */
   remove: (token: string) => Promise<void>;
+  /** False once the session ended: a late yes in the permission dialog must not sign up. */
+  isSignedIn: () => boolean;
   /** Longest wait at sign out, for the token read, a save on its way and the remove together. */
   timeoutMs: number;
 }
@@ -61,7 +65,13 @@ const newRun = (): Run => ({
   closing: null,
 });
 
-export function createPushSignUp({ device, register, remove, timeoutMs }: PushSignUpDeps) {
+export function createPushSignUp({
+  device,
+  register,
+  remove,
+  isSignedIn,
+  timeoutMs,
+}: PushSignUpDeps) {
   let run = newRun();
   /** The newest stop, shared by all runs. Never rejects. */
   let stopping = Promise.resolve();
@@ -189,6 +199,8 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
 
   /** Saves the token once per signed-in run, when the phone allows it. */
   async function signUp(): Promise<void> {
+    // Before `started`: a started run would hold back a late stop.
+    if (!isSignedIn()) return;
     const mine = run;
     mine.started = true;
     if (mine.signingUp !== null) {
@@ -200,6 +212,11 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
       mine.signingUp = null;
     });
     await mine.signingUp;
+  }
+
+  /** Forgets everything about this signed-in run, so the next sign-up saves again. */
+  function endRun(): void {
+    run = newRun();
   }
 
   return {
@@ -216,9 +233,15 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
       run.closing ??= leave(run);
       await run.closing;
     },
-    /** Forgets everything about this signed-in run, so the next sign-up saves again. */
-    endRun(): void {
-      run = newRun();
+    endRun,
+    /**
+     * Ends the run and stops delivery on the phone. The server keeps the token: a remove needs
+     * the session. After a normal sign out `leave` has already stopped it.
+     */
+    sessionEnded(): void {
+      const ended = run;
+      endRun();
+      if (ended.closing === null && device.isRealPhone()) void stopUnlessNeeded(ended);
     },
   };
 }
@@ -226,18 +249,19 @@ export function createPushSignUp({ device, register, remove, timeoutMs }: PushSi
 export type PushSignUp = ReturnType<typeof createPushSignUp>;
 
 /**
- * Ends the run with the session, also when no sign-out step runs (a 401, a session that ends by
- * itself), and after every sign out, also one that failed. A refreshed session keeps the run.
+ * Ends the run with the session and stops delivery, also when no sign-out step runs (a 401, a
+ * session that ends by itself). Ends it after every sign out too, also one that failed. A
+ * refreshed session keeps the run.
  */
 export function followSignedInRun(
-  pushSignUp: Pick<PushSignUp, "beforeSignOut" | "endRun">,
+  pushSignUp: Pick<PushSignUp, "beforeSignOut" | "endRun" | "sessionEnded">,
   auth: {
     session: Pick<SessionStore, "state" | "subscribe">;
     onBeforeSignOut: (step: () => Promise<void>) => void;
     onSignOut: (step: () => Promise<void>) => void;
   },
 ): void {
-  onPersonLeaves(auth.session, pushSignUp.endRun);
+  onPersonLeaves(auth.session, pushSignUp.sessionEnded);
   auth.onBeforeSignOut(pushSignUp.beforeSignOut);
   auth.onSignOut(async () => pushSignUp.endRun());
 }

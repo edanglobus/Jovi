@@ -1,4 +1,4 @@
-import type { JobsTablePage } from "@jovi/shared";
+import type { JobListItem, JobsTablePage } from "@jovi/shared";
 import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
@@ -22,6 +22,7 @@ import { StateBanner } from "../components/StateBanner";
 import { filterChips } from "../filter-chips";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { CloseJobView } from "../hooks/use-close-job";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
@@ -47,6 +48,8 @@ type PanelProps = {
   drillChip: string | null;
   onDropDrill: () => void;
   selectedId: string | null;
+  /** The open job, also once the list dropped it. */
+  openJob: JobListItem | undefined;
   /** The open job's contact and timeline (B157). */
   detail: JobDetailView;
   /** The open done job's Money card and correction (B240). */
@@ -64,6 +67,8 @@ type PanelProps = {
   cancel?: CancelView;
   /** B273: Edit job (display only with `job.create`). */
   edit?: EditJobView;
+  /** B321: Close the job (display only with `job.close`). */
+  close?: CloseJobView;
   /** B314: the open done job's close photo. */
   closePhoto?: ClosePhotoView;
   /** B334: the open job's Estimate card, only with `job.close` (display only). */
@@ -127,7 +132,7 @@ export function JobsPanel(props: PanelProps) {
   }
   // After a 403 or 404 the held jobs must not show, the drawer's either.
   const shown = props.state === "error" ? undefined : props.page;
-  const openJob = shown?.items.find((job) => job.id === props.selectedId);
+  const openJob = props.state === "error" ? undefined : props.openJob;
   const chips = filterChips({
     filters: props.filters,
     techs: props.techs,
@@ -139,7 +144,13 @@ export function JobsPanel(props: PanelProps) {
     <>
       {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
       <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
-        <LateAssigns late={[...(props.choose?.late ?? []), ...(props.sendFree?.late ?? [])]} />
+        <LateAssigns
+          late={[
+            ...(props.choose?.late ?? []),
+            ...(props.sendFree?.late ?? []),
+            ...(props.close?.late ?? []),
+          ]}
+        />
         {header}
         <div
           style={{
@@ -192,6 +203,7 @@ export function JobsPanel(props: PanelProps) {
         canCancel={props.canCancel ?? false}
         cancel={props.cancel}
         edit={props.edit}
+        close={props.close}
         closePhoto={props.closePhoto}
         estimate={props.estimate}
         userId={props.userId ?? null}

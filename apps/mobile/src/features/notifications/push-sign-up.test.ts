@@ -13,6 +13,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type FakePushDevice, fakePushDevice, fakeToken } from "./fake-push-device";
 import { explainerAnswer } from "./permission";
+import type { PushSignUpDeps } from "./push-sign-up";
 
 // Loaded per test, so each test fails on its own while the module is missing.
 const load = () => import("./push-sign-up");
@@ -35,7 +36,7 @@ function held() {
 function setUp(device: FakePushDevice = fakePushDevice(), timeoutMs = 3000) {
   const register = vi.fn(saved);
   const remove = vi.fn(saved);
-  return { device, register, remove, timeoutMs };
+  return { device, register, remove, timeoutMs, isSignedIn: () => true };
 }
 
 afterEach(() => {
@@ -190,12 +191,7 @@ describe("Save the token", () => {
     const ask = vi.spyOn(unavailablePushDevice, "ask");
     const token = vi.spyOn(unavailablePushDevice, "token");
     const register = vi.fn(saved);
-    const pushSignUp = createPushSignUp({
-      device: unavailablePushDevice,
-      register,
-      remove: vi.fn(saved),
-      timeoutMs: 3000,
-    });
+    const pushSignUp = createPushSignUp({ ...setUp(), device: unavailablePushDevice, register });
 
     const status = await unavailablePushDevice.status();
     await pushSignUp.channels();
@@ -339,12 +335,7 @@ describe("Remove the token on sign out", () => {
       fakePushDevice({ give: new Error("no Firebase project") }),
     ]) {
       const remove = vi.fn(saved);
-      const pushSignUp = createPushSignUp({
-        device,
-        register: vi.fn(saved),
-        remove,
-        timeoutMs: 3000,
-      });
+      const pushSignUp = createPushSignUp({ ...setUp(), device, remove });
       await pushSignUp.signUp();
       const seen: string[] = [];
 
@@ -574,52 +565,53 @@ describe("Sign out while a save is on its way", () => {
   });
 });
 
+const personA = { accessToken: "a1", userId: "person-a" } as AuthSession;
+const personB = { accessToken: "b1", userId: "person-b" } as AuthSession;
+
+/** The app's wiring: a real session store, and the sign-out steps run as auth runs them. */
+async function appWith(deps: PushSignUpDeps, endSession?: () => Promise<void>) {
+  const { createPushSignUp, followSignedInRun } = await load();
+  let change: (session: AuthSession | null) => void = never;
+  const auth: AuthClient = {
+    ...unconfiguredAuthClient,
+    getSession: async () => null,
+    onSessionChange: (listener) => {
+      change = listener;
+      return never;
+    },
+    signOut: async () => undefined,
+  };
+  const session = createSessionStore(auth);
+  await session.start();
+  let before = saved.bind(null, "");
+  let after = saved.bind(null, "");
+  const wired = { ...deps, isSignedIn: () => session.state().status === "signed_in" };
+  const pushSignUp = createPushSignUp(wired);
+  followSignedInRun(pushSignUp, {
+    session,
+    onBeforeSignOut: (step) => {
+      before = step;
+    },
+    onSignOut: (step) => {
+      after = step;
+    },
+  });
+  return {
+    pushSignUp,
+    session,
+    change: (next: AuthSession | null) => change(next),
+    async signOut() {
+      await before();
+      try {
+        await (endSession ?? session.signOut)();
+      } finally {
+        await after();
+      }
+    },
+  };
+}
+
 describe("The signed-in run ends", () => {
-  const personA = { accessToken: "a1", userId: "person-a" } as AuthSession;
-  const personB = { accessToken: "b1", userId: "person-b" } as AuthSession;
-
-  /** The app's wiring: a real session store, and the sign-out steps run as auth runs them. */
-  async function appWith(deps: ReturnType<typeof setUp>, endSession = saved.bind(null, "")) {
-    const { createPushSignUp, followSignedInRun } = await load();
-    let change: (session: AuthSession | null) => void = never;
-    const auth: AuthClient = {
-      ...unconfiguredAuthClient,
-      getSession: async () => null,
-      onSessionChange: (listener) => {
-        change = listener;
-        return never;
-      },
-      signOut: async () => undefined,
-    };
-    const session = createSessionStore(auth);
-    await session.start();
-    let before = saved.bind(null, "");
-    let after = saved.bind(null, "");
-    const pushSignUp = createPushSignUp(deps);
-    followSignedInRun(pushSignUp, {
-      session,
-      onBeforeSignOut: (step) => {
-        before = step;
-      },
-      onSignOut: (step) => {
-        after = step;
-      },
-    });
-    return {
-      pushSignUp,
-      session,
-      change: (next: AuthSession | null) => change(next),
-      async signOut() {
-        await before();
-        try {
-          await endSession();
-        } finally {
-          await after();
-        }
-      },
-    };
-  }
-
   it("Given a saved token, when a 401 signs person A out (no before step) and person B logs in, then the token is saved again for B", async () => {
     const deps = setUp();
     const app = await appWith(deps);
@@ -1020,6 +1012,247 @@ describe("Stop delivery on the phone", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-0036-push-stops-with-session (B495)
+describe("The session ends by itself", () => {
+  it("Given a saved token, when a 401 or the auth client ends the session, then delivery is stopped on the phone once and no remove is sent", async () => {
+    vi.useFakeTimers();
+    const refused = setUp();
+    const ended = setUp();
+
+    for (const deps of [refused, ended]) {
+      const app = await appWith(deps);
+      app.change(personA);
+      await app.pushSignUp.signUp();
+
+      if (deps === refused) await app.session.signOutIfToken(personA.accessToken);
+      else app.change(null);
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+
+    expect([refused, ended].map((deps) => stops(deps.device))).toEqual([1, 1]);
+    expect(refused.remove).not.toHaveBeenCalled();
+    expect(ended.remove).not.toHaveBeenCalled();
+  });
+
+  it("Given no token was read in this run or the permission is off, when the session ends by itself, then delivery is still stopped", async () => {
+    vi.useFakeTimers();
+    const neverRan = setUp();
+    const off = setUp(fakePushDevice({ permission: "denied" }));
+
+    for (const deps of [neverRan, off]) {
+      const app = await appWith(deps);
+      app.change(personA);
+      if (deps === off) await app.pushSignUp.signUp();
+
+      app.change(null);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    expect([neverRan, off].map((deps) => stops(deps.device))).toEqual([1, 1]);
+    expect([neverRan, off].map((deps) => deps.device.tokenReads)).toEqual([0, 0]);
+  });
+
+  it("Given a token read on its way, when the session ends by itself, then delivery is stopped only after that read ended and nothing is saved; when the next person's sign-up already started, it is not stopped", async () => {
+    vi.useFakeTimers();
+    const nobody = setUp();
+    const next = setUp();
+
+    for (const deps of [nobody, next]) {
+      const token = holdFirstRead(deps.device);
+      const app = await appWith(deps);
+      app.change(personA);
+      void app.pushSignUp.signUp();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(token.read).toHaveBeenCalledTimes(1);
+
+      app.change(null);
+      if (deps === next) {
+        app.change(personB);
+        void app.pushSignUp.signUp();
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stops(deps.device)).toBe(0);
+      token.open();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    expect(stops(nobody.device)).toBe(1);
+    expect(nobody.register).not.toHaveBeenCalled();
+    expect(stops(next.device)).toBe(0);
+    // Only the next person's own save.
+    expect(next.register.mock.calls).toEqual([[fakeToken]]);
+  });
+
+  it("Given a stop on its way after a 401, when the next person logs in, then their token is read only after the stop ended, and saved", async () => {
+    vi.useFakeTimers();
+    const deps = setUp();
+    const gate = held();
+    const stop = vi.spyOn(deps.device, "stopDelivery").mockImplementation(() => gate.promise);
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+    await app.session.signOutIfToken(personA.accessToken);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    app.change(personB);
+    void app.pushSignUp.signUp();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(deps.device.tokenReads).toBe(1);
+    gate.open();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(deps.device.tokenReads).toBe(2);
+    expect(deps.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+  });
+
+  it("Given stopping delivery fails after a 401, when the next person logs in, then their token is saved and only the error's name is logged", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(never);
+    vi.useFakeTimers();
+    const deps = setUp(fakePushDevice({ stopFail: new TypeError(`no Firebase for ${fakeToken}`) }));
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+    await app.session.signOutIfToken(personA.accessToken);
+    await vi.advanceTimersByTimeAsync(0);
+
+    app.change(personB);
+    await app.pushSignUp.signUp();
+
+    expect(deps.register.mock.calls).toEqual([[fakeToken], [fakeToken]]);
+    expect(warn.mock.calls).toEqual([[expect.any(String), "TypeError"]]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(fakeToken);
+  });
+
+  it("Given a refreshed session of the same person, when it arrives, then delivery is not stopped", async () => {
+    vi.useFakeTimers();
+    const deps = setUp();
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+
+    app.change({ ...personA, accessToken: "a2" });
+    await vi.advanceTimersByTimeAsync(0);
+    const afterRefresh = stops(deps.device);
+    // The same phone does stop once that session ends.
+    app.change(null);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect([afterRefresh, stops(deps.device)]).toEqual([0, 1]);
+  });
+
+  it("Given a normal sign out, when the session ends after its before step, then delivery is not stopped a second time", async () => {
+    vi.useFakeTimers();
+    // The same end of the session, with and without the before step: one stop each.
+    const signsOut = setUp();
+    const endsByItself = setUp();
+
+    for (const deps of [signsOut, endsByItself]) {
+      const app = await appWith(deps);
+      app.change(personA);
+      await app.pushSignUp.signUp();
+
+      if (deps === signsOut) await app.signOut();
+      else await app.session.signOut();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(app.session.state().status).toBe("signed_out");
+    }
+
+    expect([signsOut, endsByItself].map((deps) => stops(deps.device))).toEqual([1, 1]);
+    expect(signsOut.remove.mock.calls).toEqual([[fakeToken]]);
+  });
+
+  it("Given a simulator or an app built before `expo-notifications`, when the session ends by itself, then nothing is stopped", async () => {
+    const { unavailablePushDevice } = await loadPort();
+    const oldBuild = vi.spyOn(unavailablePushDevice, "stopDelivery");
+    vi.useFakeTimers();
+    const simulator = fakePushDevice({ realPhone: false });
+    const realPhone = fakePushDevice();
+
+    for (const device of [simulator, unavailablePushDevice, realPhone]) {
+      const app = await appWith({ ...setUp(), device });
+      app.change(personA);
+      await app.pushSignUp.signUp();
+
+      app.change(null);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    expect(oldBuild).not.toHaveBeenCalled();
+    expect(stops(simulator)).toBe(0);
+    expect(stops(realPhone)).toBe(1);
+  });
+});
+
+describe("A yes after the session ended", () => {
+  it("Given the permission dialog is open, when the session ends and the person then says yes, then no token is read, nothing is saved and delivery stays stopped", async () => {
+    vi.useFakeTimers();
+    const deps = setUp(fakePushDevice({ permission: "undetermined" }));
+    const dialog = held();
+    vi.spyOn(deps.device, "ask").mockImplementation(async () => {
+      await dialog.promise;
+      deps.device.permission = "granted";
+      return "granted";
+    });
+    const app = await appWith(deps);
+    app.change(personA);
+    await app.pushSignUp.signUp();
+    const answering = explainerAnswer("turn_on", deps.device, app.pushSignUp.signUp);
+
+    app.change(null);
+    await vi.advanceTimersByTimeAsync(0);
+    dialog.open();
+    await answering;
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(deps.device.tokenReads).toBe(0);
+    expect(deps.register).not.toHaveBeenCalled();
+    expect(stops(deps.device)).toBe(1);
+  });
+
+  it("Given a token read that outlives its 10 s cap, when the session ends, a yes comes and then that read ends, then delivery is stopped again", async () => {
+    vi.spyOn(console, "warn").mockImplementation(never);
+    vi.useFakeTimers();
+    const deps = setUp();
+    const token = holdFirstRead(deps.device);
+    const app = await appWith(deps);
+    app.change(personA);
+    void app.pushSignUp.signUp();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    app.change(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stops(deps.device)).toBe(1);
+    await app.pushSignUp.signUp();
+    token.open();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stops(deps.device)).toBe(2);
+  });
+
+  it("Given a yes after the session ended, when a person logs in, then their token is saved once", async () => {
+    vi.useFakeTimers();
+    const deps = setUp(fakePushDevice({ permission: "undetermined" }));
+    const app = await appWith(deps);
+    const savedFor: (string | null)[] = [];
+    deps.register.mockImplementation(async () => {
+      const state = app.session.state();
+      savedFor.push(state.status === "signed_in" ? state.session.userId : null);
+    });
+    app.change(personA);
+    await app.pushSignUp.signUp();
+    app.change(null);
+    await vi.advanceTimersByTimeAsync(0);
+    await explainerAnswer("turn_on", deps.device, app.pushSignUp.signUp);
+    await vi.advanceTimersByTimeAsync(0);
+
+    app.change(personB);
+    await app.pushSignUp.signUp();
+
+    expect(savedFor).toEqual([personB.userId]);
+  });
+});
+
 describe("Channels never block the sign-up", () => {
   it("Given a `setChannel` that never ends, when 10 s have passed, then the buttons are set, the token can be saved and only the error's name is logged", async () => {
     const { createPushSignUp } = await load();
@@ -1161,6 +1394,28 @@ describe("Permissions", () => {
 
     expect(devices.map(stops)).toEqual([1, 1, 1, 1]);
     expect(devices.map((device) => device.asked)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("Given an owner or a tech, in business A or B, when their session ends by itself, then the same steps run with no role and no business id, and the phone is never asked for the permission", async () => {
+    vi.useFakeTimers();
+    const runs: { calls: string[]; stoppedWith: unknown[][]; asked: number }[] = [];
+    for (const userId of ["owner-in-a", "tech-in-a", "owner-in-b", "tech-in-b"]) {
+      const deps = setUp();
+      const stop = vi.spyOn(deps.device, "stopDelivery");
+      const app = await appWith(deps);
+      app.change({ ...personA, userId });
+      await app.pushSignUp.signUp();
+
+      app.change(null);
+      await vi.advanceTimersByTimeAsync(0);
+
+      const { calls, asked } = deps.device;
+      runs.push({ calls, stoppedWith: stop.mock.calls, asked });
+    }
+
+    expect(runs[0]?.stoppedWith).toEqual([[]]);
+    expect(runs[0]?.asked).toBe(0);
+    expect(runs).toEqual([runs[0], runs[0], runs[0], runs[0]]);
   });
 });
 

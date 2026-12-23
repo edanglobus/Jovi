@@ -1,6 +1,8 @@
 // Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons (B361): a press waits in memory, the
 // offer screen takes it and sends the same Accept or Pass as its own buttons. Plain TS with the
 // real API client over a fake fetch; `router` stands in for expo-router.
+// Spec: agent-os/specs/2026-12-23-0037-offer-answer-retry (B395): a 403 refreshes the session and
+// sends the same answer once more.
 import {
   type AuthSession,
   acceptOffer,
@@ -21,6 +23,8 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const TOKEN = "ann-access-token";
+const NEW_TOKEN = "ann-refreshed-token";
+const DAN = "0193b6a0-7c00-7000-8000-0000000000a3";
 const API = "https://api.jovi.invalid";
 const PRESSED = Date.parse("2026-12-22T15:00:00.000Z");
 const held = { businessId: BUSINESS, jobId: JOB, sendUntil: PRESSED + 30_000 };
@@ -55,15 +59,30 @@ const refused = (status: number, code: string, message = "No"): Answer => ({
 });
 const noNetwork = new TypeError("Network request failed");
 
+/** What a fake refresh may do to the phone while it runs. */
+interface Phone {
+  signIn: (session: AuthSession | null) => void;
+  wait: (ms: number) => void;
+}
+const newToken = ({ signIn }: Phone) => signIn({ accessToken: NEW_TOKEN, userId: ANN });
+
 /** The offer screen of one job after a push button press, or opened with no press. */
 async function openOffer({
   press,
   answer,
+  secondAnswer = answer,
+  onFirstTry = () => undefined,
+  onRefresh = newToken,
   screenBehind = true,
   focused = true,
 }: {
   press: "accept" | "decline" | null;
   answer: Answer;
+  /** What every call after the first gets. */
+  secondAnswer?: Answer;
+  /** Runs while the first call is on its way. */
+  onFirstTry?: (phone: Phone) => void;
+  onRefresh?: (phone: Phone) => void;
   screenBehind?: boolean;
   /** False: the person opened another screen on top of the offer. */
   focused?: boolean;
@@ -71,9 +90,15 @@ async function openOffer({
   const { createPressHold, offerFlow } = await load();
   const requests: { url: string; body: unknown; token: string | null }[] = [];
   let next = answer;
+  let signedIn: AuthSession | null = { accessToken: TOKEN, userId: ANN };
+  let tellStore: (session: AuthSession | null) => void = () => undefined;
   const session = createSessionStore({
     ...unconfiguredAuthClient,
-    getSession: async () => ({ accessToken: TOKEN, userId: ANN }),
+    getSession: async () => signedIn,
+    onSessionChange: (listener) => {
+      tellStore = listener;
+      return () => undefined;
+    },
   });
   await session.start();
   const api = createApiClient({
@@ -84,7 +109,9 @@ async function openOffer({
         body: JSON.parse(init.body ?? "null"),
         token: init.headers.get("authorization"),
       });
+      if (requests.length === 1) onFirstTry({ signIn, wait });
       const now = next;
+      next = secondAnswer;
       if (now instanceof Error) throw now;
       return { ok: now.status < 400, status: now.status, json: async () => now.body };
     },
@@ -95,6 +122,14 @@ async function openOffer({
     newId: () => "0193b6a0-7c00-7000-8000-0000000000ee",
   });
   let now = PRESSED;
+  const wait = (ms: number) => {
+    now += ms;
+  };
+  const signIn = (person: AuthSession | null) => {
+    signedIn = person;
+    tellStore(person);
+  };
+  const refreshSession = vi.fn(async () => onRefresh({ signIn, wait }));
   const hold = createPressHold(() => now);
   if (press !== null) hold.put({ ...held, answer: press });
   const router = { canGoBack: vi.fn(() => screenBehind), back: vi.fn(), replace: vi.fn() };
@@ -108,6 +143,9 @@ async function openOffer({
       jobId: JOB,
       hold,
       call: api.call,
+      refreshSession,
+      session,
+      now: () => now,
       router,
       reread,
       saveWork: vi.fn(),
@@ -122,9 +160,8 @@ async function openOffer({
     reread,
     session,
     hold,
-    wait(ms: number) {
-      now += ms;
-    },
+    refreshSession,
+    wait,
     /** The person comes back to the offer screen. */
     comesBack() {
       onTop = true;
@@ -132,6 +169,7 @@ async function openOffer({
     },
     answerNext: (later: Answer) => {
       next = later;
+      secondAnswer = later;
     },
   };
 }
@@ -144,6 +182,38 @@ const body = { businessId: BUSINESS };
 async function showAgain(offer: Awaited<ReturnType<typeof openOffer>>) {
   await offer.flow.sendPress();
   await offer.mount().sendPress();
+}
+
+type Way = "push" | "button";
+type Press = "accept" | "decline";
+const url = { accept: acceptUrl, decline: declineUrl };
+
+/** The offer, and its answer sent from the push or by the button on the screen. */
+async function answerFrom(
+  way: Way,
+  press: Press,
+  answers: Omit<Parameters<typeof openOffer>[0], "press">,
+) {
+  const offer = await openOffer({ press: way === "push" ? press : null, ...answers });
+  const send = () => {
+    if (way === "push") return offer.flow.sendPress();
+    return press === "accept" ? offer.flow.accept(null) : offer.flow.pass();
+  };
+  return { offer, send };
+}
+
+/** Every console line from now on, with all an error or object holds. */
+function readLogs(): string[] {
+  const said: string[] = [];
+  for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+    vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+      for (const arg of args) {
+        if (arg instanceof Error) said.push(arg.name, arg.message);
+        else said.push(typeof arg === "string" ? arg : JSON.stringify(arg));
+      }
+    });
+  }
+  return said;
 }
 
 afterEach(() => {
@@ -404,7 +474,7 @@ describe("Permissions", () => {
   it("Given a press held for one person, when the session ends or another person signs in, then it is never sent", async () => {
     const { createPressHold } = await load();
     const ann = { accessToken: TOKEN, userId: ANN };
-    const dan = { accessToken: "d1", userId: "0193b6a0-7c00-7000-8000-0000000000a3" };
+    const dan = { accessToken: "d1", userId: DAN };
     for (const next of [null, dan]) {
       let change: (session: AuthSession | null) => void = () => undefined;
       const session = createSessionStore({
@@ -467,12 +537,7 @@ describe("Permissions", () => {
   });
 
   it("Given a press, when it is handled or fails, then no id, push text or token is logged", async () => {
-    const said: string[] = [];
-    for (const level of ["log", "info", "warn", "error", "debug"] as const) {
-      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
-        said.push(...args.map((arg) => (arg instanceof Error ? arg.message : String(arg))));
-      });
-    }
+    const said = readLogs();
     const secrets = [JOB, BUSINESS, ANN, TOKEN, "Maria", "412 7th Ave"];
     const answers: Answer[] = [
       { status: 200, body: won },
@@ -486,6 +551,242 @@ describe("Permissions", () => {
       expect(offer.requests).toHaveLength(1);
     }
 
+    for (const secret of secrets) expect(said.join("\n")).not.toContain(secret);
+  });
+});
+
+describe("A 403 may be an old token (B395)", () => {
+  const oldToken = refused(403, "no_business");
+
+  it.each([
+    ["push", "accept", "no_business"],
+    ["push", "decline", "permission_denied"],
+    ["button", "accept", "permission_denied"],
+    ["button", "decline", "no_business"],
+  ] as const)(
+    "Given a tech whose token is older than their access, when they answer (%s, %s) and get a 403 `%s`, then the session is refreshed once, the same answer is sent once more with the new token, and only the second result shows (Accept opens the job, Can't goes back)",
+    async (way, press, code) => {
+      const { offer, send } = await answerFrom(way, press, {
+        answer: refused(403, code),
+        secondAnswer: press === "accept" ? { status: 200, body: won } : { status: 204 },
+      });
+
+      const outcome = await send();
+
+      expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+      expect(offer.requests).toEqual([
+        { url: url[press], body, token: `Bearer ${TOKEN}` },
+        { url: url[press], body, token: `Bearer ${NEW_TOKEN}` },
+      ]);
+      if (press === "accept") {
+        expect(outcome).toEqual({ kind: "accepted" });
+        expect(offer.router.replace.mock.calls).toEqual([[jobRoute(BUSINESS, JOB)]]);
+        expect(offer.router.back).not.toHaveBeenCalled();
+      } else {
+        expect(outcome).toEqual({ kind: "done" });
+        expect(offer.reread).toHaveBeenCalledTimes(1);
+        expect(offer.router.back).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+
+  it('Given the second try gets 409 `job_taken`, when the tech pressed Accept, then "Job taken" shows', async () => {
+    const { offer, send } = await answerFrom("push", "accept", {
+      answer: oldToken,
+      secondAnswer: refused(409, "job_taken"),
+    });
+
+    const outcome = await send();
+
+    expect(outcome).toEqual({ kind: "taken" });
+    expect(t("techJob.taken")).toBe("Job taken");
+    expect(offer.router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["accept", { kind: "gone" }],
+    ["decline", { kind: "done" }],
+  ] as const)(
+    'Given the second try gets a 403 too, when it lands (%s), then Accept shows "This offer is no longer open", Can\'t ends with no error, and nothing more is refreshed or sent',
+    async (press, shown) => {
+      const { offer, send } = await answerFrom("push", press, { answer: oldToken });
+
+      const outcome = await send();
+
+      expect(outcome).toEqual(shown);
+      expect(t("techJob.gone")).toBe("This offer is no longer open");
+      expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+      expect(offer.requests).toHaveLength(2);
+    },
+  );
+
+  // Holds before B395 too: it keeps the retry to a 403 only.
+  it.each<[string, Answer]>([
+    ["ok", { status: 200, body: won }],
+    ["401", refused(401, "unauthorized")],
+    ["404", refused(404, "not_found")],
+    ["409", refused(409, "job_taken")],
+    ["500", refused(500, "internal_error")],
+    ["no network", noNetwork],
+  ])(
+    "Given any answer but a 403 (%s), when it lands, then nothing is refreshed and nothing is sent again",
+    async (_, answer) => {
+      for (const press of ["accept", "decline"] as const) {
+        const { offer, send } = await answerFrom("push", press, { answer });
+
+        await send();
+
+        expect(offer.refreshSession).not.toHaveBeenCalled();
+        expect(offer.requests).toHaveLength(1);
+      }
+    },
+  );
+});
+
+describe("The refresh goes wrong (B395)", () => {
+  const oldToken = refused(403, "no_business");
+  const throws = () => {
+    throw new Error("refresh failed");
+  };
+  /** As supabase-js: a failed refresh says nothing and keeps the old token. */
+  const saysNothing = () => undefined;
+
+  it.each([
+    ["throws", throws],
+    ["says nothing", saysNothing],
+  ])(
+    "Given the refresh fails (%s) and the person is still signed in, when it ends, then the answer is still sent once more, and what that call says shows (no network: the no-connection words)",
+    async (_, onRefresh) => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const works = await answerFrom("push", "accept", {
+        answer: oldToken,
+        secondAnswer: { status: 200, body: won },
+        onRefresh,
+      });
+      const accept = await answerFrom("push", "accept", {
+        answer: oldToken,
+        secondAnswer: noNetwork,
+        onRefresh,
+      });
+      const decline = await answerFrom("push", "decline", {
+        answer: oldToken,
+        secondAnswer: noNetwork,
+        onRefresh,
+      });
+
+      const worked = await works.send();
+      const acceptOffline = await accept.send();
+      const declineOffline = await decline.send();
+
+      expect(worked).toEqual({ kind: "accepted" });
+      expect(offlineText(acceptOffline)).toBe("techJob.acceptOffline");
+      expect(offlineText(declineOffline)).toBe("techJob.offline");
+      for (const { offer } of [works, accept, decline]) {
+        expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+        expect(offer.requests).toHaveLength(2);
+      }
+    },
+  );
+
+  // The push's 30 s start at the press, not when the screen takes it; a button's at the tap.
+  it.each([
+    ["push", "accept", "techJob.acceptOffline"],
+    ["push", "decline", "techJob.offline"],
+    ["button", "accept", "techJob.acceptOffline"],
+    ["button", "decline", "techJob.offline"],
+  ] as const)(
+    "Given the refresh ends more than 30 s after the press or tap (%s, %s), when it ends, then nothing more is sent and the no-connection words show with both buttons",
+    async (way, press, words) => {
+      const { pressDecides } = await load();
+      const beforeSend = way === "push" ? 20_000 : 60_000;
+      const left = way === "push" ? 10_000 : 30_000;
+      const refreshTakes = (ms: number) => ({
+        answer: oldToken,
+        secondAnswer: press === "accept" ? { status: 200, body: won } : { status: 204 },
+        onRefresh: (phone: Phone) => {
+          newToken(phone);
+          phone.wait(ms);
+        },
+      });
+      const late = await answerFrom(way, press, refreshTakes(left + 1));
+      const inTime = await answerFrom(way, press, refreshTakes(left));
+      late.offer.wait(beforeSend);
+      inTime.offer.wait(beforeSend);
+
+      const outcome = await late.send();
+      await inTime.send();
+
+      expect(offlineText(outcome)).toBe(words);
+      // False: the offer shows again, with Pass and Accept job.
+      expect(pressDecides(true, outcome)).toBe(false);
+      expect(late.offer.requests).toHaveLength(1);
+      expect(late.offer.router.back).not.toHaveBeenCalled();
+      expect(late.offer.router.replace).not.toHaveBeenCalled();
+      expect(inTime.offer.requests).toHaveLength(2);
+    },
+  );
+});
+
+describe("Permissions of the second try (B395)", () => {
+  const dan = { accessToken: "dan-access-token", userId: DAN };
+
+  it.each([
+    ["the session ends", "the first try", null],
+    ["another person signs in", "the first try", dan],
+    ["the session ends", "the refresh", null],
+    ["another person signs in", "the refresh", dan],
+  ])(
+    "Given %s during %s, when the refresh ends, then nothing more is sent",
+    async (_, when, next) => {
+      const change = ({ signIn }: Phone) => signIn(next);
+      for (const press of ["accept", "decline"] as const) {
+        const { offer, send } = await answerFrom("push", press, {
+          answer: refused(403, "no_business"),
+          secondAnswer: press === "accept" ? { status: 200, body: won } : { status: 204 },
+          ...(when === "the refresh"
+            ? { onRefresh: change }
+            : { onFirstTry: change, onRefresh: () => undefined }),
+        });
+
+        await send();
+
+        expect(offer.refreshSession).toHaveBeenCalledTimes(1);
+        expect(offer.requests).toHaveLength(1);
+      }
+    },
+  );
+
+  it("Given an answer that is refreshed and sent again, when it works or fails, then no id or token is logged, and a refresh error is logged by its name only", async () => {
+    const said = readLogs();
+    const secrets = [JOB, BUSINESS, ANN, TOKEN, NEW_TOKEN, "Maria", "412 7th Ave"];
+    const text = secrets.join(" ");
+    const refreshError = Object.assign(new Error(text), { name: "AuthRetryableFetchError" });
+    const secondAnswers: Answer[] = [
+      { status: 200, body: won },
+      refused(403, "no_business", text),
+      refused(500, "internal_error", text),
+      new TypeError(`failed ${text}`),
+    ];
+
+    for (const secondAnswer of secondAnswers) {
+      for (const onRefresh of [
+        newToken,
+        () => {
+          throw refreshError;
+        },
+      ]) {
+        const { offer, send } = await answerFrom("push", "accept", {
+          answer: refused(403, "no_business", text),
+          secondAnswer,
+          onRefresh,
+        });
+        await send();
+        expect(offer.requests).toHaveLength(2);
+      }
+    }
+
+    // One line per failed refresh.
+    expect(said.filter((part) => part === refreshError.name)).toHaveLength(secondAnswers.length);
     for (const secret of secrets) expect(said.join("\n")).not.toContain(secret);
   });
 });

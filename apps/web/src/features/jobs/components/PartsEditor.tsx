@@ -1,0 +1,164 @@
+// The parts of Close the job (B321): one row that says how many and what they cost, and the lines
+// that open under it. Same rules as the phone (@jovi/shared `close-job`).
+import { MAX_PART_NAME, partsTotals } from "@jovi/shared";
+import {
+  Button,
+  DrawerFields,
+  DrawerRow,
+  FormNote,
+  Input,
+  Segmented,
+  TextLink,
+} from "@jovi/ui/web";
+import { t } from "../../../i18n";
+import { type CloseDraft, partEach, partPriceCents, partsRow, type TypedPart } from "../close";
+import type { CloseJobView } from "../hooks/use-close-job";
+
+type Props = { close: CloseJobView; draft: CloseDraft };
+
+export function PartsEditor({ close, draft }: Props) {
+  const { parts, partsOpen, part } = draft;
+  const row = partsRow(parts, close.techName);
+  const toggle = partsOpen ? "done" : partsTotals(parts).lines === 0 ? "add" : "edit";
+  const off = close.sending;
+  return (
+    <>
+      <DrawerRow
+        icon="briefcase"
+        title={row.title}
+        line={row.line}
+        end={
+          <TextLink onClick={close.onPartsOpen} aria-expanded={partsOpen} disabled={off}>
+            {t(`jobs.close.${toggle}`)}
+          </TextLink>
+        }
+      />
+      {partsOpen ? (
+        <div
+          style={{
+            display: "grid",
+            gap: "var(--space-sm)",
+            paddingBlockEnd: "var(--space-md)",
+          }}
+        >
+          <PartLines close={close} draft={draft} />
+          {part ? (
+            <AddPart close={close} part={part} />
+          ) : (
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="plus"
+                onClick={() => close.onPart({})}
+                disabled={off}
+              >
+                {t("jobs.close.addPart")}
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function PartLines({ close, draft }: Props) {
+  const off = close.sending;
+  return draft.parts.map((part, index) => {
+    const { name, count, paidBy } = part;
+    const payer = paidBy === "tech" ? close.techName : close.businessName;
+    return (
+      <DrawerRow
+        // biome-ignore lint/suspicious/noArrayIndexKey: a line has no id and moves only by a remove
+        key={index}
+        title={name}
+        line={partEach(part, payer)}
+        end={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="minus"
+              aria-label={t("jobs.close.less", { name })}
+              onClick={() => close.onCount(index, -1)}
+              disabled={off || count === 1}
+            />
+            <span style={{ fontVariantNumeric: "tabular-nums" }}>{count}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="plus"
+              aria-label={t("jobs.close.more", { name })}
+              onClick={() => close.onCount(index, 1)}
+              disabled={off}
+            />
+            <TextLink
+              aria-label={t("jobs.close.removePart", { name })}
+              onClick={() => close.onRemovePart(index)}
+              disabled={off}
+            >
+              {t("jobs.close.remove")}
+            </TextLink>
+          </>
+        }
+      />
+    );
+  });
+}
+
+/** What is wrong with a part after Add was pressed. */
+function partProblems(part: TypedPart) {
+  if (!part.tried) return {};
+  const name = part.name.trim() === "" ? t("jobs.close.partNameNeeded") : undefined;
+  const price = partPriceCents(part) === null ? t("jobs.close.partPriceInvalid") : undefined;
+  return { name, price, refused: name || price ? undefined : t("jobs.close.partRefused") };
+}
+
+function AddPart({ close, part }: { close: CloseJobView; part: TypedPart }) {
+  const off = close.sending;
+  const problems = partProblems(part);
+  return (
+    <DrawerFields>
+      <Input
+        label={t("jobs.close.partName")}
+        maxLength={MAX_PART_NAME}
+        autoComplete="off"
+        value={part.name}
+        onChange={(event) => close.onPart({ name: event.target.value })}
+        error={problems.name}
+        disabled={off}
+      />
+      <Input
+        label={t("jobs.close.partPrice")}
+        start="$"
+        inputMode="decimal"
+        autoComplete="off"
+        value={part.price}
+        onChange={(event) => close.onPart({ price: event.target.value })}
+        error={problems.price}
+        disabled={off}
+      />
+      <Segmented
+        field
+        label={t("jobs.close.partPaidBy")}
+        options={[
+          { value: "tech", label: t("jobs.close.paidIt", { name: close.techName }) },
+          { value: "business", label: t("jobs.close.paidIt", { name: close.businessName }) },
+        ]}
+        value={part.paidBy}
+        onValueChange={(paidBy) => close.onPart({ paidBy })}
+        disabled={off}
+      />
+      {problems.refused ? <FormNote tone="error">{problems.refused}</FormNote> : null}
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-sm)" }}>
+        <Button variant="tertiary" size="sm" onClick={() => close.onPart(null)} disabled={off}>
+          {t("jobs.close.clearPart")}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={close.onAddPart} disabled={off}>
+          {t("jobs.close.savePart")}
+        </Button>
+      </div>
+    </DrawerFields>
+  );
+}

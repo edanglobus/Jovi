@@ -42,6 +42,7 @@ const NAMES = [
   "phone",
   "map",
   "arrow-up-right",
+  "camera",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */
