@@ -71,9 +71,7 @@ export {
   nextSettleUpOn,
   nowLine,
   placeBlock,
-  type StatusLook,
   shiftDay,
-  statusLook,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,
@@ -842,6 +840,16 @@ export {
   type SplitInput,
   splitJob,
 } from "./split";
+// One word and dot per job status (B481), and when a job is late (B482).
+export {
+  type LateNote,
+  lateNote,
+  type StatusDot,
+  type StatusWord,
+  statusDot,
+  statusTexts,
+  statusWord,
+} from "./status-words";
 export {
   colors,
   radius,

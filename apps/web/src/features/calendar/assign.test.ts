@@ -329,20 +329,20 @@ const header = (parts: Partial<FreeTechsJob> = {}): FreeTechsJob => ({
 });
 
 describe("calendar assign drawer header", () => {
-  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Offered · offered to 2"', () => {
+  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Needs a tech · offered to 2"', () => {
     const job = header();
 
     const line = headerLine({ status: "offered", job, holder: null });
 
-    expect(line).toBe("#11852 · Offered · offered to 2");
+    expect(line).toBe("#11852 · Needs a tech · offered to 2");
   });
 
-  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"', () => {
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · Needs a tech"', () => {
     const job = header({ number: 11853, offeredTo: 0 });
 
     const line = headerLine({ status: "new", job, holder: null });
 
-    expect(line).toBe("#11853 · New");
+    expect(line).toBe("#11853 · Needs a tech");
   });
 
   it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', () => {
@@ -357,7 +357,7 @@ describe("calendar assign drawer header", () => {
     const offered = headerLine({ status: "offered", job: null, holder: null });
     const accepted = headerLine({ status: "accepted", job: null, holder: "Dani" });
 
-    expect([offered, accepted]).toEqual(["Offered", "Accepted"]);
+    expect([offered, accepted]).toEqual(["Needs a tech", "Accepted"]);
   });
 });
 

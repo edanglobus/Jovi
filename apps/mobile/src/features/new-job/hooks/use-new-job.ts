@@ -320,7 +320,7 @@ export function useNewJob({
   const assignAnyway = useCallback(() => send.mutate(() => flow.assignAnyway()), [flow, send]);
   /** Try again after an offline assign or offers: only that call, never a second job. */
   const retryAssign = useCallback(() => send.mutate(() => flow.tryAgain()), [flow, send]);
-  /** "Pick another tech": New job closes, the job stays Unassigned (needs-edan #198). */
+  /** "Pick another tech": New job closes, the job still needs a tech (needs-edan #198). */
   const pickAnotherTech = useCallback(() => void land(flow.closePick()), [flow, land]);
 
   // Pick techs: the created job's free techs (B145), loaded once the step shows.

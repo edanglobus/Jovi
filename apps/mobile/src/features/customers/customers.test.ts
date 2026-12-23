@@ -106,10 +106,26 @@ describe("cardJobRow", () => {
       title: "Car lockout",
       subtitle: "#1001 · Dec 14, 2026 · Mike",
       status: "Done",
+      dot: { tone: "success" },
     });
     expect(open.subtitle).toBe("#1001 · Dec 14, 2026");
-    expect(open.status).toBe("Open");
+    expect(open.status).toBe("Needs a tech");
     expect(canceled.status).toBe("Canceled");
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). `dot` is the Badge's look.
+  it("Given a customer's open job, when the customer card shows it, then it has the job's own word and dot, never Open", () => {
+    const statuses = ["new", "offered", "accepted", "on_the_way", "arrived"] as const;
+
+    const rows = statuses.map((status) => cardJobRow(job({ status }), "America/Chicago"));
+
+    expect(rows.map(({ status, dot }) => [status, dot])).toEqual([
+      ["Needs a tech", { tone: "warning" }],
+      ["Needs a tech", { tone: "warning" }],
+      ["Accepted", { tone: "neutral" }],
+      ["On the way", { tone: "info", hollow: true }],
+      ["Arrived", { tone: "info" }],
+    ]);
   });
 });
 

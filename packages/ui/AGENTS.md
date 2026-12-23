@@ -29,7 +29,7 @@ layout only, no `className` (`src/native-props.ts`).
 | Name          | Props                                                                                                                                                |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                   |
-| `Badge`       | `tone`, `children` (a string)                                                                                                                        |
+| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                        |
 | `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                 |
 | `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                              |
 | `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                     |

@@ -1,7 +1,7 @@
 // The owner's board on Today (F7). The API picks the lists by the business day; this only splits
 // them for the design, counts minutes and decides when to ask again.
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
-import type { Board, BoardJob, BusinessActions } from "@jovi/shared";
+import { type Board, type BoardJob, type BusinessActions, statusWord } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 
 /** Which list a board job is drawn in. */
@@ -16,7 +16,7 @@ export const boardBusinesses = (businesses: BusinessActions): string[] =>
 
 const notTaken = new Set<BoardJob["status"]>(["new", "offered"]);
 
-/** Design order: needs you (no tech yet), in progress, later today, closed today. */
+/** Design order: needs you (needs a tech), with a tech, later today, closed today. */
 export function boardSections(board: Board) {
   return {
     needsYou: board.openNow.filter((job) => notTaken.has(job.status)),
@@ -72,7 +72,7 @@ export function boardState(query: {
   return query.errorCode === "service_unavailable" ? "offline" : "failed";
 }
 
-// Who is unavailable (B149): a mark on In progress rows, asked with the board.
+// Who is unavailable (B149): a mark on With a tech rows, asked with the board.
 // Spec: agent-os/specs/2026-12-15-0800-unavailable-mark
 
 /** No list (failed, offline, not yet read) = no marks; the board never shows its error. */
@@ -95,11 +95,11 @@ export const unavailableRefreshEvery = (view: {
 export const assignLabel = ({ number, jobType }: BoardJob): string =>
   t("whoTakesIt.assignJob", { job: t("whoTakesIt.jobTitle", { number, type: jobType.name }) });
 
-/** "Dani · on the way", plus " · Unavailable" when the tech turned new offers off. */
+/** "Dani · On the way", plus " · Unavailable" when the tech turned new offers off. */
 export function inProgressDetail(job: BoardJob, unavailableIds: readonly string[]): string {
   const words = {
     tech: job.techId ? personName(job.techName) : t("board.someone"),
-    status: t(`board.status.${job.status}`),
+    status: t(`status.${statusWord(job.status)}`),
   };
   const unavailable = job.techId != null && unavailableIds.includes(job.techId);
   return t(unavailable ? "board.techUnavailable" : "board.techStatus", words);

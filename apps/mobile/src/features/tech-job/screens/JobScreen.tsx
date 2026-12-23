@@ -182,7 +182,7 @@ function JobActions({
 
 function StatusLine({ status }: { status: string }) {
   if (!activeStatus(status)) return null;
-  return <Text style={styles.status}>{t(`techJob.status.${status}`)}</Text>;
+  return <Text style={styles.status}>{t(`status.${status}`)}</Text>;
 }
 
 /** Job status Offline: a move of this job waits on the phone. */

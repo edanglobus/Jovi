@@ -13,6 +13,7 @@ import {
   formatMoney,
   type JobStatus,
   shiftDay,
+  statusWord,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type BusyText, busyText, rangeText, timeText } from "../ui";
@@ -136,7 +137,7 @@ export const busyDialog = busyText;
 const DOT = " · ";
 
 /**
- * The line above the drawer's title: "#11852 · Offered · offered to 2", "#11838 · Accepted · Dani".
+ * The line above the drawer's title: "#11852 · Needs a tech · offered to 2", "#11838 · Accepted · Dani".
  * job is null while the free techs answer loads or after it fails: the status alone, as before.
  */
 export function headerLine(input: {
@@ -144,7 +145,7 @@ export function headerLine(input: {
   job: FreeTechsJob | null;
   holder: string | null;
 }): string {
-  const status = t(`status.${input.status}`);
+  const status = t(`status.${statusWord(input.status)}`);
   const { job, holder } = input;
   if (!job) return status;
   const parts = [t("jobs.number", { number: job.number }), status];

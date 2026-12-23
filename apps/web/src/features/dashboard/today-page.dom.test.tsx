@@ -525,7 +525,7 @@ describe("today needs you", () => {
     const shown = rows(NEEDS).slice(0, 5);
     const expected = [
       ["James Carter · Rekey", "Mike is 41 min late", "Call Mike"],
-      ["Kevin Brooks · Car key", "3:00 PM · no tech yet", "Assign"],
+      ["Kevin Brooks · Car key", "3:00 PM · Needs a tech", "Assign"],
       ["2 jobs not closed", "From yesterday · Mike", "Review"],
       ["Dani has a question", "Sarah Miller · Lockout", "Review"],
       ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "Settle up"],
@@ -598,7 +598,7 @@ describe("today needs you", () => {
     const ofToday = words(row(NEEDS, "Today Person"));
     const later = words(row(NEEDS, "Later Person"));
     const waiting = words(row(NEEDS, "Now Person"));
-    expect(ofToday).toContain("3:00 PM · no tech yet");
+    expect(ofToday).toContain("3:00 PM · Needs a tech");
     expect(ofToday).not.toContain("Dec 22");
     expect(later).toContain("Sat, Dec 26");
     expect(later).toContain("3:00 PM");
@@ -621,6 +621,57 @@ describe("today needs you", () => {
     expect(words(row(NEEDS, "Urgent Person"))).not.toMatch(/offered/i);
     expect(words(row(NEEDS, "Offered Person"))).toMatch(/offered to 2 techs/i);
     expect(words(row(NEEDS, "Offered Person"))).not.toMatch(/urgent/i);
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481, B482).
+  it('Given a job with no tech in Needs you, when it shows, then its line says Needs a tech, with "offered to 2 techs" beside it when 2 were asked', async () => {
+    const asked = kevin({ customerName: "Offered Person", status: "offered", offeredTo: 2 });
+    world.board = () => ok(needing([noTechItem(), noTechItem(asked)]));
+
+    await open();
+
+    expect(words(row(NEEDS, "Kevin Brooks"))).toContain("3:00 PM · Needs a tech");
+    expect(words(row(NEEDS, "Kevin Brooks"))).not.toMatch(/offered/i);
+    expect(words(row(NEEDS, "Offered Person"))).toContain(
+      "3:00 PM · Needs a tech · offered to 2 techs",
+    );
+  });
+
+  /** Mike left 4 h 46 min ago; the API calls it late after 60 minutes on the way. */
+  const onTheWay = (scheduledAt: string | null): TodayItem => {
+    const item = lateItem("+15551112222");
+    if (item.reason !== "late") throw new Error("Not a late item");
+    const job = { ...item.job, status: "on_the_way" as const, scheduledAt, since: ago(600) };
+    return { ...item, job, lateSince: ago(286) };
+  };
+
+  it('Given a job on the way for 4 h 46 min whose start is later, when it shows in Needs you, then the line says "Mike · On the way for 4 h 46 min"', async () => {
+    world.board = () => ok(needing([onTheWay("2026-12-22T21:00:00Z")]));
+
+    await open();
+
+    expect(words(row(NEEDS, "James Carter"))).toContain("Mike · On the way for 4 h 46 min");
+    expect(words(row(NEEDS, "James Carter"))).not.toContain("late");
+  });
+
+  it("Given a job on the way for over 60 minutes before its start, when Today shows, then it stays in Needs you with its Call button", async () => {
+    world.board = () => ok(needing([onTheWay("2026-12-22T21:00:00Z")]));
+
+    await open();
+
+    expect(hrefOf(control(row(NEEDS, "James Carter"), "Call Mike"))).toBe("tel:+15551112222");
+  });
+
+  it("Given a job on the way past its start, or with no set time, then the line says how late, as before", async () => {
+    world.board = () => ok(needing([onTheWay(ago(30))]));
+    await open();
+    const past = words(row(NEEDS, "James Carter"));
+    world.board = () => ok(needing([onTheWay(null)]));
+
+    await openAgain();
+
+    expect(past).toContain("Mike is 30 min late");
+    expect(words(row(NEEDS, "James Carter"))).toContain("Mike is 4 h 46 min late");
   });
 
   it("Given a no tech job, when Assign is pressed, then the Assign drawer opens on Today with the techs free at its time", async () => {
@@ -983,7 +1034,7 @@ describe("today's schedule", () => {
     });
     const expected = [
       ["9:00 AM", "James Carter", "Rekey · Mike", "Done", "$240.00"],
-      ["10:30 AM", "Sarah Miller", "Lockout · Dani", "In progress", "$185.00"],
+      ["10:30 AM", "Sarah Miller", "Lockout · Dani", "Arrived", "$185.00"],
       ["3:00 PM", "Kevin Brooks", "Car key", "Needs a tech", "$150.00"],
     ];
     expect(rows(SCHEDULE)).toHaveLength(3);
@@ -992,7 +1043,8 @@ describe("today's schedule", () => {
     }
   });
 
-  it("Given each status, then the word is Needs a tech, Scheduled, In progress or Done", async () => {
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given accepted, on the way and arrived jobs, when Today's schedule shows, then they say Accepted, On the way and Arrived; the rest Needs a tech or Done", async () => {
     const statuses = ["new", "offered", "accepted", "on_the_way", "arrived", "done"] as const;
     hold(
       statuses.map((status, at) =>
@@ -1008,14 +1060,14 @@ describe("today's schedule", () => {
 
     const wordOf = (one: Element) =>
       texts(one).filter((text) =>
-        ["Needs a tech", "Scheduled", "In progress", "Done"].includes(text),
+        ["Needs a tech", "Accepted", "On the way", "Arrived", "Done"].includes(text),
       );
     expect(rows(SCHEDULE).map(wordOf)).toEqual([
       ["Needs a tech"],
       ["Needs a tech"],
-      ["Scheduled"],
-      ["In progress"],
-      ["In progress"],
+      ["Accepted"],
+      ["On the way"],
+      ["Arrived"],
       ["Done"],
     ]);
   });

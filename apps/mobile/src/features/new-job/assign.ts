@@ -18,7 +18,7 @@ import { withTech, withWho } from "./who";
 // Moved to job-time (B273, Edit job uses them too); kept here for New job's callers.
 export { lengthText, overlapDialog };
 
-/** New job's route params from a slot; no tech without `job.assign` or for Unassigned. */
+/** New job's route params from a slot; no tech without `job.assign` or for Needs a tech. */
 export interface SlotParams {
   businessId: string;
   scheduledAt: string;
@@ -123,7 +123,7 @@ export type AssignOutcome =
   /** The job is created; the assign did not reach the API. Try again sends only the assign. */
   | { kind: "assign_offline" }
   | { kind: "assign_failed"; error: { code: string; message: string } }
-  /** "Pick another tech": New job closes, the job stays Unassigned. */
+  /** "Pick another tech": New job closes, the job still needs a tech. */
   | { kind: "closed" };
 
 type Input = { params?: { jobId: string }; body: Record<string, unknown> };

@@ -117,6 +117,7 @@ export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
 // Job drawer tech share (B260): the stepper moved down from team.
 export { PercentStepper } from "./PercentStepper";
+export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
@@ -125,7 +126,6 @@ export { phoneText } from "./phone";
 export { ReceiptPreview } from "./ReceiptPreview";
 export { SearchBox } from "./SearchBox";
 export { ShareChoices } from "./ShareChoices";
-export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";

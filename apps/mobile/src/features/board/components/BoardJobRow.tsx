@@ -42,9 +42,9 @@ export function BoardJobRow({
   kind: RowKind;
   now: Date;
   timeZone: string;
-  /** Techs who turned new offers off (B149); marked on In progress rows. */
+  /** Techs who turned new offers off (B149); marked on With a tech rows. */
   unavailableIds: readonly string[];
-  /** In progress and Later today rows open Job actions (B220). */
+  /** With a tech and Later today rows open Job actions (B220). */
   onPress?: (() => void) | undefined;
   /** Opens "Who should take it?" from a Needs you card (B377); none: no Assign button. */
   onAssign?: (() => void) | undefined;

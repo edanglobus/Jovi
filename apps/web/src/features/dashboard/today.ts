@@ -12,18 +12,22 @@ import {
   formatDay,
   formatMoney,
   formatTime,
-  type JobStatus,
+  lateNote,
+  type StatusDot,
   shiftDay,
+  statusDot,
+  statusWord,
   type TodayItem,
   type TodayTech,
   weekdayName,
 } from "@jovi/shared";
-import type { BadgeTone, StatStripItem } from "@jovi/ui/web";
-import { personName, type TextKey, t } from "../../i18n";
+import type { StatStripItem } from "@jovi/ui/web";
+import { personName, t } from "../../i18n";
 import { firstNameOf } from "../ui";
 import { elapsedText } from "./dashboard";
 
 const DOT = " · ";
+const MINUTE_MS = 60_000;
 const NOON = 12 * 60;
 const EVENING = 17 * 60;
 
@@ -115,14 +119,29 @@ export interface NeedText {
   urgent: boolean;
 }
 
+type LateItem = Extract<TodayItem, { reason: "late" }>;
+
 function noTechLine(job: BoardJob, board: Board, now: Date): string {
   return joined([
     whenText(job, board, now),
-    job.offeredTo > 0
-      ? t("dashboard.needsYou.offeredTo", { count: job.offeredTo })
-      : t("dashboard.needsYou.noTech"),
+    t(`status.${statusWord(job.status)}`),
+    job.offeredTo > 0 ? t("dashboard.needsYou.offeredTo", { count: job.offeredTo }) : null,
     job.urgent ? t("dashboard.needsYou.urgent") : null,
   ]);
+}
+
+/** "Mike is 40 min late"; on the way before the start he is not late (B482). */
+function lateLine({ job, lateSince }: LateItem, now: Date): string {
+  const name = personName(job.techName);
+  // With no set time there is no start to wait for.
+  const start = job.scheduledAt ?? lateSince;
+  const note = lateNote({ status: job.status, start, lateSince }, now);
+  const since = note?.since ?? lateSince;
+  // From 1 min, as the Jobs table: the minute the start passes already says "1 min late".
+  const time = elapsedText(since, new Date(Math.max(now.getTime(), Date.parse(since) + MINUTE_MS)));
+  return note?.kind === "on_the_way"
+    ? joined([name, t("status.on_the_way_for", { time })])
+    : t("dashboard.needsYou.late", { name, time });
 }
 
 /** Its time, with its day when that is not today; with no set time, how long it waits. */
@@ -165,10 +184,7 @@ export function needText(item: TodayItem, board: Board, now: Date): NeedText {
     case "late":
       return {
         title: jobTitle(item.job),
-        line: t("dashboard.needsYou.late", {
-          name: personName(item.job.techName),
-          time: elapsedText(item.lateSince, now),
-        }),
+        line: lateLine(item, now),
         urgent: true,
       };
     case "no_tech":
@@ -222,21 +238,10 @@ export interface ScheduleRow {
   title: string;
   line: string;
   status: string;
-  tone: BadgeTone;
+  dot: StatusDot;
   /** Null when no price is set. */
   price: string | null;
 }
-
-const STATUS_LOOK: Record<JobStatus, { word: TextKey; tone: BadgeTone }> = {
-  new: { word: "dashboard.schedule.needsTech", tone: "warning" },
-  offered: { word: "dashboard.schedule.needsTech", tone: "warning" },
-  accepted: { word: "dashboard.schedule.scheduled", tone: "neutral" },
-  on_the_way: { word: "dashboard.schedule.inProgress", tone: "info" },
-  arrived: { word: "dashboard.schedule.inProgress", tone: "info" },
-  done: { word: "status.done", tone: "success" },
-  // The calendar leaves canceled jobs out; here so every status has a look.
-  canceled: { word: "status.canceled", tone: "neutral" },
-};
 
 /** The calendar's jobs of the day, with the customer and paid amount from the board. */
 export function scheduleRows(calendar: Calendar, board: Board): ScheduleRow[] {
@@ -251,7 +256,6 @@ function scheduleRow(
   held: BoardJob | undefined,
   calendar: Calendar,
 ): ScheduleRow {
-  const look = STATUS_LOOK[job.status];
   const type = job.jobType.name;
   const customer = held?.customerName ?? null;
   const named = calendar.techs.find((tech) => tech.id === job.techId)?.name;
@@ -263,8 +267,8 @@ function scheduleRow(
     // The two reads can be a moment apart: a job not on the board yet shows its type alone.
     title: customer ?? (held ? typeAndNumber(held) : type),
     line: joined([customer ? type : null, tech]),
-    status: t(look.word),
-    tone: look.tone,
+    status: t(`status.${statusWord(job.status)}`),
+    dot: statusDot(job.status),
     price: cents === null ? null : money(cents),
   };
 }
