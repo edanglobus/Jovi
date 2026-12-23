@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { PICTURES } from "./brand-mascot.mjs";
+import { MASCOT_START } from "../apps/mobile/src/features/brand/mascot-start.ts";
+import { PICTURES, SENT } from "./brand-mascot.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -62,4 +63,23 @@ test("Given all code, then his name is written only in MASCOT_NAME, and only fea
   for (const { path, text } of code) {
     if (/mascot-[a-z-]+\.(webp|png)/.test(text)) assert.match(path, /\/features\/brand\//);
   }
+});
+
+test("Given the phone's own start screen, then the app's loading page after it has the same picture size and color, so nothing jumps", () => {
+  const { expo } = JSON.parse(readFileSync(`${root}apps/mobile/app.json`, "utf8"));
+  const [, screen] = expo.plugins.find((one) => one[0] === "expo-splash-screen");
+  const theme = readFileSync(`${root}packages/tokens/src/theme.css`, "utf8");
+  assert.deepEqual(screen, {
+    image: "./assets/splash-mascot.png",
+    imageWidth: MASCOT_START.ios,
+    android: { imageWidth: MASCOT_START.android },
+    backgroundColor: theme.match(/--color-bg-page: (#\w+);/)?.[1],
+  });
+});
+
+test("Given the pictures the API sends, then the web's public folder has them and no other", () => {
+  assert.deepEqual(
+    readdirSync(`${root}apps/web/public/mascot`).sort(),
+    SENT.map(({ file }) => file.split("/").pop()).sort(),
+  );
 });

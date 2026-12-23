@@ -1,3 +1,5 @@
-// Door of the brand feature: the product's logo, the same in the login pages, on Today and while
-// the app loads. Change it: design/brand/README.md.
+// Door of the brand feature: the product's logo and its mascot, the same on every screen. Change
+// them: design/brand/README.md.
 export { AppLogo } from "./AppLogo";
+export { Mascot } from "./Mascot";
+export { MascotPeek } from "./MascotPeek";

@@ -12,7 +12,8 @@ description: Use to commit and open a pull request - branch name, Conventional C
 3. Commit with Conventional Commits: `feat(jobs): close a job with parts cost`. Lefthook runs
    checks. Never `--no-verify`
 4. Push: `git push -u origin HEAD`
-5. Open the PR **into `pre-develop`**. Title = the Conventional Commit. Fill `.github/pull_request_template.md`:
+5. Open the PR **into `pre-develop`**. Title = the Conventional Commit, 72 characters at most
+   (`echo "$TITLE" | pnpm exec commitlint`; editing it later does not re-run CI). Fill `.github/pull_request_template.md`:
    - `Spec: agent-os/specs/<folder>` for `feat` and `fix` (CI checks it)
    - How you tested, screenshots for UI, and "Context updates" from the retro
 6. Watch CI. Fix failures with new commits, not force pushes

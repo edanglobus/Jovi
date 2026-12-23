@@ -3,18 +3,17 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
-import { AppLogo } from "../../brand";
+import { AppLogo, Mascot } from "../../brand";
 import { LegalLinks } from "../components/LegalLinks";
-import { appToday } from "../components/pictures";
 import { welcomeButtons } from "../welcome";
 
-/** Design: design/v4/login/phone-welcome.png (B450, B132, B44) */
+/** Design: design/v4/bax/phone-welcome.png (B541, B450, B132, B44) */
 export function WelcomeScreen() {
   const router = useRouter();
   return (
     <WelcomePage
       logo={<AppLogo />}
-      picture={appToday}
+      picture={<Mascot pose="wave" />}
       title={t("auth.welcome.title")}
       subtitle={t("auth.welcome.body")}
       insets={useSafeAreaInsets()}

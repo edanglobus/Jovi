@@ -182,38 +182,20 @@ describe("only Supabase's auth client on the phone", () => {
   });
 });
 
-/** Width and height of a lossless WebP. Fails for any other kind of file. */
-function losslessWebpSize(bytes) {
-  assert.equal(bytes.toString("latin1", 0, 4), "RIFF", "not a WebP");
-  assert.equal(bytes.toString("latin1", 8, 12), "WEBP", "not a WebP");
-  for (let at = 12; at + 8 <= bytes.length; ) {
-    const kind = bytes.toString("latin1", at, at + 4);
-    const length = bytes.readUInt32LE(at + 4);
-    assert.notEqual(kind, "VP8 ", "the WebP is lossy");
-    if (kind === "VP8L") {
-      // One signature byte, then 14 bits each of width - 1 and height - 1.
-      const bits = bytes.readUInt32LE(at + 9);
-      return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+// B541: the mascot took the place of the picture of the app.
+describe("the mascot's pictures", () => {
+  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 120 KB", () => {
+    const door = join(mobile, "src/features/brand/Mascot.tsx");
+    const paths = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)].map(
+      (m) => m[1],
+    );
+
+    assert.ok(paths.length > 0);
+    let bytes = 0;
+    for (const path of paths) {
+      assert.match(path, /\.webp$/);
+      bytes += readFileSync(join(dirname(door), path)).length;
     }
-    at += 8 + length + (length % 2);
-  }
-  return assert.fail("the WebP has no lossless picture");
-}
-
-describe("the welcome page's picture", () => {
-  it("Given the welcome page's picture, when it is read, then it is a lossless WebP of 876 x 1849 and no PNG copy is left in `apps/mobile/assets`", () => {
-    const door = join(mobile, "src/features/auth/components/pictures.ts");
-    const [, path] = readFileSync(door, "utf8").match(/appToday = require\("([^"]+)"\)/);
-
-    const size = losslessWebpSize(readFileSync(join(dirname(door), path)));
-
-    assert.deepEqual(size, [876, 1849]);
-    const assets = join(mobile, "assets");
-    const copies = readdirSync(assets, { recursive: true }).filter((name) => {
-      if (!name.endsWith(".png")) return false;
-      const png = readFileSync(join(assets, name));
-      return png.readUInt32BE(16) === 876 && png.readUInt32BE(20) === 1849;
-    });
-    assert.deepEqual(copies, []);
+    assert.ok(bytes < 120_000, `${bytes} bytes`);
   });
 });

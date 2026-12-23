@@ -8,7 +8,7 @@ Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New l
 - **Name**: Inter Semi Bold beside the icon, written "Servlex", drawn by `Logo` in `@jovi/ui`
 - **In the apps**: always `AppLogo` from `features/brand` (web and phone have their own), with
   `collapsed` for the icon alone. Never a letter in a square, never a second copy of the picture.
-  The phone's start screen is `splash-icon.png`; Expo Go shows its own icon, only a real build shows ours
+  The phone's start screen is the mascot (`splash-mascot.png`); Expo Go shows its own icon, only a real build shows ours
 
 ## Change the name or the icon
 
@@ -26,7 +26,7 @@ names him or a picture, so a change stays here:
 
 1. `MASCOT_NAME` in `packages/shared/src/constants/product.ts`
 2. Pictures: new files with the same names in `design/v4/bax/poses`, then `node scripts/brand-mascot.mjs`
-   draws the apps' files. `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
+   draws the files of the apps, the invite email and the phone notices. `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
 3. A pose that is new to an app: add it to `PICTURES` in the script, run it, then to `pictures` in that app's
    `features/brand/Mascot.tsx`. A whole new pose: `MASCOT_POSES` too
 4. His yellow: `bg/mascot` in `packages/tokens`

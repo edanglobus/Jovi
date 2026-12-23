@@ -168,10 +168,25 @@ describe("invite by email", () => {
       senderName: "Key Pro",
       subject: "Join Key Pro on Servlex",
     });
-    expect(message?.text).toContain("Hi Tia,");
+    expect(message?.text).toContain("Tia, the team is waiting.");
     expect(message?.text).toContain(LINK);
     expect(message?.html).toContain(`href="${LINK}"`);
     expect(message?.html).toContain("Join the team");
+  });
+
+  // B546
+  it("Given an email invite, then the mascot waves on top from our own address, with no alt; the text has everything without him", async () => {
+    const { create, sent } = setup({ outcome: "created", invite: emailInvite, ...keyPro });
+
+    await create(OLIVE, emailRow);
+
+    const pictures = sent[0]?.html?.match(/<img[^>]*>/g) ?? [];
+    expect(pictures).toHaveLength(1);
+    expect(pictures[0]).toContain('src="https://app.example.com/mascot/invite.jpg"');
+    expect(pictures[0]).toContain('alt=""');
+    for (const words of ["Tia, the team is waiting.", "Key Pro", LINK]) {
+      expect(sent[0]?.text).toContain(words);
+    }
   });
 
   it("Given a business and an invited name with HTML in them, when the email is made, then they show as text", async () => {
@@ -184,7 +199,7 @@ describe("invite by email", () => {
 
     await create(OLIVE, emailRow);
 
-    expect(sent[0]?.html).not.toMatch(/<img|<b>Key/);
+    expect(sent[0]?.html).not.toMatch(/<img\/src|<b>Key/);
     expect(sent[0]?.html).toContain("&lt;b&gt;Key &amp; Pro");
   });
 

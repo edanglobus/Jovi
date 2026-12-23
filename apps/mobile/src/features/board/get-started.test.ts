@@ -227,6 +227,13 @@ describe("get started card on the phone", () => {
     expect(read("./components/GetStartedCard.tsx")).toMatch(/return null;/);
   });
 
+  it("Given the card shows, then the mascot looks over it, so he goes with it (B541)", () => {
+    const source = read("./components/GetStartedCard.tsx");
+
+    expect(source.indexOf("<MascotPeek>")).toBeGreaterThan(source.indexOf("return null;"));
+    expect(source).toMatch(/<MascotPeek>\s*<Card>/);
+  });
+
   it("Given the phone, when each step is pressed, then `/job-types/<id>`, `/team/invite/<id>`, New job for this business, the Jobs tab or the Money tab opens", () => {
     const view = viewOf(checklist([]));
 

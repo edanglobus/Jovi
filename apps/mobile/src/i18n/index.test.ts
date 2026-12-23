@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283): personName and the old fallbacks.
-import { colors, commonErrorCodes, PRODUCT_NAME, statusTexts } from "@jovi/shared";
+import { commonErrorCodes, PRODUCT_NAME, statusTexts } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { errorMessage, personName, t } from "./index";
@@ -79,19 +79,6 @@ describe("product name", () => {
     expect(questions.length).toBeGreaterThan(0);
     for (const [, words] of questions) expect(words?.startsWith(`${PRODUCT_NAME} `)).toBe(true);
     expect(JSON.stringify(en)).not.toMatch(/jovi/i);
-  });
-
-  // Spec: agent-os/specs/2026-12-22-2350-logo-inside-the-apps.
-  it("Given the phone's start screen in app.json, then it shows the app icon on the color of the loading screen", () => {
-    const { expo } = JSON.parse(fs.readFileSync(new URL("../app.json", srcRoot), "utf8"));
-    const start = expo.plugins.find(
-      (one: unknown) => Array.isArray(one) && one[0] === "expo-splash-screen",
-    );
-    const layout = fs.readFileSync(new URL("app/_layout.tsx", srcRoot), "utf8");
-
-    expect(start?.[1].image).toBe("./assets/splash-icon.png");
-    expect(start?.[1].backgroundColor).toBe(colors.background);
-    expect(layout).toContain(`<AppLogo collapsed size={${start?.[1].imageWidth}} />`);
   });
 });
 
