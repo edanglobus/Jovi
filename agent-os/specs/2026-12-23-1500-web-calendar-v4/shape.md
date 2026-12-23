@@ -25,14 +25,14 @@ All sit under the `["jobs", ...]` key, so an action in the panel reads them agai
 
 ## What a Day block says
 
-| Job                     | Status line                                      | Button      |
-| ----------------------- | ------------------------------------------------ | ----------- |
-| No tech, starts today   | orange dot, "In 50 min"                          | Assign tech |
-| No tech, any other time | "Needs a tech"                                   | Assign tech |
-| Accepted                | "Accepted, 5:15 PM"                              | Move        |
-| On the way, Arrived     | the word                                         | Move        |
-| Late                    | the word, then "40 min late, was 1:30 PM" in red | Call Carlos |
-| Done, Canceled          | the word, gray block                             | none        |
+| Job                     | Status line                                      | Button               |
+| ----------------------- | ------------------------------------------------ | -------------------- |
+| No tech, starts today   | orange dot, "In 50 min"                          | Assign tech          |
+| No tech, any other time | "Needs a tech"                                   | Assign tech          |
+| Accepted                | "Accepted, 5:15 PM"                              | Move                 |
+| On the way, Arrived     | the word                                         | Move                 |
+| Late                    | the word, then "40 min late, was 1:30 PM" in red | Call Carlos and Move |
+| Done, Canceled          | the word, gray block                             | none                 |
 
 Urgent and "Offered to 2 techs" stay as notes. Late is `lateNote` from `@jovi/shared` (B482): before the
 start a long drive says "On the way for 25 min", never late.
@@ -41,11 +41,17 @@ start a long drive says "On the way for 25 min", never late.
 
 - **Move stays**: a click used to open the Move drawer and the panel has no move. So an accepted, on the way
   or arrived block (Day and Week) has a small Move icon button, "Move Omar Haddad to another tech"
+- **A late job can be moved too**: the picture shows only Call. Its press used to open Move and the panel has
+  none, so the icon stays beside the status
+- **An accepted job of an hour or less** says "Accepted" with no time: beside the title there is no room, and
+  the hours at the start say it
+- **Move's icon** is the person one the apps already have. In Week a card with "late" has it beside the name
 - **Assign and Move keep their drawer** (`AssignDrawer`, Tech busy, the dashed preview). Today uses the same one
   and B470 moves both to the side panel. Assign tech opens it; from the panel, Who can take it assigns too
 - **Busy until** is the start plus the length of the tech's job now, as the panel's Who can take it says it.
   Past that, or with the job not on this day: "busy now". Off: "not taking jobs"
-- **Short blocks grow**: a block is never lower than its words, and what it would cover goes beside it
+- **Short blocks grow**: a block is never lower than its words, and what it would cover goes beside it. Each lane
+  keeps 240 px, so the grid scrolls sideways before a word is cut
 - **Canceled** jobs are in the counts, as in the picture. One with no tech sits in Needs a tech in gray,
   but is not said to need a tech
 - **No price on blocks** (B264 had one): the picture has none, the panel says it
@@ -68,5 +74,6 @@ week table, the date stepper and the dot legend. `PageHeader`, `Segmented`, `But
 ## Touches
 
 `apps/web/src/features/calendar`, `apps/web/src/i18n/en.ts`, `apps/web/test`, `apps/web/AGENTS.md`,
-`packages/ui/src/web`, `packages/ui/visual`, `packages/ui/AGENTS.md`. No tables.
+`packages/ui/src/web`, `packages/ui/visual`, `packages/ui/AGENTS.md`,
+`apps/web/src/features/jobs` (its door gives the shared words), `apps/web/src/features/new-job` (one query key). No tables.
 PR 819 also changes `calendar.ts` and `AssignDrawer`: the one that merges second takes the other in.

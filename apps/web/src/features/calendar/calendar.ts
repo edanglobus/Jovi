@@ -1,16 +1,14 @@
-// The owner web's calendar (F11, design web dispatch-board "Day by technician"): one business
-// day, a column per tech plus Needs a tech. The API picks the jobs by the business day; the time
-// code is shared with the phone (@jovi/shared). This decides columns, hours, words and states.
-// Spec: agent-os/specs/2026-12-14-2350-web-calendar
+// The owner web's calendar (F11, design v4 web-calendar): which day or week, its columns, hours,
+// titles and states. The API picks the jobs by the business day; the time code is shared with the
+// phone (@jovi/shared). What a job says is in blocks.ts.
+// Specs: agent-os/specs/2026-12-14-2350-web-calendar, agent-os/specs/2026-12-23-1500-web-calendar-v4
 import {
   addDays,
   businessClock,
   type Calendar,
   type CalendarJob,
   type CalendarView,
-  type Cents,
   DEFAULT_LOCALE,
-  formatMoney,
   placeBlock,
   weekStart,
 } from "@jovi/shared";
@@ -27,6 +25,9 @@ export {
   weekDays,
   weekStart,
 } from "@jovi/shared";
+
+/** The second part of the calendar's query keys, after "jobs". */
+export const CALENDAR = "calendar";
 
 export interface DayColumn {
   /** null = Needs a tech (not taken yet). */
@@ -52,70 +53,44 @@ export function dayColumns(calendar: Calendar): DayColumn[] {
 export const FIRST_HOUR = 8;
 export const LAST_HOUR = 20;
 
-/** The business day a job starts on (its column in the Week view). */
-export const startDay = (calendar: Calendar, job: CalendarJob): string =>
-  businessClock(new Date(job.start), calendar.timeZone).day;
-
-/** 8 AM to 8 PM, widened to the whole hour of any job outside them (each in its start day). */
-function hoursOf(calendar: Calendar, dayOf: (job: CalendarJob) => string) {
+/** The Day grid's hours: 8 AM to 8 PM, widened to the whole hour of any job outside them. */
+export function gridHours(calendar: Calendar): { from: number; to: number } {
   let from = FIRST_HOUR;
   let to = LAST_HOUR;
   for (const job of calendar.jobs) {
-    const block = placeBlock(job, dayOf(job), calendar.timeZone);
+    const block = placeBlock(job, calendar.from, calendar.timeZone);
     from = Math.min(from, Math.floor(block.startMinute / 60));
     to = Math.max(to, Math.ceil((block.startMinute + block.minutes) / 60));
   }
   return { from: Math.max(0, from), to: Math.min(24, to) };
 }
 
-/** The Day grid's hours. */
-export const gridHours = (calendar: Calendar): { from: number; to: number } =>
-  hoursOf(calendar, () => calendar.from);
-
-/** The Week grid's hours: the same rule over the jobs of all seven days. */
-export const weekHours = (calendar: Calendar): { from: number; to: number } =>
-  hoursOf(calendar, (job) => startDay(calendar, job));
-
-/** Only one tech's jobs (null = All techs, Needs a tech included). Client side, from `techs`. */
-export const byTech = (calendar: Calendar, techId: string | null): Calendar =>
-  techId === null
-    ? calendar
-    : { ...calendar, jobs: calendar.jobs.filter((job) => job.techId === techId) };
-
-/** The picked tech, or All techs (null) when the shown week does not list them. */
-export const keptTech = (calendar: Calendar | undefined, techId: string | null): string | null =>
-  calendar && techId !== null && !calendar.techs.some((tech) => tech.id === techId) ? null : techId;
-
 const dayFormat = (day: string, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: "UTC", ...options }).format(
     new Date(`${day}T00:00:00Z`),
   );
 
-/** "Thursday, Dec 11": the asked business day, never the browser's. */
+/** "Thursday, December 11": the asked business day, never the browser's. */
 export const dayTitle = (day: string): string =>
-  dayFormat(day, { weekday: "long", month: "short", day: "numeric" });
+  dayFormat(day, { weekday: "long", month: "long", day: "numeric" });
 
-/** "Thursday", for the empty state. */
-export const weekdayName = (day: string): string => dayFormat(day, { weekday: "long" });
-
-/** "Dec 8 – 14", or "Dec 29 – Jan 4" across months: the week from Monday `from`. */
+/** "December 8 to 14", or "December 29 to January 4" across months: the week from Monday `from`. */
 export function weekTitle(from: string): string {
   const to = addDays(from, 6);
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
   return t("calendar.weekRange", {
-    from: dayFormat(from, { month: "short", day: "numeric" }),
-    to: dayFormat(to, sameMonth ? { day: "numeric" } : { month: "short", day: "numeric" }),
+    from: dayFormat(from, { month: "long", day: "numeric" }),
+    to: dayFormat(to, sameMonth ? { day: "numeric" } : { month: "long", day: "numeric" }),
   });
 }
 
 export interface WeekHead {
   day: string;
-  /** "MON" */
+  /** "Mon", or "Today". */
   weekday: string;
   /** "8" */
   date: string;
-  /** Business today (circled in the design). */
-  today: boolean;
+  isToday: boolean;
 }
 
 /** The seven day heads from Monday `from`; `today` is the business day. */
@@ -124,44 +99,18 @@ export const weekHeads = (from: string, today: string): WeekHead[] =>
     const day = addDays(from, i);
     return {
       day,
-      weekday: dayFormat(day, { weekday: "short" }).toUpperCase(),
+      weekday: day === today ? t("calendar.today") : dayFormat(day, { weekday: "short" }),
       date: dayFormat(day, { day: "numeric" }),
-      today: day === today,
+      isToday: day === today,
     };
   });
 
-/** "9:30", "3:00" (no AM / PM, as the design's week blocks and now line). */
+/** "5:15", no AM / PM: a tech's head ("free until 5:15"). */
 export const shortTime = (minute: number): string =>
   t("calendar.timeShort", {
     hour: Math.floor(minute / 60) % 12 === 0 ? 12 : Math.floor(minute / 60) % 12,
     minute: String(minute % 60).padStart(2, "0"),
   });
-
-/** A week block's second line: "Mike · 9:30" or "Needs a tech · 3:00" (start in business time). */
-export function weekBlockLine(calendar: Calendar, job: CalendarJob): string {
-  const tech = calendar.techs.find((one) => one.id === job.techId);
-  const { startMinute } = placeBlock(job, startDay(calendar, job), calendar.timeZone);
-  return t("calendar.blockLine", {
-    who: tech ? personName(tech.name) : t("status.needs_tech"),
-    time: shortTime(startMinute),
-  });
-}
-
-/**
- * A Day block's second line: "Sunset Park · $120", or "Bay Ridge · offered to 2" while offers are
- * open (no price then), or the address alone with no price.
- */
-export function dayBlockLine(job: CalendarJob): string {
-  if (job.status === "offered" && job.offeredTo > 0) {
-    const what = t("calendar.assign.offeredTo", { count: job.offeredTo });
-    return t("calendar.dayBlockLine", { place: job.address, what });
-  }
-  if (job.quotedPriceCents === null) return job.address;
-  const what = formatMoney(job.quotedPriceCents as Cents, DEFAULT_LOCALE, "USD", {
-    trimZeroCents: true,
-  });
-  return t("calendar.dayBlockLine", { place: job.address, what });
-}
 
 /**
  * The first day the toolbar shows and moves from: the held calendar's, else the asked day (the
@@ -173,7 +122,7 @@ export const shownDay = (
   day: string,
 ): string => (view === "week" ? weekStart(calendar?.from ?? day) : (calendar?.from ?? day));
 
-/** The toolbar title: "Thursday, Dec 11" (Day) or "Dec 8 – 14" (Week). */
+/** The toolbar title: "Thursday, December 11" (Day) or "December 8 to 14" (Week). */
 export const toolbarTitle = (view: CalendarView, shown: string): string =>
   view === "week" ? weekTitle(shown) : dayTitle(shown);
 

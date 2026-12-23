@@ -1,8 +1,10 @@
 // Jobs feature: the owner's jobs table with search, filters and the job drawer on the web (B101).
+// The calendar says a status, a time and a button in the same words (B504): `headStatus`, `spanText`,
+// `spanSince`, `callTech`.
 // Any page can open a job in its own panel (B469): `useJobPanel`, `JobPanel` and `LateAssigns`.
 export { JobPanel } from "./components/JobPanel";
 export { LateAssigns } from "./components/LateAssigns";
 export { jobsSearch } from "./drill";
 export { type JobPanelView, useJobPanel } from "./hooks/use-job-panel";
 export { JobsPage } from "./pages/jobs-page";
-export { headStatus } from "./table";
+export { callTech, headStatus, spanSince, spanText } from "./table";
