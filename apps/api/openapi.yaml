@@ -18836,6 +18836,7 @@ paths:
                             - job_closed
                             - job_stuck
                             - job_added
+                            - invoice_email_failed
                             - evening_summary
                             - new_device_login
                             - export_ready
@@ -19032,6 +19033,7 @@ paths:
                           - job_closed
                           - job_stuck
                           - job_added
+                          - invoice_email_failed
                           - evening_summary
                           - new_device_login
                           - export_ready
@@ -19150,6 +19152,7 @@ paths:
                             - job_closed
                             - job_stuck
                             - job_added
+                            - invoice_email_failed
                             - evening_summary
                         audience:
                           type: string
@@ -19240,6 +19243,7 @@ paths:
               - job_closed
               - job_stuck
               - job_added
+              - invoice_email_failed
               - evening_summary
       requestBody:
         required: true
@@ -19283,6 +19287,7 @@ paths:
                           - job_closed
                           - job_stuck
                           - job_added
+                          - invoice_email_failed
                           - evening_summary
                       audience:
                         type: string

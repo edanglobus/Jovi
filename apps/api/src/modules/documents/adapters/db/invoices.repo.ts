@@ -1,5 +1,5 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000, 20261223201000 and 20261223212000), with the Idempotency-Key claimed
+// 20261223070000, 20261223201000, 20261223212000 and 20261223221000), with the Idempotency-Key claimed
 // in the write's own transaction.
 import {
   centsSchema,
@@ -25,6 +25,7 @@ import {
   type InvoiceToEmailAnswer,
   invoiceRefusals,
   type OnceRequest,
+  type SettledEmail,
 } from "../../application/ports";
 
 const invoiceRow = z
@@ -70,6 +71,7 @@ const invoiceRow = z
     created_at: utcTime,
     updated_at: utcTime,
     sent_at: utcTime.nullable(),
+    email_failed_at: utcTime.nullable(),
     paid_at: utcTime.nullable(),
     payment_method: z.enum(paymentMethods).nullable(),
   })
@@ -100,8 +102,7 @@ const invoiceRow = z
       createdAt: i.created_at,
       updatedAt: i.updated_at,
       sentAt: i.sent_at,
-      // B451: read from the row once the migration adds it.
-      emailFailedAt: null,
+      emailFailedAt: i.email_failed_at,
       paidAt: i.paid_at,
       paymentMethod: i.payment_method,
     }),
@@ -185,6 +186,11 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
       })),
   }),
   z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "erased"]) }),
+]);
+
+const settledEmail: z.ZodType<SettledEmail> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("failed"), notifications: z.int() }),
+  z.object({ outcome: z.enum(["cleared", "unchanged"]) }),
 ]);
 
 /** What a repeat needs of the first answer. */
@@ -330,6 +336,14 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
           [businessId, invoiceId],
         );
         return toEmailAnswer.parse(row?.answer);
+      }),
+    settleEmail: ({ businessId, invoiceId, emailId, failed }) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select documents.settle_invoice_email($1, $2, $3, $4) as answer",
+          [businessId, invoiceId, emailId, failed],
+        );
+        return settledEmail.parse(row?.answer);
       }),
   };
 }

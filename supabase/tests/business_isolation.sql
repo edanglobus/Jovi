@@ -706,7 +706,9 @@ select is(
         'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
-        'documents.send_invoice(uuid,uuid,text)', 'documents.undo_invoice_paid(uuid,uuid)',
+        'documents.send_invoice(uuid,uuid,text)',
+        'documents.settle_invoice_email(uuid,uuid,uuid,boolean)', -- B451
+        'documents.undo_invoice_paid(uuid,uuid)',
         'documents.undone_invoice(uuid,uuid)',
         'files.close_photo(uuid,uuid)',
         'files.finish_logo(uuid,uuid)',

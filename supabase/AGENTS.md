@@ -39,6 +39,11 @@
 - Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
+- A failed invoice email (B451): `documents.settle_invoice_email` (`jovi_api`, no caller, queue) sets or
+  clears `email_failed_at`; only the newest email (`last_email_id`) counts. Lock order: job, then
+  invoice. A notice's foreign key locks the job, so take `jobs.lock_for_notice` (granted to no one)
+  before the invoice. The trigger on `platform.queue` only plans: it runs inside `claim_queue`, where an
+  error stops the queue of every business
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each

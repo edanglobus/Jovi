@@ -61,7 +61,8 @@ timestamptz`. Neither is personal (`audit.columns`). `keep_invoice_frozen` lets 
   with one). One update decides (set or clear); a mark it really set calls the door
   `messaging.notify_invoice_email_failed(business, job)` in the same transaction, so the notice is written
   once with no new index. The door works as `tell_job_added`: `record` per holder, `queue_pushes`; granted
-  to no one. Answers `{outcome: failed, notifications} | {outcome: cleared} | {outcome: unchanged}`
+  to no one. It locks the job first (`jobs.lock_for_notice`), in the order of a resend, as the notice's
+  foreign key would lock it after the invoice and the two could deadlock. Answers `{outcome: failed, notifications} | {outcome: cleared} | {outcome: unchanged}`
 - API: `InvoicesRepo.settleEmail`. `email-invoice.ts` calls it after a sent email (failed false) and after a
   refusal (failed true); an error there throws, and the retry has the same key and body, so the customer
   gets one email. The new kind's handler calls it with failed true. Logs ids, outcome and count

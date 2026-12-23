@@ -21,6 +21,8 @@ export const notificationAudience = {
   job_stuck: "owner",
   // B435: a tech added a job for the business.
   job_added: "owner",
+  // B451: an invoice email that failed for good.
+  invoice_email_failed: "owner",
   evening_summary: "owner",
   // B262: a login from a device the person has not used before. For whoever logged in.
   new_device_login: "everyone",
@@ -252,6 +254,7 @@ export const pushChannelOf = {
   job_closed: "jobs",
   job_stuck: "jobs",
   job_added: "jobs",
+  invoice_email_failed: "jobs",
   week_closed: "updates",
   evening_summary: "updates",
   new_device_login: "updates",
