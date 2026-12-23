@@ -75,9 +75,10 @@ spec and ADR 0015 stand unless a line here changes them.
 - Only the email port sees the raw address and the code; logs hold the limit name only
 - Rows older than 2 days are deleted on each send, like B42
 - Email send fails after the code is stored: 503 `email_unavailable`, the code stays (one
-  constant log message, no address; same idea as B151). A reset answers the same 202 instead, so
-  a failure never shows who has an account (changed by B468,
-  `../2026-12-23-0034-forgot-password-same-answer/`)
+  constant log message, no address; same idea as B151). A reset and an email change answer the
+  same 202 instead, so a failure never shows who has an account (changed by B468,
+  `../2026-12-23-0034-forgot-password-same-answer/`, and B510,
+  `../2026-12-23-1231-email-change-same-answer/`)
 
 ### Sign up (B132)
 
@@ -212,9 +213,8 @@ Built (2026-12-19): migrations `20261219183000_email_codes` and `20261219183100_
 Every request that passes the caps is one `email_codes` row, sent or not (unknown name, or the
 "you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
 count it the same. So the daily cap counts requests that pass the limits, not only sent emails:
-stricter than Resend's 100 a day on purpose. A reset for an unknown name waits about as long as
-a real send (running average, `createSendPadding`; one fixed time for every reset since B468),
-so time says nothing about accounts. A sign up
+stricter than Resend's 100 a day on purpose. Every reset (B468) and email change (B510)
+answers after one fixed time (`sendInFixedTime`), so time says nothing about accounts. A sign up
 that made a Supabase user but saved no account (taken, or the save or mint failed) deletes that
 user through `SessionMinter.removeUser` and logs its id at warn. Order on confirm: IP verify limit, password rules and leaked check (no code
 try spent), claim the code, then for sign up: Supabase user and mint, then one transaction that

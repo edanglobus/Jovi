@@ -26,15 +26,7 @@ import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 import { letItRun, noWait } from "../../../../platform/testing";
-import {
-  createSendPadding,
-  EMAIL_SEND_GUESS_MS,
-  RESET_ANSWER_MS,
-  requestPasswordReset,
-  requestSignUpCode,
-  signUp as signUpUseCase,
-} from "../../application/email-codes";
-import { requestEmailChange } from "../../application/password-logins";
+import { signUp as signUpUseCase } from "../../application/email-codes";
 import type { LimitsHmac } from "../../application/ports";
 import { LoginUnavailable } from "../../application/sms-codes";
 import {
@@ -1338,9 +1330,27 @@ describe("POST /auth/password-resets/confirm: device id (B281)", () => {
   });
 });
 
-// B132 review fix: a request that sends nothing must not answer faster than one that sends (choice
-// 3). Only an email change to a taken address waits so now: a reset has its own fixed wait (B468).
-// The use cases run straight, with a clock the fake email sender moves.
+// Both sign up answers send one email, so neither waits (B132, choice 3).
+describe("Sign up code timing (B132, choice 3)", () => {
+  it("Given a free and a taken address, when each asks for a sign up code, then both send one email and neither waits", async () => {
+    const slept: number[] = [];
+    const sleep = (ms: number) => {
+      slept.push(ms);
+      return noWait(ms);
+    };
+    const { askSignUpCode, email } = setup({
+      accounts: [{ userId: USER_ID, email: EMAIL }],
+      sleep,
+    });
+
+    await askSignUpCode(EMAIL, IP);
+    await askSignUpCode(OTHER_EMAIL, OTHER_IP);
+
+    expect(email.sent.map((m) => m.to)).toEqual([EMAIL, OTHER_EMAIL]);
+    expect(slept).toEqual([]);
+  });
+});
+
 const silent: Logger = {
   debug: () => undefined,
   info: () => undefined,
@@ -1350,131 +1360,30 @@ const silent: Logger = {
   child: () => silent,
 };
 
-/** A clock the fake email sender moves forward by `sendMs` on each send, and recorded sleeps. */
-function timingSetup(sendMs: number) {
-  let now = 0;
-  const slept: number[] = [];
-  const padding = createSendPadding({
-    clock: () => now,
-    sleep: async (ms) => {
-      slept.push(ms);
-    },
-  });
-  const email = createFakeEmailSender();
-  const realSend = email.send.bind(email);
-  email.send = async (message) => {
-    now += sendMs;
-    return realSend(message);
-  };
-  const deps = {
+/** The use case's deps, to run a sign up with no route. */
+function useCaseDeps() {
+  return {
     store: createMemoryEmailCodeStore(),
     logins: createMemoryUserLoginStore([{ userId: USER_ID, email: EMAIL }]),
-    email,
+    email: createFakeEmailSender(),
     sessions: createFakeSessionMinter(),
     hasher: createPasswordHasher(),
     leakedPasswords: { isLeaked: async () => false },
     rateLimits: createMemoryRateLimits(),
-    // Plain stand-ins: these tests time the sends, not the HMACs.
+    // Plain stand-ins for the HMACs.
     hmac: Object.assign((kind: string, value: string) => `${kind}:${value}`, {
       same: (a: string, b: string) => a === b,
     }) as LimitsHmac,
     attempts: createMemoryLoginAttemptStore(),
     newCode: () => "123456",
-    padding,
     logger: silent,
     errorReporter: createFakeErrorReporter(),
   };
-  /** An email change by Sam, whose current password is always right here: only the send counts. */
-  const askEmailChange = (newEmail: string) => {
-    const sam = deps.logins.logins[0];
-    if (sam) sam.passwordHash = "any-hash";
-    return requestEmailChange({
-      ...deps,
-      hasher: { hash: async () => "any-hash", verify: async () => true },
-      reservedHmac: (username) => username,
-      dummyHash: Promise.resolve("no-hash"),
-    })({ userId: USER_ID }, { newEmail, currentPassword: PASSWORD }, "1.2.3.4");
-  };
-  return { deps, askEmailChange, slept, email };
 }
-
-describe("Send padding (B132, choice 3)", () => {
-  it("Given no send was timed yet, when an email change asks for a taken address, then it waits the guess", async () => {
-    const { askEmailChange, slept, email } = timingSetup(250);
-
-    const result = await askEmailChange(EMAIL);
-
-    expect(result.ok).toBe(true);
-    expect(email.sent).toEqual([]);
-    expect(slept).toEqual([EMAIL_SEND_GUESS_MS]);
-  });
-
-  it("Given an email change to a free address took 250 ms to send, when one asks for a taken address, then it waits about as long and the free one does not wait", async () => {
-    const { askEmailChange, slept } = timingSetup(250);
-
-    const free = await askEmailChange("new@example.com");
-    const afterFree = [...slept];
-    const taken = await askEmailChange(EMAIL);
-
-    expect([free.ok, taken.ok]).toEqual([true, true]);
-    expect(afterFree).toEqual([]);
-    expect(slept).toEqual([250]);
-  });
-
-  it("Given a free and a taken address, when each asks for a sign up code, then both send one email and neither waits", async () => {
-    const { deps, slept, email } = timingSetup(250);
-
-    await requestSignUpCode(deps)(EMAIL, "1.2.3.4");
-    await requestSignUpCode(deps)("new@example.com", "1.2.3.5");
-
-    expect(email.sent.map((m) => m.to)).toEqual([EMAIL, "new@example.com"]);
-    expect(slept).toEqual([]);
-  });
-
-  it("Given a reset took 250 ms to send, when an email change asks for a taken address, then it waits about as long and the reset still waits its fixed 2 s (B468)", async () => {
-    const { deps, askEmailChange, slept } = timingSetup(250);
-    const resetWaits: number[] = [];
-    const sleep = (ms: number) => {
-      resetWaits.push(ms);
-      return noWait(ms);
-    };
-
-    const reset = await requestPasswordReset({ ...deps, sleep })(EMAIL, IP);
-    const taken = await askEmailChange(EMAIL);
-
-    expect([reset.ok, taken.ok]).toEqual([true, true]);
-    expect(resetWaits).toEqual([RESET_ANSWER_MS]);
-    expect(slept).toEqual([250]);
-  });
-
-  it("Given sends of 100 ms then 400 ms, when the padding waits, then it waits their running average", async () => {
-    let now = 0;
-    const slept: number[] = [];
-    const padding = createSendPadding({
-      clock: () => now,
-      sleep: async (ms) => {
-        slept.push(ms);
-      },
-    });
-
-    await padding.timed(async () => {
-      now += 100;
-    });
-    await padding
-      .timed(async () => {
-        now += 400;
-        throw new Error("vendor down");
-      })
-      .catch(() => undefined);
-    await padding.wait();
-
-    expect(slept).toEqual([190]);
-  });
-});
 
 describe("Leaked-password lookup fails (B132 review)", () => {
   it("Given the lookup throws, when sign up runs, then the try-again error keeps the lookup error as its cause", async () => {
-    const { deps } = timingSetup(0);
+    const deps = useCaseDeps();
     const lookupError = new Error("Leaked-password lookup failed (TimeoutError)");
     deps.leakedPasswords.isLeaked = async () => {
       throw lookupError;

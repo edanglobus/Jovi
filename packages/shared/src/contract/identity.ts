@@ -1376,7 +1376,7 @@ export const requestEmailChange = defineRoute({
   path: "/v1/me/email",
   tag: "identity",
   summary:
-    "Start a login email change with the current password: emails a 6-digit code to the new address (valid 10 minutes). An address another person uses gets the same answer and no code. The login email stays until the code is confirmed",
+    "Start a login email change with the current password: emails a 6-digit code to the new address (valid 10 minutes). An address another person uses, or an email that could not be sent, gets the same answer after the same time and no code. The login email stays until the code is confirmed",
   access: "signed_in",
   noBusinessCheck: "The caller's own login, not tied to a business",
   body: z.object({ newEmail: loginEmailSchema, currentPassword: currentPasswordSchema }),
@@ -1389,7 +1389,6 @@ export const requestEmailChange = defineRoute({
       code: "rate_limited",
       when: "5 email change codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
     },
-    emailUnavailable,
     databaseBusy,
   ],
 });
