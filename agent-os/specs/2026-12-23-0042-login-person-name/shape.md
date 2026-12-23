@@ -49,7 +49,7 @@ A username is never used in the greeting. Before the board is read the title sta
 - `packages/shared/src/contract/identity.ts`, `src/index.ts`, `apps/api/openapi.yaml`: done with this spec
 - `apps/api/src/modules/identity`: `application/ports.ts`, `application/password-logins.ts`,
   `adapters/db/user-logins.repo.ts`, `adapters/db/user-logins.memory.ts`
-- `supabase/migrations/20261223223000_my_name.sql`, `supabase/tests/my_name.sql`, one line in
+- `supabase/migrations/20261223223100_my_name.sql`, `supabase/tests/my_name.sql`, one line in
   `supabase/tests/business_isolation.sql` (the functions `jovi_api` may call)
 - `apps/web/src/features/ui`: new `my-login.ts`, `first-name.ts`, and `index.ts`
 - `apps/web/src/features/shell`: `hooks/use-sidebar-people.ts`; `api.ts` goes (its one read moved)
