@@ -68,11 +68,11 @@ export function checkEstimateForm(form: EstimateForm): EstimateFormCheck {
 /** A done or canceled job's estimate is only read. */
 export const isJobOpen = (status: JobStatus): boolean => status !== "done" && status !== "canceled";
 
-export type EstimateAction = "edit" | "send" | "revise" | "decide";
+export type EstimateAction = "edit" | "send" | "resend" | "revise" | "decide";
 
 /** What a person may do with the job's estimate now (null: none yet). Display only: the API decides. */
 export function estimateActions(
-  estimate: Pick<Estimate, "status"> | null,
+  estimate: Pick<Estimate, "status" | "emailFailedAt" | "emailChanged"> | null,
   { jobOpen, canDecide }: { jobOpen: boolean; canDecide: boolean },
 ): EstimateAction[] {
   if (!jobOpen) return [];
@@ -82,7 +82,10 @@ export function estimateActions(
       return ["edit"];
     case "draft":
       return ["edit", "send", ...decide];
-    case "sent":
+    case "sent": {
+      const isMarked = estimate.emailFailedAt !== null || estimate.emailChanged;
+      return [...(isMarked ? (["resend"] as const) : []), "revise", ...decide];
+    }
     case "expired":
       return ["revise", ...decide];
     case "declined":

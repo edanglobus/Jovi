@@ -117,6 +117,10 @@ The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the liste
 customer's saved email is another one the link is closed, B533). GET shows `messaging.estimate_page`; only
 the POST decides, through `jobs.decideEstimate` (app.ts). `jobs.save_estimate_decision` tells the `job.view_all`
 holders and the tech in its own transaction, through the door `messaging.notify_estimate_decided`.
+How an email ended (B532): the listener, or the queue item `messaging.estimate_email_failed` that a trigger
+on `platform.outbox` plans when `EstimateSent` fails for good, runs `messaging.settle_estimate_email`. It marks
+the estimate through `jobs.mark_estimate_email` and tells each `job.view_all` holder once.
+`jobs.resend_estimate` writes another `EstimateSent`, only when a mark is there.
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 `messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).

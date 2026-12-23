@@ -1,10 +1,15 @@
-// Postgres side of EstimateRepo: messaging.estimate_email and estimate_page (migration
-// 20261224020000, B333, B533). Both run with no caller: the outbox listener, and the page after the link
-// token checked out.
+// Postgres side of EstimateRepo: messaging.estimate_email and settle_estimate_email (migration
+// 20261224080000, B532) and estimate_page (20261224020000, B533). All run with no caller: the outbox
+// listener, the queue, and the page after the link token checked out.
 import { centsSchema, estimateDecisions } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import type { EstimateEmailFacts, EstimatePageFacts, EstimateRepo } from "../../application/ports";
+import type {
+  EstimateEmailFacts,
+  EstimatePageFacts,
+  EstimateRepo,
+  SettledEstimateEmail,
+} from "../../application/ports";
 import { logoId, postalAddress } from "./email.repo";
 
 const emailAnswer: z.ZodType<EstimateEmailFacts> = z.discriminatedUnion("outcome", [
@@ -27,8 +32,13 @@ const emailAnswer: z.ZodType<EstimateEmailFacts> = z.discriminatedUnion("outcome
   }),
   z.object({
     outcome: z.literal("skipped"),
-    reason: z.enum(["not_found", "not_open", "no_email"]),
+    reason: z.enum(["not_found", "not_open", "no_email", "newer_email"]),
   }),
+]);
+
+const settledEmail: z.ZodType<SettledEstimateEmail> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("failed"), notifications: z.int() }),
+  z.object({ outcome: z.enum(["cleared", "unchanged"]) }),
 ]);
 
 const pageBusiness = z.object({
@@ -69,15 +79,28 @@ const pageAnswer: z.ZodType<EstimatePageFacts> = z.discriminatedUnion("outcome",
 ]);
 
 export function createEstimateRepo(db: Db): EstimateRepo {
-  const ask = (sql: string, params: (string | null)[]) =>
+  const ask = (sql: string, params: (string | boolean | null)[]) =>
     db.asSystem(async (query) => {
       const [row] = await query<{ answer: unknown }>(sql, params);
       return row?.answer;
     });
   return {
-    facts: async (businessId, estimateId) =>
+    facts: async (businessId, estimateId, emailId) =>
       emailAnswer.parse(
-        await ask("select messaging.estimate_email($1, $2) as answer", [businessId, estimateId]),
+        await ask("select messaging.estimate_email($1, $2, $3) as answer", [
+          businessId,
+          estimateId,
+          emailId,
+        ]),
+      ),
+    settleEmail: async ({ businessId, estimateId, emailId, failed }) =>
+      settledEmail.parse(
+        await ask("select messaging.settle_estimate_email($1, $2, $3, $4) as answer", [
+          businessId,
+          estimateId,
+          emailId,
+          failed,
+        ]),
       ),
     page: async (businessId, estimateId, inbox) =>
       pageAnswer.parse(

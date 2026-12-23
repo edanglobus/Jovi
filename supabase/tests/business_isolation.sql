@@ -806,7 +806,8 @@ select is(
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
-        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.revise_estimate(uuid,uuid)',
+        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.resend_estimate(uuid,uuid)', -- B532
+        'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone)',
@@ -826,7 +827,7 @@ select is(
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
-        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B533
+        'messaging.estimate_email(uuid,uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B532, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.keep_push_tickets(uuid,jsonb)',
@@ -843,6 +844,7 @@ select is(
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
+        'messaging.settle_estimate_email(uuid,uuid,uuid,boolean)', -- B532
         'messaging.settle_push_tickets(uuid,text[],text[])',
         -- B435: the queue worker's notice of a job a tech added (no caller).
         'messaging.tell_job_added(uuid,uuid)',

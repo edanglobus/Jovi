@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-22-2307-estimate-screens (B334 part 1), "Card in the job drawer".
 // The jobs page with its hooks in happy-dom. The card is a <section> headed "Estimate".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { estimate } from "../../../test/estimate-page.fake";
+import { estimate, FAILED_AT } from "../../../test/estimate-page.fake";
 import {
   A,
   api,
@@ -133,4 +133,32 @@ describe("the Estimate card in the job drawer", () => {
     await press(button("Close"));
     expect(dialog()).toBeNull();
   });
+
+  // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+  it.each([
+    ["failed", { emailFailedAt: FAILED_AT }, /email didn.t go out/i],
+    ["changed", { emailChanged: true }, /customer.s email changed/i],
+  ])(
+    "Given each mark on the web's drawer card (%s), also on the version before a draft, when it shows, then it says which",
+    async (_name, mark, says) => {
+      const first = estimate({ status: "sent" });
+      const draft = estimate({ version: 2, previousVersionId: first.id });
+      const cards: boolean[] = [];
+
+      for (const [newest, previous] of [
+        [first, first],
+        [{ ...first, ...mark }, first],
+        [draft, first],
+        [draft, { ...first, ...mark }],
+      ]) {
+        api.answers.getJobEstimate = () => ok({ estimate: newest });
+        api.answers.getEstimate = () => ok({ estimate: previous });
+        await openDrawer();
+        expect(words(card())).toContain("E-1007");
+        cards.push(says.test(words(card())));
+      }
+
+      expect(cards).toEqual([false, true, false, true]);
+    },
+  );
 });

@@ -346,6 +346,7 @@ export {
   getJobEstimate,
   type HandDecisionWay,
   handDecisionWays,
+  resendEstimate,
   reviseEstimate,
   sendEstimate,
 } from "./contract/estimates";

@@ -13594,6 +13594,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -13637,6 +13656,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -13867,6 +13888,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -13910,6 +13950,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14111,6 +14153,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -14154,6 +14215,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14405,6 +14468,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -14448,6 +14530,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14694,6 +14778,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -14737,6 +14840,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14819,9 +14924,335 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description:
-            "rate_limited: Too many estimate emails in an hour: for this job (all versions), to
-            this address or by this caller. Nothing was sent. Retry-After says when to try again; a
-            repeat of an Idempotency-Key does not count"
+            "rate_limited: Too many estimate emails in an hour, sends and resends together: for
+            this job (all versions), to this address or by this caller. Nothing was sent.
+            Retry-After says when to try again; a repeat of an Idempotency-Key does not count"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/estimates/{estimateId}/resend:
+    post:
+      operationId: resendEstimate
+      summary:
+        Email a sent estimate again, to the customer's saved email now, when its last email failed
+        (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out
+        and it answers the estimate as it is. Lines, price and validUntil stay
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: estimateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estimate:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Shown as E-<number>; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - approved
+                          - declined
+                          - expired
+                          - replaced
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      validDays:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      validUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
+                      decidedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - validDays
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - validUntil
+                      - emailFailedAt
+                      - emailChanged
+                      - decidedAt
+                      - decidedHow
+                      - decidedBy
+                    additionalProperties: false
+                required:
+                  - estimate
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such estimate or job they can price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_closed: The job is done or canceled: its price is settled
+
+
+            estimate_draft: The estimate is a draft: send it first
+
+
+            estimate_replaced: A newer version was sent: resend that one
+
+
+            already_decided: This or another version was decided already
+
+
+            estimate_expired: Its price is not valid any more: make a new version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            no_customer_email: The job's customer has no email to send the estimate to
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description:
+            "rate_limited: Too many estimate emails in an hour, sends and resends together: for
+            this job (all versions), to this address or by this caller. Nothing was sent.
+            Retry-After says when to try again; a repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -14998,6 +15429,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -15041,6 +15491,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -15313,6 +15765,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -15356,6 +15827,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -19436,6 +19909,7 @@ paths:
                             - job_stuck
                             - job_added
                             - invoice_email_failed
+                            - estimate_email_failed
                             - evening_summary
                             - estimate_approved
                             - estimate_declined
@@ -19636,6 +20110,7 @@ paths:
                           - job_stuck
                           - job_added
                           - invoice_email_failed
+                          - estimate_email_failed
                           - evening_summary
                           - estimate_approved
                           - estimate_declined
@@ -19758,6 +20233,7 @@ paths:
                             - job_stuck
                             - job_added
                             - invoice_email_failed
+                            - estimate_email_failed
                             - evening_summary
                             - estimate_approved
                             - estimate_declined
@@ -19852,6 +20328,7 @@ paths:
               - job_stuck
               - job_added
               - invoice_email_failed
+              - estimate_email_failed
               - evening_summary
               - estimate_approved
               - estimate_declined
@@ -19898,6 +20375,7 @@ paths:
                           - job_stuck
                           - job_added
                           - invoice_email_failed
+                          - estimate_email_failed
                           - evening_summary
                           - estimate_approved
                           - estimate_declined

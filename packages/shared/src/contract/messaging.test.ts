@@ -49,6 +49,7 @@ describe("messaging contract", () => {
       "job_stuck",
       "job_added",
       "invoice_email_failed",
+      "estimate_email_failed",
       "evening_summary",
       "estimate_approved",
       "estimate_declined",
@@ -121,6 +122,18 @@ describe("messaging contract", () => {
     expect(audience.invoice_email_failed).toBe("owner");
     expect(switches).toContain("invoice_email_failed");
     expect(channels.invoice_email_failed).toBe("jobs");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+  it("Given an `estimate_email_failed` notice, when the categories are read, then it is an owner category with its own switch and push channel `jobs`", () => {
+    const audience: Record<string, string> = notificationAudience;
+    const switches: readonly string[] = notificationSwitches;
+    const channels: Record<string, string> = pushChannelOf;
+
+    expect(audience.estimate_email_failed).toBe("owner");
+    expect(switches).toContain("estimate_email_failed");
+    expect(channels.estimate_email_failed).toBe("jobs");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
   });
 

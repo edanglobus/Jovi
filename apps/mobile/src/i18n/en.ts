@@ -1078,6 +1078,7 @@ export const en = {
   "notifications.category.job_stuck": "Job stuck",
   "notifications.category.job_added": "Job added by a tech",
   "notifications.category.invoice_email_failed": "Invoice email failed",
+  "notifications.category.estimate_email_failed": "Estimate email failed",
   "notifications.category.evening_summary": "Evening summary",
   "notifications.category.estimate_approved": "Estimate approved",
   "notifications.category.estimate_declined": "Estimate declined",

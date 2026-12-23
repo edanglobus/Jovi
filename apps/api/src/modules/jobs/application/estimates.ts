@@ -8,6 +8,7 @@ import type {
   EstimateChanges,
   EstimatesRepo,
   HandDecision,
+  OnceEstimateOutcome,
   OnceRequest,
   SeenEstimate,
 } from "./ports";
@@ -59,19 +60,41 @@ export const editEstimate =
     return toResult(await estimates.edit(userId, { businessId, estimateId, updatedAt, changes }));
   };
 
+interface EmailDeps {
+  estimates: EstimatesRepo;
+  outbox: Pick<OutboxDeliverer, "deliverDue">;
+}
+
+/**
+ * EstimateSent was written with the send or resend. Delivers it in the request (deliverDue never
+ * throws), then reads the estimate again: a refused email shows at once (B532).
+ */
+async function afterEmail<E extends string>(
+  { estimates, outbox }: EmailDeps,
+  userId: string,
+  answer: OnceEstimateOutcome<E>,
+) {
+  if (!("estimate" in answer)) return toResult(answer);
+  await outbox.deliverDue(REQUEST_DELIVER_MAX);
+  const { businessId, id } = answer.estimate;
+  return toResult<E | "not_found" | "job_closed" | "idempotency_key_reused">({
+    outcome: "done",
+    estimate: (await estimates.byId(userId, businessId, id)) ?? answer.estimate,
+  });
+}
+
 export const sendEstimate =
-  ({
-    estimates,
-    outbox,
-  }: {
-    estimates: EstimatesRepo;
-    outbox: Pick<OutboxDeliverer, "deliverDue">;
-  }) =>
-  async (userId: string, input: SeenEstimate, once: OnceRequest) => {
-    const sent = await estimates.send(userId, { ...input, ...once });
-    // EstimateSent was written with the send. Deliver it in the request; deliverDue never throws.
-    if (sent.outcome === "done") await outbox.deliverDue(REQUEST_DELIVER_MAX);
-    return toResult(sent);
+  (deps: EmailDeps) => async (userId: string, input: SeenEstimate, once: OnceRequest) => {
+    const sent = await deps.estimates.send(userId, { ...input, ...once });
+    return afterEmail(deps, userId, sent);
+  };
+
+/** Emails it again when its email failed, or went to an address that is not saved any more (B532). */
+export const resendEstimate =
+  (deps: EmailDeps) =>
+  async (userId: string, input: { businessId: string; estimateId: string }, once: OnceRequest) => {
+    const resent = await deps.estimates.resend(userId, { ...input, ...once });
+    return afterEmail(deps, userId, resent);
   };
 
 export const reviseEstimate =
@@ -94,7 +117,7 @@ export const decideEstimateByHand =
     once: OnceRequest,
   ) => {
     const decided = await estimates.decideByHand(userId, { ...input, ...once });
-    // EstimateDecided was written with the decision, as in sendEstimate.
+    // EstimateDecided was written with the decision. Deliver it in the request; deliverDue never throws.
     if (decided.outcome === "done") await outbox.deliverDue(REQUEST_DELIVER_MAX);
     return toResult(decided);
   };

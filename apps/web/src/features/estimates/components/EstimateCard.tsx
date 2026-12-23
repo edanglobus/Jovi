@@ -6,8 +6,10 @@ import { AppLink, centsText, muted, text } from "../../ui";
 import { estimateQuery } from "../api";
 import {
   countingEstimate,
+  emailMark,
   estimateHref,
   type HeldEstimate,
+  markedEstimate,
   numberText,
   STATUS_TONES,
 } from "../estimates";
@@ -21,7 +23,8 @@ const row = {
 } as const;
 
 /**
- * The job drawer's Estimate card (B334): number, status and total, and one link to the page. Its
+ * The job drawer's Estimate card (B334): number, status, total and what is wrong with its email
+ * (B532), and one link to the page. Its
  * own read, so a failure stays in the card. Shown only to who has `job.close` (display only).
  */
 export function EstimateCard({
@@ -87,6 +90,7 @@ function CardBody({
     ? t(estimate.status === "draft" && canEdit ? "estimates.edit" : "estimates.view")
     : t("estimates.create");
   const href = estimateHref(jobId);
+  const mark = emailMark(markedEstimate(held));
   return (
     <>
       {estimate ? (
@@ -102,6 +106,8 @@ function CardBody({
           </span>
         </div>
       ) : null}
+      {mark === "failed" ? <Badge tone="error">{t("estimates.emailFailed")}</Badge> : null}
+      {mark === "changed" ? <Badge tone="warning">{t("estimates.emailChangedShort")}</Badge> : null}
       <div>
         <ButtonLink
           href={href}

@@ -3,7 +3,8 @@
 // The vendors are fakes. The page's look and headers are in estimate.page.test.ts, the rights in
 // supabase/tests/estimate_approve_page.sql, the daily cap in platform/email-cap.db.test.ts.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page, and for a corrected email (B533)
-// agent-os/specs/2026-12-23-2046-estimate-link-email
+// agent-os/specs/2026-12-23-2046-estimate-link-email, for one that failed or is resent (B532)
+// agent-os/specs/2026-12-23-2155-estimate-email-failed
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Estimate, ListedNotification, NotificationSetting } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -17,6 +18,7 @@ import { createLogger } from "../../../../platform/logger";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
 import {
   expectNoCrash,
+  inOrderAtJobRow,
   inOrderAtRow,
   startTestDb,
   type TestDb,
@@ -40,9 +42,10 @@ afterAll(async () => {
   await db?.stop();
 });
 
-// The outbox claims any business's due row, and the day's email count is one for everyone.
+// The outbox and the queue claim any business's due row, and the day's email count is one for everyone.
 beforeEach(async () => {
   await db.admin`update platform.outbox set state = 'delivered' where state = 'waiting'`;
+  await db.admin`update platform.queue set state = 'done', done_at = now() where state = 'waiting'`;
   await db.admin`delete from platform.rate_limit_counters`;
 });
 
@@ -50,12 +53,13 @@ function makeWorld() {
   const email = createFakeEmailSender();
   const push = createFakePushSender();
   const lines: string[] = [];
-  const provider = { down: false };
+  const provider = { down: false, refuses: false };
   const app = db.app({
     db: pool,
     email: {
       send: async (message: EmailMessage) => {
         if (provider.down) throw new EmailSendFailed("unavailable", 503);
+        if (provider.refuses) throw new EmailSendFailed("rejected", 422);
         return email.send(message);
       },
     },
@@ -656,7 +660,7 @@ describe("estimate answer notices", () => {
         200,
       );
       const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-      const both = settings.filter((one) => one.category.startsWith("estimate_"));
+      const both = settings.filter((one) => /^estimate_(approved|declined)$/.test(one.category));
       expect(both.map((one) => [one.category, one.audience, one.enabled])).toEqual([
         ["estimate_approved", "everyone", true],
         ["estimate_declined", "everyone", true],
@@ -880,45 +884,45 @@ describe("estimate email limits (B517)", () => {
   });
 });
 
+// A corrected email (B533, B532).
+const NEW = "sarah.muller@example.com";
+const customerOf = async (jobId: string) =>
+  (await db.admin`select customer_id from jobs.jobs where id = ${jobId}`)[0]?.customer_id as string;
+const edit = async (s: Shop, jobId: string, changes: object) =>
+  callAs(s.world, s.olive, "PATCH", `/v1/customers/${await customerOf(jobId)}`, {
+    businessId: s.businessId,
+    ...changes,
+  });
+const correct = async (s: Shop, jobId: string, email: string | null = NEW) =>
+  expectStatus(await edit(s, jobId, { email }), 200);
+const open = async (s: Shop, path: string) => read(await s.world.app.request(path));
+const answer = async (s: Shop, path: string, decision: string) =>
+  read(await press(s.world, path, decision));
+type Page = Awaited<ReturnType<typeof read>>;
+
+/** Whose estimate it was, and nothing of the estimate, the customer or why it closed. */
+function expectClosed({ status, html }: Page) {
+  expect(status, html).toBe(410);
+  for (const words of ["not open anymore", "Bright Home Services", "(512) 555-0100"]) {
+    expect(html).toContain(words);
+  }
+  expect(html).not.toMatch(
+    /\$|Sarah|Rekey|Smart lock|Old locks|E-1\d{3}|<button\b|example\.com|correct|changed|address/i,
+  );
+}
+function expectOpen({ status, html }: Page) {
+  expect(status, html).toBe(200);
+  expect(html).toContain("Approve estimate");
+  expect(html).toContain("Decline");
+}
+const runDue = async (world: World) => {
+  await db.admin`
+    update platform.outbox set next_try_at = now() - interval '1 second' where state = 'waiting'`;
+  await world.app.outbox.deliverDue();
+};
+
 // B533: a link works only while the address it was mailed to is the customer's saved email.
 describe("estimate link after the email is corrected (B533)", () => {
-  const NEW = "sarah.muller@example.com";
-  const customerOf = async (jobId: string) =>
-    (await db.admin`select customer_id from jobs.jobs where id = ${jobId}`)[0]
-      ?.customer_id as string;
-  const edit = async (s: Shop, jobId: string, changes: object) =>
-    callAs(s.world, s.olive, "PATCH", `/v1/customers/${await customerOf(jobId)}`, {
-      businessId: s.businessId,
-      ...changes,
-    });
-  const correct = async (s: Shop, jobId: string, email: string | null = NEW) =>
-    expectStatus(await edit(s, jobId, { email }), 200);
-  const open = async (s: Shop, path: string) => read(await s.world.app.request(path));
-  const answer = async (s: Shop, path: string, decision: string) =>
-    read(await press(s.world, path, decision));
-  type Page = Awaited<ReturnType<typeof read>>;
-
-  /** Whose estimate it was, and nothing of the estimate, the customer or why it closed. */
-  function expectClosed({ status, html }: Page) {
-    expect(status, html).toBe(410);
-    for (const words of ["not open anymore", "Bright Home Services", "(512) 555-0100"]) {
-      expect(html).toContain(words);
-    }
-    expect(html).not.toMatch(
-      /\$|Sarah|Rekey|Smart lock|Old locks|E-1\d{3}|<button\b|example\.com|correct|changed|address/i,
-    );
-  }
-  function expectOpen({ status, html }: Page) {
-    expect(status, html).toBe(200);
-    expect(html).toContain("Approve estimate");
-    expect(html).toContain("Decline");
-  }
-  const runDue = async (world: World) => {
-    await db.admin`
-      update platform.outbox set next_try_at = now() - interval '1 second' where state = 'waiting'`;
-    await world.app.outbox.deliverDue();
-  };
-
   it("Given a sent estimate, when the owner corrects the customer's email, then the old link is closed on GET and on Approve and Decline, and the estimate, the job's price, the outbox and the notices do not change", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -1290,5 +1294,288 @@ describe("estimate link after the email is corrected (B533)", () => {
       expect(await quotedPrice(jobId)).toBe(46_981);
       expectClosed(await open(s, path));
     });
+  });
+});
+
+// B532: an estimate email that failed for good, or went to an address that is not saved any more.
+// Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+describe("resend of a failed or outdated estimate email (B532)", () => {
+  const resend = (s: Shop, id: string, who: Person = s.olive, key?: string) =>
+    callAs(s.world, who, "POST", `/v1/estimates/${id}/resend`, { businessId: s.businessId }, key);
+  const readAs = async (s: Shop, id: string, who: Person = s.olive) =>
+    estimateOf(await callAs(s.world, who, "GET", `/v1/estimates/${id}?businessId=${s.businessId}`));
+  const marksOf = ({ emailFailedAt, emailChanged }: Estimate) => ({ emailFailedAt, emailChanged });
+  const NO_MARK = { emailFailedAt: null, emailChanged: false };
+  const mailedTo = (world: World) => world.mails().map((mail) => mail.to);
+  const toldOwner = async (s: Shop, jobId: string) => {
+    const rows = await db.admin`
+      select user_id from messaging.notifications
+       where job_id = ${jobId} and category = 'estimate_email_failed'`;
+    return rows.map((row) => (row.user_id === s.olive.userId ? "olive" : "someone else"));
+  };
+  async function refusedWith(response: Response, status: number, code: string) {
+    await expectStatus(response, status);
+    expect(((await response.json()) as ApiError).error.code).toBe(code);
+  }
+  /** Sent while the provider refuses: its answer already has the mark. */
+  async function failedFor(s: Shop) {
+    const jobId = await newJob(s);
+    s.world.provider.refuses = true;
+    const estimate = await sentFor(s, jobId);
+    s.world.provider.refuses = false;
+    expect(estimate.emailFailedAt).not.toBeNull();
+    expect(Date.now() - Date.parse(estimate.emailFailedAt ?? "")).toBeLessThan(10_000);
+    return { jobId, estimate };
+  }
+
+  it("Given a failed email, when it is resent, then one email goes out, the mark is null, and status, `updatedAt` and `validUntil` stay; when that fails too, there is one more notice", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate } = await failedFor(s);
+    const toldFirst = await toldOwner(s, jobId);
+    world.provider.refuses = true;
+    const failedAgain = await estimateOf(await resend(s, estimate.id));
+    const toldAgain = await toldOwner(s, jobId);
+    world.provider.refuses = false;
+
+    const resent = await estimateOf(await resend(s, estimate.id));
+
+    expect([toldFirst, toldAgain]).toEqual([["olive"], ["olive", "olive"]]);
+    expect(failedAgain.emailFailedAt).not.toBeNull();
+    expect(mailedTo(world)).toEqual([SARAH]);
+    expect(resent).toEqual({ ...estimate, ...NO_MARK });
+    expect(resent.status).toBe("sent");
+    expect(await readAs(s, estimate.id)).toEqual(resent);
+    expect(await toldOwner(s, jobId)).toEqual(["olive", "olive"]);
+  });
+
+  it("Given a sent estimate, when its `EstimateSent` fails the 10th time and the queue runs, then `emailFailedAt` is set and the owner is told; before that it is null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    world.provider.down = true;
+    const estimate = await sentFor(s, jobId);
+    await db.admin`
+      update platform.outbox set attempts = 9
+       where business_id = ${s.businessId} and name = 'EstimateSent'`;
+
+    await runDue(world);
+    await world.app.queue.runDue();
+
+    expect((await events(s, "EstimateSent"))[0]?.state).toBe("failed");
+    expect(estimate.emailFailedAt).toBeNull();
+    expect((await readAs(s, estimate.id)).emailFailedAt).not.toBeNull();
+    expect(await toldOwner(s, jobId)).toEqual(["olive"]);
+  });
+
+  it("Given a corrected email, when it is resent, then the new address gets the email, its link opens and approves, the old link stays closed and `emailChanged` is false", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate, path } = await sent(s);
+    await correct(s, jobId);
+    const before = await readAs(s, estimate.id);
+
+    const resent = await estimateOf(await resend(s, estimate.id));
+
+    expect(marksOf(before)).toEqual({ emailFailedAt: null, emailChanged: true });
+    expect(resent).toEqual({ ...estimate, ...NO_MARK });
+    expect(mailedTo(world)).toEqual([SARAH, NEW]);
+    const newPath = linkIn(world);
+    expectClosed(await open(s, path));
+    expectOpen(await open(s, newPath));
+    expect((await answer(s, newPath, "approved")).html).toContain("Estimate approved");
+    expect((await rowOf(estimate.id))?.status).toBe("approved");
+    expectClosed(await open(s, path));
+  });
+
+  it("Given a sent estimate, when the customer's email is corrected or removed, then `emailChanged` is true; set back, or saved in other case, it is false", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate } = await sent(s);
+    const seen: boolean[] = [];
+
+    for (const email of [NEW, null, SARAH, "  Sarah.MILLER@Example.com "]) {
+      await correct(s, jobId, email);
+      seen.push((await readAs(s, estimate.id)).emailChanged);
+    }
+
+    expect(seen).toEqual([true, true, false, false]);
+  });
+
+  describe.each(["failed", "corrected"])("a mark that is there (%s)", (mark) => {
+    async function marked(s: Shop) {
+      const made = mark === "failed" ? await failedFor(s) : await sent(s);
+      if (mark === "corrected") await correct(s, made.jobId);
+      const address = mark === "failed" ? SARAH : NEW;
+      return { ...made, mailsToIt: () => mailedTo(s.world).filter((to) => to === address) };
+    }
+
+    it("Given two presses with different keys, when both answer 200, then that address gets one email; the same key again sends nothing", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { estimate, mailsToIt } = await marked(s);
+      const key = randomUUID();
+
+      const first = await estimateOf(await resend(s, estimate.id, s.olive, key));
+      const second = await estimateOf(await resend(s, estimate.id));
+      const again = await estimateOf(await resend(s, estimate.id, s.olive, key));
+      await runDue(world);
+
+      expect(mailsToIt()).toHaveLength(1);
+      expect([first, second, again].map(marksOf)).toEqual([NO_MARK, NO_MARK, NO_MARK]);
+      expect(await events(s, "EstimateSent")).toHaveLength(2);
+    });
+
+    it("Given two presses with different keys at the same time, when both answer 200, then that address gets one email", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { jobId, estimate, mailsToIt } = await marked(s);
+
+      const answers = await inOrderAtJobRow(db.admin, jobId, [
+        () => resend(s, estimate.id),
+        () => resend(s, estimate.id),
+      ]);
+      await runDue(world);
+
+      await expectNoCrash(answers);
+      expect(answers.map((response) => response.status)).toEqual([200, 200]);
+      expect(mailsToIt()).toHaveLength(1);
+      expect(await events(s, "EstimateSent")).toHaveLength(2);
+    });
+  });
+
+  it("Given an email corrected after the send but before the listener ran, when it ran, then `emailChanged` is false and a resend sends nothing", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    world.provider.down = true;
+    const estimate = await sentFor(s, jobId);
+    await correct(s, jobId);
+    const before = await readAs(s, estimate.id);
+    world.provider.down = false;
+    await runDue(world);
+    const ran = await readAs(s, estimate.id);
+
+    const resent = await estimateOf(await resend(s, estimate.id));
+
+    expect([before, ran, resent].map((one) => one.emailChanged)).toEqual([true, false, false]);
+    expect(mailedTo(world)).toEqual([NEW]);
+    expect(await events(s, "EstimateSent")).toHaveLength(1);
+  });
+
+  it("Given no customer email or no business address, when it is resent, then 422 with its own code, no email, and the mark stays", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const removed = await sent(s);
+    const corrected = await sent(s);
+    await correct(s, removed.jobId, null);
+    await correct(s, corrected.jobId);
+
+    const noEmail = await resend(s, removed.estimate.id);
+    await db.admin`
+      update identity.businesses
+         set address_street = null, address_city = null, address_region = null,
+             address_postal_code = null, address_country = null
+       where id = ${s.businessId}`;
+    const noAddress = await resend(s, corrected.estimate.id);
+
+    await refusedWith(noEmail, 422, "no_customer_email");
+    await refusedWith(noAddress, 422, "no_business_address");
+    expect(mailedTo(world)).toEqual([SARAH, SARAH]);
+    for (const { estimate } of [removed, corrected]) {
+      expect((await readAs(s, estimate.id)).emailChanged).toBe(true);
+    }
+  });
+
+  it("Given the 6th send or resend of a job in an hour, when it is resent, then 429 with `Retry-After` and the mark stays; a resend that emailed nothing counted too", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate } = await sent(s);
+    for (let n = 0; n < 4; n++) await expectStatus(await resend(s, estimate.id), 200);
+    await correct(s, jobId);
+
+    const response = await resend(s, estimate.id);
+
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+    await refusedWith(response, 429, "rate_limited");
+    expect(mailedTo(world)).toEqual([SARAH]);
+    expect((await readAs(s, estimate.id)).emailChanged).toBe(true);
+  });
+
+  it("Given a tech who added the job, when the email failed or was corrected, then they read null and false, also when they resend it, and the owner the marks", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = randomUUID();
+    await expectStatus(
+      await callAs(world, s.ann, "POST", "/v1/own-jobs", {
+        id: jobId,
+        businessId: s.businessId,
+        phone: nextPhone(),
+        customerEmail: SARAH,
+        address: "12 Oak St, Austin",
+        jobTypeId: await jobTypeOf(s),
+        customFields: {},
+      }),
+      201,
+    );
+    const draft = await draftFor(s, jobId);
+    world.provider.refuses = true;
+    const sentByAnn = await estimateOf(await send(s, draft.id, s.ann));
+    await correct(s, jobId);
+    const owner = await readAs(s, draft.id);
+    const ann = await readAs(s, draft.id, s.ann);
+    world.provider.refuses = false;
+
+    const resentByAnn = await estimateOf(await resend(s, draft.id, s.ann));
+
+    expect([sentByAnn, ann, resentByAnn].map(marksOf)).toEqual([NO_MARK, NO_MARK, NO_MARK]);
+    expect(marksOf(owner)).toEqual({ emailFailedAt: expect.any(String), emailChanged: true });
+    expect(mailedTo(world)).toEqual([NEW]);
+  });
+
+  it("Given an email that is being claimed, when the customer is erased, then the erase waits for it and no hash is left", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    // No note and no hash yet: nothing on the row shows that there is something to erase.
+    const { id } = await estimateOf(
+      await callAs(world, s.olive, "POST", `/v1/jobs/${jobId}/estimates`, {
+        businessId: s.businessId,
+        lines: LINES,
+        taxBasisPoints: 825,
+      }),
+      201,
+    );
+    await expectStatus(await send(s, id), 200);
+    await db.admin`update jobs.estimates set emailed_inbox = null where id = ${id}`;
+    await cancel(s, jobId);
+    let erased: Promise<void> | undefined;
+
+    await db.admin.begin(async (tx) => {
+      const [me] = await tx`select pg_backend_pid() as pid`;
+      await tx`update jobs.estimates set emailed_inbox = 'the hash' where id = ${id}`;
+      erased = erase(s, jobId);
+      await untilWaiting(db.admin, me?.pid as number, 1);
+    });
+    await erased;
+
+    const [row] = await db.admin`select emailed_inbox from jobs.estimates where id = ${id}`;
+    expect(row).toEqual({ emailed_inbox: null });
+  });
+
+  it("Given a failed and a resent email, when the log is read, then it holds no address and no hash of one", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate } = await failedFor(s);
+    await correct(s, jobId);
+
+    await expectStatus(await resend(s, estimate.id), 200);
+
+    const log = world.lines.join("\n");
+    expect(log).toContain(estimate.id);
+    for (const email of [SARAH, NEW]) {
+      expect(log).not.toContain(email);
+      expect(log).not.toContain(createHash("sha256").update(email).digest("hex"));
+    }
   });
 });

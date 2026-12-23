@@ -4,6 +4,7 @@ import { t } from "../../../i18n";
 import { AppLink, Banner, ConflictBanner, LeaveCheck, useLeaveCheck } from "../../ui";
 import { type HeldEstimate, numberText, STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
+import { EmailBanner } from "./EmailBanner";
 import { DecisionCheck, SendCheck } from "./EstimateChecks";
 import { EstimateItems } from "./EstimateItems";
 import { AnswerCard, DetailsCard, OptionsCard, SendToCard } from "./EstimateSide";
@@ -26,7 +27,7 @@ export function EstimateScreen({
   online: boolean;
 }) {
   const jobOpen = isJobOpen(job.status);
-  const editor = useEstimateEditor({ businessId, jobId: job.id, jobOpen, held, online });
+  const editor = useEstimateEditor({ businessId, jobId: job.id, jobOpen, held, email, online });
   const leave = useLeaveCheck(editor.changed);
   const { shown, isEditing, actions, check } = editor;
   const hasNoEmail = email === null;
@@ -61,6 +62,7 @@ export function EstimateScreen({
         }
       />
       <Notices editor={editor} held={held} online={online} jobOpen={jobOpen} />
+      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} />
       <div
         style={{
           display: "flex",
@@ -167,6 +169,7 @@ function Notices({
   const { previous } = held;
   return (
     <>
+      {notice?.kind === "done" ? <Banner type="success" title={notice.line} body="" /> : null}
       {notice?.kind === "refused" ? <Banner type="warning" title={notice.line} body="" /> : null}
       {notice?.kind === "conflict" ? (
         <ConflictBanner

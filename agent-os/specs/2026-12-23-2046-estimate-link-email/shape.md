@@ -75,7 +75,8 @@ no longer the customer's" (pages are not in `openapi.yaml`).
 ## Known limits
 
 - The provider took the first email but its answer was lost, and the email was corrected before the retry: Resend refuses the same
-  key with another body, so the new address gets nothing. Logged and reported today; B532 will mark it failed
+  key with another body, so the new address gets nothing. Fixed by B532: the key
+  changes with the address (agent-os/specs/2026-12-23-2155-estimate-email-failed)
 - The same happens to a send whose answer was lost during the deploy: the new API retries it with a changed body (the
   link now carries the hash) under the same key
 - While the old API still runs, a corrected email does not close links: it sends no hash and mails links without one
