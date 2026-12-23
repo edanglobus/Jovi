@@ -2,8 +2,10 @@
 // its action in this business (display only, the API decides), each failing on its own.
 import { addDays, businessClock, businessTimeToUtc, type JobsTableRow } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useBusinessDay, useNow } from "../../ui";
 import { readBalances, readTechJobs, teamKey } from "../api";
+import { type BalancesView, balanceOf } from "../team";
 
 type Part<Value> =
   | { state: "loading" }
@@ -21,21 +23,31 @@ export type TodayPart = Part<{
 
 export type TechFacts = { balance: BalancePart; today: TodayPart; timeZone: string | null };
 
-function useBalance(businessId: string, techId: string | null): BalancePart {
+/** Every tech's balance, one read for the rows and the panel, so they never say two amounts. */
+export function useBalances(businessId: string | null, actions: readonly string[]): BalancesView {
+  const reads = businessId !== null && actions.includes("balance.view_all");
   const query = useQuery({
-    queryKey: [...teamKey(businessId), "balances", techId],
-    queryFn: () => readBalances(businessId),
-    enabled: techId !== null,
+    queryKey: [...teamKey(businessId), "balances"],
+    queryFn: () => readBalances(businessId as string),
+    enabled: reads,
     staleTime: 0,
     gcTime: 0,
   });
-  if (techId === null) return null;
-  // Also after a failed read again: the held amount may be wrong by now.
+  const balances = query.data?.balances;
+  const byTech = useMemo(
+    () => new Map(balances?.map((one) => [one.techId, one.balanceCents])),
+    [balances],
+  );
+  if (!reads) return null;
+  // Also after a failed read again: the held amounts may be wrong by now.
   if (query.isError) return { state: "failed", onRetry: () => void query.refetch() };
-  if (!query.data) return { state: "loading" };
-  // Left out by the API: the tech has no entries.
-  const found = query.data.balances.find((one) => one.techId === techId);
-  return { state: "ready", balanceCents: found?.balanceCents ?? 0 };
+  return balances ? { state: "ready", byTech } : { state: "loading" };
+}
+
+function balancePart(balances: BalancesView, techId: string | null): BalancePart {
+  if (balances === null || techId === null) return null;
+  if (balances.state !== "ready") return balances;
+  return { state: "ready", balanceCents: balanceOf(balances.byTech, techId) };
 }
 
 /** From the business's midnight to the next, never the browser's. */
@@ -76,9 +88,11 @@ export function useTechFacts(
   businessId: string | null,
   techId: string | null,
   actions: readonly string[],
+  balances: BalancesView,
 ): TechFacts {
-  const may = (action: string) => (actions.includes(action) ? techId : null);
-  const id = businessId ?? "";
-  const balance = useBalance(id, businessId && may("balance.view_all"));
-  return { balance, ...useToday(id, businessId && may("job.view_all")) };
+  const mayToday = businessId !== null && actions.includes("job.view_all");
+  return {
+    balance: balancePart(balances, techId),
+    ...useToday(businessId ?? "", mayToday ? techId : null),
+  };
 }

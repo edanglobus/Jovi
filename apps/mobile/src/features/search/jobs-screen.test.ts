@@ -66,14 +66,24 @@ describe("the screen's parts", () => {
 
 describe("nothing to show (B541)", () => {
   it("Given no job at all, then New job shows only for someone who may create one, and a tech reads other words", () => {
-    const code = read("features/search/components/ListState.tsx");
+    const code = read("features/search/components/NoJobs.tsx");
 
     expect(code).toMatch(/const newJob = useNewJobAction\(\);/);
+    expect(code).toMatch(/newJob \? "search\.first" : "search\.firstTech"/);
     expect(code).toMatch(/newJob \? "search\.noneBody" : "search\.noneBodyTech"/);
     expect(en["search.noneBody"]).toBe(
       "When a customer calls, add the job here and send it to a tech.",
     );
     expect(en["search.noneBodyTech"]).not.toContain("customer calls");
+  });
+
+  it("Given no job at all, then the list keeps its card: the first row, outline rows, and the mascot once (B561)", () => {
+    const code = read("features/search/components/NoJobs.tsx");
+
+    expect(read("features/search/components/ListState.tsx")).toContain("<NoJobs");
+    expect(code).toMatch(/<GroupCard\b[\s\S]*<EmptyRow\b[\s\S]*<OutlineRows\b/);
+    expect(code.match(/<Mascot\b/g)).toHaveLength(1);
+    expect(en["search.first"]).toBe("Your first job goes here");
   });
 
   it("Given nothing to search in, then the search box and chips are gone", () => {

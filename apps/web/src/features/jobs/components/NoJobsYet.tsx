@@ -5,15 +5,17 @@ import { useOpenNewJob } from "../../ui";
 import { jobColumns } from "./JobsTable";
 
 const NO_ROWS: never[] = [];
+/** Only the heads show, so the zone and the time change nothing. */
+const HEADS = jobColumns("UTC", new Date(0));
 
 /** The business has no job at all (B545, B559, design/v4/empty-states/web-jobs.png): the table to
  * come, with the way to the first job in its first row. Nothing to search or filter yet. */
-export function NoJobsYet({ canCreate, timeZone }: { canCreate: boolean; timeZone: string }) {
+export function NoJobsYet({ canCreate }: { canCreate: boolean }) {
   const openNewJob = useOpenNewJob();
   return (
     <DataTable
       label={t("jobs.title")}
-      columns={jobColumns(timeZone, new Date())}
+      columns={HEADS}
       groups={NO_ROWS}
       rowId={(job) => job.id}
       card={() => ({ start: null })}

@@ -666,7 +666,14 @@ export interface HandDecision {
 export type DecideEstimateOutcome =
   | { outcome: "decided"; estimateId: string; decision: EstimateDecision; decidedAt: string }
   | {
-      outcome: "already_decided" | "not_sent" | "replaced" | "expired" | "job_closed" | "not_found";
+      outcome:
+        | "already_decided"
+        | "not_sent"
+        | "replaced"
+        | "expired"
+        | "job_closed"
+        | "email_changed"
+        | "not_found";
     };
 
 export interface OnceRequest {
@@ -702,10 +709,14 @@ export interface EstimatesRepo {
     userId: string,
     request: { businessId: string; estimateId: string } & HandDecision & OnceRequest,
   ): Promise<OnceEstimateOutcome<DecideByHandRefusal>>;
-  /** With no caller: the approve page, after the API checked the link token (B333). */
+  /**
+   * With no caller: the approve page, after the API checked the link token (B333). inbox: the hash
+   * of the address the link was mailed to (B533), null for a link with none. Never log it.
+   */
   decide(
     businessId: string,
     estimateId: string,
     decision: EstimateDecision,
+    inbox: string | null,
   ): Promise<DecideEstimateOutcome>;
 }

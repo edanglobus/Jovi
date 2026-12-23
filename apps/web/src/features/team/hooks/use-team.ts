@@ -19,6 +19,9 @@ export type TeamView = {
   invites: PendingInvite[] | undefined;
   /** Techs who left on their own; undefined as members, and always without team.erase. */
   pastMembers: PastMember[] | undefined;
+  /** Who matches this text shows. Page state only, never in the URL. */
+  search: string;
+  onSearch: (text: string) => void;
   onRetry: () => void;
   /** Access went away (an invite answered 403 or 404): hide everything until Try again. */
   onLost: () => void;
@@ -46,11 +49,13 @@ export function useTeam(): TeamView {
   const businessId = teamBusiness(businesses);
   const online = useOnline();
   const [lost, setLost] = useState(false);
+  const [search, setSearch] = useState("");
   // A new business starts clean, set during render so nothing of A shows on B.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setLost(false);
+    setSearch("");
   }
   const enabled = businessId !== null;
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
@@ -89,6 +94,8 @@ export function useTeam(): TeamView {
     members: shows ? members.data?.members : undefined,
     invites: shows ? invites.data?.invites : undefined,
     pastMembers: shows ? past.rows : undefined,
+    search,
+    onSearch: setSearch,
     onRetry: () => {
       setLost(false);
       void members.refetch();

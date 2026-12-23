@@ -17,8 +17,24 @@ const addressOf = (from: string) => from.match(/<([^>]+)>\s*$/)?.[1] ?? from.tri
 /** Drops control characters, line and paragraph separators, quotes, <> and backslash (header safety). */
 const cleanName = (name: string) => name.replace(/[\p{Cc}\p{Zl}\p{Zp}"<>\\]/gu, "");
 
-function reasonFor(status: number): EmailFailReason {
-  if (status === 400 || status === 422) return "rejected";
+/**
+ * A 400 or 422 is about one bad address only when it names the `to` field, or is JSON without a
+ * message. Anything else (a bad `from`, an answer we can't read) may be our side, so it must alert.
+ * The message may hold an address: read here, never kept.
+ */
+async function reasonFor(answer: Response): Promise<EmailFailReason> {
+  const { status } = answer;
+  if (status === 400 || status === 422) {
+    const json = (await answer.json().catch(() => undefined)) as
+      | { message?: unknown }
+      | null
+      | undefined;
+    if (json === undefined) return "not_allowed";
+    const message = json?.message;
+    return typeof message !== "string" || message === "" || message.includes("`to`")
+      ? "rejected"
+      : "not_allowed";
+  }
   if (status === 401 || status === 403) return "not_allowed";
   return "unavailable";
 }
@@ -66,7 +82,7 @@ export function createResendEmailSender({ apiKey, from, fetch }: ResendOptions):
         // Not kept as cause: the error may hold the request.
         throw new EmailSendFailed("unavailable");
       }
-      if (!answer.ok) throw new EmailSendFailed(reasonFor(answer.status), answer.status);
+      if (!answer.ok) throw new EmailSendFailed(await reasonFor(answer), answer.status);
 
       const json = (await answer.json().catch(() => undefined)) as { id?: unknown } | undefined;
       if (typeof json?.id !== "string" || json.id === "") {

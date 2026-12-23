@@ -3,8 +3,8 @@
 // (254:13008 Past members, 254:13358 Erase confirm). The whole Team page with its hooks in
 // happy-dom, as the owner sees the techs who left and erases one's data. No network: getApi is a
 // fake that answers by route id; the signed in person is a fake.
-// Assumed markup: `TeamPage` from the feature door; the Past members section is a `<section>`
-// holding a heading "Past members", its sub line and a table, one `<tbody><tr>` per past member,
+// Assumed markup: `TeamPage` from the feature door; the Past members section is what holds
+// a heading "Past members", its sub line and a table (B348: the card of a `DataTable`), one `<tbody><tr>` per past member,
 // after the team table in the page; "Erase data" is a button in the row; the confirm is the B282
 // `EraseDialog` (`role="alertdialog"`), Escape closes it as Keep data does; the page's error shows
 // "Try again" as a button. Dates are midday UTC, so the day is the same in every US time zone.
@@ -167,11 +167,14 @@ const named = (scope: ParentNode | null | undefined, name: string) =>
 const callsOf = (route: string) =>
   api.calls.filter((call) => call.route === route).map((call) => call.input as Input);
 
-/** The section whose heading reads "Past members". */
-const section = () =>
-  [...host.querySelectorAll("section")].find((one) =>
-    [...one.querySelectorAll("h1, h2, h3, h4")].some((h) => words(h) === "Past members"),
+/** The closest part of the page that holds the heading "Past members" and a table. */
+const section = () => {
+  let part: Element | null | undefined = [...host.querySelectorAll("h1, h2, h3, h4")].find(
+    (one) => words(one) === "Past members",
   );
+  while (part && !part.querySelector("table")) part = part.parentElement;
+  return part ?? undefined;
+};
 const pastRows = () => [...(section()?.querySelectorAll("tbody tr") ?? [])];
 const pastRowOf = (text: string) => pastRows().find((row) => words(row).includes(text));
 const teamTable = () => [...host.querySelectorAll("table")].find((t) => !section()?.contains(t));
@@ -248,7 +251,7 @@ describe("past members section", () => {
     expect(words(row).split("(347) 555-0188")).toHaveLength(2);
   });
 
-  it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs · erased Nov 1", "Erased" and no button', async () => {
+  it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs · erased Nov 1" and no button', async () => {
     world.past = () => ({
       ok: true,
       value: {
@@ -271,7 +274,8 @@ describe("past members section", () => {
     expect(row).toBeDefined();
     expect(words(row)).not.toMatch(/\(\d{3}\) \d{3}-\d{4}/);
     expect(words(row)).toContain("9 jobs · erased Nov 1");
-    expect(words(row)).toContain("Erased");
+    // Said once (B348): no "Erased" in the last column.
+    expect(words(row)).not.toContain("Erased");
     expect(row?.querySelector("button")).toBeNull();
   });
 
@@ -384,7 +388,7 @@ describe("past members erase confirm", () => {
     expect(callsOf("eraseMember")).toHaveLength(1);
   });
 
-  it('Given the erase answers 200, when the team reads again, then the confirm closes and Jordan\'s row shows "Removed person" and "Erased"', async () => {
+  it('Given the erase answers 200, when the team reads again, then the confirm closes and Jordan\'s row shows "Removed person" and when it was erased', async () => {
     await openConfirm();
     const readsBefore = callsOf("listPastMembers").length;
     world.erase = () => {
@@ -402,7 +406,7 @@ describe("past members erase confirm", () => {
     expect(callsOf("listPastMembers").length).toBeGreaterThan(readsBefore);
     expect(confirm()).toBeNull();
     expect(pastRowOf("Jordan Hayes")).toBeUndefined();
-    expect(words(pastRowOf("Removed person"))).toContain("Erased");
+    expect(words(pastRowOf("Removed person"))).toContain("38 jobs · erased Dec 16");
   });
 });
 

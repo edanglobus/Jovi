@@ -90,7 +90,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (top end of the content), opens the panel (`role="dialog"`, Escape or a click outside closes):
   the first page of `listNotifications`; an `export_ready` row reads its export by the row's own
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
-  (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
+  (`downloadLink` of `features/ui`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
@@ -168,7 +168,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
   the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
   `head.ts` (title, facts, Call / Text / Map), `PanelBanners`, `WhoCanTakeIt`, `JobDetails`, `JobMoney`,
-  `ClosePhotoCard`, the Estimate card, `JobHistory`; `footer.ts` says which buttons a status has. A done
+  `ClosePhotoCard`, the Estimate and Invoice cards, `JobHistory`; `footer.ts` says which buttons a status has. A done
   job starts with its Money. All from `GET /v1/jobs/{id}` (B157, `getJobDetail`, `gcTime` 0); until it
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
@@ -213,15 +213,22 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   from (`base`), so a background read never changes it; one action runs at a time; a save or send
   reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
-  save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `use-action-keys.ts` keeps one Idempotency-Key
+  save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `useActionKeys` (`features/ui`) keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
-- `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
-  as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
-  the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
+- `src/features/invoices/` (B336): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
+  (only once there is an invoice; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
+  share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
+  again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
+  `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
+  reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
+  reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check
+- `src/features/customers/`: `/customers`, the business's customers (B105, v4 B348): `PageSearch` (same rules
+  as jobs), a `DataTable` 25 at a time from `POST /v1/customers/search` (Show more customers joins the next page
+  by cursor, `heldPage`; an open customer stays), and the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
   from `POST /v1/jobs/search` (`customerId`, newest first, "Show more jobs"), Details, and "New job for
   Sarah" (`useOpenNewJob`). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
-  `validateSearch`, B255) opens that customer, from the page or `getCustomer` (404: "This
+  `validateSearch`, B255) opens that customer, from the list or `getCustomer` (404: "This
   customer is no longer available"); closing drops it. A job opens in the same place (`openJobId`, never in
   the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
   goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
@@ -312,7 +319,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
   hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
-  those who manage stay read only (`Table` `canSelect`). Invite a tech and a waiting invite open in one
+  those who manage stay read only (`rowOpen.canOpen`). Owes you (B348) is one `listBalances` for the page and the
+  panel (`useBalances`, only with `balance.view_all`; a failure or refusal hides only the amounts). The search
+  (`searchTeam`: name, phone, email) filters what was read, asks nothing and is page state. Invite a tech and a waiting invite open in one
   typing panel (B479): `hooks/use-team-invites.ts` says which is open, `InviteDrawer` draws around the
   shared form of `features/ui`, `hooks/use-cancel-invite.ts` is Cancel invite. A 403, or a 404 of a
   read or a new invite, hides every row until Try again; a 404 of a resend or cancel only means the
@@ -320,11 +329,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Past members (B305): with `team.erase`, `GET /v1/past-members` under `teamKey` (part of the
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
-  (plain props) through `hooks/use-past-members.ts`
+  (plain props) through `hooks/use-past-members.ts`; once erased its button goes, so the focus goes to the open panel (`openDrawer`)
+  or else the page's title (`pageHeading`)
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
-  `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
+  `PageSearch` (a page's search box), `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,

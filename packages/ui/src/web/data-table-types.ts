@@ -49,6 +49,8 @@ export type DataTableRowOpen<Row extends object> = {
   /** Names the row's open button ("Open job for Kevin Brooks"). */
   label: (row: Row) => string;
   onOpen: (row: Row) => void;
+  /** False: this row only shows, with no open button. Left out: every row opens. */
+  canOpen?: ((row: Row) => boolean) | undefined;
   /** The row that is open beside the list. */
   openId?: string | undefined;
   /** It opens in a looking Drawer (`modal={false}`), so columns make room (`besideNeeds`). */

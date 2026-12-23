@@ -35,7 +35,8 @@ interface Deps {
   emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
-  estimateUrl: (businessId: string, estimateId: string) => string;
+  /** inbox: the hash of the address this email goes to. The link works only while it is saved. */
+  estimateUrl: (businessId: string, estimateId: string, inbox: string) => string;
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
   logger: Logger;
@@ -120,7 +121,7 @@ export const sendEstimateEmail =
         to: facts.to,
         kind: "estimate",
         subject: `Your estimate from ${facts.name}: ${formatMoney(facts.totalCents)}`,
-        ...bodyOf(facts, estimateUrl(businessId, estimateId)),
+        ...bodyOf(facts, estimateUrl(businessId, estimateId, facts.inbox)),
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },

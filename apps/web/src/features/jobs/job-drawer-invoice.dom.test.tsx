@@ -1,0 +1,139 @@
+// Spec: agent-os/specs/2026-12-23-1930-web-invoice-screens (B336 part 1), "Card in the job drawer".
+// The jobs page with its hooks in happy-dom. The card is a <section> headed "Invoice".
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draftOver, FAILED_AT, invoice, TOTAL } from "../../../test/invoice-page.fake";
+import {
+  A,
+  api,
+  auth,
+  button,
+  canceledJob,
+  detailsOf,
+  dialog,
+  doneJob,
+  failed,
+  job,
+  never,
+  OWNER,
+  ok,
+  open,
+  openButton,
+  openFresh,
+  page,
+  press,
+  rowOf,
+  sentTo,
+  setUp,
+  shown,
+  tearDown,
+  words,
+} from "../../../test/jobs-page.fake";
+import { JobsPage } from ".";
+
+vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
+vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
+
+const card = () =>
+  [...(dialog()?.querySelectorAll("section") ?? [])].find(
+    (one) => words(one.querySelector("h2, h3")) === "Invoice",
+  );
+const viewLink = () =>
+  [...(card()?.querySelectorAll("a") ?? [])].find((one) => words(one) === "View invoice");
+const answers = (one: ReturnType<typeof invoice>) => {
+  api.answers.getJobInvoice = () => ok({ invoice: one });
+};
+
+async function openDrawer(row = job()) {
+  api.table = () => page([row]);
+  api.answers.getJobDetail = detailsOf([row]);
+  await openFresh(<JobsPage />);
+  await press(openButton(rowOf(row.customerName as string)));
+  return row;
+}
+
+beforeEach(async () => {
+  setUp();
+  auth.businesses = { [A]: [...OWNER, "job.close"] };
+  await open(<p />);
+});
+afterEach(tearDown);
+
+describe("the Invoice card in the job drawer", () => {
+  it("Given a job with a draft, sent, paid or replaced invoice, when its drawer opens, then the Invoice card shows its number, Draft, Unpaid, Paid or Replaced, the API's total, and View invoice linking to `/jobs/<id>/invoice`; also on a done and a canceled job", async () => {
+    const cases = [
+      ["draft", "Draft", job()],
+      ["sent", "Unpaid", job()],
+      ["paid", "Paid", doneJob()],
+      ["replaced", "Replaced", canceledJob()],
+    ] as const;
+
+    for (const [status, word, on] of cases) {
+      answers(invoice({ status }));
+
+      const row = await openDrawer(on);
+
+      expect(words(card())).toContain("1031");
+      expect(words(card())).toContain(word);
+      expect(words(card())).toContain(TOTAL);
+      expect(viewLink()?.getAttribute("href")).toBe(`/jobs/${row.id}/invoice`);
+      expect(sentTo("getJobInvoice").at(-1)?.input).toMatchObject({
+        params: { jobId: row.id },
+        query: { businessId: A },
+      });
+    }
+  });
+
+  it("Given a job with no invoice (404), or while the read runs, when its drawer shows, then there is no Invoice card", async () => {
+    for (const answer of [() => failed("not_found"), never]) {
+      const before = sentTo("getJobInvoice").length;
+      api.answers.getJobInvoice = answer;
+
+      await openDrawer();
+
+      expect(dialog()).not.toBeNull();
+      expect(sentTo("getJobInvoice").length).toBeGreaterThan(before);
+      expect(card()).toBeUndefined();
+    }
+  });
+
+  it("Given an invoice with `emailFailedAt`, or a draft whose version before it has it, when the drawer opens, then the card says the email failed", async () => {
+    const failedOne = invoice({ emailFailedAt: FAILED_AT });
+    api.answers.getInvoice = () => ok({ invoice: failedOne });
+    for (const one of [failedOne, draftOver(failedOne)]) {
+      answers(one);
+
+      await openDrawer();
+
+      expect(words(card())).toMatch(/email (failed|didn.t go out)/i);
+    }
+    // The control: nothing failed, nothing said.
+    answers(invoice());
+    await openDrawer();
+    expect(words(card())).toContain("1031");
+    expect(words(card())).not.toMatch(/email/i);
+  });
+
+  it("Given the invoice read fails with anything but a 403 or 404, when the drawer shows, then only the card says it couldn't load, with Try again; the rest of the drawer works", async () => {
+    // The Money card reads by itself too: it must not be the one that fails here.
+    api.answers.previewJobPercent = never;
+    for (const code of ["permission_denied", "no_business"]) {
+      api.answers.getJobInvoice = () => failed(code);
+      await openDrawer();
+      expect(card()).toBeUndefined();
+    }
+    api.answers.getJobInvoice = () => failed("internal_error");
+    await openDrawer();
+    expect(words(card())).toMatch(/couldn.t load/i);
+    expect(shown().match(/couldn.t load/gi)).toHaveLength(1);
+    expect(words(dialog())).toContain("Dani Reyes");
+    answers(invoice());
+
+    await press(
+      [...(card()?.querySelectorAll("button") ?? [])].find((one) => words(one) === "Try again"),
+    );
+
+    expect(words(card())).toContain("1031");
+    await press(button("Close"));
+    expect(dialog()).toBeNull();
+  });
+});

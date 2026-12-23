@@ -16,12 +16,13 @@ import {
   type JobSearch,
   type JobSearchPage,
 } from "@jovi/shared";
-import type { DrawerStat } from "@jovi/ui/web";
+import type { DataTableTextProps, DrawerStat } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
   pageState,
+  phoneText,
   type QueryView,
   type ZoneState,
 } from "../ui";
@@ -71,26 +72,64 @@ export const shortDate = (at: string, timeZone: string): string =>
     new Date(at),
   );
 
-/** "Dec 15 · Rekey", or "—" with no live job. */
-export const lastJobText = (customer: CustomerListItem, timeZone: string): string =>
-  customer.lastJob
-    ? t("customers.lastJob", {
-        date: shortDate(customer.lastJob.start, timeZone),
-        jobType: customer.lastJob.jobType,
+const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
+
+/** "Today", or "Dec 15", in the business time zone. */
+const dayText = (at: string, timeZone: string, now: Date): string =>
+  dayOf(new Date(at), timeZone) === dayOf(now, timeZone)
+    ? t("customers.today")
+    : shortDate(at, timeZone);
+
+/** Name over address. No name: the phone, as nothing else in the row has it. */
+export const customerText = (customer: CustomerListItem): DataTableTextProps => ({
+  top: customer.name ?? phoneText(customer.phone),
+  ...(customer.lastAddress && { bottom: customer.lastAddress }),
+});
+
+/** "Dec 15" over "Rekey", or "—" with no live job. */
+export const lastJobText = (
+  { lastJob }: CustomerListItem,
+  timeZone: string,
+  now: Date,
+): DataTableTextProps =>
+  lastJob
+    ? { top: dayText(lastJob.start, timeZone, now), bottom: lastJob.jobType }
+    : { top: t("customers.none") };
+
+/** A card's line: "Dec 15 · Rekey · 6 jobs", or "6 jobs". */
+export function cardLine(customer: CustomerListItem, timeZone: string, now: Date): string {
+  const { lastJob, pastJobCount } = customer;
+  const jobs = t("customers.jobs", { count: pastJobCount });
+  return lastJob
+    ? t("customers.cardLine", {
+        date: dayText(lastJob.start, timeZone, now),
+        jobType: lastJob.jobType,
+        jobs,
       })
-    : t("customers.none");
+    : jobs;
+}
 
 export const moneyText = (cents: number): string => formatMoney(cents as Cents);
 
-/** "412 customers" */
-export const countText = (page: CustomerSearchPage | undefined): string =>
-  t("customers.count", { count: page?.total ?? 0 });
-
-/** "Showing 26–40 of 40 customers" for page `pageNumber` (1 based). */
-export function showingText(page: CustomerSearchPage, pageNumber: number): string {
-  const from = (pageNumber - 1) * CUSTOMERS_PAGE_SIZE + 1;
-  return t("customers.showing", { from, to: from + page.items.length - 1, count: page.total });
+/** The pages read so far as one: every customer once, and the newest page's count and cursor. */
+export function heldPage(pages: readonly CustomerSearchPage[]): CustomerSearchPage | undefined {
+  const last = pages.at(-1);
+  if (!last || pages.length === 1) return last;
+  // A new job between two reads can put a customer on both pages.
+  const items = new Map<string, CustomerListItem>();
+  for (const page of pages) {
+    for (const customer of page.items)
+      if (!items.has(customer.id)) items.set(customer.id, customer);
+  }
+  return { ...last, items: [...items.values()] };
 }
+
+/** "25 of 412 customers"; with no next page the rows are all there is, whatever the last count said. */
+export const heldText = (page: CustomerSearchPage): string =>
+  t("customers.held", {
+    shown: page.items.length,
+    count: page.nextCursor === null ? page.items.length : page.total,
+  });
 
 /** The customer's job count and done total in their business (totals are per business). */
 export function jobTotals(
@@ -107,8 +146,6 @@ export const newJobText = ({ name }: Pick<CustomerListItem, "name">): string => 
   return first ? t("customers.drawer.newJob", { name: first }) : t("customers.drawer.newJobNoName");
 };
 
-const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
-
 /** The panel's numbers. The newest job is the answer's first row; none: no Last job. */
 export function statsOf(
   first: JobSearchPage,
@@ -118,8 +155,6 @@ export function statsOf(
 ): DrawerStat[] {
   const { jobs, amountCents } = jobTotals(first, businessId);
   const last = first.items[0];
-  const isToday =
-    last !== undefined && dayOf(new Date(last.start), timeZone) === dayOf(now, timeZone);
   return [
     {
       label: t("customers.drawer.spent"),
@@ -131,7 +166,7 @@ export function statsOf(
       ? [
           {
             label: t("customers.column.lastJob"),
-            value: isToday ? t("customers.drawer.today") : shortDate(last.start, timeZone),
+            value: dayText(last.start, timeZone, now),
           },
         ]
       : []),

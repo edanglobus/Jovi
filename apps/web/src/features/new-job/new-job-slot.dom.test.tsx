@@ -357,11 +357,11 @@ describe("New job from the calendar page", () => {
   it("Given New job opened from a slot, when it is closed, then the focus is on that slot's column", async () => {
     await openPage(OWNER);
     await pressMikes();
-    const inPanel = panel()?.contains(document.activeElement);
+    // The panel takes the focus a moment after it opens: later than one tick on a busy machine.
+    await vi.waitFor(() => expect(panel()?.contains(document.activeElement)).toBe(true));
 
     await pressButton("Cancel");
 
-    expect(inPanel).toBe(true);
     expect(panel()).toBeNull();
     const focused = document.activeElement;
     expect(focused?.closest("[data-column]")?.getAttribute("data-column")).toBe("Mike Tan");

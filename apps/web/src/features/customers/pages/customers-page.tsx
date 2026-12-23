@@ -1,40 +1,30 @@
 import type { CustomerSearchPage } from "@jovi/shared";
-import { DRAWER_ROOM } from "@jovi/ui/web";
+import { DRAWER_ROOM, EmptyState } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { JobPanel, type JobPanelView, LateAssigns } from "../../jobs";
 import {
   Banner,
-  EmptyState,
   ErrorState,
   LoadingState,
   OfflineBanner,
   PageHeader,
-  PagingFooter,
-  SearchBox,
+  PageSearch,
   searchText,
-  tableCard,
 } from "../../ui";
 import { CustomerDrawer } from "../components/CustomerDrawer";
 import { CustomersTable } from "../components/CustomersTable";
-import {
-  type CustomersPageState,
-  countText,
-  type DrawerCustomer,
-  nameText,
-  showingText,
-} from "../customers";
+import { type CustomersPageState, type DrawerCustomer, nameText } from "../customers";
 import { type CustomerJobsView, useCustomers } from "../hooks/use-customers";
 
 type PanelProps = {
+  /** Every customer loaded so far. */
   page: CustomerSearchPage | undefined;
   state: CustomersPageState;
   /** The business's; null until read, so no date shows in the wrong zone. */
   timeZone: string | null;
   search: string;
-  /** 1 based. */
-  pageNumber: number;
   selectedId: string | null;
-  /** B255: the open customer when not on the shown page (opened from the URL). */
+  /** B255: the open customer when not in the list (opened from the URL). */
   customer?: DrawerCustomer;
   /** B255: the customer in the URL is gone (404). */
   gone?: boolean;
@@ -51,8 +41,9 @@ type PanelProps = {
   onSearch: (text: string) => void;
   onSelect: (id: string) => void;
   onCloseCustomer: () => void;
-  onBack: () => void;
-  onAhead: () => void;
+  /** Asks for the page after the held ones. */
+  onMore: () => void;
+  isLoadingMore?: boolean;
   onRetry: () => void;
 };
 
@@ -71,7 +62,7 @@ function StateBanner({ state, onRetry }: { state: CustomersPageState; onRetry: (
 }
 
 /** What shows under the search box for each state. */
-function Body(props: PanelProps) {
+function Body(props: PanelProps & { openId: string | undefined }) {
   const { state, page, timeZone } = props;
   if (state === "loading") return <LoadingState label={t("customers.loading")} />;
   if (state === "error" || (state !== "offline" && !page)) {
@@ -100,31 +91,25 @@ function Body(props: PanelProps) {
   return (
     <>
       <StateBanner state={state} onRetry={props.onRetry} />
-      <section style={tableCard}>
-        <CustomersTable
-          customers={page.items}
-          timeZone={timeZone}
-          selectedId={props.selectedId}
-          onSelect={props.onSelect}
-        />
-        <PagingFooter
-          showing={showingText(page, props.pageNumber)}
-          back={props.pageNumber > 1}
-          ahead={page.nextCursor !== null}
-          onBack={props.onBack}
-          onAhead={props.onAhead}
-        />
-      </section>
+      <CustomersTable
+        page={page}
+        timeZone={timeZone}
+        openId={props.openId}
+        onSelect={props.onSelect}
+        isLoadingMore={props.isLoadingMore ?? false}
+        onMore={props.onMore}
+      />
     </>
   );
 }
 
 /** The customers page without hooks (data and state come in), so it renders in node tests. */
 export function CustomersPanel(props: PanelProps) {
+  const header = <PageHeader title={t("customers.title")} subtitle={t("customers.subtitle")} />;
   if (props.state === "no_access") {
     return (
       <>
-        <PageHeader title={t("customers.title")} />
+        {header}
         <EmptyState
           icon="user"
           title={t("customers.noAccess")}
@@ -144,14 +129,12 @@ export function CustomersPanel(props: PanelProps) {
       {/* Its own layer, so the banners stay under an open panel, which keeps its room free. */}
       <div className={open && DRAWER_ROOM} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.job?.late ?? []} />
-        <PageHeader title={t("customers.title")} subtitle={shown ? countText(shown) : undefined} />
-        <div style={{ marginBlockEnd: "var(--space-lg)" }}>
-          <SearchBox value={props.search} label={t("customers.search")} onChange={props.onSearch} />
-        </div>
+        {header}
+        <PageSearch value={props.search} label={t("customers.search")} onChange={props.onSearch} />
         {props.gone ? (
           <Banner type="warning" title={t("customers.gone")} body={t("customers.goneBody")} />
         ) : null}
-        <Body {...props} />
+        <Body {...props} openId={open?.id} />
       </div>
       {open && job && props.timeZone !== null ? (
         <JobPanel

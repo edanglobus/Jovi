@@ -1,6 +1,7 @@
 // B132 acceptance: emailed codes, sign up and forgot password, through the HTTP routes.
 // Spec: agent-os/specs/2026-12-15-0510-login-without-sms (acceptance.md, shape.md "B132 build")
 // B468 lines (a failed reset email): agent-os/specs/2026-12-23-0034-forgot-password-same-answer
+// B555 lines (the safe reason): agent-os/specs/2026-12-23-2047-links-out-of-logs
 // B411 lines on the public routes (limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps
 //
 // What these tests need from the build (written red first):
@@ -1400,4 +1401,58 @@ describe("Leaked-password lookup fails (B132 review)", () => {
     expect(error).toBeInstanceOf(LoginUnavailable);
     expect((error as Error).cause).toBe(lookupError);
   });
+});
+
+describe("The safe reason of a failed code email (B555)", () => {
+  const VENDOR_TEXT = `mailbox ${EMAIL} refused`;
+  const fromPort = (reason: "rejected" | "not_allowed" | "unavailable") =>
+    Object.assign(new EmailSendFailed(reason, 422), { message: VENDOR_TEXT });
+
+  // Sign up answers with the error; a reset hides it. Each has its own send.
+  it.each([
+    { asked: "sign_up", from: "rejected", error: fromPort("rejected"), reason: "rejected" },
+    {
+      asked: "sign_up",
+      from: "not_allowed",
+      error: fromPort("not_allowed"),
+      reason: "not_allowed",
+    },
+    {
+      asked: "sign_up",
+      from: "unavailable",
+      error: fromPort("unavailable"),
+      reason: "unavailable",
+    },
+    { asked: "sign_up", from: "no port", error: new Error(VENDOR_TEXT), reason: "failed" },
+    { asked: "reset", from: "rejected", error: fromPort("rejected"), reason: "rejected" },
+    { asked: "reset", from: "not_allowed", error: fromPort("not_allowed"), reason: "not_allowed" },
+    { asked: "reset", from: "unavailable", error: fromPort("unavailable"), reason: "unavailable" },
+    { asked: "reset", from: "no port", error: new Error(VENDOR_TEXT), reason: "failed" },
+  ])(
+    "Given a login code email ($asked) that fails with $from, when the log and the report are read, then the line has reason `$reason` and neither holds the address, the code or the vendor's text",
+    async ({ asked, error, reason }) => {
+      const tried: EmailMessage[] = [];
+      const email: EmailSender = {
+        async send(message) {
+          tried.push(message);
+          throw error;
+        },
+      };
+      const accounts = asked === "reset" ? [{ userId: USER_ID, email: EMAIL }] : [];
+      const { askSignUpCode, askReset, lines, errorReporter } = setup({ accounts, email });
+
+      await (asked === "reset" ? askReset() : askSignUpCode());
+
+      const failed = lines.filter((line) => line.message === "email_code_send_failed");
+      expect(failed).toHaveLength(1);
+      expect(failed[0]?.fields).toMatchObject({ reason });
+      expect(errorReporter.captured).toHaveLength(1);
+      const code = tried[0]?.text.match(CODE)?.[1] ?? "no code made";
+      // The request id is random and may hold any 6 digits by chance: read without it.
+      const written = [...lines, ...errorReporter.captured.flatMap((a) => [String(a.error), a])]
+        .map((part) => JSON.stringify(part, (key, value) => (key === "requestId" ? "" : value)))
+        .join(" ");
+      for (const raw of [EMAIL, "mailbox", code]) expect(written).not.toContain(raw);
+    },
+  );
 });

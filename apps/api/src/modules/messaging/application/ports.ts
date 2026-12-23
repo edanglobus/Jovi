@@ -190,6 +190,8 @@ export type EstimateEmailFacts =
   | {
       outcome: "send";
       to: string;
+      /** Hash of `to`, for the link. It can be guessed back: never log it. */
+      inbox: string;
       name: string;
       phone: string | null;
       address: PostalAddress | null;
@@ -239,8 +241,8 @@ export type EstimatePageFacts =
 export interface EstimateRepo {
   /** For the EstimateSent listener. */
   facts(businessId: string, estimateId: string): Promise<EstimateEmailFacts>;
-  /** For the estimate page, after the link token checked out. */
-  page(businessId: string, estimateId: string): Promise<EstimatePageFacts>;
+  /** For the estimate page, after the link token checked out. inbox: null for a link with none. */
+  page(businessId: string, estimateId: string, inbox: string | null): Promise<EstimatePageFacts>;
 }
 
 /** What the review request email is made from (B127); address null and suppressed are skipped. */

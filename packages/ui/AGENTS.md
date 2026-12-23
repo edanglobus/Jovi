@@ -102,6 +102,10 @@ VoiceOver reads a radio as one thing).
 `TabBar` floats over the page: what scrolls under it ends with `tabBarRoom(bottomInset)` free. Its height is fixed, so its
 words grow only to 1.2.
 
+A list that never had any (B561, `design/v4/empty-states`), inside its `GroupCard`: `EmptyRow` (`title`, `body?`, `icon?` plus,
+one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
+with no frame to keep (no internet).
+
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
@@ -193,7 +197,7 @@ string, `packages/ui` never calls `t()`.
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                         |
 | `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
-| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                   |
+| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `returnTo?`, `children`, `footer?`                                                                                                                                                      |
 | `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
 | `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?, checked?}[]` (`checked`: one choice of a set, `menuitemradio`), `icon?` (`more`), `trigger?`, `defaultOpen?`, `open?`, `onOpenChange?`, `align?` start \| end (default)                                                                           |
 | `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                                                                                               |
@@ -204,7 +208,8 @@ string, `packages/ui` never calls `t()`.
 - A list that never had any (B559) shows an `EmptyRow` (`title`, `body?`, `icon?` plus, `tone?` next or done, one button as
   `children`) where its first row will be, then `OutlineRows` (`rows?` 3) or a day's `HourLines` (`hours`). In a `DataTable`:
   `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
-  over the faded rows. In a `GroupCard`: `empty`. Outlines are still and hidden from screen readers: loading is `Skeleton`
+  over the faded rows. In a `GroupCard`: `empty`. A `ChartCard` with nothing to show yet draws
+  `OutlineChart` (`look` bars, grid, line), and `ProgressBar` with `steps` one piece per job to go. Outlines are still and hidden from screen readers: loading is `Skeleton`
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
@@ -214,8 +219,8 @@ string, `packages/ui` never calls `t()`.
   (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
   `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
   pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`
-- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), openId?, beside?}` opens on a click anywhere but a
-  control, and gives each row one real button (seen only as a focus ring). `rowAction`
+- `DataTable` rows: `rowOpen` `{label(row), onOpen(row), canOpen?(row), openId?, beside?}` opens on a click anywhere but a
+  control, and gives each row one real button (seen only as a focus ring); `canOpen` false: that row only shows. `rowAction`
   `{columnLabel, forRow(row)}` returns `{label, name, onSelect, busy?}`, `{label, name, href}` (a
   real link, `tel:` too) or `null`. A click on a row puts the focus on its open button first, so a
   drawer gives it back there
@@ -235,7 +240,7 @@ string, `packages/ui` never calls `t()`.
   sits beside the page from 1200 px: a region with no focus trap, and the page keeps room with
   `className={DRAWER_ROOM}`. `subject` is what it shows (a job's id): a new one takes the focus in. `startAt` / `returnTo` give another element for the focus on opening / closing (B475).
   Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
-  to what replaced it
+  to what replaced it. A `Dialog` over it whose opener goes away gives the focus to the panel: `returnTo={openDrawer}`, or with no panel open to the title: `pageHeading`
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
   `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
   `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`): the app can't
@@ -274,9 +279,9 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
   `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways
 - `Textarea` (B334): `label`, `hint?`, `error?`, `textarea` props; the Input's look and rules
-- `LineItems` (B334, estimates; invoices next): `label`, `labels` `{item, quantity, price, total}`, `rows`
+- `LineItems` (B334, estimates and invoices): `label`, `labels` `{item, quantity, price, total}`, `rows`
   `{id, item, quantity, price, total, remove?}[]` (a cell is text or an `Input`), `add?`, `totals`
-  `{label, value, strong?}[]`, `note?`. Under 560 px of card a line folds into a block
+  `{label, value, strong?}[]`, `note?`, `plain?` (no box: it is on a card already, B336). Under 560 px of card a line folds into a block
 - Charts (B440, B460): `ChartCard` `title`, `topic?` (small line above, then the title is bigger),
   `line?`, `action?`, `tint?` (the page's one blue card), `note?`, `noteAction?`, `children` (its
   `ChartCardHead` is also a `DataTable`'s `header`). `size` is always 0 to 1, `render` is the

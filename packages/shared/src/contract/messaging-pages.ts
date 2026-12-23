@@ -55,7 +55,7 @@ export const showEstimate = definePage({
   path: "/e/{token}",
   tag: "messaging",
   summary:
-    "The link in the estimate email: the sent version in the business's name, with Approve and Decline while it can be decided. Changes nothing; expired, replaced or closed shows only how to reach the business",
+    "The link in the estimate email: the sent version in the business's name, with Approve and Decline while it can be decided. Changes nothing; expired, replaced, closed or mailed to an address that is no longer the customer's shows only how to reach the business",
   params: estimatePageParams,
 });
 

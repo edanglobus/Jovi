@@ -43,8 +43,8 @@ import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
 import { TechBusyCheck, WhoCanTakeIt } from "./WhoCanTakeIt";
 
-/** Draws the Estimate card; passed in, as it reads by itself and this drawer has no hooks for it. */
-export type EstimateCardOf = (jobId: string, status: JobStatus) => ReactNode;
+/** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
+export type DocumentCardsOf = (jobId: string, status: JobStatus) => ReactNode;
 
 export type JobDrawerProps = {
   detail: JobDetailView;
@@ -66,8 +66,8 @@ export type JobDrawerProps = {
   close?: CloseJobView | undefined;
   /** B314: a done job's photo under Money, and its full size overlay. */
   closePhoto?: ClosePhotoView | undefined;
-  /** B334: the Estimate card of a job in this status; none without `job.close`. */
-  estimate?: EstimateCardOf | undefined;
+  /** B334, B336: the Estimate and Invoice cards of a job in this status; none without `job.close`. */
+  documents?: DocumentCardsOf | undefined;
   /** The signed-in person: never sent an offer, and not named as the tech in the cancel dialog. */
   userId?: string | null;
   timeZone: string;
@@ -290,7 +290,7 @@ function Body({
   resend,
   close,
   closePhoto,
-  estimate,
+  documents,
   timeZone,
   techs,
   sending,
@@ -321,7 +321,7 @@ function Body({
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />
-      {estimate?.(job.id, detail.job.status)}
+      {documents?.(job.id, detail.job.status)}
       {isDone ? details : null}
       <JobHistory job={detail.job} timeZone={timeZone} now={now} />
     </>

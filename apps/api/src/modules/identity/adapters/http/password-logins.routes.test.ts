@@ -5,6 +5,7 @@
 // Lines that need the real database (sessions, audit rows, stored HMACs) are in
 // password-logins.routes.db.test.ts and supabase/tests/password_login.sql.
 // B510 lines (a failed email change send): agent-os/specs/2026-12-23-1231-email-change-same-answer
+// B555 lines (the safe reason): agent-os/specs/2026-12-23-2047-links-out-of-logs
 // B411 lines on the email change and the shared IP cap: agent-os/specs/2026-12-22-2104-email-code-caps
 //
 // What these tests need from the build (written red first):
@@ -1579,4 +1580,49 @@ describe("Email change hides a failed send (B510)", () => {
     expect(vendor.tried).toEqual([]);
     expect(wait.lengths).toEqual([]);
   });
+});
+
+describe("The safe reason of a failed change notice (B555)", () => {
+  const OLD = "sam@example.com";
+  const NEW = "new@example.com";
+  const VENDOR_TEXT = `mailbox ${OLD} refused`;
+  const fromPort = (reason: "rejected" | "not_allowed" | "unavailable") =>
+    Object.assign(new EmailSendFailed(reason, 422), { message: VENDOR_TEXT });
+
+  it.each([
+    { from: "rejected", error: fromPort("rejected"), reason: "rejected" },
+    { from: "not_allowed", error: fromPort("not_allowed"), reason: "not_allowed" },
+    { from: "unavailable", error: fromPort("unavailable"), reason: "unavailable" },
+    { from: "no port", error: new Error(VENDOR_TEXT), reason: "failed" },
+  ])(
+    "Given a change notice email that fails with $from, when the log and the report are read, then the line has reason `$reason` and neither holds an address, the code or the vendor's text",
+    async ({ error, reason }) => {
+      let failing = false;
+      const app = setup({
+        vendor: (fake) => ({
+          async send(message) {
+            if (failing) throw error;
+            return fake.send(message);
+          },
+        }),
+      });
+      const sam = await app.person(OLD);
+      await app.askEmailChange(sam, NEW);
+      const code = app.lastCode(NEW);
+      failing = true;
+
+      const response = await app.confirmEmailChange(sam, NEW, code);
+
+      expect(response.status).toBe(200);
+      const failed = app.lines.filter((line) => line.message === "email_change_notice_failed");
+      expect(failed).toHaveLength(1);
+      expect(failed[0]?.fields).toMatchObject({ reason });
+      const captured = app.errorReporter.captured.flatMap((a) => [String(a.error), a]);
+      // The request id is random and may hold any 6 digits by chance: read without it.
+      const written = [...app.lines, ...captured]
+        .map((part) => JSON.stringify(part, (key, value) => (key === "requestId" ? "" : value)))
+        .join(" ");
+      for (const raw of [OLD, NEW, "mailbox", code]) expect(written).not.toContain(raw);
+    },
+  );
 });

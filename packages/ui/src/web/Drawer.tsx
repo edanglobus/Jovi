@@ -17,6 +17,11 @@ const NOT_PHONE = "(min-width: 600px)";
 /** For the page behind a looking panel: keeps its 560 px free while it is open beside the page. */
 export const DRAWER_ROOM = "min-[1200px]:pe-[560px]";
 
+const DRAWER = "data-drawer";
+
+/** The panel that is open now, for a dialog over it whose opener goes away (`returnTo`). */
+export const openDrawer = (): HTMLElement | null => document.querySelector(`[${DRAWER}]`);
+
 export type DrawerAction = {
   label: string;
   onSelect: () => void;
@@ -148,6 +153,7 @@ export function Drawer({
         {beside ? null : <Base.Backdrop className={SCRIM} />}
         <Base.Popup
           ref={popup}
+          {...{ [DRAWER]: "" }}
           initialFocus={() => startAt?.() ?? popup.current}
           finalFocus={() => returnTo?.() ?? goBackTo()}
           {...(beside ? { role: "region" } : { "aria-modal": true })}

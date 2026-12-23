@@ -291,33 +291,26 @@ describe("team page list", () => {
     expect(callsOf("listInvites")).toEqual([{ query: { businessId: A } }]);
   });
 
-  it('Given an owner, two active techs, one disabled tech and two pending invites, when the page shows, then the rows are the members in API order, the invites are in a table of their own above, and the header reads "4 people · 2 invites pending"', async () => {
+  it('Given an owner, two active techs, one disabled tech and two pending invites, when the page shows, then the rows are the members in API order, the invites are in a table of their own above, and the footer reads "3 techs"', async () => {
     await open();
 
-    const names = rows().map((row) => words(row.querySelector("td")));
+    const names = rows().map((row) => words(row.querySelector("td [title]")));
 
-    expect(names.map((cell) => cell.split(" (")[0])).toEqual([
-      "Avi Cohen",
-      "Mike Ortiz",
-      "Dani Levi",
-      "Sam Hill",
-    ]);
+    expect(names).toEqual(["Avi Cohen", "Mike Ortiz", "Dani Levi", "Sam Hill"]);
     expect(tables()).toHaveLength(2);
     expect(words(tables()[0])).toMatch(/Rosa Lima.*Lee Park/);
-    expect(shown()).toContain("4 people · 2 invites pending");
+    expect(shown()).toContain("3 techs");
   });
 
-  it('Given a member, when the row shows, then it reads the name with the phone as "(347) 555-0101" under it, the role name, Takes jobs "Yes" or "No", and the status pill Active or Disabled', async () => {
+  it('Given a member, when the row shows, then it reads the name with the phone as "(347) 555-0101" under it, and the status Active or Disabled; an owner has the role before the phone', async () => {
     await open();
 
     const dani = words(rowOf("Dani Levi"));
     const sam = words(rowOf("Sam Hill"));
 
     expect(dani.indexOf("Dani Levi")).toBeLessThan(dani.indexOf("(347) 555-0101"));
-    expect(dani).toContain("Technician");
-    expect(dani).toContain("Yes");
     expect(dani).toContain("Active");
-    expect(sam).toContain("No");
+    expect(words(rowOf("Avi Cohen"))).toContain("Owner · (718) 555-0100");
     expect(sam).toContain("Disabled");
     expect(sam).not.toContain("Active");
   });
@@ -333,7 +326,7 @@ describe("team page list", () => {
     expect(words(rows()[1]?.querySelector("td")).startsWith("(347) 555-0109")).toBe(true);
   });
 
-  it('Given a tech at 40%, when the row shows, then Tech share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given a member who manages the business, then it reads "—"', async () => {
+  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given a member who manages the business, then it reads "—"', async () => {
     await open();
 
     expect(words(rowOf("Dani Levi"))).toContain("40%");
