@@ -38,6 +38,8 @@ Looks are classes with v4 variables: `features/ui/ui.css` for the shared parts, 
 - **A Banner's button is secondary**: one primary per page. This is the banner half of B490; its job drawer
   half stays there
 - **The failed log out has no mascot**: he is never beside an error (`apps/web/AGENTS.md`)
+- **`RouterLink` is `exact`** (found in the browser): the router put `aria-current` on Business on every tab, and the
+  v4 look reads that mark
 - **`ErrorState`'s `minBlockSize` goes**: nothing but its own test uses it
 
 ## Existing tests that change
@@ -46,6 +48,7 @@ Looks are classes with v4 variables: `features/ui/ui.css` for the shared parts, 
 | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `ui/components.test.tsx`         | Banner's colors are read as its type's mark and the css; the `minBlockSize` test keeps only its body line |
 | `auth/components/styles.test.ts` | Deleted with `authStyles`                                                                                 |
+| `auth/pages/auth-pages.test.tsx` | Its last check: auth now has no color of its own (they were in `authStyles`) |
 
 Every other test passes unchanged, also those of jobs, money, team, setup and `session-end.dom.test.tsx`.
 

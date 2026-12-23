@@ -15,8 +15,13 @@ const PlainLink: LinkComponent = ({ href, children, ...rest }) => (
   </a>
 );
 
-/** Moves through the router, not a full page load. */
-export const RouterLink: LinkComponent = ({ href, ...rest }) => <Link to={href} {...rest} />;
+/**
+ * Moves through the router, not a full page load. `exact`: else the router marks a link to
+ * `/settings` as the current page on every page under it.
+ */
+export const RouterLink: LinkComponent = ({ href, ...rest }) => (
+  <Link to={href} activeOptions={{ exact: true }} {...rest} />
+);
 
 const LinkContext = createContext<LinkComponent>(PlainLink);
 
