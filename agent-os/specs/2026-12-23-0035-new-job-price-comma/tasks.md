@@ -10,4 +10,4 @@ integer cents" (section "Data and ops"); backlog B492; `centsOfText` from #734.
 - [x] 2. Red: `form.test.ts` from `acceptance.md`. The last two lines may pass already: they guard
       what must stay
 - [x] 3. Green: `form.ts` uses `centsOfText`; own `priceCents` and the unused `toCents` import go
-- [ ] 4. `pnpm verify` green, reviews, retro, PR ready
+- [x] 4. `pnpm verify` green, reviews, retro, PR ready
