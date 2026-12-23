@@ -192,13 +192,13 @@ reset role;
 
 select is(
   (select array_agg(format('%s %s', f, r) order by 1)
-     from (values ('identity.create_business(uuid,text,text,smallint)'::regprocedure),
+     from (values ('identity.create_business(uuid,text,text,smallint,text)'::regprocedure),
                   ('jobs.load_trade_pack(uuid,text,jsonb)'::regprocedure)) fns(f)
     cross join (values ('jovi_api'), ('authenticated'), ('anon'), ('service_role'), ('public')) roles(r)
     where case when r = 'public' then exists (select 1 from aclexplode(coalesce((select proacl from pg_proc where oid = f), acldefault('f', (select proowner from pg_proc where oid = f)))) a
                                                where a.grantee = 0 and a.privilege_type = 'EXECUTE')
                else has_function_privilege(r, f, 'execute') end),
-  array['identity.create_business(uuid,text,text,smallint) jovi_api', 'jobs.load_trade_pack(uuid,text,jsonb) jovi_api'],
+  array['identity.create_business(uuid,text,text,smallint,text) jovi_api', 'jobs.load_trade_pack(uuid,text,jsonb) jovi_api'],
   'Given the onboarding functions, when their grants are checked, then only the API role can run them'
 );
 

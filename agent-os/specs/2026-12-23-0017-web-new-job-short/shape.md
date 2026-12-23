@@ -108,7 +108,8 @@ keeps it while the drawer is open and passes `customer` to `NewJobDrawer`. As on
 
 - "1 job today" by each tech: no answer has it before the job exists, so it is left out
 - Later today and Pick a day have no list and no count, for the same reason. Closing this gap needs a
-  route "who is free at this time"; the parent leaves new API fields out, so it is a follow-up
+  route "who is free at this time"; the parent leaves new API fields out, so it is a follow-up. Done in
+  B499: `../2026-12-23-2115-who-is-free-later`
 
 - No suggestions for the customer's last address: they would push the rows down with nothing to pick
 - The picture has no line for Urgent, today's drawer does: "Techs see a red Urgent tag" stays

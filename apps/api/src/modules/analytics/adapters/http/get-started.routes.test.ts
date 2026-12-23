@@ -377,3 +377,105 @@ describe("POST /v1/get-started/confirm-setup", () => {
     expect(confirmCalls()).toHaveLength(1);
   });
 });
+
+// B537 acceptance, API side: `steps=needed` is one statement holding
+// `analytics.get_started_needed($1)`, answering like `analytics.get_started` with 3 or 5 steps.
+// Which steps come is the database's (supabase/tests/get_started.sql).
+// Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+describe("GET /v1/get-started?steps=needed (B537)", () => {
+  const ALONE_KEYS = ["job_types_and_split", "create_job", "close_job"] as const;
+  const aloneAnswer = {
+    outcome: "ok",
+    steps: ALONE_KEYS.map((key, i) => ({ key, done: i === 0 })),
+    done_count: 1,
+    all_done: false,
+    hidden: false,
+    show: true,
+  };
+
+  function neededSetup(answer: () => unknown = () => aloneAnswer) {
+    const db = createFakeDb((text) => {
+      if (text.includes("analytics.get_started_needed(")) return [{ answer: answer() }];
+      if (text.includes("analytics.get_started(")) return [{ answer: answerOf(TWO) }];
+      return [{}];
+    });
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (token) => callers[token] as Caller,
+      db,
+    });
+    const read = (steps: string, token = "olive") =>
+      app.request(`/v1/get-started?businessId=${BUSINESS}${steps}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+    const asked = () =>
+      db.calls.filter((call) => call.text.includes("analytics.get_started_needed("));
+    return { read, asked };
+  }
+
+  it("Given an owner who is alone, when they read with `steps=needed`, then the 3 steps come with their own counts; without `steps`, then all 5 steps, counted over 5", async () => {
+    const { read, asked } = neededSetup();
+
+    const needed = await read("&steps=needed");
+    const all = await read("");
+
+    expect([needed.status, all.status]).toEqual([200, 200]);
+    expect(await needed.json()).toEqual({
+      steps: ALONE_KEYS.map((key, i) => ({ key, done: i === 0 })),
+      doneCount: 1,
+      allDone: false,
+      hidden: false,
+      show: true,
+    } satisfies GetStarted);
+    expect(((await all.json()) as GetStarted).steps.map((step) => step.key)).toEqual([...KEYS]);
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
+  });
+
+  it("Given `steps` is another word, when get started is read, then the answer is 400 `validation_failed`", async () => {
+    const { read, asked } = neededSetup();
+
+    const refused = await read("&steps=all");
+    const before = asked().length;
+    await read("&steps=needed");
+
+    expect(refused.status).toBe(400);
+    expect((await errorOf(refused)).code).toBe("validation_failed");
+    expect([before, asked().length]).toEqual([0, 1]);
+  });
+
+  it("Given a tech or dispatcher of business A (no `business.manage`), when they read get started with `steps=needed`, then they get 403 `permission_denied`; the owner of business B gets 404 `not_found`", async () => {
+    const { read, asked } = neededSetup();
+
+    const answers = [];
+    for (const token of ["ann", "dora", "bob"]) {
+      const response = await read("&steps=needed", token);
+      answers.push([response.status, (await errorOf(response)).code]);
+    }
+    const before = asked().length;
+    await read("&steps=needed");
+
+    expect(answers).toEqual([
+      [403, "permission_denied"],
+      [403, "permission_denied"],
+      [404, "not_found"],
+    ]);
+    // Only the owner's read reaches the database.
+    expect([before, asked().length]).toEqual([0, 1]);
+  });
+
+  it("Given the owner lost `business.manage` after the token was issued, when they read with `steps=needed`, then they get 403 (checked live); given they are no member any more, then 404", async () => {
+    const lost = neededSetup(() => {
+      throw dbRefused("only someone who manages the business reads get started");
+    });
+    const gone = neededSetup(() => ({ outcome: "not_found" }));
+
+    const refused = await lost.read("&steps=needed");
+    const missing = await gone.read("&steps=needed");
+
+    expect([refused.status, missing.status]).toEqual([403, 404]);
+    expect((await errorOf(refused)).code).toBe("permission_denied");
+    expect((await errorOf(missing)).code).toBe("not_found");
+  });
+});

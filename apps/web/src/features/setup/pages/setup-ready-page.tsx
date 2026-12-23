@@ -18,16 +18,16 @@ import { ReadyRows } from "../components/ReadyRows";
 import { SetupPage } from "../components/SetupPage";
 import { TodayPreview } from "../components/TodayPreview";
 import { useSetupReady } from "../hooks/use-setup-ready";
-import { type SetupReadySearch, setupBusiness } from "../setup-steps";
+import { type SetupSearch, setupBusiness } from "../setup-steps";
 
-function Ready({ businessId, isAlone }: { businessId: string; isAlone: boolean }) {
+function Ready({ businessId }: { businessId: string }) {
   const businesses = useBusinesses();
   // New job opens in the first business it is given.
   const own = useMemo(
     () => ({ [businessId]: businesses[businessId] ?? [] }),
     [businesses, businessId],
   );
-  const ready = useSetupReady(businessId, isAlone);
+  const ready = useSetupReady(businessId);
   const { answers, toToday } = ready;
   const name = firstNameOf(ready.name);
   const today = t("setUpReady.today");
@@ -42,6 +42,7 @@ function Ready({ businessId, isAlone }: { businessId: string; isAlone: boolean }
           <TodayPreview
             timeZone={answers?.business.timeZone ?? browserTimeZone() ?? "UTC"}
             isInvited={(answers?.invited.length ?? 0) > 0}
+            isAlone={answers?.isAlone ?? false}
           />
         }
         {...(canCreate
@@ -55,7 +56,6 @@ function Ready({ businessId, isAlone }: { businessId: string; isAlone: boolean }
         {answers ? (
           <ReadyRows
             answers={answers}
-            trade={ready.trade}
             // As Settings picks the one it shows.
             canEdit={viewAllBusiness(businesses, "business.manage") === businessId}
           />
@@ -79,9 +79,9 @@ function Ready({ businessId, isAlone }: { businessId: string; isAlone: boolean }
 }
 
 export function SetupReadyPage() {
-  const { businessId: wanted, alone } = useSearch({ strict: false }) as SetupReadySearch;
+  const wanted = (useSearch({ strict: false }) as SetupSearch).businessId;
   // Display only: the API checks every call.
   const businessId = setupBusiness(useBusinesses(), wanted, "business.manage", "team.manage");
   if (businessId === null) return <Navigate to="/" replace />;
-  return <Ready key={businessId} businessId={businessId} isAlone={alone === true} />;
+  return <Ready key={businessId} businessId={businessId} />;
 }

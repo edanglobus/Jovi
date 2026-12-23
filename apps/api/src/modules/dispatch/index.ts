@@ -3,6 +3,7 @@
 import type { Db } from "../../platform/db";
 import type { OutboxDeliverer } from "../../platform/outbox";
 import type { RateLimits } from "../../platform/rate-limit";
+import { createFreeAtRepo } from "./adapters/db/free-at.repo";
 import { createHandBackRepo } from "./adapters/db/hand-back.repo";
 import {
   createAvailabilityRepo,
@@ -12,11 +13,13 @@ import {
 import { createPullBackRepo } from "./adapters/db/pull-back.repo";
 import { createTakeBackRepo } from "./adapters/db/take-back.repo";
 import { mountDispatchRoutes } from "./adapters/http/dispatch.routes";
+import { mountFreeAtRoutes } from "./adapters/http/free-at.routes";
 import { mountHandBackRoutes } from "./adapters/http/hand-back.routes";
 import { mountPullBackRoutes } from "./adapters/http/pull-back.routes";
 import { mountTakeBackRoutes } from "./adapters/http/take-back.routes";
 import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
 import { getAvailability, listUnavailableTechs, setAvailability } from "./application/availability";
+import { listTechsFreeAt } from "./application/free-at";
 import { handBackJob } from "./application/hand-back";
 import { measureOfferDistance } from "./application/measure-distance";
 import {
@@ -33,6 +36,7 @@ import { takeBackJob } from "./application/take-back";
 export type { OffersSent } from "./application/offers";
 export {
   mountDispatchRoutes,
+  mountFreeAtRoutes,
   mountHandBackRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
@@ -58,6 +62,7 @@ export function createDispatchModule(deps: {
     getAvailability: getAvailability({ availability }),
     setAvailability: setAvailability({ availability }),
     listUnavailableTechs: listUnavailableTechs({ unavailable: createUnavailableRepo(deps.db) }),
+    listTechsFreeAt: listTechsFreeAt({ freeAt: createFreeAtRepo(deps.db) }),
     handBackJob: handBackJob({ handBacks: createHandBackRepo(deps.db), outbox: deps.outbox }),
     takeBackJob: takeBackJob({ takeBacks: createTakeBackRepo(deps.db), outbox: deps.outbox }),
     pullBackJob: pullBackJob({ pullBacks: createPullBackRepo(deps.db), outbox: deps.outbox }),

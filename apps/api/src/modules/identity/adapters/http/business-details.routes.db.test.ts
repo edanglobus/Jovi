@@ -2,7 +2,13 @@
 // moves nothing in the ledger, and History months answer it for every member.
 // Spec: agent-os/specs/2026-12-21-0630-settle-up-day
 import { randomUUID } from "node:crypto";
-import type { ApiError, BusinessDetails, HistoryMonths } from "@jovi/shared";
+import {
+  type ApiError,
+  type BusinessDetails,
+  type GetStarted,
+  getStartedStepKeys,
+  type HistoryMonths,
+} from "@jovi/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -239,5 +245,125 @@ describe("settle-up day permissions on a real database (B195)", () => {
     });
     expect(other.status).toBe(404);
     expect(await other.text()).not.toContain("settleUp");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade (B537)
+describe("works alone on a real database (B537)", () => {
+  const savedAlone = async (businessId: string) =>
+    (await db.admin`select works_alone from identity.businesses where id = ${businessId}`)[0]
+      ?.works_alone as boolean | null;
+  const aloneAudits = async (businessId: string) => [
+    ...(await db.admin`
+      select actor_user_id, after ->> 'works_alone' as after_alone from audit.log
+       where business_id = ${businessId} and table_name = 'identity.businesses'
+         and 'works_alone' = any (changed_columns) and action = 'identity.businesses.update'`),
+  ];
+  /** Each kind of answer with its code. */
+  const refusal = async (response: Response) => [response.status, await codeOf(response)];
+  const needed = (s: Shop, businessId = s.businessId) =>
+    send(s.app, s.owner, "GET", `/v1/get-started?businessId=${businessId}&steps=needed`);
+
+  it("Given a new business, when its details are read, then `worksAlone` is left out; given the owner sends `worksAlone` true, then the answer and the next read have true; the same with false", async () => {
+    const s = await shop();
+    const fresh = await businessOf(await s.get());
+
+    const seen = [];
+    for (const worksAlone of [true, false]) {
+      const answer = await businessOf(await s.patch({ worksAlone }));
+      seen.push(answer.worksAlone, (await businessOf(await s.get())).worksAlone);
+    }
+
+    expect(fresh).not.toHaveProperty("worksAlone");
+    expect(seen).toEqual([true, true, false, false]);
+  });
+
+  it("Given a business that is alone, when only the name is sent, then `worksAlone` stays; when only `worksAlone` is sent, then the name, phone, address and split stay", async () => {
+    const s = await shop();
+    const splitOf = async () =>
+      (await send(s.app, s.owner, "GET", `/v1/businesses/${s.businessId}/split`)).json();
+    const address = {
+      street: "100 Main St",
+      unit: null,
+      city: "Dallas",
+      region: "TX",
+      postalCode: "75201",
+      country: "US",
+    };
+    await s.patch({ worksAlone: true, phone: "+12145550106", address });
+    const split = await splitOf();
+
+    const renamed = await businessOf(await s.patch({ name: "Lock Pro" }));
+    const changed = await businessOf(await s.patch({ worksAlone: false }));
+
+    expect(renamed).toMatchObject({ name: "Lock Pro", worksAlone: true });
+    expect(changed).toEqual({ ...renamed, worksAlone: false });
+    expect(changed).toMatchObject({ phone: "+12145550106", address });
+    expect(await splitOf()).toEqual(split);
+  });
+
+  it("Given `worksAlone` changes, then the audit log has one row for `identity.businesses` with the owner as actor; when it is sent again, then the answer is the same and no second audit row is written", async () => {
+    const s = await shop();
+
+    const first = await s.patch({ worksAlone: true });
+    const again = await s.patch({ worksAlone: true });
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect((await businessOf(first)).worksAlone).toBe(true);
+    expect(await again.json()).toEqual(await first.json());
+    expect(await aloneAudits(s.businessId)).toEqual([
+      { actor_user_id: s.ownerId, after_alone: "true" },
+    ]);
+  });
+
+  it("Given a business that is alone, when a tech is invited or joins, then `worksAlone` is still true, and get started has all 5 steps again", async () => {
+    const s = await shop();
+    await s.patch({ worksAlone: true });
+    const keysOf = async () =>
+      ((await (await needed(s)).json()) as GetStarted).steps.map((step) => step.key);
+    const before = await keysOf();
+
+    await techOf(s);
+
+    expect((await businessOf(await s.get())).worksAlone).toBe(true);
+    expect(before).toEqual(["job_types_and_split", "create_job", "close_job"]);
+    expect(await keysOf()).toEqual([...getStartedStepKeys]);
+  });
+
+  it("Given a tech of business A, or the owner who lost `business.manage` after the token was issued, when they send `worksAlone` or read with `steps=needed`, then they get 403 and nothing is saved", async () => {
+    const s = await shop();
+    const tech = await techOf(s);
+    const path = `/v1/businesses/${s.businessId}`;
+    const saved = await s.patch({ worksAlone: true });
+
+    const techs = [
+      await refusal(await send(s.app, tech, "PATCH", path, { worksAlone: false })),
+      await refusal(await needed({ ...s, owner: tech })),
+    ];
+    await db.admin`
+      update identity.role_permissions set deleted_at = now()
+       where business_id = ${s.businessId} and permission_key = 'business.manage'`;
+    const owners = [
+      await refusal(await s.patch({ worksAlone: false })),
+      await refusal(await needed(s)),
+    ];
+
+    expect(saved.status).toBe(200);
+    expect([...techs, ...owners]).toEqual(Array(4).fill([403, "permission_denied"]));
+    expect(await savedAlone(s.businessId)).toBe(true);
+  });
+
+  it("Given the owner of business B, when they do either for business A, then they get 404 `not_found` and A is unchanged", async () => {
+    const a = await shop();
+    const b = await shop();
+    await a.patch({ worksAlone: true });
+
+    const change = await send(b.app, b.owner, "PATCH", `/v1/businesses/${a.businessId}`, {
+      worksAlone: false,
+    });
+    const read = await needed(b, a.businessId);
+
+    expect([await refusal(change), await refusal(read)]).toEqual(Array(2).fill([404, "not_found"]));
+    expect(await savedAlone(a.businessId)).toBe(true);
   });
 });

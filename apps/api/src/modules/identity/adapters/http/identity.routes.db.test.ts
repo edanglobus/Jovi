@@ -1,7 +1,13 @@
 // Spec: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Routes against the real database").
 // Spec: agent-os/specs/2026-12-14-2350-business-details (acceptance, all API lines).
 import { randomUUID } from "node:crypto";
-import { type ApiError, type TradePack, tradePacks } from "@jovi/shared";
+import {
+  type ApiError,
+  type BusinessDetails,
+  type TradePack,
+  tradePackKeys,
+  tradePacks,
+} from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import { createFakeSmsProvider } from "../../../../integrations/sms";
@@ -22,12 +28,12 @@ async function createBusinessAs(phone: string, tradePack = "locksmith") {
   const userId = await db.signUp(phone);
   const token = await db.tokenFor(userId);
   const businessId = randomUUID();
-  const create = async (trade = tradePack) =>
+  const create = async (trade = tradePack, id = businessId) =>
     db.app().request("/v1/businesses", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token.bearer}` },
       body: JSON.stringify({
-        id: businessId,
+        id,
         name: "Lone Star Locks",
         timeZone: "America/Chicago",
         tradePack: trade,
@@ -161,6 +167,120 @@ describe("POST /v1/businesses with each trade against the real database (B471)",
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade (B537)
+describe("the business keeps its trade, on the real database (B537)", () => {
+  /** The details as the owner reads them, with a token that holds the business. */
+  async function detailsOf(userId: string, businessId: string) {
+    const { bearer } = await db.tokenFor(userId);
+    const response = await db.app().request(`/v1/businesses/${businessId}`, {
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    return ((await response.json()) as { business: BusinessDetails }).business;
+  }
+  const loadedPacks = async (businessId: string) => {
+    const rows = await db.admin`
+      select distinct trade_pack from jobs.job_types where business_id = ${businessId}`;
+    return rows.map((row) => row.trade_pack as string);
+  };
+  /** Saves a business as the API does, and stops before its job types load. */
+  const saveOnly = (userId: string, businessId: string, trade: string) =>
+    db
+      .openDb(1)
+      .asCaller(userId, (query) =>
+        query("select identity.create_business($1, $2, $3, $4::smallint, $5)", [
+          businessId,
+          "Lone Star Locks",
+          "America/Chicago",
+          35,
+          trade,
+        ]),
+      );
+
+  it("Given each trade, when a business is created with it, then its details answer that trade", async () => {
+    const answered = await Promise.all(
+      tradePackKeys.map(async (trade, n) => {
+        const { userId, businessId } = await createBusinessAs(`+1512555371${n}`, trade);
+        return (await detailsOf(userId, businessId)).trade;
+      }),
+    );
+
+    expect(answered).toEqual([...tradePackKeys]);
+  });
+
+  it("Given a business created with one trade, when the request is sent again with another, then the details still answer the first, and the job types are the first trade's", async () => {
+    const { userId, businessId, create } = await createBusinessAs("+15125553720", "plumbing");
+
+    const again = await create("electrical");
+
+    expect(again.status).toBe(201);
+    expect((await detailsOf(userId, businessId)).trade).toBe("plumbing");
+    expect(await loadedPacks(businessId)).toEqual(["plumbing"]);
+  });
+
+  it("Given the first request saved the business but loaded no job types, when it is sent again with another trade, then the first trade's job types load", async () => {
+    const { userId, create } = await createBusinessAs("+15125553721", "other");
+    const businessId = randomUUID();
+    await saveOnly(userId, businessId, "plumbing");
+    const before = await loadedPacks(businessId);
+
+    const again = await create("electrical", businessId);
+
+    expect(again.status, await again.clone().text()).toBe(201);
+    expect(before).toEqual([]);
+    expect(await loadedPacks(businessId)).toEqual(["plumbing"]);
+    expect((await detailsOf(userId, businessId)).trade).toBe("plumbing");
+  });
+
+  it('Given a business created with "other", when the request is sent again with plumbing, then plumbing\'s job types load and the details answer plumbing', async () => {
+    const { userId, businessId, create } = await createBusinessAs("+15125553722", "other");
+    const before = (await detailsOf(userId, businessId)).trade;
+
+    const again = await create("plumbing");
+
+    expect(again.status).toBe(201);
+    expect(before).toBe("other");
+    expect(await loadedPacks(businessId)).toEqual(["plumbing"]);
+    expect((await detailsOf(userId, businessId)).trade).toBe("plumbing");
+  });
+
+  it.each([
+    ["a new business", "+15125553723", false],
+    ['one created with "other"', "+15125553724", true],
+  ])(
+    "Given two requests with different trades at the same moment (%s), then the saved trade is the one whose job types loaded",
+    async (_case, phone, isThere) => {
+      const first = await createBusinessAs(phone, "other");
+      const businessId = isThere ? first.businessId : randomUUID();
+
+      const answers = await Promise.all([
+        first.create("plumbing", businessId),
+        first.create("electrical", businessId),
+      ]);
+
+      expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
+      const { trade } = await detailsOf(first.userId, businessId);
+      expect(trade).toMatch(/^(plumbing|electrical)$/);
+      expect(await loadedPacks(businessId)).toEqual([trade]);
+    },
+  );
+
+  it("Given a business from before (no trade), when its details are read, then `trade` is left out; when its create is sent again, then it stays left out", async () => {
+    const { userId, businessId, create } = await createBusinessAs("+15125553725", "plumbing");
+    const known = (await detailsOf(userId, businessId)).trade;
+    await db.admin`update identity.businesses set trade = null where id = ${businessId}`;
+
+    const before = await detailsOf(userId, businessId);
+    const again = await create("plumbing");
+    const after = await detailsOf(userId, businessId);
+
+    expect(known).toBe("plumbing");
+    expect(before).not.toHaveProperty("trade");
+    expect(again.status).toBe(201);
+    expect(after).not.toHaveProperty("trade");
+  });
+});
+
 // B113: business details.
 
 let phoneCount = 0;
@@ -261,6 +381,8 @@ describe("GET /v1/businesses/{businessId}", () => {
         googlePlace: null,
         // B195: Friday by default; its date follows the real clock here.
         settleUp: { weekday: 5, nextOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+        // B537: as it was created.
+        trade: "locksmith",
       },
     });
   });
@@ -304,6 +426,8 @@ describe("PATCH /v1/businesses/{businessId}", () => {
         googlePlace: null,
         // B195: Friday by default; its date follows the real clock here.
         settleUp: { weekday: 5, nextOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+        // B537: as it was created.
+        trade: "locksmith",
       },
     };
     expect(response.status).toBe(200);

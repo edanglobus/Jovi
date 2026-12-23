@@ -1,5 +1,6 @@
 import type { CustomerListItem, CustomerSearchPage } from "@jovi/shared";
 import { DataTable, type DataTableColumn, DataTableText } from "@jovi/ui/web";
+import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { useNow } from "../../ui";
 import { cardLine, customerText, heldText, lastJobText, moneyText } from "../customers";
@@ -11,6 +12,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
     header: t("customers.column.customer"),
     width: 220,
     minWidth: 120,
+    outline: "person",
     cell: (customer) => <DataTableText {...customerText(customer)} />,
   },
   {
@@ -24,6 +26,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
     id: "jobs",
     header: t("customers.column.jobs"),
     width: 90,
+    outline: "line",
     cell: (customer) => customer.pastJobCount,
   },
   {
@@ -31,6 +34,7 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
     header: t("customers.column.spent"),
     align: "end",
     width: 110,
+    outline: "line",
     cell: (customer) => <DataTableText top={moneyText(customer.spentCents)} />,
   },
 ];
@@ -43,6 +47,8 @@ export function CustomersTable({
   onSelect,
   isLoadingMore,
   onMore,
+  empty,
+  outline = false,
 }: {
   page: CustomerSearchPage;
   timeZone: string;
@@ -51,6 +57,10 @@ export function CustomersTable({
   onSelect: (id: string) => void;
   isLoadingMore: boolean;
   onMore: () => void;
+  /** In the rows' place when there are none. */
+  empty?: ReactNode;
+  /** With `empty`: the shape of the rows to come. */
+  outline?: boolean;
 }) {
   // Ticks each minute: at midnight "Today" becomes a date.
   const now = useNow();
@@ -71,7 +81,9 @@ export function CustomersTable({
         end: <DataTableText top={moneyText(customer.spentCents)} />,
         note: cardLine(customer, timeZone, now),
       })}
-      footerNote={heldText(page)}
+      empty={empty}
+      outline={outline}
+      {...(page.items.length > 0 && { footerNote: heldText(page) })}
       {...(page.nextCursor !== null && {
         loadMore: { label: t("customers.more"), onLoad: onMore, loading: isLoadingMore },
       })}

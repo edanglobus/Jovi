@@ -34,7 +34,7 @@ function setup(outcome: CreateBusinessOutcome) {
 
 describe("createBusiness", () => {
   it("given a new business, when it is created, then the chosen pack is loaded into it and its job types come back", async () => {
-    const { run, loads } = setup({ outcome: "created", business });
+    const { run, loads } = setup({ outcome: "created", business, trade: "locksmith" });
     const result = await run(OLIVE, input);
     expect(result.ok && result.value.business).toEqual(business);
     expect(result.ok && result.value.jobTypes.map((type) => type.key)).toEqual(
@@ -44,10 +44,31 @@ describe("createBusiness", () => {
   });
 
   it("given a business this person already created, when it is created again, then the pack is loaded again (a no-op) and the saved business comes back", async () => {
-    const { run, loads } = setup({ outcome: "existing", business });
+    const { run, loads } = setup({ outcome: "existing", business, trade: "locksmith" });
     const result = await run(OLIVE, input);
     expect(result.ok && result.value.business).toEqual(business);
     expect(loads).toHaveLength(1);
+  });
+
+  // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+  it("Given the first request saved the business but loaded no job types, when it is sent again with another trade, then the first trade's job types load", async () => {
+    const { run, loads } = setup({ outcome: "existing", business, trade: "plumbing" });
+
+    const result = await run(OLIVE, { ...input, tradePack: "electrical" });
+
+    expect(loads.map((load) => load.pack)).toEqual([tradePacks.plumbing]);
+    expect(result.ok && result.value.jobTypes.map((type) => type.key)).toEqual(
+      tradePacks.plumbing.jobTypes.map((type) => type.key),
+    );
+  });
+
+  it("Given a business from before (no trade), when its create is sent again, then the pack it was sent loads and the answer has no trade", async () => {
+    const { run, loads } = setup({ outcome: "existing", business, trade: null });
+
+    const result = await run(OLIVE, { ...input, tradePack: "electrical" });
+
+    expect(loads.map((load) => load.pack)).toEqual([tradePacks.electrical]);
+    expect(result.ok && result.value.business).toEqual(business);
   });
 
   it("given an id another person used, when it is created, then the answer is business_id_taken and no pack is loaded", async () => {

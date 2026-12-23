@@ -13,6 +13,9 @@ const saved = {
   time_zone: "America/New_York",
   google_place: null,
   settle_up_weekday: 5,
+  // B537: null is not known.
+  trade: null,
+  works_alone: null,
 };
 const details = {
   id: BUSINESS,
@@ -86,8 +89,8 @@ describe("business details repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10) as answer",
-        params: [BUSINESS, null, null, true, null, null, false, null, false, null],
+        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11) as answer",
+        params: [BUSINESS, null, null, true, null, null, false, null, false, null, null],
       },
     ]);
   });
@@ -108,6 +111,7 @@ describe("business details repo", () => {
       false,
       null,
       false,
+      null,
       null,
     ]);
   });
@@ -130,6 +134,7 @@ describe("business details repo", () => {
       null,
       false,
       null,
+      null,
     ]);
   });
 
@@ -146,6 +151,7 @@ describe("business details repo", () => {
       true,
       null,
       false,
+      null,
       null,
     ]);
   });
@@ -186,6 +192,7 @@ describe("business details repo", () => {
       JSON.stringify(brightRow),
       false,
       null,
+      null,
     ]);
   });
 
@@ -207,6 +214,7 @@ describe("business details repo", () => {
       false,
       null,
       true,
+      null,
       null,
     ]);
   });
@@ -230,4 +238,39 @@ describe("business details repo", () => {
 
     expect(answer).toEqual({ outcome: "found", business: { ...details, googlePlace: bright } });
   });
+
+  // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+  it.each([true, false])(
+    "Given the owner sends `worksAlone` %s, when the change is saved, then only it is sent and it is mapped back with the trade",
+    async (worksAlone) => {
+      const db = createFakeDb(() => [
+        {
+          answer: {
+            outcome: "updated",
+            business: { ...saved, trade: "plumbing", works_alone: worksAlone },
+          },
+        },
+      ]);
+
+      const answer = await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, { worksAlone });
+
+      expect(answer).toEqual({
+        outcome: "updated",
+        business: { ...details, trade: "plumbing", worksAlone },
+      });
+      expect(db.calls[0]?.params).toEqual([
+        BUSINESS,
+        null,
+        null,
+        false,
+        null,
+        null,
+        false,
+        null,
+        false,
+        null,
+        worksAlone,
+      ]);
+    },
+  );
 });

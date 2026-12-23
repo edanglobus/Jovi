@@ -1,5 +1,5 @@
 import type { CustomerSearchPage } from "@jovi/shared";
-import { DRAWER_ROOM, EmptyState } from "@jovi/ui/web";
+import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { JobPanel, type JobPanelView, LateAssigns } from "../../jobs";
 import {
@@ -10,6 +10,7 @@ import {
   PageHeader,
   PageSearch,
   searchText,
+  useOpenNewJob,
 } from "../../ui";
 import { CustomerDrawer } from "../components/CustomerDrawer";
 import { CustomersTable } from "../components/CustomersTable";
@@ -22,6 +23,8 @@ type PanelProps = {
   state: CustomersPageState;
   /** The business's; null until read, so no date shows in the wrong zone. */
   timeZone: string | null;
+  /** The business has no customer at all: nothing to search yet. */
+  isNew?: boolean;
   search: string;
   selectedId: string | null;
   /** B255: the open customer when not in the list (opened from the URL). */
@@ -61,6 +64,39 @@ function StateBanner({ state, onRetry }: { state: CustomersPageState; onRetry: (
   );
 }
 
+/** The first row before the business has any customer (design/v4/empty-states/web-customers.png). */
+function FirstCustomer({ canAddJob }: { canAddJob: boolean }) {
+  const openNewJob = useOpenNewJob();
+  return (
+    <EmptyRow icon="users" title={t("customers.first")} body={t("customers.firstBody")}>
+      {canAddJob && openNewJob ? (
+        <Button variant="secondary" size="sm" icon="plus" onClick={() => openNewJob()}>
+          {t("newJob.open")}
+        </Button>
+      ) : null}
+    </EmptyRow>
+  );
+}
+
+/** Under the heads when no customer shows. */
+function NoRows({ isNew, search, canAddJob, onSearch }: PanelProps) {
+  if (isNew) return <FirstCustomer canAddJob={canAddJob ?? false} />;
+  const q = searchText(search);
+  // The search was just cleared: the list is on its way back.
+  if (!q) return null;
+  return (
+    <EmptyState
+      icon="search"
+      title={t("customers.noMatch", { q })}
+      body={t("customers.noMatchBody")}
+    >
+      <Button variant="secondary" size="sm" onClick={() => onSearch("")}>
+        {t("ui.clearSearch")}
+      </Button>
+    </EmptyState>
+  );
+}
+
 /** What shows under the search box for each state. */
 function Body(props: PanelProps & { openId: string | undefined }) {
   const { state, page, timeZone } = props;
@@ -72,18 +108,6 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         body={t("customers.errorBody")}
         onRetry={props.onRetry}
       />
-    );
-  }
-  if (state === "empty") {
-    const q = searchText(props.search);
-    return q ? (
-      <EmptyState
-        icon="search"
-        title={t("customers.noMatch", { q })}
-        body={t("customers.noMatchBody")}
-      />
-    ) : (
-      <EmptyState icon="users" title={t("customers.empty")} body={t("customers.emptyBody")} />
     );
   }
   // No zone yet: no rows, so no date shows in the wrong zone.
@@ -98,6 +122,8 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         onSelect={props.onSelect}
         isLoadingMore={props.isLoadingMore ?? false}
         onMore={props.onMore}
+        outline={props.isNew ?? false}
+        empty={<NoRows {...props} />}
       />
     </>
   );
@@ -130,7 +156,13 @@ export function CustomersPanel(props: PanelProps) {
       <div className={open && DRAWER_ROOM} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.job?.late ?? []} />
         {header}
-        <PageSearch value={props.search} label={t("customers.search")} onChange={props.onSearch} />
+        {props.isNew ? null : (
+          <PageSearch
+            value={props.search}
+            label={t("customers.search")}
+            onChange={props.onSearch}
+          />
+        )}
         {props.gone ? (
           <Banner type="warning" title={t("customers.gone")} body={t("customers.goneBody")} />
         ) : null}

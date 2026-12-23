@@ -1,5 +1,6 @@
-// Postgres side of GetStartedRepo: analytics.get_started, analytics.hide_get_started and
-// analytics.confirm_get_started_setup (migration 20261223222000). The database reads each step from data and checks the caller live.
+// Postgres side of GetStartedRepo: analytics.get_started, analytics.hide_get_started,
+// analytics.confirm_get_started_setup (migration 20261223222000) and analytics.get_started_needed
+// (20261224030000). The database reads each step from data and checks the caller live.
 import { type GetStarted, getStartedStepKeys } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -38,6 +39,8 @@ export function createGetStartedRepo(db: Db): GetStartedRepo {
   return {
     read: (userId, businessId) =>
       call(userId, "select analytics.get_started($1) as answer", businessId),
+    readNeeded: (userId, businessId) =>
+      call(userId, "select analytics.get_started_needed($1) as answer", businessId),
     hide: (userId, businessId) =>
       call(userId, "select analytics.hide_get_started($1) as answer", businessId),
     confirmSetup: (userId, businessId) =>

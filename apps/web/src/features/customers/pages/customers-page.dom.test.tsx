@@ -619,13 +619,39 @@ describe("customers page customer drawer", () => {
 });
 
 describe("customers page states", () => {
-  it('Given no customers and no search, when the page shows, then "No customers yet" and "New callers are added when you create their first job." show', async () => {
+  // B560, spec 2026-12-23-2100-empty-states: this page keeps its table when empty.
+  it('Given no customers and no search, when the page shows, then the heads are there and the first row says "Your first customer shows here", with nothing to search yet', async () => {
     api.search = () => listOf([], 0);
 
     await open();
 
-    expect(shown()).toContain("No customers yet");
-    expect(shown()).toContain("New callers are added when you create their first job.");
+    expect([...host.querySelectorAll("th")].map((head) => head.textContent)).toContain("Last job");
+    expect(shown()).toContain("Your first customer shows here");
+    expect(shown()).toContain("Each one is saved when you make their job.");
+    expect(host.querySelectorAll('tr[aria-hidden="true"]').length).toBeGreaterThan(1);
+    expect(host.querySelector('input[type="search"]')).toBeNull();
+  });
+
+  it("Given a search with no match, then the heads and the search stay, and Clear search brings the list back", async () => {
+    const everyone = api.search;
+    await open();
+    api.search = () => listOf([], 0);
+    type("zzz");
+    await wait(300);
+    await settle();
+    const heads = host.querySelectorAll("th").length;
+    api.search = everyone;
+
+    await press(button("Clear search"));
+    const cleared = shown();
+    await wait(300);
+    await settle();
+
+    // While the list is on its way back, no words about a search that is gone.
+    expect(cleared).not.toContain("No customer matches");
+    expect(heads).toBeGreaterThan(1);
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("");
+    expect(shown()).toContain("Tom Becker");
   });
 
   it('Given a search "(718) 555-01" with no match, when the page shows, then "No customer matches “(718) 555-01”" and "Try the full number or a street name. New callers are added when you create their first job." show', async () => {
@@ -641,7 +667,7 @@ describe("customers page states", () => {
     expect(shown()).toContain(
       "Try the full number or a street name. New callers are added when you create their first job.",
     );
-    expect(shown()).not.toContain("No customers yet");
+    expect(shown()).not.toContain("Your first customer shows here");
   });
 
   it('Given the list fails to load, when the page shows, then "Customers couldn\'t load" with Try again shows, and loading shows while it (or the business time zone) loads', async () => {

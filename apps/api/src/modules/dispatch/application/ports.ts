@@ -6,6 +6,7 @@ import type {
   OfferState,
   OfferView,
   SkippedTech,
+  TechFreeAt,
 } from "@jovi/shared";
 
 export interface Offer {
@@ -86,6 +87,18 @@ export interface AvailabilityRepo {
 /** Techs who turned new offers off in one business (B149); null when the caller is not in it. */
 export interface UnavailableRepo {
   list(userId: string, businessId: string): Promise<string[] | null>;
+}
+
+/** The time a job would take, before it exists. */
+export interface TimeAsked {
+  businessId: string;
+  start: string;
+  minutes: number;
+}
+
+/** Everyone else who can take jobs, by tech id (B499). */
+export interface FreeAtRepo {
+  list(userId: string, asked: TimeAsked): Promise<TechFreeAt[]>;
 }
 
 /** What one hand-back did: done now, a repeat of a done one, or refused. */
