@@ -1,4 +1,4 @@
-// "Job given back. The office can send it again." on Today after a hand-back (B115).
+// "Job given back. The office can send it again." above the tab bar after a hand-back (B115).
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";

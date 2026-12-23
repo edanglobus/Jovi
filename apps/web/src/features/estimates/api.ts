@@ -85,24 +85,30 @@ export const createDraft = async (
     }),
   ).estimate;
 
+/** What a write is over: the estimate as the person saw it, never as a later read. */
+type Seen = Pick<Estimate, "id" | "updatedAt">;
+
 export const editDraft = async (
   businessId: string,
-  estimateId: string,
+  { id, updatedAt }: Seen,
   body: EstimateFormBody,
 ): Promise<Estimate> =>
   valueOrThrow(
-    await getApi().call(editEstimate, { params: { estimateId }, body: { businessId, ...body } }),
+    await getApi().call(editEstimate, {
+      params: { estimateId: id },
+      body: { businessId, ...body, updatedAt },
+    }),
   ).estimate;
 
 export const markSent = async (
   businessId: string,
-  estimateId: string,
+  { id, updatedAt }: Seen,
   idempotencyKey: string,
 ): Promise<Estimate> =>
   valueOrThrow(
     await getApi().call(sendEstimate, {
-      params: { estimateId },
-      body: { businessId },
+      params: { estimateId: id },
+      body: { businessId, updatedAt },
       idempotencyKey,
     }),
   ).estimate;

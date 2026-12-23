@@ -12,6 +12,7 @@ import {
   notificationSwitches,
   notificationSwitchOf,
   pageRoutes,
+  pushChannelOf,
   readNotification,
   setNotificationSetting,
 } from "../index";
@@ -45,6 +46,7 @@ describe("messaging contract", () => {
       "job_closed",
       "job_stuck",
       "job_added",
+      "invoice_email_failed",
       "evening_summary",
       "new_device_login",
       "export_ready",
@@ -103,6 +105,18 @@ describe("messaging contract", () => {
 
     expect(audience.job_added).toBe("owner");
     expect(switches).toContain("job_added");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B451. Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
+  it("Given the categories, when they are read, then `invoice_email_failed` is an owner category with its own switch and push channel `jobs`", () => {
+    const audience: Record<string, string> = notificationAudience;
+    const switches: readonly string[] = notificationSwitches;
+    const channels: Record<string, string> = pushChannelOf;
+
+    expect(audience.invoice_email_failed).toBe("owner");
+    expect(switches).toContain("invoice_email_failed");
+    expect(channels.invoice_email_failed).toBe("jobs");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
   });
 

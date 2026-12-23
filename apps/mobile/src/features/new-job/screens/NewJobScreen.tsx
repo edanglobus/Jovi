@@ -58,7 +58,7 @@ import { sendButtonLabel, whoOf, whoOptions } from "../who";
 
 const close = () => (router.canGoBack() ? router.back() : router.replace("/today"));
 
-/** Route params from a calendar slot; all empty from the Today button. */
+/** Route params from a calendar slot; all empty from the tab bar's "+". */
 type SlotRoute = Partial<Record<keyof SlotParams, string>>;
 /** Route params from a customer card (B84). */
 type CustomerRoute = Partial<Record<keyof CustomerParams, string>>;
@@ -101,7 +101,7 @@ export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: 
     fixed: slotBusiness ?? fromCustomer?.businessId ?? null,
   });
   const businessId = choice.businessId;
-  // No business that allows it: nothing to show (the Today button is hidden too).
+  // No business that allows it: nothing to show (the "+" is hidden too).
   if (!signedIn || !businessId) return <View style={styles.screen} />;
   const actions = businesses[businessId] ?? [];
   const canSeeCustomers = actions.includes("customer.view");
@@ -182,7 +182,12 @@ function NewJobSheet(props: {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {draft ? (
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          // Nested: Android's sheet would take the drag instead of the form.
+          <ScrollView
+            nestedScrollEnabled
+            contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
+          >
             {businessRow}
             <TextField
               label={t("newJob.phone")}

@@ -1,9 +1,9 @@
 // Invoice PDF, email, resend and download on a real database: the send queues the work, the queue
 // item builds, saves and emails, and the routes answer. The vendors are fakes.
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
-// 2026-12-23-0033-invoice-email-address-cap
+// 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed
 import { createHash, randomUUID } from "node:crypto";
-import type { ApiError, Invoice } from "@jovi/shared";
+import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createFakeEmailSender,
@@ -14,7 +14,7 @@ import { createFakeFileStorage, createFakeLogoReader } from "../../../../integra
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { startTestDb, type TestDb, untilWaiting } from "../../../../platform/testing";
 import { createStorageCleanup } from "../../../files";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
@@ -1494,6 +1494,131 @@ describe("invoice email limit per address", () => {
 
     expect(await statusOf(invoice.id)).toBe("draft");
     expect(await items(s)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed (B451)
+describe("an invoice email that failed for good", () => {
+  /** The provider is down for all 5 tries of what waits, then up again. */
+  async function failForGood(world: World) {
+    const { send: works } = world.email;
+    world.email.send = async () => {
+      throw new EmailSendFailed("unavailable", 503);
+    };
+    for (let n = 0; n < 5; n++) await runQueue(world);
+    // The item planned when the email was parked.
+    await world.app.queue.runDue();
+    world.email.send = works;
+  }
+  const byId = async (s: Shop, id: string) =>
+    answer(await call(s.owner, "GET", `/v1/invoices/${id}?businessId=${s.businessId}`));
+  const ofJob = async (s: Shop, jobId: string) =>
+    answer(await call(s.owner, "GET", `/v1/jobs/${jobId}/invoice?businessId=${s.businessId}`));
+  const failedNotices = async (s: Shop) => {
+    const path = `/v1/notifications?businessId=${s.businessId}`;
+    const response = await expectStatus(await call(s.owner, "GET", path), 200);
+    const { items: listed } = (await response.json()) as { items: ListedNotification[] };
+    return listed.filter((n) => n.category === "invoice_email_failed");
+  };
+  async function failedInvoice(s: Shop) {
+    const made = await sent(s);
+    await failForGood(s.world);
+    const { emailFailedAt } = await byId(s, made.invoice.id);
+    expect(emailFailedAt, "the invoice is marked").toEqual(expect.any(String));
+    return { ...made, emailFailedAt };
+  }
+
+  it("Given a provider that is down for 5 tries, when the queue has run, then `getInvoice` and `getJobInvoice` answer `emailFailedAt` and the owner's list has one notice with the job type", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await sent(s);
+    const [type] = await db.admin`
+      select t.name from jobs.job_types t join jobs.jobs j on j.job_type_id = t.id
+       where j.id = ${jobId}`;
+
+    await failForGood(world);
+
+    expect(await items(s)).toMatchObject([{ state: "parked", tries: 5 }]);
+    const { emailFailedAt } = await byId(s, invoice.id);
+    expect(emailFailedAt).toEqual(expect.any(String));
+    expect((await ofJob(s, jobId)).emailFailedAt).toBe(emailFailedAt);
+    expect(await failedNotices(s)).toMatchObject([{ jobId, jobTitle: type?.name, readAt: null }]);
+  });
+
+  it("Given that failed invoice, when a resend works, then it answers `emailFailedAt` null and it stays null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await failedInvoice(s);
+
+    const resent = await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(resent.emailFailedAt).toBeNull();
+    expect(world.invoiceMails()).toHaveLength(1);
+    expect((await byId(s, invoice.id)).emailFailedAt).toBeNull();
+  });
+
+  it("Given that failed invoice, when a resend is refused with 429, then `emailFailedAt` stays", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    // The send and 4 resends fill the job's hour.
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, invoice.id));
+    await failForGood(world);
+    const { emailFailedAt } = await byId(s, invoice.id);
+    const queued = (await items(s)).length;
+
+    await tooMany(await resend(s, s.owner, invoice.id));
+
+    expect(emailFailedAt).toEqual(expect.any(String));
+    expect((await byId(s, invoice.id)).emailFailedAt).toBe(emailFailedAt);
+    expect(await items(s)).toHaveLength(queued);
+  });
+
+  it("Given a repeat of a resend with its Idempotency-Key after the new email failed, then nothing is queued and it answers the mark as it is now", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await failedInvoice(s);
+    const key = randomUUID();
+    const first = await answer(await resend(s, s.owner, invoice.id, key));
+    await failForGood(world);
+    const queued = (await items(s)).length;
+
+    const repeat = await answer(await resend(s, s.owner, invoice.id, key));
+
+    expect(first.emailFailedAt).toBeNull();
+    expect(repeat.emailFailedAt).toEqual(expect.any(String));
+    expect(repeat.emailFailedAt).toBe((await byId(s, invoice.id)).emailFailedAt);
+    expect(await items(s)).toHaveLength(queued);
+  });
+
+  it("Given a resend that holds the job, when the email it follows is settled as failed at the same time, then neither ends in a deadlock", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await sent(s);
+    const [item] = await items(s);
+    const emailId = item?.payload.emailId ?? "";
+    const documents = createDocumentsModule({
+      db: pool,
+      outbox: { deliverDue: async () => undefined },
+      rateLimits: world.deps.rateLimits,
+    });
+
+    // As jobs.invoice_job and resend_invoice lock: the job, then the invoice.
+    let settling: Promise<unknown> = Promise.resolve();
+    await db.admin.begin(async (tx) => {
+      const [me] = await tx`select pg_backend_pid() as pid`;
+      await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
+      settling = documents
+        .settleEmail({ businessId: s.businessId, invoiceId: invoice.id, emailId, failed: true })
+        .catch((error: unknown) => error);
+      await untilWaiting(db.admin, me?.pid as number, 1);
+      // Fails at once if the settle took the invoice before it waited for the job.
+      await tx`select 1 from documents.invoices where id = ${invoice.id} for update nowait`;
+    });
+
+    expect(await settling).toEqual({ outcome: "failed", notifications: 1 });
+    expect((await byId(s, invoice.id)).emailFailedAt).toEqual(expect.any(String));
   });
 });
 

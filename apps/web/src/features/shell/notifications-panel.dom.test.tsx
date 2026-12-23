@@ -207,6 +207,25 @@ describe("notifications panel", () => {
     expect(rows()[0]?.textContent).toContain("Rekey");
   });
 
+  // B451. Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
+  it('Given an `invoice_email_failed` notice, when the web panel opens, then its row says "Invoice email failed" and the job type', async () => {
+    api.list = page([
+      row({
+        id: NOTE_1,
+        category: "invoice_email_failed",
+        exportId: null,
+        jobId: JOB,
+        jobTitle: "Rekey",
+      }),
+    ]);
+    await mount();
+
+    await press(bell());
+
+    expect(rows()[0]?.textContent).toContain("Invoice email failed");
+    expect(rows()[0]?.textContent).toContain("Rekey");
+  });
+
   it("WQ16. Given the shell, when the owner presses the bell in the toolbar, then the Notifications panel opens (`aria-expanded` true) and lists the first page of `listNotifications`; Escape or a click outside closes it", async () => {
     api.list = page([
       row({ id: NOTE_1, exportId: EXPORT_1 }),

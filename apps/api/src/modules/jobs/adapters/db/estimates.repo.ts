@@ -201,13 +201,14 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
       read(userId, "select jobs.job_estimate($1, $2) as answer", [businessId, jobId]),
     byId: (userId, businessId, estimateId) =>
       db.asCaller(userId, (query) => readById(query, businessId, estimateId)),
-    edit: async (userId, { businessId, estimateId, changes }) => {
+    edit: async (userId, { businessId, estimateId, updatedAt, changes }) => {
       try {
         const estimate = await db.asCaller(userId, (query) =>
-          write(query, "select jobs.edit_estimate($1, $2, $3::text::jsonb) as answer", [
+          write(query, "select jobs.edit_estimate($1, $2, $3::text::jsonb, $4) as answer", [
             businessId,
             estimateId,
             changesJson(changes),
+            updatedAt ?? null,
           ]),
         );
         return { outcome: "done", estimate };
@@ -218,13 +219,13 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
         throw error;
       }
     },
-    send: (userId, { businessId, estimateId, key, requestHash }) =>
+    send: (userId, { businessId, estimateId, updatedAt, key, requestHash }) =>
       once(
         db,
         userId,
         { businessId, key, requestHash },
-        "select jobs.send_estimate($1, $2) as answer",
-        [businessId, estimateId],
+        "select jobs.send_estimate($1, $2, $3) as answer",
+        [businessId, estimateId, updatedAt ?? null],
       ),
     revise: (userId, { businessId, estimateId, key, requestHash }) =>
       once(
