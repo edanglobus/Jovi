@@ -55,6 +55,8 @@ His name and look may still change after the trademark check. Then only the bran
 
 - The phone's own start screen shows him too, 300 wide on iOS and 160 on Android, which cuts that picture to a circle.
   It needs a new app build; until then the icon shows first
+- Phone Help says "Write to us, or look at the questions below." The picture says a person answers within one
+  business day, but Edan has made no such promise (spec 2026-12-22-2308-help-screens)
 - Invite email: the words of #539 stay (who invited is never named); the picture goes over the business's name
 - Notices with his face: `job_offer`, `job_closed` and `week_closed` (there is no settle-up day notice)
 - Web log in and forgot password show him; create account keeps the phone picture, as someone new wants to see the product
