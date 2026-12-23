@@ -2,9 +2,18 @@
 // Postgres as a login copy of jovi_api: who sees which job through the real route, and the speed
 // line of v0-acceptance (10,000 jobs, under 1 second). The scenario rules are in
 // supabase/tests/job_search.sql.
+// The cancel reason filter (B497, agent-os/specs/2026-12-23-1230-filter-cancel-reason) is below,
+// for both job lists and the export.
 import { randomUUID } from "node:crypto";
-import type { ApiError, JobSearchPage } from "@jovi/shared";
+import {
+  type ApiError,
+  cancelKinds,
+  type JobSearchPage,
+  monthBounds,
+  type OwnerInsights,
+} from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
@@ -205,4 +214,280 @@ describe("POST /v1/jobs/search against the real database", () => {
       expect(took).toBeLessThan(1000);
     }
   }, 120_000);
+});
+
+const ZONE = "America/Chicago";
+const MARCH = monthBounds("2026-03", ZONE);
+const NOT_MISTAKES = cancelKinds.filter((kind) => kind !== "made_by_mistake");
+
+let phones = 0;
+const newPhone = () => `+1555${String(4_970_000 + ++phones)}`;
+
+interface Shop {
+  businessId: string;
+  owner: string;
+}
+
+const post = async (userId: string, path: string, body: unknown, app = db.app()) =>
+  app.request(path, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${(await db.tokenFor(userId)).bearer}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+const newShop = async (): Promise<Shop> => {
+  const { userId, businessId } = await ownerWithBusiness(newPhone());
+  return { businessId, owner: userId };
+};
+
+const newTech = (shop: Shop) => techOf(shop.businessId, newPhone());
+
+interface Seed {
+  status?: "new" | "done" | "canceled";
+  /** The cancel time of a canceled job, the close time of a done one. */
+  at?: string;
+  reason?: string | null;
+  tech?: string;
+}
+
+let jobNumber = 4000;
+
+/** One job written as it stands, triggers off. Canceled on March 10 when nothing is said. */
+async function addJob(shop: Shop, seed: Seed = {}): Promise<string> {
+  const { status = "canceled", at = "2026-03-10T18:00:00.000Z", reason = null, tech } = seed;
+  const id = randomUUID();
+  const closing = {
+    new: {},
+    canceled: { closed_at: at, cancel_reason: reason },
+    done: {
+      closed_at: at,
+      amount_cents: 10_000,
+      payment_method: "cash",
+      paid_to: "business",
+      tech_percent: 0,
+      tech_share_cents: 0,
+      business_share_cents: 10_000,
+    },
+  }[status];
+  await db.admin.begin(async (tx) => {
+    await tx.unsafe("set local session_replication_role = replica");
+    const [customer] = await tx<{ id: string }[]>`
+      insert into customers.customers (business_id, phone, name, job_count)
+      values (${shop.businessId}, '+15558880000', 'Carla Reed', 1)
+      on conflict (business_id, phone) where deleted_at is null do update set name = excluded.name
+      returning id`;
+    const [type] = await tx<{ id: string }[]>`
+      select id from jobs.job_types where business_id = ${shop.businessId} order by id limit 1`;
+    const row = {
+      id,
+      business_id: shop.businessId,
+      customer_id: customer?.id,
+      job_type_id: type?.id,
+      address: "1 Main St",
+      created_by: shop.owner,
+      created_at: "2026-01-01T00:00:00.000Z",
+      scheduled_at: "2026-01-02T00:00:00.000Z",
+      status,
+      status_changed_at: at,
+      tech_id: tech ?? null,
+      number: ++jobNumber,
+      duration_minutes: 60,
+      ...closing,
+    };
+    await tx`insert into jobs.jobs ${tx(row as Record<string, unknown>)}`;
+  });
+  return id;
+}
+
+interface ListPage {
+  items: { id: string }[];
+  totals: unknown;
+}
+
+/** Both job lists (`searchJobs` and `searchJobsTable`): their rows and totals. */
+async function bothLists(shop: Shop, filters: object, userId = shop.owner) {
+  const read = async (path: string) => {
+    const response = await post(userId, path, { businessId: shop.businessId, ...filters });
+    expect(response.status).toBe(200);
+    return (await response.json()) as ListPage;
+  };
+  const found = await read("/v1/jobs/search");
+  const table = await read("/v1/jobs-table/search");
+  return {
+    search: found.items.map((job) => job.id).sort(),
+    table: table.items.map((job) => job.id).sort(),
+    searchTotals: found.totals,
+    tableTotals: table.totals,
+  };
+}
+
+/** Both lists hold exactly these jobs, in the rows and the totals. */
+async function expectBoth(shop: Shop, filters: object, jobs: string[], userId = shop.owner) {
+  const lists = await bothLists(shop, filters, userId);
+  const wanted = [...jobs].sort();
+  expect(lists.search).toEqual(wanted);
+  expect(lists.table).toEqual(wanted);
+  expect(lists.searchTotals).toEqual(
+    wanted.length ? [{ businessId: shop.businessId, jobs: wanted.length, amountCents: 0 }] : [],
+  );
+  expect(lists.tableTotals).toMatchObject({ jobs: wanted.length });
+}
+
+describe("Jobs list: cancel reason filter", () => {
+  it("Given canceled jobs of every reason, when the list asks for every kind but `made_by_mistake`, then only the job made by mistake is left out, in the rows and the totals", async () => {
+    const shop = await newShop();
+    const reasons = [
+      "Customer canceled",
+      "Customer found someone else",
+      "Customer wasn't there",
+      "Price too high",
+      "Moved away",
+    ];
+    const kept: string[] = [];
+    for (const reason of reasons) kept.push(await addJob(shop, { reason }));
+    await addJob(shop, { reason: "Made by mistake" });
+
+    await expectBoth(shop, { cancelKinds: NOT_MISTAKES }, kept);
+  });
+
+  it('Given a reason saved with a note ("Price too high: ..."), when the list asks for `price_too_high`, then the job is in it', async () => {
+    const shop = await newShop();
+    const noted = await addJob(shop, { reason: "Price too high: wanted half" });
+    await addJob(shop, { reason: "Customer canceled: price too high" });
+
+    await expectBoth(shop, { cancelKinds: ["price_too_high"] }, [noted]);
+  });
+
+  it("Given a typed reason and an erased one, when the list asks for `other`, then both are in it", async () => {
+    const shop = await newShop();
+    const typed = await addJob(shop, { reason: "Moved away" });
+    const erased = await addJob(shop, { reason: null });
+    await addJob(shop, { reason: "Price too high" });
+
+    await expectBoth(shop, { cancelKinds: ["other"] }, [typed, erased]);
+  });
+
+  it("Given open and done jobs, when the list asks for any `cancelKinds`, `canceledFrom` or `canceledTo`, then they are not in it", async () => {
+    const shop = await newShop();
+    const canceled = await addJob(shop);
+    await addJob(shop, { status: "new" });
+    await addJob(shop, { status: "done" });
+
+    await expectBoth(shop, { cancelKinds: [...cancelKinds] }, [canceled]);
+    await expectBoth(shop, { canceledFrom: MARCH.from }, [canceled]);
+    await expectBoth(shop, { canceledTo: MARCH.to }, [canceled]);
+  });
+
+  it("Given jobs canceled just before, at the start, inside and at the end of the range, when the list asks for it, then only the start and inside ones match", async () => {
+    const shop = await newShop();
+    const before = new Date(Date.parse(MARCH.from) - 1).toISOString();
+    await addJob(shop, { at: before });
+    const atStart = await addJob(shop, { at: MARCH.from });
+    const inside = await addJob(shop, { at: "2026-03-10T18:00:00.000Z" });
+    await addJob(shop, { at: MARCH.to });
+
+    await expectBoth(shop, { canceledFrom: MARCH.from, canceledTo: MARCH.to }, [atStart, inside]);
+  });
+
+  it("Given a cancel reason and a tech filter, when both are sent, then only jobs matching both are listed", async () => {
+    const shop = await newShop();
+    const mike = await newTech(shop);
+    const dani = await newTech(shop);
+    const both = await addJob(shop, { reason: "Price too high", tech: mike });
+    await addJob(shop, { reason: "Price too high", tech: dani });
+    await addJob(shop, { reason: "Customer canceled", tech: mike });
+
+    await expectBoth(shop, { cancelKinds: ["price_too_high"], techIds: [mike] }, [both]);
+  });
+
+  it("Given a month with a mistake in it, when the list asks for the other kinds and that month, then its job count equals `gotAway.jobs` of `getOwnerInsights`", async () => {
+    const shop = await newShop();
+    const first = await addJob(shop, { reason: "Price too high", at: MARCH.from });
+    const second = await addJob(shop, { reason: null });
+    await addJob(shop, { reason: "Made by mistake" });
+    await addJob(shop, { reason: "Price too high", at: MARCH.to });
+    const { bearer } = await db.tokenFor(shop.owner);
+
+    const response = await db
+      .app()
+      .request(`/v1/insights/owner?businessId=${shop.businessId}&month=2026-03`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      });
+
+    expect(response.status).toBe(200);
+    const { gotAway } = (await response.json()) as OwnerInsights;
+    expect(gotAway.jobs).toBe(2);
+    const month = { canceledFrom: MARCH.from, canceledTo: MARCH.to };
+    await expectBoth(shop, { cancelKinds: NOT_MISTAKES, ...month }, [first, second]);
+  });
+
+  it("Given none of the three fields, when the list is asked, then it answers as before", async () => {
+    const shop = await newShop();
+    const all = [
+      await addJob(shop, { reason: "Made by mistake" }),
+      await addJob(shop, { status: "new" }),
+      await addJob(shop, { status: "done" }),
+    ];
+
+    const lists = await bothLists(shop, {});
+
+    expect(lists.search).toEqual([...all].sort());
+    expect(lists.table).toEqual([...all].sort());
+  });
+
+  it("Given `cancelKinds` in an export, when the file is built, then it holds exactly the jobs the list shows", async () => {
+    const shop = await newShop();
+    const match = await addJob(shop, { reason: "Price too high" });
+    await addJob(shop, { reason: "Customer canceled" });
+    await addJob(shop, { status: "done" });
+    const filters = { businessId: shop.businessId, cancelKinds: ["price_too_high"] };
+    const spreadsheet = createFakeSpreadsheetWriter();
+
+    const response = await post(shop.owner, "/v1/exports/jobs", filters, db.app({ spreadsheet }));
+
+    expect(response.status).toBe(200);
+    const listed = await post(shop.owner, "/v1/jobs/search", filters);
+    const { items } = (await listed.json()) as ListPage;
+    expect(items.map((job) => job.id)).toEqual([match]);
+    const jobs = spreadsheet.built.at(-1)?.sheets.find((sheet) => sheet.name === "Jobs");
+    expect(jobs?.rows).toHaveLength(items.length);
+  });
+
+  it("Given a tech, when they filter by cancel reason, then they get only their own jobs", async () => {
+    const shop = await newShop();
+    const mike = await newTech(shop);
+    const dani = await newTech(shop);
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    const own = await addJob(shop, { reason: "Price too high", tech: mike, at });
+    await addJob(shop, { reason: "Customer canceled", tech: mike, at });
+    await addJob(shop, { reason: "Price too high", tech: dani, at });
+    await addJob(shop, { reason: "Price too high", at });
+
+    const response = await post(mike, "/v1/jobs/search", {
+      businessId: shop.businessId,
+      cancelKinds: ["price_too_high"],
+    });
+
+    expect(response.status).toBe(200);
+    const { items } = (await response.json()) as ListPage;
+    expect(items.map((job) => job.id)).toEqual([own]);
+  });
+
+  it("Given a caller from business B, when they filter business A by cancel reason, then they get 404 and no job of A", async () => {
+    const a = await newShop();
+    const b = await newShop();
+    const job = await addJob(a, { reason: "Price too high" });
+    const body = { businessId: a.businessId, cancelKinds: ["price_too_high"] };
+
+    const found = await post(b.owner, "/v1/jobs/search", body);
+    const table = await post(b.owner, "/v1/jobs-table/search", body);
+
+    for (const response of [found, table]) {
+      expect(response.status).toBe(404);
+      expect(await response.text()).not.toContain(job);
+    }
+  });
 });
