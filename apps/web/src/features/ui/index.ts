@@ -56,6 +56,17 @@ export {
   type SentInvite,
   sendInvite,
 } from "./invite";
+// Setup and Settings, Job types (B475): the checks of a job type, moved down from setup.
+export {
+  ADDED_ICON,
+  ADDED_MINUTES,
+  lineText,
+  nameLine,
+  percentOfText,
+  percentText,
+  priceLine,
+  priceText,
+} from "./job-type";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,

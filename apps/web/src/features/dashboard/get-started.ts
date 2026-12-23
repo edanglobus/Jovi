@@ -11,7 +11,7 @@ import {
 } from "@jovi/shared";
 import type { IconName } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH } from "../setup";
+import { SETUP_INVITE_PATH } from "../setup";
 import { viewAllBusiness } from "../ui";
 import { canCreateHere, lostAccess } from "./dashboard";
 
@@ -40,12 +40,13 @@ export function stepOpens(
   businesses: BusinessActions,
 ): StepOpens {
   const may = (action: PermissionKey) => businesses[businessId]?.includes(action) ?? false;
-  const search = `?businessId=${businessId}`;
   switch (key) {
     case "job_types_and_split":
-      return may("business.manage") ? { href: `${SETUP_JOB_TYPES_PATH}${search}` } : null;
+      return viewAllBusiness(businesses, "business.manage") === businessId
+        ? { href: "/settings/job-types" }
+        : null;
     case "invite_tech":
-      return may("team.manage") ? { href: `${SETUP_INVITE_PATH}${search}` } : null;
+      return may("team.manage") ? { href: `${SETUP_INVITE_PATH}?businessId=${businessId}` } : null;
     case "create_job":
       return canCreateHere(businesses, businessId) ? "new_job" : null;
     case "close_job":

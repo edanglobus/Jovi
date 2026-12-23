@@ -5,9 +5,18 @@
 import { Navigate } from "@tanstack/react-router";
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { type TextKey, t } from "../../../i18n";
-import { Button, type Column, ErrorState, LoadingState, PageHeader, Table, text } from "../../ui";
+import {
+  Button,
+  type Column,
+  ErrorState,
+  LoadingState,
+  lineText,
+  PageHeader,
+  Table,
+  text,
+} from "../../ui";
 import { useSetupJobTypes } from "../hooks/use-setup-job-types";
-import { type JobTypeRow, lineText, type RowLines, type RowText } from "../job-types-steps";
+import type { JobTypeRow, RowLines, RowText } from "../job-types-steps";
 
 type View = ReturnType<typeof useSetupJobTypes>;
 

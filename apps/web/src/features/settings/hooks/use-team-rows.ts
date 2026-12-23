@@ -16,15 +16,19 @@ const FRESH = { staleTime: 0, gcTime: 0 } as const;
 
 const splitKey = (businessId: string) => ["settings", businessId, "split"] as const;
 
-export function useTeamRows(businessId: string, enabled: boolean) {
-  const client = useQueryClient();
-  const split = useQuery({
+/** The business default share; Job types reads it too (B475). */
+export const useBusinessSplit = (businessId: string, enabled: boolean) =>
+  useQuery({
     queryKey: splitKey(businessId),
     queryFn: async () =>
       valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } })).split,
     enabled,
     ...FRESH,
   });
+
+export function useTeamRows(businessId: string, enabled: boolean) {
+  const client = useQueryClient();
+  const split = useBusinessSplit(businessId, enabled);
   const members = useQuery({
     queryKey: ["settings", businessId, "members"],
     queryFn: async () =>

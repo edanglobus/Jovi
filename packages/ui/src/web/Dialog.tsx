@@ -51,7 +51,7 @@ export function Dialog({
     >
       {trigger ? <Parts.Trigger render={trigger} /> : null}
       <Parts.Portal>
-        {/* Over a Drawer too: it dims the panel it was opened from. */}
+        {/* Asked from a drawer: Base UI draws no scrim of its own there, and the drawer is as white. */}
         <Parts.Backdrop forceRender className={cn(SCRIM, "z-50")} />
         <Parts.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <Parts.Popup

@@ -4,18 +4,24 @@ import type { BusinessActions } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 import { viewAllBusiness } from "../ui";
 
-export type SettingsTabKey = "business" | "account" | "help";
+export type SettingsTabKey = "business" | "jobTypes" | "account" | "help";
 
 const SETTINGS_TABS = [
   { key: "business", path: "/settings", labelKey: "settings.tab.business" },
+  { key: "jobTypes", path: "/settings/job-types", labelKey: "settings.tab.jobTypes" },
   { key: "account", path: "/settings/account", labelKey: "settings.tab.account" },
   { key: "help", path: "/settings/help", labelKey: "settings.tab.help" },
 ] as const satisfies readonly { key: SettingsTabKey; path: string; labelKey: TextKey }[];
 
-/** The business the Business tab shows: the first by id with business.manage. Display only. */
+/** The business Business and Job types show: the first by id with business.manage. Display only. */
 export const settingsBusiness = (businesses: BusinessActions): string | null =>
   viewAllBusiness(businesses, "business.manage");
 
-/** Business only for those who manage one. */
+/** Those who only see their own account and help. */
+const PERSONAL_TABS: readonly SettingsTabKey[] = ["account", "help"];
+
+/** Business and Job types only for those who manage a business. */
 export const visibleTabs = (businesses: BusinessActions) =>
-  SETTINGS_TABS.filter(({ key }) => key !== "business" || settingsBusiness(businesses) !== null);
+  SETTINGS_TABS.filter(
+    ({ key }) => PERSONAL_TABS.includes(key) || settingsBusiness(businesses) !== null,
+  );

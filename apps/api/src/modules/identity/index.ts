@@ -47,6 +47,7 @@ import {
 import {
   confirmPasswordReset,
   createSendPadding,
+  realSleep,
   requestPasswordReset,
   requestSignUpCode,
   signUp,
@@ -129,6 +130,8 @@ export interface IdentityModuleDeps {
   /** The password lockout (B37). Not set: the Postgres store on `db`. */
   loginAttempts?: LoginAttemptStore | undefined;
   leakedPasswords: LeakedPasswordCheck;
+  /** The waits that hide if an email was sent (B132, B468). Not set: a real timer. */
+  sleep?: ((ms: number) => Promise<void>) | undefined;
   /** Not set: the Postgres store on `db`. */
   smsCodes?: SmsCodeStore | undefined;
   trustedProxyCount: number;
@@ -155,6 +158,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   };
+  const sleep = deps.sleep ?? realSleep;
   const emailCodes = {
     store: deps.emailCodes ?? createEmailCodesRepo(deps.db),
     logins: deps.userLogins ?? createUserLoginsRepo(deps.db),
@@ -165,7 +169,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     hmac: smsCodes.hmac,
     attempts: deps.loginAttempts ?? createLoginAttemptsRepo(deps.db),
     newCode: newEmailCode,
-    padding: createSendPadding(),
+    padding: createSendPadding({ sleep }),
     rateLimits: deps.rateLimits,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
@@ -224,7 +228,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     verifySmsCode: verifySmsCode(smsCodes),
     requestSignUpCode: requestSignUpCode(emailCodes),
     signUp: signUp(emailCodes),
-    requestPasswordReset: requestPasswordReset(emailCodes),
+    requestPasswordReset: requestPasswordReset({ ...emailCodes, sleep }),
     confirmPasswordReset: confirmPasswordReset(emailCodes),
     logInWithPassword: logInWithPassword(passwordLogins),
     getMyLogin: getMyLogin(passwordLogins),

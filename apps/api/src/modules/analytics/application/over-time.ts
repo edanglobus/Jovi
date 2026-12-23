@@ -1,33 +1,37 @@
 // The cards about time that the Insights pages share: the month before, what is expected and the
-// kept line (B458), of every job or only of past customers' jobs (B464).
+// line day by day, of the money kept (B458, B464) or of a tech's own earnings (B459).
 // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
 import { type Cents, DEFAULT_TECH_PERCENT, type OwnerInsights } from "@jovi/shared";
-import { pickSplitPercent, splitJob } from "../../ledger";
-import { addBooked } from "../domain/expected";
+import { type JobSplit, pickSplitPercent, splitJob } from "../../ledger";
+import { addBooked, type MoneyDay } from "../domain/expected";
 import { total } from "../domain/numbers";
 import { lastDayOf, sameDayBefore } from "../domain/same-day";
 import type { OwnerSums } from "./ports";
 
+type MonthSums = Pick<
+  OwnerSums,
+  "month" | "throughDay" | "isRunning" | "businessPercent" | "booked"
+>;
 type KeptDay = { day: number; keptCents: number };
 
-/** Running totals of the money kept, day 1 to `throughDay`. A day may have more than one row. */
-function keptLine(days: readonly KeptDay[], throughDay: number) {
-  let keptCents = 0;
+/** Running totals, day 1 to `throughDay`. A day may have more than one row. */
+function runningLine(days: readonly MoneyDay[], throughDay: number): MoneyDay[] {
+  let cents = 0;
   return Array.from({ length: throughDay }, (_, index) => {
     const day = index + 1;
-    keptCents += total(
+    cents += total(
       days.filter((one) => one.day === day),
-      (one) => one.keptCents,
+      (one) => one.cents,
     );
-    return { day, keptCents };
+    return { day, cents };
   });
 }
 
-/** What the business keeps of a booked job: its quoted price less the pay a close would give now. */
-function keptOfBooked(
+/** The quoted price of a booked job, split as a close would now. null: no price. */
+function splitOfBooked(
   job: OwnerSums["booked"][number],
   businessPercent: number | null,
-): number | null {
+): JobSplit | null {
   if (job.quotedPriceCents === null) return null;
   const split = splitJob({
     amount: job.quotedPriceCents as Cents,
@@ -43,41 +47,67 @@ function keptOfBooked(
   });
   // The columns only hold valid cents and percents.
   if (!split.ok) throw new Error(`booked job split failed: ${split.error}`);
-  return split.value.businessShare;
+  return split.value;
 }
 
 /**
- * `beforeDays` holds every day of the month before that had a job, also those that kept nothing:
- * none at all means there is no month before to show.
+ * `beforeDays` holds every day of the month before that had a job, also those with no money: none
+ * at all means there is no month before to show. `shareOf`: whose part of a booked job to add.
  */
-export function overTime(
-  sums: Pick<OwnerSums, "month" | "throughDay" | "isRunning" | "businessPercent" | "booked"> & {
-    days: readonly KeptDay[];
-    beforeDays: readonly KeptDay[];
-  },
-): Pick<OwnerInsights, "expected" | "keptByDay"> & {
-  before: ReturnType<typeof sameDayBefore> | null;
-} {
+export function moneyOverTime(
+  sums: MonthSums & { days: readonly MoneyDay[]; beforeDays: readonly MoneyDay[] },
+  shareOf: (split: JobSplit) => Cents,
+) {
   const { days, beforeDays, throughDay } = sums;
   const before = beforeDays.length > 0 ? sameDayBefore(sums) : null;
   const added = sums.isRunning
     ? addBooked({
-        keptCents: total(days, (day) => day.keptCents),
+        cents: total(days, (day) => day.cents),
         throughDay,
         lastDay: lastDayOf(sums.month),
-        booked: sums.booked.map((job) => ({
-          day: job.day,
-          keptCents: keptOfBooked(job, sums.businessPercent),
-        })),
+        booked: sums.booked.map((job) => {
+          const split = splitOfBooked(job, sums.businessPercent);
+          return { day: job.day, cents: split && shareOf(split) };
+        }),
       })
     : null;
   return {
     before,
     expected: added?.expected ?? null,
-    keptByDay: {
-      month: keptLine(days, throughDay),
+    byDay: {
+      month: runningLine(days, throughDay),
       booked: added?.bookedLine ?? [],
-      before: before ? keptLine(beforeDays, lastDayOf(before.month)) : [],
+      before: before ? runningLine(beforeDays, lastDayOf(before.month)) : [],
+    },
+  };
+}
+
+const centsOf = (days: readonly KeptDay[]) =>
+  days.map(({ day, keptCents }) => ({ day, cents: keptCents }));
+const keptOf = (line: readonly MoneyDay[]) =>
+  line.map(({ day, cents }) => ({ day, keptCents: cents }));
+
+/** The money the business keeps, over time. */
+export function overTime(
+  sums: MonthSums & { days: readonly KeptDay[]; beforeDays: readonly KeptDay[] },
+): Pick<OwnerInsights, "expected" | "keptByDay"> & {
+  before: ReturnType<typeof sameDayBefore> | null;
+} {
+  const { before, expected, byDay } = moneyOverTime(
+    { ...sums, days: centsOf(sums.days), beforeDays: centsOf(sums.beforeDays) },
+    (split) => split.businessShare,
+  );
+  return {
+    before,
+    expected: expected && {
+      keptCents: expected.cents,
+      jobsAdded: expected.jobsAdded,
+      jobsWithoutPrice: expected.jobsWithoutPrice,
+    },
+    keptByDay: {
+      month: keptOf(byDay.month),
+      booked: keptOf(byDay.booked),
+      before: keptOf(byDay.before),
     },
   };
 }

@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(35);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -660,7 +660,8 @@ select is(
         'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
-        'analytics.month_numbers(uuid,text)', 'analytics.owner_insights(uuid,text,uuid)',
+        'analytics.month_numbers(uuid,text)', 'analytics.own_month(uuid,text)',
+        'analytics.own_week(uuid,date)', 'analytics.owner_insights(uuid,text,uuid)',
         'analytics.read_export(uuid,uuid)', 'analytics.returning_customers(uuid,text)',
         'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settle_up(uuid,uuid)',
@@ -686,7 +687,8 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
-        'documents.invoice(uuid,uuid)', 'documents.invoice_pdf(uuid,uuid)',
+        'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455
+        'documents.invoice_pdf(uuid,uuid)',
         'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
@@ -1047,6 +1049,23 @@ create temp table returning_of_b as select isolation_test.returning_of_b() as an
 reset role;
 select is((select answer from returning_of_b), 'not_found not_found',
   'Given an owner of business A, when they ask for customers who come back to business B, then both answer not_found');
+
+-- B459: a person's own pay in another business is no business at all.
+create function isolation_test.own_pay_of_b() returns text language plpgsql as $$
+begin
+  return concat(analytics.own_month('00000000-0000-0000-0000-00000000000b', null) ->> 'outcome', ' ',
+                analytics.own_week('00000000-0000-0000-0000-00000000000b', null) ->> 'outcome');
+exception when undefined_function then return 'missing';
+end
+$$;
+grant execute on function isolation_test.own_pay_of_b() to jovi_api;
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000000a0', 'role', 'authenticated')::text, true);
+set local role jovi_api;
+create temp table own_pay_of_b as select isolation_test.own_pay_of_b() as answer;
+reset role;
+select is((select answer from own_pay_of_b), 'not_found not_found',
+  'Given an owner of business A, when they ask for their own month and week in business B, then both answer not_found');
 
 -- Last: the write attempt keeps whatever it managed to change. Today every write ends in
 -- insufficient_privilege (the grants line above proves why). To see this check fail, add in a

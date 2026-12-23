@@ -21,6 +21,7 @@ import { rootRoute } from "./routes/root";
 import { settingsRoute } from "./routes/settings";
 import { settingsAccountRoute } from "./routes/settings-account";
 import { settingsHelpRoute } from "./routes/settings-help";
+import { settingsJobTypesRoute } from "./routes/settings-job-types";
 import { setupInviteRoute } from "./routes/setup-invite";
 import { setupJobTypesRoute } from "./routes/setup-job-types";
 import { shellRoute } from "./routes/shell";
@@ -42,6 +43,7 @@ export const routeTree = rootRoute.addChildren([
     settingsRoute,
     settingsAccountRoute,
     settingsHelpRoute,
+    settingsJobTypesRoute,
     setupJobTypesRoute,
     notFoundRoute,
   ]),
