@@ -61,7 +61,12 @@ job and Today are right.
 
 `editJobType` has no key. A lost answer and a second Save can hit the old id: 404. Then the list is read again and
 the live type with the same `key` (it stays the same over versions) is looked at: with the typed name and prices, it
-was saved, go on; else say it changed or is no longer offered, and keep the text.
+was saved, go on; with those of an earlier lost try, send the typed ones to its id; else say it changed or is no
+longer offered, keep the text and turn Save off (it could only repeat the 404).
+
+**Only a 4xx says nothing was saved.** After no answer, one that can't be read, or a 5xx, the name and prices or the
+share are unsure: the next Save sends them even when they look unchanged, until the API says yes. An unsure share is
+not shown from memory either, only once read again. With no answer the panel says it may have been saved.
 
 ### Add
 

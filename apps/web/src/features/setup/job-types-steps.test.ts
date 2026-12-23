@@ -114,7 +114,7 @@ describe("failureOf", () => {
   it("puts a taken name on the row", () => {
     expect(failureOf(failed(409, "job_type_name_taken"), "a")).toEqual({
       kind: "lines",
-      lines: { a: { name: "setUpJobTypes.nameTaken" } },
+      lines: { a: { name: "jobType.nameTaken" } },
     });
   });
 
@@ -136,7 +136,7 @@ describe("failureOf", () => {
   it("gives the full line for job_types_full", () => {
     expect(failureOf(failed(409, "job_types_full"), "a")).toEqual({
       kind: "error",
-      error: "setUpJobTypes.full",
+      error: "jobType.full",
     });
   });
 

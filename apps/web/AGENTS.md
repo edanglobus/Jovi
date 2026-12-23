@@ -96,7 +96,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
   edit can answer a new id, the `key` stays. `saveJobType` (`job-types.ts`) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
-  never "Business default" and never sent. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
+  never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
   `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send

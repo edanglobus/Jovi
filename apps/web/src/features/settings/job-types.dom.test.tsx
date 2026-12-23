@@ -8,11 +8,14 @@ import {
   check,
   fromField,
   inputs,
+  isOff,
   nameField,
   openButton,
   panel,
   panelSays,
   panelTitle,
+  percentField,
+  pick,
   pressOutside,
   rowOf,
   rows,
@@ -399,11 +402,16 @@ describe("Job types, one job type", () => {
   });
 
   it.each([
-    ["it changed", () => ({ ...heater(), id: jobType("x").id, name: "Tankless heater" })],
-    ["it is no longer offered", () => null],
+    [
+      "it changed",
+      () => ({ ...heater(), id: jobType("x").id, name: "Tankless heater" }),
+      /was changed/i,
+      /no longer offered/i,
+    ],
+    ["it is no longer offered", () => null, /no longer offered/i, /was changed/i],
   ])(
     "Given a lost answer to an edit, when Save is pressed again and the API answers 404, else the panel says it changed or is no longer offered (%s)",
-    async (_how, next) => {
+    async (_how, next, line, otherLine) => {
       world.failing.editJobType = noConnection;
       await openRow();
       await type(nameField(), "Boiler");
@@ -414,11 +422,67 @@ describe("Job types, one job type", () => {
       world.jobTypes[A] = other ? [other, ...rest] : rest;
 
       await save();
+      const sent = callsOf("editJobType").length;
+      await save();
 
-      expect(panelSays()).toMatch(/changed|no longer offered/i);
+      expect(panelSays()).toMatch(line);
+      expect(panelSays()).not.toMatch(otherLine);
       expect(nameField().value).toBe("Boiler");
+      expect(isOff(named(panel(), "Save"))).toBe(true);
+      expect(callsOf("editJobType")).toHaveLength(sent);
     },
   );
+
+  it.each([
+    ["same id", false, 2],
+    ["new id", true, 3],
+  ])(
+    "Given a lost answer to an edit, when the old name and prices are typed back and saved, then they are sent again (%s)",
+    async (_how, isInUse, sent) => {
+      if (isInUse) world.inUse.add(heater().id);
+      world.lost.add("editJobType");
+      await openRow();
+      await type(nameField(), "Boiler");
+      await type(toField(), "300");
+      await save();
+      const kept = heater();
+      await type(nameField(), HEATER);
+      await type(toField(), "250");
+
+      await save();
+
+      expect(kept).toMatchObject({ name: "Boiler", priceMaxCents: 30_000 });
+      expect(callsOf("editJobType")).toHaveLength(sent);
+      expect(callsOf("editJobType").at(-1)).toEqual({
+        params: { jobTypeId: kept.id },
+        body: expect.objectContaining({ businessId: A, name: HEATER, priceMaxCents: 25_000 }),
+      });
+      expect(heater()).toMatchObject({ name: HEATER, priceMaxCents: 25_000 });
+      expect(panel()).toBeNull();
+    },
+  );
+
+  it("Given two lost answers in a row to edits that made new versions, then the next Save still goes on from the last one", async () => {
+    world.inUse.add(heater().id);
+    world.lost.add("editJobType");
+    await openRow();
+    await type(nameField(), "Boiler");
+    await save();
+    world.inUse.add(heater().id);
+    await type(nameField(), "Tank");
+    const release = hold("listJobTypes");
+    await save();
+    world.lost.add("editJobType");
+    await release();
+    const second = heater().name;
+    await type(nameField(), HEATER);
+
+    await save();
+
+    expect(second).toBe("Tank");
+    expect(heater().name).toBe(HEATER);
+    expect(panel()).toBeNull();
+  });
 
   it("Given a background read brings new values, then the typed text does not change", async () => {
     const client = await show();
@@ -471,14 +535,34 @@ describe("Job types, permissions", () => {
     auth.businesses = { [A]: OWNER, [B]: OWNER };
     await openRow();
     await type(nameField(), "Boiler");
-
+    await pick("Own share");
+    await type(percentField(), "25");
     await save();
+    await press(named(document.body, "Add job type"));
+    await type(nameField(), "Sump pump");
+    await save();
+    await press(openButton("Drain cleaning"));
+    await press(named(panel(), "Stop offering this job type"));
 
-    const named = world.calls
-      .map(({ input }) => input.query?.businessId ?? input.body?.businessId)
-      .filter((id) => id !== undefined);
-    expect(named.length).toBeGreaterThan(0);
-    expect(new Set(named)).toEqual(new Set([A]));
+    await press(named(check(), "Stop offering"));
+
+    // `getBusinessSplit` names it in the path.
+    const businessOf = (route: string) =>
+      callsOf(route).map(
+        ({ params, query, body }) =>
+          params?.businessId ?? query?.businessId ?? body?.businessId ?? "none",
+      );
+    for (const route of [
+      "listJobTypes",
+      "listJobTypePercents",
+      "getBusinessSplit",
+      "editJobType",
+      "setJobTypePercent",
+      "addJobType",
+      "archiveJobType",
+    ]) {
+      expect([...new Set(businessOf(route))], route).toEqual([A]);
+    }
     expect(shown()).not.toContain("Beta lock change");
   });
 });

@@ -212,6 +212,132 @@ describe("Job types, tech share", () => {
   });
 });
 
+/** A 200 whose body couldn't be read: the client answers a failure with the status. */
+const unreadable = failed("internal_error", 200);
+
+describe("Job types, a share whose answer was lost", () => {
+  it("Given a lost answer to a share, when the choice goes back to the old one and Save is pressed, then the old one is sent again", async () => {
+    const { id } = heater();
+    world.lost.add("setJobTypePercent");
+    await openRow();
+    await ownShare("25");
+    await save();
+    const kept = world.shares[id];
+    await pick("Business default");
+
+    await save();
+
+    expect(kept).toBe(25);
+    expect(percentsSent()).toEqual([
+      [id, 25],
+      [id, null],
+    ]);
+    expect(world.shares[id]).toBeUndefined();
+    expect(panel()).toBeNull();
+    expect(cells(HEATER)[2]).toMatch(/35%\s*Business default/);
+  });
+
+  it("Given a lost answer to the share of an added type, when Business default is picked and saved, then null is sent to the added id", async () => {
+    world.lost.add("setJobTypePercent");
+    await openAdd();
+    await type(nameField(), "Sump pump");
+    await ownShare("25");
+    await save();
+    const said = panelSays();
+    await pick("Business default");
+
+    await save();
+
+    const id = world.jobTypes[A]?.at(-1)?.id ?? "";
+    expect(said).toMatch(/job type is saved/i);
+    expect(said).toMatch(/share may have been saved/i);
+    expect(said).not.toMatch(/didn.t save/i);
+    expect(callsOf("addJobType")).toHaveLength(1);
+    expect(percentsSent()).toEqual([
+      [id, 25],
+      [id, null],
+    ]);
+    expect(world.shares[id]).toBeUndefined();
+  });
+
+  it.each([
+    ["no answer", noConnection],
+    ["an answer that can't be read", unreadable],
+  ])(
+    "Given a lost answer to a share, then the panel says it may have been saved, not that it didn't save (%s)",
+    async (_how, answer) => {
+      world.failing.setJobTypePercent = answer;
+      await openRow();
+      await ownShare("25");
+      await save();
+      const alone = panelSays();
+      await type(nameField(), "Boiler");
+
+      await save();
+
+      expect(alone).toMatch(/share may have been saved/i);
+      expect(panelSays()).toMatch(/name and price are saved[^.]*\.[^.]*share may have been saved/i);
+      expect(`${alone} ${panelSays()}`).not.toMatch(/didn.t save/i);
+    },
+  );
+
+  it.each([
+    ["an answer that can't be read", [unreadable]],
+    ["a gateway that gave up", [failed("service_unavailable", 504)]],
+    ["a refusal of the second try", [noConnection, failed("rate_limited", 429)]],
+  ])(
+    "Given a share that may be saved, then going back to the old choice still sends it (%s)",
+    async (_how, answers) => {
+      await openRow();
+      await ownShare("25");
+      for (const answer of answers) {
+        world.failing.setJobTypePercent = answer;
+        await save();
+      }
+      delete world.failing.setJobTypePercent;
+      await pick("Business default");
+
+      await save();
+
+      expect(percentsSent().at(-1)).toEqual([heater().id, null]);
+      expect(percentsSent()).toHaveLength(answers.length + 1);
+      expect(panel()).toBeNull();
+    },
+  );
+
+  it("Given a lost answer to a share and the shares can't be read again, then the row and the opened panel don't show the old share", async () => {
+    world.lost.add("setJobTypePercent");
+    await openRow();
+    await ownShare("25");
+    world.failing.listJobTypePercents = noConnection;
+    await save();
+    await cancel();
+    const row = cells(HEATER)[2];
+
+    await press(openButton(HEATER));
+
+    expect(row).toMatch(/couldn.t load/i);
+    expect(choices()).toHaveLength(0);
+    expect(named(panel(), "Try again")).toBeDefined();
+  });
+
+  it("Given a 404 to a share and the type was changed, then the panel says it changed and Save is off", async () => {
+    await openRow();
+    await ownShare("25");
+    world.jobTypes[A] = [
+      { ...heater(), id: "0193b6a0-7c00-7000-8000-0000000000f1" },
+      ...(world.jobTypes[A] ?? []).slice(1),
+    ];
+
+    await save();
+    await save();
+
+    expect(panelSays()).toMatch(/was changed/i);
+    expect(isOff(named(panel(), "Save"))).toBe(true);
+    expect(percentsSent()).toHaveLength(1);
+  });
+});
+
 describe("Job types, add", () => {
   const fill = async (name: string) => {
     await openAdd();
@@ -463,6 +589,7 @@ describe("Job types, stop offering", () => {
     expect(callsOf("listJobTypes").length).toBeGreaterThan(reads);
     expect(check()).toBeNull();
     expect(panelSays()).toMatch(/changed/i);
+    expect(isOff(named(panel(), "Save"))).toBe(true);
   });
 });
 

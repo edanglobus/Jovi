@@ -8,11 +8,14 @@ import { percentText } from "../../ui";
 import {
   type Lines,
   linesOf,
+  NOTHING_UNSURE,
   type Saved,
+  type SaveResult,
   saveJobType,
   stopOffering,
   type Typed,
   typedOf,
+  type Unsure,
 } from "../job-types";
 import type { JobTypesReads } from "./use-job-types";
 
@@ -20,6 +23,7 @@ type Panel = {
   /** New for each opening, so nothing typed before stays. */
   id: string;
   saved: Saved;
+  unsure: Unsure;
   typed: Typed;
   addKey: string;
   startsAtPrice: boolean;
@@ -37,6 +41,7 @@ type Panel = {
 const panelOf = (saved: Saved, startsAtPrice = false): Panel => ({
   id: crypto.randomUUID(),
   saved,
+  unsure: NOTHING_UNSURE,
   typed: typedOf(saved),
   addKey: crypto.randomUUID(),
   startsAtPrice,
@@ -100,26 +105,31 @@ export function useJobTypePanel(businessId: string, seesShare: boolean, reads: J
     }
   };
 
+  /** What the API holds now, as far as we know. */
+  const keep = ({ end, saved, unsure, wrote }: SaveResult) => {
+    update({ saved, unsure });
+    if (wrote) reads.keepSaved(saved);
+    // Failed: this or an earlier try may be in the list all the same.
+    else if (end.kind !== "done") reads.refresh();
+    if (unsure.share && saved.jobType) reads.forgetShare(saved.jobType);
+  };
+
   const save = async () => {
     if (!panel || panel.isOver || sending.current) return;
     update({ isChecked: true, refused: {}, failure: null });
     if (Object.keys(linesOf(panel.typed)).length > 0) return;
     await once(async () => {
-      const { end, saved, wrote } = await saveJobType({
+      const result = await saveJobType({
         ...panel,
         api: getApi(),
         businessId,
         readAgain: reads.readAgain,
       });
-      if (wrote) {
-        update({ saved });
-        reads.keepSaved(saved);
-      }
+      keep(result);
+      const { end } = result;
       if (end.kind === "done") return setOpen(false);
       if (end.kind === "lines") return update({ refused: end.lines });
       update({ failure: end.line, isOver: end.isOver === true });
-      // The first try is in the list, or may be.
-      if (!wrote && (end.isOver || end.line === "settings.network")) reads.refresh();
     });
   };
 
@@ -130,7 +140,9 @@ export function useJobTypePanel(businessId: string, seesShare: boolean, reads: J
       const end = await stopOffering(getApi(), businessId, jobType, reads.readAgain);
       if (end !== "stopped" && end !== "changed") return setStopCheck({ failure: end });
       setStopCheck(null);
-      if (end === "changed") return update({ failure: "settings.jobTypes.changed" });
+      if (end === "changed") {
+        return update({ failure: "settings.jobTypes.changed", isOver: true });
+      }
       update({ isStopped: true });
       setOpen(false);
       reads.drop(jobType);

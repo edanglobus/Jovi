@@ -190,11 +190,11 @@ export function failureOf(
 ): SaveOutcome {
   const { code, details } = answer.error;
   if (code === "job_type_name_taken") {
-    return { kind: "lines", lines: { [key]: { name: "setUpJobTypes.nameTaken" } } };
+    return { kind: "lines", lines: { [key]: { name: "jobType.nameTaken" } } };
   }
   const row = answer.status === 400 ? fieldLines(details ?? []) : {};
   if (row.name || row.price || row.share) return { kind: "lines", lines: { [key]: row } };
-  if (code === "job_types_full") return { kind: "error", error: "setUpJobTypes.full" };
+  if (code === "job_types_full") return { kind: "error", error: "jobType.full" };
   return { kind: "error", error: "setUpJobTypes.failed" };
 }
 

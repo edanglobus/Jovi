@@ -29,6 +29,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a save on its way, then a second press sends nothing, the fields are read-only and the panel stays open
 - [x] Given a save fails or there is no connection, then the panel stays open with the text and says so
 - [x] Given a lost answer to an edit, when Save is pressed again and the API answers 404, then the list is read again: the same `key` with the typed values counts as saved, else the panel says it changed or is no longer offered
+- [x] Given a lost answer to an edit, when the old name and prices are typed back and saved, then they are sent again
+- [x] Given two lost answers in a row to edits that made new versions, then the next Save still goes on from the last one
 - [x] Given a background read brings new values, then the typed text does not change
 
 ## Tech share
@@ -43,6 +45,12 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a new name and a new share, when the edit answers a new id, then the share is sent to the new id
 - [x] Given the edit is saved and the share fails, then the panel says which was saved, and Save again sends only the share
 - [x] Given the type's percent couldn't be read, then the panel says so with Try again in place of the choices, and Save never sends a share
+- [x] Given a lost answer to a share, when the choice goes back to the old one and Save is pressed, then the old one is sent again
+- [x] Given a lost answer to the share of an added type, when Business default is picked and saved, then null is sent to the added id
+- [x] Given a lost answer to a share, then the panel says it may have been saved, not that it didn't save
+- [x] Given a share that may be saved, then going back to the old choice still sends it
+- [x] Given a lost answer to a share and the shares can't be read again, then the row and the opened panel don't show the old share
+- [x] Given a 404 to a share and the type was changed, then the panel says it changed and Save is off
 
 ## Add
 

@@ -75,6 +75,13 @@ export function useJobTypes(businessId: string, seesShare: boolean) {
       }
       refresh();
     },
+    /** Nobody knows if a new share was saved: never show the old one until it is read again. */
+    forgetShare: ({ id }: JobType) => {
+      client.setQueryData<JobTypePercent[]>(percentsKey(businessId), (now) =>
+        now?.filter((one) => one.jobTypeId !== id),
+      );
+      refresh();
+    },
     /** No longer offered. */
     drop: ({ key }: JobType) => {
       client.setQueryData<JobType[]>(listKey(businessId), (now) =>

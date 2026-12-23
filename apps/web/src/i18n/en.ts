@@ -98,6 +98,8 @@ export const en = {
   "jobType.priceInvalid": "Enter prices in dollars, like 95 or 95.50.",
   "jobType.priceTooHigh": "Use a price up to {max}.",
   "jobType.minAboveMax": "The lowest price must not be above the highest.",
+  "jobType.nameTaken": "Another job type has this name.",
+  "jobType.full": "This business already has the most job types it can have.",
   // Business setup step 2 (B285, design 154:9180): job types and typical prices. No trade name.
   "setUpJobTypes.title": "Job types & prices",
   "setUpJobTypes.subtitle": "Step 2 of 3 · Ready from your trade pack. Edit any line.",
@@ -110,8 +112,6 @@ export const en = {
   "setUpJobTypes.to": "to",
   "setUpJobTypes.add": "+ Add a job type",
   "setUpJobTypes.continue": "Continue",
-  "setUpJobTypes.nameTaken": "Another job type has this name.",
-  "setUpJobTypes.full": "This business already has the most job types it can have.",
   "setUpJobTypes.failed": "We couldn't save your job types. Try again.",
   // B300: the owner's Tech share column.
   "setUpJobTypes.share": "Tech share (optional)",
@@ -1736,6 +1736,12 @@ export const en = {
     "The name and price are saved, but the tech share didn't save. Press Save to send it again.",
   "settings.jobTypes.addSavedShareNot":
     "The job type is saved, but its tech share didn't save. Press Save to send it again.",
+  "settings.jobTypes.shareUnsure":
+    "We got no answer, so the tech share may have been saved. Press Save to send it again.",
+  "settings.jobTypes.editSavedShareUnsure":
+    "The name and price are saved. We got no answer for the rest, so the tech share may have been saved. Press Save to send it again.",
+  "settings.jobTypes.addSavedShareUnsure":
+    "The job type is saved. We got no answer for the rest, so the tech share may have been saved. Press Save to send it again.",
   "settings.jobTypes.firstTrySaved":
     "Your first try was saved. Close this and open it in the list to change it.",
   "settings.jobTypes.changed":
