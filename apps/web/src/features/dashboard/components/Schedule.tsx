@@ -46,10 +46,10 @@ export function Schedule({
         <ListRow
           key={row.id}
           time={row.time}
-          bar={row.tone}
+          bar={row.dot.tone}
           title={row.title}
           line={row.line || undefined}
-          end={<Badge tone={row.tone}>{row.status}</Badge>}
+          end={<Badge {...row.dot}>{row.status}</Badge>}
           amount={row.price}
         />
       ))}

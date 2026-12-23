@@ -331,6 +331,29 @@ export const lines = (one: Element | null | undefined): string[] =>
     )
     .filter((text) => text !== "");
 
+/** The first Badge in this part: its status word (a panel's head adds the number after it), its dot's
+ * tone, and if the dot is a ring (B481). */
+export function badgeIn(scope: Element | null | undefined) {
+  const dot = scope?.querySelector('[aria-hidden="true"][class*="-status-"]');
+  const look = dot?.getAttribute("class") ?? "";
+  return {
+    words: words(dot?.parentElement).split(" · ")[0],
+    tone: /-status-(success|warning|danger|info|neutral)\b/.exec(look)?.[1],
+    hollow: !look.includes("bg-status-"),
+  };
+}
+/** What `badgeIn` finds for each status: the table "One word per status". */
+export const STATUS_BADGES = {
+  new: { words: "Needs a tech", tone: "warning", hollow: false },
+  offered: { words: "Needs a tech", tone: "warning", hollow: false },
+  accepted: { words: "Accepted", tone: "neutral", hollow: false },
+  on_the_way: { words: "On the way", tone: "info", hollow: true },
+  arrived: { words: "Arrived", tone: "info", hollow: false },
+  done: { words: "Done", tone: "success", hollow: false },
+  canceled: { words: "Canceled", tone: "danger", hollow: false },
+} as const;
+export const STATUSES = Object.keys(STATUS_BADGES) as (keyof typeof STATUS_BADGES)[];
+
 export const named = (scope: ParentNode, name: string) =>
   [...scope.querySelectorAll("button")].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,

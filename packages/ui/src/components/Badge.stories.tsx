@@ -18,6 +18,9 @@ export const Tones: StoryObj = {
       <Badge tone="error">Error</Badge>
       <Badge tone="info">Info</Badge>
       <Badge tone="neutral">Neutral</Badge>
+      <Badge tone="info" hollow>
+        Hollow
+      </Badge>
     </View>
   ),
 };

@@ -79,7 +79,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   table rows become labeled lines, so give every `Column` a `header`. A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
-  `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
+  `Dialog` (centered check, `role="alertdialog"`), `Pill`, `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
   `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. `Table` without `onSelect` has
   read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
   (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,

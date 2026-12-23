@@ -15,7 +15,6 @@ import {
   gridHours,
   keptTech,
   refreshEvery,
-  statusLook,
   weekBlockLine,
   weekHeads,
   weekHours,
@@ -64,9 +63,9 @@ const query = (parts: Partial<Parameters<typeof calendarState>[0]> = {}) => ({
 });
 
 describe("calendar columns and hours", () => {
-  it("Given a calendar with techs Carlos and Dani and no jobs, when the page shows, then the columns read Unassigned, Carlos, Dani in that order", () => {
+  it("Given a calendar with techs Carlos and Dani and no jobs, when the page shows, then the columns read Needs a tech, Carlos, Dani in that order", () => {
     expect(dayColumns(calendar()).map((column) => column.name)).toEqual([
-      "Unassigned",
+      "Needs a tech",
       "Carlos",
       "Dani",
     ]);
@@ -78,13 +77,13 @@ describe("calendar columns and hours", () => {
     const shown = { ...calendar([theirs]), techs: [{ id: DANI, name: "" }] };
 
     expect(dayColumns(shown).map((column) => column.name)).toEqual([
-      "Unassigned",
+      "Needs a tech",
       "Removed person",
     ]);
     expect(weekBlockLine(shown, theirs)).toBe("Removed person · 10:00");
   });
 
-  it("Given a job not taken yet (new or offered), when the page shows, then it is in the Unassigned column with the Offered look", () => {
+  it("Given a job not taken yet (new or offered), when the page shows, then it is in the Needs a tech column", () => {
     const open = job({ status: "offered", techId: null });
 
     const columns = dayColumns(
@@ -93,14 +92,6 @@ describe("calendar columns and hours", () => {
 
     expect(columns[0]?.jobs).toEqual([open]);
     expect(columns[2]?.jobs).toHaveLength(1);
-    expect(statusLook("new")).toBe("offered");
-    expect(statusLook("offered")).toBe("offered");
-  });
-
-  it("Given jobs accepted, on the way, arrived and done, when their blocks show, then they have the Scheduled, On the way, In progress and Closed looks", () => {
-    expect(
-      (["accepted", "on_the_way", "arrived", "done"] as const).map((status) => statusLook(status)),
-    ).toEqual(["scheduled", "on_the_way", "in_progress", "closed"]);
   });
 
   it("Given no job before 8 AM or after 8 PM, when the grid shows, then the hours run 8 AM to 8 PM; given a job 6:30 to 7:30 AM, then the hours start at 6 AM", () => {
@@ -220,10 +211,10 @@ describe("calendar week", () => {
     expect(weekBlockLine(week([mikes]), mikes)).toBe("Mike · 9:30");
   });
 
-  it('Given a job not taken yet at 15:00, when its block shows, then it reads "Unassigned · 3:00"', () => {
+  it('Given a job not taken yet at 15:00, when its block shows, then it reads "Needs a tech · 3:00"', () => {
     const open = job({ status: "offered", techId: null, start: "2025-12-09T21:00:00.000Z" });
 
-    expect(weekBlockLine(week([open]), open)).toBe("Unassigned · 3:00");
+    expect(weekBlockLine(week([open]), open)).toBe("Needs a tech · 3:00");
   });
 
   it("Given no job of the week before 8 AM or after 8 PM, when the grid shows, then the hours run 8 AM to 8 PM; given one job on Wednesday 6:30 to 7:30 AM, then they start at 6 AM", () => {

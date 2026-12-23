@@ -63,7 +63,7 @@ const QUICK_STATUSES: Record<QuickView, JobStatus[] | undefined> = {
   all: undefined,
   // Not a status: the API decides who needs you (`needsYou` in the body).
   needs_you: undefined,
-  moving: ["accepted", "on_the_way", "arrived"],
+  moving: ["on_the_way", "arrived"],
   canceled: ["canceled"],
 };
 

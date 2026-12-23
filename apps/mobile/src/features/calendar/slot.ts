@@ -18,7 +18,7 @@ export interface Slot {
   businessId: string;
   /** UTC start. */
   scheduledAt: string;
-  /** null: Unassigned column, or no `job.assign` here. */
+  /** null: Needs a tech column, or no `job.assign` here. */
   techId: string | null;
   techName: string | null;
 }
@@ -30,7 +30,7 @@ export interface Slot {
 export function slotFromTap(tap: {
   calendar: Calendar;
   businessId: string;
-  /** The tapped column: null = Unassigned. */
+  /** The tapped column: null = Needs a tech. */
   techId: string | null;
   /** Minutes since the shown day's business midnight. */
   minute: number;

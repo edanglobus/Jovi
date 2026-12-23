@@ -13,9 +13,7 @@ export {
   lanes,
   nowLine,
   placeBlock,
-  type StatusLook,
   shiftDay,
-  statusLook,
   weekDays,
   weekStart,
 } from "@jovi/shared";
@@ -34,17 +32,17 @@ export const todayViews = (actions: readonly string[]): TodayView[] =>
   actions.includes("job.view_all") ? ["list", "calendar"] : [];
 
 export interface DayColumn {
-  /** null = Unassigned (not taken yet). */
+  /** null = Needs a tech (not taken yet). */
   techId: string | null;
   name: string;
   jobs: CalendarJob[];
 }
 
-/** Unassigned first, then one column per tech in the API's order (by name), jobs or not. */
+/** Needs a tech first, then one column per tech in the API's order (by name), jobs or not. */
 export function dayColumns(calendar: Calendar): DayColumn[] {
   const of = (techId: string | null) => calendar.jobs.filter((job) => job.techId === techId);
   return [
-    { techId: null, name: t("calendar.unassigned"), jobs: of(null) },
+    { techId: null, name: t("status.needs_tech"), jobs: of(null) },
     ...calendar.techs.map((tech) => ({ techId: tech.id, name: tech.name, jobs: of(tech.id) })),
   ];
 }

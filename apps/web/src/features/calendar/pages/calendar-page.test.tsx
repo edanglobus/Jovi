@@ -86,10 +86,11 @@ const blocksIn = (element: HostElement | undefined) =>
   element ? allOf(element.children).filter((child) => child.props["data-job"] !== undefined) : [];
 
 describe("calendar page day grid", () => {
-  it("Given a calendar with techs Carlos and Dani and no jobs, when the page shows, then the columns read Unassigned, Carlos, Dani in that order", () => {
+  it("Given a calendar with techs Carlos and Dani and no jobs, when the page shows, then the columns read Needs a tech, Carlos, Dani in that order", () => {
     const words = wordsOn(page({ calendar: calendar([]) }));
 
-    const at = ["Unassigned", "Carlos", "Dani"].map((name) => words.indexOf(name));
+    // The last one is the column: the legend above says Needs a tech too.
+    const at = ["Needs a tech", "Carlos", "Dani"].map((name) => words.lastIndexOf(name));
 
     expect(at.every((index) => index > -1)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -108,15 +109,15 @@ describe("calendar page day grid", () => {
     expect(blocksIn(column(tree, "Carlos"))).toHaveLength(0);
   });
 
-  it("Given a job not taken yet (new or offered), when the page shows, then it is in the Unassigned column with the Offered look", () => {
+  it("Given a job not taken yet (new or offered), when the page shows, then it is in the Needs a tech column with that look", () => {
     const tree = treeOf({ calendar: calendar([job({ status: "offered", techId: null })]) });
 
-    const [block] = blocksIn(column(tree, "Unassigned"));
+    const [block] = blocksIn(column(tree, "Needs a tech"));
 
-    expect(block?.props["data-look"]).toBe("offered");
+    expect(block?.props["data-look"]).toBe("needs_tech");
   });
 
-  it("Given jobs accepted, on the way, arrived and done, when their blocks show, then they have the Scheduled, On the way, In progress and Closed looks, and the legend lists the five looks", () => {
+  it("Given jobs accepted, on the way, arrived and done, when their blocks show, then they have the looks of their own words, and the legend lists the five words", () => {
     const jobs = (["accepted", "on_the_way", "arrived", "done"] as const).map((status, i) =>
       job({ status, start: `2026-12-11T${String(14 + i * 2)}:00:00.000Z` }),
     );
@@ -125,14 +126,32 @@ describe("calendar page day grid", () => {
     const words = wordsOn(page({ calendar: calendar(jobs) }));
 
     expect(blocksIn(column(tree, "Dani")).map((block) => block.props["data-look"])).toEqual([
-      "scheduled",
+      "accepted",
       "on_the_way",
-      "in_progress",
-      "closed",
+      "arrived",
+      "done",
     ]);
-    for (const look of ["Offered", "Scheduled", "On the way", "In progress", "Closed"]) {
+    for (const look of ["Needs a tech", "Accepted", "On the way", "Arrived", "Done"]) {
       expect(words).toContain(look);
     }
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given the calendar, when Day or Week shows, then the column and line of jobs with no tech say Needs a tech and the legend has the shared words", () => {
+    const open = job({ status: "offered", techId: null, start: "2026-12-11T21:00:00.000Z" });
+    const week = { ...calendar([open], "2026-12-07"), days: 7 };
+
+    const tree = treeOf({ calendar: calendar([open]) });
+    const day = wordsOn(page({ calendar: calendar([open]) }));
+    const weekly = wordsOn(page({ calendar: week, view: "week" }));
+    const empty = wordsOn(page({ calendar: calendar([]), state: "empty" }));
+
+    expect(blocksIn(column(tree, "Needs a tech"))).toHaveLength(1);
+    expect(weekly).toContain("Needs a tech · 3:00");
+    for (const words of [day, weekly]) {
+      expect(words.join(" | ")).toContain("Needs a tech | Accepted | On the way | Arrived | Done");
+    }
+    expect([...day, ...weekly, ...empty].join(" | ")).not.toMatch(/unassigned/i);
   });
 
   it("Given no job before 8 AM or after 8 PM, when the grid shows, then the hours run 8 AM to 8 PM; given a job 6:30 to 7:30 AM, then the hours start at 6 AM", () => {
@@ -202,7 +221,8 @@ describe("calendar page states", () => {
 
     expect(html).toContain('role="status"');
     expect(wordsOn(html)).toContain("Loading…");
-    expect(wordsOn(html)).not.toContain("Unassigned");
+    // The legend stays, so look for the columns themselves.
+    expect(html).not.toContain("data-column");
   });
 
   it('Given the calendar failed to load (Day or Week), when the page shows, then the toolbar stays and "Couldn\'t load the calendar" shows with "Check your connection and try again. Your jobs are safe." and Try again, and Try again asks again', () => {
@@ -242,14 +262,14 @@ describe("calendar page states", () => {
     const words = wordsOn(page({ state: "offline" }));
 
     expect(words.indexOf("You're offline")).toBeGreaterThan(-1);
-    expect(words.indexOf("Unassigned")).toBeGreaterThan(words.indexOf("You're offline"));
+    expect(words.lastIndexOf("Needs a tech")).toBeGreaterThan(words.indexOf("You're offline"));
   });
 
   it('Given a day was held, when a reload fails with another code while online, then a "Couldn\'t refresh" banner shows above the held day', () => {
     const words = wordsOn(page({ state: "stale" }));
 
     expect(words.indexOf("Couldn't refresh")).toBeGreaterThan(-1);
-    expect(words.indexOf("Unassigned")).toBeGreaterThan(words.indexOf("Couldn't refresh"));
+    expect(words.lastIndexOf("Needs a tech")).toBeGreaterThan(words.indexOf("Couldn't refresh"));
     expect(words).not.toContain("You're offline");
   });
 
@@ -404,14 +424,14 @@ describe("calendar page week grid", () => {
     expect(words).toContain("Mike · 9:30");
   });
 
-  it('Given a job not taken yet at 15:00, when its block shows, then it reads "Unassigned · 3:00" with the Offered look', () => {
+  it('Given a job not taken yet at 15:00, when its block shows, then it reads "Needs a tech · 3:00" with that look', () => {
     const open = job({ status: "offered", techId: null, start: "2025-12-09T21:00:00.000Z" });
     const view = { calendar: week([open]) };
 
     const [block] = blocksIn(dayColumn(weekTree(view), "2025-12-09"));
 
-    expect(wordsOn(weekPage(view))).toContain("Unassigned · 3:00");
-    expect(block?.props["data-look"]).toBe("offered");
+    expect(wordsOn(weekPage(view))).toContain("Needs a tech · 3:00");
+    expect(block?.props["data-look"]).toBe("needs_tech");
   });
 
   it("Given a job starting 2025-12-11 23:30 in America/Chicago (05:30 UTC next day), when the week shows, then it is in the THU column, not FRI", () => {

@@ -127,15 +127,17 @@ function lineLabel(entry: TimelineEntry, job: Pick<JobDetail, "leadSource">): st
     case "accepted":
       return entry.byName
         ? t("pastJob.timeline.acceptedBy", { name: entry.byName })
-        : t("pastJob.timeline.status.accepted");
+        : t("status.accepted");
+    case "offered":
+      return t("pastJob.timeline.offered");
     default:
-      return t(`pastJob.timeline.status.${entry.toStatus}`);
+      return t(`status.${entry.toStatus}`);
   }
 }
 
 /**
  * Oldest first; the day goes in front of a time that is not on the close day. The close line
- * reads "Closed · receipt sent" when the receipt email went out (B319).
+ * reads "Done · receipt sent" when the receipt email went out (B319).
  */
 export function timelineLines(
   job: JobDetail,
@@ -152,7 +154,7 @@ export function timelineLines(
       return {
         label:
           entry === close && receiptSentAt !== null
-            ? t("pastJob.timeline.closedReceiptSent")
+            ? t("pastJob.timeline.doneReceiptSent")
             : lineLabel(entry, job),
         time: day === closeDay ? time : `${day}, ${time}`,
       };

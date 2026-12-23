@@ -556,7 +556,7 @@ export function pendingMove(
   return {
     status,
     title: t("techJob.pending.title"),
-    body: t("techJob.pending.body", { status: t(`techJob.status.${status}`) }),
+    body: t("techJob.pending.body", { status: t(`status.${status}`) }),
   };
 }
 
