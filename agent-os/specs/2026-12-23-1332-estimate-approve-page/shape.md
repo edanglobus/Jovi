@@ -25,7 +25,8 @@ POST /e/{token} -> read the page; open? -> jobs.decide_estimate (exists) -> read
 | `showEstimate`   | GET `/e/{token}`  | token                                                                            |
 | `answerEstimate` | POST `/e/{token}` | token; form `decision=approved` or `declined`, 1 KB (`estimateAnswerFormSchema`) |
 
-Both are exported and not yet in `messagingPages`: `test-writer` adds them (drift test).
+All page contracts now sit in `contract/messaging-pages.ts`, so the web does not load them (first load: 348,189 of 350,000
+bytes). Both are exported and not yet in `messagingPages`: `test-writer` adds them (drift test).
 
 | Status | Page                                                                                                                       |
 | ------ | -------------------------------------------------------------------------------------------------------------------------- |

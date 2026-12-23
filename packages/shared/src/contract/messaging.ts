@@ -1,8 +1,6 @@
 // Messaging routes and shapes: the notification center and category settings (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
-import { estimateDecisions } from "./estimates";
-import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** Product spec F17. Who a category is for; the app shows those of the person's role. */
@@ -353,70 +351,3 @@ export const messagingRoutes = [
   registerPushToken,
   removePushToken,
 ] as const;
-
-// Email unsubscribe pages (B125, ADR 0020 point 4, CAN-SPAM). No login: the token is the proof.
-// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
-const unsubscribeParams = z.object({ token: pageTokenSchema });
-
-export const showUnsubscribe = definePage({
-  id: "showUnsubscribe",
-  method: "get",
-  path: "/email/unsubscribe/{token}",
-  tag: "messaging",
-  summary:
-    "The footer link: a page with the business name and one Unsubscribe button. Changes nothing (mail scanners open links)",
-  params: unsubscribeParams,
-});
-
-export const confirmUnsubscribe = definePage({
-  id: "confirmUnsubscribe",
-  method: "post",
-  path: "/email/unsubscribe/{token}",
-  tag: "messaging",
-  summary:
-    "The button, and the mail app's one-click unsubscribe (List-Unsubscribe-Post): adds the address to the business's suppression list",
-  params: unsubscribeParams,
-});
-
-// The receipt page (B126, product spec F6 "Receipt is a web page with a unique link", ADR 0020).
-// No login: the sealed token names the business and the job. Read only.
-// Spec: agent-os/specs/2026-12-19-0135-receipt-email
-export const showReceipt = definePage({
-  id: "showReceipt",
-  method: "get",
-  path: "/r/{token}",
-  tag: "messaging",
-  summary:
-    "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close it shows only how to reach the business",
-  params: z.object({ token: pageTokenSchema }),
-});
-
-// The estimate page (B333): no login, the sealed token names one sent version. A GET changes
-// nothing (mail scanners open links); only the POST decides.
-// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
-const estimatePageParams = z.object({ token: pageTokenSchema });
-
-/** The form the page's two buttons post (application/x-www-form-urlencoded). */
-export const estimateAnswerFormSchema = z.object({ decision: z.enum(estimateDecisions) });
-
-export const showEstimate = definePage({
-  id: "showEstimate",
-  method: "get",
-  path: "/e/{token}",
-  tag: "messaging",
-  summary:
-    "The link in the estimate email: the sent version in the business's name, with Approve and Decline while it can be decided. Changes nothing; expired, replaced or closed shows only how to reach the business",
-  params: estimatePageParams,
-});
-
-export const answerEstimate = definePage({
-  id: "answerEstimate",
-  method: "post",
-  path: "/e/{token}",
-  tag: "messaging",
-  summary:
-    "The page's Approve or Decline: decides that version once. The same answer again shows the first; the other one is refused",
-  params: estimatePageParams,
-});
-
-export const messagingPages = [showUnsubscribe, confirmUnsubscribe, showReceipt] as const;
