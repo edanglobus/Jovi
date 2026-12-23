@@ -1028,7 +1028,7 @@ export const requestPasswordReset = defineRoute({
   path: "/auth/password-resets",
   tag: "identity",
   summary:
-    "Email a 6-digit reset code to the account's login email for an email or username. The same answer for a known and an unknown name, and never the email",
+    "Email a 6-digit reset code to the account's login email for an email or username. The same answer for a known and an unknown name, also when the email could not be sent, and never the email",
   access: "public",
   noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
   body: z.object({
@@ -1042,7 +1042,6 @@ export const requestPasswordReset = defineRoute({
       code: "rate_limited",
       when: "5 reset codes for this name or 20 from this IP in the last hour, or the daily cap for everyone",
     },
-    emailUnavailable,
     databaseBusy,
   ],
 });
