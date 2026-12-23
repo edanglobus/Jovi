@@ -33,7 +33,7 @@ Figma variables: `Jovi v4 / Color` (primitive + semantic, plus `money/positive`)
   plain `text/secondary` label, no fill. Canceled money is struck through. Avatars get a soft
   tint per person. No gradients, no glow, no colored background
 - **Type**: Apple's system font where it exists, Inter elsewhere (Edan 2026-12-22). Web stack
-  `-apple-system, BlinkMacSystemFont, system-ui, "Inter", sans-serif` (SF Pro shows on Apple
+  `-apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif` (B365; SF Pro shows on Apple
   devices; SF Pro files may not be served or bundled: Apple's license allows mock-ups only).
   Phone: iOS system font, Inter on Android. Figma keeps Inter as the stand-in. Web body 14/20, phone body 16-17. Titles Semi Bold with -2% tracking (web page
   title 30/38, phone large title 34/41 Bold). Money uses tabular numbers
