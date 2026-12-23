@@ -927,12 +927,16 @@ export {
 // Who can get a job that waits for a tech (B377).
 export {
   freeFirst,
+  freeThen,
   freeToOffer,
   isFreeTech,
+  type LaterTime,
+  laterTime,
   type OfferTo,
   offerTo,
   refusedTechIds,
   type Techs,
   techsOf,
   waitsForTech,
+  waitUntil,
 } from "./who-takes-it";

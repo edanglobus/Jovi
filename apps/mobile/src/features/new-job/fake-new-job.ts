@@ -1,5 +1,5 @@
 // The short New job form's people, job types, board and API for its tests (B379).
-import type { ApiResult, CustomerLookup, JobType, TodayTech } from "@jovi/shared";
+import type { ApiResult, CustomerLookup, JobType, TechFreeAt, TodayTech } from "@jovi/shared";
 import type { DraftStorage } from "./draft-store";
 import { emptyDraft, type NewJobDraft } from "./form";
 
@@ -98,9 +98,26 @@ export const hasOpenJob: ApiResult<unknown> = {
   error: { code: "open_job_exists", message: "This phone has an open job" },
 };
 
+/** One tech in an answer of who is free at a chosen time (B567). */
+export const freeAt = (techId: string, parts: Partial<TechFreeAt> = {}): TechFreeAt => ({
+  techId,
+  isFree: true,
+  freeUntil: null,
+  takesOffers: true,
+  ...parts,
+});
+export const freeAtAnswer = (...techs: TechFreeAt[]): ApiResult<unknown> => ({
+  ok: true,
+  value: { techs },
+});
+
 export interface Sent {
   route: string;
-  input: { params?: { jobId?: string }; body?: Record<string, unknown> };
+  input: {
+    params?: { jobId?: string };
+    query?: Record<string, unknown>;
+    body?: Record<string, unknown>;
+  };
 }
 
 /** A fake `api.call`: records each call and answers from the queue, by route id. */

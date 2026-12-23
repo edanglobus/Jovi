@@ -1,32 +1,22 @@
 // Who gets it: the board's techs while the drawer is open, who of them is free at the chosen time, and
 // what the pick sends. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later
-import { type JobType, jobLengthMinutesSchema, type TodayTech, techsOf } from "@jovi/shared";
+import {
+  freeThen,
+  type JobType,
+  type LaterTime,
+  laterTime,
+  type TodayTech,
+  techsOf,
+} from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useSettled, useVisible } from "../../ui";
 import { freeAtQuery, techsQuery } from "../api";
 import { draftLength, type NewJobDraft } from "../form";
-import {
-  freeThen,
-  mainLabel,
-  techLine,
-  techThenLine,
-  type WhoCan,
-  whoOf,
-  whoOptions,
-} from "../who";
+import { mainLabel, techLine, techThenLine, type WhoCan, whoOf, whoOptions } from "../who";
 import { useRenderAt } from "./use-render-at";
 
-/** The chosen time and length once both can be asked about; null: not now, not whole, or passed. */
-function laterTime(draft: NewJobDraft, jobType: JobType | undefined) {
-  const { when, scheduledAt } = draft;
-  if (when === "now" || !scheduledAt || !jobType) return null;
-  if (Date.parse(scheduledAt) <= Date.now()) return null;
-  const minutes = jobLengthMinutesSchema.safeParse(draftLength(draft, jobType));
-  return minutes.success ? { start: scheduledAt, minutes: minutes.data } : null;
-}
-
 /** Who is free then: null when not asked or it failed; `isAsking` from the first key press on. */
-function useFreeAt(businessId: string, time: ReturnType<typeof laterTime>, visible: boolean) {
+function useFreeAt(businessId: string, time: LaterTime | null, visible: boolean) {
   // Once the time passes, the owner's next render has none: the old list and count go.
   useRenderAt(time?.start ?? null);
   const wanted = time && `${time.start} ${time.minutes}`;
@@ -83,9 +73,10 @@ export function useWho({
   const who = whoOf(draft, can);
   const isNow = draft.when === "now";
   const isForTechs = techs !== null && (who === "free" || who === "one");
+  const minutes = jobType && draftLength(draft, jobType);
   const { then, isAsking } = useFreeAt(
     businessId,
-    isForTechs ? laterTime(draft, jobType) : null,
+    isForTechs ? laterTime({ ...draft, minutes }, new Date()) : null,
     visible,
   );
   const timeZone = board.data?.timeZone ?? "UTC";

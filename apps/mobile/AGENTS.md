@@ -130,6 +130,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
   `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
   shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+- New job for later (B567): `free-at.ts` asks who is free then and which answer counts; `who.ts` words it from `WhoView.later`.
+  Take a view for the button or the send from `useFreeAt().addTo`, never from the query: an old time's answer must not count
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
