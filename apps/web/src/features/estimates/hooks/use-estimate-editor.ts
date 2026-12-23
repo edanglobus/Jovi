@@ -124,7 +124,8 @@ export function useEstimateEditor({
     if (refused !== null) return showAsItIsNow(refused);
     switch (code) {
       case "not_found":
-      case "forbidden":
+      case "permission_denied":
+      case "no_business":
         return forget();
       case "estimate_exists":
         return setNotice({ kind: "conflict" });

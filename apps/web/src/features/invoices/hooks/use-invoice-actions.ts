@@ -130,6 +130,11 @@ export function useInvoiceActions({
     await readAgain();
   }
 
+  /**
+   * `updatedAt` in an action: Try again and an open check hold the invoice as it was pressed, so
+   * they keep their key. Once a read shows a changed one, a new press is a new action: with the old
+   * key the API would answer as before and do nothing.
+   */
   const write = (
     action: unknown[],
     { id }: Invoice,
@@ -148,7 +153,7 @@ export function useInvoiceActions({
   };
 
   const sendAgain = async (invoice: Invoice) => {
-    const answer = await write(["resend", invoice.id], invoice, resend);
+    const answer = await write(["resend", invoice.id, invoice.updatedAt], invoice, resend);
     await finish(answer, t("invoices.resent", { email: answer.sentTo ?? "" }));
   };
 
@@ -158,9 +163,8 @@ export function useInvoiceActions({
   };
 
   const confirmPaid = async (invoice: Invoice, method: PaymentMethod) => {
-    const answer = await write(["pay", invoice.id, method], invoice, (parts) =>
-      markPaid(parts, method),
-    );
+    const action = ["pay", invoice.id, invoice.updatedAt, method];
+    const answer = await write(action, invoice, (parts) => markPaid(parts, method));
     await finish(answer, t("invoices.markedPaid", { number: answer.number }));
   };
 

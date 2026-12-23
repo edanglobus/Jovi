@@ -39,6 +39,7 @@ Part 2 is the phone, its own row and spec.
 | Paid                                  | Paid     | Download PDF, Resend, Undo paid (owner's right)                  |
 | Replaced                              | Replaced | Download PDF                                                     |
 | Customer erased (sent, `sentTo` null) | as it is | Only Mark as paid or Undo paid; the rest answers 404             |
+| Customer erased (draft, `billTo` null) | Draft    | Nothing; a send answers 404                                      |
 
 - Undo paid shows with `job.change_amount_after_close`. Make a new version is off the page on a canceled job
 - One pure function, `invoiceActions`, holds this table (display only; the API decides)
@@ -47,7 +48,8 @@ Part 2 is the phone, its own row and spec.
 
 - **Money is the API's.** The page adds nothing up. Marking paid charges nothing and changes no split,
   balance or job amount; the check says so
-- **Keys.** One `Idempotency-Key` per action and body: Try again reuses it, so nobody gets two emails
+- **Keys.** One `Idempotency-Key` per action, body and `updatedAt` pressed on: Try again reuses it, so nobody
+  gets two emails; a new press after the invoice changed gets a new one
 - **One action at a time.** While one runs, every action is off
 - **A 409** closes the check, reads the invoice again, shows it as it is now and says why in one line. A
   `sent_as_paid` on a resend so ends with Make a new version in place of Resend

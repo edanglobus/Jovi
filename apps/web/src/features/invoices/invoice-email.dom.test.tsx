@@ -8,6 +8,7 @@ import {
   button,
   cached,
   cardOf,
+  change,
   draftOver,
   EMAIL,
   emailBanner,
@@ -31,6 +32,7 @@ import {
   PDF_SECRET,
   press,
   pressable,
+  readAgain,
   sentTo,
   server,
   settle,
@@ -154,6 +156,27 @@ describe("resend", () => {
     expect(next).toBeTruthy();
     expect(next).not.toBe(first);
     expect(more).toEqual([]);
+  });
+
+  it("Given a resend that may have worked but whose answer got lost, when Try again is pressed after a new read, then it sends the same Idempotency-Key; a fresh press of Resend after that read has a new one", async () => {
+    for (const name of ["Try again", "Resend"]) {
+      await openWith(InvoicePage, invoice());
+      server.answers.resendInvoice = () => {
+        change(last().id, {});
+        return offlineFailure();
+      };
+      await press(button("Resend"));
+      server.answers = {};
+      await readAgain();
+
+      await press(button(name));
+
+      const [first, next, ...more] = keysOf("resendInvoice");
+      expect(first).toBeTruthy();
+      expect(next).toBeTruthy();
+      expect([name, next === first]).toEqual([name, name === "Try again"]);
+      expect(more).toEqual([]);
+    }
   });
 
   it("Given 429 rate_limited, when a resend answers, then a line says too many tries, try again later, and nothing else changes", async () => {

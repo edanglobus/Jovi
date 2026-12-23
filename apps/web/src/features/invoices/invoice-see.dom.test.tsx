@@ -163,13 +163,17 @@ describe("see an invoice", () => {
     expect(shown()).toMatch(/version 1 still stands until this one is sent/i);
   });
 
-  it("Given an invoice of an erased customer, when the page shows, then bill to says the details were erased, and there is no Download PDF, Resend or Make a new version", async () => {
+  it("Given an invoice of an erased customer, when the page shows, then bill to says the details were erased, and there is no Download PDF, Resend, Make a new version or Send by email", async () => {
     for (const wentOutPaid of [false, true]) {
       await openWith(InvoicePage, invoice({ billTo: null, sentTo: null, wentOutPaid }));
 
       expect(shown()).toMatch(/details were erased/i);
       expect(offered()).toEqual(["Mark as paid"]);
     }
+    await openWith(InvoicePage, invoice({ status: "draft", billTo: null }));
+
+    expect(shown()).toMatch(/details were erased/i);
+    expect(offered()).toEqual([]);
   });
 
   it("Given a job with no invoice, when the page opens, then it says this job has no invoice yet and offers no action", async () => {

@@ -188,10 +188,9 @@ describe("permissions", () => {
 
   it("Given a 403 on a read after the page showed an invoice, or a job that is gone, when it answers, then the held invoice no longer shows", async () => {
     const refusals: Record<string, () => unknown>[] = [
-      {
-        getJobInvoice: () => failed(403, "forbidden"),
-        getInvoice: () => failed(403, "forbidden"),
-      },
+      { getJobInvoice: () => failed(403, "permission_denied") },
+      { getJobInvoice: () => failed(403, "no_business") },
+      { getJobDetail: () => failed(403, "permission_denied") },
       { getJobDetail: () => failed(404, "not_found") },
     ];
     for (const answers of refusals) {
@@ -208,15 +207,17 @@ describe("permissions", () => {
   });
 
   it("Given a 403 on an undo, when it answers, then the invoice stays Paid and a line says they have no access to do this", async () => {
-    await openWith(InvoicePage, invoice({ status: "paid" }));
-    server.answers.undoInvoicePaid = () => failed(403, "forbidden");
-    await press(button("Undo paid"));
+    for (const code of ["permission_denied", "no_business"]) {
+      await openWith(InvoicePage, invoice({ status: "paid" }));
+      server.answers.undoInvoicePaid = () => failed(403, code);
+      await press(button("Undo paid"));
 
-    await press(inCheck("Confirm"));
+      await press(inCheck("Confirm"));
 
-    expect(sentTo("undoInvoicePaid")).toHaveLength(1);
-    expect(badge()).toBe("Paid");
-    expect(shown()).toMatch(/(no|don.t have) access to do this/i);
+      expect(sentTo("undoInvoicePaid")).toHaveLength(1);
+      expect(badge()).toBe("Paid");
+      expect(shown()).toMatch(/(no|don.t have) access to do this/i);
+    }
   });
 
   it("Given the page's business changes from A to B, when it draws again, then A's invoice and open check are gone, and a late answer for A shows nothing on B", async () => {

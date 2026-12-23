@@ -7,6 +7,7 @@ import {
   getJobDetail,
   getJobInvoice,
   type Invoice,
+  isGoneCode,
   type JobDetail,
   type PaymentMethod,
   payInvoice,
@@ -20,12 +21,18 @@ import type { QueryFunctionContext } from "@tanstack/react-query";
 import { getApi } from "../../api";
 import { type HeldInvoice, versionsOf } from "./invoices";
 
-/** The answer of `read`, or `instead` when the API refuses with one of `codes`. */
-async function unless<T, I>(codes: string[], read: Promise<T>, instead: I): Promise<T | I> {
+const isMissing = (code: string | null): boolean => code === "not_found";
+
+/** The answer of `read`, or `instead` when it fails with a code that `isExpected`. */
+async function unless<T, I>(
+  isExpected: (code: string | null) => boolean,
+  read: Promise<T>,
+  instead: I,
+): Promise<T | I> {
   try {
     return await read;
   } catch (error) {
-    if (codes.includes(codeOf(error) ?? "")) return instead;
+    if (isExpected(codeOf(error))) return instead;
     throw error;
   }
 }
@@ -47,14 +54,14 @@ async function readInvoice(
   jobId: string,
   known: Invoice[],
 ): Promise<HeldInvoice> {
-  const current = await unless(["not_found"], readCurrent(businessId, jobId), null);
+  const current = await unless(isMissing, readCurrent(businessId, jobId), null);
   if (!current) return { current: null, others: [] };
   const ids = new Set(known.map((one) => one.id));
   // A draft can't say that the version before it is unpaid or that its email failed (B451).
   if (current.status === "draft" && current.previousVersionId) ids.add(current.previousVersionId);
   ids.delete(current.id);
   const others = await Promise.all(
-    [...ids].map((id) => unless(["not_found"], readVersion(businessId, id), null)),
+    [...ids].map((id) => unless(isMissing, readVersion(businessId, id), null)),
   );
   return { current, others: others.filter((one) => one !== null) };
 }
@@ -65,7 +72,7 @@ const NOT_KEPT = { staleTime: 0, gcTime: 0 } as const;
 /** null: the job is gone or not theirs. */
 export const jobQuery = (businessId: string, jobId: string) => ({
   queryKey: ["jobs", "invoice-job", businessId, jobId] as const,
-  queryFn: () => unless(["not_found", "forbidden"], readJob(businessId, jobId), null),
+  queryFn: () => unless(isGoneCode, readJob(businessId, jobId), null),
   ...NOT_KEPT,
 });
 
@@ -74,7 +81,7 @@ export const invoiceQuery = (businessId: string, jobId: string) => ({
   queryKey: ["jobs", "invoice", businessId, jobId] as const,
   queryFn: ({ client, queryKey }: Pick<QueryFunctionContext, "client" | "queryKey">) => {
     const held = client.getQueryData<HeldInvoice | null>(queryKey);
-    return unless(["forbidden"], readInvoice(businessId, jobId, versionsOf(held)), null);
+    return unless(isGoneCode, readInvoice(businessId, jobId, versionsOf(held)), null);
   },
   ...NOT_KEPT,
 });

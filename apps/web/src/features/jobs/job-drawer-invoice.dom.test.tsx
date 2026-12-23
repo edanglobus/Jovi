@@ -116,9 +116,11 @@ describe("the Invoice card in the job drawer", () => {
   it("Given the invoice read fails with anything but a 403 or 404, when the drawer shows, then only the card says it couldn't load, with Try again; the rest of the drawer works", async () => {
     // The Money card reads by itself too: it must not be the one that fails here.
     api.answers.previewJobPercent = never;
-    api.answers.getJobInvoice = () => failed("forbidden");
-    await openDrawer();
-    expect(card()).toBeUndefined();
+    for (const code of ["permission_denied", "no_business"]) {
+      api.answers.getJobInvoice = () => failed(code);
+      await openDrawer();
+      expect(card()).toBeUndefined();
+    }
     api.answers.getJobInvoice = () => failed("internal_error");
     await openDrawer();
     expect(words(card())).toMatch(/couldn.t load/i);

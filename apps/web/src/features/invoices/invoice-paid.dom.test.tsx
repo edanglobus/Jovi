@@ -23,6 +23,7 @@ import {
   openWith,
   pickWay,
   press,
+  readAgain,
   real,
   sentTo,
   server,
@@ -163,6 +164,31 @@ describe("mark as paid and undo", () => {
       expect(more).toEqual([]);
       expect(badge()).toBe(after);
     }
+  });
+
+  it("Given a mark whose answer got lost, when it was undone elsewhere and the invoice is marked paid the same way again, then it has a new Idempotency-Key and the page shows Paid", async () => {
+    await openWith(InvoicePage, invoice());
+    const markByCash = async () => {
+      await press(button("Mark as paid"));
+      await pickWay("Cash");
+      await press(inCheck("Confirm"));
+    };
+    server.answers.payInvoice = offlineFailure;
+    await markByCash();
+    await press(inCheck("Cancel"));
+    server.answers = {};
+    // It landed, and someone undid it: unpaid as before, but changed.
+    change(last().id, {});
+    await readAgain();
+
+    await markByCash();
+
+    const [first, next, ...more] = keysOf("payInvoice");
+    expect(first).toBeTruthy();
+    expect(next).toBeTruthy();
+    expect(next).not.toBe(first);
+    expect(more).toEqual([]);
+    expect(badge()).toBe("Paid");
   });
 });
 

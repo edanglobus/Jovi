@@ -5,14 +5,15 @@ import type { Invoice } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { invoiceActions } from "./invoices";
 
-type Shown = Pick<Invoice, "status" | "wentOutPaid" | "sentTo">;
+type Shown = Pick<Invoice, "status" | "wentOutPaid" | "sentTo" | "billTo">;
 const shown = (status: Invoice["status"], parts: Partial<Shown> = {}): Shown => ({
   status,
   wentOutPaid: false,
   sentTo: status === "draft" ? null : "sarah.miller@example.com",
+  billTo: { name: "Sarah Miller", address: "77 Billing Rd, Austin, TX 78701" },
   ...parts,
 });
-const ERASED = { sentTo: null };
+const ERASED = { sentTo: null, billTo: null };
 const WENT_OUT_PAID = { wentOutPaid: true };
 
 const asked = (
@@ -23,6 +24,7 @@ const asked = (
 describe("invoiceActions", () => {
   it("Given each row of shape.md's table, when `invoiceActions` is asked, then it gives that row's actions", () => {
     expect(asked(shown("draft"))).toEqual(["send"]);
+    expect(asked(shown("draft", ERASED))).toEqual([]);
     expect(asked(shown("sent"))).toEqual(["pay", "pdf", "resend"]);
     expect(asked(shown("sent", WENT_OUT_PAID))).toEqual(["pay", "pdf", "revise"]);
     expect(asked(shown("sent", WENT_OUT_PAID), { hasNewer: true })).toEqual(["pay", "pdf"]);

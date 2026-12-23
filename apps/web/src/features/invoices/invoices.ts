@@ -40,19 +40,23 @@ export const fixedBy = (held: HeldInvoice, invoice: Invoice): Invoice | null =>
     versionsOf(held).find((one) => one.id === invoice.previousVersionId)) ||
   null;
 
-/** An erase takes the address it went to; a draft never had one. */
-const isErased = ({ status, sentTo }: Pick<Invoice, "status" | "sentTo">): boolean =>
-  status !== "draft" && sentTo === null;
+/** An erase takes the address it went to; a draft never had one, but its customer is read live. */
+const isErased = ({
+  status,
+  sentTo,
+  billTo,
+}: Pick<Invoice, "status" | "sentTo" | "billTo">): boolean =>
+  (status === "draft" ? billTo : sentTo) === null;
 
 export type InvoiceAction = "send" | "pdf" | "resend" | "revise" | "pay" | "undo";
 
 /** What a version offers, in the order shown. Display only: the API decides. */
 export function invoiceActions(
-  invoice: Pick<Invoice, "status" | "wentOutPaid" | "sentTo">,
+  invoice: Pick<Invoice, "status" | "wentOutPaid" | "sentTo" | "billTo">,
   { jobCanceled, canUndo, hasNewer }: { jobCanceled: boolean; canUndo: boolean; hasNewer: boolean },
 ): InvoiceAction[] {
   const { status, wentOutPaid } = invoice;
-  if (status === "draft") return jobCanceled ? [] : ["send"];
+  if (status === "draft") return jobCanceled || isErased(invoice) ? [] : ["send"];
   // The PDF, an email and a new version all hold the customer's details.
   const withDetails = (): InvoiceAction[] => {
     if (isErased(invoice)) return [];
@@ -162,7 +166,8 @@ const REFUSALS: Record<string, TextKey> = {
   not_newest: "invoices.refused.notNewest",
   job_canceled: "invoices.refused.jobCanceled",
   sent_as_paid: "invoices.refused.sentAsPaid",
-  forbidden: "invoices.refused.forbidden",
+  permission_denied: "invoices.refused.noAccess",
+  no_business: "invoices.refused.noAccess",
   not_found: "invoices.refused.notFound",
 };
 export const refusalText = (code: string | null): string | null => {

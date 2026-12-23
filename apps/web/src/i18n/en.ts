@@ -1071,7 +1071,7 @@ export const en = {
   "invoices.refused.notNewest": "There is already a newer version",
   "invoices.refused.jobCanceled": "This job is canceled, so there is nothing to bill",
   "invoices.refused.sentAsPaid": "It wasn't emailed: its PDF still says paid",
-  "invoices.refused.forbidden": "You don't have access to do this",
+  "invoices.refused.noAccess": "You don't have access to do this",
   "invoices.refused.notFound": "That can't be done any more. This is the invoice as it is now.",
   "invoices.refused.changed": "This invoice changed. Check it, then send it.",
 
