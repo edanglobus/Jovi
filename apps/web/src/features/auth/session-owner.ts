@@ -305,9 +305,11 @@ export function createSessionOwner(deps: {
     async read(): Promise<AuthSession | null> {
       if (current?.keptIn === "cookie") return current.session;
       const asked = run;
+      const before = current?.session.accessToken;
       const saved = await readSettled();
       if (asked !== run || current?.isEmptied) return shown();
-      keepNewest(saved);
+      // A newer token came during the read: what was read may be the older one.
+      if (current?.session.accessToken === before) keepNewest(saved);
       // While a log in runs, supabase-js already holds the new person's.
       if (current) return !saved || isTabOf(saved.userId) ? saved : current.session;
       if (!saved) return openCookie();

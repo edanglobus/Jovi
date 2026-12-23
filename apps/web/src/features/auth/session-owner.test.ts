@@ -1294,7 +1294,7 @@ describe("A log out that ended meanwhile is still told (B442)", () => {
   );
 });
 
-// Spec: agent-os/specs/2026-12-23-0015-web-held-refused-token (B491). Rows 56 to 61 are its table's.
+// Spec: agent-os/specs/2026-12-23-0015-web-held-refused-token (B491). Rows 56 to 63 are its table's.
 /** B's log in is on its way and supabase-js refreshed A meanwhile: A's new token is held. */
 async function holdNewToken(servers: SessionServers, tab: Tab, box: { remember: boolean }) {
   const release = servers.hold("supabase other");
@@ -1433,6 +1433,28 @@ describe("A late 401 ends no one else (B491)", () => {
     await land401();
 
     await expectStays(tab, A);
+  });
+
+  it("Given a call with A's old token on its way and a read that took that token just before supabase-js saved the new one, when the call's 401 lands before the next read, then the tab shows A [B394, B491, row 63]", async () => {
+    const { servers, tab } = await signedIn(A, BOX_OFF);
+    const endedAt: number[] = [];
+    // The read starts at each step around the save: which ones cross it is up to supabase-js.
+    for (let step = 0; step < 40; step += 1) {
+      const land401 = await callOnItsWay(servers, tab);
+      const release = servers.hold("supabase refresh");
+      const refreshing = tab.refresh();
+      await settle();
+      release();
+      for (let turn = 0; turn < step; turn += 1) await Promise.resolve();
+      await Promise.all([tab.accessToken(), refreshing]);
+
+      await land401();
+
+      if (tab.shows() === A.userId) continue;
+      endedAt.push(step);
+      await tab.logIn(A, BOX_OFF);
+    }
+    expect(endedAt, "steps where A's good session ended").toEqual([]);
   });
 
   it.each(BOXES)(

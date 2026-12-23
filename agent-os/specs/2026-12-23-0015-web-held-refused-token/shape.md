@@ -55,6 +55,7 @@ token it hands out, and `logIn` does the same for what `release` puts in the tab
 | 60  | T1 sent, T2 held, B's log in fails, then the 401 for T1                             | **New**: nothing, A stays                                          |
 | 61  | T2 held, B's log in works, then the 401 for T2                                      | As today: nothing, B stays                                         |
 | 62  | T1 sent, T2 held but not handed out, the 401 for T1 lands before B's log in settles | As today (2303, row 55): it ends. Ending too much is the safe side |
+| 63  | T1 sent, a read takes T1 from the tab, T2 saved (no log in), then the 401 for T1    | **New**: nothing, A stays. A read never puts an older token back   |
 
 ## Out of scope
 

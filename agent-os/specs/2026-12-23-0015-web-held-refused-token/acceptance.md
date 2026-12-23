@@ -18,6 +18,7 @@ supabase-js refreshed A meanwhile. "Pressed with the flag" is as in the B442 spe
 ## A late 401 ends no one else
 
 - [x] Given a call with A's old token on its way, A's new token held and B's log in then failed, when the call's 401 lands, then the tab shows A, also after a refresh and a reload [B394, row 60]
+- [x] Given a call with A's old token on its way and a read that took that token just before supabase-js saved the new one, when the call's 401 lands before the next read, then the tab shows A [B394, B491, row 63]
 - [x] Given a call with A's held token on its way and B's log in (box on or off) then worked, when the call's 401 lands, then the tab shows B, also after a refresh and a reload [B394, row 61]
 
 ## Permissions
