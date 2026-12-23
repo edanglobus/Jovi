@@ -90,7 +90,7 @@ describe("web Jobs v4 header, views and search", () => {
     expect([three, none, waiting]).toEqual(["Needs you 3", "Needs you", "Needs you"]);
   });
 
-  it("Given Needs you, In progress or Canceled is picked, then it asks `needsYou: true`, `statuses` accepted, on the way and arrived, or `statuses` canceled", async () => {
+  it("Given Needs you, In progress or Canceled is picked, then it asks `needsYou: true`, `statuses` on the way and arrived only, or `statuses` canceled", async () => {
     await open(<JobsPage />);
 
     await press(view("Needs you"));
@@ -101,7 +101,7 @@ describe("web Jobs v4 header, views and search", () => {
     const canceled = lastAsk();
 
     expect(needsYou).toEqual({ ...PLAIN, needsYou: true });
-    expect(moving).toEqual({ ...PLAIN, statuses: ["accepted", "on_the_way", "arrived"] });
+    expect(moving).toEqual({ ...PLAIN, statuses: ["on_the_way", "arrived"] });
     expect(canceled).toEqual({ ...PLAIN, statuses: ["canceled"] });
     expect(pickedView()).toEqual(["Canceled"]);
   });

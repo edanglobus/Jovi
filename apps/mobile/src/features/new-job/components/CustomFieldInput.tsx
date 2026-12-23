@@ -1,6 +1,6 @@
 // One custom field of the picked job type (F1): text, number, yes/no or a pick from options.
 import type { FieldDefinition } from "@jovi/shared";
-import { ChoiceChips, TextField } from "@jovi/ui";
+import { ChoiceChips, Input } from "@jovi/ui";
 import { t } from "../../../i18n";
 
 export function CustomFieldInput({
@@ -43,12 +43,12 @@ export function CustomFieldInput({
     );
   }
   return (
-    <TextField
+    <Input
       label={field.label}
       value={typeof value === "string" ? value : ""}
       onChangeText={onChange}
       keyboardType={field.type === "number" ? "number-pad" : "default"}
-      error={error ?? null}
+      error={error}
     />
   );
 }

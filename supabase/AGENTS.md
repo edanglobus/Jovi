@@ -40,6 +40,12 @@
 - Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
+- Estimate email and page (B333): `messaging.estimate_email` and `messaging.estimate_page` (`jovi_api`, no caller,
+  42501 with one) read a sent version through the door `jobs.estimate_for_customer`, the one place that says if
+  it can still be decided or shown. The email goes to the saved address, also when a tech who added the job
+  typed another. `jobs.estimate_inbox` (`jovi_api`, rights of the send) is its hash for the limits (B517), same
+  care as `documents.invoice_inbox`. The API sets `jobs.emails_estimates = on` in the transaction of a send and a
+  decision; without it (an older API) no notices are written and `no_business_address` is not answered
 - A failed invoice email (B451): `documents.settle_invoice_email` (`jovi_api`, no caller, queue) sets or
   clears `email_failed_at`; only the newest email (`last_email_id`) counts. The mark alone does
   not move `updated_at`, and a tech who added the job never reads it: both would tell whether the
@@ -175,7 +181,8 @@
   `jobs.customer_id_seen`; one that differs by a saved value (like "no email") asks it too. A new personal
   value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
   (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
-  then jobs): safe only because it refuses open jobs, and an undo takes only an open one
+  then jobs): safe only because it refuses open jobs, and an undo takes only an open one. The undo reads
+  `jobs.tech_adds` before the job's lock, so only the adder can hold it through undo, and again after (B514)
 - Edit a customer (B503): `customers.edit` (`jovi_api`, `customer.edit` and `customer.view` live). A new
   way to save a customer's fields for the owner calls the door `jobs.keep_saved_customer` (granted to no
   one) after the write, or a tech's undo of an add takes the saved value back or refills an old typed one
@@ -192,8 +199,8 @@
   `jobs.closed_by_tech_in`: the same filter and money as `jobs.closed_rows_in`, keep them in step
 - Today (B375): `jobs.board` answers `jobs.board_at` plus `jobs.today_at` (needs you, techs now,
   totals; both take the moment). Questions and balances show only with `balance.view_all` and
-  `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum
-  of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
+  `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
+  jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest

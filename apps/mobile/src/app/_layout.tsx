@@ -1,5 +1,5 @@
 import "@jovi/ui/styles.css";
-import { colors, space } from "@jovi/ui";
+import { colors, StartPage, space } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
 import { useShellScreen } from "../features/auth";
-import { AppLogo } from "../features/brand";
+import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
 import { useOfferPresses } from "../features/notifications";
@@ -23,9 +23,11 @@ export default function RootLayout() {
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
   if (screen === "loading") {
     return (
-      <View style={styles.loading}>
-        <AppLogo collapsed size={96} />
-      </View>
+      <StartPage
+        picture={<Mascot pose="wave" size="start" />}
+        logo={<AppLogo />}
+        line={t("app.starting")}
+      />
     );
   }
   return (
@@ -61,7 +63,8 @@ export default function RootLayout() {
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
           <Stack.Screen name="job-types/[businessId]" />
-          <Stack.Screen name="team/invite/[businessId]" options={{ presentation: "modal" }} />
+          <Stack.Screen name="team/[businessId]" />
+          <Stack.Screen name="team/invite/[businessId]" options={sheetOptions()} />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="change-username" />
           <Stack.Screen name="change-email" />
@@ -89,12 +92,6 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.background,
-  },
   screen: {
     flex: 1,
     alignItems: "center",

@@ -66,6 +66,7 @@ describe("DTCG source", () => {
       "success/50": "#ECFDF3",
       "success/500": "#12A36E",
       "success/700": "#0B7A55",
+      "sunny/400": "#FFC83D",
       "warning/50": "#FFFAEB",
       "warning/500": "#D9822B",
       "warning/700": "#B54708",

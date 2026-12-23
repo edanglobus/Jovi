@@ -1,6 +1,6 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
 import { LegacyButton as Button } from "./LegacyButton";
 
@@ -43,14 +43,17 @@ function Card({ title, body, failed, main, second }: Omit<DialogProps, "visible"
   const blocked = second.disabled === true || second.loading === true;
   return (
     <View style={styles.card} accessibilityRole="alert">
-      <View style={styles.icon}>
-        {/* The Figma Icon/alert triangle is not drawn yet (B253 out of scope). */}
-        <Text style={styles.iconText}>!</Text>
-      </View>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      <Text style={styles.body}>{body}</Text>
+      {/* Large text on a small phone: the words scroll, the failure and the buttons stay in sight. */}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.words}>
+        <View style={styles.icon}>
+          {/* The Figma Icon/alert triangle is not drawn yet (B253 out of scope). */}
+          <Text style={styles.iconText}>!</Text>
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+        <Text style={styles.body}>{body}</Text>
+      </ScrollView>
       {failed ? <Text style={styles.failed}>{failed}</Text> : null}
       <View style={styles.buttons}>
         <Button
@@ -66,7 +69,7 @@ function Card({ title, body, failed, main, second }: Omit<DialogProps, "visible"
             accessibilityState={{ disabled: blocked }}
             disabled={blocked}
             onPress={second.onPress}
-            style={styles.danger}
+            style={[styles.danger, blocked && styles.off]}
           >
             <Text style={styles.dangerText}>{second.label}</Text>
           </Pressable>
@@ -89,12 +92,14 @@ const styles = StyleSheet.create({
   // The screen shows dimmed behind (design); no scrim token yet, so ink at 40%.
   shade: { ...StyleSheet.absoluteFill, backgroundColor: colors.ink, opacity: 0.4 },
   card: {
-    alignItems: "center",
+    maxHeight: "100%",
     gap: space.md,
     padding: space.xl,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  words: { alignItems: "center", gap: space.md },
   icon: {
     width: 44,
     height: 44,
@@ -110,5 +115,6 @@ const styles = StyleSheet.create({
   buttons: { alignSelf: "stretch", gap: space.sm },
   // 44 pt tap (ui-and-design.md).
   danger: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  off: { opacity: 0.5 },
   dangerText: { ...textStyles.headline, color: colors.danger },
 });

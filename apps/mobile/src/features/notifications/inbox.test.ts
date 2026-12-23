@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-2140-notification-center (Inbox)
-import type { ListedNotification } from "@jovi/shared";
+import type { BusinessActions, ListedNotification } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { inboxRows, inboxState, nextCursor, tapAction } from "./inbox";
@@ -216,6 +216,42 @@ describe("tapAction", () => {
 
     expect(action).toEqual({ markRead: true, open: null });
   });
+});
+
+// B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (Notices)
+describe("estimate answers (B333)", () => {
+  it.each([
+    ["estimate_approved", "Estimate approved"],
+    ["estimate_declined", "Estimate declined"],
+  ] as const)(
+    'Given each kind on phone (%s), when its row shows, then it reads "%s" with the job and business, and no amount',
+    (category, words) => {
+      const { rows } = inboxRows([note({ category, jobTitle: "Rekey" })], NOW, ZONE);
+
+      expect(rows[0]).toMatchObject({ title: `${words} · Rekey`, subtitle: "Key Pro" });
+      expect(`${rows[0]?.title} ${rows[0]?.subtitle}`).not.toContain("$");
+    },
+  );
+
+  it.each(["estimate_approved", "estimate_declined"] as const)(
+    "Given a tap on it on the phone (%s), when the person has `job.view_all` in that business, then the owner's job screen opens, else the tech's job screen",
+    (category) => {
+      const n = note({ category, businessId: B });
+      const params = { jobId: JOB, businessId: B };
+      const cases: [string, BusinessActions, string][] = [
+        ["sees all", { [B]: ["job.view_all"] }, "/owner-job/[jobId]"],
+        ["owner who works", { [B]: ["job.accept", "job.view_all"] }, "/owner-job/[jobId]"],
+        ["tech", { [B]: ["job.accept"] }, "/job/[jobId]"],
+        ["sees all elsewhere", { [A]: ["job.view_all"], [B]: ["job.accept"] }, "/job/[jobId]"],
+      ];
+
+      const opened = cases.map(([who, actions]) => [who, tapAction(n, actions)]);
+
+      expect(opened).toEqual(
+        cases.map(([who, , pathname]) => [who, { markRead: true, open: { pathname, params } }]),
+      );
+    },
+  );
 });
 
 // B197. Spec: agent-os/specs/2026-12-15-2200-fix-request-notices (Phone)

@@ -12,6 +12,7 @@ import Check from "lucide-react/icons/check";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import CircleCheck from "lucide-react/icons/circle-check";
+import Clock from "lucide-react/icons/clock";
 import Download from "lucide-react/icons/download";
 import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
@@ -24,6 +25,7 @@ import Menu from "lucide-react/icons/menu";
 import MessageCircle from "lucide-react/icons/message-circle";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
+import Navigation from "lucide-react/icons/navigation";
 import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
 import Search from "lucide-react/icons/search";
@@ -73,11 +75,13 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   message: MessageSquare,
   phone: Phone,
   map: MapPin,
+  directions: Navigation,
   "arrow-up-right": ArrowUpRight,
   camera: Camera,
   chat: MessageCircle,
   mail: Mail,
   link: Link,
+  clock: Clock,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

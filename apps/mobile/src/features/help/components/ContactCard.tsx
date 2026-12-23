@@ -1,9 +1,10 @@
-// "How can we help?" (B328, design v0-release/phone-help): Email us when there is an address, and
+// "Stuck? Ask me." (B328, B541, design v4/bax/phone-help): Email us when there is an address, and
 // Send feedback, which opens its form in the same card.
 import { Button, Card, colors, FormNote, Input, space, textStyles } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { Mascot } from "../../brand";
 import type { HelpView } from "../help";
 
 type Feedback = NonNullable<HelpView["feedback"]>;
@@ -58,16 +59,14 @@ export function ContactCard({
   return (
     <Card>
       <View style={styles.content}>
-        <View style={styles.words}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {t("me.help.heading")}
-          </Text>
-          {/* As text too: a phone may have no email app. */}
-          {email ? (
-            <Text selectable style={styles.address}>
-              {email.address}
+        <View style={styles.head}>
+          <Mascot pose="sticker" size={84} />
+          <View style={styles.words}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              {t("me.help.heading")}
             </Text>
-          ) : null}
+            <Text style={styles.address}>{t("me.help.answer")}</Text>
+          </View>
         </View>
         <View style={styles.buttons}>
           {email ? (
@@ -90,6 +89,12 @@ export function ContactCard({
             </View>
           ) : null}
         </View>
+        {/* As text too: a phone may have no email app. */}
+        {email ? (
+          <Text selectable style={styles.address}>
+            {email.address}
+          </Text>
+        ) : null}
         {email?.failed ? <FormNote tone="error">{email.failed}</FormNote> : null}
         {feedback && isWriting ? (
           <FeedbackForm feedback={feedback} onText={onText} onSend={onSend} />
@@ -101,7 +106,8 @@ export function ContactCard({
 
 const styles = StyleSheet.create({
   content: { gap: space.md },
-  words: { gap: space.xs },
+  head: { flexDirection: "row", alignItems: "center", gap: space.lg },
+  words: { flex: 1, gap: space.xs },
   heading: { ...textStyles.title2, color: colors.ink },
   address: { ...textStyles.subhead, color: colors.inkMuted },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

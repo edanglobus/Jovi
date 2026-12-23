@@ -7,6 +7,7 @@ import {
   A,
   api,
   B,
+  badgeIn,
   DANI,
   dialog,
   footerButtons,
@@ -15,6 +16,8 @@ import {
   lastAsk,
   named,
   ok,
+  STATUS_BADGES,
+  STATUSES,
   section,
   sentTo,
   shown,
@@ -67,7 +70,9 @@ const setDani = (parts: Parameters<typeof member>[0]) => {
   world.members[A] = [member(parts)];
 };
 const setBalance = (balanceCents: number) => {
-  world.balances[A] = [{ techId: DANI, techName: "Dani Reyes", balanceCents }];
+  world.balances[A] = [
+    { techId: DANI, techName: "Dani Reyes", balanceCents, jobs: 1, settledAt: null },
+  ];
 };
 const balance = () => words(section("Balance"));
 const settleUp = () => link("Settle up");
@@ -104,7 +109,10 @@ describe("the tech panel", () => {
 
   it('Given a zero balance, or a tech `listBalances` leaves out, then it reads $0.00 and "Nothing to settle" with no Settle up', async () => {
     const seen = [];
-    for (const balances of [[{ techId: DANI, techName: "Dani Reyes", balanceCents: 0 }], []]) {
+    for (const balances of [
+      [{ techId: DANI, techName: "Dani Reyes", balanceCents: 0, jobs: 0, settledAt: null }],
+      [],
+    ]) {
       world.balances[A] = balances;
       await openDani();
       seen.push({
@@ -161,6 +169,18 @@ describe("the tech panel", () => {
     expect(open).toContain(`${numbered(1041)} · Rekey · 5:15 PM`);
     expect(open).toContain("$130.00");
     expect(open).toContain("Accepted");
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a job in each status, when a tech's drawer shows it, then it has its shared word and dot", async () => {
+    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
+    for (const status of STATUSES) {
+      world.jobs = [omarJob({ status })];
+      await openDani();
+      seen[status] = badgeIn(section("Today")?.querySelector("li"));
+    }
+
+    expect(seen).toEqual(STATUS_BADGES);
   });
 
   it('Given more jobs today than the 25 listed, then Today reads "25 of 30 jobs"', async () => {

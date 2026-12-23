@@ -1,6 +1,6 @@
 // The Jobs table's reads (B345): one ask per change of the filters, then older jobs by cursor under
 // the rows. Past Last 7 days, older jobs are the same list without the start of its date filter.
-import { codeOf, type JobsTablePage, type JobsTableSearch } from "@jovi/shared";
+import { codeOf, type JobsTablePage, type JobsTableSearch, onePage } from "@jovi/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { type JobsDrill, type useBusinessDay, useOnline } from "../../ui";
@@ -14,7 +14,6 @@ import {
   olderLimit,
   searchBody,
 } from "../jobs";
-import { onePage } from "../table";
 
 type Ask = {
   /** Null: no business to show, nothing is asked. */
@@ -36,6 +35,8 @@ export interface JobsPages {
   /** The date filter `page` was asked with: not yet the new one while its answer is awaited. */
   shownDate: DateFilter | null;
   state: JobsPageState;
+  /** The business has no job at all, whatever the filters say. */
+  noJobsYet: boolean;
   /** Show older jobs; null when there are none. */
   older: { onLoad: () => void; loading: boolean } | null;
   retry: () => void;
@@ -109,6 +110,8 @@ export function useJobsPages(ask: Ask): JobsPages {
           day.zone,
         );
 
+  const noJobsYet = read?.allJobs === 0;
+
   const hasMore = page !== undefined && page.nextCursor !== null;
   const pastDate = !hasMore && ask.filters.date === "last_7_days";
   const loadingPastDate = firstLimit !== null && query.isPlaceholderData;
@@ -129,6 +132,7 @@ export function useJobsPages(ask: Ask): JobsPages {
     readAt: query.dataUpdatedAt,
     shownDate,
     state,
+    noJobsYet,
     older: page && (hasMore || pastDate || loadingPastDate) ? { onLoad, loading } : null,
     retry: () => {
       if (day.zone === "failed") day.retry();

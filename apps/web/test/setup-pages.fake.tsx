@@ -2,7 +2,7 @@
 // the API: it keeps businesses, job types and logos, refuses what the API refuses, and checks each
 // answer against the contract. No network. Never shipped.
 // Assumed markup:
-// - a step's title is the <h1> in <main>; "Step 2 of 4" is text on the page
+// - a step's title is the <h1> in <main>; "Step 2 of 5" is text on the page
 // - a trade is a role="radio" named by the trade; Continue, Back, Upload, Replace, Remove, Try again and
 //   "+ Add your own" are buttons; Finish later is a button or a link
 // - step 2's fields have the labels "Business name" and "Business phone"; the logo has one
@@ -10,6 +10,9 @@
 // - a job type of step 3 is one <li> with a role="checkbox" named by it, and two price inputs named
 //   "Drain cleaning, from" and "Drain cleaning, to"; an added row has a "Job type name" input first
 // - a field's line is a role="alert" in its row, or the note its aria-describedby points to
+// - step 4 (B472): the choices are role="radio" named "I have techs They get..." and "I work alone ..."; the
+//   share is an input named "Tech share", by it "Lower share" and "Raise share", and "50%" is a button
+// - Ready (B472): a row is a role="group" named by its title, with a link named "Edit Tech share"
 // - the preview is one aria-hidden="true" box that is not on the page under 900 px
 import {
   addJobType,
@@ -20,19 +23,26 @@ import {
   businessesFromToken,
   confirmGetStartedSetup,
   createBusiness,
+  createInvite,
+  DEFAULT_TECH_PERCENT,
   editJobType,
   finishBusinessLogo,
   getBoard,
   getBusinessDetails,
   getBusinessLogo,
+  getBusinessSplit,
   getGetStarted,
+  getMyLogin,
   getStartedStepKeys,
   type JobType,
+  listInvites,
   listJobTypes,
   listMyBusinesses,
   MAX_JOB_TYPES,
+  type PendingInvite,
   type PhoneE164,
   type RouteContract,
+  setBusinessSplit,
   startBusinessLogo,
   type TradePackKey,
   tradePacks,
@@ -101,6 +111,9 @@ interface Business {
   details: BusinessDetails;
   types: SavedType[];
   logo: BusinessLogo | null;
+  /** The default tech share. */
+  percent: number;
+  invites: PendingInvite[];
 }
 
 let made = 0;
@@ -151,6 +164,8 @@ const newWorld = () => ({
   /** Job types that jobs use: an edit answers a new id. */
   inUse: new Set<string>(),
   logos: {} as Record<string, { businessId: string; body: Body; isSent: boolean }>,
+  /** The person's own name; null: none saved. */
+  name: "Marcus Reed" as string | null,
 });
 export let world = newWorld();
 
@@ -175,6 +190,8 @@ export function hasBusiness(
     },
     types,
     logo: null,
+    percent: DEFAULT_TECH_PERCENT,
+    invites: [],
   };
   world.members[world.userId] = { ...world.members[world.userId], [id]: actions };
 }
@@ -320,6 +337,45 @@ function finishLogo(businessId: string, id: string) {
   return { logo };
 }
 
+/** A live invite, sent by email. */
+export const invite = (name: string, parts: Partial<PendingInvite> = {}): PendingInvite => ({
+  id: newId(),
+  name,
+  phone: null,
+  email: "luis@example.com",
+  channel: "email",
+  techPercent: DEFAULT_TECH_PERCENT,
+  sentAt: NOW,
+  expiresAt: "2026-12-30T15:00:00.000Z",
+  expired: false,
+  ...parts,
+});
+
+/** The secret part of every invite link. */
+export const LINK_TOKEN = "k7Qx9-setup-invite-token-k7Qx9-setup-invite-token";
+
+function sendInvite(businessId: string, body: Body) {
+  const business = businessOf(businessId);
+  const made = invite(String(body.name), {
+    phone: (body.phone as PhoneE164 | undefined) ?? null,
+    email: (body.email as string | undefined) ?? null,
+    channel: body.channel as PendingInvite["channel"],
+    techPercent: Number(body.techPercent ?? business.percent),
+  });
+  business.invites = [made, ...business.invites];
+  const { sentAt: _sentAt, expired: _expired, ...answered } = made;
+  return {
+    invite: { ...answered, businessId },
+    token: LINK_TOKEN,
+    link: `https://app.example.com/join#t=${LINK_TOKEN}`,
+    ...(body.channel === "email" && { emailSent: true }),
+  };
+}
+
+const splitOf = (businessId: string) => ({
+  split: { businessId, defaultTechPercent: businessOf(businessId).percent },
+});
+
 const checklist = (isConfirmed: boolean) => ({
   steps: getStartedStepKeys.map((key) => ({
     key,
@@ -351,7 +407,18 @@ const WORK: [RouteContract, Work][] = [
   [editJobType, ({ params, body }) => edit(params.jobTypeId ?? "", body)],
   [archiveJobType, ({ params, body }) => archive(params.jobTypeId ?? "", body)],
   [confirmGetStartedSetup, () => checklist(true)],
-  // What Today asks.
+  [getBusinessSplit, (_, id) => splitOf(id)],
+  [
+    setBusinessSplit,
+    ({ body }, id) => {
+      businessOf(id).percent = Number(body.defaultTechPercent);
+      return splitOf(id);
+    },
+  ],
+  [createInvite, ({ body }, id) => sendInvite(id, body)],
+  [listInvites, (_, id) => ({ invites: businessOf(id).invites })],
+  // What Today and the sidebar ask.
+  [getMyLogin, () => ({ email: "marcus@example.com", username: null, name: world.name })],
   [getBoard, () => board()],
   [getGetStarted, () => checklist(false)],
   [
@@ -368,7 +435,8 @@ const WORK: [RouteContract, Work][] = [
 const SETUP_ROUTES = new Set(
   WORK.map(([route]) => route)
     .filter(
-      (route) => ![getBoard, getGetStarted, listMyBusinesses].some((one) => one.id === route.id),
+      (route) =>
+        ![getBoard, getGetStarted, getMyLogin, listMyBusinesses].some((one) => one.id === route.id),
     )
     .map((route) => route.id),
 );
@@ -411,8 +479,9 @@ function checkCall(route: RouteContract, call: Call, token: string): string {
   }
   if (parsed) call.body = parsed.data as Body;
   const id = String(call.params.businessId ?? call.query.businessId ?? call.body.businessId ?? "");
-  if (route.access !== "business.manage") return id;
-  if (!businessesFromToken(token)[id]?.includes("business.manage")) {
+  const { access } = route;
+  if (access !== "business.manage" && access !== "team.manage") return id;
+  if (!businessesFromToken(token)[id]?.includes(access)) {
     throw new Refused(403, "permission_denied");
   }
   return id;
@@ -637,6 +706,12 @@ export const shows = (part: string) => until(() => expect(shown()).toContain(par
 /** Every line the page says is wrong. */
 export const lines = () => [...host.querySelectorAll('[role="alert"]')].map(words).join(" ");
 
+/** Its words without what a screen reader skips (the % of the share). */
+function named(node: Element): string {
+  const copy = node.cloneNode(true) as Element;
+  for (const one of copy.querySelectorAll('[aria-hidden="true"]')) one.remove();
+  return words(copy);
+}
 /** The name a screen reader says. */
 export function nameOf(one: Element): string {
   const by = one.getAttribute("aria-labelledby");
@@ -646,7 +721,7 @@ export function nameOf(one: Element): string {
       .map((id) => words(document.getElementById(id)))
       .join(" ");
   const label = one.id ? document.querySelector(`label[for="${CSS.escape(one.id)}"]`) : null;
-  return one.getAttribute("aria-label") ?? words(label ?? one.closest("label") ?? one);
+  return one.getAttribute("aria-label") ?? named(label ?? one.closest("label") ?? one);
 }
 const pressable = () => [...host.querySelectorAll<HTMLElement>("button, a")];
 export const button = (name: string) => pressable().find((one) => nameOf(one) === name);
@@ -794,4 +869,42 @@ export async function openStep3(types = pictureTypes()) {
   const page = await open(step3(A));
   await atStep3(page);
   return page;
+}
+
+/** A step 4 choice by the start of its words. */
+export function choice(name: string): HTMLElement {
+  const found = trades().find((one) => nameOf(one).startsWith(name));
+  if (!found) throw new Error(`No choice "${name}" on the page`);
+  return found;
+}
+export const isPicked = (name: string) => choice(name).getAttribute("aria-checked") === "true";
+export const pickChoice = (name: string) => act(async () => choice(name).click());
+/** The typed share, without its %. */
+export const share = () => findField("Tech share")?.value.replace("%", "").trim();
+export const typeShare = (text: string) => typeIn(field("Tech share"), text);
+
+export const step4 = (id: string) => `/setup/techs?businessId=${id}`;
+export async function atStep4(page: Page) {
+  await atPath(page, "/setup/techs");
+  await until(() => expect(trades(), "step 4's choices").toHaveLength(2));
+}
+/** Opens step 4 of a business with this default share. */
+export async function openStep4(percent = DEFAULT_TECH_PERCENT) {
+  hasBusiness(A);
+  businessOf(A).percent = percent;
+  const page = await open(step4(A));
+  await atStep4(page);
+  return page;
+}
+
+export const ready = (id: string) => `/setup/ready?businessId=${id}`;
+/** Ready's rows as [title, what it says without Edit]. */
+export const readyRows = () =>
+  [...host.querySelectorAll<HTMLElement>('main [role="group"]')].map((one) => {
+    const title = nameOf(one);
+    return [title, words(one).slice(title.length).replace(/Edit$/, "").trim()];
+  });
+export async function atReady(page: Page) {
+  await atPath(page, "/setup/ready");
+  await until(() => expect(readyRows().length, "Ready's rows").toBeGreaterThan(0));
 }

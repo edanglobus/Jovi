@@ -41,6 +41,7 @@ const columns: DataTableColumn<Row>[] = [
     id: "lastSettled",
     header: t("money.column.lastSettled"),
     width: 128,
+    besideNeeds: "medium",
     cell: (row) => <DataTableText top={row.lastSettled} muted />,
   },
   {
@@ -66,6 +67,7 @@ export function SettleUpTable({
   timeZone,
   disputed,
   selectedId,
+  isPanelOpen,
   canSettle,
   canSend,
   onSelect,
@@ -76,6 +78,8 @@ export function SettleUpTable({
   timeZone: string;
   disputed: ReadonlySet<string>;
   selectedId: string | null;
+  /** Any panel beside the page, also one of no row here: the columns that don't fit go. */
+  isPanelOpen: boolean;
   /** Without it no row has the button. */
   canSettle: boolean;
   /** False while offline or stale: the button stays but does nothing. */
@@ -100,7 +104,8 @@ export function SettleUpTable({
       rowOpen={{
         label: (row) => t("money.openTech", { name: row.shownName }),
         onOpen: (row) => onSelect(row.techId),
-        openId: selectedId ?? undefined,
+        openId: selectedId ?? (isPanelOpen ? "no-row" : undefined),
+        beside: true,
       }}
       rowAction={{
         columnLabel: t("money.settleUp"),

@@ -122,7 +122,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 
 ## Pages (HTML, no login)
 
-- For people with no app and no login (email unsubscribe, B125). `definePage` in
+- For people with no app and no login (email unsubscribe, B125; receipt, B126; estimate, B333). `definePage` in
   `packages/shared/src/contract/page.ts`, listed in `pageRoutes`; not in `apiRoutes` or
   `openapi.yaml`. Paths outside `/v1` and `/auth`, kebab-case; the app serves exactly
   `apiRoutes` + `pageRoutes` (drift test)

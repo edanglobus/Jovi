@@ -7,11 +7,19 @@ export { Card, type CardProps } from "./components/Card";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
+export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
+export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
+export {
+  HeadCard,
+  type HeadCardAction,
+  type HeadCardProps,
+  type HeadCardSteps,
+} from "./components/HeadCard";
 export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
   IconButton,
@@ -20,6 +28,7 @@ export {
   type IconButtonSize,
   type IconButtonStyle,
 } from "./components/IconButton";
+export { InfoRow, type InfoRowProps } from "./components/InfoRow";
 export { Input, type InputProps } from "./components/Input";
 export {
   LegacyButton,
@@ -29,8 +38,11 @@ export {
 } from "./components/LegacyButton";
 export { ListRow, type ListRowProps, type ListRowTone } from "./components/ListRow";
 export { Logo, type LogoProps } from "./components/Logo";
+export { MoreRow, type MoreRowProps } from "./components/MoreRow";
+export { NoteBox, type NoteBoxProps } from "./components/NoteBox";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
+export { PeekOver, type PeekOverProps } from "./components/PeekOver";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented";
 export {
@@ -39,6 +51,7 @@ export {
   type ShareChoicesProps,
 } from "./components/ShareChoices";
 export { SheetPage, type SheetPageProps } from "./components/SheetPage";
+export { StartPage, type StartPageProps } from "./components/StartPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";

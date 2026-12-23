@@ -12,7 +12,6 @@ import {
   cancelSheetStart,
   jobActions,
   opensJobActions,
-  sheetHandoff,
   toCancelInput,
 } from "./cancel";
 
@@ -79,8 +78,8 @@ describe("Job actions (Today)", () => {
     const laterSheet = jobActions(later, A, { [A]: ["job.view_all", "job.cancel"] });
 
     expect(opens).toEqual([true, true]);
-    expect(inProgressSheet).toMatchObject({ title: "Car lockout · Ann", status: "on the way" });
-    expect(laterSheet).toMatchObject({ title: "Car lockout · Ann", status: "accepted" });
+    expect(inProgressSheet).toMatchObject({ title: "Car lockout · Ann", status: "On the way" });
+    expect(laterSheet).toMatchObject({ title: "Car lockout · Ann", status: "Accepted" });
   });
 
   it("Given a Needs you card or a Closed today row, when the owner taps it, then no Job actions opens", () => {
@@ -336,38 +335,5 @@ describe("Permissions", () => {
     expect(afterClose.kind).toBe("closed");
     expect(sent).toHaveLength(1);
     expect(reopened.note).toBe("");
-  });
-});
-
-describe("Job actions to the reason sheet", () => {
-  it("Given iOS, when Cancel job is tapped, then the reason sheet opens only after Job actions has gone (onDismiss)", () => {
-    const opened: string[] = [];
-    const handoff = sheetHandoff<string>("ios");
-
-    handoff.hand("job-1", (job) => opened.push(job));
-    expect(opened).toEqual([]);
-    handoff.dismissed((job) => opened.push(job));
-    handoff.dismissed((job) => opened.push(job));
-
-    expect(opened).toEqual(["job-1"]);
-  });
-
-  it("Given Android (no onDismiss), when Cancel job is tapped, then the reason sheet opens right away", () => {
-    const opened: string[] = [];
-    const handoff = sheetHandoff<string>("android");
-
-    handoff.hand("job-1", (job) => opened.push(job));
-    handoff.dismissed((job) => opened.push(job));
-
-    expect(opened).toEqual(["job-1"]);
-  });
-
-  it("Given iOS, when Job actions closes without Cancel job, then no reason sheet opens", () => {
-    const opened: string[] = [];
-    const handoff = sheetHandoff<string>("ios");
-
-    handoff.dismissed((job) => opened.push(job));
-
-    expect(opened).toEqual([]);
   });
 });

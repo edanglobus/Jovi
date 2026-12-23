@@ -1,0 +1,80 @@
+// The Jobs table's page and group rules, one copy for the web and the phone (B505). The API picks,
+// orders and counts; each app has its own words. Spec: agent-os/specs/2026-12-23-1646-phone-jobs-v4
+
+import { addDays } from "./calendar/calendar";
+import { DEFAULT_LOCALE } from "./constants/locales";
+import type { JobsTablePage, JobsTableRow } from "./contract/jobs";
+import { formatDay } from "./format/date";
+
+const MINUTE_MS = 60_000;
+const HOUR = 60;
+const DAY = 24 * HOUR;
+
+/** The pages read so far as one: every row once, and the newest page's counts and groups. */
+export function onePage(pages: readonly JobsTablePage[]): JobsTablePage | undefined {
+  const last = pages.at(-1);
+  if (!last || pages.length === 1) return last;
+  // A job that changed between two reads can be on both pages.
+  const items = new Map<string, JobsTableRow>();
+  const groups = new Map<string | null, JobsTablePage["groups"][number]>();
+  for (const page of pages) {
+    for (const row of page.items) if (!items.has(row.id)) items.set(row.id, row);
+    for (const group of page.groups) groups.set(group.day, group);
+  }
+  return { ...last, items: [...items.values()], groups: [...groups.values()] };
+}
+
+/** The rows of one group: a job that needs you is only in that group (day null), not in its day. */
+export const jobsGroupRows = (page: JobsTablePage, day: string | null): JobsTableRow[] =>
+  page.items.filter((row) => (row.needsYou ? null : row.day) === day);
+
+export type JobsGroupKind =
+  | "needs_you"
+  | "rest_of_today"
+  | "today"
+  | "tomorrow"
+  | "yesterday"
+  | "other_day";
+
+/** What a group is. `afterNeedsYou`: a Needs you group is over it, so today is only the rest. */
+export function jobsGroupKind(
+  day: string | null,
+  today: string,
+  afterNeedsYou: boolean,
+): JobsGroupKind {
+  if (day === null) return "needs_you";
+  if (day === today) return afterNeedsYou ? "rest_of_today" : "today";
+  if (day === addDays(today, 1)) return "tomorrow";
+  if (day === addDays(today, -1)) return "yesterday";
+  return "other_day";
+}
+
+/** "Sat, Dec 19", with the year when it is not this one. */
+export function jobsDayText(day: string, today: string): string {
+  if (day.slice(0, 4) === today.slice(0, 4)) return formatDay(day, DEFAULT_LOCALE);
+  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** From 1 min: the minute the start passes already says "1 min late". */
+export const minutesSince = (at: string, now: Date): number =>
+  Math.max(1, Math.floor((now.getTime() - Date.parse(at)) / MINUTE_MS));
+
+/** Which words a length takes, and their numbers: "40 min", "2 h", "1 h 5 min", "2 days". */
+export function spanOf(minutes: number): {
+  unit: "minutes" | "hours" | "hoursMinutes" | "days";
+  values: Record<string, number>;
+} {
+  if (minutes >= DAY) return { unit: "days", values: { count: Math.floor(minutes / DAY) } };
+  if (minutes < HOUR) return { unit: "minutes", values: { minutes } };
+  const hours = Math.floor(minutes / HOUR);
+  const rest = minutes % HOUR;
+  return rest === 0
+    ? { unit: "hours", values: { hours } }
+    : { unit: "hoursMinutes", values: { hours, minutes: rest } };
+}

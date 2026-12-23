@@ -71,9 +71,7 @@ export {
   nextSettleUpOn,
   nowLine,
   placeBlock,
-  type StatusLook,
   shiftDay,
-  statusLook,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,
@@ -144,7 +142,8 @@ export {
   type TextDirection,
   textDirection,
 } from "./constants/locales";
-export { PRODUCT_NAME } from "./constants/product";
+export { MASCOT_PEEK, MASCOT_POSES, type MascotPose } from "./constants/mascot";
+export { MASCOT_NAME, PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
@@ -646,10 +645,12 @@ export {
   type JobLine,
   jobLineSchema,
   type LedgerEntry,
+  type ListedBalance,
   type ListedLedgerEntry,
   ledgerEntryKinds,
   ledgerEntrySchema,
   listBalances,
+  listedBalanceSchema,
   listedLedgerEntrySchema,
   listFixRequests,
   listLedgerEntries,
@@ -662,14 +663,12 @@ export {
 export {
   type ClientListedNotification,
   type ClientNotification,
-  confirmUnsubscribe,
   getQuietHours,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,
-  messagingPages,
   type Notification,
   type NotificationCategory,
   type NotificationSetting,
@@ -697,9 +696,16 @@ export {
   removePushToken,
   setNotificationSetting,
   setQuietHours,
+} from "./contract/messaging";
+export {
+  answerEstimate,
+  confirmUnsubscribe,
+  estimateAnswerFormSchema,
+  messagingPages,
+  showEstimate,
   showReceipt,
   showUnsubscribe,
-} from "./contract/messaging";
+} from "./contract/messaging-pages";
 export { buildOpenApi } from "./contract/openapi";
 export {
   definePage,
@@ -728,6 +734,8 @@ export {
   sentFeedbackSchema,
   supportRoutes,
 } from "./contract/support";
+// A pasted text, made clean before it is sent (B524).
+export { cleanLines, oneLine } from "./control-characters";
 export {
   type ApiError,
   apiErrorSchema,
@@ -788,9 +796,45 @@ export {
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+// What an invite form and its waiting list decide (B480, moved down from the web).
+export {
+  checkInviteContact,
+  type InviteContact,
+  type InviteContactError,
+  inviteAppUrl,
+  inviteDaysLeft,
+  inviteWays,
+  isInviteExpired,
+  type ResendEnd,
+  resendEnd,
+} from "./invite-rules";
+// The Jobs table's page and group rules, the same on the web and the phone (B505).
+export {
+  type JobsGroupKind,
+  jobsDayText,
+  jobsGroupKind,
+  jobsGroupRows,
+  minutesSince,
+  onePage,
+  spanOf,
+} from "./jobs-table";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
+// New job's rules, the same on the phone and the web (B379).
+export {
+  fillFromCustomer,
+  hasMoreProblem,
+  hasMoreValue,
+  isLastAddress,
+  type MoreValues,
+  optionalFields,
+  requiredFields,
+  shownJobTypes,
+  todayIn,
+  type When,
+  whenChoices,
+} from "./new-job";
 export {
   type BusinessActions,
   type PermissionKey,
@@ -828,6 +872,16 @@ export {
   type SplitInput,
   splitJob,
 } from "./split";
+// One word and dot per job status (B481), and when a job is late (B482).
+export {
+  type LateNote,
+  lateNote,
+  type StatusDot,
+  type StatusWord,
+  statusDot,
+  statusTexts,
+  statusWord,
+} from "./status-words";
 export {
   colors,
   radius,
@@ -855,6 +909,10 @@ export {
   freeFirst,
   freeToOffer,
   isFreeTech,
+  type OfferTo,
+  offerTo,
   refusedTechIds,
+  type Techs,
+  techsOf,
   waitsForTech,
 } from "./who-takes-it";

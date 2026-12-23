@@ -65,6 +65,12 @@ describe("Terms and Privacy on Welcome and create account (B325)", () => {
     expect(openUrl.mock.calls).toEqual([[TERMS], [PRIVACY]]);
   });
 
+  it("Given Welcome, then the mascot stands and waves; he does not peek (B541)", () => {
+    const welcome = new URL("./screens/WelcomeScreen.tsx", import.meta.url);
+
+    expect(fs.readFileSync(welcome, "utf8")).toContain('<Mascot pose="wave" />');
+  });
+
   it.each(["WelcomeScreen", "CreateAccountScreen"])(
     "Given phone %s, then it shows `LegalLinks` and no agree sentence of its own",
     (screen) => {

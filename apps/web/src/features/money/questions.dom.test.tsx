@@ -54,6 +54,8 @@ const balance = (techId: string, techName: string | null, balanceCents: number) 
   techId,
   techName,
   balanceCents,
+  jobs: balanceCents === 0 ? 0 : 1,
+  settledAt: null,
 });
 const WEEK = [
   balance(DANI, "Dani", -41650),

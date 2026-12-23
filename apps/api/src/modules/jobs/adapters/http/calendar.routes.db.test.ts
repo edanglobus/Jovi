@@ -297,3 +297,153 @@ describe("GET /v1/calendar across businesses against the real database (B502)", 
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B531). An address shows by the Jobs table's
+// rule: with customer.view, or on the caller's own open job. Hidden is "" here and null there.
+describe("GET /v1/calendar address against the real database (B531)", () => {
+  const ADDRESS = "1 Main St";
+  /** Sees every job and works jobs, but sees no customer. */
+  const HELPER = ["job.view_all", "job.accept", "job.update_status"];
+  const ALL = "&includeCanceled=true";
+
+  const addressOf = (jobs: Calendar["jobs"]) =>
+    Object.fromEntries(jobs.map((job) => [job.id, job.address]));
+
+  const readTable = async (shop: Shop, userId: string) => {
+    const response = await call(userId, "/v1/jobs-table/search", { businessId: shop.businessId });
+    expect(response.status, await response.clone().text()).toBe(200);
+    return ((await response.json()) as JobsTablePage).items;
+  };
+
+  /** Closes a job as it stands (triggers off). */
+  const markDone = (jobId: string) =>
+    db.admin.begin(async (tx) => {
+      await tx.unsafe("set local session_replication_role = replica");
+      await tx`
+        update jobs.jobs
+           set status = 'done', closed_at = now(), amount_cents = 15000, payment_method = 'cash',
+               paid_to = 'business', tech_percent = 0, tech_share_cents = 0,
+               business_share_cents = 15000
+         where id = ${jobId}`;
+    });
+
+  it("Given a caller with `customer.view`, when they read the calendar, then each job has its address", async () => {
+    const shop = await newShop();
+    const mike = await newTech(shop, "Mike");
+    const viewer = await memberWith(shop, ["job.view_all", "customer.view"]);
+    const open = await addJob(shop, "accepted", 41, mike.id);
+    const canceled = await addJob(shop, "canceled", 25, mike.id);
+
+    const jobs = await readCalendar(shop, viewer, ALL);
+
+    expect(addressOf(jobs)).toEqual({ [open]: ADDRESS, [canceled]: ADDRESS });
+  });
+
+  it('Given a caller with `job.view_all` and no `customer.view`, when they read the calendar, then `address` is `""` on every job, the canceled ones too when asked for', async () => {
+    const shop = await newShop();
+    const mike = await newTech(shop, "Mike");
+    const helper = await memberWith(shop, HELPER);
+    const fresh = await addJob(shop, "new", 30);
+    const open = await addJob(shop, "accepted", 41, mike.id);
+    const canceled = await addJob(shop, "canceled", 25, mike.id);
+
+    const jobs = await readCalendar(shop, helper);
+    const withCanceled = await readCalendar(shop, helper, ALL);
+
+    expect(addressOf(jobs)).toEqual({ [fresh]: "", [open]: "" });
+    expect(addressOf(withCanceled)).toEqual({ [fresh]: "", [open]: "", [canceled]: "" });
+  });
+
+  it('Given that caller holds an open job, when they read the calendar, then that job has its address, and once it is done it is `""`', async () => {
+    const shop = await newShop();
+    const helper = await memberWith(shop, HELPER);
+    const own = await addJob(shop, "arrived", 10, helper);
+
+    const whileOpen = await readCalendar(shop, helper);
+    await markDone(own);
+    const onceDone = await readCalendar(shop, helper);
+
+    expect(addressOf(whileOpen)).toEqual({ [own]: ADDRESS });
+    expect(addressOf(onceDone)).toEqual({ [own]: "" });
+  });
+
+  it("Given the same jobs, when that caller reads the calendar and the Jobs table, then the same jobs show an address", async () => {
+    const shop = await newShop();
+    const mike = await newTech(shop, "Mike");
+    const helper = await memberWith(shop, HELPER);
+    const own = await addJob(shop, "on_the_way", 10, helper);
+    await markDone(await addJob(shop, "arrived", 90, helper));
+    await addJob(shop, "canceled", 25, helper);
+    await addJob(shop, "accepted", 5, mike.id);
+    await addJob(shop, "new", 30);
+
+    const jobs = await readCalendar(shop, helper, ALL);
+    const table = await readTable(shop, helper);
+
+    const shown = (rows: { id: string; address: string | null }[]) =>
+      rows.filter((row) => row.address).map((row) => row.id);
+    expect([jobs.length, table.length]).toEqual([5, 5]);
+    expect(shown(table)).toEqual([own]);
+    expect(shown(jobs)).toEqual(shown(table));
+  });
+
+  it('Given a person with `customer.view` only in business B, when they read the calendar of A with `job.view_all` there, then addresses of A are `""`', async () => {
+    const [a, b] = [await newShop(), await newShop()];
+    const mike = await newTech(a, "Mike");
+    await memberWith(a, ["job.view_all"]);
+    await join(a, b.owner, "office");
+    const theirs = await addJob(a, "accepted", 41, mike.id);
+    const own = await addJob(b, "new", 30);
+
+    const jobsOfA = await readCalendar(a, b.owner);
+    const jobsOfB = await readCalendar(b);
+
+    expect(addressOf(jobsOfA)).toEqual({ [theirs]: "" });
+    expect(addressOf(jobsOfB)).toEqual({ [own]: ADDRESS });
+  });
+
+  it("Given a role with `job.view_all` and `job.add_own` but no `customer.view`, when they read the calendar and the Jobs table after adding a job for a known customer, then they get the address they typed, never the saved name, and an all-zero customer id in the table", async () => {
+    const shop = await newShop();
+    const helper = await memberWith(shop, ["job.view_all", "job.add_own"]);
+    const known = await addJob(shop, "canceled", 25);
+    const [type] = await db.admin<{ id: string }[]>`
+      select id from jobs.job_types
+       where business_id = ${shop.businessId} and fields = '[]'::jsonb limit 1`;
+    const id = randomUUID();
+    const added = await call(helper, "/v1/own-jobs", {
+      id,
+      businessId: shop.businessId,
+      phone: "+15558880502",
+      customerName: "Typed Tom",
+      address: "7 Typed Rd",
+      jobTypeId: type?.id,
+      customFields: {},
+    });
+    expect(added.status, await added.clone().text()).toBe(201);
+
+    const jobs = await readCalendar(shop, helper, ALL);
+    const table = await readTable(shop, helper);
+
+    const row = table.find((one) => one.id === id);
+    expect(addressOf(jobs)).toEqual({ [id]: "7 Typed Rd", [known]: "" });
+    expect(row).toMatchObject({
+      address: "7 Typed Rd",
+      customerId: "00000000-0000-0000-0000-000000000000",
+    });
+    expect(JSON.stringify([jobs, table])).not.toContain("James Carter");
+  });
+
+  it("Given a tech with no `job.view_all`, or a caller from business B, when they read the calendar of A, then they are refused as before", async () => {
+    const [a, b] = [await newShop(), await newShop()];
+    const mike = await newTech(a, "Mike");
+    await addJob(a, "accepted", 41, mike.id);
+
+    const byTech = await call(mike.id, calendarPath(a, ALL));
+    const byOther = await call(b.owner, calendarPath(a, ALL));
+
+    const texts = [await byTech.text(), await byOther.text()];
+    expect([byTech.status, byOther.status]).toEqual([403, 404]);
+    expect(texts.map(errorCode)).toEqual(["permission_denied", "not_found"]);
+    expect(texts.join()).not.toContain(ADDRESS);
+  });
+});

@@ -1,15 +1,7 @@
 import type { FixRequest } from "@jovi/shared";
+import { Drawer } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import {
-  Button,
-  cardStyle,
-  Drawer,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  muted,
-  text,
-} from "../../ui";
+import { Button, cardStyle, EmptyState, ErrorState, LoadingState, muted, text } from "../../ui";
 import type { AcceptView } from "../hooks/use-accept";
 import type { QuestionsView } from "../hooks/use-questions";
 import { askBlock, questionsDrawerState, questionsTitle } from "../questions";
@@ -68,17 +60,28 @@ export function QuestionsDrawer({
   accept,
   timeZone,
   onClose,
+  returnTo,
 }: {
   questions: QuestionsView;
   accept: AcceptView;
   timeZone: string | null;
   onClose: () => void;
+  returnTo: () => HTMLElement | null;
 }) {
+  const shared = {
+    open: true,
+    closeLabel: t("ui.close"),
+    returnTo,
+    onOpenChange: (open: boolean) => {
+      if (!open) onClose();
+    },
+  };
+  const looking = { ...shared, modal: false, subject: "questions" };
   const state = questionsDrawerState(questions, timeZone);
   const { asks } = questions;
   if (state !== "ready" || !asks || timeZone === null) {
     return (
-      <Drawer open title={t("money.questions.titleMany")} onClose={onClose}>
+      <Drawer {...looking} title={t("money.questions.titleMany")}>
         <NoAsks state={state === "ready" ? "loading" : state} onRetry={questions.onRetry} />
       </Drawer>
     );
@@ -87,9 +90,9 @@ export function QuestionsDrawer({
   if (ask) {
     return (
       <Drawer
-        open
+        {...shared}
+        subject={ask.id}
         title={t("money.questions.titleOne", { name: personName(ask.techName) })}
-        onClose={onClose}
         footer={<AcceptFooter accept={accept} onCancel={accept.picked ? accept.onBack : onClose} />}
       >
         <AcceptAsk ask={ask} accept={accept} timeZone={timeZone} />
@@ -98,7 +101,7 @@ export function QuestionsDrawer({
   }
   const { title, names } = questionsTitle(asks);
   return (
-    <Drawer open title={title} onClose={onClose}>
+    <Drawer {...looking} title={title}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>
         {asks.map((one) => (
           <Ask

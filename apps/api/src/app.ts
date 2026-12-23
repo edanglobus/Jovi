@@ -243,9 +243,10 @@ export function createApp(deps: AppDeps) {
     trustedProxyCount,
   });
   app.use("/auth/*", cap);
-  // The public pages with no login (B125 unsubscribe, B126 receipt): per address only.
+  // The public pages with no login (B125 unsubscribe, B126 receipt, B333 estimate): per address only.
   app.use("/email/*", cap);
   app.use("/r/*", cap);
+  app.use("/e/*", cap);
   app.use("/logo/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
@@ -356,7 +357,11 @@ export function createApp(deps: AppDeps) {
   });
   mountMessagingRoutes(app, messaging);
   // HTML pages for people with no login (B125), outside /v1 and its auth.
-  mountMessagingPages(app, messaging);
+  mountMessagingPages(app, {
+    ...messaging,
+    decideEstimate: jobs.decideEstimate,
+    errorReporter: deps.errorReporter,
+  });
   mountFileRoutes(app, files);
   // The logo link in customer emails and the receipt page (B148), no login.
   mountLogoPage(app, files);

@@ -3,7 +3,8 @@
 // card is charged and the ledger never changes here. A sent invoice is
 // emailed to the customer as a PDF.
 // Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
-// 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed
+// 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed,
+// 2026-12-23-1721-invoice-went-out-paid
 import { z } from "zod";
 import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
 import { businessAddressSchema } from "./identity";
@@ -63,6 +64,11 @@ export const invoiceSchema = z.object({
     .nullable()
     .describe("When a person marked it paid; null again after undoInvoicePaid"),
   paymentMethod: z.enum(paymentMethods).nullable(),
+  wentOutPaid: z
+    .boolean()
+    .describe(
+      "True when this version went out marked paid, that was undone (undoInvoicePaid) and it is unpaid now: its PDF still says paid, so resendInvoice answers 409 sent_as_paid. Offer a new version (reviseInvoice), not a resend. False once it is marked paid again or replaced",
+    ),
 });
 export type Invoice = z.infer<typeof invoiceSchema>;
 

@@ -7,18 +7,18 @@ import { type BusinessActions, feedbackInputSchema, feedbackLimits } from "./ind
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
-const OWNER = ["team.manage", "settlement.manage", "export.run"] as const;
-const TECH = ["job.accept", "balance.view_own"] as const;
+const OWNER = ["team.manage", "job.close", "settlement.manage", "export.run"] as const;
+const TECH = ["job.accept", "job.close", "balance.view_own"] as const;
 
 describe("Help, shared rules (B328)", () => {
-  it("Given an owner, then the phone lists invite, split, settle and offline, and the web also lists export", () => {
+  it("Given an owner, then the phone lists invite, split, settle and offline, and the web also lists estimate and export", () => {
     const owner: BusinessActions = { [A]: OWNER };
 
     const phone = helpQuestions("phone", owner);
     const web = helpQuestions("web", owner);
 
     expect(phone).toEqual(["invite", "split", "settle", "offline"]);
-    expect(web).toEqual(["invite", "split", "settle", "export", "offline"]);
+    expect(web).toEqual(["invite", "split", "settle", "estimate", "export", "offline"]);
   });
 
   it("Given a tech on the phone, then only split and offline are listed; a tech in A who owns B gets the owner questions", () => {

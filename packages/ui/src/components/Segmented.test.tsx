@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { mount, press, readAloud, textElement } from "../../testing/phone";
 import { haptic } from "../haptic";
 import { Segmented } from "../index";
 
@@ -86,6 +86,38 @@ describe("@jovi/ui Segmented", () => {
     expect(picked(view)).toEqual(["Now"]);
     expect(onValueChange).not.toHaveBeenCalled();
     expect(haptic).not.toHaveBeenCalled();
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), "Building blocks".
+  it("Given `Segmented` with `value` null, then no part is checked; when one is pressed, then `onValueChange` gets it", () => {
+    const onValueChange = vi.fn();
+    const view = mount(
+      <Segmented label="When" options={options} value={null} onValueChange={onValueChange} />,
+    );
+    const checked = () => view.all("radio").map((one) => one.getAttribute("aria-checked"));
+
+    const before = checked();
+    press(view.all("radio")[1] as HTMLElement);
+
+    expect(before).toEqual(["false", "false", "false"]);
+    expect(onValueChange.mock.calls).toEqual([["later"]]);
+    // The caller holds the pick: still none until it gives another value.
+    expect(checked()).toEqual(["false", "false", "false"]);
+    view.done();
+  });
+
+  it("Given `field`, then the label shows over it and is read once; without it, then no label shows", () => {
+    const view = mount(<Segmented field label="When" options={options} value="now" />);
+
+    const inForm = view.host.textContent;
+    const isHidden = textElement(view.host, "When").closest('[aria-hidden="true"]') !== null;
+    view.show(<Segmented label="When" options={options} value="now" />);
+
+    expect(inForm?.startsWith("When")).toBe(true);
+    expect(isHidden).toBe(true);
+    expect(view.host.textContent?.startsWith("When")).toBe(false);
+    expect(view.one("radiogroup").getAttribute("aria-label")).toBe("When");
     view.done();
   });
 });

@@ -10,6 +10,9 @@ import {
   businessClock,
   businessTimeToUtc,
   type Calendar,
+  type Cents,
+  formatMoney,
+  isGoneCode,
   type JobFilters,
   type JobListItem,
   type JobSearchPage,
@@ -22,7 +25,7 @@ import {
   type SavedJobFilters,
   weekStart,
 } from "@jovi/shared";
-import { personName, t } from "../../i18n";
+import { t } from "../../i18n";
 import { ownerJobRoute } from "../owner-job";
 import { pastJobRoute } from "../past-job";
 import type { jobRoute } from "../tech-job";
@@ -66,8 +69,6 @@ const statusesOf: Record<StatusPick, JobStatus[]> = {
 
 export const noPicks = (): SearchPicks => ({ date: null, status: null, tech: null, payment: null });
 export const resetPicks = (): SearchPicks => noPicks();
-/** Clear filters on the empty state: no picks and no search text. */
-export const clearAll = () => ({ picks: noPicks(), q: "" });
 
 /** The business shown until a business picker exists (B41): the first by id, as history. */
 export const jobsBusiness = (businesses: BusinessActions): string | null =>
@@ -126,47 +127,21 @@ export const nextJobsCursor = (page: JobSearchPage): string | undefined =>
 const totalsOf = (totals: JobSearchPage["totals"], businessId: string) =>
   totals.find((line) => line.businessId === businessId) ?? { jobs: 0, amountCents: 0 };
 
-const money = new Intl.NumberFormat(LOCALE, {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-const wholeDollars = (cents: number) => money.format(cents / 100);
+/** "$185", with the cents when there are any: money is never rounded away. */
+export const moneyText = (cents: number) =>
+  formatMoney(cents as Cents, LOCALE, "USD", { trimZeroCents: true });
 
 /** "23 jobs" and "$2,980 total" of the shown business. */
 export function jobsLine(totals: JobSearchPage["totals"], businessId: string) {
   const line = totalsOf(totals, businessId);
   return {
     jobs: t("search.jobs", { count: line.jobs }),
-    total: t("search.total", { amount: wholeDollars(line.amountCents) }),
+    total: t("search.total", { amount: moneyText(line.amountCents) }),
   };
 }
 
 export const showButtonLabel = (totals: JobSearchPage["totals"], businessId: string): string =>
   t("search.showJobs", { count: totalsOf(totals, businessId).jobs });
-
-// No job type icon or chevron yet: @jovi/ui has neither (IconButton draws only chevron-back).
-export interface JobRow {
-  id: string;
-  title: string;
-  subtitle: string;
-  amount: string;
-}
-
-/** "Car lockout · #1042" / "Maria Lopez · Dec 10" (hidden customer: the tech) / "$180" if done. */
-export function jobRow(item: JobListItem, timeZone: string): JobRow {
-  const day = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
-    new Date(item.start),
-  );
-  const who = item.customerName ?? (item.techId ? personName(item.techName) : null);
-  return {
-    id: item.id,
-    title: t("search.rowTitle", { type: item.jobType.name, number: item.number }),
-    subtitle: who === null ? day : `${who} · ${day}`,
-    amount:
-      item.status === "done" && item.amountCents !== null ? wholeDollars(item.amountCents) : "",
-  };
-}
 
 /** The signed-in person, and the job page's route (the tech-job door loads React Native). */
 export interface Me {
@@ -197,9 +172,10 @@ export function jobRowRoute(
   return isActive && isMine ? me.jobRoute(businessId, item.id) : null;
 }
 
-/** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */
-const seesAll = (actions: readonly string[]) => actions.includes("job.view_all");
+/** Sees every job of the business; anyone else only their own. */
+export const seesAll = (actions: readonly string[]) => actions.includes("job.view_all");
 
+/** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */
 export const techCalendarQuery = (ctx: SearchContext, actions: readonly string[]) =>
   seesAll(actions) ? { businessId: ctx.businessId, from: ctx.today, days: 1 } : null;
 
@@ -347,13 +323,7 @@ export async function pressShow(input: PressShowInput): Promise<{ message: strin
   return { message };
 }
 
-// Saved sets sheet (B199, design N.6): the bookmark on the Jobs title row opens it.
-
-/** Every member may pick and save sets (B153), so every member gets the bookmark. */
-export const bookmarkButton = () => ({
-  icon: "bookmark" as const,
-  label: t("search.savedSets.title"),
-});
+// Saved sets sheet (B199, design N.6): a button of the filter sheet opens it (B505), for every member.
 
 /** listSavedFilters query: the shown business only. */
 export const savedSetsQuery = (ctx: SearchContext) => ({ businessId: ctx.businessId });
@@ -454,12 +424,14 @@ export async function pressSaveCurrent(input: {
 
 export type JobsListState = "loading" | "offline" | "failed" | "empty" | "ready";
 
-/** Which state the list shows. A failed reload keeps the list. */
+/** Which state the list shows. A failed reload keeps the list, unless the person may no longer see it. */
 export function jobsListState(query: {
   isPending: boolean;
-  data: JobSearchPage | undefined;
+  data: { items: readonly unknown[] } | undefined;
   offline: boolean;
+  errorCode?: string | null;
 }): JobsListState {
+  if (isGoneCode(query.errorCode ?? null)) return "failed";
   if (query.data) return query.data.items.length === 0 ? "empty" : "ready";
   if (query.isPending) return "loading";
   return query.offline ? "offline" : "failed";

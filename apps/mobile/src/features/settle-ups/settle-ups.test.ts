@@ -29,6 +29,8 @@ import {
   settleUpPeriod,
   settleUpRow,
   settleUpsEmpty,
+  settleUpsLookBack,
+  settleUpsRoute,
   settleUpsState,
   settleUpTotalRows,
 } from "./settle-ups";
@@ -461,5 +463,16 @@ describe("One settle-up screen", () => {
         true,
       );
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381)
+describe("Settle-ups in Look back (B381)", () => {
+  it("Given an owner, then Settle-ups opens the screen it opened before; a tech has no such row", () => {
+    const row = settleUpsLookBack({ [BUSINESS]: ["balance.view_own", "balance.view_all"] });
+
+    expect(row).toMatchObject({ title: "Settle-ups", href: settleUpsRoute() });
+    expect(settleUpsLookBack({ [BUSINESS]: ["balance.view_own"] })).toBeNull();
+    expect(settleUpsLookBack({})).toBeNull();
   });
 });

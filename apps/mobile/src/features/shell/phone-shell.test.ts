@@ -71,7 +71,6 @@ describe("content and the bar", () => {
     ["the board", "features/board/components/OwnerBoards.tsx"],
     ["the calendar", "features/calendar/components/OwnerCalendars.tsx"],
     ["the jobs list", "features/search/screens/JobsList.tsx"],
-    ["the balances", "features/money/components/BalanceCards.tsx"],
   ])("Given %s, then its end has the bar's room under it", (_name, path) => {
     const code = read(path);
 
@@ -85,13 +84,22 @@ describe("content and the bar", () => {
     expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
   });
 
+  it("Given the balances, then the page scrolls with the bar's room under it (`TabScreen scroll`)", () => {
+    const tag = tagOf(read("features/money/screens/MoneyScreen.tsx"), "TabScreen");
+
+    expect(tag).toContain('tab="money"');
+    expect(tag).toMatch(/\bscroll\b/);
+  });
+
   it("Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it", () => {
     const code = read("features/search/screens/JobsList.tsx");
-    const card = code.split('if (state !== "ready")')[1]?.split("const line =")[0] ?? "";
+    // One list for every state (B505): the card is what the list shows when it has no rows.
+    const list = code.split("<FlatList")[1] ?? "";
+    const card = code.split("function ListState(")[1] ?? "";
 
-    expect(tagOf(card, "ScrollView")).toContain("paddingBottom: room");
-    expect(card.indexOf("<StateCard")).toBeGreaterThan(card.indexOf("<ScrollView"));
-    expect(card.indexOf("<StateCard")).toBeLessThan(card.indexOf("</ScrollView>"));
+    expect(list).toMatch(/contentContainerStyle=\{\[[^\]]*paddingBottom: room/);
+    expect(list).toMatch(/ListEmptyComponent=\{[^}]*<ListState\b/);
+    expect(card).toContain("<StateCard");
   });
 
   it("Given the Me tab, then it scrolls, and Log out is above the bar at the end", () => {
@@ -119,7 +127,11 @@ describe("content and the bar", () => {
 
     const order = ["<TabPage", "<OfflineBar", "{children"].map((part) => screen.indexOf(part));
 
-    expect(TABS.filter((tab) => !tabRoute(tab).includes(`<TabScreen`))).toEqual([]);
+    // Money's route renders only its screen (B381).
+    const pageOf = (tab: string) =>
+      tab === "money" ? read("features/money/screens/MoneyScreen.tsx") : tabRoute(tab);
+    expect(tabRoute("money")).toContain("<MoneyScreen />");
+    expect(TABS.filter((tab) => !pageOf(tab).includes(`<TabScreen`))).toEqual([]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(bar?.count).toContain("2 waiting");
@@ -155,7 +167,7 @@ describe("content and the bar", () => {
 });
 
 describe("sheet and links", () => {
-  it("Given the root layout, then `new-job` uses `sheetOptions`, and `delete-account` and `team/invite` are still `modal`", () => {
+  it("Given the root layout, then `new-job` and `team/invite` use `sheetOptions`, and `delete-account` is still `modal`", () => {
     const [newJob, deleteAccount, invite] = [
       "new-job",
       "delete-account",
@@ -164,7 +176,7 @@ describe("sheet and links", () => {
 
     expect(newJob).toContain("options={sheetOptions()}");
     expect(deleteAccount).toContain('presentation: "modal"');
-    expect(invite).toContain('presentation: "modal"');
+    expect(invite).toContain("options={sheetOptions()}");
   });
 
   it("Given New job opened from a calendar slot or a customer card, then the route still passes the same values", () => {
@@ -185,9 +197,11 @@ describe("sheet and links", () => {
   });
 
   it("Given New job is a sheet on Android, then its form scrolls inside the sheet", () => {
-    const form = read("features/new-job/screens/NewJobScreen.tsx");
+    const form = read("features/new-job/components/NewJobForm.tsx");
+    const sheet = read("../../../packages/ui/src/components/SheetPage.tsx");
 
-    expect(tagOf(form, "ScrollView")).toContain("nestedScrollEnabled");
+    expect(form).toContain("<SheetPage");
+    expect(tagOf(sheet, "ScrollView")).toContain("nestedScrollEnabled");
   });
 
   it("Given a push tap on an offer or a job, or an invite link, then the same route opens as before", () => {

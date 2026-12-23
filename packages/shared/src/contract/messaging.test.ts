@@ -50,6 +50,8 @@ describe("messaging contract", () => {
       "job_added",
       "invoice_email_failed",
       "evening_summary",
+      "estimate_approved",
+      "estimate_declined",
       "new_device_login",
       "export_ready",
     ]);
@@ -119,6 +121,20 @@ describe("messaging contract", () => {
     expect(audience.invoice_email_failed).toBe("owner");
     expect(switches).toContain("invoice_email_failed");
     expect(channels.invoice_email_failed).toBe("jobs");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+  it("Given the categories, when they are read, then `estimate_approved` and `estimate_declined` have audience `everyone`, their own switch and push channel `jobs`", () => {
+    const audience: Record<string, string> = notificationAudience;
+    const switches: readonly string[] = notificationSwitches;
+    const channels: Record<string, string> = pushChannelOf;
+
+    for (const category of ["estimate_approved", "estimate_declined"]) {
+      expect(audience[category]).toBe("everyone");
+      expect(switches).toContain(category);
+      expect(channels[category]).toBe("jobs");
+    }
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
   });
 
@@ -199,6 +215,8 @@ describe("page contract (B125)", () => {
       "showUnsubscribe",
       "confirmUnsubscribe",
       "showReceipt",
+      "showEstimate",
+      "answerEstimate",
       "showBusinessLogo",
     ]);
     expect(problems).toEqual([]);
@@ -342,6 +360,21 @@ describe("Client reads a notice kind it does not know (B511)", () => {
       sentSetting({ category: "brand_new" }),
       sentSetting({ category: "newer_still", audience: "brand_new" }),
       known[1],
+    ]);
+
+    expect(result).toEqual({ ok: true, value: { settings: known } });
+  });
+
+  // B333: an app from before `everyone` leaves the row out before it looks at the audience.
+  it("Given a client that does not know the audience of a kind it does not know, when it reads the settings, then the rest come back (guard, B511)", async () => {
+    const known = [
+      sentSetting(),
+      sentSetting({ category: "estimate_declined", audience: "everyone" }),
+    ];
+
+    const result = await readSettings([
+      sentSetting({ category: "brand_new", audience: "brand_new_audience" }),
+      ...known,
     ]);
 
     expect(result).toEqual({ ok: true, value: { settings: known } });

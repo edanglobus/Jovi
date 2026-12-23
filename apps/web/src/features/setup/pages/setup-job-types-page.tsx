@@ -38,9 +38,9 @@ function JobTypesStep({ businessId }: { businessId: string }) {
   return (
     <SetupPage
       step={3}
-      title="setUpJobTypes.title"
-      subtitle="setUpJobTypes.subtitle"
-      previewTitle="setUpJobTypes.preview"
+      title={t("setUpJobTypes.title")}
+      subtitle={t("setUpJobTypes.subtitle")}
+      previewTitle={t("setUpJobTypes.preview")}
       preview={<NewJobPreview rows={state.rows} touchedKey={state.touchedKey} />}
       error={state.error}
       busy={state.busy}

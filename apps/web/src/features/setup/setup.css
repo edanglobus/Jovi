@@ -283,3 +283,359 @@
   line-height: 22px;
   color: var(--color-text-tertiary);
 }
+
+/* The way on */
+.setup-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 22px;
+}
+
+/* Back, Skip for now and the main button in one line in the narrowest columns too. */
+@media (width < 480px) or (900px <= width < 1020px) {
+  .setup-on {
+    column-gap: 10px;
+  }
+
+  .setup-on .setup-continue {
+    padding-inline: 14px;
+  }
+}
+
+/* The tech share */
+.setup-field:has(.setup-share) {
+  margin-block-start: 10px;
+}
+
+.setup-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 18px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+}
+
+.setup-share > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.setup-share p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+.setup-share .share-field {
+  inline-size: fit-content;
+  block-size: 48px;
+  border: none;
+  background: none;
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.setup-share .share-field input {
+  font-size: 44px !important; /* over share-input.css */
+}
+
+.setup-share .share-field[data-wrong] {
+  color: var(--color-status-danger);
+}
+
+.setup-usual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.setup-usual button {
+  box-sizing: border-box;
+  block-size: 34px;
+  padding-inline: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 17px;
+  background: var(--color-bg-surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  outline: none;
+}
+
+.setup-usual button:hover:enabled {
+  background: var(--color-bg-selected);
+}
+
+.setup-usual button:focus-visible {
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+.setup-usual button[aria-pressed="true"] {
+  border-color: var(--color-border-brand);
+  background: var(--color-status-info-bg);
+  color: var(--color-text-link);
+}
+
+/* The example's picture */
+.setup-split {
+  box-sizing: border-box;
+  inline-size: 520px;
+  max-inline-size: 100%;
+  margin-block-start: 16px;
+  padding: 31px 35px 35px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 28px;
+  background: var(--color-bg-surface);
+}
+
+.setup-split p {
+  margin: 0;
+}
+
+.setup-split-note {
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--color-text-tertiary);
+}
+
+.setup-split-title {
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.setup-split-bar {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 3px;
+  block-size: 56px;
+  margin-block: 26px 22px;
+}
+
+.setup-split-bar > span {
+  flex-basis: 0;
+  min-inline-size: 4px;
+  border-radius: 6px;
+}
+
+.setup-split [data-part="parts"] {
+  --part: var(--color-chart-parts);
+}
+
+.setup-split [data-part="tech"] {
+  --part: var(--color-chart-light);
+}
+
+.setup-split [data-part="keep"] {
+  --part: var(--color-chart-kept);
+}
+
+.setup-split-bar > span,
+.setup-split-line::before {
+  background: var(--part);
+}
+
+.setup-split-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 40px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--color-text-secondary);
+}
+
+.setup-split-line::before {
+  content: "";
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 4px;
+}
+
+.setup-split-line > span {
+  flex: 1;
+}
+
+.setup-split-line > strong {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.setup-split-line[data-part="keep"] > strong {
+  font-weight: 600;
+}
+
+/* The invite: its picture shows the message, so from 900 px the form's own is only for screen readers. */
+.setup-invite {
+  container-type: inline-size;
+}
+
+@container (width >= 420px) {
+  .setup-invite > * {
+    --share-choices: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 900px) {
+  .setup-invite .invite-message {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.setup-sms-from {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-block: 7px 24px;
+}
+
+.setup-sms-from .setup-sms-mark {
+  inline-size: 56px;
+  block-size: 56px;
+  background: var(--color-bg-selected);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+}
+
+.setup-sms-from p,
+.setup-sms,
+.setup-sms-time {
+  margin: 0;
+}
+
+.setup-sms-from p {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.setup-sms {
+  align-self: flex-start;
+  box-sizing: border-box;
+  max-inline-size: 320px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 22px;
+  border-end-start-radius: 6px;
+  background: var(--color-bg-surface);
+  font-size: 17px;
+  line-height: 25px;
+  overflow-wrap: anywhere;
+}
+
+.setup-sms > span {
+  color: var(--color-text-link);
+}
+
+.setup-sms-time {
+  margin: 8px 6px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+/* Ready */
+.setup-answers {
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+}
+
+.setup-answer {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-block-size: 54px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.setup-answer + .setup-answer {
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+.setup-answer > span {
+  color: var(--color-text-tertiary);
+}
+
+.setup-answer > strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.setup-started {
+  padding: 16px 18px 14px;
+}
+
+.setup-started p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+}
+
+.setup-started p:first-child {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.setup-started > :last-child {
+  margin-block-start: 14px;
+}
+
+.setup-started-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  block-size: 56px;
+  padding-inline: 18px;
+  border-block-start: 1px solid var(--color-border-default);
+  font-size: 16px;
+}
+
+.setup-started-step > i {
+  display: flex;
+  justify-content: center;
+  inline-size: 20px;
+  font-style: normal;
+  color: var(--color-text-tertiary);
+}
+
+.setup-started-step > span {
+  flex: 1;
+}
+
+.setup-started-step[data-done] {
+  color: var(--color-text-tertiary);
+}
+
+.setup-started-step[data-done] > i {
+  color: var(--color-status-success);
+}
+
+.setup-started-step > b {
+  padding: 5px 16px;
+  border: 1px solid var(--color-text-primary);
+  border-radius: 18px;
+  font-weight: 600;
+}

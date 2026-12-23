@@ -18,6 +18,7 @@ import { createFakePushSender } from "../../../../integrations/push";
 import { createFakeFileStorage } from "../../../../integrations/storage";
 import {
   expectNoCrash,
+  inOrderAtJobRow,
   inOrderAtRow,
   startTestDb,
   type TestDb,
@@ -1128,6 +1129,130 @@ describe("undo", () => {
 
     expect(seconds(sql?.undo)).toEqual([UNDO_ADD_TAKEN_SECONDS]);
     expect(seconds(sql?.notice)).toEqual([UNDO_ADD_TAKEN_SECONDS]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B514)
+describe("undo and the job's lock", () => {
+  it("Given a job the caller did not add, locked by another transaction, when they undo it, then 404 `not_found` at once, without waiting for the lock", async () => {
+    const s = await shop();
+    const anns = await added(s);
+    const sent = await sentJob(s, s.dan);
+
+    for (const { jobId } of [anns, sent]) {
+      // The answer comes while the lock is still held: one that waits runs into lock_timeout.
+      const answer = await db.admin.begin(async (tx) => {
+        await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
+        return undo(s, s.dan, jobId);
+      });
+
+      await refused(answer, 404, "not_found");
+    }
+  });
+
+  it("Given two undos of one job at the same moment, when both finish, then both answer 200 and the job is removed once", async () => {
+    const s = await shop();
+    const phone = await knownPhone(s);
+    const { jobId } = await added(s, { ...TYPED, phone });
+
+    const answers = await inOrderAtJobRow(db.admin, jobId, [
+      () => undo(s, s.ann, jobId),
+      () => undo(s, s.ann, jobId),
+    ]);
+
+    for (const answer of answers) expect(await ok(answer)).toEqual({ jobId });
+    // Removed twice, the customer's count would drop to 1.
+    expect(await customerOf(s, phone)).toMatchObject({ job_count: 2 });
+    const [removed] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from audit.log
+       where row_id = ${jobId} and action = 'jobs.jobs.update' and after ->> 'address' = 'changed'`;
+    expect(removed?.n).toBe(1);
+  });
+
+  it("Given an undo waits while the owner gives the job away, when it goes on, then 409 `undo_too_late`", async () => {
+    const s = await shop();
+    const { jobId } = await added(s);
+    const toDan = { businessId: s.businessId, techId: s.dan.userId, allowOverlap: true };
+
+    const [given, undone] = await inOrderAtJobRow(db.admin, jobId, [
+      () => call(s.owner, "POST", `/v1/jobs/${jobId}/take-back`, toDan),
+      () => undo(s, s.ann, jobId),
+    ]);
+
+    await ok(given as Response);
+    await refused(undone as Response, 409, "undo_too_late");
+    expect(await countOf("jobs.jobs", s.businessId)).toBe(1);
+  });
+
+  it("Given a caller from business B, when they undo a job of A, then 404 `not_found`", async () => {
+    const a = await shop();
+    const b = await shop(a.world);
+    const { jobId } = await added(a);
+
+    await refused(undo(a, b.ann, jobId), 404, "not_found");
+    await refused(undo(b, b.ann, jobId), 404, "not_found");
+
+    expect(await countOf("jobs.jobs", a.businessId)).toBe(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B524)
+describe("control characters in a job's text", () => {
+  it("Given a NUL or half a surrogate pair in name, address, notes or a custom field, when the route is called, then 400 `validation_failed` and nothing is saved (all three routes, real database)", async () => {
+    const s = await shop();
+    const [car] = await db.admin<{ id: string }[]>`
+      select id from jobs.job_types
+       where business_id = ${s.businessId} and key = 'car_lockout' and deleted_at is null`;
+    const honda = { vehicle_make: "Honda", vehicle_model: "Civic" };
+    const base = { jobTypeId: car?.id, customFields: honda };
+    const saved = await sentJob(s, null, { ...base, ...SAVED, notes: "Gate 42" });
+    const stateOf = async () => ({
+      jobs: await db.admin`
+        select id, address, notes, custom_fields from jobs.jobs where business_id = ${s.businessId}`,
+      customers: await db.admin`
+        select phone, name, last_address from customers.customers
+         where business_id = ${s.businessId}`,
+    });
+    const before = await stateOf();
+    const bad: [string, object][] = [
+      ["customerName", { customerName: "Car\u0000la" }],
+      ["address", { address: "1 Main\u0000 St" }],
+      ["notes", { notes: "Gate\u0000 42" }],
+      ["customFields.vehicle_make", { customFields: { ...honda, vehicle_make: "Hon\u0000da" } }],
+      ["customerName", { customerName: "Carla \ud83d" }],
+      ["address", { address: "1 Main St \ud83d" }],
+      ["notes", { notes: "Gate \ud83d" }],
+      ["customFields.vehicle_make", { customFields: { ...honda, vehicle_make: "Honda \ud83d" } }],
+    ];
+    const edit = (fields: object) =>
+      call(s.owner, "PATCH", `/v1/jobs/${saved.jobId}`, {
+        businessId: s.businessId,
+        ...base,
+        ...fields,
+      });
+
+    const said: string[] = [];
+    const note = async (route: string, path: string, response: Response) => {
+      const { error } = (await response.json()) as Partial<ApiError>;
+      const paths = error?.details?.map((one) => one.path).join();
+      said.push(`${route} ${path}: ${response.status} ${error?.code} ${paths}`);
+    };
+    for (const [path, fields] of bad) {
+      const body = () => jobBody(s, { ...base, ...fields });
+      await note("create", path, await call(s.owner, "POST", "/v1/jobs", body()));
+      await note("add", path, await add(s.ann, body()));
+      // An edit has no name.
+      if (path !== "customerName") await note("edit", path, await edit(fields));
+    }
+
+    expect(said).toEqual(
+      bad.flatMap(([path]) =>
+        ["create", "add", ...(path === "customerName" ? [] : ["edit"])].map(
+          (route) => `${route} ${path}: 400 validation_failed ${path}`,
+        ),
+      ),
+    );
+    expect(await stateOf()).toEqual(before);
   });
 });
 

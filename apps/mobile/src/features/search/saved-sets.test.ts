@@ -1,13 +1,10 @@
-// B199 acceptance, phone side: the bookmark on the Jobs tab and the Saved sets sheet (list, pick,
+// B199 acceptance, phone side: Saved sets, opened from the filter sheet (B505), and its sheet (list, pick,
 // Save current filters). The API decides the sets and the list; this builds the rows, the picks,
 // the asks and the words (plain TS, so the sheet stays thin).
 // Spec: agent-os/specs/2026-12-19-0131-saved-sets-picker
 import type { ApiResult, JobStatus, SavedFilter } from "@jovi/shared";
-import type { ComponentProps } from "react";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import type { TabScreen } from "../shell";
+import { describe, expect, it, vi } from "vitest";
 import {
-  bookmarkButton,
   filtersChip,
   jobsQuery,
   noPicks,
@@ -55,6 +52,14 @@ const savedSet = (parts: Partial<SavedFilter> = {}): SavedFilter => ({
   ...parts,
 });
 
+// The sheet doesn't load in node, so it is read from disk. The app has no @types/node.
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule("node:fs") as { readFileSync(path: URL, encoding: "utf8"): string };
+const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+/** B505: Saved sets is a button of the filter sheet, for everyone who can open it. */
+const savedSetsInFilters = /\bt\("search\.savedSets\.title"\)/;
+
 const saved = (set: SavedFilter) =>
   vi.fn(
     async (): Promise<ApiResult<{ savedFilter: SavedFilter }>> => ({
@@ -63,16 +68,16 @@ const saved = (set: SavedFilter) =>
     }),
   );
 
-describe("bookmark", () => {
-  it("given the Jobs tab, when it shows, then a “Saved sets” bookmark button is on the title row", () => {
-    const button = bookmarkButton();
+describe("the way in", () => {
+  it("given the filter sheet, when it shows, then a “Saved sets” button is in it, and the Jobs title row has no bookmark (B505)", () => {
+    const sheet = read("./components/FilterSheet.tsx");
+    const tab = read("../../app/(tabs)/jobs.tsx");
 
-    expect(button).toEqual({ icon: "bookmark", label: "Saved sets" });
-    // The title row slot of TabScreen (checked by typecheck).
-    expectTypeOf<ComponentProps<typeof TabScreen>>().toHaveProperty("titleAction");
+    expect(sheet).toMatch(savedSetsInFilters);
+    expect(tab).not.toContain("SavedSetsButton");
   });
 
-  it("given the bookmark button, when it is pressed, then the Saved sets sheet opens with “Saved sets” and “Filters you use often, one tap away.”", () => {
+  it("given the Saved sets button, when it is pressed, then the Saved sets sheet opens with “Saved sets” and “Filters you use often, one tap away.”", () => {
     const sets: SavedFilter[] = [];
 
     const sheet = savedSetsView(sets, noPicks(), techs);
@@ -351,16 +356,16 @@ describe("Save current filters", () => {
 });
 
 describe("permissions", () => {
-  it("given a tech, when they open the Jobs tab, then the bookmark button shows and they can pick and save sets (every member may save, B153)", async () => {
+  it("given a tech, when they open the Jobs tab, then the filter sheet has Saved sets and they can pick and save sets (every member may save, B153)", async () => {
     const tech = TECH;
     const set = savedSet({ filters: { paymentMethods: ["cash"] } });
     const save = saved(set);
 
-    const button = bookmarkButton();
+    const sheet = read("./components/FilterSheet.tsx");
     const picked = pickSet(set, techChoices(tech, undefined), "");
     const shown = await pressSaveCurrent({ ctx, picks: picked.picks, save });
 
-    expect(button).toEqual({ icon: "bookmark", label: "Saved sets" });
+    expect(sheet).toMatch(savedSetsInFilters);
     expect(picked.picks).toEqual(picks({ payment: "cash" }));
     expect(save).toHaveBeenCalledOnce();
     expect(shown.message).toBeNull();

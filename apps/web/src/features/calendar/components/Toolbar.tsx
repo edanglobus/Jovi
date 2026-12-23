@@ -1,21 +1,8 @@
-import type { ReactNode } from "react";
+import { Button, DateStepper, Segmented } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Button, Icon, text } from "../../ui";
 import type { CalendarView } from "../calendar";
-import { Legend } from "./Legend";
-import { ViewSwitch } from "./ViewSwitch";
 
-const arrow = {
-  display: "inline-flex",
-  padding: "var(--space-xs)",
-  border: "none",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--color-ink)",
-  cursor: "pointer",
-} as const;
-
-/** Arrows, the day or week title, Today, the tech filter (Week), the legend and the Day / Week switch. */
+/** The day or week between its arrows, Today or This week, and the Day / Week switch. */
 export function Toolbar({
   view,
   title,
@@ -23,16 +10,14 @@ export function Toolbar({
   onAhead,
   onToday,
   onView,
-  filter,
 }: {
   view: CalendarView;
   title: string;
   onBack: () => void;
   onAhead: () => void;
-  onToday: () => void;
+  /** Null: already there. */
+  onToday: (() => void) | null;
   onView: (view: CalendarView) => void;
-  /** The tech filter, Week only (the design's Day has none). */
-  filter?: ReactNode;
 }) {
   const week = view === "week";
   return (
@@ -41,41 +26,39 @@ export function Toolbar({
         display: "flex",
         flexWrap: "wrap",
         alignItems: "center",
-        justifyContent: "space-between",
         gap: "var(--space-md)",
-        marginBlockEnd: "var(--space-lg)",
+        marginBlockEnd: "var(--space-xl)",
       }}
     >
-      <div
-        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-md)" }}
+      <DateStepper
+        title={title}
+        back={{
+          label: t(week ? "calendar.previousWeek" : "calendar.previousDay"),
+          onPress: onBack,
+        }}
+        forward={{
+          label: t(week ? "calendar.nextWeek" : "calendar.nextDay"),
+          onPress: onAhead,
+        }}
+      />
+      <Button
+        variant="secondary"
+        // Not `disabled`: a press takes it there, and the focus stays on it.
+        aria-disabled={onToday === null}
+        onClick={onToday ?? undefined}
       >
-        <button
-          type="button"
-          aria-label={t(week ? "calendar.previousWeek" : "calendar.previousDay")}
-          onClick={onBack}
-          style={arrow}
-        >
-          <Icon name="chevron-back" />
-        </button>
-        <h2 style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>{title}</h2>
-        <button
-          type="button"
-          aria-label={t(week ? "calendar.nextWeek" : "calendar.nextDay")}
-          onClick={onAhead}
-          style={arrow}
-        >
-          <Icon name="chevron-forward" />
-        </button>
-        <Button variant="ghost" onPress={onToday}>
-          {t("calendar.today")}
-        </Button>
-        {filter}
-      </div>
-      <div
-        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-lg)" }}
-      >
-        <Legend />
-        <ViewSwitch view={view} onView={onView} />
+        {t(week ? "calendar.thisWeek" : "calendar.today")}
+      </Button>
+      <div style={{ marginInlineStart: "auto" }}>
+        <Segmented
+          label={t("calendar.switch")}
+          options={[
+            { value: "day", label: t("calendar.view.day") },
+            { value: "week", label: t("calendar.view.week") },
+          ]}
+          value={view}
+          onValueChange={onView}
+        />
       </div>
     </div>
   );

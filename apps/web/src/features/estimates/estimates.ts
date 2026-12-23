@@ -128,3 +128,10 @@ export const refusalText = (code: string | null): string | null => {
   const key = code === null ? undefined : REFUSALS[code];
   return key ? t(key) : null;
 };
+
+/** Why an open check did not go through; it stays open, as nothing about the estimate changed. */
+export const checkProblem = (code: string | null): string => {
+  if (code === "no_business_address") return t("estimates.sendNoAddress");
+  if (code === "rate_limited") return t("estimates.sendLimited");
+  return t("estimates.checkFailed");
+};

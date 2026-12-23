@@ -522,7 +522,8 @@ describe("Sending and drafts", () => {
 
     expect(panel()).toBeNull();
     expect(invalidDraftKeys()).toEqual([]);
-    for (const key of ["dashboard", "calendar", "jobs"]) {
+    // The calendar's reads are under "jobs" (B504).
+    for (const key of ["dashboard", "jobs"]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
     }
   });

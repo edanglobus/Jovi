@@ -1,8 +1,7 @@
-// One job block: job type, then address, colored by status (design Day by technician).
-import type { CalendarJob } from "@jovi/shared";
+// One job block: job type, then the address the caller may see, colored by status (design Day by technician).
+import { type CalendarJob, statusWord } from "@jovi/shared";
 import { radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
-import { statusLook } from "../calendar";
 import { looks } from "./looks";
 
 export function Block({
@@ -14,11 +13,11 @@ export function Block({
   style: ViewStyle;
   showText?: boolean;
 }) {
-  const look = looks[statusLook(job.status)];
+  const look = looks[statusWord(job.status)];
   return (
     <View
       accessible
-      accessibilityLabel={`${job.jobType.name}, ${job.address}`}
+      accessibilityLabel={job.address ? `${job.jobType.name}, ${job.address}` : job.jobType.name}
       style={[
         styles.block,
         {
@@ -35,9 +34,11 @@ export function Block({
           <Text numberOfLines={1} style={[styles.title, { color: look.ink }]}>
             {job.jobType.name}
           </Text>
-          <Text numberOfLines={1} style={[styles.detail, { color: look.ink }]}>
-            {job.address}
-          </Text>
+          {job.address ? (
+            <Text numberOfLines={1} style={[styles.detail, { color: look.ink }]}>
+              {job.address}
+            </Text>
+          ) : null}
         </>
       ) : null}
     </View>

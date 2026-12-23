@@ -1,61 +1,47 @@
-// Close week for one tech (B89): opens the dialog, sends closeSettlement with one key per dialog,
-// then reads balances and lines again. The words and rules live in ../settle.ts.
+// Settling in one business (B89, B381): the person's one desk for it (../settle-desks.ts), with the
+// app's call, keys, reads and haptic. Money stays under a tech's balance screen, so only the screen
+// in front shows the dialog, and leaving that screen closes it.
+
+import { haptic } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { useState } from "react";
-import { api } from "../../auth";
+import { useFocusEffect, useIsFocused } from "expo-router";
+import { useCallback, useSyncExternalStore } from "react";
+import { api, sessionStore } from "../../auth";
 import { ledgerLinesKey } from "../ledger-lines";
 import { balancesKey } from "../owner-balances";
-import { type SettleOutcome, settleFlow } from "../settle";
+import { settleDesk } from "../settle";
+import { settleDesks } from "../settle-desks";
 
-type Flow = ReturnType<typeof settleFlow>;
+const desks = settleDesks(sessionStore);
 
-export function useSettle(businessId: string, techId: string) {
+/** With `techId` (their balance screen), the note is only about that tech. */
+export function useSettle(ask: { userId: string; businessId: string; techId?: string }) {
+  const { businessId, techId: noteAbout } = ask;
   const queryClient = useQueryClient();
-  const [flow, setFlow] = useState<Flow | null>(null);
-  const [sending, setSending] = useState(false);
-  const [outcome, setOutcome] = useState<SettleOutcome | null>(null);
-
-  const reload = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: balancesKey(businessId) }),
-      queryClient.invalidateQueries({ queryKey: ledgerLinesKey(businessId, techId) }),
-    ]);
+  const focused = useIsFocused();
+  const desk = desks.find(ask, (onChange) =>
+    settleDesk({
+      businessId,
+      call: (route, input) => api.call(route, input),
+      newKey: randomUUID,
+      reload: async (techId) => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: balancesKey(businessId) }),
+          queryClient.invalidateQueries({ queryKey: ledgerLinesKey(businessId, techId) }),
+        ]);
+      },
+      haptic,
+      onChange,
+    }),
+  );
+  const { dialog, note } = useSyncExternalStore(desk.subscribe, desk.state);
+  useFocusEffect(useCallback(() => () => desk.cancel(), [desk]));
+  return {
+    dialog: focused ? dialog : null,
+    note: noteAbout === undefined ? note : desk.noteFor(noteAbout),
+    open: desk.open,
+    cancel: desk.cancel,
+    confirm: desk.confirm,
   };
-
-  const open = (tech: { techName: string | null; balanceCents: number }) => {
-    setOutcome(null);
-    setFlow(
-      settleFlow({
-        businessId,
-        techId,
-        techName: tech.techName,
-        balanceCents: tech.balanceCents,
-        call: (route, input) => api.call(route, input),
-        newKey: randomUUID,
-        reload,
-      }),
-    );
-  };
-
-  const cancel = () => {
-    flow?.cancel();
-    setFlow(null);
-  };
-
-  const confirm = async () => {
-    if (!flow || sending) return;
-    setSending(true);
-    try {
-      const result = await flow.confirm();
-      setOutcome(result);
-      // Settled or refused closes the dialog; a failure keeps it (and its key) for Try again.
-      if (result.kind !== "failed") setFlow(null);
-    } finally {
-      // A throw (e.g. in the reload) must not leave Confirm stuck on sending.
-      setSending(false);
-    }
-  };
-
-  return { words: flow?.words ?? null, sending, outcome, open, cancel, confirm };
 }

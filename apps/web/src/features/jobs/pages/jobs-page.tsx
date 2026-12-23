@@ -9,7 +9,6 @@ import {
   type JobsDrill,
   jobsDrillSearch,
   LoadingState,
-  OverPanel,
   PageHeader,
 } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
@@ -17,6 +16,7 @@ import { JobPanel } from "../components/JobPanel";
 import { JobsTable } from "../components/JobsTable";
 import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
+import { NoJobsYet } from "../components/NoJobsYet";
 import { StateBanner } from "../components/StateBanner";
 import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
@@ -28,6 +28,9 @@ import { shownText } from "../table";
 type PanelProps = JobPanelView & {
   page: JobsTablePage | undefined;
   state: JobsPageState;
+  /** The business has no job at all: the page is only the way to the first one (B545). */
+  noJobsYet: boolean;
+  canCreate: boolean;
   timeZone: string;
   techs: { id: string; name: string }[];
   filters: JobFilters;
@@ -94,6 +97,16 @@ export function JobsPanel(props: PanelProps) {
       </>
     );
   }
+  if (props.noJobsYet && props.state !== "error") {
+    return (
+      <>
+        <LateAssigns late={props.late} />
+        {header}
+        <StateBanner state={props.state} onRetry={props.onRetry} />
+        <NoJobsYet canCreate={props.canCreate} />
+      </>
+    );
+  }
   // After a 403 or 404 the held jobs must not show, the drawer's either.
   const shown = props.state === "error" ? undefined : props.page;
   const openJob = props.state === "error" ? undefined : props.openJob;
@@ -138,17 +151,15 @@ export function JobsPanel(props: PanelProps) {
         </div>
         <Body {...props} />
       </div>
-      <OverPanel>
-        <FilterDrawer
-          open={props.filtersOpen}
-          filters={props.filters}
-          techs={props.techs}
-          count={shown?.totals.jobs ?? 0}
-          onFilters={props.onFilters}
-          onReset={props.onReset}
-          onClose={props.onCloseFilters}
-        />
-      </OverPanel>
+      <FilterDrawer
+        open={props.filtersOpen}
+        filters={props.filters}
+        techs={props.techs}
+        count={shown?.totals.jobs ?? 0}
+        onFilters={props.onFilters}
+        onReset={props.onReset}
+        onClose={props.onCloseFilters}
+      />
       <JobPanel view={{ ...props, openJob }} timeZone={props.timeZone} onClose={props.onCloseJob} />
     </>
   );

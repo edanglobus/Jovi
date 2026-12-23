@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it (B377), "Screen reader and motion". Looks and motion:
 // visual/phone-sheet.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount, readAloud } from "../../testing/phone";
+import { mount, press, readAloud } from "../../testing/phone";
 import { Badge, SheetPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
@@ -45,6 +45,49 @@ describe("@jovi/ui SheetPage", () => {
     const shown = lines(view.host);
 
     expect(shown).toEqual(["Who should take it?", "Rows"]);
+    view.done();
+  });
+
+  // B480, spec 2026-12-23-1434-phone-team-invites.
+  it("Given an action, then it is a button after the title that can be turned off; given a `SheetPage` without it, then it looks as before", () => {
+    const onPress = vi.fn();
+    const sheet = (action?: { label: string; onPress: () => void; disabled?: boolean }) => (
+      <SheetPage title="Invite a tech" bottomInset={0} {...(action ? { action } : {})}>
+        <Badge>{ROWS}</Badge>
+      </SheetPage>
+    );
+    const view = mount(sheet());
+    const without = { lines: lines(view.host), buttons: view.all("button").length };
+
+    view.show(sheet({ label: "Cancel", onPress }));
+    const drawn = lines(view.host);
+    press(view.one("button"));
+    view.show(sheet({ label: "Cancel", onPress, disabled: true }));
+    press(view.one("button"));
+
+    expect(without).toEqual({ lines: ["Invite a tech", "Rows"], buttons: 0 });
+    expect(drawn).toEqual(["Invite a tech", "Cancel", "Rows"]);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), "Building blocks".
+  it("Given `SheetPage` with a footer, then the footer comes after the rows; given `titleEnd`, then it is beside the title and not part of the heading", () => {
+    const view = mount(
+      <SheetPage
+        title="New job"
+        titleEnd="Draft saved"
+        footer={<Badge>{"Send job"}</Badge>}
+        bottomInset={34}
+      >
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    const heading = view.one("heading");
+
+    expect(lines(view.host)).toEqual(["New job", "Draft saved", ROWS, "Send job"]);
+    expect(readAloud(heading)).toBe("New job");
     view.done();
   });
 });

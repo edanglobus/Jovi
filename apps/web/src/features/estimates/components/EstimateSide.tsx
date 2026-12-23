@@ -31,7 +31,7 @@ function SideCard({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Who it goes to. With no email the owner reads why "Mark as sent" is off. */
+/** Who it goes to. With no email the owner reads why "Send by email" is off. */
 export function CustomerCard({
   customer,
   email,

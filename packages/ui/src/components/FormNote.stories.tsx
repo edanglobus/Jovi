@@ -20,3 +20,14 @@ export const States: StoryObj = {
     </View>
   ),
 };
+
+export const Centered: StoryObj = {
+  render: () => (
+    <View style={{ gap: space.xl, padding: space.lg }}>
+      <FormNote align="center">You press send there. The link works once, for 7 days.</FormNote>
+      <FormNote align="center" tone="error">
+        Check your connection and try again.
+      </FormNote>
+    </View>
+  ),
+};

@@ -11,57 +11,60 @@ import {
 } from "@jovi/ui";
 import { type Href, router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
+import { MascotPeek } from "../../brand";
 import { useGetStarted } from "../hooks/use-get-started";
 
 export function GetStartedCard({ businessId }: { businessId: string }) {
   const { card, failed, hiding, hide } = useGetStarted(businessId);
   if (!card) return null;
   return (
-    <Card>
-      <View style={styles.head}>
-        <View style={styles.words}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {card.title}
+    <MascotPeek>
+      <Card>
+        <View style={styles.head}>
+          <View style={styles.words}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {card.title}
+            </Text>
+            <Text style={styles.line}>{card.line}</Text>
+          </View>
+          <View style={styles.hide}>
+            <IconButton
+              icon="x"
+              look="bare"
+              size={44}
+              accessibilityLabel={card.hideLabel}
+              busy={hiding}
+              onPress={hide}
+            />
+          </View>
+        </View>
+        {failed ? (
+          <Text accessibilityRole="alert" style={styles.failed}>
+            {failed}
           </Text>
-          <Text style={styles.line}>{card.line}</Text>
+        ) : null}
+        <View style={styles.bar}>
+          <ProgressBar label={card.title} {...card.progress} />
         </View>
-        <View style={styles.hide}>
-          <IconButton
-            icon="x"
-            look="bare"
-            size={44}
-            accessibilityLabel={card.hideLabel}
-            busy={hiding}
-            onPress={hide}
-          />
-        </View>
-      </View>
-      {failed ? (
-        <Text accessibilityRole="alert" style={styles.failed}>
-          {failed}
-        </Text>
-      ) : null}
-      <View style={styles.bar}>
-        <ProgressBar label={card.title} {...card.progress} />
-      </View>
-      {card.steps.map(({ key, start, opens, ...step }) => {
-        const open = opens ? () => router.push(opens as Href) : undefined;
-        return (
-          <StepRow
-            key={key}
-            {...step}
-            onPress={open}
-            end={
-              start ? (
-                <Button size="sm" aria-label={start.label} onPress={open}>
-                  {start.text}
-                </Button>
-              ) : null
-            }
-          />
-        );
-      })}
-    </Card>
+        {card.steps.map(({ key, start, opens, ...step }) => {
+          const open = opens ? () => router.push(opens as Href) : undefined;
+          return (
+            <StepRow
+              key={key}
+              {...step}
+              onPress={open}
+              end={
+                start ? (
+                  <Button size="sm" aria-label={start.label} onPress={open}>
+                    {start.text}
+                  </Button>
+                ) : null
+              }
+            />
+          );
+        })}
+      </Card>
+    </MascotPeek>
   );
 }
 

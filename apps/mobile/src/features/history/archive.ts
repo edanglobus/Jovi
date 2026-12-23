@@ -2,14 +2,32 @@
 // a month opens Month detail. The API decides the months, numbers and settlement state; this
 // builds the routes, the words and the states.
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
-import { DEFAULT_LOCALE, formatDay, type HistoryMonth, type HistoryMonths } from "@jovi/shared";
+import {
+  type BusinessActions,
+  DEFAULT_LOCALE,
+  formatDay,
+  type HistoryMonth,
+  type HistoryMonths,
+} from "@jovi/shared";
 import { t } from "../../i18n";
-import { wholeDollars } from "./history";
+import { historyBusiness, wholeDollars } from "./history";
 
 type Settlement = HistoryMonth["settlement"];
 
-/** The Money tab's History link opens the months list. */
+/** History in Look back opens the months list. */
 export const historyLinkRoute = () => ({ pathname: "/history" }) as const;
+
+/** History's row in Look back (B381), for anyone in a business. */
+export const historyLookBack = (businesses: BusinessActions) =>
+  historyBusiness(businesses) === null
+    ? null
+    : ({
+        id: "history",
+        title: t("history.open"),
+        line: t("history.openLine"),
+        icon: "clock",
+        href: historyLinkRoute(),
+      } as const);
 
 /** Month detail's Back goes to the months list. */
 export const monthDetailBackRoute = () => ({ pathname: "/history" }) as const;

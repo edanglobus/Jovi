@@ -20,8 +20,8 @@ import {
 import { jobTitle } from "../jobs";
 import { needsPartsConfirm, partsConfirmText } from "../parts-confirm";
 import { readMoneyAgain } from "../read-again";
-import type { LateFailure } from "./use-choose-tech";
 import { useLateCorrections } from "./use-late-corrections";
+import type { LateFailure } from "./use-late-failures";
 
 export type CorrectionPreviewView =
   | { state: "loading" }

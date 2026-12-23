@@ -4,7 +4,7 @@ export interface DateFormat {
   locale: string;
   /** IANA name of the business time zone, like "America/New_York". */
   timeZone: string;
-  show?: "date" | "time" | "dateTime" | "weekdayDate" | "longDate";
+  show?: "date" | "time" | "dateTime" | "weekdayDate" | "longDate" | "monthDay";
 }
 
 const styles = {
@@ -13,6 +13,8 @@ const styles = {
   dateTime: { dateStyle: "medium", timeStyle: "short" },
   /** "December 15, 2026": in a sentence of a document. */
   longDate: { dateStyle: "long" },
+  /** "Dec 15": a day close to today. */
+  monthDay: { month: "short", day: "numeric" },
   /** "Tue, Dec 15, 2026": a page header's day. */
   weekdayDate: { weekday: "short", month: "short", day: "numeric", year: "numeric" },
 } as const;

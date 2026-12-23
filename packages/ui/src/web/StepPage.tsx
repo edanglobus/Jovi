@@ -4,13 +4,19 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { useMedia } from "./use-media";
 
-export type StepPageProps = {
-  logo: ReactNode;
+type StepBars = {
   /** From 1. */
   step: number;
   stepCount: number;
   /** "Step 2 of 4": the bars are only for the eye. */
   stepLabel: string;
+};
+
+/** The page after the last step leaves the three out: no bars. */
+export type StepPageBars = StepBars | { [Key in keyof StepBars]?: undefined };
+
+export type StepPageProps = StepPageBars & {
+  logo: ReactNode;
   title: string;
   subtitle?: ReactNode;
   children: ReactNode;
@@ -22,7 +28,7 @@ export type StepPageProps = {
   aside?: ReactNode;
 };
 
-function Bars({ step, stepCount }: Pick<StepPageProps, "step" | "stepCount">) {
+function Bars({ step, stepCount }: Pick<StepBars, "step" | "stepCount">) {
   return (
     <div aria-hidden="true" className="flex gap-1.5">
       {Array.from({ length: stepCount }, (_, index) => index + 1).map((bar) => (
@@ -39,18 +45,8 @@ function Bars({ step, stepCount }: Pick<StepPageProps, "step" | "stepCount">) {
   );
 }
 
-export function StepPage({
-  logo,
-  step,
-  stepCount,
-  stepLabel,
-  title,
-  subtitle,
-  children,
-  actions,
-  corner,
-  aside,
-}: StepPageProps) {
+export function StepPage(props: StepPageProps) {
+  const { logo, title, subtitle, children, actions, corner, aside } = props;
   const isWide = useMedia("(min-width: 900px)");
   return (
     <div className="box-border flex min-h-svh gap-3 bg-bg-surface p-3 font-sans text-text-primary">
@@ -60,9 +56,15 @@ export function StepPage({
           {corner}
         </div>
         <main className="mx-auto box-border flex w-full max-w-[480px] flex-1 flex-col pt-8 min-[900px]:pt-11">
-          <Bars step={step} stepCount={stepCount} />
-          <p className="m-0 mt-3 text-caption font-[400] text-text-tertiary">{stepLabel}</p>
-          <h1 className="m-0 mt-5 text-balance text-heading-1">{title}</h1>
+          {props.step === undefined ? null : (
+            <div className="mb-5">
+              <Bars step={props.step} stepCount={props.stepCount} />
+              <p className="m-0 mt-3 text-caption font-[400] text-text-tertiary">
+                {props.stepLabel}
+              </p>
+            </div>
+          )}
+          <h1 className="m-0 text-balance text-heading-1">{title}</h1>
           {subtitle ? (
             <p className="m-0 mt-1.5 text-pretty text-body text-text-tertiary">{subtitle}</p>
           ) : null}

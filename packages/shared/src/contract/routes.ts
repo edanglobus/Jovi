@@ -9,7 +9,8 @@ import { identityRoutes } from "./identity";
 import { invoiceRoutes } from "./invoices";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
-import { messagingPages, messagingRoutes } from "./messaging";
+import { messagingRoutes } from "./messaging";
+import { messagingPages } from "./messaging-pages";
 import { defineRoute } from "./route";
 import { supportRoutes } from "./support";
 

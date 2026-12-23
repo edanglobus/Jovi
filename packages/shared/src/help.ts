@@ -4,12 +4,14 @@
 import { feedbackLimits } from "./contract/support";
 import type { BusinessActions, PermissionKey } from "./permissions";
 
-export type HelpQuestion = "invite" | "split" | "settle" | "export" | "offline";
+export type HelpQuestion = "invite" | "split" | "settle" | "estimate" | "export" | "offline";
 
 const QUESTIONS: { key: HelpQuestion; needs?: PermissionKey; webOnly?: true }[] = [
   { key: "invite", needs: "team.manage" },
   { key: "split" },
   { key: "settle", needs: "settlement.manage" },
+  // The phone has no estimate screens yet (B485).
+  { key: "estimate", needs: "job.close", webOnly: true },
   { key: "export", needs: "export.run", webOnly: true },
   { key: "offline" },
 ];

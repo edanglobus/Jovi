@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // B450, spec 2026-12-22-2330-log-in-v4.
+import { Image } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { mount, readAloud } from "../../testing/phone";
 import { Badge, Logo, WelcomePage } from "../index";
@@ -16,7 +17,7 @@ describe("@jovi/ui WelcomePage", () => {
     const view = mount(
       <WelcomePage
         logo={<Logo label="Servlex" mark={{ uri: "data:," }} />}
-        picture={{ uri: "data:,phone" }}
+        picture={<Image source={{ uri: "data:,phone" }} accessibilityLabel="A picture" />}
         title="Your day, sorted"
         subtitle="Jobs, techs and money in one place."
         note="By continuing, you agree."

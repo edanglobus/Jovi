@@ -121,6 +121,8 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     page: list.page,
     shownDate: list.shownDate,
     state: list.state,
+    noJobsYet: list.noJobsYet,
+    canCreate: businessId !== null && (businesses[businessId] ?? []).includes("job.create"),
     older: list.older,
     // Rows show only once the zone is known; the fallback is never used to show a date.
     timeZone: timeZone ?? "UTC",

@@ -1,11 +1,12 @@
 // What to know before the job (B369): the rows of the job page's "Know before you go" card. What
 // is missing gives no row.
 import { type Cents, type DateFormat, formatMoney, type JobWork } from "@jovi/shared";
+import type { IconName } from "@jovi/ui";
 import { t } from "../../i18n";
-import { whenText } from "./when";
 
 export interface JobDetailRow {
   key: string;
+  icon: IconName;
   label: string;
   value: string;
 }
@@ -22,25 +23,21 @@ function customFieldText(value: JobWork["customFieldList"][number]["value"]): st
   return String(value);
 }
 
-export function jobDetailRows(work: JobWork, zone: DateFormat, now: Date): JobDetailRow[] {
-  const { scheduledAt, notes, quotedPriceCents } = work.job;
+export function jobDetailRows(work: JobWork, zone: DateFormat, _now: Date): JobDetailRow[] {
+  const { notes, quotedPriceCents } = work.job;
   const rows: JobDetailRow[] = [];
-  if (scheduledAt !== null) {
-    rows.push({
-      key: "time",
-      label: t("techJob.know.time"),
-      value: whenText(scheduledAt, zone, now),
-    });
+  if (notes) {
+    rows.push({ key: "note", icon: "message", label: t("techJob.know.note"), value: notes });
   }
-  if (notes) rows.push({ key: "note", label: t("techJob.know.note"), value: notes });
   for (const { key, label, value } of work.customFieldList) {
-    // The prefix keeps a field called "time" or "note" apart from our own rows.
-    rows.push({ key: `field.${key}`, label, value: customFieldText(value) });
+    // The prefix keeps a field called "note" or "price" apart from our own rows.
+    rows.push({ key: `field.${key}`, icon: "briefcase", label, value: customFieldText(value) });
   }
   // 0 was told to the customer too, so only null shows no row.
   if (quotedPriceCents !== null) {
     rows.push({
       key: "price",
+      icon: "wallet",
       label: t("techJob.know.price"),
       value: formatMoney(quotedPriceCents as Cents, zone.locale),
     });

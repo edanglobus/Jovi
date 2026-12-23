@@ -7,7 +7,8 @@
 // as the owner clicks blocks, picks techs and presses buttons. No network: getApi is a fake that
 // answers by route id; the signed in person is a fake. Examples use the design's frames: Thursday
 // 2025-12-11, America/New_York, now 2:40 PM there.
-// Assumed markup: blocks carry `data-job` (id) and open the drawer on click; the drawer is the
+// Since B504 (agent-os/specs/2026-12-23-1500-web-calendar-v4) a block's Assign tech or Move button opens it.
+// Assumed markup: blocks carry `data-job` (id); a week card has only Move; the drawer is the
 // shared Drawer (`role="dialog"`, its title in the `h2`); each tech row is a `<button data-tech="<id>"
 // aria-pressed>` (the current tech's row is `disabled`); the list's loading line is `role="status"`;
 // the Day grid's preview block carries `data-preview` (never `data-job`) inside the tech's
@@ -169,7 +170,7 @@ vi.mock("../../../api", () => ({
   }),
 }));
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses, useUserId: () => null }));
 
 /** What the fake API holds and answers. Tests change these before or between presses. */
 const world = {
@@ -273,13 +274,17 @@ async function open() {
 
 const clean = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
-const busy = () => host.querySelector<HTMLElement>('[role="alertdialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const busy = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 const buttonIn = (scope: Element | null, name: string) =>
   [...(scope?.querySelectorAll("button") ?? [])].find(
     (one) => clean(one) === name || one.getAttribute("aria-label") === name,
   );
-const pageButton = (name: string) => buttonIn(host, name);
+/** The Day / Week switch is radios (`Segmented`). */
+const showWeek = () =>
+  press(
+    [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find((one) => clean(one) === "Week"),
+  );
 const rows = () => [...(drawer()?.querySelectorAll<HTMLElement>("[data-tech]") ?? [])];
 const row = (techId: string) =>
   drawer()?.querySelector<HTMLElement>(`[data-tech="${techId}"]`) ?? undefined;
@@ -302,8 +307,13 @@ async function pressEscape(target: HTMLElement | null) {
   });
   await settle();
 }
+/** The block's own button for the drawer: "Assign tech", or "Move … to another tech" (B504). */
+const starter = (jobId: string) =>
+  [...(block(jobId)?.querySelectorAll<HTMLElement>("button") ?? [])].find((one) =>
+    /^(Assign tech|Move .+ to another tech)/.test(one.getAttribute("aria-label") ?? clean(one)),
+  );
 /** Opens the drawer of a block. */
-const openJob = (jobId: string) => press(block(jobId));
+const openJob = (jobId: string) => press(starter(jobId));
 /** The drawer's main button: "Pick a tech", "Assign to …" or "Move to …". */
 const mainButton = () =>
   [...(drawer()?.querySelectorAll("button") ?? [])].find((one) =>
@@ -338,7 +348,7 @@ afterEach(() => {
 });
 
 describe("calendar assign open the drawer", () => {
-  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they click it, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM · about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
+  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM · about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
     await open();
 
     await openJob(DRAIN);
@@ -346,8 +356,8 @@ describe("calendar assign open the drawer", () => {
     const panel = drawer();
     const words = clean(panel);
     expect(panel?.querySelector("h2")?.textContent).toBe("Drain cleaning");
-    expect(words.indexOf("Offered")).toBeGreaterThan(-1);
-    expect(words.indexOf("Offered")).toBeLessThan(words.indexOf("Drain cleaning"));
+    expect(words.indexOf("Needs a tech")).toBeGreaterThan(-1);
+    expect(words.indexOf("Needs a tech")).toBeLessThan(words.indexOf("Drain cleaning"));
     expect(words).toContain("Today, 5:00–6:00 PM · about 1 hour");
     expect(words).toContain("Bay Ridge · 82nd St");
     expect(callsOf("getFreeTechs")).toEqual([
@@ -358,11 +368,11 @@ describe("calendar assign open the drawer", () => {
     await openJob(FRESH);
 
     expect(drawer()?.querySelector("h2")?.textContent).toBe("Car lockout");
-    expect(clean(drawer())).toContain("New");
+    expect(clean(drawer())).toContain("Needs a tech");
     expect(callsOf("getFreeTechs").at(-1)?.params).toEqual({ jobId: FRESH });
   });
 
-  it('Given an `accepted` or `on_the_way` job block, when the owner clicks it, then the drawer opens titled "Move to another tech" and its tech list is asked the same way', async () => {
+  it('Given an `accepted` or `on_the_way` job block, when the owner presses its Move, then the drawer opens titled "Move to another tech" and its tech list is asked the same way', async () => {
     await open();
 
     await openJob(LOCK);
@@ -394,18 +404,15 @@ describe("calendar assign open the drawer", () => {
     );
   });
 
-  it("Given a `done` job block, when the owner clicks it, then no drawer opens and nothing is asked", async () => {
+  it("Given a `done` job block, when it shows, then it has no Assign and no Move", async () => {
     await open();
 
-    await openJob(DONE);
-
-    expect(drawer()).toBeNull();
-    expect(callsOf("getFreeTechs")).toEqual([]);
-    expect(changes()).toEqual([]);
+    expect(starter(LOCK)).toBeDefined();
+    expect(starter(DONE)).toBeUndefined();
   });
 
   // Spec: agent-os/specs/2026-12-18-1800-take-back-any-status (B234, Edan on issue 333)
-  it("Given an `arrived` job block, when the owner with `job.assign` clicks it, then the Move drawer opens", async () => {
+  it("Given an `arrived` job block, when the owner with `job.assign` presses its Move, then the Move drawer opens", async () => {
     await open();
 
     await openJob(ARRIVED);
@@ -416,15 +423,15 @@ describe("calendar assign open the drawer", () => {
     ]);
   });
 
-  it("Given a job block in the Week view, when the owner clicks it, then the same drawer opens for that job", async () => {
+  it("Given a job card in the Week view, when the owner presses its Move, then the same drawer opens for that job", async () => {
     await open();
-    await press(pageButton("Week"));
+    await showWeek();
 
-    await openJob(DRAIN);
+    await openJob(LOCK);
 
-    expect(drawer()?.querySelector("h2")?.textContent).toBe("Drain cleaning");
+    expect(drawer()?.querySelector("h2")?.textContent).toBe("Lock change");
     expect(callsOf("getFreeTechs")).toEqual([
-      { params: { jobId: DRAIN }, query: { businessId: A } },
+      { params: { jobId: LOCK }, query: { businessId: A } },
     ]);
   });
 
@@ -502,8 +509,8 @@ describe("calendar assign tech list", () => {
     const named = clean(row(MIKE));
     await press(buttonIn(drawer(), "Cancel"));
     world.jobs = thursday().filter((one) => one.id !== OUTLET);
-    await press(pageButton("Next day"));
-    await press(pageButton("Previous day"));
+    await press(buttonIn(host, "Next day"));
+    await press(buttonIn(host, "Previous day"));
 
     await openJob(DRAIN);
 
@@ -606,9 +613,9 @@ describe("calendar assign pick and preview", () => {
     expect(clean(shown)).toContain("Dani · 5:00 PM · preview");
     expect(shown?.getAttribute("data-start-minute")).toBe(String(17 * 60));
     expect(shown?.getAttribute("data-minutes")).toBe("60");
-    expect(shown?.style.border).toContain("dashed");
+    expect(shown?.className).toContain("border-dashed");
     expect(
-      host.querySelector(`[data-column="Unassigned"] [data-job="${DRAIN}"]:not([data-preview])`),
+      host.querySelector(`[data-column="Needs a tech"] [data-job="${DRAIN}"]:not([data-preview])`),
     ).not.toBeNull();
   });
 
@@ -625,12 +632,12 @@ describe("calendar assign pick and preview", () => {
 
   it("Given the Week view, when a tech is picked, then no preview shows (the Week has no tech columns)", async () => {
     await open();
-    await press(pageButton("Week"));
-    await openJob(DRAIN);
+    await showWeek();
+    await openJob(LOCK);
 
-    await press(row(DANI));
+    await press(row(MIKE));
 
-    expect(row(DANI)?.getAttribute("aria-pressed")).toBe("true");
+    expect(row(MIKE)?.getAttribute("aria-pressed")).toBe("true");
     expect(preview()).toBeNull();
   });
 });
@@ -679,7 +686,7 @@ describe("calendar assign assign and move", () => {
     expect(drawer()).toBeNull();
     expect(callsOf("getCalendar").length).toBeGreaterThan(calendarAsks);
     expect(host.querySelector(`[data-column="Dani"] [data-job="${DRAIN}"]`)).not.toBeNull();
-    expect(host.querySelector(`[data-column="Unassigned"] [data-job="${DRAIN}"]`)).toBeNull();
+    expect(host.querySelector(`[data-column="Needs a tech"] [data-job="${DRAIN}"]`)).toBeNull();
   });
 
   it("Given the button was pressed, when the answer has not come, then the button is off and a second press sends nothing", async () => {
@@ -903,16 +910,18 @@ describe("calendar assign error", () => {
 });
 
 describe("calendar assign permissions", () => {
-  it("Given an owner whose shown business does not grant `job.assign`, when they click any job block, then no drawer opens and no free techs, assign or move is asked", async () => {
+  it("Given an owner whose shown business does not grant `job.assign`, when the blocks show, then none has Assign or Move", async () => {
+    await open();
+    const granted = starter(DRAIN);
     auth.businesses = { [A]: ["job.view_all"], [B]: ["job.view_all", "job.assign"] };
     await open();
 
-    for (const id of [DRAIN, FRESH, LOCK, ROAD, ARRIVED, DONE]) await openJob(id);
-
-    expect(callsOf("getCalendar")[0]?.query?.businessId).toBe(A);
-    expect(drawer()).toBeNull();
-    expect(callsOf("getFreeTechs")).toEqual([]);
-    expect(changes()).toEqual([]);
+    expect(granted).toBeDefined();
+    expect(callsOf("getCalendar").at(-1)?.query?.businessId).toBe(A);
+    for (const id of [DRAIN, FRESH, LOCK, ROAD, ARRIVED, DONE]) {
+      expect(block(id)).toBeDefined();
+      expect(starter(id)).toBeUndefined();
+    }
   });
 
   it("Given the drawer is open on business A, when the shown business changes to B and back to A, then the drawer closes, none of A's tech names or address show on B, and it does not open again on A", async () => {
@@ -946,7 +955,7 @@ describe("calendar assign permissions", () => {
 
     auth.businesses = { [B]: ["job.view_all", "job.assign"] };
     await rerender();
-    const onB = clean(host);
+    const onB = clean(document.body);
     const drawerOnB = drawer();
     auth.businesses = { [B]: ["job.view_all", "job.assign"], [A]: ["job.view_all", "job.assign"] };
     await rerender();
@@ -1012,7 +1021,7 @@ describe("calendar assign permissions", () => {
 // Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (Drawer header, Customer row,
 // Permissions). Design: Assign tech / Drawer 188:9350, Move to another tech / Drawer 188:9768.
 /** The line above the drawer's title. */
-const eyebrow = () => clean(drawer()?.querySelector("header h2")?.previousElementSibling);
+const eyebrow = () => clean(drawer()?.querySelector("h2")?.previousElementSibling);
 const factNames = () => [...(drawer()?.querySelectorAll("dt") ?? [])].map((one) => clean(one));
 /** The Customer row's line, or null when there is no Customer row. */
 const customerRow = () => {
@@ -1023,12 +1032,13 @@ const customerRow = () => {
 };
 
 describe("calendar assign drawer header", () => {
-  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Offered · offered to 2"', async () => {
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it('Given an offered job, when the assign drawer opens, then its line says Needs a tech and "offered to 2"', async () => {
     await open();
 
     await openJob(DRAIN);
 
-    expect(eyebrow()).toBe("#11852 · Offered · offered to 2");
+    expect(eyebrow()).toBe("#11852 · Needs a tech · offered to 2");
   });
 
   // Spec: agent-os/specs/2026-12-22-2001-web-today-v4 (a removed tech has an empty name).
@@ -1047,12 +1057,12 @@ describe("calendar assign drawer header", () => {
     expect(clean(drawer())).toContain("Removed person gets a push.");
   });
 
-  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"', async () => {
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · Needs a tech"', async () => {
     await open();
 
     await openJob(FRESH);
 
-    expect(eyebrow()).toBe("#11853 · New");
+    expect(eyebrow()).toBe("#11853 · Needs a tech");
   });
 
   it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', async () => {
@@ -1073,8 +1083,8 @@ describe("calendar assign drawer header", () => {
     act(() => pending.settleWith(failed("service_unavailable", 503)));
     await settle();
 
-    expect(loading).toBe("Offered");
-    expect(eyebrow()).toBe("Offered");
+    expect(loading).toBe("Needs a tech");
+    expect(eyebrow()).toBe("Needs a tech");
     expect(clean(drawer())).not.toContain("#11852");
   });
 });
@@ -1174,13 +1184,13 @@ describe("calendar assign header permissions", () => {
     world.free = () => failed("not_found", 404);
     await openJob(DRAIN);
 
-    expect(shown).toBe("#11852 · Offered · offered to 2");
+    expect(shown).toBe("#11852 · Needs a tech · offered to 2");
     expect(callsOf("getFreeTechs")[0]).toEqual({
       params: { jobId: DRAIN },
       query: { businessId: A },
     });
     for (const words of [refused, clean(drawer())]) {
-      expect(words).toContain("Offered");
+      expect(words).toContain("Needs a tech");
       expect(words).not.toMatch(/#11852|Jordan Patel|\$95|offered to 2/);
     }
   });
@@ -1252,5 +1262,17 @@ describe("calendar assign an erased tech", () => {
     await press(row(MIKE));
 
     expect(clean(mainButton())).toBe("Move to Removed person");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+describe("calendar assign a job with no address (B531)", () => {
+  it("Given a job with no address, when the web assign drawer opens, then there is no Where row", async () => {
+    world.jobs = thursday().map((one) => (one.id === DRAIN ? { ...one, address: "" } : one));
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(factNames()).toEqual(["When", "Customer"]);
   });
 });

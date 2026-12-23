@@ -1,7 +1,7 @@
 // The page's banners for assigns (B443), sends (B374), closes (B321) and corrections (B469) that failed after their panel closed.
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
-import type { LateFailure } from "../hooks/use-choose-tech";
+import type { LateFailure } from "../hooks/use-late-failures";
 
 /** Sticky, so they show on a scrolled page too, above the table's own sticky labels. */
 export function LateAssigns({ late }: { late: LateFailure[] }) {
@@ -18,7 +18,7 @@ export function LateAssigns({ late }: { late: LateFailure[] }) {
     >
       {late.map((one) => (
         <Banner
-          key={one.jobId}
+          key={`${one.jobId} ${one.title}`}
           type="error"
           title={one.title}
           body={one.reason}

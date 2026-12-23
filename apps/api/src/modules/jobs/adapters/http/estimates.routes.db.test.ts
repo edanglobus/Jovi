@@ -59,7 +59,7 @@ async function expectStatus(response: Response, status: number) {
   return response;
 }
 
-/** An owner and one tech (Ann) who joined by invite. */
+/** An owner and one tech (Ann) who joined by invite. Sending needs the postal address (B333). */
 async function shop(ownerApp?: App) {
   const signedUp = await person(ownerApp);
   const businessId = randomUUID();
@@ -72,6 +72,11 @@ async function shop(ownerApp?: App) {
     }),
     201,
   );
+  await db.admin`
+    update identity.businesses
+       set address_street = '100 Congress Ave', address_city = 'Austin', address_region = 'TX',
+           address_postal_code = '78701', address_country = 'US'
+     where id = ${businessId}`;
   const owner = { ...signedUp, bearer: (await db.tokenFor(signedUp.userId)).bearer };
 
   const tech = await person();
@@ -536,7 +541,7 @@ describe("estimates: send (frozen)", () => {
     expect(Date.parse(after.validUntil ?? "") - sentAt).toBe(10 * 24 * 60 * 60 * 1000);
   });
 
-  it("Given a send, when it commits, then one EstimateSent outbox row with the business and payload {estimateId} is written in the same transaction, and nothing is emailed by B332", async () => {
+  it("Given a send, when it commits, then one EstimateSent outbox row with the business and payload {estimateId} is written in the same transaction, and it is emailed once (B333)", async () => {
     const email = createFakeEmailSender();
     const app = db.app({ db: db.openDb(2), email });
     const s = await shop(app);
@@ -566,7 +571,7 @@ describe("estimates: send (frozen)", () => {
     expect([...(await events())]).toEqual([
       { business_id: s.businessId, payload: { estimateId: estimate.id } },
     ]);
-    expect(email.sent).toHaveLength(emailedBefore);
+    expect(email.sent).toHaveLength(emailedBefore + 1);
   });
 
   it("Given a draft with no lines, when it is sent, then it answers 422 no_lines and it stays a draft", async () => {

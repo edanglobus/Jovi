@@ -1,8 +1,10 @@
 import type { TextEntry } from "@jovi/shared";
-import { PRODUCT_NAME } from "@jovi/shared";
+import { PRODUCT_NAME, statusTexts } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
+// The build moves each word to the code that names it (scripts/words-where-used.ts), so this file
+// holds nothing but words.
 export const en = {
   "app.name": PRODUCT_NAME,
 
@@ -11,6 +13,7 @@ export const en = {
 
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
   // Beside every log in and create account page (B449).
+  "auth.mascot.title": "You do the job.\nI do the math.",
   "auth.preview.title": "See what needs you, then get on with the day.",
   "logIn.title": "Welcome back",
   "logIn.subtitle": "Log in to see where the day stands.",
@@ -132,11 +135,50 @@ export const en = {
   "receipt.paidWithExample": "Card",
   "receipt.questions": "Questions about this job? Call {name} at {phone}.",
 
-  // Business setup step 3 (B290, design 154:9513): invite the first technician. Field, link and
-  // error words are the Team invite's (team.invite.*, team.ready.*).
-  "setUpInvite.title": "Invite your first technician",
-  "setUpInvite.subtitle": "Step 4 of 4 · You get a link to send them by text or chat.",
-  "setUpInvite.skip": "Skip, I work alone",
+  // Business setup step 4 (B472): techs or alone, and the tech share. The share's own words are
+  // Settings' (settings.share.*).
+  "setUpTechs.title": "Do you work with techs?",
+  "setUpTechs.subtitle":
+    "Set what a tech usually gets. You can give one tech, or one job, a different share.",
+  "setUpTechs.have": "I have techs",
+  "setUpTechs.haveLine": "They get a share of each job",
+  "setUpTechs.alone": "I work alone",
+  "setUpTechs.aloneLine": "Everything stays with you",
+  "setUpTechs.preview": "The split is worked out every time a job closes.",
+  "setUpTechs.example": "Example",
+  "setUpTechs.exampleJob": "A {amount} job with {parts} in parts",
+  "setUpTechs.parts": "Parts, back to whoever paid",
+  "setUpTechs.tech": "Your tech, {percent}% of {amount}",
+  "setUpTechs.keep": "You keep",
+
+  // Business setup step 5 (B290, B472): invite the first tech. Field, link and error words are the
+  // Team invite's (team.invite.*, team.ready.*).
+  "setUpInvite.title": "Invite your first tech",
+  "setUpInvite.subtitle": "They get a link, make a login and see the jobs you send them.",
+  "setUpInvite.skip": "Skip for now",
+  "setUpInvite.preview": "This is the message {name} gets.",
+  "setUpInvite.someone": "your tech",
+  "setUpInvite.messageTime": "9:41 AM",
+
+  // After setup (B472): what was set up. The picture's steps are Get started's (dashboard.getStarted.*).
+  "setUpReady.title": "You're ready.",
+  "setUpReady.titleName": "You're ready, {name}.",
+  "setUpReady.subtitle": "Here is what you set up. Edit it any time in Settings.",
+  "setUpReady.trade": "Trade",
+  "setUpReady.name": "Customers see",
+  "setUpReady.jobTypes": "Job types",
+  "setUpReady.withPrices": "{count}, {priced} with prices",
+  "setUpReady.share": "Tech share",
+  "setUpReady.shareValue": "{percent}% after parts",
+  "setUpReady.settleUp": "Settle-up day",
+  "setUpReady.suggested": "{day}, our suggestion",
+  "setUpReady.invited": "Invited",
+  "setUpReady.edit": "Edit",
+  "setUpReady.today": "Go to Today",
+  "setUpReady.firstJob": "Create your first job",
+  "setUpReady.preview": "Next, your first job.",
+  "setUpReady.noJobs": "{day} · no jobs yet",
+  "setUpReady.done": "{done} of {total} done",
 
   // Checks of a job type, in setup and in Settings (B475)
   "jobType.nameMissing": "Enter the job type name.",
@@ -239,14 +281,8 @@ export const en = {
   "ui.drill.pm": "PM",
   "ui.drill.tech": "Technician",
   "ui.drill.jobType": "Job type",
-  // Job statuses in glossary words (StatusPill, every page).
-  "status.new": "New",
-  "status.offered": "Offered",
-  "status.accepted": "Accepted",
-  "status.on_the_way": "On the way",
-  "status.arrived": "Arrived",
-  "status.done": "Done",
-  "status.canceled": "Canceled",
+  // A job's status word, the same in both apps (B481).
+  ...statusTexts,
 
   // Dashboard (B100): today's board for the owner (design web 01).
   "dashboard.title": "Today",
@@ -273,7 +309,6 @@ export const en = {
   "dashboard.needsYou.call": "Call {name}",
   "dashboard.needsYou.dayAndTime": "{day}, {time}",
   "dashboard.needsYou.waiting": "Waiting {time}",
-  "dashboard.needsYou.noTech": "no tech yet",
   "dashboard.needsYou.offeredTo": {
     one: "offered to {count} tech",
     other: "offered to {count} techs",
@@ -312,9 +347,6 @@ export const en = {
   "dashboard.schedule.openCalendar": "Open calendar",
   "dashboard.schedule.none": "No jobs today",
   "dashboard.schedule.error": "The schedule couldn't load",
-  "dashboard.schedule.needsTech": "Needs a tech",
-  "dashboard.schedule.scheduled": "Scheduled",
-  "dashboard.schedule.inProgress": "In progress",
   "dashboard.error": "Today couldn't load",
   "dashboard.newOwner": "No jobs yet",
   "dashboard.newOwnerBody":
@@ -350,37 +382,52 @@ export const en = {
   "dashboard.noAccessBody": "Ask the business owner for access to see today's jobs.",
 
   "calendar.title": "Calendar",
-  "calendar.unassigned": "Unassigned",
   "calendar.previousDay": "Previous day",
   "calendar.nextDay": "Next day",
   "calendar.previousWeek": "Previous week",
   "calendar.nextWeek": "Next week",
   "calendar.view.day": "Day",
   "calendar.view.week": "Week",
-  "calendar.techFilter": "Tech",
-  "calendar.allTechs": "All techs",
-  "calendar.weekRange": "{from} – {to}",
-  "calendar.blockLine": "{who} · {time}",
-  "calendar.dayBlockLine": "{place} · {what}",
+  "calendar.switch": "Day or week",
+  "calendar.weekRange": "{from} to {to}",
   "calendar.timeShort": "{hour}:{minute}",
-  "calendar.emptyWeek": "No jobs this week",
-  "calendar.emptyWeekBody": "Jobs you create or schedule for {range} show up here.",
-  "calendar.thisWeek": "Go to this week",
+  "calendar.thisWeek": "This week",
   "calendar.today": "Today",
   "calendar.hourAm": "{hour} AM",
   "calendar.hourPm": "{hour} PM",
   "calendar.timeAm": "{hour}:{minute} AM",
   "calendar.timePm": "{hour}:{minute} PM",
-  "calendar.look.scheduled": "Scheduled",
-  "calendar.look.on_the_way": "On the way",
-  "calendar.look.in_progress": "In progress",
-  "calendar.look.closed": "Closed",
-  "calendar.look.offered": "Offered",
-  "calendar.urgent": "Urgent",
   "calendar.error": "Couldn't load the calendar",
   "calendar.errorBody": "Check your connection and try again. Your jobs are safe.",
-  "calendar.empty": "No jobs scheduled for {weekday}",
-  "calendar.emptyBody": "Change the day or create a job. New jobs appear in the unassigned queue.",
+  "calendar.empty.today": "No jobs today",
+  "calendar.empty.day": "No jobs that day",
+  "calendar.empty.thisWeek": "No jobs this week",
+  "calendar.empty.week": "No jobs that week",
+  "calendar.emptyBody": "New jobs show up here with their time and tech.",
+  "calendar.newJob": "New job",
+  // The line under the title: "5 jobs today. 1 needs a tech, 1 is late."
+  "calendar.count.none": "No jobs",
+  "calendar.count.jobs": { one: "{count} job", other: "{count} jobs" },
+  "calendar.count.today": "{jobs} today.",
+  "calendar.count.thisWeek": "{jobs} this week.",
+  "calendar.count.other": "{jobs}.",
+  "calendar.count.needTech": { one: "{count} needs a tech", other: "{count} need a tech" },
+  "calendar.count.late": { one: "{count} is late", other: "{count} are late" },
+  // A tech's head on today's Day, after the number of jobs.
+  "calendar.tech.freeNow": "free now",
+  "calendar.tech.freeUntil": "free until {time}",
+  "calendar.tech.busyNow": "busy now",
+  "calendar.tech.busyUntil": "busy until {time}",
+  "calendar.tech.off": "not taking jobs",
+  "calendar.job.in": "In {time}",
+  "calendar.job.accepted": "Accepted, {time}",
+  "calendar.job.lateWas": "{time} late, was {start}",
+  "calendar.job.late": "late",
+  "calendar.job.offeredTo": {
+    one: "Offered to {count} tech",
+    other: "Offered to {count} techs",
+  },
+  "calendar.job.move": "Move {name} to another tech",
   "calendar.stale": "Couldn't refresh",
   "calendar.staleBody": "You're seeing the calendar from before. We'll keep trying.",
   "calendar.noAccess": "No access to the calendar",
@@ -511,7 +558,6 @@ export const en = {
   "jobs.span.hours": "{hours} h",
   "jobs.span.hoursMinutes": "{hours} h {minutes} min",
   "jobs.span.days": { one: "{count} day", other: "{count} days" },
-  "jobs.needsTech": "Needs a tech",
   "jobs.noTechYet": "No tech yet",
   "jobs.amount.quote": "Quote",
   "jobs.amount.paid": "Paid",
@@ -563,7 +609,8 @@ export const en = {
   "jobs.detail.source.repeat": "Repeat",
   "jobs.detail.source.referral": "Referral",
   "jobs.detail.source.other": "Other",
-  "jobs.detail.back": "Back to Unassigned",
+  "jobs.detail.offered": "Offered",
+  "jobs.detail.back": "Needs a tech again",
   "jobs.detail.by": "{what} · {name}",
   "jobs.detail.loading": "Loading details…",
   "jobs.detail.error": "The details didn't load",
@@ -811,6 +858,9 @@ export const en = {
   "jobs.loading": "Loading jobs list…",
   "jobs.error": "Jobs couldn't load",
   "jobs.errorBody": "Your filters are still selected. Try loading this list again.",
+  "jobs.newJob": "New job",
+  "jobs.noneYet": "Quiet. Too quiet.",
+  "jobs.noneYetBody": "When a customer calls, add the job here and send it to a tech.",
   "jobs.empty": "No jobs match these filters",
   "jobs.emptyBody": "Try another search or clear your filters to see more jobs.",
   "jobs.clearFilters": "Clear filters",
@@ -819,7 +869,7 @@ export const en = {
   "jobs.noAccess": "No access to jobs",
   "jobs.noAccessBody": "Ask the business owner for access to see every job.",
 
-  // Estimates (B334, design v0-release/web-estimate). "Mark as sent" until B333 sends the email.
+  // Estimates (B334, design v0-release/web-estimate). Sending emails the customer a link (B333).
   "estimates.card": "Estimate",
   "estimates.create": "Create estimate",
   "estimates.edit": "Edit estimate",
@@ -861,7 +911,7 @@ export const en = {
   "estimates.saveForTotal": "Save to see the new total",
   "estimates.sendTo": "Send to",
   "estimates.customer": "Customer",
-  "estimates.noEmail": "This customer has no email. Add one to mark the estimate as sent.",
+  "estimates.noEmail": "This customer has no email. Add one to send the estimate.",
   "estimates.options": "Options",
   "estimates.validFor": "Valid for",
   "estimates.days": "days",
@@ -881,14 +931,17 @@ export const en = {
   "estimates.markApproved": "Mark approved",
   "estimates.markDeclined": "Mark declined",
   "estimates.save": "Save draft",
-  "estimates.markSent": "Mark as sent",
+  "estimates.send": "Send by email",
   "estimates.revise": "Make a new version",
   "estimates.cancel": "Cancel",
   "estimates.confirm": "Confirm",
   "estimates.checkFailed": "That didn't go through. Try again.",
-  "estimates.sendCheck": "Mark {number} as sent for {total}?",
+  "estimates.sendNoAddress":
+    "Add your business address in Settings first. Every customer email shows it.",
+  "estimates.sendLimited": "Too many tries. Try again later.",
+  "estimates.sendCheck": "Send {number} for {total}?",
   "estimates.sendCheckBody":
-    "No email goes out: give the customer the price yourself. After this the estimate can't be changed, only replaced by a new version.",
+    "The customer gets an email with a link to approve or decline. After this the estimate can't be changed, only replaced by a new version.",
   "estimates.approvedCheck": "Mark {number} approved for {total}?",
   "estimates.approvedCheckBody": "This becomes the job's price and can't be undone.",
   "estimates.declinedCheck": "Mark {number} declined at {total}?",
@@ -1057,6 +1110,8 @@ export const en = {
   "notifications.category.job_added": "Job added by a tech",
   "notifications.category.invoice_email_failed": "Invoice email failed",
   "notifications.category.evening_summary": "Evening summary",
+  "notifications.category.estimate_approved": "Estimate approved",
+  "notifications.category.estimate_declined": "Estimate declined",
   "notifications.category.new_device_login": "New sign-in on another device",
   "notifications.category.export_ready": "Excel file ready",
   // B511: a kind newer than this app.
@@ -1178,6 +1233,7 @@ export const en = {
   "insights.canceledJobs": { one: "{count} job canceled", other: "{count} jobs canceled" },
   "insights.quoted": "Counted from the price you quoted.",
   "insights.hadNoPrice": { one: "{count} job had no price.", other: "{count} jobs had no price." },
+  "insights.seeJobs": { one: "See the job", other: "See the {count} jobs" },
   "insights.keptByArea": "What you kept, by area",
   "insights.areaMost": "{area} earns you the most, {amount}",
   "insights.areaMostTech": "{name} earns you the most in {area}",
@@ -1489,6 +1545,9 @@ export const en = {
   "newJob.busy.body": "The job was created, but it overlaps another job.",
   "newJob.busy.anyway": "Assign anyway",
   "newJob.busy.later": "Decide later",
+  // On the page, when the business changed before the answer (B519).
+  "newJob.late.offline": "No connection, so the job may not be created.",
+  "newJob.late.invalid": "Some fields need a fix.",
   "newJob.openJob.title": "{name} already has an open job",
   "newJob.openJob.someone": "This customer",
   "newJob.openJob.body": "Create a second job only if this is a different visit.",
@@ -1551,6 +1610,7 @@ export const en = {
   "team.invite.sendBy": "Send it by",
   "team.invite.phone": "Mobile phone",
   "team.invite.shareOf": "{percent}% of each job, after parts",
+  "team.invite.shareShort": "{percent}%, after parts",
   "team.invite.shareOwn": "Pick another share",
   "team.invite.them": "them",
   "team.invite.messageTitle": "Message, ready to send",
@@ -1653,8 +1713,8 @@ export const en = {
     other: "{name} still holds {count} open jobs",
   },
   "team.member.jobsBack": {
-    one: "{count} open job goes back to Unassigned",
-    other: "{count} open jobs go back to Unassigned",
+    one: "{count} open job will need a tech again",
+    other: "{count} open jobs will need a tech again",
   },
   "team.member.jobsStay": {
     one: "{count} started job stays with {name}",
@@ -1717,6 +1777,9 @@ export const en = {
   "settings.help.q.settle": "How do I settle up with a tech?",
   "settings.help.a.settle":
     "Pay or collect the money first, outside the app. Then go to Money, press Settle up next to the tech and confirm. Their balance starts again at $0.",
+  "settings.help.q.estimate": "How do I send an estimate?",
+  "settings.help.a.estimate":
+    "Open the job and press Create estimate. Add the items, save the draft and press Send by email. The customer gets a link to approve or decline, and we tell you their answer.",
   "settings.help.q.export": "How do I export my jobs to Excel?",
   "settings.help.a.export":
     "Go to Insights, pick a month and press Export to Excel. A big file takes longer: we tell you in Notifications when it's ready.",

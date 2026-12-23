@@ -29,6 +29,10 @@
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
   touch it
+- The `jobs` schema is not in the Data API (`db_schema` in
+  `infra/terraform/modules/supabase-project/main.tf`), so its row policies are a second wall and the
+  functions hide columns. `jobs_read` gives `job.view_all` the whole row, address and customer id too:
+  change it before you put `jobs` in the Data API (B514)
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
   `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks
@@ -62,7 +66,8 @@
   `messaging.due_push_tickets` and `messaging.settle_push_tickets`, from the push sender and the
   receipts queue item; B410 `documents.invoice_to_email`, from the invoice email queue item; B435
   `messaging.tell_job_added`, from the added job queue item; B451 `documents.settle_invoice_email`, from
-  the two invoice email queue items)
+  the two invoice email queue items; B333 `messaging.estimate_email`, from the `EstimateSent` listener, and
+  `messaging.estimate_page`, from the estimate page after the link token checked out)
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn
 - A no-caller function that reads or deletes a person's data refuses (42501) when

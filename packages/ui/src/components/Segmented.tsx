@@ -1,7 +1,7 @@
 // Phone Segmented (design/v4/ux-review/phone-new-job.png): a 36 high gray track in a 44 high row, so
 // each option is a full target.
 import { useState } from "react";
-import { Pressable, Text, View, type ViewProps } from "react-native";
+import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import { haptic } from "../haptic";
 import type { NativeProps } from "../native-props";
 import { LINE_SHADOW } from "../shadows";
@@ -11,15 +11,22 @@ export type SegmentedOption<T extends string> = { value: T; label: string };
 export type SegmentedProps<T extends string> = Omit<NativeProps<ViewProps>, "children"> & {
   /** Names the group for screen readers, e.g. "When". */
   label: string;
+  /** In a form: the label shows over it, as an Input's. */
+  field?: boolean;
   options: readonly SegmentedOption<T>[];
-  value?: T;
+  /** `null`: none is picked. */
+  value?: T | null;
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
 };
 
+/** Above this text size three words no longer fit side by side in equal parts. */
+const EQUAL_PARTS_UP_TO = 1.1;
+
 export function Segmented<T extends string>({
   label,
+  field = false,
   options,
   value,
   defaultValue,
@@ -28,20 +35,22 @@ export function Segmented<T extends string>({
   ...props
 }: SegmentedProps<T>) {
   const [own, setOwn] = useState(defaultValue);
-  const picked = value ?? own;
+  const picked = value === undefined ? own : value;
+  // In a form each part takes the room of its word, and the last ones go to a new line.
+  const wraps = useWindowDimensions().fontScale > EQUAL_PARTS_UP_TO && field;
   const pick = (next: T) => {
     if (next === picked) return;
     haptic("tick");
     setOwn(next);
     onValueChange?.(next);
   };
-  return (
+  const group = (
     <View
       {...props}
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled}
-      className={`min-h-11 flex-row px-0.5 ${disabled ? "opacity-50" : "opacity-100"}`}
+      className={`min-h-11 flex-row px-0.5 ${wraps ? "flex-wrap" : ""} ${disabled ? "opacity-50" : "opacity-100"}`}
     >
       <View aria-hidden className="absolute inset-x-0 inset-y-1 rounded-control bg-bg-selected" />
       {options.map((option) => (
@@ -50,16 +59,33 @@ export function Segmented<T extends string>({
           label={option.label}
           picked={option.value === picked}
           disabled={disabled}
+          wraps={wraps}
           onPress={() => pick(option.value)}
         />
       ))}
     </View>
   );
+  if (!field) return group;
+  return (
+    <View className="gap-0.5">
+      {/* The group says its label itself. */}
+      <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+        {label}
+      </Text>
+      {group}
+    </View>
+  );
 }
 
-type SegmentProps = { label: string; picked: boolean; disabled: boolean; onPress: () => void };
+type SegmentProps = {
+  label: string;
+  picked: boolean;
+  disabled: boolean;
+  wraps: boolean;
+  onPress: () => void;
+};
 
-function Segment({ label, picked, disabled, onPress }: SegmentProps) {
+function Segment({ label, picked, disabled, wraps, onPress }: SegmentProps) {
   return (
     <Pressable
       role="radio"
@@ -67,7 +93,7 @@ function Segment({ label, picked, disabled, onPress }: SegmentProps) {
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-11 min-w-0 flex-1 px-0.5 py-1.5"
+      className={`min-h-11 px-0.5 py-1.5 ${wraps ? "grow basis-auto" : "min-w-0 flex-1"}`}
     >
       <View
         style={picked ? LINE_SHADOW : undefined}

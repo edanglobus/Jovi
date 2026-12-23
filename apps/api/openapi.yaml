@@ -6713,9 +6713,10 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: A field is missing or wrong, a custom field breaks its job type (path
-            customFields.<key>), or the job type is not in the business (path jobTypeId), or
-            scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
+            validation_failed: A field is missing or wrong, a text has a control character (notes
+            may have tabs and line breaks) or half a surrogate pair, a custom field breaks its job
+            type (path customFields.<key>), or the job type is not in the business (path jobTypeId),
+            or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
             scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id
             again answers the saved job, never this
           content:
@@ -6997,8 +6998,9 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: As createJob: a field is missing or wrong, a custom field breaks its
-            job type (path customFields.<key>), the job type is not in the business (path
+            validation_failed: As createJob: a field is missing or wrong, a text has a control
+            character (notes may have tabs and line breaks) or half a surrogate pair, a custom field
+            breaks its job type (path customFields.<key>), the job type is not in the business (path
             jobTypeId), or scheduledAt is too far in the past (path scheduledAt). Sending the same
             id again answers the saved job, never this
           content:
@@ -9252,10 +9254,12 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: No field to change, a field is wrong, jobTypeId and customFields not
-            sent together, a custom field breaks its job type (path customFields.<key>), the job
-            type is not in the business (path jobTypeId), or a changed scheduledAt is more than 5
-            minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt)
+            validation_failed: No field to change, a field is wrong, a text has a control character
+            (notes may have tabs and line breaks) or half a surrogate pair, jobTypeId and
+            customFields not sent together, a custom field breaks its job type (path
+            customFields.<key>), the job type is not in the business (path jobTypeId), or a changed
+            scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
+            scheduledAt)
           content:
             application/json:
               schema:
@@ -11389,6 +11393,9 @@ paths:
                           additionalProperties: false
                         address:
                           type: string
+                          description:
+                            Empty text without customer.view, unless it is the caller's own open job, as in the
+                            Jobs table
                         start:
                           type: string
                           format: date-time
@@ -14497,7 +14504,7 @@ paths:
     post:
       operationId: sendEstimate
       summary: "Freeze a draft and send it: sets sentAt and validUntil, the version it fixes becomes
-        replaced, and EstimateSent goes out (the email is B333)"
+        replaced, and the customer gets an email with a link to approve or decline"
       tags:
         - jobs
       security:
@@ -14766,16 +14773,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "422":
-          description: |-
+          description: >-
             no_lines: The estimate has no lines
 
+
             no_customer_email: The job's customer has no email to send the estimate to
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          description:
+            "rate_limited: Too many estimate emails in an hour: for this job (all versions), to
+            this address or by this caller. Nothing was sent. Retry-After says when to try again; a
+            repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -17616,10 +17631,24 @@ paths:
                           minimum: -9007199254740991
                           maximum: 9007199254740991
                           description: "Positive: the business owes the tech. Never stored"
+                        jobs:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Different jobs behind the entries not settled yet
+                        settledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: The tech's last settle-up; null when none yet
                       required:
                         - techId
                         - techName
                         - balanceCents
+                        - jobs
+                        - settledAt
                       additionalProperties: false
                 required:
                   - balances
@@ -19242,6 +19271,8 @@ paths:
                             - job_added
                             - invoice_email_failed
                             - evening_summary
+                            - estimate_approved
+                            - estimate_declined
                             - new_device_login
                             - export_ready
                           description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
@@ -19440,6 +19471,8 @@ paths:
                           - job_added
                           - invoice_email_failed
                           - evening_summary
+                          - estimate_approved
+                          - estimate_declined
                           - new_device_login
                           - export_ready
                         description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
@@ -19560,11 +19593,14 @@ paths:
                             - job_added
                             - invoice_email_failed
                             - evening_summary
+                            - estimate_approved
+                            - estimate_declined
                         audience:
                           type: string
                           enum:
                             - tech
                             - owner
+                            - everyone
                         enabled:
                           type: boolean
                         locked:
@@ -19651,6 +19687,8 @@ paths:
               - job_added
               - invoice_email_failed
               - evening_summary
+              - estimate_approved
+              - estimate_declined
       requestBody:
         required: true
         content:
@@ -19695,11 +19733,14 @@ paths:
                           - job_added
                           - invoice_email_failed
                           - evening_summary
+                          - estimate_approved
+                          - estimate_declined
                       audience:
                         type: string
                         enum:
                           - tech
                           - owner
+                          - everyone
                       enabled:
                         type: boolean
                       locked:
@@ -27673,6 +27714,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -27697,6 +27745,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -28019,6 +28068,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -28043,6 +28099,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -28334,6 +28391,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -28358,6 +28422,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -28687,6 +28752,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -28711,6 +28783,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -29051,6 +29124,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -29075,6 +29155,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -29425,6 +29506,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -29449,6 +29537,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -29794,6 +29883,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -29818,6 +29914,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -30150,6 +30247,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -30174,6 +30278,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice
@@ -30500,6 +30605,13 @@ paths:
                               - zelle
                               - venmo
                           - type: "null"
+                      wentOutPaid:
+                        type: boolean
+                        description:
+                          "True when this version went out marked paid, that was undone (undoInvoicePaid) and it
+                          is unpaid now: its PDF still says paid, so resendInvoice answers 409
+                          sent_as_paid. Offer a new version (reviseInvoice), not a resend. False
+                          once it is marked paid again or replaced"
                     required:
                       - id
                       - businessId
@@ -30524,6 +30636,7 @@ paths:
                       - emailFailedAt
                       - paidAt
                       - paymentMethod
+                      - wentOutPaid
                     additionalProperties: false
                 required:
                   - invoice

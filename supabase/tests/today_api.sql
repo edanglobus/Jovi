@@ -266,11 +266,12 @@ select ok((select pg_temp.row_of(t, 'balance', 'a2') -> 'tech_name' = 'null'
   'Given an erased tech with a balance and an open question, then both rows show with no name, and no phone');
 -- Signed in as Olive: ledger.balances checks the caller.
 select is((select jsonb_agg(jsonb_build_object('tech_id', b.tech_id, 'tech_name', b.tech_name,
-                                               'balance_cents', b.balance_cents) order by b.tech_id)
+                                               'balance_cents', b.balance_cents, 'jobs', b.jobs,
+                                               'settled_at', b.settled_at) order by b.tech_id)
              from ledger.open_balances(pg_temp.u('00a')) b),
   (select jsonb_agg(x order by x ->> 'tech_id') from jsonb_array_elements(ledger.balances(pg_temp.u('00a'))) x
     where x ->> 'balance_cents' <> '0'),
-  'Given open and settled entries, then the balances are those of `ledger.balances`');
+  'Given open and settled entries, then the balances, jobs and last settle-ups are those of `ledger.balances`');
 
 -- Past the cap.
 set local session_replication_role = replica;

@@ -5,6 +5,7 @@
 // 900 px; its first button is the open button (`DataTable`); the drawers are `role="dialog"`. The job's
 // panel beside the page (B374) may be a `role="region"` named by its title instead.
 import type { CorrectionPreview, FreeTech, JobDetail, JobsTableRow } from "@jovi/shared";
+import { DRAWER_ROOM } from "@jovi/ui/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cloneElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -28,6 +29,14 @@ export const ok = (value: unknown) => ({ ok: true, value });
 export const failed = (code: string) => ({ ok: false, error: { code } });
 export const page = (...args: Parameters<typeof tablePage>) => ok(tablePage(...args));
 export const never = () => new Promise(() => undefined);
+/** An answer the test gives by hand. */
+export function later() {
+  let answer: (result: unknown) => void = () => undefined;
+  const promise = new Promise((resolve) => {
+    answer = resolve;
+  });
+  return { promise, answer };
+}
 
 export const api = {
   /** The body of every `searchJobsTable`, in order. */
@@ -331,6 +340,29 @@ export const lines = (one: Element | null | undefined): string[] =>
     )
     .filter((text) => text !== "");
 
+/** The first Badge in this part: its status word (a panel's head adds the number after it), its dot's
+ * tone, and if the dot is a ring (B481). */
+export function badgeIn(scope: Element | null | undefined) {
+  const dot = scope?.querySelector('[aria-hidden="true"][class*="-status-"]');
+  const look = dot?.getAttribute("class") ?? "";
+  return {
+    words: words(dot?.parentElement).split(" · ")[0],
+    tone: /-status-(success|warning|danger|info|neutral)\b/.exec(look)?.[1],
+    hollow: !look.includes("bg-status-"),
+  };
+}
+/** What `badgeIn` finds for each status: the table "One word per status". */
+export const STATUS_BADGES = {
+  new: { words: "Needs a tech", tone: "warning", hollow: false },
+  offered: { words: "Needs a tech", tone: "warning", hollow: false },
+  accepted: { words: "Accepted", tone: "neutral", hollow: false },
+  on_the_way: { words: "On the way", tone: "info", hollow: true },
+  arrived: { words: "Arrived", tone: "info", hollow: false },
+  done: { words: "Done", tone: "success", hollow: false },
+  canceled: { words: "Canceled", tone: "danger", hollow: false },
+} as const;
+export const STATUSES = Object.keys(STATUS_BADGES) as (keyof typeof STATUS_BADGES)[];
+
 export const named = (scope: ParentNode, name: string) =>
   [...scope.querySelectorAll("button")].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
@@ -339,6 +371,39 @@ export const button = (name: string) => named(document, name);
 /** A drawer or the job's panel, dimmed or beside the page. */
 export const PANEL = '[role="dialog"], [role="region"][aria-labelledby]';
 export const dialog = () => document.querySelector<HTMLElement>(PANEL);
+/** Is this the one shared panel (`@jovi/ui/web` Drawer, 560 px wide)? */
+export const isShared = (panel: Element | null) => panel?.classList.contains("w-[560px]") ?? false;
+/** What dims the page behind a panel. */
+export const dimmed = () => document.querySelector<HTMLElement>('[class*="bg-text-primary/40"]');
+/** The element of the page that keeps the panel's room free. */
+export const roomIn = (page: Element) =>
+  [page, ...page.querySelectorAll("*")].find((one) =>
+    DRAWER_ROOM.split(" ").every((name) => one.classList.contains(name)),
+  );
+export const room = () => roomIn(host);
+/** Presses the dimmed page, as a mouse does. */
+export async function pressDimmed() {
+  act(() => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      dimmed()?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    }
+  });
+  await settle();
+}
+/** The check over a panel ("Dani is busy then"), found by its title's words. */
+export const checkOf = (title: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find((one) =>
+    words(one.querySelector("h2")).includes(title),
+  );
+export async function escapeIn(target: HTMLElement | undefined) {
+  if (!target) throw new Error("Nothing to press Escape in");
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+  });
+  await settle();
+}
 export const inDialog = (name: string) => {
   const panel = dialog();
   return panel ? named(panel, name) : undefined;
@@ -363,6 +428,7 @@ export const freeTechs = ({ params }: Input) =>
       jobsThatDay: 0,
       clashes: [],
     })),
+    job: { number: 1001, customerName: null, quotedPriceCents: null, offeredTo: 0 },
   });
 /** One tech of `getFreeTechs`: free all day, no job yet. */
 export const tech = (id: string, name: string, parts: Partial<FreeTech> = {}): FreeTech => ({

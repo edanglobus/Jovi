@@ -30,7 +30,23 @@ Before writing code that touches an Expo, EAS or React Native API:
 - A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
-  businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+- Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
+  pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
+  keeps old data under an error, so names would come back when the next read gets no answer
+- From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
+- Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
+  `{id, title, line, icon, href}` or null, like `historyLookBack`
+
+## Team and invites (B480, `features/team`)
+
+- `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
+  both apps share are in `@jovi/shared` (`invite-rules.ts`)
+- The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in
+  `way()`; a failed resend that may have killed it goes through `end()`
+- A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
+  answer through errors, so names and phones would come back
+- After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Commands
 
@@ -78,6 +94,8 @@ npx expo-doctor              # diagnose dependency and config issues
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
 - Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
+- The phone imports `@supabase/auth-js`, never `@supabase/supabase-js` (250 KB more, B530). Its
+  version is the one the web's supabase-js uses: update both together
 - Photos go through `features/photos` (shrink by kind: job photo 1600 px, receipt 2400 px; metadata removed, kept by
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
@@ -108,11 +126,17 @@ npx expo-doctor              # diagnose dependency and config issues
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
+- New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
+  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
+  shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
+- `features/brand`: `AppLogo`, `Mascot` (`pose`, `size`) and `MascotPeek` (wraps the one card that needs a look). Only
+  this folder names his pictures; one per screen, never beside amounts, errors or a delete. The phone's start screen
+  (`app.json`, `mascot-start.ts`) shows him in the size of the loading page after it. New pose: `scripts/brand-mascot.mjs`
 - Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,
   `feedback-steps.ts`). No `EXPO_PUBLIC_SUPPORT_EMAIL` in the build, no Email us. A new question is one line in
   `helpQuestions` and its words in each app

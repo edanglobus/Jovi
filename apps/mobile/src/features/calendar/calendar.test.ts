@@ -1,7 +1,8 @@
 // Spec: agent-os/specs/2026-12-14-2030-calendar
 // The app has no component test runner, so these test the feature logic the calendar screen calls.
-import type { Calendar, CalendarJob } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { type Calendar, type CalendarJob, statusWord } from "@jovi/shared";
+import { describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
 import {
   CALENDAR_REFRESH_MS,
   calendarKey,
@@ -15,10 +16,13 @@ import {
   placeBlock,
   refreshEvery,
   shiftDay,
-  statusLook,
   todayViews,
   weekDays,
 } from "./calendar";
+import { legend, looks } from "./components/looks";
+
+// Only its colors are used here; the real door needs a phone.
+vi.mock("@jovi/ui", async () => ({ colors: (await import("@jovi/shared")).colors }));
 
 const NY = "America/New_York";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -66,7 +70,7 @@ describe("todayViews", () => {
 });
 
 describe("dayColumns", () => {
-  it("given the Day view, when jobs load, then columns are Unassigned then each tech", () => {
+  it("given the Day view, when jobs load, then columns are Needs a tech then each tech", () => {
     const columns = dayColumns(
       calendar({
         jobs: [
@@ -79,7 +83,7 @@ describe("dayColumns", () => {
 
     expect(columns.map((c) => c.techId)).toEqual([null, ANN, MIKE]);
     expect(columns.map((c) => short(c.jobs))).toEqual([["c2"], ["c3"], ["c1"]]);
-    expect(columns.slice(1).map((c) => c.name)).toEqual(["Ann", "Mike"]);
+    expect(columns.map((c) => c.name)).toEqual(["Needs a tech", "Ann", "Mike"]);
   });
 
   it('given no jobs in the view, when the calendar shows, then "No jobs in this view" shows with the tech columns still drawn', () => {
@@ -124,14 +128,26 @@ describe("lanes", () => {
   });
 });
 
-describe("statusLook", () => {
-  it("given the Day view, when jobs load, then blocks are colored Offered, Scheduled, On the way, In progress or Closed by status", () => {
-    expect(statusLook("new")).toBe("offered");
-    expect(statusLook("offered")).toBe("offered");
-    expect(statusLook("accepted")).toBe("scheduled");
-    expect(statusLook("on_the_way")).toBe("on_the_way");
-    expect(statusLook("arrived")).toBe("in_progress");
-    expect(statusLook("done")).toBe("closed");
+// Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). A block and the legend take their
+// look by the job's status word (`looks` and `legend` of components/looks.ts).
+describe("the calendar's looks", () => {
+  it("Given the calendar, when it shows, then the column with no tech says Needs a tech and the legend has the shared words", () => {
+    const [noTech] = dayColumns(calendar());
+
+    const words = legend.map((word) => t(`status.${word}`));
+
+    expect(noTech?.name).toBe("Needs a tech");
+    expect(words).toEqual(["Needs a tech", "Accepted", "On the way", "Arrived", "Done"]);
+  });
+
+  it("given the Day view, when jobs load, then each status has the look of its own word", () => {
+    const statuses = ["new", "offered", "accepted", "on_the_way", "arrived", "done"] as const;
+
+    const found = statuses.map((status) => looks[statusWord(status)]);
+
+    expect(found.every((look) => look !== undefined)).toBe(true);
+    expect(found[0]).toBe(found[1]);
+    expect(new Set(found).size).toBe(5);
   });
 });
 

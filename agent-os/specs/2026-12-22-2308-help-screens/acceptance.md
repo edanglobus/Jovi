@@ -9,10 +9,10 @@ Each line becomes one test with the same words. "Help" is the phone and the web 
 
 ## Common questions
 
-- [x] Given an owner, then the phone lists invite, split, settle and offline, and the web also lists export
+- [x] Given an owner, then the phone lists invite, split, settle and offline, and the web also lists estimate (B333) and export
 - [x] Given a closed question, when it is pressed, then its answer shows under it and it reads as expanded; pressed again, it closes
 - [x] Given `INVITE_DAYS`, then the invite answer says that number of days
-- [x] Given every question and answer, then none names a trade or an estimate, and none says "Jovi"
+- [x] Given every question and answer, then none names a trade, the phone's none an estimate, and none says "Jovi"
 
 ## Email us
 
@@ -60,5 +60,5 @@ The API's own checks (not a member, removed member, business A vs B) are B327's 
 ## Out of scope
 
 - The pages at `/terms` and `/privacy`: B325, which also turns the links on
-- How do I send an estimate?: B333 (the first that sends one). Techs on the web: B423
+- How do I send an estimate? on the phone: B485 (its estimate screens). Techs on the web: B423
 - A reply address on feedback (#624: ids only), screenshots, a support inbox, live chat

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../platform/config";
+import { createLogger } from "../../platform/logger";
 import { createEmailSender, createFakeEmailSender, EmailSendFailed } from "./index";
 import { createResendEmailSender } from "./resend";
 
@@ -353,5 +354,26 @@ describe("attachments", () => {
     }
     expect(fake.sent).toEqual([]);
     expect(calls).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1647-email-stopped-alert
+describe("the emails stopped alert", () => {
+  it("Given an EmailSendFailed, when the API logs it as error, then the line has the fields the alert's filter reads", async () => {
+    const { fetch } = fakeFetch(() => new Response("{}", { status: 401 }));
+    const error = await failure(fetch);
+    const lines: string[] = [];
+
+    createLogger("info", {}, (line) => lines.push(line)).error("receipt email failed", {
+      error,
+      reason: error?.reason,
+    });
+
+    // infra/terraform/bootstrap/alerts.tf matches these names.
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({
+      severity: "ERROR",
+      reason: "not_allowed",
+      error: { name: "EmailSendFailed" },
+    });
   });
 });

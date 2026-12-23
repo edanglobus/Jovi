@@ -48,3 +48,20 @@ variable "budget_currency" {
   type        = string
   default     = "USD"
 }
+
+# No default, so an apply can't silently skip the alert.
+variable "alert_email" {
+  description = "Who Google emails when our emails stop. One address, read by a person. Only in terraform.tfvars, which is git-ignored."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s,]+@[^@\\s,]+\\.[^@\\s,]+$", var.alert_email))
+    error_message = "alert_email must be one email address, like name@example.com."
+  }
+}
+
+variable "email_alert_on" {
+  description = "Send the \"Emails stopped\" alert. Set false to turn it off and keep its setup."
+  type        = bool
+  default     = true
+}

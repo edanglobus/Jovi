@@ -4,7 +4,6 @@
 // markup: a part is a `<section>` with a heading, the buttons sit in the panel's `<footer>`).
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago. Design: design/v4/side-panel/.
 import type { JobDetail, JobsTableRow } from "@jovi/shared";
-import { DRAWER_ROOM } from "@jovi/ui/web";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -13,16 +12,17 @@ import {
   assignTo,
   auth,
   B,
+  badgeIn,
   button,
   CARLOS,
   canceledJob,
   DANI,
   detailsOf,
   dialog,
+  dimmed,
   doneJob,
   failed,
   footerButtons,
-  host,
   inDialog,
   job,
   kevin,
@@ -40,7 +40,10 @@ import {
   press,
   pressEscape,
   renderAgain,
+  room,
   rowOf,
+  STATUS_BADGES,
+  STATUSES,
   section,
   sections,
   sentTo,
@@ -68,12 +71,6 @@ const title = () => words(dialog()?.querySelector("h2"));
 const panelText = () => words(dialog());
 const links = () => [...(dialog()?.querySelectorAll("a") ?? [])];
 const link = (name: string) => links().find((one) => words(one) === name);
-const dimmed = () => document.querySelector('[class*="bg-text-primary/40"]');
-/** The element of the page that keeps the panel's room free. */
-const room = () =>
-  [host, ...host.querySelectorAll("*")].find((one) =>
-    (DRAWER_ROOM ?? "no room class").split(" ").every((name) => one.classList.contains(name)),
-  );
 
 /** Opens the page with this one job and presses its row. */
 async function openJob(row: JobsTableRow, parts: Partial<JobDetail> = {}) {
@@ -140,6 +137,29 @@ describe("the job beside the list", () => {
     }
     expect(head).not.toContain("Urgent");
     expect(panelText()).toContain("Urgent");
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a job in each status, when the job panel shows it, then it has its shared word and dot", async () => {
+    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
+    for (const status of STATUSES) {
+      await openJob(job({ status }));
+      seen[status] = badgeIn(dialog());
+    }
+
+    expect(seen).toEqual(STATUS_BADGES);
+  });
+
+  it("Given an offered job, when its panel is open, then the head says Needs a tech and the banner says how many techs were asked", async () => {
+    await openJob(kevin({ status: "offered" }), {
+      openOffers: [
+        { techId: DANI, techName: "Dani", sentAt: "2026-12-22T20:00:00.000Z" },
+        { techId: CARLOS, techName: "Carlos", sentAt: "2026-12-22T20:06:00.000Z" },
+      ],
+    });
+
+    expect(badgeIn(dialog()).words).toBe("Needs a tech");
+    expect(panelText()).toContain("Offered to 2 techs");
   });
 
   it("Given a job with no customer name, then the title is the job type", async () => {
@@ -273,7 +293,7 @@ describe("the job beside the list", () => {
     expect(broken.footer).toEqual([]);
     expect(panelText()).not.toContain("The details didn't load");
     expect(words(section("Details"))).toContain("410 Lake Ave");
-    expect(footerButtons()).toEqual(["Cancel job", "Edit job"]);
+    expect(footerButtons()).toEqual(["Cancel job", "Edit job", "Close the job"]);
   });
 });
 
@@ -295,7 +315,7 @@ describe("the footer by status", () => {
     const text = panelText();
 
     expect(footerButtons()).toEqual(["Cancel job", "Edit job", "Resend"]);
-    expect(text).toContain("Offered");
+    expect(badgeIn(dialog()).words).toBe("Needs a tech");
     expect(text).toContain("No tech has accepted yet");
     expect(text).toContain("Offered to 2 techs 4 min ago.");
     expect(assignTo("Dani")?.disabled).toBe(false);
@@ -305,15 +325,14 @@ describe("the footer by status", () => {
     expect(techRow("Mike")).not.toMatch(/offer/i);
   });
 
-  it("Given `accepted` or `on_the_way`, then there is Edit job and Cancel job and no main button; `arrived` with `job.close` has Close the job", async () => {
+  it("Given `accepted` or `on_the_way`, or `arrived` with `job.close` and `job.view_all`, then there is Cancel job, Edit job and Close the job", async () => {
     const seen = [];
     for (const status of ["accepted", "on_the_way", "arrived"] as const) {
       await openJob(job({ status }));
       seen.push(footerButtons());
     }
 
-    const open = ["Cancel job", "Edit job"];
-    expect(seen).toEqual([open, open, [...open, "Close the job"]]);
+    expect(seen).toEqual(Array(3).fill(["Cancel job", "Edit job", "Close the job"]));
     expect(section("Who can take it")).toBeUndefined();
   });
 
@@ -530,10 +549,10 @@ describe("the job's panel: permissions", () => {
     }
 
     expect(seen).toEqual([
-      { footer: ["Cancel job", "Edit job"], share: true },
-      { footer: ["Cancel job"], share: true },
-      { footer: ["Edit job"], share: true },
-      { footer: ["Cancel job", "Edit job"], share: false },
+      { footer: ["Cancel job", "Edit job", "Close the job"], share: true },
+      { footer: ["Cancel job", "Close the job"], share: true },
+      { footer: ["Edit job", "Close the job"], share: true },
+      { footer: ["Cancel job", "Edit job", "Close the job"], share: false },
     ]);
   });
 

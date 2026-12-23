@@ -2,24 +2,34 @@
 // The API checks everything again; this only keeps a half-filled job from being sent.
 import {
   addressWithNote,
+  type Cents,
   type Customer,
   centsOfText,
+  cleanLines,
   type createJob,
   customerEmailSchema,
   type FieldProblem,
+  fillFromCustomer as fillNameAndAddress,
+  formatMoney,
+  hasMoreProblem,
+  hasMoreValue,
+  isLastAddress,
   type JobType,
   jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
+  oneLine,
   type RandomBytes,
   toE164,
   uuidv7,
+  whenChoices,
 } from "@jovi/shared";
 import { z } from "zod";
+import { t } from "../../i18n";
 import { type LengthChip, lengthChipsFor } from "../job-time";
 
-/** Who gets it: Send to all, Pick techs, Assign directly (a kept tech) or I'll take it. */
-export const whoChoices = ["all", "pick", "assign", "self"] as const;
+/** Who gets it: All free techs, Pick a few techs, One tech, Me, Decide later. The names are saved in drafts. */
+export const whoChoices = ["all", "pick", "assign", "self", "none"] as const;
 export type Who = (typeof whoChoices)[number];
 
 /** What the owner typed, as typed. Saved on the device until the job is created. */
@@ -43,18 +53,20 @@ export const draftSchema = z
     price: z.string(),
     leadSource: z.enum(leadSources).nullable(),
     notes: z.string(),
-    /** "now", or a time picked in the business time zone. Defaults keep drafts saved before B81. */
-    when: z.enum(["now", "scheduled"]).default("now"),
+    /** `scheduled` is Pick a day. Defaults keep drafts saved before B81. */
+    when: z.enum(whenChoices).default("now"),
     /** The picked time in UTC; null until one is picked, and cleared by "Now". */
     scheduledAt: z.iso.datetime().nullable().default(null),
-    /** "Assign directly" to this tech after Create job (B137); null keeps drafts saved before. */
+    /** One tech: who gets it after Create job (B137); null keeps drafts saved before. */
     assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
     /** The suggestion the street came from (B207); sent only while the street is unchanged. */
     picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
+    /** The number the job was last sent for (B379): it may be made, even with no answer. */
+    sentFor: z.string().nullable().default(null),
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
-  // An older draft comes back as Assign directly when it has a tech, else Send to all.
+  // An older draft comes back as One tech when it has a tech, else All free techs.
   .transform((draft) => {
     const who: Who = draft.who ?? (draft.assignTo ? "assign" : "all");
     return { ...draft, who };
@@ -94,6 +106,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   scheduledAt: null,
   assignTo: null,
   picked: null,
+  sentFor: null,
   who: "all",
 });
 
@@ -103,7 +116,7 @@ export function startDraft(found: NewJobDraft | null, randomBytes: RandomBytes):
 }
 
 const blank = (value: string | boolean | undefined) =>
-  value === undefined || (typeof value === "string" && value.trim() === "");
+  value === undefined || (typeof value === "string" && oneLine(value) === "");
 
 /** True when nothing was typed: no draft to keep. */
 export function isBlankDraft(draft: NewJobDraft): boolean {
@@ -157,7 +170,7 @@ export function formProblems(
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
   )
     problems.durationMinutes = "lengthInvalid";
-  if (draft.when === "scheduled") {
+  if (draft.when !== "now") {
     if (draft.scheduledAt === null) problems.scheduledAt = "required";
     // Picked earlier, or an old draft: a job can't be booked in the past.
     else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
@@ -199,10 +212,82 @@ export const fillFromPick = (
 
 /** Fills name and address from a known customer, only where nothing was typed. */
 export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJobDraft {
-  return {
-    ...withStreet(draft, blank(draft.street) ? (customer.lastAddress ?? "") : draft.street),
-    customerName: blank(draft.customerName) ? (customer.name ?? "") : draft.customerName,
-  };
+  const { name, address } = fillNameAndAddress(
+    { name: draft.customerName, address: draft.street },
+    customer,
+  );
+  return { ...withStreet(draft, address), customerName: name };
+}
+
+/** Takes out the customer's name, and their address with the apt note that belongs to it. */
+const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobDraft => ({
+  ...(isLastAddress(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
+  customerName: draft.customerName === customer.name ? "" : draft.customerName,
+});
+
+/** Remembers whom the job is being sent for; see `withPhone`. */
+export const markSent = (draft: NewJobDraft): NewJobDraft => ({
+  ...draft,
+  sentFor: lookupPhone(draft.phone),
+});
+
+/**
+ * Another customer's full number: what the last known one filled in goes, and a job already sent gets a
+ * new id, or the API would answer with the first customer's job. Half a number changes nothing yet.
+ */
+export function withPhone(
+  draft: NewJobDraft,
+  phone: string,
+  options: { known: Customer | null; randomBytes: RandomBytes },
+): NewJobDraft {
+  const { known, randomBytes } = options;
+  const next = { ...draft, phone };
+  const number = lookupPhone(phone);
+  if (number === null) return next;
+  const own = known && known.phone !== number ? withoutCustomer(next, known) : next;
+  return own.sentFor === null || own.sentFor === number
+    ? own
+    : { ...own, id: uuidv7({ randomBytes }), sentFor: null };
+}
+
+/** Is something typed in the part under "Add price, notes or source"? */
+const hasMore = (draft: NewJobDraft, jobType: JobType | undefined): boolean =>
+  hasMoreValue({ ...draft, email: draft.customerEmail }, jobType);
+
+/** Open when it was pressed open; before any press, only with something typed in it. */
+export const isMoreOpen = (
+  pressed: boolean | null,
+  draft: NewJobDraft,
+  jobType: JobType | undefined,
+): boolean => pressed ?? hasMore(draft, jobType);
+
+/** The next `pressed`, from the draft before an edit: emptying its last field must not close the part. */
+export const moreAfterEdit = (
+  pressed: boolean | null,
+  before: NewJobDraft,
+  jobType: JobType | undefined,
+): boolean | null => (isMoreOpen(pressed, before, jobType) ? true : pressed);
+
+/** The next `pressed` after a refused send: a problem in the part opens it. */
+export const moreAfterProblems = (
+  pressed: boolean | null,
+  errors: FieldErrors,
+  jobType: JobType | undefined,
+): boolean | null => (hasMoreProblem(errors, jobType) ? true : pressed);
+
+/** The link of the closed part; after Hide it says there is something in it. */
+export const moreLabel = (draft: NewJobDraft, jobType: JobType | undefined): string =>
+  t(hasMore(draft, jobType) ? "newJob.more.show" : "newJob.more.add");
+
+/** "Usually $120 to $220" for the line under Price; "" when the job type has no range. */
+export function usualPrice(jobType: JobType | undefined): string {
+  if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
+  const money = (cents: number) =>
+    formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+  return t("newJob.price.usual", {
+    min: money(jobType.priceMinCents),
+    max: money(jobType.priceMaxCents),
+  });
 }
 
 /** Only this job type's fields, blanks left out, numbers as numbers. */
@@ -211,8 +296,8 @@ function customFieldValues(draft: NewJobDraft, jobType: JobType) {
   for (const field of jobType.fields) {
     const value = draft.customFields[field.key];
     if (value === undefined || blank(value)) continue;
-    values[field.key] =
-      field.type === "number" && typeof value === "string" ? Number(value.trim()) : value;
+    if (typeof value !== "string") values[field.key] = value;
+    else values[field.key] = field.type === "number" ? Number(value.trim()) : oneLine(value);
   }
   return values;
 }
@@ -224,31 +309,33 @@ export function toCreateBody(
   draft: NewJobDraft,
   options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
 ): z.input<typeof createJob.body> {
-  const street = draft.street.trim();
+  // A paste may have a tab or line break the person can't see; the API refuses it (B524).
+  const street = oneLine(draft.street);
   const cents = centsOfText(draft.price);
   const body: z.input<typeof createJob.body> = {
     id: draft.id,
     businessId: options.businessId,
     // Sent as E.164, so "(555) 123-4567" and "5551234567" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
-    customerName: optional(draft.customerName),
+    customerName: optional(oneLine(draft.customerName)),
     customerEmail: blank(draft.customerEmail)
       ? undefined
       : customerEmailSchema.parse(draft.customerEmail),
-    address: addressWithNote(street, draft.aptNote),
+    address: addressWithNote(street, oneLine(draft.aptNote)),
     jobTypeId: options.jobType.id,
     urgent: draft.urgent,
     // "Now" sends no time, even if one was picked before.
-    scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
+    scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: cents ?? undefined,
     leadSource: draft.leadSource ?? undefined,
-    notes: optional(draft.notes),
+    notes: optional(cleanLines(draft.notes)),
     customFields: customFieldValues(draft, options.jobType),
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     // Only while the street is the picked one; the API looks the place up (B207).
-    placeId: draft.picked?.street.trim() === street ? draft.picked.placeId : undefined,
+    placeId:
+      draft.picked && oneLine(draft.picked.street) === street ? draft.picked.placeId : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(

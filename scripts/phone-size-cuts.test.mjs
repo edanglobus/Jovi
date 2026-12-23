@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-23-0851-phone-app-size (B515): what is left out of the phone app.
+// Specs: agent-os/specs/2026-12-23-0851-phone-app-size (B515) and 2026-12-23-1431-phone-auth-client
+// (B530): what is left out of the phone app.
 import assert from "node:assert/strict";
 import {
   mkdirSync,
@@ -19,6 +20,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const mobile = join(root, "apps/mobile");
 const fromMobile = createRequire(join(mobile, "package.json"));
 const zod = dirname(realpathSync(fromMobile.resolve("zod/package.json")));
+const ENGLISH = join(zod, "v4/locales/en.js");
 
 // Uniwind reads `cssEntryFile` from the folder Metro runs in.
 process.chdir(mobile);
@@ -45,6 +47,14 @@ function phoneResolve(originModulePath, name, platform) {
   );
 }
 
+/** Every TypeScript file that can reach the phone: its own code, `@jovi/ui` and `@jovi/shared`. */
+const phoneCode = () =>
+  ["apps/mobile/src", "packages/ui/src", "packages/shared/src"].flatMap((source) =>
+    readdirSync(join(root, source), { recursive: true })
+      .filter((path) => /\.tsx?$/.test(path))
+      .map((path) => join(source, path)),
+  );
+
 /** A package with its own list of languages, outside the repo. */
 function otherPackage(name) {
   const home = join(folder, "node_modules", name);
@@ -55,17 +65,37 @@ function otherPackage(name) {
   return join(home, "lib/main.js");
 }
 
+/** Every import of zod's language list in zod's own files, by the name zod itself uses today. */
+function languageListImports() {
+  return (
+    readdirSync(zod, { recursive: true })
+      .filter((path) => path.endsWith(".js") && !path.split(/[\\/]/).includes("locales"))
+      .flatMap((path) => {
+        const asker = join(zod, path);
+        const code = readFileSync(asker, "utf8");
+        return [...code.matchAll(/^(?:import|export)\b([^"';]*)\bfrom\s*["']([^"']+)["']/gm)]
+          .filter(([, names, name]) => /\blocales\b/.test(`${names} ${name}`))
+          .map(([, , name]) => ({ asker, name }));
+      })
+      // English alone (also zod 3's) is not the list.
+      .filter(({ name }) => !name.endsWith("/en.js"))
+  );
+}
+
 describe("zod's languages on the phone", () => {
-  it("Given the phone's Metro config, when zod asks for its language list on iOS or Android, then it gets zod's English file only", () => {
-    const askers = ["v4/classic/external.js", "v4/core/index.js", "v4/mini/external.js"];
+  it("Given zod's own files, when each import of its language list is read and asked from the phone's Metro config on iOS and Android, then at least one is found and every one gets zod's English file only", () => {
+    const imports = languageListImports();
 
-    for (const platform of PLATFORMS) {
-      for (const asker of askers) {
-        const answer = phoneResolve(join(zod, asker), "../locales/index.js", platform);
+    const answers = PLATFORMS.flatMap((platform) =>
+      imports.map(({ asker, name }) => ({
+        asked: `${name} from ${asker} on ${platform}`,
+        answer: phoneResolve(asker, name, platform),
+      })),
+    );
 
-        assert.equal(answer.type, "sourceFile");
-        assert.equal(answer.filePath, join(zod, "v4/locales/en.js"), `${asker} on ${platform}`);
-      }
+    assert.ok(imports.length > 0, "zod's language list was not found: read how zod loads it now");
+    for (const { asked, answer } of answers) {
+      assert.deepEqual(answer, { type: "sourceFile", filePath: ENGLISH }, asked);
     }
   });
 
@@ -92,13 +122,8 @@ describe("zod's languages on the phone", () => {
       /\.\s*locales\b|\[\s*["']locales["']\s*\]|["']zod\/[^"']*locales|\{[^{}]*\blocales\b[^{}]*\}\s*(=\s*z\b|from\s*["']zod)/.test(
         code,
       );
-    const files = ["apps/mobile/src", "packages/ui/src", "packages/shared/src"].flatMap((source) =>
-      readdirSync(join(root, source), { recursive: true })
-        .filter((path) => /\.tsx?$/.test(path))
-        .map((path) => join(source, path)),
-    );
 
-    const found = files.filter((path) => usesLocales(readFileSync(join(root, path), "utf8")));
+    const found = phoneCode().filter((path) => usesLocales(readFileSync(join(root, path), "utf8")));
 
     assert.deepEqual(found, []);
     // The scan itself works: it sees each way to reach them.
@@ -113,38 +138,64 @@ describe("zod's languages on the phone", () => {
   });
 });
 
-/** Width and height of a lossless WebP. Fails for any other kind of file. */
-function losslessWebpSize(bytes) {
-  assert.equal(bytes.toString("latin1", 0, 4), "RIFF", "not a WebP");
-  assert.equal(bytes.toString("latin1", 8, 12), "WEBP", "not a WebP");
-  for (let at = 12; at + 8 <= bytes.length; ) {
-    const kind = bytes.toString("latin1", at, at + 4);
-    const length = bytes.readUInt32LE(at + 4);
-    assert.notEqual(kind, "VP8 ", "the WebP is lossy");
-    if (kind === "VP8L") {
-      // One signature byte, then 14 bits each of width - 1 and height - 1.
-      const bits = bytes.readUInt32LE(at + 9);
-      return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+describe("only Supabase's auth client on the phone", () => {
+  /** The Supabase packages a file loads: `from`, a bare `import`, `import()` or `require()`. */
+  const supabasePackages = (code) => [
+    ...new Set(
+      [
+        ...code.matchAll(/\b(?:from|import|require)\s*\(?\s*["'](@supabase\/[^"'/]+)[^"']*["']/g),
+      ].map(([, name]) => name),
+    ),
+  ];
+
+  it("Given the code of the phone app, `@jovi/ui` and `@jovi/shared` without its tests, when it is scanned, then nothing imports `@supabase/supabase-js`, and only `supabase-auth-client.ts` imports `@supabase/auth-js`", () => {
+    const files = phoneCode().filter((path) => !/\.test\.tsx?$/.test(path));
+
+    const found = files.flatMap((path) =>
+      supabasePackages(readFileSync(join(root, path), "utf8")).map((name) => `${path}: ${name}`),
+    );
+
+    assert.deepEqual(found, [
+      "apps/mobile/src/features/auth/supabase-auth-client.ts: @supabase/auth-js",
+    ]);
+    // The scan itself works: it sees each way to load a package.
+    for (const code of [
+      'import { createClient } from "@supabase/supabase-js";',
+      'import "@supabase/supabase-js/tracing";',
+      'const client = await import("@supabase/supabase-js");',
+      'const { createClient } = require("@supabase/supabase-js");',
+    ]) {
+      assert.deepEqual(supabasePackages(code), ["@supabase/supabase-js"], code);
     }
-    at += 8 + length + (length % 2);
-  }
-  return assert.fail("the WebP has no lossless picture");
-}
+  });
 
-describe("the welcome page's picture", () => {
-  it("Given the welcome page's picture, when it is read, then it is a lossless WebP of 876 x 1849 and no PNG copy is left in `apps/mobile/assets`", () => {
-    const door = join(mobile, "src/features/auth/components/pictures.ts");
-    const [, path] = readFileSync(door, "utf8").match(/appToday = require\("([^"]+)"\)/);
+  it("Given the phone's and the web's installed packages, when they are read, then the phone's `@supabase/auth-js` is the exact version the web's supabase-js uses", () => {
+    const installed = (folder, name) =>
+      realpathSync(join(folder, "node_modules", name, "package.json"));
+    const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-    const size = losslessWebpSize(readFileSync(join(dirname(door), path)));
+    const onPhone = read(installed(mobile, "@supabase/auth-js")).version;
+    const webClient = installed(join(root, "apps/web"), "@supabase/supabase-js");
+    const onWeb = read(createRequire(webClient).resolve("@supabase/auth-js/package.json")).version;
 
-    assert.deepEqual(size, [876, 1849]);
-    const assets = join(mobile, "assets");
-    const copies = readdirSync(assets, { recursive: true }).filter((name) => {
-      if (!name.endsWith(".png")) return false;
-      const png = readFileSync(join(assets, name));
-      return png.readUInt32BE(16) === 876 && png.readUInt32BE(20) === 1849;
-    });
-    assert.deepEqual(copies, []);
+    assert.equal(onPhone, onWeb);
+  });
+});
+
+// B541: the mascot took the place of the picture of the app.
+describe("the mascot's pictures", () => {
+  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 120 KB", () => {
+    const door = join(mobile, "src/features/brand/Mascot.tsx");
+    const paths = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)].map(
+      (m) => m[1],
+    );
+
+    assert.ok(paths.length > 0);
+    let bytes = 0;
+    for (const path of paths) {
+      assert.match(path, /\.webp$/);
+      bytes += readFileSync(join(dirname(door), path)).length;
+    }
+    assert.ok(bytes < 120_000, `${bytes} bytes`);
   });
 });

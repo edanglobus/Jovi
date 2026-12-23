@@ -25,6 +25,21 @@ describe("@jovi/ui/web EmptyState", () => {
     expect(out).toContain("items-center");
   });
 
+  // B545
+  it("Given a picture, then it takes the icon's place, over bigger words", () => {
+    const out = renderToStaticMarkup(
+      <EmptyState
+        icon="briefcase"
+        picture={<img src="/a.webp" alt="" />}
+        title="Quiet."
+        body="Hi"
+      />,
+    );
+    expect(out).toContain('src="/a.webp"');
+    expect(out).not.toContain("<svg");
+    expect(out).toMatch(/<h2 class="[^"]*text-heading-1/);
+  });
+
   it("Given no icon and no body, then only the title and the actions show", () => {
     const out = renderToStaticMarkup(
       <EmptyState title="No jobs match">

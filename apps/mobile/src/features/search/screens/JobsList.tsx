@@ -1,11 +1,11 @@
-// Jobs tab (design search-and-filters-shared Jobs / Filtered and states-search-and-filters): the
-// search box, the Filters chip and one chip per pick, "N jobs · $X total", and the job rows.
+// Jobs tab (design/v4/calendar-customers/phone-jobs.png, B505): the search box, the chips, then the
+// groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
 // Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
 import type { BusinessActions } from "@jovi/shared";
 import {
-  LegacyButton as Button,
   colors,
-  radius,
+  FilterChips,
+  FormNote,
   StateCard,
   type StateCardTone,
   space,
@@ -13,28 +13,37 @@ import {
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { useTabBarRoom } from "../../shell";
+import { sheetHandoff, useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
-import { whoTakesItRoute } from "../../who-takes-it";
 import { FilterSheet } from "../components/FilterSheet";
+import { JobGroup } from "../components/JobGroup";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
 import { useJobsList } from "../hooks/use-jobs-list";
 import { useSavedSets } from "../hooks/use-saved-sets";
 import {
-  clearAll,
-  filtersChip,
+  allowedFilters,
+  applyPicks,
+  emptyCard,
+  isQuickChip,
+  type JobRowGroup,
+  jobGroups,
+  jobsChips,
+  noFilters,
+  ownRows,
+  pressChip,
+  type RowButton,
+  type TabFilters,
+  tableTotals,
+} from "../jobs-tab";
+import {
   type JobsListState,
-  jobRow,
-  jobRowRoute,
   jobsBusiness,
   jobsLine,
-  noPicks,
-  pickChips,
   pickSet,
   pressSaveCurrent,
   pressShow,
@@ -58,24 +67,17 @@ const looks: Record<
   offline: { tone: "warning", body: "search.offlineBody" },
 };
 
-/** The Saved sets sheet opens from the bookmark on the tab's title row, so the tab holds `setsOpen`. */
-export function JobsList({
-  setsOpen,
-  onSetsClose,
-}: {
-  setsOpen: boolean;
-  onSetsClose: () => void;
-}) {
+export function JobsList() {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
   if (!signedIn || !businessId) return null;
+  // Another person or business starts new: no search text or picks of the last one.
   return (
     <Jobs
+      key={`${signedIn.userId}/${businessId}`}
       businessId={businessId}
       userId={signedIn.userId}
       businesses={signedIn.businesses}
-      setsOpen={setsOpen}
-      onSetsClose={onSetsClose}
     />
   );
 }
@@ -84,53 +86,54 @@ function Jobs({
   businessId,
   userId,
   businesses,
-  setsOpen,
-  onSetsClose,
 }: {
   businessId: string;
   userId: string;
   businesses: BusinessActions;
-  setsOpen: boolean;
-  onSetsClose: () => void;
 }) {
   const actions = businesses[businessId] ?? [];
   const router = useRouter();
   const room = useTabBarRoom();
   const [typed, setTyped] = useState("");
-  const [q, setQ] = useState("");
-  const [picks, setPicks] = useState<SearchPicks>(noPicks);
+  const [picked, setFilters] = useState<TabFilters>(noFilters);
+  const filters = allowedFilters(businesses, businessId, picked);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [draft, setDraft] = useState<SearchPicks>(picks);
+  const [draft, setDraft] = useState<SearchPicks>(filters.picks);
   const [saveOn, setSaveOn] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [setsOpen, setSetsOpen] = useState(false);
   const [setsMessage, setSetsMessage] = useState<string | null>(null);
+  const [callFailed, setCallFailed] = useState(false);
   // The ref stops a second tap before the re-render; the state disables the button.
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
-  const box = useMemo(() => createSearchBox({ onQuery: (next) => setQ(next ?? "") }), []);
+  const handoff = useRef(sheetHandoff<"sets">(Platform.OS)).current;
+  const box = useMemo(
+    () => createSearchBox({ onQuery: (q = "") => setFilters((now) => ({ ...now, q })) }),
+    [],
+  );
   useEffect(() => () => box.stop(), [box]);
 
-  const jobs = useJobsList(businessId, picks, q);
-  const sheet = useFilterSheet(jobs.ctx, draft, q, actions, sheetOpen);
+  const jobs = useJobsList(businessId, businesses, filters);
+  const sheet = useFilterSheet(jobs.ctx, draft, filters.q, actions, sheetOpen);
   const sets = useSavedSets(jobs.ctx, actions, setsOpen);
   const { ctx, state } = jobs;
-  // A new opening starts without the last failure's message.
-  useEffect(() => {
-    if (setsOpen) setSetsMessage(null);
-  }, [setsOpen]);
 
   const openSheet = () => {
-    setDraft(picks);
+    setDraft(filters.picks);
     setSaveOn(false);
     setMessage(null);
     setSheetOpen(true);
   };
+  const openSets = () => {
+    // A new opening starts without the last failure's message.
+    setSetsMessage(null);
+    setSetsOpen(true);
+  };
   const clear = () => {
-    const cleared = clearAll();
     box.stop();
-    setPicks(cleared.picks);
-    setTyped(cleared.q);
-    setQ(cleared.q);
+    setTyped("");
+    setFilters(noFilters());
   };
   const show = async () => {
     if (!ctx) return;
@@ -140,7 +143,7 @@ function Jobs({
       saveOn,
       savedSets: sheet.savedSets,
       save: sheet.save,
-      apply: setPicks,
+      apply: (picks) => setFilters((now) => applyPicks(now, picks)),
     });
     setMessage(shown.message);
     // A failed save keeps the sheet open to say so; the list behind already shows the picks.
@@ -150,124 +153,79 @@ function Jobs({
   const pick = (id: string) => {
     const set = sets.savedSets.find((one) => one.id === id);
     if (!set) return;
-    setPicks(pickSet(set, sets.techs, q).picks);
-    onSetsClose();
+    setFilters((now) => applyPicks(now, pickSet(set, sets.techs, now.q).picks));
+    setSetsOpen(false);
   };
   const saveCurrent = async () => {
     if (!ctx || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     try {
-      const shown = await pressSaveCurrent({ ctx, picks, save: sets.save });
+      const shown = await pressSaveCurrent({ ctx, picks: filters.picks, save: sets.save });
       setSetsMessage(shown.message);
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
   };
+  const pressButton = (button: RowButton) => {
+    setCallFailed(false);
+    if (button.kind === "assign") router.push(button.route);
+    else Linking.openURL(button.url).catch(() => setCallFailed(true));
+  };
 
-  const top = (
-    <View style={styles.top}>
-      <SearchBox
-        value={typed}
-        onChange={(text) => {
-          setTyped(text);
-          box.type(text);
-        }}
-      />
-      <View style={styles.chips}>
-        <Chip label={filtersChip(picks)} on={false} onPress={openSheet} />
-        {ctx
-          ? pickChips(picks, ctx).map((label) => (
-              <Chip key={label} label={label} on onPress={openSheet} />
-            ))
-          : null}
-      </View>
-    </View>
-  );
-
-  const sheetView = ctx ? (
-    <>
-      <SavedSetsSheet
-        open={setsOpen}
-        view={savedSetsView(sets.savedSets, picks, sets.techs, saving)}
-        message={setsMessage}
-        onPick={pick}
-        onSave={() => void saveCurrent()}
-        onClose={onSetsClose}
-      />
-      <FilterSheet
-        open={sheetOpen}
-        today={ctx.today}
-        picks={draft}
-        techs={sheet.techs}
-        showLabel={sheet.totals ? showButtonLabel(sheet.totals, businessId) : t("search.filters")}
-        toggle={saveToggle(draft, sheet.savedSets)}
-        saveOn={saveOn}
-        message={message}
-        onChange={(next) => {
-          setDraft(next);
-          setMessage(null);
-        }}
-        onSaveOn={setSaveOn}
-        onShow={() => void show()}
-        onClose={() => setSheetOpen(false)}
-      />
-    </>
-  ) : null;
-
-  if (state !== "ready") {
-    const card = stateCard(state);
-    return (
-      <View style={styles.screen}>
-        <ScrollView
-          contentContainerStyle={[styles.top, { paddingBottom: room + space.sm }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {top}
-          <StateCard
-            tone={looks[state].tone}
-            title={card.title}
-            body={looks[state].body ? t(looks[state].body) : null}
-            action={
-              card.action
-                ? {
-                    label: card.action.label,
-                    variant: "accent",
-                    onPress: () => runStateAction(card.action, { refetch: jobs.refetch, clear }),
-                  }
-                : null
-            }
-          />
-        </ScrollView>
-        {sheetView}
-      </View>
-    );
+  const view = { now: jobs.readAt, businessId, businesses, me: { userId, jobRoute } };
+  let groups: JobRowGroup[] = [];
+  let line: { jobs: string; total: string } | null = null;
+  if (state === "ready" && jobs.table) {
+    groups = jobGroups(jobs.table, view);
+    line = tableTotals(jobs.table, filters);
+  } else if (state === "ready" && jobs.own && ctx) {
+    groups = [{ id: "own", rows: ownRows(jobs.own.items, { ...view, timeZone: ctx.timeZone }) }];
+    line = jobsLine(jobs.own.totals, businessId);
   }
 
-  const line = jobsLine(jobs.first?.totals ?? [], businessId);
-  const rows = ctx
-    ? jobs.items.map((item) => ({
-        ...jobRow(item, ctx.timeZone),
-        opens: jobRowRoute(item, actions, businessId, { userId, jobRoute }),
-        assigns: whoTakesItRoute(item, businessId, businesses),
-      }))
-    : [];
   return (
     <View style={styles.screen}>
+      {/* One list for every state, so the search box keeps its keyboard while an answer loads. */}
       <FlatList
-        data={rows}
-        keyExtractor={(row) => row.id}
+        style={styles.list}
+        data={groups}
+        keyExtractor={(group) => group.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
         ListHeaderComponent={
           <View style={styles.top}>
-            {top}
-            <View style={styles.line}>
-              <Text style={styles.headline}>{line.jobs}</Text>
-              <Text style={styles.muted}>{line.total}</Text>
-            </View>
+            <SearchBox
+              value={typed}
+              onChange={(text) => {
+                setTyped(text);
+                box.type(text);
+              }}
+            />
+            {ctx ? (
+              <FilterChips
+                label={t("search.chips")}
+                chips={jobsChips(ctx, businesses, filters, jobs.table?.needsYouJobs)}
+                onPress={(id) =>
+                  isQuickChip(id) ? setFilters(pressChip(id, filters)) : openSheet()
+                }
+              />
+            ) : null}
+            {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
+            {line ? (
+              <View style={styles.line}>
+                <Text style={styles.headline}>{line.jobs}</Text>
+                <Text style={styles.muted}>{line.total}</Text>
+              </View>
+            ) : null}
           </View>
         }
-        contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
+        ListEmptyComponent={
+          state === "ready" ? undefined : (
+            <ListState state={state} filters={filters} refetch={jobs.refetch} clear={clear} />
+          )
+        }
         onEndReached={() => {
           if (jobs.list.hasNextPage && !jobs.list.isFetchingNextPage) {
             void jobs.list.fetchNextPage();
@@ -278,95 +236,101 @@ function Jobs({
             <Text style={styles.muted}>{t("search.loadMore")}</Text>
           ) : undefined
         }
-        renderItem={({ item }) => {
-          const { assigns } = item;
-          return (
-            <View style={styles.row}>
-              <Pressable
-                style={styles.rowPress}
-                accessible
-                accessibilityRole={item.opens ? "button" : undefined}
-                disabled={!item.opens}
-                onPress={() => {
-                  if (item.opens) router.push(item.opens);
-                }}
-              >
-                <View style={styles.rowText}>
-                  <Text style={styles.headline} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.muted} numberOfLines={1}>
-                    {item.subtitle}
-                  </Text>
-                </View>
-                <Text style={styles.headline}>{item.amount}</Text>
-              </Pressable>
-              {assigns ? (
-                <View style={styles.rowEnd}>
-                  <Button
-                    variant="tinted"
-                    size="medium"
-                    label={t("whoTakesIt.assign")}
-                    accessibilityLabel={t("whoTakesIt.assignJob", { job: item.title })}
-                    onPress={() => router.push(assigns)}
-                  />
-                </View>
-              ) : null}
-            </View>
-          );
-        }}
+        renderItem={({ item }) => (
+          <JobGroup
+            group={item}
+            onOpen={(row) => {
+              if (row.opens) router.push(row.opens);
+            }}
+            onButton={pressButton}
+          />
+        )}
       />
-      {sheetView}
+      {ctx ? (
+        <>
+          <SavedSetsSheet
+            open={setsOpen}
+            view={savedSetsView(sets.savedSets, filters.picks, sets.techs, saving)}
+            message={setsMessage}
+            onPick={pick}
+            onSave={() => void saveCurrent()}
+            onClose={() => setSetsOpen(false)}
+          />
+          <FilterSheet
+            open={sheetOpen}
+            today={ctx.today}
+            picks={draft}
+            techs={sheet.techs}
+            showLabel={
+              sheet.totals ? showButtonLabel(sheet.totals, businessId) : t("search.filters")
+            }
+            toggle={saveToggle(draft, sheet.savedSets)}
+            saveOn={saveOn}
+            message={message}
+            onChange={(next) => {
+              setDraft(next);
+              setMessage(null);
+            }}
+            onSaveOn={setSaveOn}
+            onShow={() => void show()}
+            onClose={() => setSheetOpen(false)}
+            onSavedSets={() => {
+              setSheetOpen(false);
+              handoff.hand("sets", openSets);
+            }}
+            onDismiss={() => handoff.dismissed(openSets)}
+          />
+        </>
+      ) : null}
     </View>
   );
 }
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+/** Loading, empty, failed or offline: a card in the list's place. */
+function ListState({
+  state,
+  filters,
+  refetch,
+  clear,
+}: {
+  state: Exclude<JobsListState, "ready">;
+  filters: TabFilters;
+  refetch: () => void;
+  clear: () => void;
+}) {
+  const { title, action } = state === "empty" ? emptyCard(filters) : stateCard(state);
+  const { tone, body } = looks[state];
+  // An empty list with nothing to clear has no second line.
+  const second = state === "empty" && !action ? null : body;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={[styles.chip, on && styles.chipOn]}
-    >
-      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
-    </Pressable>
+    <StateCard
+      inline
+      tone={tone}
+      title={title}
+      body={second ? t(second) : null}
+      action={
+        action && {
+          label: action.label,
+          variant: "accent",
+          onPress: () => runStateAction(action, { refetch, clear }),
+        }
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, gap: space.md },
-  content: { gap: space.sm },
+  screen: { flex: 1 },
+  // Out to the page's edges, so the chips run off them and a card keeps its shadow.
+  list: { marginHorizontal: -space.lg },
+  content: { gap: space.lg, paddingHorizontal: space.lg },
   top: { gap: space.md },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  chip: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  chipText: { ...textStyles.callout, color: colors.ink },
-  chipTextOn: { color: colors.accent },
-  line: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  row: {
+  line: {
     flexDirection: "row",
-    alignItems: "center",
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "baseline",
   },
-  // Beside Assign, not around it: a button in a button can't be reached by a screen reader.
-  rowPress: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.md,
-  },
-  rowEnd: { paddingEnd: space.md },
-  rowText: { flex: 1, gap: space.xs },
   headline: { ...textStyles.headline, color: colors.ink },
   muted: { ...textStyles.callout, color: colors.inkMuted },
 });

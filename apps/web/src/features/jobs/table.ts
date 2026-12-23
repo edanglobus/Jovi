@@ -2,69 +2,53 @@
 // bands, and what each row says. The API picks, orders and counts; this only says it.
 // Spec: agent-os/specs/2026-12-22-2006-web-jobs-v4
 import {
-  addDays,
   businessClock,
   type Cents,
   callUrl,
   DEFAULT_LOCALE,
-  formatDay,
   formatMoney,
   formatTime,
-  type JobStatus,
   type JobsTablePage,
   type JobsTableRow,
+  jobsDayText,
+  jobsGroupKind,
+  jobsGroupRows,
+  lateNote,
+  minutesSince,
+  type StatusDot,
+  spanOf,
+  statusDot,
+  statusWord,
 } from "@jovi/shared";
 import type {
-  BadgeTone,
   DataTableAction,
   DataTableGroup,
   DataTableTextProps,
   DataTableTotals,
 } from "@jovi/ui/web";
-import { personName, type TextKey, t } from "../../i18n";
+import { personName, t } from "../../i18n";
+import { firstNameOf } from "../ui";
 import { type DateFilter, jobTechName, jobTitle } from "./jobs";
 
 const DOT = " · ";
 const MINUTE_MS = 60_000;
-const HOUR = 60;
-const DAY = 24 * HOUR;
+
+const BAND_TITLES = {
+  needs_you: "jobs.band.needsYou",
+  rest_of_today: "jobs.band.restOfToday",
+  today: "jobs.band.today",
+  tomorrow: "jobs.band.tomorrow",
+  yesterday: "jobs.band.yesterday",
+} as const;
 
 const joined = (parts: (string | null)[], by: string) =>
   parts.filter((part) => part !== null).join(by);
 const money = (cents: number) => formatMoney(cents as Cents);
 
-/** The pages read so far as one: every row once, and the newest page's counts and groups. */
-export function onePage(pages: readonly JobsTablePage[]): JobsTablePage | undefined {
-  const last = pages.at(-1);
-  if (!last || pages.length === 1) return last;
-  // A job that changed between two reads can be on both pages.
-  const items = new Map<string, JobsTableRow>();
-  const groups = new Map<string | null, JobsTablePage["groups"][number]>();
-  for (const page of pages) {
-    for (const row of page.items) if (!items.has(row.id)) items.set(row.id, row);
-    for (const group of page.groups) groups.set(group.day, group);
-  }
-  return { ...last, items: [...items.values()], groups: [...groups.values()] };
-}
-
-/** "Sat, Dec 19", with the year when it is not this one. */
-function dateText(day: string, today: string): string {
-  if (day.slice(0, 4) === today.slice(0, 4)) return formatDay(day, DEFAULT_LOCALE);
-  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
-}
-
 function bandTitle(day: string | null, today: string, afterNeedsYou: boolean): string {
-  if (day === null) return t("jobs.band.needsYou");
-  if (day === today) return t(afterNeedsYou ? "jobs.band.restOfToday" : "jobs.band.today");
-  if (day === addDays(today, 1)) return t("jobs.band.tomorrow");
-  if (day === addDays(today, -1)) return t("jobs.band.yesterday");
-  return dateText(day, today);
+  const kind = jobsGroupKind(day, today, afterNeedsYou);
+  if (kind !== "other_day") return t(BAND_TITLES[kind]);
+  return jobsDayText(day ?? today, today);
 }
 
 /** The bands in the API's order, each with its rows and the API's numbers for the whole group. */
@@ -74,7 +58,7 @@ export function bandsOf(page: JobsTablePage, today: string): DataTableGroup<Jobs
     id: day ?? "needs-you",
     title: bandTitle(day, today, needsYou),
     total: t("jobs.band.total", { count: jobs, total: money(totalCents) }),
-    rows: page.items.filter((row) => (row.needsYou ? null : row.day) === day),
+    rows: jobsGroupRows(page, day),
   }));
 }
 
@@ -105,22 +89,15 @@ export const heldText = (page: JobsTablePage, date: DateFilter | null): string =
   });
 
 /** "40 min", "1 h 5 min", "2 days" */
-function spanText(minutes: number): string {
-  if (minutes >= DAY) return t("jobs.span.days", { count: Math.floor(minutes / DAY) });
-  if (minutes < HOUR) return t("jobs.span.minutes", { minutes });
-  const hours = Math.floor(minutes / HOUR);
-  const rest = minutes % HOUR;
-  return rest === 0
-    ? t("jobs.span.hours", { hours })
-    : t("jobs.span.hoursMinutes", { hours, minutes: rest });
+export function spanText(minutes: number): string {
+  const { unit, values } = spanOf(minutes);
+  return t(`jobs.span.${unit}`, values);
 }
 
-/** How late, or how soon a job with no tech starts today; null when there is no hurry to show. */
-function hurryText(job: JobsTableRow, today: string, now: Date): string | null {
-  if (job.lateSince) {
-    const late = Math.floor((now.getTime() - Date.parse(job.lateSince)) / MINUTE_MS);
-    return t("jobs.when.late", { time: spanText(Math.max(0, late)) });
-  }
+export const spanSince = (at: string, now: Date): string => spanText(minutesSince(at, now));
+
+/** How soon a job with no tech starts today; null when there is no hurry to show. */
+function soonText(job: JobsTableRow, today: string, now: Date): string | null {
   const left = Math.ceil((Date.parse(job.start) - now.getTime()) / MINUTE_MS);
   if (job.needsYou !== "no_tech" || job.day !== today || left <= 0) return null;
   return t("jobs.when.in", { time: spanText(left) });
@@ -138,11 +115,19 @@ export interface WhenText {
 export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenText {
   const today = businessClock(now, timeZone).day;
   const time = formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone });
-  const date = job.day === today ? null : dateText(job.day, today);
-  const hurry = hurryText(job, today, now);
-  const late = job.lateSince !== null;
-  const line = joined([date ?? t("jobs.band.today"), hurry], ", ");
-  const shortLine = joined([date, hurry], ", ");
+  const date = job.day === today ? null : jobsDayText(job.day, today);
+  const note = lateNote(job, now);
+  const late = note?.kind === "late";
+  const hurry = late
+    ? t("jobs.when.late", { time: spanSince(note.since, now) })
+    : soonText(job, today, now);
+  // Before the start a long drive is only on the way, not late (B482).
+  const driving =
+    note?.kind === "on_the_way"
+      ? t("status.on_the_way_for", { time: spanSince(note.since, now) })
+      : null;
+  const line = joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
+  const shortLine = joined([joined([date, hurry], ", ") || null, driving], DOT);
   return {
     cell: { top: time, bottom: line, ...(late && { tone: "error" }) },
     short: shortLine ? `${time}${DOT}${shortLine}` : time,
@@ -166,27 +151,17 @@ export function techText(job: JobsTableRow): { name: string } | { none: string }
   return { none: t(closed ? "jobs.none" : "jobs.noTechYet") };
 }
 
-const STATUS_LOOK: Record<JobStatus, { word: TextKey; tone: BadgeTone }> = {
-  new: { word: "jobs.needsTech", tone: "warning" },
-  offered: { word: "jobs.needsTech", tone: "warning" },
-  accepted: { word: "status.accepted", tone: "neutral" },
-  on_the_way: { word: "status.on_the_way", tone: "info" },
-  arrived: { word: "status.arrived", tone: "info" },
-  done: { word: "status.done", tone: "success" },
-  canceled: { word: "status.canceled", tone: "error" },
-};
+type StatusBadge = StatusDot & { words: string };
 
-/** The status in the panel's head: the row's, but an offered job says so (B374). */
-export const headStatus = (
-  job: Pick<JobsTableRow, "status">,
-): { words: string; tone: BadgeTone } => ({
-  words: t(job.status === "offered" ? "status.offered" : STATUS_LOOK[job.status].word),
-  tone: STATUS_LOOK[job.status].tone,
+/** A job's status word and dot, in the table and every drawer (B481). */
+export const headStatus = (job: Pick<JobsTableRow, "status">): StatusBadge => ({
+  words: t(`status.${statusWord(job.status)}`),
+  ...statusDot(job.status),
 });
 
-export function statusText(job: JobsTableRow): { words: string; tone: BadgeTone } {
-  const { word, tone } = STATUS_LOOK[job.status];
-  return { words: joined([t(word), job.urgent ? t("jobs.urgent") : null], DOT), tone };
+export function statusText(job: JobsTableRow): StatusBadge {
+  const status = headStatus(job);
+  return { ...status, words: joined([status.words, job.urgent ? t("jobs.urgent") : null], DOT) };
 }
 
 /** The quote of an open job, what a done one was paid; a canceled one has no charge. */
@@ -218,12 +193,15 @@ export function rowButton(
     };
   }
   if (job.needsYou === null || !job.techPhone) return null;
-  const label = t("jobs.button.call", {
-    name: job.techName?.trim().split(/\s+/)[0] || personName(null),
-  });
+  return callTech({ name: job.techName, phone: job.techPhone }, rowName(job));
+}
+
+/** "Call Carlos", named with the job it is about. */
+export function callTech(tech: { name: string | null; phone: string }, about: string) {
+  const label = t("jobs.button.call", { name: firstNameOf(tech.name) || personName(null) });
   return {
     label,
-    name: t("jobs.button.callAbout", { button: label, name: rowName(job) }),
-    href: callUrl(job.techPhone),
+    name: t("jobs.button.callAbout", { button: label, name: about }),
+    href: callUrl(tech.phone),
   };
 }

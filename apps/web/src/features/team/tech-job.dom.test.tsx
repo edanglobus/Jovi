@@ -162,7 +162,9 @@ describe("a tech's job in the same panel", () => {
       await press(inDialog("Close"));
       await pressRow("Dani Reyes");
       const before = sentTo("listBalances").length;
-      world.balances[A] = [{ techId: DANI, techName: "Dani Reyes", balanceCents: -50_000 }];
+      world.balances[A] = [
+        { techId: DANI, techName: "Dani Reyes", balanceCents: -50_000, jobs: 2, settledAt: null },
+      ];
 
       answer();
       await wait(60);

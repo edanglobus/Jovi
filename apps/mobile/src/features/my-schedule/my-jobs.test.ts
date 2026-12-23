@@ -168,11 +168,11 @@ describe("earlierJobs", () => {
     });
     expect(earlier.jobType.name).toBe("House lockout");
     expect(earlier.address).toBe("9 Elm St");
-    expect(statusPill(earlier.status)).toEqual({ tone: "scheduled", label: "Scheduled" });
+    expect(statusPill(earlier.status)).toEqual({ tone: "neutral", label: "Accepted" });
     expect(reminderLine(earlier, "America/New_York", new Map())).toBeNull();
   });
 
-  it("given earlier jobs on the way or arrived, when they show, then their status pill says Working", () => {
+  it("given earlier jobs on the way or arrived, when they show, then their status says On the way or Arrived", () => {
     const rows = [
       row("b4", { status: "on_the_way", start: "2026-12-14T15:00:00.000Z" }),
       row("b5", { status: "arrived", start: "2026-12-14T16:00:00.000Z" }),
@@ -181,8 +181,8 @@ describe("earlierJobs", () => {
     const pills = earlierJobs(schedule(), rows, ME).map((j) => statusPill(j.status));
 
     expect(pills).toEqual([
-      { tone: "working", label: "Working" },
-      { tone: "working", label: "Working" },
+      { tone: "info", hollow: true, label: "On the way" },
+      { tone: "info", label: "Arrived" },
     ]);
   });
 

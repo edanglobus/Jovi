@@ -1,16 +1,9 @@
 // Web PeriodPicker (design v4 insights): the shown month in one pill, a step back and forward at its
 // ends, a Menu of all of them from the month itself.
 import { cn } from "./cn";
-import { Icon } from "./Icon";
-import { ICON_BUTTON, LINE_SHADOW } from "./layer";
+import { LINE_SHADOW } from "./layer";
 import { Menu, type MenuItem } from "./Menu";
-
-export type PeriodStep = {
-  /** Read aloud, as "Earlier month". */
-  label: string;
-  /** Left out: nothing further that way, the arrow is off. */
-  onPress?: (() => void) | undefined;
-};
+import { type PeriodStep, StepButton } from "./StepButton";
 
 export type PeriodPickerProps = {
   /** Names the menu's button, before the value ("Month"). */
@@ -40,7 +33,7 @@ export function PeriodPicker({
         LINE_SHADOW,
       )}
     >
-      <Step step={back} icon="chevron-back" />
+      <StepButton step={back} icon="chevron-back" />
       <Menu
         label={label}
         items={items}
@@ -56,27 +49,7 @@ export function PeriodPicker({
           </button>
         }
       />
-      <Step step={forward} icon="chevron-forward" />
+      <StepButton step={forward} icon="chevron-forward" />
     </div>
-  );
-}
-
-function Step({ step, icon }: { step: PeriodStep; icon: "chevron-back" | "chevron-forward" }) {
-  const off = step.onPress === undefined;
-  return (
-    <button
-      type="button"
-      aria-label={step.label}
-      // Not `disabled`: the focus stays on the arrow that reached the end.
-      aria-disabled={off}
-      onClick={step.onPress}
-      className={cn(
-        ICON_BUTTON,
-        "text-text-secondary",
-        off && "cursor-default opacity-35 hover:bg-transparent hover:text-text-secondary",
-      )}
-    >
-      <Icon name={icon} size={16} />
-    </button>
   );
 }

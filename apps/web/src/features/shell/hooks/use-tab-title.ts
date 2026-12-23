@@ -7,12 +7,12 @@ export function useTabTitle(pathname: string): void {
   const active = activeSection(pathname);
   const section = NAV_SECTIONS.find((one) => one.key === active);
   const title = section
-    ? t("shell.tabTitle", { page: t(section.labelKey), app: t("shell.logo") })
-    : t("shell.logo");
+    ? t("shell.tabTitle", { page: t(section.labelKey), app: t("app.name") })
+    : t("app.name");
   useEffect(() => {
     document.title = title;
     return () => {
-      document.title = t("shell.logo");
+      document.title = t("app.name");
     };
   }, [title]);
 }

@@ -11,12 +11,15 @@ export type EmptyStateProps = {
   body?: string;
   /** In a round tile above the title; leave out for the small "no match" look. */
   icon?: IconName;
+  /** A big picture in place of the icon, with bigger words: a page's own first empty state. */
+  picture?: ReactNode;
   /** The actions, in a row (a secondary Button and a tertiary one). */
   children?: ReactNode;
   className?: string;
 };
 
-export function EmptyState({ title, body, icon, children, className }: EmptyStateProps) {
+export function EmptyState({ title, body, icon, picture, children, className }: EmptyStateProps) {
+  const hasPicture = picture !== undefined;
   return (
     <section
       className={cn(
@@ -24,7 +27,10 @@ export function EmptyState({ title, body, icon, children, className }: EmptyStat
         className,
       )}
     >
-      {icon ? (
+      {hasPicture ? (
+        <div className="-mt-6 -mb-4 [&>img]:h-auto [&>img]:max-w-full">{picture}</div>
+      ) : null}
+      {icon && !hasPicture ? (
         <span
           aria-hidden="true"
           className="mb-2 flex size-14 items-center justify-center rounded-full bg-bg-selected text-text-primary"
@@ -32,9 +38,23 @@ export function EmptyState({ title, body, icon, children, className }: EmptyStat
           <Icon name={icon} size={24} />
         </span>
       ) : null}
-      <h2 className="m-0 text-title text-text-primary">{title}</h2>
+      <h2
+        className={cn(
+          "m-0 text-pretty text-text-primary",
+          hasPicture ? "text-heading-1" : "text-title",
+        )}
+      >
+        {title}
+      </h2>
       {body ? (
-        <p className="m-0 max-w-[420px] text-body-small text-text-secondary">{body}</p>
+        <p
+          className={cn(
+            "m-0 text-text-secondary",
+            hasPicture ? "max-w-[440px] text-balance text-body" : "max-w-[420px] text-body-small",
+          )}
+        >
+          {body}
+        </p>
       ) : null}
       {children ? <div className="mt-4 flex items-center gap-3">{children}</div> : null}
     </section>

@@ -101,6 +101,8 @@ describe("toCssVariables", () => {
 
     const offenders = filesUnder(srcRoot)
       .filter((file) => relative(srcRoot, file) !== join("styles", "tokens.css"))
+      // A picture's bytes can look like one.
+      .filter((file) => !/\.(webp|png|woff2)$/.test(file))
       .filter((file) => hex.test(readFileSync(file, "utf8")))
       .map((file) => relative(srcRoot, file));
 

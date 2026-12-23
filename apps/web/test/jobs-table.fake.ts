@@ -56,7 +56,8 @@ export function tablePage(
     today: businessClock(new Date(), timeZone).day,
     groups: groupsOf(rows),
     needsYouJobs: rows.filter((row) => row.needsYou !== null).length,
-    allJobs: jobs,
+    // A business with a job, unless the test says it has none.
+    allJobs: Math.max(jobs, 1),
     ...rest,
     totals: { jobs, totalCents: paidCents + stillToDoCents, paidCents, stillToDoCents, ...totals },
   };

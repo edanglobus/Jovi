@@ -1,0 +1,113 @@
+// Phone HeadCard (design/v4/ux-review/phone-tech-job.png): the top of a page about one thing. How far
+// it is, what it is, and the quick actions.
+import { tokens } from "@jovi/tokens";
+import { Animated, Pressable, Text, View } from "react-native";
+import type { IconName } from "../icons/names";
+import { usePressScale } from "../motion/use-press-scale";
+import { useRoomy } from "../use-roomy";
+import { Card } from "./Card";
+import { Icon } from "./Icon";
+
+export type HeadCardSteps = {
+  /** All a screen reader hears of the steps: "Step 2 of 4, On the way". */
+  label: string;
+  names: string[];
+  /** Counted from 1: this many bars are filled. */
+  current: number;
+};
+
+export type HeadCardAction = { label: string; icon: IconName; onPress: () => void };
+
+export type HeadCardProps = {
+  steps?: HeadCardSteps | undefined;
+  title: string;
+  /** One line under the title. */
+  line?: string;
+  actions?: HeadCardAction[];
+};
+
+const FILL = { flex: 1 } as const;
+
+function Steps({ steps, roomy }: { steps: HeadCardSteps; roomy: boolean }) {
+  const { label, names, current } = steps;
+  const words = names.map((name, index) => (
+    <StepName key={name} name={name} isCurrent={index === current - 1} />
+  ));
+  return (
+    <View accessible aria-label={label} className="gap-2">
+      <View className="flex-row gap-1.5">
+        {names.map((name, index) => (
+          <View key={name} className="flex-1 gap-2">
+            <View
+              className={`h-1 rounded-full ${index < current ? "bg-text-primary" : "bg-border-default"}`}
+            />
+            {roomy ? words[index] : null}
+          </View>
+        ))}
+      </View>
+      {roomy ? null : <View className="flex-row flex-wrap gap-x-3">{words}</View>}
+    </View>
+  );
+}
+
+function StepName({ name, isCurrent }: { name: string; isCurrent: boolean }) {
+  return (
+    <Text
+      className={`font-sans text-caption ${isCurrent ? "text-text-primary" : "text-text-tertiary"}`}
+    >
+      {name}
+    </Text>
+  );
+}
+
+function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boolean }) {
+  const press = usePressScale();
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      className={roomy ? "flex-1" : "flex-none"}
+    >
+      {({ pressed }) => (
+        <Animated.View style={[FILL, press.style]}>
+          <View
+            className={`grow items-center justify-center rounded-card ${roomy ? "min-h-17 flex-col gap-1 px-1 py-2" : "min-h-11 flex-row gap-2 px-3 py-2"} ${pressed ? "bg-bg-selected" : "bg-bg-brand-selected"}`}
+          >
+            <View aria-hidden>
+              <Icon name={icon} color={tokens.color.semantic.text.link} />
+            </View>
+            <Text className="shrink text-center font-sans text-label font-[500] text-text-link">
+              {label}
+            </Text>
+          </View>
+        </Animated.View>
+      )}
+    </Pressable>
+  );
+}
+
+export function HeadCard({ steps, title, line, actions = [] }: HeadCardProps) {
+  const roomy = useRoomy();
+  return (
+    <Card>
+      <View className="gap-4">
+        {steps ? <Steps steps={steps} roomy={roomy} /> : null}
+        <View className="gap-0.5">
+          <Text role="heading" className="font-sans text-heading-2 text-text-primary">
+            {title}
+          </Text>
+          {line ? <Text className="font-sans text-body text-text-tertiary">{line}</Text> : null}
+        </View>
+        {actions.length > 0 ? (
+          <View className={`gap-2 ${roomy ? "flex-row" : "flex-col"}`}>
+            {actions.map((action) => (
+              <Action key={action.label} {...action} roomy={roomy} />
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </Card>
+  );
+}

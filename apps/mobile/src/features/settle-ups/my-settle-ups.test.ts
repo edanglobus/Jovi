@@ -2,8 +2,8 @@
 // own balance and settle-ups; this builds the asks, the words and the states.
 // Spec: agent-os/specs/2026-12-21-1030-tech-my-settle-ups
 import {
-  type Balance,
   type BusinessActions,
+  type ListedBalance,
   listBalances,
   listHistoryMonths,
   listSettleUps,
@@ -17,6 +17,7 @@ import {
   askMySettleUps,
   canOpenMySettleUps,
   mySettleUpsHeader,
+  mySettleUpsLookBack,
   mySettleUpsRoute,
   mySettleUpsState,
   mySettleUpsStateCard,
@@ -71,10 +72,12 @@ const page = (items: SettleUp[], nextCursor: string | null = null): SettleUpsPag
   techs: [{ techId: DANI, name: "Dani" }],
 });
 
-const balance = (techId: string, balanceCents: number): Balance => ({
+const balance = (techId: string, balanceCents: number): ListedBalance => ({
   techId,
   techName: techId === DANI ? "Dani" : "Mike",
   balanceCents,
+  jobs: 1,
+  settledAt: null,
 });
 
 const rightNow = (
@@ -435,5 +438,16 @@ describe("My settle-ups permissions", () => {
     const businessId = canOpenMySettleUps(both);
 
     expect(businessId).toBe(BUSINESS);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381)
+describe("My settle-ups in Look back (B381)", () => {
+  it("Given a tech, then My settle-ups opens the screen it opened before; an owner and a dispatcher have no such row", () => {
+    const row = mySettleUpsLookBack(businesses({ [BUSINESS]: TECH }));
+
+    expect(row).toMatchObject({ title: "My settle-ups", href: mySettleUpsRoute() });
+    expect(mySettleUpsLookBack(businesses({ [BUSINESS]: OWNER }))).toBeNull();
+    expect(mySettleUpsLookBack(businesses({ [BUSINESS]: DISPATCHER }))).toBeNull();
   });
 });
