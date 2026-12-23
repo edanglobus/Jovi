@@ -7,6 +7,7 @@ import { emailLinks, loadConfig } from "../../../platform/config";
 import { createFakeDb } from "../../../platform/db";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { createTestEmailCap } from "../../../platform/testing";
 import { createMessagingModule, readUnsubscribeToken } from "../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -59,6 +60,7 @@ function setup(
     ];
   });
   const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     pushReceipts: { read: async () => new Map() },

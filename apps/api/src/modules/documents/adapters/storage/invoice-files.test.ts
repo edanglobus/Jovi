@@ -17,6 +17,7 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { outsideTransaction } from "../../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../../platform/queue";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
+import { createTestEmailCap } from "../../../../platform/testing";
 import { createMessagingModule } from "../../../messaging";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
@@ -131,6 +132,7 @@ function setup() {
   const pdf = createFakePdfWriter();
   const files = createFakeFileStorage();
   const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     logger,

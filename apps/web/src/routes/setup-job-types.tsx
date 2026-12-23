@@ -1,11 +1,11 @@
 import { createRoute } from "@tanstack/react-router";
 import { SETUP_JOB_TYPES_PATH, setupSearch } from "../features/setup";
 import { lazyPage } from "../lazy-page";
-import { shellRoute } from "./shell";
+import { rootRoute } from "./root";
 
-// Setup step 2 (B285) sits in the shell, as the design draws it.
+// Setup step 3 (B285, B322): a bare page, as the design draws it (AuthGate still guards).
 export const setupJobTypesRoute = createRoute({
-  getParentRoute: () => shellRoute,
+  getParentRoute: () => rootRoute,
   path: SETUP_JOB_TYPES_PATH,
   validateSearch: setupSearch,
   component: lazyPage(() => import("./pages/setup-job-types"), "SetupJobTypesPage"),

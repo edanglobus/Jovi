@@ -6,6 +6,7 @@ import type { DomainEvent, EventBus } from "./events";
 import type { Logger } from "./logger";
 import type { ErrorReporter } from "./monitoring";
 import { startTimer } from "./timer";
+import { TryLater } from "./try-later";
 
 /** How often the timer looks for due rows. Technical default, not a product rule. */
 export const OUTBOX_POLL_MS = 10_000;
@@ -76,6 +77,12 @@ export function createOutboxDeliverer(deps: {
       await bus.publish(event);
     } catch (error) {
       const log = logger.child({ eventId: row.id, eventName: row.name, attempts: row.attempts });
+      if (error instanceof TryLater) {
+        const at = error.at.toISOString();
+        await db.asSystem((query) => query("select platform.event_later($1, $2)", [row.id, at]));
+        log.info("event waits", { until: at });
+        return;
+      }
       log.warn("event delivery failed", { error });
       // event_failed answers the new state: the SQL owns the attempt limit (10).
       const marked = await db.asSystem((query) =>

@@ -3,6 +3,7 @@
 import type { PushSender } from "../../integrations/push";
 import { realAddress } from "../../platform/config";
 import type { Db } from "../../platform/db";
+import type { EmailCap } from "../../platform/email-cap";
 import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
@@ -99,6 +100,8 @@ export function createMessagingModule(deps: {
   pushReceipts: PushReceiptsPort;
   /** The email port (integrations/email EmailSender), wrapped by outsideTransaction. */
   email: EmailPort;
+  /** Every customer email is counted by it before the send (B467). */
+  emailCap: EmailCap;
   logger: Logger;
   errorReporter: ErrorReporter;
   /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */

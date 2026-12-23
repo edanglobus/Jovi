@@ -20,6 +20,8 @@ businesses and a team; the same image moves to Kubernetes with no code change.
 | 3 Scale                     | GKE Autopilot + Nginx ingress + Argo CD (+ Helm)                                                          | ~$270-310    |
 
 V0 sends customer messages by email (Resend free tier: 3,000 a month, 100 a day; ADR 0020).
+The API splits the 100 per UTC day (B467, `apps/api/src/platform/email-cap.ts`): 50 login codes, 10
+spare, 40 customer, invite and feedback emails (30 for one business). Raise the numbers there with the plan.
 From V1, customer SMS is usage cost: about 1.2 cents per SMS ($0.0083 Twilio + ~$0.004 carrier fee), 3 per
 job = about $37 per 1,000 jobs; build it into the price. One-time: Apple $99/year, Google Play $25,
 A2P 10DLC about $20 ($4.50 brand + $15 campaign vetting). SMS login codes also cost ~1.2 cents per

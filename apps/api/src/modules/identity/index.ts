@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
+import type { EmailCap } from "../../platform/email-cap";
 import type { TokenVerifier } from "../../platform/http";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
@@ -118,6 +119,8 @@ export interface IdentityModuleDeps {
   sms: SmsSender;
   /** Sign up and reset codes (B132), and invites (B477). */
   email: CodeEmailSender;
+  /** Counts invite emails (B467). Never codes: those have a cap of their own. */
+  emailCap: EmailCap;
   /**
    * The public web address: invite links open its join page (B477). It is the API's own (ADR 0021).
    * Null when none is set: links open the app.
@@ -181,7 +184,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     dummyHash: emailCodes.hasher.hash(randomBytes(32).toString("hex")),
   };
   const invites = {
-    invites: createInvitesRepo(deps.db, deps.rateLimits),
+    invites: createInvitesRepo(deps.db, deps.rateLimits, deps.emailCap),
     newToken: newInviteToken,
     hashToken: hashInviteToken,
     webAddress: deps.webAddress,

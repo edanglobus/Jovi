@@ -8,6 +8,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import "../config";
 import { useShellScreen } from "../features/auth";
 import { AppLogo } from "../features/brand";
+// Its wipes of saved drafts must be there at app start, before New job is opened.
+import "../features/new-job";
 import { useOfferPresses } from "../features/notifications";
 import { QueryProvider, sheetOptions } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";

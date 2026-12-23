@@ -17,6 +17,7 @@ import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../platform/queue";
+import { createTestEmailCap } from "../../../platform/testing";
 import {
   createMessagingModule,
   messagingQueueHandlers,
@@ -153,6 +154,7 @@ function setup({
   const logger = recordingLogger(lines);
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     logger,
@@ -426,6 +428,7 @@ describe("review request listeners", () => {
       },
     };
     const messaging = createMessagingModule({
+      emailCap: createTestEmailCap(),
       db: createFakeDb(() => []),
       push: { send: async () => undefined },
       logger: recordingLogger([]),
