@@ -687,7 +687,8 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
-        'documents.invoice(uuid,uuid)', 'documents.invoice_pdf(uuid,uuid)',
+        'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455
+        'documents.invoice_pdf(uuid,uuid)',
         'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
