@@ -77,6 +77,8 @@ The API can say who is free only for a job that exists (`getFreeTechs`) or for t
   tech who takes no offers makes it refuse the whole list. The API still decides and refuses. A
   planned follow-up moves this choice to the API: `sendOffers` sends to free techs only and skips
   those who take no offers. Then the web's filter and its second send go
+- **Done in B501** (`../2026-12-23-1120-offers-free-techs-only/shape.md`): one `sendOffers` with `only`.
+  The `getFreeTechs` row above, the 400 retry and the web's filter are gone
 - Me or One tech with nobody to name: the job is made and the footer says it wasn't assigned
 - While a send is on its way the form stays open: X, Escape, Cancel and Done do nothing
 - `tech_busy`: a small dialog, Assign anyway (`allowOverlap`) or Decide later (the job stays, no tech)

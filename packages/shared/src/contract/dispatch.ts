@@ -101,11 +101,9 @@ export const sendOffers = defineRoute({
       offers: z.array(offerSchema).describe("Every offer of the job, from earlier sends too"),
       askedTechIds: z
         .array(z.uuid())
-        .default([])
         .describe("Techs of this send who hold an open offer now; sorted"),
       skipped: z
         .array(skippedTechSchema)
-        .default([])
         .describe(
           "Techs this send left out and why; sorted by techId. Always empty without only. A tech you didn't list who takes no offers is named only to a caller with job.view_all",
         ),

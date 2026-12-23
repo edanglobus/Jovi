@@ -1,5 +1,12 @@
 // Dispatch use cases (F2): send offers, direct assign, the tech's view, accept, decline.
-import type { FieldProblem, Job, JobContact, OfferView } from "@jovi/shared";
+import type {
+  FieldProblem,
+  Job,
+  JobContact,
+  OfferFilter,
+  OfferView,
+  SkippedTech,
+} from "@jovi/shared";
 import type { DomainEvent } from "../../../platform/events";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { Offer, OffersRepo } from "./ports";
@@ -25,17 +32,26 @@ export const sendOffers =
   ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
-    input: { businessId: string; jobId: string; techIds?: string[] | undefined },
-  ): Promise<Result<{ job: Job; offers: Offer[] }>> => {
+    input: {
+      businessId: string;
+      jobId: string;
+      techIds?: string[] | undefined;
+      only?: OfferFilter | undefined;
+    },
+  ): Promise<
+    Result<{ job: Job; offers: Offer[]; askedTechIds: string[]; skipped: SkippedTech[] }>
+  > => {
     const techIds = input.techIds ?? null;
-    const saved = await offers.send(userId, input.businessId, input.jobId, techIds);
+    const only = input.only ?? null;
+    const saved = await offers.send(userId, input.businessId, input.jobId, techIds, only);
     switch (saved.outcome) {
       case "sent": {
         // The repo wrote OffersSent with the offers. Deliver it now, so the push goes out inside
         // the request while Cloud Run gives the CPU. deliverDue never throws; the timer retries.
         // A small claim: rows of other businesses wait for the timer, not this owner's request.
         await outbox.deliverDue(REQUEST_DELIVER_MAX);
-        return { ok: true, value: { job: saved.job, offers: saved.offers } };
+        const { outcome: _, ...value } = saved;
+        return { ok: true, value };
       }
       case "bad_techs":
       case "unavailable": {

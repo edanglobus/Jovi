@@ -15365,19 +15365,13 @@ paths:
                       additionalProperties: false
                     description: Every offer of the job, from earlier sends too
                   askedTechIds:
-                    default: []
-                    description: Techs of this send who hold an open offer now; sorted
                     type: array
                     items:
                       type: string
                       format: uuid
                       pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    description: Techs of this send who hold an open offer now; sorted
                   skipped:
-                    default: []
-                    description:
-                      Techs this send left out and why; sorted by techId. Always empty without only. A tech
-                      you didn't list who takes no offers is named only to a caller with
-                      job.view_all
                     type: array
                     items:
                       type: object
@@ -15401,6 +15395,10 @@ paths:
                         - techId
                         - reason
                       additionalProperties: false
+                    description:
+                      Techs this send left out and why; sorted by techId. Always empty without only. A tech
+                      you didn't list who takes no offers is named only to a caller with
+                      job.view_all
                 required:
                   - job
                   - offers

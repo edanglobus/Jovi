@@ -68,10 +68,13 @@ describe("dispatch use cases", () => {
     const input = { businessId: BUSINESS, jobId: JOB };
     const offers = [{ techId: ANN, sentAt: "2026-12-14T00:00:00.000Z", state: "open" as const }];
     expect(
-      await sendOffers({ outbox, offers: repo({ outcome: "sent", job, offers }) })(OLIVE, input),
+      await sendOffers({
+        outbox,
+        offers: repo({ outcome: "sent", job, offers, askedTechIds: [ANN], skipped: [] }),
+      })(OLIVE, input),
     ).toEqual({
       ok: true,
-      value: { job, offers },
+      value: { job, offers, askedTechIds: [ANN], skipped: [] },
     });
     for (const [outcome, code] of [
       ["not_found", "not_found"],

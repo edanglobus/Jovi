@@ -384,7 +384,8 @@ select is(
     pg_temp.skipped('dispatcher_all'),
     pg_temp.asked('dispatcher_listed'),
     pg_temp.skipped('dispatcher_listed')),
-  jsonb_build_array(pg_temp.ids(pg_temp.dani(), pg_temp.mike()),
+  -- Pat sends, so Olive (an owner may accept jobs) is one of everyone else.
+  jsonb_build_array(pg_temp.ids(pg_temp.olive(), pg_temp.dani(), pg_temp.mike()),
     '[]'::jsonb,
     pg_temp.ids(pg_temp.dani()),
     jsonb_build_array(pg_temp.skip(pg_temp.carlos(), 'unavailable'))),

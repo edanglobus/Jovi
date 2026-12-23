@@ -12,9 +12,9 @@ offers"), `v0-acceptance.md` F2 ("A disabled tech gets no offers"). The web part
       `dispatch.routes.db.test.ts`; web `dispatch.test.ts` and `who-gets-it.dom.test.tsx`. The B380 tests of
       `getFreeTechs`, the board read again and the second send are replaced: this spec changes that
       behavior. `new-job-api.fake.ts` must skip or refuse as the API does
-- [ ] 3. Green: migration `20261223231000_offers_free_techs_only.sql`, dispatch module, then the
+- [x] 3. Green: migration `20261223231000_offers_free_techs_only.sql`, dispatch module, then the
       two `.default([])` out of the contract and `pnpm contract`
-- [ ] 4. Green: web New job, less code in `dispatch.ts`, `who.ts`, `use-who.ts`
-- [ ] 5. Docs: `apps/web/AGENTS.md` (Who is free), `supabase/AGENTS.md` (`send_offers`), a pointer to this
+- [x] 4. Green: web New job, less code in `dispatch.ts`, `who.ts`, `use-who.ts`
+- [x] 5. Docs: `apps/web/AGENTS.md` (Who is free), `supabase/AGENTS.md` (`send_offers`), a pointer to this
       spec in B380's `shape.md`
 - [ ] 6. `pnpm verify`, pgTAP and API db tests green, reviews (security, database), retro, PR ready
