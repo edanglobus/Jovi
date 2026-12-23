@@ -27,7 +27,9 @@ The API gives the rows and their order; the page never sorts or drops one.
 
 - **Greeting has no name**: no API gives a person's own name (issue 641), and a username is not
   one. "Good morning" before 12:00, "Good afternoon" before 17:00, then "Good evening", by the
-  business's clock. Until the board is read (loading, error) the title is "Today"
+  business's clock. Until the board is read (loading, error) the title is "Today".
+  Since B483 (`../2026-12-23-0042-login-person-name/`) the API gives the name and the greeting adds the
+  first one ("Good morning, Avi"); the clock rule is the same
 - **Assign reuses, not copies**: `features/calendar` exports its drawer through its door. Today reads
   the calendar of the job's own day (its time, else when it was made) for the drawer's `CalendarJob`,
   so a job of another day opens too. A saved assign reads Today again at once

@@ -185,6 +185,9 @@ const routes: Record<string, (input: Input) => unknown> = {
         pastJobCount: 0,
         lastAddress: "12 Oak St",
         email: server.email,
+        spentCents: 0,
+        lastJob: null,
+        createdAt: "2026-12-01T15:00:00.000Z",
       },
     }),
   searchJobsTable: () =>

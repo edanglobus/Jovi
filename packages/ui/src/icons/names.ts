@@ -1,7 +1,8 @@
 // One icon name map for both doors (ADR 0022): plain TypeScript, so @jovi/ui (phone) and
 // @jovi/ui/web may both import it. Each name gives its Lucide file; `mirror` turns it in
 // right-to-left (it points back or forward). Add a name only when a screen needs it, plus one
-// import in each door's Icon.tsx (names.test.ts checks both).
+// import in each door's Icon.tsx (names.test.ts checks both). Trade and job type icons go in
+// job-type-names.ts: the web's Icon is in the first load.
 export const ICONS = {
   home: { lucide: "house" },
   calendar: { lucide: "calendar" },
@@ -41,8 +42,8 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** The same props on web and phone. `color` is a token value (`var(--color-*)` or `colors.*`). */
-export interface IconProps {
-  name: IconName;
+export interface IconProps<Name extends string = IconName> {
+  name: Name;
   /** Pixels; 20 by default (design v4: 24 grid shown at 20). */
   size?: number;
   color?: string;
@@ -51,6 +52,7 @@ export interface IconProps {
 export const ICON_SIZE = 20;
 
 /** True when the icon points back or forward, so it turns in right-to-left. */
-export function mirrors(name: IconName): boolean {
-  return "mirror" in ICONS[name];
+export function mirrors(name: string): boolean {
+  const icons: Record<string, { lucide: string; mirror?: true } | undefined> = ICONS;
+  return icons[name]?.mirror === true;
 }

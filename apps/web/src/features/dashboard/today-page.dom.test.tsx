@@ -128,6 +128,9 @@ const calendarJob = (parts: Partial<CalendarJob> = {}): CalendarJob => {
     minutes: 60,
     quotedPriceCents: null,
     offeredTo: 0,
+    customerName: null,
+    lateSince: null,
+    techPhone: null,
     ...parts,
   };
 };
@@ -221,6 +224,8 @@ const world = {
   assign: (_input: Input): Result | Promise<Result> => ok({ job: {} }),
   anyJob: true,
   search: null as (() => Result) | null,
+  /** The person's own login (B483); null: the API has none, so no name. */
+  login: null as (() => Result | Promise<Result>) | null,
 };
 
 function calendarOf(from: string): Result {
@@ -267,8 +272,10 @@ function answer(route: string, input: unknown): Result | Promise<Result> {
     if (world.search) return world.search();
     return ok({ items: world.anyJob ? [{ id: A }] : [], nextCursor: null, totals: [] });
   }
-  return failed("not_found", 404);
+  return otherAnswer(route);
 }
+const otherAnswer = (route: string): Result | Promise<Result> =>
+  route === "getMyLogin" && world.login ? world.login() : failed("not_found", 404);
 
 let host: HTMLElement;
 let root: Root;
@@ -393,6 +400,7 @@ beforeEach(() => {
   world.assign = () => ok({ job: {} });
   world.anyJob = true;
   world.search = null;
+  world.login = null;
   online = true;
   onlineManager.setOnline(true);
   vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => online);
@@ -1317,5 +1325,111 @@ describe("today permissions", () => {
     expect(pageWords()).not.toContain("Try again");
     expect(callsOf("getBoard")).toEqual([]);
     expect(callsOf("getCalendar")).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (Web Today)
+describe("today greets the person by name (B483)", () => {
+  const login = (parts: { name?: string | null | undefined } = {}) =>
+    ok({ email: "boss@keys.test", username: "locksmith_1", ...parts });
+
+  it('Given the name "Avi Cohen", when Today shows at 9:00 AM business time, then the title is "Good morning, Avi"', async () => {
+    vi.setSystemTime(new Date("2026-12-22T15:00:00Z"));
+    world.login = () => login({ name: "Avi Cohen" });
+
+    await open();
+
+    expect(title()).toBe("Good morning, Avi");
+  });
+
+  it("Given a name with spaces around it, then the title has its first word only", async () => {
+    world.login = () => login({ name: "  Avi   Cohen " });
+
+    await open();
+
+    expect(title()).toBe("Good morning, Avi");
+  });
+
+  it.each([
+    ["null", { name: null }],
+    ["missing", {}],
+    ["blank", { name: "   " }],
+  ])(
+    'Given no name (%s), then the title is "Good morning", never the username or email',
+    async (_, parts) => {
+      world.login = () => login(parts);
+
+      await open();
+
+      // The login was read, so the missing name is what is left out.
+      expect(callsOf("getMyLogin")).toHaveLength(1);
+      expect(title()).toBe("Good morning");
+      expect(pageWords()).not.toMatch(/locksmith_1|boss@keys/);
+    },
+  );
+
+  it('Given the login read is loading, then Today shows at once with "Good morning"; when the name arrives, the title gets it', async () => {
+    let arrive: (answer: Result) => void = () => undefined;
+    world.login = () =>
+      new Promise<Result>((resolve) => {
+        arrive = resolve;
+      });
+    await open();
+    const loading = { title: title(), needs: card(NEEDS), schedule: card(SCHEDULE) };
+
+    arrive(login({ name: "Avi Cohen" }));
+    await settle();
+
+    expect(loading.title).toBe("Good morning");
+    expect(loading.needs).toBeDefined();
+    expect(loading.schedule).toBeDefined();
+    expect(title()).toBe("Good morning, Avi");
+  });
+
+  it('Given the login read failed, then Today shows at once with "Good morning"', async () => {
+    world.login = () => failed("internal");
+
+    await open();
+
+    expect(callsOf("getMyLogin").length).toBeGreaterThan(0);
+    expect(title()).toBe("Good morning");
+    expect(card(NEEDS)).toBeDefined();
+    expect(card(SCHEDULE)).toBeDefined();
+    expect(pageWords()).not.toContain("Try again");
+  });
+
+  // Tokyo is UTC+9: its part of the day differs from Chicago's and from UTC's at each time.
+  it.each([
+    ["America/Chicago", "11:59 AM", "2026-12-22T17:59:00Z", "Good morning, Avi"],
+    ["America/Chicago", "12:00 PM", "2026-12-22T18:00:00Z", "Good afternoon, Avi"],
+    ["America/Chicago", "4:59 PM", "2026-12-22T22:59:00Z", "Good afternoon, Avi"],
+    ["America/Chicago", "5:00 PM", "2026-12-22T23:00:00Z", "Good evening, Avi"],
+    ["Asia/Tokyo", "12:30 PM", "2026-12-22T03:30:00Z", "Good afternoon, Avi"],
+    ["Asia/Tokyo", "8:00 PM", "2026-12-22T11:00:00Z", "Good evening, Avi"],
+  ])(
+    'Given a name and a business in %s at %s, then the title is "Good morning, Avi" before 12:00, "Good afternoon, Avi" before 17:00 and "Good evening, Avi" after, by the business time zone, and the line under it still has the board\'s own day',
+    async (timeZone, _clock, at, greeting) => {
+      vi.setSystemTime(new Date(at));
+      world.board = () => ok(today({ timeZone }));
+      world.login = () => login({ name: "Avi Cohen" });
+
+      await open();
+
+      expect(title()).toBe(greeting);
+      expect(texts(host)).toContain("Tuesday, December 22. Here is your day.");
+    },
+  );
+
+  it('Given no board yet, or a failed first read, then the title is "Today", with no name', async () => {
+    world.login = () => login({ name: "Avi Cohen" });
+    world.board = () => new Promise<Result>(() => undefined);
+    await open();
+    const loading = title();
+    world.board = () => failed("internal");
+
+    await openAgain();
+
+    expect(loading).toBe("Today");
+    expect(title()).toBe("Today");
   });
 });

@@ -13,7 +13,7 @@
 -- a day ago; what is done later through doors or plain writes leaves audit rows now.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(45);
 
 grant usage on schema extensions to jovi_api;
 
@@ -507,6 +507,157 @@ select results_eq(
      order by f, r$$,
   $$values ('42501'), ('42501'), ('42501'), ('42501'), ('42501'), ('42501')$$,
   'Given a member of business B, when they call `identity.get_started_signals`, `jobs.get_started_signals` or `ledger.get_started_signals` for business A directly, then they are refused'
+);
+
+-- Confirm setup (B471) ------------------------------------------------------------------------
+-- Spec: agent-os/specs/2026-12-23-0043-trade-packs. analytics.confirm_get_started_setup(business)
+-- answers like analytics.hide_get_started and keeps the first time in setup_confirmed_at.
+
+create function pg_temp.confirm(person text, business text) returns jsonb language sql as $$
+  select pg_temp.call_as(person, format('select analytics.confirm_get_started_setup(%L)::jsonb', pg_temp.id(business)))
+$$;
+
+-- A time column of business a<n>'s row; null when the row or the column is missing.
+create function pg_temp.time_of(n text, col text) returns timestamptz language plpgsql as $$
+declare
+  at timestamptz;
+begin
+  execute format('select %I from analytics.get_started where business_id = $1', col) into at
+    using pg_temp.id('a' || n);
+  return at;
+exception when others then
+  return null;
+end
+$$;
+
+-- Sets a kept time back, with no audit row, so a call that wrote it again would show.
+create function pg_temp.set_back(n text, col text) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  execute format('update analytics.get_started set %I = ''2026-01-01 12:00Z'' where business_id = $1', col)
+    using pg_temp.id('a' || n);
+  set local session_replication_role = origin;
+exception when others then
+  set local session_replication_role = origin;
+end
+$$;
+
+create function pg_temp.audit_rows(n text) returns int language sql as $$
+  select count(*)::int from audit.log where business_id = pg_temp.id('a' || n)
+$$;
+
+select has_column('analytics', 'get_started', 'setup_confirmed_at',
+  'analytics.get_started keeps when setup was confirmed');
+select has_function('analytics', 'confirm_get_started_setup', array['uuid'],
+  'analytics.confirm_get_started_setup(business) exists');
+
+-- a15 is confirmed, a16 never, a17 confirmed then hidden, a18 hidden then confirmed.
+select pg_temp.old_business(n) from unnest(array['15', '16', '17', '18']) n;
+select pg_temp.member('15', '315', 'owner');
+
+create temp table first_confirm as select pg_temp.confirm('115', 'a15') as answer;
+select is(
+  (select answer from first_confirm),
+  pg_temp.want(true, false, false, false, false, false),
+  'Given a new business with nothing changed, when the owner confirms setup, then the answer is 200, `job_types_and_split` is done, `doneCount` is 1, and the other steps are unchanged'
+);
+
+select results_eq(
+  $$select actor_user_id from audit.log
+     where business_id = pg_temp.id('a15') and table_name = 'analytics.get_started'$$,
+  $$values (pg_temp.id('115'))$$,
+  'Given the owner confirms, then the audit log has one row for `analytics.get_started` with the owner as actor'
+);
+
+-- A hide makes a row too: a row alone must not count as confirmed.
+create temp table not_confirmed as select pg_temp.read('116', 'a16') as fresh;
+select pg_temp.hide('116', 'a16');
+select results_eq(
+  $$select (select fresh from not_confirmed), pg_temp.read('116', 'a16')$$,
+  $$values (pg_temp.want(false, false, false, false, false, false),
+            pg_temp.want(false, false, false, false, false, true))$$,
+  'Given a new business that was not confirmed, when the owner reads get started, then `job_types_and_split` is still not done'
+);
+
+select is(
+  pg_temp.read('315', 'a15'),
+  pg_temp.want(true, false, false, false, false, false),
+  'Given a confirmed business, when the owner reads get started later, then the step is still done'
+);
+
+select pg_temp.set_back('15', 'setup_confirmed_at');
+create temp table confirm_audit as select pg_temp.audit_rows('15') as n;
+create temp table second_confirm as select pg_temp.confirm('115', 'a15') as answer;
+select results_eq(
+  $$select (select answer from second_confirm),
+           pg_temp.time_of('15', 'setup_confirmed_at'),
+           pg_temp.audit_rows('15') - (select n from confirm_audit),
+           pg_temp.hidden_rows('15')$$,
+  $$values (pg_temp.want(true, false, false, false, false, false), '2026-01-01 12:00Z'::timestamptz, 0, 1)$$,
+  'Given a confirmed business, when the owner confirms again, then the answer is the same, the first time is kept, and no second audit row is written'
+);
+
+select pg_temp.confirm('117', 'a17');
+select pg_temp.set_back('17', 'setup_confirmed_at');
+create temp table hide_confirmed as select pg_temp.hide('117', 'a17') as answer;
+select results_eq(
+  $$select (select answer from hide_confirmed), pg_temp.time_of('17', 'hidden_at') is not null,
+           pg_temp.time_of('17', 'setup_confirmed_at')$$,
+  $$values (pg_temp.want(true, false, false, false, false, true), true, '2026-01-01 12:00Z'::timestamptz)$$,
+  'Given a confirmed business, when the owner hides the card, then `hidden` is true and the step stays done'
+);
+
+select pg_temp.hide('118', 'a18');
+select pg_temp.set_back('18', 'hidden_at');
+create temp table confirm_hidden as select pg_temp.confirm('118', 'a18') as answer;
+select results_eq(
+  $$select (select answer from confirm_hidden), pg_temp.time_of('18', 'hidden_at'),
+           pg_temp.time_of('18', 'setup_confirmed_at') is not null$$,
+  $$values (pg_temp.want(true, false, false, false, false, true), '2026-01-01 12:00Z'::timestamptz, true)$$,
+  'Given a hidden card, when the owner confirms, then the step is done, `hidden` stays true and the first hide time is kept'
+);
+
+create temp table hide_audit as select pg_temp.audit_rows('18') as n;
+create temp table hide_again as select pg_temp.hide('118', 'a18') as answer;
+select results_eq(
+  $$select (select answer from hide_again), pg_temp.time_of('18', 'hidden_at'),
+           pg_temp.audit_rows('18') - (select n from hide_audit)$$,
+  $$values (pg_temp.want(true, false, false, false, false, true), '2026-01-01 12:00Z'::timestamptz, 0)$$,
+  'Given a hidden and confirmed business, when the owner hides again, then the first hide time is kept and no audit row is written'
+);
+
+select results_eq(
+  $$select pg_temp.step(pg_temp.read('115', 'a15'), 'job_types_and_split'),
+           pg_temp.step(pg_temp.read('116', 'a16'), 'job_types_and_split')$$,
+  $$values (true, false)$$,
+  'Given business A is confirmed, when the owner of business B reads B''s get started, then B''s step is not done'
+);
+
+-- a11 has a tech (211) and a dispatcher (311); a12's owner lost business.manage above.
+select results_eq(
+  $$select pg_temp.confirm('211', 'a11') ->> 'error', pg_temp.confirm('311', 'a11') ->> 'error',
+           pg_temp.hidden_rows('11')$$,
+  $$values ('42501', '42501', 0)$$,
+  'Given a tech or dispatcher of business A (no `business.manage`), when they confirm A''s setup, then they get 403 `permission_denied` and nothing is saved'
+);
+select results_eq(
+  $$select pg_temp.confirm('112', 'a12') ->> 'error', pg_temp.hidden_rows('12')$$,
+  $$values ('42501', 0)$$,
+  'Given the owner lost `business.manage` after the token was issued, when they confirm, then they get 403 (checked live)'
+);
+select results_eq(
+  $$select pg_temp.confirm('110', 'a11'), pg_temp.hidden_rows('11'),
+           pg_temp.step(pg_temp.read('111', 'a11'), 'job_types_and_split')$$,
+  $$values ('{"outcome": "not_found"}'::jsonb, 0, false)$$,
+  'Given the owner of business B, when they confirm business A''s setup, then they get 404 `not_found` and A is not confirmed'
+);
+
+select is(
+  (select array_agg(r order by r)
+     from unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
+    where has_function_privilege(r, to_regprocedure('analytics.confirm_get_started_setup(uuid)')::oid, 'EXECUTE')),
+  array['jovi_api'],
+  'Given the new database function, then only `jovi_api` may run it'
 );
 
 select * from finish();

@@ -1,5 +1,5 @@
-import type { Business, Invite } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { type Business, type Invite, LEGAL_PAGES } from "@jovi/shared";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { createInvite, joinInvite, resendInvite } from "./invites";
@@ -281,5 +281,50 @@ describe("invite by email", () => {
 
     expect(result).toEqual({ ok: true, value: { invite: emailInvite, token: TOKEN, link: LINK } });
     expect(sent).toEqual([]);
+  });
+});
+
+// B325. Spec: agent-os/specs/2026-12-23-0041-terms-privacy-pages (Emails). The one switch is the
+// object `LEGAL_PAGES`, read when the email is made.
+describe("invite email: Terms and Privacy", () => {
+  const TERMS = "https://app.example.com/terms";
+  const PRIVACY = "https://app.example.com/privacy";
+  const legal = LEGAL_PAGES as { areLive: boolean };
+  const wasLive = legal.areLive;
+  const saved = { outcome: "created", invite: emailInvite, ...keyPro } as const;
+  const emailFrom = async (webAddress: string | null) => {
+    const { create, sent } = setup(saved, undefined, undefined, undefined, webAddress);
+    const result = await create(OLIVE, emailRow);
+    expect(result).toMatchObject({ ok: true, value: { emailSent: true } });
+    return { text: String(sent[0]?.text), html: String(sent[0]?.html) };
+  };
+
+  afterEach(() => {
+    legal.areLive = wasLive;
+  });
+
+  it("Given an invite email, then its text and html end with links to Terms and Privacy", async () => {
+    const { text, html } = await emailFrom("https://app.example.com");
+
+    const textEnd = text.slice(text.indexOf("Sent by Servlex for Key Pro"));
+    const lastLinks = [...html.matchAll(/<a [^>]*href="([^"]*)"/g)].slice(-2).map((m) => m[1]);
+    expect(textEnd).toContain(TERMS);
+    expect(textEnd).toContain(PRIVACY);
+    expect(text).toMatch(/\/(terms|privacy)\s*$/);
+    expect(lastLinks.sort()).toEqual([PRIVACY, TERMS]);
+    expect(html.lastIndexOf("Sent by Servlex for Key Pro")).toBeLessThan(html.indexOf(PRIVACY));
+  });
+
+  it("Given no public address or the pages are not live, then the invite email is sent with no Terms or Privacy link", async () => {
+    const live = await emailFrom("https://app.example.com");
+    const noAddress = await emailFrom(null);
+    legal.areLive = false;
+    const notLive = await emailFrom("https://app.example.com");
+
+    // The guard means something only when the links are there otherwise.
+    expect(live.text).toContain(PRIVACY);
+    for (const { text, html } of [noAddress, notLive]) {
+      expect(`${text} ${html}`).not.toMatch(/terms|privacy/i);
+    }
   });
 });
