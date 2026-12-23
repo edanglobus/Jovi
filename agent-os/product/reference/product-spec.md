@@ -199,7 +199,7 @@ debounce, server paging, filters in URL and state, RLS enforces access.
 
 Calendar shows the jobs themselves, so it is always current and needs no sync.
 
-- Owner: day view with a column per tech plus "Unassigned"; week view; blocks colored by status;
+- Owner: day view with a column per tech plus "Needs a tech"; week view; blocks colored by status;
   "now" line; tap an empty slot to create a job with time and tech filled; overlap warning.
 - Tech: "My schedule" list for today and week; push 30 minutes before a scheduled job.
 - V1: drag to move, availability and time off, suggest only free techs. V2: Google Calendar sync.
