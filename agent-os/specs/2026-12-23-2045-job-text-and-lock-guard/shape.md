@@ -8,13 +8,13 @@ error code, table or permission.
 A NUL or half a surrogate pair reaches Postgres and ends as a 500; other control characters are saved and
 hide text. Now 400 `validation_failed` on the field, with the rules `contract/jobs.ts` already has.
 
-| Field                       | Routes                                                                              | Rule                          |
-| --------------------------- | ----------------------------------------------------------------------------------- | ----------------------------- |
-| `parts[].name`              | `closeJob`, `previewJobClose`                                                       | `cleanLine`                   |
-| `name`                      | `addJobType`, `editJobType`                                                         | `cleanLine`                   |
-| `q`                         | `searchCustomers`, `searchJobs`, `searchJobsTable`, `exportJobs`, `queueJobsExport` | `cleanLine`                   |
-| `name`, `lastAddress`       | `editCustomer`                                                                      | has `anyControl`, gets halves |
-| `reason`, `cancelReason`    | `cancelJob`, `closeJob` customer canceled                                           | as `notes`: lines, tabs stay  |
+| Field                    | Routes                                                                              | Rule                          |
+| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------- |
+| `parts[].name`           | `closeJob`, `previewJobClose`                                                       | `cleanLine`                   |
+| `name`                   | `addJobType`, `editJobType`                                                         | `cleanLine`                   |
+| `q`                      | `searchCustomers`, `searchJobs`, `searchJobsTable`, `exportJobs`, `queueJobsExport` | `cleanLine`                   |
+| `name`, `lastAddress`    | `editCustomer`                                                                      | has `anyControl`, gets halves |
+| `reason`, `cancelReason` | `cancelJob`, `closeJob` customer canceled                                           | as `notes`: lines, tabs stay  |
 
 - `cleanLine` and the notes rule are private to `contract/jobs.ts`. `customers.ts` and `ledger.ts` need them
   too: move them to one contract file, not exported from the package. Watch for an import loop
@@ -24,12 +24,12 @@ hide text. Now 400 `validation_failed` on the field, with the rules `contract/jo
 
 Where the apps clean, before the new rule can refuse a paste:
 
-| Text                        | Place                                                                                                    | Helper       |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- | ------------ |
-| Part name                   | `packages/shared/src/close-job.ts` (`addPart` blank check, `partLines`), both apps                       | `oneLine`    |
-| Reasons                     | web `jobs/cancel.ts`; phone `board/cancel.ts`, `tech-job/close-form.ts`                                  | `cleanLines` |
-| Job type name               | web `ui/job-type-save.ts` `fieldsOf` (the phone has no such form)                                        | `oneLine`    |
-| `q`                         | web `ui/search.ts` `searchText`; phone `search/search-box.ts`, `search/search.ts`, `customers/customers.ts` | `oneLine` |
+| Text          | Place                                                                                                       | Helper       |
+| ------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
+| Part name     | `packages/shared/src/close-job.ts` (`addPart` blank check, `partLines`), both apps                          | `oneLine`    |
+| Reasons       | web `jobs/cancel.ts`; phone `board/cancel.ts`, `tech-job/close-form.ts`                                     | `cleanLines` |
+| Job type name | web `ui/job-type-save.ts` `fieldsOf` (the phone has no such form)                                           | `oneLine`    |
+| `q`           | web `ui/search.ts` `searchText`; phone `search/search-box.ts`, `search/search.ts`, `customers/customers.ts` | `oneLine`    |
 
 Phone `board/cancel.ts` cuts the note at 250 characters, which can split an emoji: clean after the cut.
 
@@ -58,11 +58,11 @@ read does both (`jobs.take_back` does this already; tried on Postgres 16). The c
 Migration `20261224010000_own_job_before_lock.sql`, `create or replace` with the same signatures, so grants
 and `business_isolation.sql` stay:
 
-| Function                                                      | Newest body                              | Used by                                                      |
-| ------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| `jobs.move_status(uuid, uuid, text, double precision x3)`     | `20261214030000_job_status.sql`          | `moveJobStatus`                                              |
-| `jobs.close_check(uuid, uuid, text)`                          | `20261223227000_owner_close_early.sql`   | `jobs.close_view`, `jobs.close_job`                          |
-| `jobs.estimate_job(uuid, uuid, boolean)`, both branches alike | `20261222140000_estimates.sql`           | estimate reads and writes, `jobs.invoice_job`                |
+| Function                                                      | Newest body                            | Used by                                       |
+| ------------------------------------------------------------- | -------------------------------------- | --------------------------------------------- |
+| `jobs.move_status(uuid, uuid, text, double precision x3)`     | `20261214030000_job_status.sql`        | `moveJobStatus`                               |
+| `jobs.close_check(uuid, uuid, text)`                          | `20261223227000_owner_close_early.sql` | `jobs.close_view`, `jobs.close_job`           |
+| `jobs.estimate_job(uuid, uuid, boolean)`, both branches alike | `20261222140000_estimates.sql`         | estimate reads and writes, `jobs.invoice_job` |
 
 Answers don't change. The action check still runs first (42501, a 403), and a job that is missing, of another
 business or of another tech is still `not_found` (404; `estimate_job` answers null).
