@@ -9,14 +9,14 @@ is in, before the red tests. Paths are under `apps/web/src/features/` unless the
 
 ## Whose files
 
-| Mine                                                                                          | Not mine                                                                                      |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `team/**`                                                                                     | `customers`, `jobs`                                                                           |
-| `ui/invite.ts`, `ui/use-invite.ts`, `ui/InviteBody.tsx`, `ui/ShareChoices.tsx`, their exports | The rest of `ui` (B322 / PR 798 moves the logo, receipt and job type parts there)             |
+| Mine                                                                                           | Not mine                                                                                        |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `team/**`                                                                                      | `customers`, `jobs`                                                                             |
+| `ui/invite.ts`, `ui/use-invite.ts`, `ui/InviteBody.tsx`, `ui/ShareChoices.tsx`, their exports  | The rest of `ui` (B322 / PR 798 moves the logo, receipt and job type parts there)               |
 | `setup/pages/setup-invite-page.tsx`, `setup/hooks/use-setup-invite.ts`: only the form's wiring | Setup steps 1 to 3, `setup-steps.ts`, routes, the invite page's title, subtitle and look (B472) |
-| `i18n/en.ts`: `team.*`, `settings.help.a.invite`, `setUpInvite.shareHint` (goes)               | `setUpInvite.subtitle`: PR 798 makes it "Step 4 of 4"                                         |
-| `packages/shared/src/phone.ts`: two link builders                                             |                                                                                               |
-| `packages/ui`: three icon names, `DrawerActions`                                              |                                                                                               |
+| `i18n/en.ts`: `team.*`, `settings.help.a.invite`, `setUpInvite.shareHint` (goes)               | `setUpInvite.subtitle`: PR 798 makes it "Step 4 of 4"                                           |
+| `packages/shared/src/phone.ts`: two link builders                                              |                                                                                                 |
+| `packages/ui`: three icon names, `DrawerActions`                                               |                                                                                                 |
 
 `index.ts` of `ui` and `@jovi/ui/web`, `en.ts`, the two `AGENTS.md` and `setup-invite.dom.test.tsx` are also
 changed by PR 798: add lines next to the invite ones, keep both sides in a merge.
@@ -31,10 +31,10 @@ changed by PR 798: add lines next to the invite ones, keep both sides in a merge
 - `InviteBody` draws the fields or the ways of the step. No head, no footer, no width of its own, so B472
   can put it in its own layout. `inviteMessage` is exported for B472's message preview
 
-| Step    | Shows                                                                                                     | Main button                                              |
-| ------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `form`  | Name, Send it by, Mobile phone or Email, Tech share, the message box                                      | "Open Messages", "Open WhatsApp", or "Send email invite" |
-| `again` | Send it by, the phone or email (filled with the saved one), "The old link stops working."                 | "Send a new link"                                        |
+| Step    | Shows                                                                                                      | Main button                                              |
+| ------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `form`  | Name, Send it by, Mobile phone or Email, Tech share, the message box                                       | "Open Messages", "Open WhatsApp", or "Send email invite" |
+| `again` | Send it by, the phone or email (filled with the saved one), "The old link stops working."                  | "Send a new link"                                        |
 | `ready` | Name and "Waiting to join · works until Dec 29", then the ways: the one used, the other two, Copy the link | Done (the caller's)                                      |
 
 - **Send it by**: `Segmented field`. Text is picked first. A typed phone and a typed email are both kept while
@@ -52,11 +52,11 @@ changed by PR 798: add lines next to the invite ones, keep both sides in a merge
 
 ## Sending
 
-| Way      | Call                                             | Then                                                                 |
-| -------- | ------------------------------------------------ | -------------------------------------------------------------------- |
-| Text     | `createInvite` with `channel: "text"`, `phone`   | `smsUrl(phone, message)`: `sms:+15125550163?&body=...` (iPhone and Android) |
-| WhatsApp | same with `"whatsapp"`                           | `whatsAppUrl(phone, message)`: `https://wa.me/15125550163?text=...` |
-| Email    | same with `"email"`, `email`                     | Nothing opens. `emailSent: false`: the ready step says so            |
+| Way      | Call                                           | Then                                                                        |
+| -------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
+| Text     | `createInvite` with `channel: "text"`, `phone` | `smsUrl(phone, message)`: `sms:+15125550163?&body=...` (iPhone and Android) |
+| WhatsApp | same with `"whatsapp"`                         | `whatsAppUrl(phone, message)`: `https://wa.me/15125550163?text=...`         |
+| Email    | same with `"email"`, `email`                   | Nothing opens. `emailSent: false`: the ready step says so                   |
 
 - `smsUrl` and `whatsAppUrl` sit by `callUrl` in `packages/shared/src/phone.ts`, so B480 uses the same
 - **WhatsApp's tab**: browsers block a tab opened after an answer. Open an empty one in the press (after the
@@ -74,16 +74,16 @@ changed by PR 798: add lines next to the invite ones, keep both sides in a merge
 - The link is only in this state: `gcTime: 0`, and closing, Done, Skip or another business drops it. An answer that
   lands after that is not shown and opens nothing; Team still reads the list again
 
-| Answer                         | The person reads                                                                              |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| 409 `already_member`           | "This person is already on your team." (was "This phone ...")                                 |
-| 409 `invite_used`              | "Tom already joined." The team is read again                                                  |
-| 429 `rate_limited`             | "Too many invite emails today. Send it by text or WhatsApp, or try tomorrow."                 |
-| 400                            | "Check the name and the phone or email."                                                      |
-| No answer                      | "Check your connection and try again." Sending again is safe: it replaces the first invite    |
-| Create: 403, 404               | Team hides all, as today (`onLost`)                                                           |
-| Resend, cancel: 403            | same                                                                                          |
-| Resend, cancel: 404            | "This invite is no longer there." The team is read again (that read hides all if access is gone) |
+| Answer               | The person reads                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| 409 `already_member` | "This person is already on your team." (was "This phone ...")                                    |
+| 409 `invite_used`    | "Tom already joined." The team is read again                                                     |
+| 429 `rate_limited`   | "Too many invite emails today. Send it by text or WhatsApp, or try tomorrow."                    |
+| 400                  | "Check the name and the phone or email."                                                         |
+| No answer            | "Check your connection and try again." Sending again is safe: it replaces the first invite       |
+| Create: 403, 404     | Team hides all, as today (`onLost`)                                                              |
+| Resend, cancel: 403  | same                                                                                             |
+| Resend, cancel: 404  | "This invite is no longer there." The team is read again (that read hides all if access is gone) |
 
 ## Team
 
@@ -121,18 +121,18 @@ The form and `DataTable` must stay in the lazy files of Team and setup. Measure 
 
 ## Existing tests that change
 
-| File                                       | What changes                                                                                                                                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File                                       | What changes                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `team/pages/team-page.dom.test.tsx`        | Rows are members only and invites are in the waiting table; the whole "team page invite" part: `Mobile phone`, share picked not typed, button on with its lines, `channel` in the body, ready step for the link dialog, new error words. The permissions part only through `fill()` and the button's name |
-| `team/team.test.ts`                        | Invite rows move to tests of the waiting rows; the header line stays                                                                                                                                                |
-| `team/hooks/use-team-actions.dom.test.tsx` | Moves to `ui/use-invite.dom.test.tsx`: the token leaves the cache on close, same rule                                                                                                                               |
-| `team/api.test.ts`                         | `readSplit` import only                                                                                                                                                                                             |
-| `team/tech-panel.dom.test.tsx`             | "Invite a tech over an open tech": finds the form by "Mobile phone", and is over the panel as an open `aria-modal` dialog, not by an inline `z-index`                                                                |
-| `team/no-share-choice-copy.test.ts`        | Must pass unchanged                                                                                                                                                                                                 |
-| `ui/invite.test.ts`                        | Form shape (channel, email, `ShareChoice`), bodies with `channel`, error words; the typed percent checks go with the field                                                                                         |
-| `setup/setup-invite.dom.test.tsx`          | Fields, button name, share picked, `channel` in the body, ready step, moved names in "team keeps working". Skip, business choice (B291), reload and colors stay                                                     |
-| `settings/pages/help-page.dom.test.tsx`    | "works for 7 days" is "works once, for 7 days"                                                                                                                                                                      |
-| `packages/ui` door and icon name tests     | The new names                                                                                                                                                                                                       |
+| `team/team.test.ts`                        | Invite rows move to tests of the waiting rows; the header line stays                                                                                                                                                                                                                                      |
+| `team/hooks/use-team-actions.dom.test.tsx` | Moves to `ui/use-invite.dom.test.tsx`: the token leaves the cache on close, same rule                                                                                                                                                                                                                     |
+| `team/api.test.ts`                         | `readSplit` import only                                                                                                                                                                                                                                                                                   |
+| `team/tech-panel.dom.test.tsx`             | "Invite a tech over an open tech": finds the form by "Mobile phone", and is over the panel as an open `aria-modal` dialog, not by an inline `z-index`                                                                                                                                                     |
+| `team/no-share-choice-copy.test.ts`        | Must pass unchanged                                                                                                                                                                                                                                                                                       |
+| `ui/invite.test.ts`                        | Form shape (channel, email, `ShareChoice`), bodies with `channel`, error words; the typed percent checks go with the field                                                                                                                                                                                |
+| `setup/setup-invite.dom.test.tsx`          | Fields, button name, share picked, `channel` in the body, ready step, moved names in "team keeps working". Skip, business choice (B291), reload and colors stay                                                                                                                                           |
+| `settings/pages/help-page.dom.test.tsx`    | "works for 7 days" is "works once, for 7 days"                                                                                                                                                                                                                                                            |
+| `packages/ui` door and icon name tests     | The new names                                                                                                                                                                                                                                                                                             |
 
 `test/people-api.fake.ts` answers `resendInvite`, `cancelInvite`, `listMyBusinesses`.
 
