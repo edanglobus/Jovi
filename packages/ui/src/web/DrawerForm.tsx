@@ -8,11 +8,6 @@ import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 import { TextLink } from "./TextLink";
 
-/** The form's rows, one under the other. */
-export function DrawerForm({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-5">{children}</div>;
-}
-
 /** Two fields in a line, equally wide. */
 export function DrawerPair({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 items-start gap-4 *:min-w-0">{children}</div>;
@@ -26,12 +21,12 @@ export type DrawerFieldProps = {
   errorPath?: string;
 };
 
-/** A label over something that names itself (a `Segmented`), or over a line in its place. */
+/** A label over a line in a field's place, e.g. while its choices load. */
 export function DrawerField({ label, children, error, errorPath }: DrawerFieldProps) {
   return (
     <div className="flex flex-col gap-1.5 font-sans">
       <span className="text-label text-text-primary">{label}</span>
-      <div className="flex flex-col gap-4">{children}</div>
+      {children}
       <FieldLine id={undefined} hint={undefined} error={error} errorPath={errorPath} />
     </div>
   );

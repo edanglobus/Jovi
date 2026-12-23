@@ -30,7 +30,7 @@ export type DrawerProps = {
   /** A short line above the title (the job's status). */
   eyebrow?: ReactNode;
   /** The way back, above the title: "Sarah Miller · 1042" and what it does. */
-  back?: { label: string; onBack: () => void };
+  back?: { label: string; onBack: () => void; disabled?: boolean };
   /** The line under the title. */
   facts?: ReactNode;
   /** Call, Text and Map (`ButtonLink`s), under the facts. */
@@ -161,7 +161,7 @@ export function Drawer({
           <div className="flex shrink-0 items-start gap-3 border-0 border-b border-solid border-border-default px-6 py-5 max-[600px]:px-4">
             <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
               {back ? (
-                <TextLink onClick={back.onBack}>
+                <TextLink onClick={back.onBack} disabled={back.disabled}>
                   <span className="flex items-center gap-1.5">
                     <Icon name="chevron-back" size={16} />
                     {back.label}

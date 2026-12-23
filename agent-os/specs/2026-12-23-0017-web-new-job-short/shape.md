@@ -121,7 +121,7 @@ keeps it while the drawer is open and passes `customer` to `NewJobDrawer`. As on
   `lengthChipsFor`: Edit job uses them until B470. `features/jobs` is not touched
 - `apps/web/src/features/ui/new-job-opener.ts` and its `index.ts`; `features/shell` `AppShell.tsx`
   (passes the customer, drops `OverPanel` round New job)
-- `packages/ui/src/web`: `Segmented` gets `fill` (equal parts, full width), new `Select` (native, the
+- `packages/ui/src/web`: `Segmented` `field` (B321: label, equal parts, full width), new `Select` (native, the
   `Input` look) and `ChoiceChips` (the phone's name and props), with stories. Tailwind reads only
   `packages/ui`, so these can't be classes in the app
 - `apps/web/src/i18n/en.ts`, `apps/web/AGENTS.md`, `packages/ui/AGENTS.md`

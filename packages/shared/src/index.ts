@@ -78,6 +78,33 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+// Closing a job, both apps (B321, moved down from the phone).
+export {
+  addPart,
+  askPreview,
+  CLOSE_PREVIEW_DEBOUNCE_MS,
+  type CloseBody,
+  type CloseOutcome,
+  changeCount,
+  closeKey,
+  closeOutcome,
+  type DoneClose,
+  doneCloseBody,
+  donePreviewBody,
+  type MethodPick,
+  needsPartsConfirm,
+  type PartDraft,
+  type PreviewBody,
+  type PreviewState,
+  type PreviewView,
+  partsTotals,
+  pickMethod,
+  pickPaidTo,
+  previewAnswered,
+  removePart,
+  type SentClose,
+  startPreview,
+} from "./close-job";
 export {
   type AppConfig,
   type AppEnv,
@@ -99,6 +126,7 @@ export {
   JOB_REMINDER_MINUTES,
   MAX_CALENDAR_DAYS,
   MAX_CLOSE_CENTS,
+  MAX_PART_NAME,
   OFFER_ALERT_MINUTES,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -749,6 +777,17 @@ export {
   readBusinessesClaim,
 } from "./permissions";
 export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+// How big a photo is sent (B171, for the web too since B321).
+export {
+  fitLongEdge,
+  PHOTO_LONG_EDGE,
+  PHOTO_QUALITY,
+  type PhotoRule,
+  type PhotoSize,
+  photoRuleFor,
+  RECEIPT_LONG_EDGE,
+  RECEIPT_QUALITY,
+} from "./photo-size";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,

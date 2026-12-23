@@ -8,15 +8,17 @@ import { ButtonLink } from "./ButtonLink";
 import { Checkbox } from "./Checkbox";
 import { ChoiceChips } from "./ChoiceChips";
 import { DRAWER_ROOM, Drawer } from "./Drawer";
-import { DrawerField, DrawerForm, DrawerMore, DrawerPair, DrawerPicks } from "./DrawerForm";
+import { DrawerMore, DrawerPair, DrawerPicks } from "./DrawerForm";
 import {
   DrawerAmount,
   DrawerFacts,
+  DrawerFields,
   DrawerLines,
   DrawerNote,
   DrawerPeople,
   DrawerPerson,
   DrawerPhoto,
+  DrawerRow,
   DrawerSection,
 } from "./DrawerParts";
 import { Input } from "./Input";
@@ -256,7 +258,7 @@ const optionsOf = (...labels: string[]) => labels.map((label) => ({ value: label
 function NewJobForm({ isOpen = false }: { isOpen?: boolean }) {
   const [open, setOpen] = useState(isOpen);
   return (
-    <DrawerForm>
+    <DrawerFields>
       <DrawerPair>
         <Input label="Phone" defaultValue="(512) 201-4410" hint="4 past jobs, last $185.00" />
         <Input label="Name" defaultValue="Sarah Miller" />
@@ -269,17 +271,15 @@ function NewJobForm({ isOpen = false }: { isOpen?: boolean }) {
         onPick={nothing}
         more={{ label: "More", onMore: nothing }}
       />
-      <DrawerField label="When">
+      <Segmented
+        field
+        label="When"
+        options={optionsOf("Now", "Later today", "Pick a day")}
+        defaultValue="Now"
+      />
+      <div className="flex flex-col gap-4">
         <Segmented
-          fill
-          label="When"
-          options={optionsOf("Now", "Later today", "Pick a day")}
-          defaultValue="Now"
-        />
-      </DrawerField>
-      <DrawerField label="Who gets it">
-        <Segmented
-          fill
+          field
           label="Who gets it"
           options={optionsOf("All free techs", "One tech", "Me", "Decide later")}
           defaultValue="All free techs"
@@ -291,7 +291,7 @@ function NewJobForm({ isOpen = false }: { isOpen?: boolean }) {
             { id: "2", name: "Dani Reyes", line: "Free until 5:15 PM" },
           ]}
         />
-      </DrawerField>
+      </div>
       <DrawerMore
         open={open}
         onOpenChange={setOpen}
@@ -306,7 +306,7 @@ function NewJobForm({ isOpen = false }: { isOpen?: boolean }) {
         <Textarea label="Notes for the tech" placeholder="What should they know before they go?" />
         <Checkbox label="Urgent" hint="Techs see a red Urgent tag" />
       </DrawerMore>
-    </DrawerForm>
+    </DrawerFields>
   );
 }
 
@@ -358,6 +358,71 @@ export const PickAPerson: StoryObj = {
           { id: "3", name: "Bo Lind", line: "Not taking offers" },
         ]}
       />
+    </div>
+  ),
+};
+
+/** A form: fields with their label over them, rows, and the numbers they make (web-close-job). */
+export const CloseJob: StoryObj = {
+  render: () => (
+    <div className="h-[600px] bg-bg-page p-6 font-sans">
+      <Drawer
+        defaultOpen
+        title="Close the job"
+        back={{ label: "Omar Haddad · #1041", onBack: nothing }}
+        closeLabel="Close"
+        footer={
+          <>
+            <Button size="sm" variant="secondary">
+              Cancel
+            </Button>
+            <Button size="sm" icon="check">
+              Close job · $130.00
+            </Button>
+          </>
+        }
+      >
+        <DrawerSection>
+          <DrawerFields>
+            <Input label="Customer paid" start="$" defaultValue="130.00" hint="Same as the quote" />
+            <Segmented
+              field
+              label="How"
+              options={[
+                { value: "cash", label: "Cash" },
+                { value: "card", label: "Card" },
+                { value: "zelle", label: "Zelle" },
+                { value: "other", label: "Other" },
+              ]}
+              defaultValue="cash"
+            />
+          </DrawerFields>
+        </DrawerSection>
+        <DrawerSection>
+          <DrawerRow
+            icon="briefcase"
+            title="Parts Dani paid for"
+            line="1 part · $12.00"
+            end={<TextLink>Edit</TextLink>}
+          />
+          <DrawerRow
+            icon="camera"
+            title="Photo of the finished work"
+            line="Optional"
+            end={<TextLink>Add</TextLink>}
+          />
+        </DrawerSection>
+        <DrawerSection title="The split">
+          <DrawerLines
+            size="lg"
+            items={[
+              { key: "tech", label: "Dani keeps", value: "$53.30" },
+              { key: "you", label: "Dani gives you", value: "$76.70", look: "positive" },
+            ]}
+          />
+          <DrawerNote>Dani gets $12.00 back for parts, plus 35%: $41.30</DrawerNote>
+        </DrawerSection>
+      </Drawer>
     </div>
   ),
 };

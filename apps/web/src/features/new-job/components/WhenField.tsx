@@ -1,5 +1,5 @@
 // When (B81, B380): Now, a time later today, or a day and a time, in the business time zone.
-import { DrawerField, DrawerPair, Input, Segmented } from "@jovi/ui/web";
+import { DrawerPair, Input, Segmented } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { type When, whenChoices } from "../form";
@@ -49,35 +49,33 @@ export function WhenField({ form }: { form: NewJobForm }) {
     />
   );
   return (
-    <div data-field="when">
-      <DrawerField label={t("newJob.when")}>
-        <Segmented
-          fill
-          label={t("newJob.when")}
-          options={whenChoices.map((value) => ({ value, label: t(`newJob.when.${value}`) }))}
-          value={draft.when}
-          onValueChange={pick}
-        />
-        {draft.when === "now" ? null : (
-          <DrawerPair>
-            {isToday ? null : (
-              <Input
-                name="day"
-                type="date"
-                label={t("newJob.when.day")}
-                disabled={timeZone === null}
-                min={timeZone ? todayIn(new Date(), timeZone) : undefined}
-                value={shown.day}
-                onChange={(event) => change(draft.when, { ...shown, day: event.target.value })}
-                {...(note && { hint: note })}
-                error={errors.scheduledAt}
-                errorPath="scheduledAt"
-              />
-            )}
-            {time}
-          </DrawerPair>
-        )}
-      </DrawerField>
+    <div data-field="when" style={{ display: "grid", gap: "var(--space-lg)" }}>
+      <Segmented
+        field
+        label={t("newJob.when")}
+        options={whenChoices.map((value) => ({ value, label: t(`newJob.when.${value}`) }))}
+        value={draft.when}
+        onValueChange={pick}
+      />
+      {draft.when === "now" ? null : (
+        <DrawerPair>
+          {isToday ? null : (
+            <Input
+              name="day"
+              type="date"
+              label={t("newJob.when.day")}
+              disabled={timeZone === null}
+              min={timeZone ? todayIn(new Date(), timeZone) : undefined}
+              value={shown.day}
+              onChange={(event) => change(draft.when, { ...shown, day: event.target.value })}
+              {...(note && { hint: note })}
+              error={errors.scheduledAt}
+              errorPath="scheduledAt"
+            />
+          )}
+          {time}
+        </DrawerPair>
+      )}
     </div>
   );
 }

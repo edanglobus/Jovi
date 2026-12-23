@@ -19,32 +19,39 @@ export type SegmentedProps<T extends string> = Omit<
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
-  /** Equal parts over the full width, on a gray track (a form's row). */
-  fill?: boolean;
+  /** In a form: the label shows above it, and equal options fill the width on a gray track. */
+  field?: boolean;
   className?: string;
 };
 
 // The ring is as wide as the padding, since a scrolling box cuts what is outside it.
 const GROUP = {
   pill: "inline-flex rounded-full border-border-default bg-bg-surface",
-  fill: "flex w-full rounded-control border-transparent bg-bg-selected",
+  field: "@container flex w-full rounded-control border-0 bg-bg-selected",
 };
 const PART = {
   pill: "shrink-0 rounded-full px-3 text-text-secondary data-checked:border-border-default",
-  // The parts are equal until a word needs more; then only that part grows.
-  fill: "min-w-max flex-[1_0_0] rounded-badge px-2 font-[500] text-text-tertiary data-checked:font-[600]",
+  // The parts are equal until a name needs more; then only that part grows (NAME stops it).
+  field:
+    "h-auto min-h-8 min-w-max flex-[1_0_0] rounded-badge px-2 py-1 font-[500] text-text-tertiary data-checked:font-[600]",
+};
+// A long name (a business) takes two lines at half the track, so two options always stay in sight.
+// 19 px: half the gap, and the part's padding and line.
+const NAME = {
+  pill: undefined,
+  field: "max-w-[calc(50cqw-19px)] whitespace-normal text-center wrap-anywhere",
 };
 
 export function Segmented<T extends string>({
   label,
   options,
   onValueChange,
-  fill = false,
+  field,
   className,
   ...props
 }: SegmentedProps<T>) {
-  const look = fill ? "fill" : "pill";
-  return (
+  const look = field ? "field" : "pill";
+  const group = (
     <RadioGroup
       {...props}
       aria-label={label}
@@ -67,9 +74,19 @@ export function Segmented<T extends string>({
             PART[look],
           )}
         >
-          {option.label}
+          <span className={NAME[look]}>{option.label}</span>
         </Radio.Root>
       ))}
     </RadioGroup>
+  );
+  if (!field) return group;
+  return (
+    <div className="flex flex-col gap-1.5 font-sans">
+      {/* The group has its name already. */}
+      <span aria-hidden="true" className="text-label text-text-primary">
+        {label}
+      </span>
+      {group}
+    </div>
   );
 }

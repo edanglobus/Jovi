@@ -2,7 +2,7 @@
 // side panel. Phone, name, address, job type, when and who first; the rest is under one link.
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
 import type { BusinessActions } from "@jovi/shared";
-import { Drawer, DrawerForm } from "@jovi/ui/web";
+import { Drawer, DrawerFields } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { Banner, type NewJobCustomer } from "../../ui";
@@ -72,14 +72,14 @@ export function NewJobForm({
             body={t("newJob.openJob.body")}
           />
         ) : null}
-        <DrawerForm>
+        <DrawerFields>
           <PhoneAndName form={form} />
           <Address form={form} />
           <JobTypeField form={form} />
           <WhenField form={form} />
           <WhoGetsIt form={form} />
           <MorePart form={form} />
-        </DrawerForm>
+        </DrawerFields>
       </div>
     </Drawer>
   );

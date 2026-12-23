@@ -1,7 +1,7 @@
 // Who gets it: all free techs, one tech, the caller or nobody yet. Hidden without `job.assign`.
 
 import type { TodayTech } from "@jovi/shared";
-import { Button, DrawerField, DrawerNote, DrawerPicks, Segmented } from "@jovi/ui/web";
+import { Button, DrawerNote, DrawerPicks, Segmented } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { techLine } from "../who";
@@ -55,17 +55,15 @@ export function WhoGetsIt({ form }: { form: NewJobForm }) {
   const { options, who } = form.who;
   if (options.length === 0) return null;
   return (
-    <div data-field="who">
-      <DrawerField label={t("newJob.whoGetsIt")}>
-        <Segmented
-          fill
-          label={t("newJob.whoGetsIt")}
-          options={options.map(({ id }) => ({ value: id, label: t(`newJob.who.${id}`) }))}
-          value={who}
-          onValueChange={(id) => form.setField("who", id)}
-        />
-        <Techs form={form} />
-      </DrawerField>
+    <div data-field="who" style={{ display: "grid", gap: "var(--space-lg)" }}>
+      <Segmented
+        field
+        label={t("newJob.whoGetsIt")}
+        options={options.map(({ id }) => ({ value: id, label: t(`newJob.who.${id}`) }))}
+        value={who}
+        onValueChange={(id) => form.setField("who", id)}
+      />
+      <Techs form={form} />
     </div>
   );
 }

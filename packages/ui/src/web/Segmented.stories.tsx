@@ -60,14 +60,15 @@ export const Scrolls: StoryObj = {
   ),
 };
 
-/** `fill`: a form's row, in equal parts; a long word takes the room it needs on a phone. */
-export const Fill: StoryObj = {
+/** `field`: a form's row, in equal parts; a long word takes the room it needs on a phone,
+ * and a long name takes two lines. */
+export const Field: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-4 bg-bg-surface p-6 font-sans">
       {["w-[512px]", "w-[358px]"].map((width) => (
-        <div key={width} className={width}>
+        <div key={width} className={`flex flex-col gap-4 ${width}`}>
           <Segmented
-            fill
+            field
             label="Who gets it"
             options={[
               { value: "free", label: "All free techs" },
@@ -76,6 +77,15 @@ export const Fill: StoryObj = {
               { value: "none", label: "Decide later" },
             ]}
             defaultValue="free"
+          />
+          <Segmented
+            field
+            label="Who has the money?"
+            options={[
+              { value: "tech", label: "Dani has it" },
+              { value: "business", label: "Bright Home Locksmith Services has it" },
+            ]}
+            defaultValue="tech"
           />
         </div>
       ))}

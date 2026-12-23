@@ -7,7 +7,7 @@ fields under Job type and the draft rules in `shape.md` are autopilot's, not Eda
 
 - [x] 1. Save spec documentation (no contract change, no table)
 - [x] 2. Write failing tests for every acceptance line (red)
-- [x] 3. `packages/ui`: `Segmented` `fill`, `Select`, `ChoiceChips`, with stories (green)
+- [x] 3. `packages/ui`: `Segmented` `field` (one with B321), `Select`, `ChoiceChips`, with stories (green)
 - [x] 4. Plain logic: draft, who, when, open part, dispatch (green)
 - [x] 5. The form in the shared `Drawer`, the free techs, the opener with a customer (green)
 - [x] 6. Both `AGENTS.md` files, pictures against `design/v4/side-panel/`

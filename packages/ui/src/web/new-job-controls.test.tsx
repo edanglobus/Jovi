@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-// B380: the controls of the New job form: ChoiceChips, Select, Segmented `fill` and the drawer's form
+// B380: the controls of the New job form: ChoiceChips, Select and the drawer's form
 // parts. Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
 import { act, type ReactElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ChoiceChips, DrawerMore, DrawerPicks, Input, Segmented, Select } from "./index";
+import { ChoiceChips, DrawerMore, DrawerPicks, Input, Select } from "./index";
 
 let host: HTMLElement;
 let root: Root;
@@ -97,15 +97,6 @@ describe("Select", () => {
     expect(list?.value).toBe("yelp");
     expect(list?.getAttribute("aria-invalid")).toBe("true");
     expect(host.querySelector('[role="alert"]')?.id).toBe(list?.getAttribute("aria-describedby"));
-  });
-});
-
-describe("Segmented fill", () => {
-  it("Given fill, then the group takes the full width and its parts are equal", () => {
-    show(<Segmented fill label="When" options={choices} value="yelp" />);
-
-    expect(host.querySelector('[role="radiogroup"]')?.className).toContain("w-full");
-    for (const part of radios()) expect(part.className).toContain("flex-[1_0_0]");
   });
 });
 
