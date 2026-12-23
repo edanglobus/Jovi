@@ -24,7 +24,7 @@
 
 - [ ] Given no customers, when Customers shows, then the heads are there and the first row says "Your first customer shows here" with New job
 - [ ] Given no customer matches a search, when Customers shows, then search and heads stay, with one button that clears the search
-- [ ] Given fewer than ten closed jobs, when Insights shows, then it says what was kept, how many of ten jobs are closed, and which cards will come
+- [x] Given fewer than ten closed jobs, when Insights shows, then it says what was kept, how many of ten jobs are closed, and which cards will come
 - [ ] Given only the owner, when Team shows, then the owner's row is there and the next row invites the first tech
 - [ ] Given no `team.invite`, when Team has no techs, then that row has no button
 
