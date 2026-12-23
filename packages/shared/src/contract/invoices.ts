@@ -37,7 +37,7 @@ export const invoiceSchema = z.object({
     .object({ name: z.string().nullable(), address: z.string().nullable() })
     .nullable()
     .describe(
-      "The customer: live on a draft, as it was at the send after. Null for a tech whose job closed more than TECH_CONTACT_HOURS ago, and after an erase",
+      "The customer: live on a draft, as it was at the send after. Null for a tech once their job is closed, and after an erase",
     ),
   sentTo: z
     .string()
@@ -336,7 +336,7 @@ export const getInvoicePdf = defineRoute({
   errors: [
     {
       ...notFound,
-      when: `${notFound.when}; the job's customer was erased; a tech's job closed more than TECH_CONTACT_HOURS ago; or Storage refused the link`,
+      when: `${notFound.when}; the job's customer was erased; the caller is a tech and their job is closed; or Storage refused the link`,
     },
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: it has no PDF" },
     {

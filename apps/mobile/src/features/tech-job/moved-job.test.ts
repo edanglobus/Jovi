@@ -2,7 +2,7 @@
 import type { Job, JobWork } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
-import { keepHeld, showMovedJob } from "./moved-job";
+import { dropHeldJob, keepHeld, showMovedJob } from "./moved-job";
 
 const accepted: Job = {
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
@@ -80,4 +80,51 @@ it("Given nothing is held, when the read finds no network, then the saved copy s
 
   expect(keepHeld(undefined, savedCopy)).toBe(savedCopy);
   expect(keepHeld(readOf(accepted), fresh)).toBe(fresh);
+});
+
+// Spec: agent-os/specs/2026-12-23-0008-contact-ends-at-close (B433), "Phone"
+it("Given a close was taken and the network is lost before the next read, when the job page shows, then no address, phone, name or notes show", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryKey = ["jobWork", accepted.businessId, accepted.id, "ann"];
+  client.setQueryData(queryKey, readOf({ ...accepted, notes: "Gate code 1234" }));
+
+  dropHeldJob(client, queryKey);
+  const queryFn = async (): Promise<WorkRead> => {
+    throw new Error("no network");
+  };
+  const page = new QueryObserver(client, { queryKey, queryFn });
+  const close = page.subscribe(() => undefined);
+  await vi.waitFor(() => expect(page.getCurrentResult().isError).toBe(true));
+  const shown = page.getCurrentResult().data;
+  close();
+
+  expect(shown).toBeUndefined();
+});
+
+it("Given the job page is open under the close screen, when the close is taken, then the page drops the customer at once and a read on its way brings nothing back", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryKey = ["jobWork", accepted.businessId, accepted.id, "ann"];
+  client.setQueryData(queryKey, readOf(accepted));
+  let answerOld: (read: WorkRead) => void = () => undefined;
+  const answers = [
+    () =>
+      new Promise<WorkRead>((resolve) => {
+        answerOld = resolve;
+      }),
+    async (): Promise<WorkRead> => {
+      throw new Error("no network");
+    },
+  ];
+  const queryFn = () => answers.shift()?.() ?? Promise.reject(new Error("no network"));
+  const page = new QueryObserver(client, { queryKey, queryFn });
+  const close = page.subscribe(() => undefined);
+
+  dropHeldJob(client, queryKey);
+  const atOnce = page.getCurrentResult().data;
+  answerOld(readOf(accepted));
+  await vi.waitFor(() => expect(page.getCurrentResult().isError).toBe(true));
+  const later = page.getCurrentResult().data;
+  close();
+
+  expect([atOnce, later]).toEqual([undefined, undefined]);
 });

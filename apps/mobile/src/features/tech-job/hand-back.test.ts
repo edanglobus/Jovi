@@ -203,3 +203,29 @@ describe("handBackFlow", () => {
     expect(sent).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-0008-contact-ends-at-close (B433), "Phone". `jobLeft` is what
+// takes the job out of the phone's saved copy.
+describe("a taken hand back leaves the saved copy", () => {
+  it("Given a saved job, when its hand back is taken, then it leaves the copy", async () => {
+    const left: string[][] = [];
+    const answers = [noConnection, done];
+    const flow = handBackFlow({
+      businessId: BUSINESS,
+      jobId: JOB,
+      call: async () => answers.shift() ?? done,
+      newKey: () => "key-1",
+      reread: async () => undefined,
+      jobLeft: async (businessId: string, jobId: string) => {
+        left.push([businessId, jobId]);
+      },
+    });
+
+    await flow.give("late", "");
+    const afterNoNetwork = [...left];
+    await flow.give("late", "");
+
+    expect(afterNoNetwork).toEqual([]);
+    expect(left).toEqual([[BUSINESS, JOB]]);
+  });
+});

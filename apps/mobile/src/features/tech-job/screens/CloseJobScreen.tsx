@@ -50,7 +50,7 @@ import { SplitPreview } from "../components/SplitPreview";
 import { useCloseJob } from "../hooks/use-close-job";
 import { useClosePhoto } from "../hooks/use-close-photo";
 import { useClosePreview } from "../hooks/use-close-preview";
-import { workKeyFor } from "../hooks/use-job-work";
+import { workKeyFor } from "../moved-job";
 import type { CloseMode } from "../routes";
 
 // Built on each render, so the words follow the locale (constants-and-text.md).

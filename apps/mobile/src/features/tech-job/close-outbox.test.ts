@@ -4,6 +4,7 @@
 import type { ApiResult, JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import type { CloseBody } from "./close-form";
+import { sendCloseInOrder } from "./close-order";
 import {
   type ActionQueue,
   type CloseStorage,
@@ -478,5 +479,56 @@ describe("unsent changes at sign out", () => {
 
     expect(await createActionQueue(storage, ANN).list()).toEqual([]);
     expect((await createActionQueue(storage, OLIVE).list()).map((s) => s.key)).toEqual(["olive-1"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0008-contact-ends-at-close (B433), "Phone". `jobLeft` is what
+// takes the job out of the phone's saved copy.
+describe("a taken close leaves the saved copy", () => {
+  it("Given a saved job, when the API takes its close, then its schedule row and saved job leave the phone, and with no network neither shows (sent at once)", async () => {
+    const left: string[][] = [];
+    const outbox = createActionQueue(memoryStorage(), ANN);
+
+    const outcome = await sendCloseInOrder(
+      { key: "key-1", businessId: BUSINESS, jobId: JOB, body, photo: null },
+      {
+        queue: outbox,
+        rounds: createSendRounds(outbox, async () => closed),
+        send: async () => closed,
+        device: null,
+        jobLeft: async (businessId: string, jobId: string) => {
+          left.push([businessId, jobId]);
+        },
+      },
+    );
+
+    expect(outcome.kind).toBe("closed");
+    expect(left).toEqual([[BUSINESS, JOB]]);
+  });
+
+  it("Given a close saved offline, when it waits, then the copy stays; when a later round sends it, then the job leaves the copy", async () => {
+    const left: string[][] = [];
+    const outbox = createActionQueue(memoryStorage(), ANN);
+    await outbox.save(entry("key-1"));
+    const answers = [offline, closed];
+    const rounds = createActionRounds(outbox, {
+      move: async () => {
+        throw new Error("no moves saved here");
+      },
+      readJob: async () => {
+        throw new Error("no moves saved here");
+      },
+      close: async () => answers.shift() ?? closed,
+      jobLeft: async (businessId: string, jobId: string) => {
+        left.push([businessId, jobId]);
+      },
+    });
+
+    await rounds.run();
+    const whileWaiting = [...left];
+    await rounds.run();
+
+    expect(whileWaiting).toEqual([]);
+    expect(left).toEqual([[BUSINESS, JOB]]);
   });
 });

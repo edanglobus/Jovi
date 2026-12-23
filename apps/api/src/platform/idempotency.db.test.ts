@@ -399,7 +399,9 @@ describe("a repeated close", () => {
 
     const answer = await bodyOf<CloseAnswer>(again);
     expect(answer.close.money?.amountCents).toBe(30_000);
-    expect(answer).toEqual({ job: corrected.job, close: corrected.close });
+    // The owner's answer, without the customer: the tech's job is closed (B433).
+    const job = { ...corrected.job, address: "", notes: null, customFields: {} };
+    expect(answer).toEqual({ job, close: corrected.close });
     expect(await ledgerOf(jobId)).toEqual(ledgerBefore);
   });
 

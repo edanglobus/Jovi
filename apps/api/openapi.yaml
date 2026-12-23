@@ -6780,8 +6780,9 @@ paths:
     post:
       operationId: closeJob
       summary:
-        Close an arrived job with the money and parts, or close a taken job as customer canceled.
-        Splits the money and writes the tech's ledger move
+        "Close an arrived job with the money and parts, or close a taken job as customer canceled.
+        Splits the money and writes the tech's ledger move. For a tech the answer hides the
+        customer: address is empty, notes null, customFields {}"
       tags:
         - jobs
       security:
@@ -11179,7 +11180,8 @@ paths:
       operationId: searchJobs
       summary:
         The job list with search and filters, newest start first, across your businesses or one.
-        Every job if you see all jobs in a business, else your own. All filters must match
+        Every job if you see all jobs in a business, else your own. All filters must match. A tech's
+        own closed job shows no customer name or address
       tags:
         - jobs
       security:
@@ -25752,8 +25754,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -26086,8 +26088,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -26389,8 +26391,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -26730,8 +26732,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -27082,8 +27084,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -27444,8 +27446,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -27801,8 +27803,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -28145,8 +28147,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -28482,8 +28484,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -28750,8 +28752,8 @@ paths:
         "404":
           description:
             "not_found: The caller is not in the business, or no such invoice or job they can
-            price; the job's customer was erased; a tech's job closed more than TECH_CONTACT_HOURS
-            ago; or Storage refused the link"
+            price; the job's customer was erased; the caller is a tech and their job is closed; or
+            Storage refused the link"
           content:
             application/json:
               schema:

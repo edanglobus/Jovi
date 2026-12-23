@@ -2,13 +2,7 @@
 // Route tests on a real database: the money, numbers and frozen copy live in SQL, so a fake repo
 // would only test itself.
 import { randomUUID } from "node:crypto";
-import {
-  type ApiError,
-  type Estimate,
-  type Invoice,
-  MAX_QUOTED_PRICE_CENTS,
-  TECH_CONTACT_HOURS,
-} from "@jovi/shared";
+import { type ApiError, type Estimate, type Invoice, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { inOrderAtJobRow, startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -165,7 +159,8 @@ async function endJob(
     await expectStatus(await call(s.owner, "POST", `/v1/jobs/${jobId}/cancel`, body), 200);
     return;
   }
-  await assign(s, jobId);
+  const [held] = await db.admin`select tech_id from jobs.jobs where id = ${jobId}`;
+  if (!held?.tech_id) await assign(s, jobId);
   for (const status of ["on_the_way", "arrived"]) {
     await expectStatus(
       await call(s.ann, "POST", `/v1/jobs/${jobId}/status`, { businessId: s.businessId, status }),
@@ -180,16 +175,6 @@ async function endJob(
     paymentMethod: "cash",
   };
   await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
-}
-
-/** Moves a done job's close to before the hours a tech may still see the customer. */
-async function closeLongAgo(jobId: string) {
-  await db.admin.begin(async (tx) => {
-    await tx`set local session_replication_role = replica`;
-    await tx`
-      update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
-       where id = ${jobId}`;
-  });
 }
 
 async function eraseCustomer(s: Shop, jobId: string) {
@@ -1541,10 +1526,10 @@ describe("invoices: the same Idempotency-Key again", () => {
     expect(await answer(await read(s, s.owner, made.id))).toEqual(made);
   });
 
-  it("Given a tech's create, send, revise and pay, when they come again with the same key after the contact hours, then billTo and note are null; when the job is another tech's, then 404", async () => {
+  it("Given a tech's create, send, revise and pay, when they come again with the same key after the close, then billTo and note are null; when the job is another tech's, then 404", async () => {
     const s = await shop();
     const jobId = await newJob(s);
-    await endJob(s, jobId, "done");
+    await assign(s, jobId);
     const keys = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
     const body = { lines: exampleLines, note: "Gate code 1234" };
     const made = await answer(await create(s, s.ann, jobId, body, keys[0]), 201);
@@ -1558,7 +1543,7 @@ describe("invoices: the same Idempotency-Key again", () => {
       expect((await answer(response, response.status)).note).toBe("Gate code 1234");
     }
 
-    await closeLongAgo(jobId);
+    await endJob(s, jobId, "done");
     const late = await all();
     await db.admin.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -1614,45 +1599,87 @@ describe("invoices: permissions", () => {
     expect((await answer(await read(s, s.owner, made.id))).sentTo).toBe("carla@example.com");
   });
 
-  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech reads its invoice, then billTo and note are null; for the owner they show", async () => {
+  it("Given a tech's job just closed, when the tech reads its invoice, then `billTo` and `note` are null; for the owner they are there", async () => {
     const s = await shop();
     const { jobId, invoice } = await sent(s, { note: "Gate code 1234" });
     await endJob(s, jobId, "done");
 
-    const inside = await answer(await read(s, s.ann, invoice.id));
-    await closeLongAgo(jobId);
-    const late = await answer(await read(s, s.ann, invoice.id));
-    const lateByJob = await answer(await readForJob(s, s.ann, jobId));
+    const byId = await answer(await read(s, s.ann, invoice.id));
+    const byJob = await answer(await readForJob(s, s.ann, jobId));
     const owner = await answer(await read(s, s.owner, invoice.id));
-    // A write answers the invoice too, so it hides the same details.
-    const latePaid = await answer(await pay(s, s.ann, invoice.id));
 
-    const shown = {
+    for (const one of [byId, byJob]) expect(one).toMatchObject({ billTo: null, note: null });
+    expect(owner).toMatchObject({
       billTo: { name: "Carla Customer", address: "1 Main St, Austin" },
       note: "Gate code 1234",
-    };
-    for (const one of [inside, owner]) expect(one).toMatchObject(shown);
-    for (const one of [late, lateByJob, latePaid]) {
-      expect(one).toMatchObject({ billTo: null, note: null, sentTo: null });
-    }
-    expect(late.lines).toEqual(owner.lines);
+    });
+    expect(byId.lines).toEqual(owner.lines);
   });
 
-  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech creates, edits, sends or revises its invoice, then it works and the answer has billTo, note and sentTo null", async () => {
+  it("Given a tech's job just closed, when the tech creates, edits, sends, revises, resends and marks paid its invoice, then each works and each answer has `billTo`, `note` and `sentTo` null", async () => {
     const s = await shop();
     const jobId = await newJob(s);
     await endJob(s, jobId, "done");
-    await closeLongAgo(jobId);
 
-    const made = await answer(await create(s, s.ann, jobId, { note: "Gate code 1234" }), 201);
+    const made = await answer(await create(s, s.ann, jobId, { lines: exampleLines }), 201);
     const edited = await answer(await edit(s, s.ann, made.id, { note: "Gate code 5678" }));
     const mailed = await answer(await send(s, s.ann, made.id));
+    const resent = await answer(
+      await call(
+        s.ann,
+        "POST",
+        `/v1/invoices/${made.id}/resend`,
+        { businessId: s.businessId },
+        randomUUID(),
+      ),
+    );
     const next = await answer(await revise(s, s.ann, made.id), 201);
+    const paid = await answer(await pay(s, s.ann, made.id));
 
-    for (const one of [made, edited, mailed, next]) {
+    for (const one of [made, edited, mailed, resent, next, paid]) {
       expect(one).toMatchObject({ billTo: null, note: null, sentTo: null });
     }
-    expect((await answer(await read(s, s.owner, next.id))).note).toBe("Gate code 5678");
+    expect(paid.status).toBe("paid");
+  });
+
+  it("Given that sent invoice, when the owner reads it, then it has the customer's name and address and the note the tech wrote, and the email is queued to the customer", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done");
+    const made = await answer(await create(s, s.ann, jobId, { lines: exampleLines }), 201);
+    await answer(await edit(s, s.ann, made.id, { note: "Gate code 5678" }));
+    await answer(await send(s, s.ann, made.id));
+
+    const owner = await answer(await read(s, s.owner, made.id));
+    const [queued] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from platform.queue
+       where business_id = ${s.businessId} and kind = 'documents.email_invoice'
+         and payload ->> 'invoiceId' = ${made.id}`;
+
+    expect(owner).toMatchObject({
+      billTo: { name: "Carla Customer", address: "1 Main St, Austin" },
+      note: "Gate code 5678",
+      sentTo: "carla@example.com",
+    });
+    expect(queued?.n).toBe(1);
+  });
+
+  it("Given an invoice sent before the close, when the same send is repeated with its key after the close, then `billTo` and `note` are null", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    const made = await answer(
+      await create(s, s.ann, jobId, { lines: exampleLines, note: "Gate code 1234" }),
+      201,
+    );
+    const key = randomUUID();
+    const before = await answer(await send(s, s.ann, made.id, {}, key));
+    await endJob(s, jobId, "done");
+
+    const again = await answer(await send(s, s.ann, made.id, {}, key));
+
+    expect(before.note).toBe("Gate code 1234");
+    expect(again).toMatchObject({ billTo: null, note: null });
   });
 
   it("Given a tech not assigned to the job, when they call any invoice route for it, then they get 404", async () => {

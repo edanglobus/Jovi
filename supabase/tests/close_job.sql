@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
@@ -383,6 +383,26 @@ select is(
           <> (r = 'jovi_api' and (f like 'jobs.%' or f like 'platform.%'))),
   '{}'::text[],
   'Given the close, key and ledger functions, when their grants are checked, then only the API role runs the API''s ones and nobody runs the doors'
+);
+
+-- What the close answers a tech (B433). Notes and custom fields so there is something to hide.
+
+select pg_temp.as_owner();
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, custom_fields, created_by)
+  select pg_temp.job(n), '00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040f1',
+         '00000000-0000-0000-0000-0000000040e1', '1 Main St', 'Gate code 1234', '{"car_make": "Honda"}',
+         '00000000-0000-0000-0000-0000000040a0'
+    from unnest(array['a8', 'a9']) n;
+select pg_temp.walk(n, '00000000-0000-0000-0000-0000000040a1', array['accepted', 'on_the_way', 'arrived'])
+  from unnest(array['a8', 'a9']) n;
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
+create temp table hidden as
+  select pg_temp.done('a8') -> 'job' as job union all select pg_temp.cancel('a9') -> 'job';
+select is(
+  (select array_agg(format('%s|%s|%s', job ->> 'address', coalesce(job ->> 'notes', 'null'), job ->> 'custom_fields'))
+     from hidden),
+  array['|null|{}', '|null|{}'],
+  'Given a tech, when they close a job (done, and customer canceled), then the answer has the job with address "", notes null and custom fields empty, and the money as before'
 );
 
 select * from finish();

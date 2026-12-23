@@ -9,7 +9,6 @@ import {
   estimateSchema,
   MAX_CLOSE_CENTS,
   MAX_QUOTED_PRICE_CENTS,
-  TECH_CONTACT_HOURS,
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -769,29 +768,18 @@ describe("estimates: permissions", () => {
     expect(next.version).toBe(2);
   });
 
-  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech reads its estimate, then the note is null; inside the window and for the owner it shows", async () => {
+  it("Given a tech's job just closed, when the tech reads its estimate, then the note is null and the lines and totals are there; for the owner the note is there", async () => {
     const s = await shop();
     const { jobId, estimate } = await sent(s, { note: "Gate code 1234" });
     await endJob(s, jobId, "done");
 
-    const inside = await answer(await read(s, s.ann, estimate.id));
-    await db.admin.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`
-        update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
-         where id = ${jobId}`;
-    });
-    const late = await answer(await read(s, s.ann, estimate.id));
-    const lateByJob = await answer(await readForJob(s, s.ann, jobId));
+    const byId = await answer(await read(s, s.ann, estimate.id));
+    const byJob = await answer(await readForJob(s, s.ann, jobId));
     const owner = await answer(await read(s, s.owner, estimate.id));
 
-    expect([inside.note, late.note, lateByJob.note, owner.note]).toEqual([
-      "Gate code 1234",
-      null,
-      null,
-      "Gate code 1234",
-    ]);
-    expect(late.lines).toEqual(owner.lines);
+    expect([byId.note, byJob.note, owner.note]).toEqual([null, null, "Gate code 1234"]);
+    expect(byId.lines).toEqual(owner.lines);
+    expect(byId.totalCents).toBe(owner.totalCents);
   });
 
   it("Given a tech not assigned to the job, when they create or read its estimate or any version of it, then they get 404", async () => {

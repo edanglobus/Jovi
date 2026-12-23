@@ -3,7 +3,7 @@
 - Check actions, never roles: `can(user, "job.close", job)`, not `user.role === "owner"`
 - Roles are lists of actions, stored per business. The matrix lives in the source spec 8.6
 - Three layers: UI hides (comfort only), API middleware blocks (deny by default), RLS is the net
-- Techs see customer phone and address only on their active job, and 24h after close
+- Techs see a customer (name, phone, address, notes) only on their own active job, never after close (#206)
 - A route handler calls `assertCan` or `assertMember` with the record's (or body's) business, or its
   contract says why not (`noBusinessCheck`). `mountRoute` answers 500 without one, and
   `platform/http/record-checks.test.ts` reads every `*.routes.ts` (B40). The runtime guard runs

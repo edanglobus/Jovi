@@ -5,12 +5,12 @@
 --    from_at, to_at, after_start, after_id, page_size)
 -- It answers jsonb { items: [...], totals: [{ business_id, jobs, amount_cents }] } with up to
 -- page_size items. A business the caller is not live in raises 42501 (insufficient_privilege).
--- Dates are in 2031 (no clock needed) except the 24 hour window, which sits around now().
+-- Dates are in 2031 (no clock needed) except the closed jobs around now().
 begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(39);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -150,15 +150,15 @@ select pg_temp.job('262', '2', 'new', null, '1', '1', '8 Cedar Park', null, '203
 select pg_temp.job('263', '2', 'accepted', '10', '1', '1', '1 Main St', null, '2031-09-03 10:00Z');
 select pg_temp.finish('263', 7000, 'cash');
 
--- T: a tech's own list and the 24 hour window around now().
+-- T: a tech's own list, open and closed jobs around now().
 select pg_temp.cust('3', '1', '+15551234567', 'Maria Lopez'), pg_temp.cust('3', '2', '+15558889999', 'Tam Client'),
        pg_temp.cust('3', '3', '+15552223344', 'Zara Newman'), pg_temp.cust('3', '4', '+15553334455', 'Old Owen'),
        pg_temp.cust('3', '5', '+15554445566', 'Edge Eve');
 select pg_temp.job('301', '3', 'accepted', '4', '1', '1', '2100 Ross Ave', null, '2031-10-01 10:00Z');
 select pg_temp.job('302', '3', 'accepted', '5', '1', '2', '8 Cedar Dr', null, '2031-10-02 10:00Z');
 select pg_temp.job('303', '3', 'offered', null, '1', '1', '2100 Ross Ave', null, '2031-10-03 10:00Z');
-select pg_temp.job('304', '3', 'accepted', '4', '1', '3', '1 Fresh St', null, now() - interval '3 hours');
-select pg_temp.finish('304', 6000, 'cash', now() - interval '2 hours');
+select pg_temp.job('304', '3', 'accepted', '4', '1', '3', '1 Fresh St', 'spare key in lockbox', now() - interval '3 hours');
+select pg_temp.finish('304', 6000, 'cash', now() - interval '1 minute');
 select pg_temp.job('305', '3', 'accepted', '4', '1', '4', '1 Stale St', null, now() - interval '26 hours');
 select pg_temp.finish('305', 6000, 'cash', now() - interval '25 hours');
 select pg_temp.job('306', '3', 'accepted', '4', '1', '5', '1 Edge Rd', null, now() - interval '25 hours');
@@ -359,19 +359,24 @@ select is(
   'Given a tech, when they search another tech''s id or a phone of another tech''s customer, then they get none of that tech''s jobs'
 );
 select is(
-  pg_temp.field(pg_temp.s(), '304', 'customer_name') || ',' || pg_temp.field(pg_temp.s(), '304', 'address')
+  pg_temp.ids(pg_temp.s()) || ' ' || coalesce(pg_temp.field(pg_temp.s(), '304', 'customer_name'), 'null')
+    || ',' || coalesce(pg_temp.field(pg_temp.s(), '304', 'address'), 'null')
     || ',' || coalesce(pg_temp.field(pg_temp.s(), '305', 'customer_name'), 'null')
-    || ',' || coalesce(pg_temp.field(pg_temp.s(), '305', 'address'), 'null')
-    || ',' || coalesce(pg_temp.field(pg_temp.s(), '306', 'customer_name'), 'null')
     || ',' || coalesce(pg_temp.field(pg_temp.s(), '306', 'address'), 'null'),
-  'Zara Newman,1 Fresh St,null,null,null,null',
-  'Given a tech''s own job closed less than 24 hours ago, when listed, then it shows the customer name and address; closed 24 hours ago or more, then both are null'
+  '301,304,306,305 null,null,null,null',
+  'Given a tech closed a job a minute ago, when they list their jobs, then the row shows with customer name and address null'
 );
 select is(
-  pg_temp.ids(pg_temp.s(term => '3334455')) || '|' || pg_temp.ids(pg_temp.s(term => 'Old Owen'))
-    || '|' || pg_temp.ids(pg_temp.s(term => 'stale')),
-  '||',
-  'Given a tech''s own job closed 24 hours ago or more, when they search its customer''s phone digits, name or its address, then it is not found'
+  pg_temp.ids(pg_temp.s(term => 'Zara')) || '|' || pg_temp.ids(pg_temp.s(term => '2223344'))
+    || '|' || pg_temp.ids(pg_temp.s(term => 'fresh')) || '|' || pg_temp.ids(pg_temp.s(term => 'lockbox')),
+  '|||',
+  'Given that job, when they search its customer''s name, phone digits, address or notes, then it is not found'
+);
+select is(
+  pg_temp.field(pg_temp.s(), '301', 'customer_name') || ',' || pg_temp.field(pg_temp.s(), '301', 'address')
+    || '|' || pg_temp.ids(pg_temp.s(term => 'ross')),
+  'Maria Lopez,2100 Ross Ave|301',
+  'Given a tech''s open job, when they list or search it, then name and address show as today'
 );
 -- Tim's role loses job.update_status (the live action for working own jobs); he still holds jobs.
 reset role;
@@ -388,9 +393,10 @@ update identity.role_permissions set deleted_at = null
  where role_id = pg_temp.u('f', '32') and permission_key = 'job.update_status';
 select pg_temp.as_caller(pg_temp.u('a', '3'));
 select is(
-  pg_temp.field(pg_temp.s(), '305', 'customer_name') || ',' || pg_temp.field(pg_temp.s(), '305', 'address'),
-  'Old Owen,1 Stale St',
-  'Given an owner, when they list a job closed long ago, then it shows the customer name and address'
+  pg_temp.field(pg_temp.s(), '304', 'customer_name') || ',' || pg_temp.field(pg_temp.s(), '304', 'address')
+    || '|' || pg_temp.ids(pg_temp.s(term => 'Zara')) || '|' || pg_temp.ids(pg_temp.s(term => 'lockbox')),
+  'Zara Newman,1 Fresh St|304|304',
+  'Given that job, when the owner lists or searches it, then name and address show and it is found'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '1'));
