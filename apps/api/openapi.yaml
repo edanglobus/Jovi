@@ -3584,7 +3584,7 @@ paths:
   /v1/me/login:
     get:
       operationId: getMyLogin
-      summary: The caller's login email and username for Me > Login & security
+      summary: The caller's login email, username and own name (Me > Login & security, web sidebar)
       tags:
         - identity
       security:
@@ -3601,6 +3601,11 @@ paths:
                   email:
                     type: string
                   username:
+                    type:
+                      - string
+                      - "null"
+                  name:
+                    description: The person's own name; null when they never gave one. Missing from an older API
                     type:
                       - string
                       - "null"
